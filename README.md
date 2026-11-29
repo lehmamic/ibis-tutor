@@ -18,6 +18,22 @@ Ibis Studio löst die «Lernstation» ab, ein claude.ai-Artifact aus dem Magpie-
 | `docs/vorgeschichte-lernstation.md` | Technische Doku der Lernstation: Datenmodell, Aufgaben-Architektur, Fehlerdiagnose, Lernkartei, Audio, Arbeitsblatt-Design, Einsatz der Skills `teach` und `solve-math-rigorously`, Ausblick (Abschnitt 10) |
 | `reference/lernstation/` | Quellcode der Lernstation und der Generatoren als Vorlage. Nicht Teil der App, wird schrittweise übernommen. |
 
+## Prototyp
+
+`prototype/index.html` ist ein klickbarer Web-Prototyp aus dem Brainstorming (`docs/brainstorming.md`). Einfach im Browser öffnen, er braucht keinen Server. Die Daten sind Beispiele, und Ibis antwortet mit vorbereiteten Texten.
+
+Ansichten:
+
+- Übersicht: heute dran, Termine, Woche, Stand
+- Lernplan: automatisch verteilt, mit Tageslimit und freien Tagen
+- Termine
+- Fächer: Stand, Stufen, Stolpersteine, Fach hinzufügen
+- Üben: Schwierigkeitsstufen, «Ich verstehe es nicht»
+- Material: hochladen, Ibis liest, Eingang für Papa
+- Arbeitsblätter
+
+Dazu kommen der Chat «Frag Ibis», das Wechseln zwischen Profilen (z.B. für Freunde) und Gamification (Federn, Stufen, Tage am Stück).
+
 ## Grundsätze
 
 - **Üben ohne KI:** Aufgaben, Lernkartei, Lernplan und Hören sind deterministischer Code. Sie laufen offline, schnell und ohne Kosten.

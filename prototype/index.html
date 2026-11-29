@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ibis Studio · Prototyp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&display=swap">
+<style>
+/* Designsystem der Lernstation: Heftseite auf Karopapier, Tinte, Blau als kühler und Kupfer als warmer Akzent. */
+:root {
+  --paper: #f7f8fb; --grid: rgba(31, 79, 209, 0.07); --sheet: #ffffff; --ink: #1b2747; --muted: #5a647e; --line: #d8dce7;
+  --blue: #1f4fd1; --blue-soft: #e7eeff; --orange: #b86d22; --orange-soft: #fcefdf;
+  --good: #1b7f45; --good-soft: #e1f4e8; --bad: #b83a26; --bad-soft: #fbe6e1;
+  --f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body: "Lexend", "Avenir Next", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
+    --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717; --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px; color: var(--ink); font: 400 16px/1.55 var(--f-body);
+}
+h1, h2, h3 { font-family: var(--f-display); margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 800; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--muted); } .small { font-size: 0.86rem; } .num { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--orange); }
+
+/* Rahmen: Seitenleiste auf breiten Bildschirmen, Leiste unten auf dem Handy */
+.app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+aside.side { position: sticky; top: 0; height: 100vh; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; border-right: 1.5px solid var(--line); background: color-mix(in srgb, var(--sheet) 82%, transparent); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 14px; }
+.brand b { font: 800 1.3rem var(--f-display); }
+.brand span { font-size: 0.7rem; color: var(--orange); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+nav.main a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 500; }
+nav.main a[aria-current="page"] { background: var(--blue); color: var(--sheet); }
+nav.main a .ic { width: 22px; text-align: center; }
+nav.main a .lbl-short { display: none; }
+nav.main .badge { margin-left: auto; background: var(--orange); color: #fff; border-radius: 999px; font-size: 0.72rem; padding: 0 7px; }
+.side .profile { margin-top: auto; }
+main { padding: 22px clamp(16px, 3vw, 36px) 90px; max-width: 1100px; width: 100%; min-width: 0; }
+.proto { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 10px; background: var(--orange-soft); font-size: 0.85rem; margin-bottom: 16px; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  aside.side { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; flex-direction: row; padding: 6px; z-index: 20; border-right: 0; border-top: 1.5px solid var(--line); background: var(--sheet); }
+  .brand, .side .profile { display: none; }
+  nav.main { display: flex; width: 100%; justify-content: space-around; }
+  nav.main a { flex-direction: column; gap: 0; font-size: 0.68rem; padding: 6px 4px; }
+  nav.main a .lbl { display: none; }
+  nav.main a .lbl-short { display: block; }
+  .hello { grid-template-columns: auto 1fr; }
+  .hello .stats { grid-column: 1 / -1; }
+  .stat { flex: 1; min-width: 0; }
+  nav.main .badge { position: absolute; margin-left: 14px; }
+}
+
+/* Bausteine */
+.sheet { background: var(--sheet); border: 1.5px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+button, .btn { font: 500 0.95rem var(--f-body); cursor: pointer; border-radius: 10px; padding: 9px 15px; border: 1.5px solid var(--blue); background: var(--blue); color: var(--sheet); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+button.ghost { background: transparent; color: var(--blue); }
+button.quiet { background: transparent; color: var(--muted); border-color: var(--line); }
+button.small { padding: 5px 10px; font-size: 0.85rem; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+input, select, textarea { font: 400 1rem var(--f-body); color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 11px; width: 100%; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 0.9rem; }
+.pill { font-size: 0.75rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); white-space: nowrap; }
+.pill.warn { background: var(--orange-soft); color: var(--orange); } .pill.good { background: var(--good-soft); color: var(--good); } .pill.bad { background: var(--bad-soft); color: var(--bad); } .pill.past { background: var(--line); color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
+.bar.good i { background: var(--good); } .bar.warn i { background: var(--orange); }
+.notice { padding: 10px 14px; border-radius: 10px; background: var(--blue-soft); font-size: 0.9rem; }
+
+/* Übersicht */
+.hello { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat { background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: center; min-width: 84px; }
+.stat b { font: 800 1.35rem var(--f-display); display: block; line-height: 1.1; }
+.stat span { font-size: 0.72rem; color: var(--muted); }
+.task { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--line); }
+.task:first-of-type { border-top: 0; }
+.task input { width: 20px; height: 20px; accent-color: var(--good); }
+.task.done h3 { text-decoration: line-through; color: var(--muted); }
+.subj-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.date-chip { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px dashed var(--line); }
+.date-chip:first-of-type { border-top: 0; }
+.date-chip .d { text-align: center; border-right: 1.5px dashed var(--line); padding-right: 8px; line-height: 1.05; }
+.date-chip .d b { font: 800 1.35rem var(--f-display); display: block; }
+.date-chip .d span { font-size: 0.7rem; color: var(--muted); }
+.load { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 130px; }
+.load .col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.load .stk { width: 100%; max-width: 38px; display: flex; flex-direction: column-reverse; border-radius: 6px; overflow: hidden; background: var(--paper); }
+.load .stk i { display: block; }
+.load .lbl { font-size: 0.72rem; color: var(--muted); }
+.load .col.today .lbl { color: var(--orange); font-weight: 700; }
+
+/* Fächer */
+.subj { display: flex; flex-direction: column; gap: 10px; cursor: pointer; text-align: left; color: var(--ink); font-weight: 400; }
+.subj:hover { border-color: var(--blue); }
+.topic { display: grid; grid-template-columns: 1fr 120px 44px; gap: 10px; align-items: center; padding: 6px 0; }
+.lvl { display: inline-flex; gap: 3px; }
+.lvl i { width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
+.lvl i.on { background: var(--orange); }
+
+/* Plan */
+.week { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 8px; overflow-x: auto; }
+.day { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 180px; }
+.day.today { border-color: var(--orange); }
+.day.off { background: repeating-linear-gradient(135deg, var(--sheet), var(--sheet) 8px, var(--paper) 8px, var(--paper) 16px); }
+.day h3 { font-size: 0.9rem; }
+.slot { border-radius: 8px; padding: 6px 8px; font-size: 0.78rem; line-height: 1.3; border-left: 4px solid; background: var(--paper); }
+.slot.exam { background: var(--orange-soft); }
+.slot b { display: block; font-weight: 600; }
+
+/* Üben */
+.progress { display: flex; gap: 4px; }
+.progress i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.progress i.ok { background: var(--good); } .progress i.no { background: var(--bad); } .progress i.now { background: var(--blue); }
+.q { font-size: 1.15rem; font-weight: 500; }
+.q .big { font: 800 1.35rem var(--f-display); color: var(--blue); }
+.choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.choice button { font: 800 1.2rem var(--f-display); padding: 16px; background: var(--paper); color: var(--ink); border-color: var(--line); justify-content: center; }
+.feedback { padding: 12px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
+.feedback.ok { background: var(--good-soft); } .feedback.no { background: var(--bad-soft); }
+.levelup { padding: 10px 14px; border-radius: 10px; background: var(--orange-soft); font-weight: 600; }
+.xpfly { color: var(--orange); font-weight: 700; }
+
+/* Material */
+.drop { border: 2px dashed var(--line); border-radius: var(--r); padding: 26px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.drop.over { border-color: var(--blue); background: var(--blue-soft); }
+.job { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
+.job img, .job .ph { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); display: grid; place-items: center; font-size: 1.6rem; }
+.steps { list-style: none; padding: 0; margin: 4px 0 0; font-size: 0.85rem; }
+.steps li::before { content: "○ "; color: var(--muted); }
+.steps li.done::before { content: "✓ "; color: var(--good); }
+.steps li.run::before { content: "◔ "; color: var(--orange); }
+
+/* Chat mit Ibis */
+.fab { position: fixed; right: 22px; bottom: 22px; z-index: 30; border-radius: 999px; padding: 10px 16px 10px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+@media (max-width: 860px) { .fab { bottom: 78px; right: 12px; } }
+.chat { position: fixed; right: 22px; bottom: 80px; width: min(380px, calc(100vw - 24px)); max-height: min(560px, 70vh); z-index: 31; display: flex; flex-direction: column; padding: 0; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+@media (max-width: 860px) { .chat { right: 12px; bottom: 136px; } }
+.chat[hidden] { display: none; }
+.chat header { padding: 12px 14px; border-bottom: 1.5px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.chat .msgs { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 0.92rem; }
+.msg.ibis { background: var(--blue-soft); align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg.me { background: var(--orange-soft); align-self: flex-end; border-bottom-right-radius: 4px; }
+.chat form { display: flex; gap: 8px; padding: 10px; border-top: 1.5px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.chips button { font-size: 0.78rem; padding: 4px 10px; background: transparent; color: var(--blue); }
+.ibis-svg { flex: none; }
+.ibis-svg .body { fill: var(--sheet); stroke: var(--ink); stroke-width: 2.4; }
+.ibis-svg .beak { fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: round; }
+.ibis-svg .leg { stroke: var(--orange); stroke-width: 2.4; stroke-linecap: round; }
+.ibis-svg .eye { fill: var(--ink); }
+.ibis-svg .wing { fill: var(--blue-soft); stroke: var(--ink); stroke-width: 2; }
+dialog { border: 1.5px solid var(--line); border-radius: var(--r); background: var(--sheet); color: var(--ink); padding: 20px; width: min(460px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgba(10, 14, 25, .45); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span id="logo"></span><div><b>Ibis Studio</b><br><span>Prototyp</span></div></div>
+    <nav class="main" id="nav" aria-label="Hauptnavigation"></nav>
+    <div class="profile" id="profile"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<button class="fab" id="fab" type="button" aria-expanded="false"><span id="fabIbis"></span> Frag Ibis</button>
+<section class="sheet chat" id="chat" hidden aria-label="Chat mit Ibis"></section>
+<dialog id="dlg"></dialog>
+
+<script>
+/* Ibis Studio, klickbarer Prototyp. Alle Daten sind Beispiele, Ibis antwortet mit vorbereiteten Texten.
+   In der echten App kommen Daten aus dem Lern-Ordner und die Antworten von Claude Code (siehe docs/vorgeschichte-lernstation.md, Abschnitt 10). */
+
+/* ---------- Helfer ---------- */
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+function svg(tag, attrs, ...kids) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); kids.forEach((c) => e.append(c)); return e; }
+function ibis(size) {
+  /* Maskottchen: ein Ibis mit gebogenem Schnabel */
+  return svg("svg", { viewBox: "0 0 64 64", width: size, height: size, class: "ibis-svg", "aria-hidden": "true" },
+    svg("ellipse", { cx: 30, cy: 38, rx: 15, ry: 11, class: "body" }),
+    svg("path", { d: "M22 36 q8 -7 18 -2 q-6 8 -18 2z", class: "wing" }),
+    svg("path", { d: "M40 31 q4 -12 10 -14", class: "body", fill: "none" }),
+    svg("circle", { cx: 50, cy: 16, r: 5.5, class: "body" }),
+    svg("circle", { cx: 51.5, cy: 15, r: 1.3, class: "eye" }),
+    svg("path", { d: "M55 17 q7 3 6 14", class: "beak" }),
+    svg("line", { x1: 27, y1: 48, x2: 25, y2: 60, class: "leg" }), svg("line", { x1: 33, y1: 48, x2: 35, y2: 60, class: "leg" }));
+}
+const TODAY = new Date(2026, 10, 30); /* Prototyp: Montag, 30. November 2026 */
+const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const daysTo = (s) => Math.round((parse(s) - TODAY) / 86400000);
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MO = ["Jan", "Feb", "März", "April", "Mai", "Juni", "Juli", "Aug", "Sept", "Okt", "Nov", "Dez"];
+const nice = (s) => { const d = parse(s); return WD[d.getDay()] + ", " + d.getDate() + ". " + MO[d.getMonth()]; };
+const inDays = (n) => n === 0 ? "heute" : n === 1 ? "morgen" : n < 0 ? "vorbei" : "in " + n + " Tagen";
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+/* ---------- Beispieldaten (später: Lern-Ordner) ---------- */
+const PROFILES = {
+  levin: {
+    name: "Levin", alter: 11, klasse: "5. Klasse", ziel: "Gymi-Aufnahmeprüfung", xp: 1240, streak: 6, maxMin: 40, frei: [3, 6],
+    faecher: [
+      { id: "fr", name: "Französisch", farbe: "#1f4fd1", lehrmittel: "dis donc! 5", themen: [["Unité 2: Famille – Wörter", 72, 3], ["mon, ma, mes", 90, 4], ["Hörverstehen", 55, 2], ["Steckbrief schreiben", 80, 3]], schwach: ["Mehrzahl: grands-parents, mes cousins", "Zahlen schreiben (onze)"], material: 34 },
+      { id: "ma", name: "Mathe", farbe: "#b86d22", lehrmittel: "Schweizer Zahlenbuch 5", themen: [["Dezimalzahlen: Nachbarzahlen", 62, 3], ["Zählen über Grenzen", 58, 2], ["Zahlenstrahl", 85, 3], ["Vergleichen", 90, 4]], schwach: ["Nachbar-Zehntel bei 2.785", "Rückwärts über 0.1"], material: 4 },
+      { id: "en", name: "Englisch", farbe: "#1b7f45", lehrmittel: "Open World 1", themen: [["Unit 3: Vocabulary", 40, 2], ["Simple present", 35, 1]], schwach: ["he/she/it: das -s"], material: 0 },
+      { id: "nmg", name: "NMG", farbe: "#8a4fd1", lehrmittel: "NMG Arbeitsheft", themen: [["Wasserkreislauf", 50, 2]], schwach: [], material: 0 },
+      { id: "de", name: "Deutsch", farbe: "#c23b6b", lehrmittel: "Die Sprachstarken 5", themen: [["Kommaregeln", 45, 2], ["Wortarten", 70, 3]], schwach: ["Komma vor «dass»"], material: 0 },
+      { id: "gy", name: "Gymi-Vorbereitung", farbe: "#0f8a8a", lehrmittel: "Alte Aufnahmeprüfungen", themen: [["Mathe: Textaufgaben", 30, 1], ["Deutsch: Aufsatz", 25, 1]], schwach: [], material: 0 }
+    ],
+    termine: [
+      { id: 1, fach: "fr", typ: "Prüfung", titel: "Test Unité 2: Drôle de famille", datum: "2026-12-04", dauer: 6 },
+      { id: 2, fach: "fr", typ: "Hausaufgabe", titel: "S. 69 Stratégie lexicale", datum: "2026-12-01", dauer: 15 },
+      { id: 3, fach: "ma", typ: "Hausaufgabe", titel: "Arbeitsheft S. 31", datum: "2026-12-02", dauer: 20 },
+      { id: 4, fach: "en", typ: "Hausaufgabe", titel: "Wörter Unit 3 lernen", datum: "2026-12-03", dauer: 15 },
+      { id: 5, fach: "ma", typ: "Prüfung", titel: "Lernkontrolle Dezimalzahlen (Beispiel)", datum: "2026-12-11", dauer: 5 },
+      { id: 6, fach: "nmg", typ: "Prüfung", titel: "Wasserkreislauf (Beispiel)", datum: "2026-12-16", dauer: 4 },
+      { id: 7, fach: "gy", typ: "Prüfung", titel: "Gymi-Aufnahmeprüfung (Beispiel)", datum: "2027-03-08", dauer: 20 }
+    ],
+    eingang: [{ id: 1, bild: null, titel: "Französisch-Blatt Nr. 1 (ausgefüllt)", text: "Ibis hat 3 Stolpersteine erkannt: grands-parents, mes cousins, onze.", status: "frei" }],
+    abzeichen: ["7 Tage am Stück", "Akzent-Profi", "Diktat ohne Fehler"]
+  },
+  mia: {
+    name: "Mia", alter: 12, klasse: "6. Klasse", ziel: "Sek A", xp: 860, streak: 3, maxMin: 30, frei: [0, 3],
+    faecher: [
+      { id: "en", name: "Englisch", farbe: "#1b7f45", lehrmittel: "Open World 2", themen: [["Past simple", 50, 2], ["Unit 5: Food", 66, 3]], schwach: ["unregelmässige Verben"], material: 6 },
+      { id: "ma", name: "Mathe", farbe: "#b86d22", lehrmittel: "Schweizer Zahlenbuch 6", themen: [["Brüche", 44, 2], ["Prozent", 30, 1]], schwach: ["Brüche kürzen"], material: 2 },
+      { id: "de", name: "Deutsch", farbe: "#c23b6b", lehrmittel: "Die Sprachstarken 6", themen: [["Fälle", 60, 3]], schwach: [], material: 0 }
+    ],
+    termine: [
+      { id: 1, fach: "en", typ: "Prüfung", titel: "Past simple Test", datum: "2026-12-07", dauer: 5 },
+      { id: 2, fach: "ma", typ: "Hausaufgabe", titel: "Brüche S. 44", datum: "2026-12-01", dauer: 20 }
+    ],
+    eingang: [], abzeichen: ["Erste Woche geschafft"]
+  }
+};
+
+/* ---------- Zustand ---------- */
+const S = { who: "levin", erledigt: {}, plan: null, chatOpen: false, chat: [], uebung: null, jobs: [] };
+const P = () => PROFILES[S.who];
+const fach = (id) => P().faecher.find((f) => f.id === id) || { name: id, farbe: "#888" };
+const level = (xp) => ({ n: Math.floor(xp / 400) + 1, rest: xp % 400 });
+
+/* ---------- Lernplan: Termine auf die Woche verteilen, mit Tageslimit ---------- */
+/* Prüfungen: Lerneinheiten 7, 5, 3, 2 und 1 Tag vorher. Hausaufgaben: am Tag davor. Freie Tage bleiben frei. */
+function makePlan() {
+  const p = P(), days = Array.from({ length: 7 }, (_, i) => ({ date: iso(addDays(TODAY, i)), items: [], min: 0 }));
+  /* Zuerst am Wunschtag, sonst früher, sonst später (aber vor dem Termin). Freie Tage und Tageslimit gelten immer. */
+  const fits = (k, item) => !p.frei.includes(parse(days[k].date).getDay()) && days[k].min + item.min <= p.maxMin;
+  const put = (d, item, deadline) => {
+    const want = days.findIndex((x) => x.date === d), dl = days.findIndex((x) => x.date === deadline), last = dl < 0 ? 6 : dl - 1;
+    if (want < 0 || last < 0) return false;
+    const order = [want, ...Array.from({ length: want }, (_, i) => want - 1 - i), ...Array.from({ length: Math.max(0, last - want) }, (_, i) => want + 1 + i)];
+    const k = order.find((i) => i <= last && fits(i, item));
+    if (k === undefined) return false;
+    days[k].items.push(item); days[k].min += item.min; return true;
+  };
+  const sorted = p.termine.slice().sort((a, b) => a.datum.localeCompare(b.datum));
+  for (const t of sorted.filter((t) => t.typ === "Hausaufgabe")) put(iso(addDays(parse(t.datum), -1)), { fach: t.fach, text: t.titel, min: t.dauer, art: "Hausaufgabe" }, t.datum);
+  for (const t of sorted.filter((t) => t.typ === "Prüfung")) {
+    const n = daysTo(t.datum);
+    const offs = n > 30 ? [] : [7, 5, 3, 2, 1].filter((o) => o <= n);
+    offs.forEach((o, i) => put(iso(addDays(parse(t.datum), -o)), { fach: t.fach, text: i === offs.length - 1 && o === 1 ? "Kurz wiederholen" : i === offs.length - 2 ? "Probeprüfung" : "Üben für die Prüfung", min: o === 1 ? 10 : 15, art: "Prüfung" }, t.datum));
+  }
+  /* Lernkartei jeden Tag ein bisschen, wenn Platz ist: verteiltes Lernen */
+  for (const d of days) if (!p.frei.includes(parse(d.date).getDay()) && d.min + 10 <= p.maxMin) { d.items.push({ fach: p.faecher[0].id, text: "Lernkartei", min: 10, art: "Wiederholen" }); d.min += 10; }
+  return days;
+}
+
+/* ---------- Navigation ---------- */
+const VIEWS = [
+  ["heute", "🏠", "Übersicht"], ["plan", "🗓️", "Lernplan"], ["termine", "📌", "Termine"], ["faecher", "📚", "Fächer"],
+  ["ueben", "✏️", "Üben"], ["material", "📷", "Material"], ["blaetter", "🖨️", "Arbeitsblätter"]
+];
+const SHORT = { heute: "Start", plan: "Plan", termine: "Termine", faecher: "Fächer", ueben: "Üben", material: "Material", blaetter: "Blätter" };
+const view = () => { const h = location.hash.slice(1).split("/"); return VIEWS.some((v) => v[0] === h[0]) ? h : ["heute"]; };
+function renderNav() {
+  const nav = document.getElementById("nav"); nav.textContent = "";
+  const cur = view()[0], open = P().eingang.filter((e) => e.status === "frei").length;
+  for (const [id, ic, label] of VIEWS) nav.append(el("a", { href: "#" + id, "aria-current": cur === id ? "page" : null },
+    el("span", { class: "ic", "aria-hidden": "true", text: ic }), el("span", { class: "lbl", text: label }), el("span", { class: "lbl-short", text: SHORT[id] }), id === "material" && open ? el("span", { class: "badge", text: open }) : null));
+  const pr = document.getElementById("profile"); pr.textContent = "";
+  const sel = el("select", { "aria-label": "Profil wechseln", onchange: (e) => { S.who = e.target.value; S.plan = null; S.uebung = null; S.chat = []; render(); } },
+    Object.entries(PROFILES).map(([k, v]) => el("option", { value: k, selected: k === S.who, text: v.name + " · " + v.klasse })));
+  pr.append(el("label", { class: "field small" }, "Wer lernt?", sel), el("p", { class: "small muted", text: "Freunde bekommen ihr eigenes Profil: anderes Alter, andere Schule, andere Ziele." }));
+}
+function render() {
+  renderNav();
+  const main = document.getElementById("main"); main.textContent = "";
+  main.append(el("div", { class: "proto" }, "🧪", el("span", { text: "Prototyp: Alle Daten sind Beispiele. Ibis antwortet mit vorbereiteten Texten, in der echten App macht das Claude." })));
+  const v = view();
+  main.append(...({ heute: vHeute, plan: vPlan, termine: vTermine, faecher: vFaecher, ueben: vUeben, material: vMaterial, blaetter: vBlaetter }[v[0]])(v));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", render);
+
+/* ---------- Übersicht ---------- */
+function vHeute() {
+  const p = P(), lv = level(p.xp), plan = S.plan || (S.plan = makePlan()), heute = plan[0];
+  const hello = el("section", { class: "sheet" }, el("div", { class: "hello" }, ibis(70),
+    el("div", {}, el("p", { class: "eyebrow", text: nice(iso(TODAY)) }), el("h1", { text: "Salut " + p.name + "!" }),
+      el("p", { class: "muted", text: heute.items.length ? "Heute sind " + heute.min + " Minuten geplant. Du schaffst das!" : "Heute ist frei. Geniess es!" })),
+    el("div", { class: "stats" },
+      el("div", { class: "stat" }, el("b", { class: "num", text: "🔥 " + p.streak }), el("span", { text: "Tage am Stück" })),
+      el("div", { class: "stat" }, el("b", { class: "num", text: "Stufe " + lv.n }), el("span", { text: lv.rest + "/400 Federn" })),
+      el("div", { class: "stat" }, el("b", { class: "num", text: p.abzeichen.length }), el("span", { text: "Abzeichen" })))));
+  /* Heute dran */
+  const todo = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Heute dran" }), el("a", { href: "#plan", class: "small", text: "Ganzer Plan →" })));
+  if (!heute.items.length) todo.append(el("p", { class: "muted", text: "Nichts geplant." }));
+  heute.items.forEach((it, i) => {
+    const key = heute.date + ":" + i, done = !!S.erledigt[key];
+    todo.append(el("div", { class: "task" + (done ? " done" : "") },
+      el("input", { type: "checkbox", checked: done, "aria-label": "Erledigt: " + it.text, onchange: (e) => { S.erledigt[key] = e.target.checked; if (e.target.checked) p.xp += 20; render(); } }),
+      el("div", {}, el("h3", {}, el("span", { class: "subj-dot", style: "background:" + fach(it.fach).farbe }), it.text), el("p", { class: "small muted", text: fach(it.fach).name + " · " + it.min + " Min. · " + it.art })),
+      it.art !== "Hausaufgabe" ? el("button", { class: "small", onclick: () => startUebung(it.fach) }, "Los") : null));
+  });
+  /* Termine */
+  const next = p.termine.filter((t) => daysTo(t.datum) >= 0).sort((a, b) => a.datum.localeCompare(b.datum)).slice(0, 5);
+  const ter = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Nächste Termine" }), el("a", { href: "#termine", class: "small", text: "Alle →" })),
+    next.map((t) => dateRow(t)));
+  /* Stand pro Fach */
+  const stand = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Mein Stand" }), el("a", { href: "#faecher", class: "small", text: "Fächer →" })),
+    p.faecher.map((f) => { const m = Math.round(f.themen.reduce((s, t) => s + t[1], 0) / f.themen.length);
+      return el("div", { class: "stack", style: "gap:4px" }, el("div", { class: "spread small" }, el("span", {}, el("span", { class: "subj-dot", style: "background:" + f.farbe }), f.name), el("span", { class: "num muted", text: m + " %" })),
+        el("div", { class: m >= 75 ? "bar good" : m < 50 ? "bar warn" : "bar" }, el("i", { style: "width:" + m + "%" }))); }));
+  /* Wochenbelastung */
+  const load = el("div", { class: "load", role: "img", "aria-label": "Lernminuten pro Tag diese Woche" }, plan.map((d, i) => {
+    const dd = parse(d.date);
+    return el("div", { class: "col" + (i === 0 ? " today" : "") }, el("span", { class: "small num muted", text: d.min ? d.min + "′" : "" }),
+      el("div", { class: "stk", style: "height:" + Math.round(100 * d.min / 60) + "%" }, d.items.map((it) => el("i", { style: "background:" + fach(it.fach).farbe + ";height:" + Math.round(100 * it.min / Math.max(d.min, 1)) + "%" }))),
+      el("span", { class: "lbl", text: WD[dd.getDay()] }));
+  }));
+  const woche = el("section", { class: "sheet" }, el("h2", { text: "Meine Woche" }), el("p", { class: "small muted", text: "Höchstens " + p.maxMin + " Minuten pro Tag. So wird es nicht zu viel." }), load);
+  const msg = P().eingang.some((e) => e.status === "frei") ? el("div", { class: "notice" }, "📬 Ibis hat ein ausgefülltes Arbeitsblatt ausgewertet. ", el("a", { href: "#material", text: "Ansehen" })) : null;
+  return [el("div", { class: "stack" }, hello, msg, el("div", { class: "grid g2" }, todo, ter), el("div", { class: "grid g2" }, woche, stand))];
+}
+function dateRow(t) {
+  const d = parse(t.datum), n = daysTo(t.datum);
+  return el("div", { class: "date-chip" }, el("div", { class: "d" }, el("b", { class: "num", text: d.getDate() }), el("span", { text: MO[d.getMonth()] })),
+    el("div", {}, el("h3", {}, el("span", { class: "subj-dot", style: "background:" + fach(t.fach).farbe }), t.titel), el("p", { class: "small muted", text: fach(t.fach).name + " · " + nice(t.datum) })),
+    el("span", { class: "pill " + (t.typ === "Prüfung" ? "warn" : ""), text: t.typ === "Prüfung" ? inDays(n) : t.typ }));
+}
+
+/* ---------- Lernplan ---------- */
+function vPlan() {
+  const p = P(), plan = S.plan || (S.plan = makePlan());
+  const set = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("div", {}, el("h2", { text: "Lernplan" }), el("p", { class: "small muted", text: "Ibis verteilt Prüfungen und Hausaufgaben auf die Woche: lieber oft und kurz als einmal lang." })),
+    el("button", { onclick: () => { openChat(); ibisSay("Ich schaue mir deine Termine an …"); setTimeout(() => { S.plan = makePlan(); ibisSay("Fertig! Ich habe " + S.plan.reduce((s, d) => s + d.items.length, 0) + " Lerneinheiten verteilt. Vor jeder Prüfung gibt es eine Probeprüfung und am Tag davor eine kurze Wiederholung. Deine freien Tage bleiben frei."); render(); }, 900); } }, ibis(22), "Mit Ibis planen")),
+    el("div", { class: "grid g3" },
+      el("label", { class: "field" }, "Höchstens pro Tag: " + p.maxMin + " Min.", el("input", { type: "range", min: 15, max: 90, step: 5, value: p.maxMin, oninput: (e) => { p.maxMin = +e.target.value; S.plan = makePlan(); render(); } })),
+      el("div", { class: "field" }, el("span", { text: "Freie Tage" }), el("div", { class: "row" }, [1, 2, 3, 4, 5, 6, 0].map((wd) => el("button", { class: "small " + (p.frei.includes(wd) ? "" : "ghost"), "aria-pressed": p.frei.includes(wd) ? "true" : "false",
+        onclick: () => { p.frei = p.frei.includes(wd) ? p.frei.filter((x) => x !== wd) : p.frei.concat(wd); S.plan = makePlan(); render(); } }, WD[wd]))))));
+  const week = el("div", { class: "week" }, plan.map((d, i) => {
+    const dd = parse(d.date), off = p.frei.includes(dd.getDay());
+    return el("div", { class: "day" + (i === 0 ? " today" : "") + (off ? " off" : "") }, el("h3", { text: WD[dd.getDay()] + " " + dd.getDate() + "." }),
+      el("span", { class: "small muted num", text: off ? "frei" : d.min + " Min." }),
+      d.items.map((it) => el("div", { class: "slot" + (it.art === "Prüfung" ? " exam" : ""), style: "border-left-color:" + fach(it.fach).farbe }, el("b", { text: it.text }), fach(it.fach).name + " · " + it.min + "′")),
+      p.termine.filter((t) => t.datum === d.date).map((t) => el("span", { class: "pill " + (t.typ === "Prüfung" ? "warn" : ""), text: (t.typ === "Prüfung" ? "📝 " : "📎 ") + fach(t.fach).name })));
+  }));
+  return [el("div", { class: "stack" }, set, week)];
+}
+
+/* ---------- Termine ---------- */
+function vTermine() {
+  const p = P(), list = p.termine.slice().sort((a, b) => a.datum.localeCompare(b.datum));
+  const add = el("form", { class: "grid g3", onsubmit: (e) => { e.preventDefault(); const f = new FormData(e.target);
+    p.termine.push({ id: Date.now(), fach: f.get("fach"), typ: f.get("typ"), titel: f.get("titel") || "Ohne Titel", datum: f.get("datum"), dauer: f.get("typ") === "Prüfung" ? 5 : 15 }); S.plan = null; render(); } },
+    el("label", { class: "field" }, "Fach", el("select", { name: "fach" }, p.faecher.map((f) => el("option", { value: f.id, text: f.name })))),
+    el("label", { class: "field" }, "Art", el("select", { name: "typ" }, el("option", { text: "Prüfung" }), el("option", { text: "Hausaufgabe" }))),
+    el("label", { class: "field" }, "Datum", el("input", { type: "date", name: "datum", required: true, value: iso(addDays(TODAY, 7)) })),
+    el("label", { class: "field", style: "grid-column:1/-1" }, "Was kommt dran?", el("input", { name: "titel", placeholder: "z.B. Test Unité 3, S. 74–90" })),
+    el("div", {}, el("button", { type: "submit" }, "Eintragen")));
+  return [el("div", { class: "stack" },
+    el("section", { class: "sheet" }, el("h2", { text: "Neuer Termin" }), add),
+    el("section", { class: "sheet" }, el("h2", { text: "Prüfungen und Hausaufgaben" }), list.map(dateRow)))];
+}
+
+/* ---------- Fächer ---------- */
+function vFaecher(v) {
+  const p = P();
+  if (v[1]) return vFach(fach(v[1]));
+  const cards = p.faecher.map((f) => { const m = Math.round(f.themen.reduce((s, t) => s + t[1], 0) / f.themen.length);
+    return el("button", { class: "sheet subj", onclick: () => { location.hash = "faecher/" + f.id; } },
+      el("div", { class: "spread" }, el("h3", {}, el("span", { class: "subj-dot", style: "background:" + f.farbe }), f.name), el("span", { class: "num small muted", text: m + " %" })),
+      el("div", { class: "bar" }, el("i", { style: "width:" + m + "%;background:" + f.farbe })),
+      el("p", { class: "small muted", text: f.lehrmittel + " · " + f.themen.length + " Themen · " + f.material + " Seiten Material" }),
+      f.schwach.length ? el("p", { class: "small" }, "⚠️ ", f.schwach[0]) : null); });
+  const neu = el("button", { class: "sheet subj", style: "border-style:dashed;align-items:center;justify-content:center", onclick: neuesFach }, el("h3", { text: "+ Fach hinzufügen" }), el("p", { class: "small muted", text: "z.B. Musik, Gymi-Vorbereitung, Instrument" }));
+  return [el("div", { class: "stack" }, el("h1", { text: "Fächer" }), el("div", { class: "grid g3" }, cards, neu))];
+}
+function neuesFach() {
+  const d = document.getElementById("dlg"); d.textContent = "";
+  const f = el("form", { method: "dialog", class: "stack", onsubmit: (e) => { e.preventDefault(); const fd = new FormData(e.target);
+    P().faecher.push({ id: "f" + Date.now(), name: fd.get("name") || "Neues Fach", farbe: fd.get("farbe"), lehrmittel: fd.get("lm") || "–", themen: [["Erstes Thema", 0, 1]], schwach: [], material: 0 }); d.close(); render(); } },
+    el("h2", { text: "Neues Fach" }), el("label", { class: "field" }, "Name", el("input", { name: "name", required: true, placeholder: "z.B. Englisch" })),
+    el("label", { class: "field" }, "Lehrmittel", el("input", { name: "lm", placeholder: "z.B. Open World 1" })),
+    el("label", { class: "field" }, "Farbe", el("input", { type: "color", name: "farbe", value: "#c23b6b" })),
+    el("p", { class: "small muted", text: "Danach Material hochladen: Ibis liest die Seiten und macht daraus Themen und Übungen." }),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Hinzufügen"), el("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Abbrechen")));
+  d.append(f); d.showModal();
+}
+function vFach(f) {
+  const themen = el("section", { class: "sheet" }, el("h2", { text: "Themen" }), el("p", { class: "small muted", text: "Balken = wie sicher du bist. Kästchen = Schwierigkeitsstufe, auf der du gerade übst. Wirst du besser, steigt die Stufe." }),
+    f.themen.map(([n, m, s]) => el("div", { class: "topic" }, el("span", { text: n }), el("div", { class: m >= 75 ? "bar good" : m < 50 ? "bar warn" : "bar" }, el("i", { style: "width:" + m + "%" })),
+      el("span", { class: "lvl", title: "Stufe " + s + " von 5" }, [1, 2, 3, 4, 5].map((k) => el("i", { class: k <= s ? "on" : "" }))))));
+  const schwach = el("section", { class: "sheet" }, el("h2", { text: "Stolpersteine" }),
+    f.schwach.length ? f.schwach.map((s) => el("div", { class: "row" }, el("span", { class: "pill bad", text: "übt Ibis mit dir" }), el("span", { text: s }))) : el("p", { class: "muted", text: "Noch keine. Sobald du übst, erkennt Ibis, wo du stolperst." }),
+    el("div", { class: "row" }, el("button", { onclick: () => startUebung(f.id) }, "Üben"), el("button", { class: "ghost", onclick: () => { location.hash = "blaetter"; } }, "Arbeitsblatt"), el("button", { class: "ghost", onclick: () => { location.hash = "material"; } }, "Material hochladen")));
+  return [el("div", { class: "stack" }, el("a", { href: "#faecher", class: "small", text: "← Alle Fächer" }), el("h1", {}, el("span", { class: "subj-dot", style: "background:" + f.farbe + ";width:16px;height:16px" }), f.name),
+    el("p", { class: "muted", text: f.lehrmittel }), el("div", { class: "grid g2" }, themen, schwach))];
+}
+
+/* ---------- Üben (mit Schwierigkeitsstufen und Erklärungen) ---------- */
+const AUFGABEN = {
+  fr: [
+    { stufe: 1, frage: ["Was passt? ", el("span", { class: "big", text: "Voici ___ cousins." })], wahl: ["mon", "ma", "mes"], ok: "mes", erkl: "«cousins» ist Mehrzahl (les cousins). Bei Mehrzahl heisst es immer mes, egal ob männlich oder weiblich." },
+    { stufe: 2, frage: ["Wie heisst das auf Französisch? ", el("span", { class: "big", text: "die Grosseltern" })], text: true, ok: ["les grands-parents"], erkl: "Bei «grands-parents» bekommen beide Teile ein Mehrzahl-s: grands und parents. Und dazwischen der Bindestrich." },
+    { stufe: 2, frage: ["Was passt? ", el("span", { class: "big", text: "Mes cousins ___ Alain et Sophie." })], wahl: ["s'appelle", "s'appellent"], ok: "s'appellent", erkl: "Zwei Cousins = Mehrzahl, also s'appellent. Bei einer Person: s'appelle." },
+    { stufe: 3, frage: ["Schreib auf Französisch: ", el("span", { class: "big", text: "Ich bin elf Jahre alt." })], text: true, ok: ["j'ai onze ans", "j'ai 11 ans"], erkl: "Auf Französisch «hat» man sein Alter: J'ai onze ans. Und elf schreibt man o-n-z-e." },
+    { stufe: 4, frage: ["Devinette: ", el("span", { class: "big", text: "La fille du frère de mon père, c'est …" })], text: true, ok: ["ma cousine"], erkl: "Der Bruder deines Vaters ist dein Onkel. Seine Tochter ist deine Cousine, weiblich, also ma cousine." }
+  ],
+  ma: [
+    { stufe: 1, frage: ["Welche Zahl ist grösser?"], wahl: ["0.125", "0.3"], ok: "0.3", erkl: "Schau zuerst auf die Zehntel: 0.3 hat 3 Zehntel, 0.125 nur 1 Zehntel. Mehr Ziffern machen eine Zahl nicht grösser." },
+    { stufe: 2, frage: ["Nachbar-Zehntel von ", el("span", { class: "big", text: "2.785" }), ": der kleinere Nachbar ist …"], text: true, ok: ["2.7"], erkl: "2.785 liegt zwischen 2.7 und 2.8. Den kleineren Nachbarn findest du, wenn du nach der Zehntelstelle einfach abschneidest: 2.7." },
+    { stufe: 3, frage: ["Zähle rückwärts in Schritten von 0.002: ", el("span", { class: "big", text: "0.102 → ?" })], text: true, ok: ["0.1", "0.100"], erkl: "0.102 − 0.002 = 0.100 = 0.1. Diese Zahl sieht kürzer aus, gehört aber dazu!" },
+    { stufe: 4, frage: ["Welche Zahl liegt genau in der Mitte von ", el("span", { class: "big", text: "1.9 und 2" }), "?"], text: true, ok: ["1.95"], erkl: "Häng eine Null an: 1.90 und 2.00. Die Mitte ist 1.95." }
+  ]
+};
+AUFGABEN.en = [{ stufe: 1, frage: ["What is ", el("span", { class: "big", text: "die Schwester" }), " in English?"], text: true, ok: ["the sister", "sister"], erkl: "die Schwester = the sister. Tipp: Klingt fast gleich wie auf Deutsch, ein Parallelwort!" }];
+function startUebung(fid) {
+  const list = AUFGABEN[fid] || AUFGABEN.fr;
+  S.uebung = { fid: AUFGABEN[fid] ? fid : "fr", list, i: 0, state: "ask", tries: 0, streak: 0, stufe: list[0].stufe, results: [], xp: 0, up: false };
+  location.hash = "ueben"; render();
+}
+const norm = (s) => s.toLowerCase().replace(/[’`]/g, "'").replace(/oe/g, "œ").replace(/[.!?]/g, "").replace(/\s+/g, " ").trim();
+function vUeben() {
+  const U = S.uebung;
+  if (!U) return [el("div", { class: "stack" }, el("h1", { text: "Üben" }), el("div", { class: "grid g3" }, P().faecher.filter((f) => AUFGABEN[f.id]).map((f) =>
+    el("button", { class: "sheet subj", onclick: () => startUebung(f.id) }, el("h3", {}, el("span", { class: "subj-dot", style: "background:" + f.farbe }), f.name), el("p", { class: "small muted", text: "Gemischt, passt sich deiner Stufe an" })))))];
+  if (U.i >= U.list.length) {
+    const ok = U.results.filter(Boolean).length;
+    return [el("section", { class: "sheet", style: "max-width:640px" }, el("div", { class: "row" }, ibis(56), el("div", {}, el("p", { class: "eyebrow", text: "Geschafft" }), el("h2", { class: "num", text: ok + " von " + U.list.length + " beim ersten Versuch" }))),
+      el("p", { class: "xpfly", text: "+" + U.xp + " Federn 🪶" }), el("p", { text: "Ibis merkt sich deine Fehler und bringt sie in ein paar Tagen wieder. So bleiben sie hängen." }),
+      el("div", { class: "row" }, el("button", { onclick: () => { S.uebung = null; location.hash = "heute"; } }, "Zur Übersicht"), el("button", { class: "ghost", onclick: () => startUebung(U.fid) }, "Nochmals")))];
+  }
+  const a = U.list[U.i], locked = U.state !== "ask";
+  const sec = el("section", { class: "sheet", style: "max-width:680px" },
+    el("div", { class: "progress" }, U.list.map((_, j) => el("i", { class: j < U.results.length ? (U.results[j] ? "ok" : "no") : j === U.i ? "now" : "" }))),
+    el("div", { class: "spread" }, el("p", { class: "eyebrow", text: "Aufgabe " + (U.i + 1) + " von " + U.list.length + " · " + fach(U.fid).name }),
+      el("span", { class: "lvl", title: "Stufe " + a.stufe }, el("span", { class: "small muted", text: "Stufe " }), [1, 2, 3, 4, 5].map((k) => el("i", { class: k <= a.stufe ? "on" : "" })))),
+    el("p", { class: "q" }, a.frage.map((x) => x.nodeType ? x.cloneNode(true) : x)));
+  if (U.up) sec.append(el("div", { class: "levelup", text: "⬆️ Stark! Zwei richtig hintereinander, jetzt wird es etwas schwieriger." }));
+  const check = (ans) => {
+    const ok = a.wahl ? ans === a.ok : a.ok.some((o) => norm(o) === norm(ans)); U.tries++;
+    if (ok) { U.state = "ok"; U.xp += U.tries === 1 ? 15 : 8; }
+    else if (U.tries >= 2) U.state = "shown"; else U.state = "retry";
+    if (U.state !== "retry") U.results.push(ok && U.tries === 1);
+    render();
+  };
+  if (a.wahl) sec.append(el("div", { class: "choice" }, a.wahl.map((w) => el("button", { type: "button", disabled: locked, lang: "fr", onclick: () => check(w) }, w))));
+  else { const inp = el("input", { disabled: locked, autocomplete: "off", spellcheck: "false", "aria-label": "Antwort", onkeydown: (e) => { if (e.key === "Enter" && !locked) check(inp.value); } });
+    sec.append(el("div", { class: "row" }, el("div", { style: "flex:1;min-width:200px" }, inp), locked ? null : el("button", { onclick: () => check(inp.value) }, "Prüfen")));
+    if (!locked) setTimeout(() => inp.focus(), 0); }
+  if (U.state === "retry") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Noch nicht ganz." }), el("span", { text: "Versuch es nochmals, oder frag Ibis." })));
+  if (U.state === "ok") sec.append(el("div", { class: "feedback ok" }, el("strong", { text: "Richtig! +" + (U.tries === 1 ? 15 : 8) + " Federn" }), el("span", { text: a.erkl })));
+  if (U.state === "shown") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Lösung: " + (a.wahl ? a.ok : a.ok[0]) }), el("span", { text: a.erkl })));
+  sec.append(el("div", { class: "row" },
+    locked ? el("button", { onclick: () => { const last = U.results[U.results.length - 1]; U.streak = last ? U.streak + 1 : 0; U.up = U.streak === 2; if (U.up) U.streak = 0; U.i++; U.state = "ask"; U.tries = 0; render(); } }, U.i + 1 >= U.list.length ? "Fertig" : "Weiter") : null,
+    el("button", { class: "ghost", onclick: () => { openChat(); ibisSay("Kein Problem, ich erklär's dir anders:"); setTimeout(() => ibisSay(a.erkl), 400); } }, "🤔 Ich verstehe es nicht")));
+  return [sec];
+}
+
+/* ---------- Material hochladen (Ibis liest es, Papa gibt frei) ---------- */
+function vMaterial() {
+  const p = P();
+  const inp = el("input", { type: "file", accept: "image/*,application/pdf", multiple: true, hidden: true, onchange: (e) => addJobs([...e.target.files]) });
+  const drop = el("div", { class: "drop" }, el("span", { style: "font-size:2rem", text: "📷" }), el("h3", { text: "Fotos oder PDF hierher ziehen" }),
+    el("p", { class: "small muted", text: "Lehrmittelseiten, Wörterlisten, ausgefüllte Arbeitsblätter. Ibis liest sie und macht Übungen daraus." }),
+    el("button", { onclick: () => inp.click() }, "Dateien wählen"), inp);
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addJobs([...e.dataTransfer.files]); });
+  const jobs = el("section", { class: "sheet" }, el("h2", { text: "Ibis arbeitet daran" }),
+    S.jobs.length ? S.jobs.map((j) => el("div", { class: "job" }, j.url ? el("img", { src: j.url, alt: "" }) : el("div", { class: "ph", text: "📄" }),
+      el("div", {}, el("h3", { text: j.name }), el("ul", { class: "steps" }, JOB_STEPS.map((s, k) => el("li", { class: k < j.step ? "done" : k === j.step ? "run" : "", text: s }))))))
+      : el("p", { class: "muted small", text: "Noch nichts hochgeladen." }));
+  const eingang = el("section", { class: "sheet" }, el("h2", { text: "Eingang für Papa" }), el("p", { class: "small muted", text: "Was Ibis erstellt, kommt zuerst hierher. Erst wenn Papa es freigibt, erscheint es bei den Übungen." }),
+    p.eingang.length ? p.eingang.map((e) => el("div", { class: "job" }, el("div", { class: "ph", text: "📝" }),
+      el("div", { class: "stack", style: "gap:6px" }, el("h3", { text: e.titel }), el("p", { class: "small", text: e.text }),
+        e.status === "frei" ? el("div", { class: "row" }, el("button", { class: "small", onclick: () => { e.status = "ok"; render(); } }, "Freigeben"), el("button", { class: "small quiet", onclick: () => { e.status = "nein"; render(); } }, "Verwerfen"))
+          : el("span", { class: "pill " + (e.status === "ok" ? "good" : "past"), text: e.status === "ok" ? "freigegeben" : "verworfen" })))) : el("p", { class: "muted small", text: "Leer." }));
+  return [el("div", { class: "stack" }, el("h1", { text: "Material" }), drop, el("div", { class: "grid g2" }, jobs, eingang))];
+}
+const JOB_STEPS = ["Hochgeladen", "Ibis liest die Seite", "Wörter und Aufgaben erkannt", "Übungen vorbereitet", "Wartet auf Papas Freigabe"];
+function addJobs(files) {
+  for (const f of files) {
+    const j = { name: f.name, url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null, step: 0 };
+    S.jobs.unshift(j);
+    const tick = () => { j.step++; if (j.step < JOB_STEPS.length - 1) setTimeout(tick, 900); else P().eingang.unshift({ id: Date.now(), titel: f.name, text: "Ibis hat 18 Wörter und 2 Lernziele erkannt und 3 Übungstypen vorbereitet (Beispiel).", status: "frei" });
+      if (view()[0] === "material") render(); else renderNav(); };
+    setTimeout(tick, 600);
+  }
+  render();
+}
+
+/* ---------- Arbeitsblätter ---------- */
+function vBlaetter() {
+  const p = P();
+  return [el("div", { class: "stack" }, el("h1", { text: "Arbeitsblätter" }),
+    el("div", { class: "grid g2" },
+      el("section", { class: "sheet" }, el("h2", { text: "Neues Blatt" }), el("p", { class: "small muted", text: "Im Design der Lernstation, passend zu deinen Stolpersteinen. Mit Lösungsblatt zum Selbstkontrollieren." }),
+        el("label", { class: "field" }, "Fach", el("select", {}, p.faecher.map((f) => el("option", { text: f.name })))),
+        el("label", { class: "field" }, "Schwerpunkt", el("select", {}, el("option", { text: "Gemischt wie im Test" }), el("option", { text: "Meine Stolpersteine" }), el("option", { text: "Nur Wörter" }))),
+        el("button", { onclick: () => { openChat(); ibisSay("Ich mache dir ein Blatt mit 3 Seiten und Lösungsblatt. In der echten App erscheint es gleich als PDF zum Drucken."); } }, "🖨️ Blatt erstellen")),
+      el("section", { class: "sheet" }, el("h2", { text: "Ausgefülltes Blatt zurück" }), el("p", { class: "small muted", text: "Fotografiere oder scanne das Blatt. Ibis wertet es aus, und deine Ergebnisse fliessen direkt in Plan und Stand ein." }),
+        el("button", { onclick: () => { location.hash = "material"; } }, "📷 Scan hochladen"),
+        el("div", { class: "notice small" }, "Zuletzt: Französisch-Blatt Nr. 1. Diktat fehlerfrei 🎉. Neu im Plan: «Mehrzahl üben» (grands-parents, mes cousins)."))))];
+}
+
+/* ---------- Chat mit Ibis (Support) ---------- */
+const ANTWORTEN = [
+  [/plan|zeit|viel|woche/i, "Ich verteile deine Lerneinheiten so, dass du höchstens " + "{max}" + " Minuten pro Tag hast. Willst du einen Tag frei? Das kannst du im Lernplan einstellen."],
+  [/prüfung|test/i, "Deine nächste Prüfung: {next}. Am besten machst du zwei Tage vorher eine Probeprüfung."],
+  [/mehrzahl|grands|cousins/i, "Mehrzahl auf Französisch: Begleiter les/mes und meistens ein -s am Ende. Bei grands-parents bekommen beide Wörter ein s!"],
+  [/hallo|salut|hi/i, "Salut! Ich bin Ibis. Frag mich, wenn du etwas nicht verstehst, oder sag mir, wobei ich helfen soll."],
+  [/lösung|sag mir/i, "Die Lösung verrate ich nicht gleich 😉. Aber ich gebe dir einen Tipp: Lies die Aufgabe nochmals langsam und schau, ob es um eine oder mehrere Personen geht."]
+];
+function ibisSay(t) { S.chat.push({ von: "ibis", t }); if (S.chatOpen) renderChat(); }
+function openChat() { S.chatOpen = true; if (!S.chat.length) S.chat.push({ von: "ibis", t: "Salut " + P().name + "! Ich bin Ibis, dein Lernvogel. Wie kann ich helfen?" }); renderChat(); }
+function renderChat() {
+  const c = document.getElementById("chat"), fab = document.getElementById("fab");
+  c.hidden = !S.chatOpen; fab.setAttribute("aria-expanded", S.chatOpen ? "true" : "false"); c.textContent = "";
+  if (!S.chatOpen) return;
+  const msgs = el("div", { class: "msgs", "aria-live": "polite" }, S.chat.map((m) => el("div", { class: "msg " + (m.von === "ibis" ? "ibis" : "me"), text: m.t })));
+  const inp = el("input", { placeholder: "Frag Ibis …", "aria-label": "Nachricht an Ibis" });
+  const send = (t) => { if (!t.trim()) return; S.chat.push({ von: "me", t }); const next = P().termine.filter((x) => x.typ === "Prüfung" && daysTo(x.datum) >= 0).sort((a, b) => a.datum.localeCompare(b.datum))[0];
+    const hit = ANTWORTEN.find(([re]) => re.test(t)); const ans = (hit ? hit[1] : "Gute Frage! Im Prototyp habe ich nur vorbereitete Antworten. In der echten App beantwortet Claude das, passend zu deinem Alter.").replace("{max}", P().maxMin).replace("{next}", next ? next.titel + " (" + nice(next.datum) + ")" : "keine");
+    renderChat(); setTimeout(() => ibisSay(ans), 500); };
+  c.append(el("header", {}, ibis(32), el("div", { style: "flex:1" }, el("h3", { text: "Ibis" }), el("span", { class: "small muted", text: "Hilft, verrät aber keine Lösungen" })), el("button", { class: "small quiet", "aria-label": "Chat schliessen", onclick: () => { S.chatOpen = false; renderChat(); } }, "✕")),
+    msgs, el("div", { class: "chips" }, ["Wie viel muss ich heute?", "Wann ist meine nächste Prüfung?", "Erklär mir die Mehrzahl"].map((q) => el("button", { type: "button", onclick: () => send(q) }, q))),
+    el("form", { onsubmit: (e) => { e.preventDefault(); send(inp.value); } }, inp, el("button", { type: "submit" }, "➤")));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+document.getElementById("fab").addEventListener("click", () => { S.chatOpen ? (S.chatOpen = false, renderChat()) : openChat(); });
+document.getElementById("logo").append(ibis(40));
+document.getElementById("fabIbis").append(ibis(28));
+render();
+</script>
+</body>
+</html>
