@@ -59,6 +59,7 @@ Farben, Bilder, ein Maskottchen (ein Ibis?), Name der Bildschirme …
 - Mich dierkt durch die übungen durchleiten
 - Erklären und fragen beantworten
 - Tipps geben
+- Die Arbeitshefte haben teils graphische übungen drin, claude sollte diese graphiken übernehmen und direkt in der App mit rendern können
 
 ## Was darf die App auf keinen Fall?
 

@@ -32,7 +32,7 @@ Ansichten:
 - Material: hochladen, Ibis liest, Eingang für Papa
 - Arbeitsblätter
 
-Dazu kommen der Chat «Frag Ibis», das Wechseln zwischen Profilen (z.B. für Freunde) und Gamification (Sterne, Stufen, Tage am Stück).
+Dazu kommen der Chat «Frag Ibis», eigene Profile mit Nickname und Bild (Foto oder Avatar), das Wechseln zwischen Profilen (z.B. für Freunde) und Gamification (Sterne, Stufen, Tage am Stück).
 
 ## Grundsätze
 
