@@ -1,0 +1,36 @@
+# Ibis Studio
+
+Eine Lern-App für Levin, die er mitbaut: Er plant seine Prüfungen selbst, übt in kurzen Einheiten und lernt dabei Lerntechniken. Claude Code ist direkt eingebunden und arbeitet im Hintergrund, z.B. beim Auswerten von Fotos, beim Einlesen einer neuen Unité oder beim Erstellen von Arbeitsblättern. Die Bedienung läuft über gezielte Oberflächen. Der Chat ist nur Support.
+
+Vorbild ist Magpie: ein Ordner voller Dateien als System of Record, darüber eine App, darunter Claude Code mit Skills und einem eigenen MCP-Server.
+
+## Ausgangslage
+
+Ibis Studio löst die «Lernstation» ab, ein claude.ai-Artifact aus dem Magpie-Projekt *tutor*. Sie lief vom 27. November 2026 an mit:
+
+- **Mathe:** Dezimalzahlen
+- **Französisch:** *dis donc!* Unité 2, mit Lernkartei und Hörverstehen
+- **Organisation:** Prüfungen mit Lernplan, Lerntricks, Verlauf mit Stolpersteinen
+- **Papier:** Arbeitsblätter zum Ausdrucken
+
+| Pfad | Inhalt |
+|---|---|
+| `docs/vorgeschichte-lernstation.md` | Technische Doku der Lernstation: Datenmodell, Aufgaben-Architektur, Fehlerdiagnose, Lernkartei, Audio, Arbeitsblatt-Design, Einsatz der Skills `teach` und `solve-math-rigorously`, Ausblick (Abschnitt 10) |
+| `reference/lernstation/` | Quellcode der Lernstation und der Generatoren als Vorlage. Nicht Teil der App, wird schrittweise übernommen. |
+
+## Grundsätze
+
+- **Üben ohne KI:** Aufgaben, Lernkartei, Lernplan und Hören sind deterministischer Code. Sie laufen offline, schnell und ohne Kosten.
+- **Claude für Jobs:** Claude Code übernimmt Jobs mit festem Auftrag und eng begrenzten Werkzeugen. Die Ergebnisse landen in einem Eingang, den Papa freigibt.
+- **Daten als Dateien:** Markdown und JSON in einem Lern-Ordner, versioniert mit git.
+- **Kindersicherheit und Datenschutz:**
+  - Keine freien KI-Aufrufe aus Levins Oberflächen.
+  - Private Angaben aus Heften (Adresse, Namen der Familie) kommen nie in Übungen.
+  - API-Schlüssel und andere Geheimnisse gehören nie ins Repository.
+
+## Nächste Schritte
+
+1. Mit Levin die Oberflächen auf Papier skizzieren.
+2. Technik wählen (Tauri, Electron oder lokale Web-App) und den Lern-Ordner anlegen.
+3. Die Üben-Oberfläche aus `reference/lernstation/` übernehmen.
+4. Erster Claude-Job: «Wörterliste fotografieren → Lernkartei».

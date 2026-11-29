@@ -1,0 +1,1317 @@
+<title>Levins Lernstation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&display=swap">
+<style>
+/* Layout: eine Heftseite auf Karopapier. Schmale Spalte, Reiter oben, jede Ansicht ein Blatt. */
+:root {
+  --paper: #f7f8fb;
+  --grid: rgba(31, 79, 209, 0.07);
+  --sheet: #ffffff;
+  --ink: #1b2747;
+  --muted: #5a647e;
+  --line: #d8dce7;
+  --blue: #1f4fd1;
+  --blue-soft: #e7eeff;
+  --orange: #b86d22;
+  --orange-soft: #fcefdf;
+  --good: #1b7f45;
+  --good-soft: #e1f4e8;
+  --bad: #b83a26;
+  --bad-soft: #fbe6e1;
+  --f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body: "Lexend", "Avenir Next", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
+    --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717; --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
+  --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717; --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 56px;
+}
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 800; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--blue); }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.ruler { width: 100%; max-width: 320px; height: 22px; display: block; }
+.ruler line { stroke: var(--orange); }
+.ruler text { fill: var(--orange); font: 600 10px var(--f-body); }
+
+nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+nav.tabs a {
+  text-decoration: none; color: var(--ink); background: var(--sheet); border: 1.5px solid var(--line);
+  padding: 7px 14px; border-radius: 999px; font-weight: 500; font-size: 0.95rem;
+}
+nav.tabs a[aria-current="page"] { background: var(--blue); border-color: var(--blue); color: var(--sheet); }
+nav.tabs a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.sheet { background: var(--sheet); border: 1.5px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--orange); }
+.notice { padding: 10px 14px; border-radius: 10px; background: var(--orange-soft); color: var(--ink); font-size: 0.9rem; }
+
+button, .btn {
+  font: 500 1rem var(--f-body); cursor: pointer; border-radius: 10px; padding: 10px 16px;
+  border: 1.5px solid var(--blue); background: var(--blue); color: var(--sheet); text-decoration: none; display: inline-block;
+}
+button.ghost { background: transparent; color: var(--blue); }
+button.quiet { background: transparent; color: var(--muted); border-color: var(--line); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 0.95rem; min-width: 0; }
+input, select, textarea {
+  font: 400 1rem var(--f-body); color: var(--ink); background: var(--paper); border: 1.5px solid var(--line);
+  border-radius: 10px; padding: 9px 12px; width: 100%;
+}
+textarea { min-height: 80px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+
+/* Start */
+.hero-exam { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+.countdown { width: 92px; height: 92px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; text-align: center; line-height: 1; }
+.countdown b { font: 800 2.1rem var(--f-display); display: block; }
+.countdown span { font-size: 0.75rem; }
+
+/* Prüfungen */
+.exam { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--sheet); cursor: pointer; text-align: left; color: var(--ink); font-weight: 400; }
+.exam[aria-pressed="true"] { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+.exam .date { text-align: center; border-right: 1.5px dashed var(--line); padding-right: 10px; }
+.exam-title { font: 600 1.1rem var(--f-display); }
+.exam .date b { font: 800 1.5rem var(--f-display); display: block; line-height: 1; }
+.exam .date span { font-size: 0.75rem; color: var(--muted); }
+.pill { font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); white-space: nowrap; }
+.pill.warn { background: var(--orange-soft); color: var(--orange); }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.past { background: var(--line); color: var(--muted); }
+
+.plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.plan li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px 0; border-top: 1px dashed var(--line); }
+.plan li:first-child { border-top: 0; }
+.plan input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--good); margin-top: 3px; }
+.plan .when { font-size: 0.8rem; color: var(--muted); }
+.plan li.done h3 { text-decoration: line-through; color: var(--muted); }
+.plan li.today h3::after { content: " · heute"; color: var(--orange); font-family: var(--f-body); font-size: 0.85rem; font-weight: 600; }
+
+/* Üben */
+.progress { display: flex; gap: 4px; }
+.progress i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.progress i.ok { background: var(--good); }
+.progress i.no { background: var(--bad); }
+.progress i.now { background: var(--blue); }
+.task { font-size: 1.15rem; font-weight: 500; }
+.task .big { font: 800 1.35rem var(--f-display); color: var(--blue); }
+.answer-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 1.15rem; }
+.answer-row input { width: 120px; font-size: 1.15rem; text-align: center; font-variant-numeric: tabular-nums; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice button { font: 800 1.5rem var(--f-display); padding: 18px; background: var(--paper); color: var(--ink); border-color: var(--line); }
+.choice button.word { font-size: 1.15rem; }
+.bio { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); line-height: 1.6; }
+.answer-row input.text { width: min(100%, 360px); text-align: left; font-variant-numeric: normal; }
+.accents { display: flex; flex-wrap: wrap; gap: 6px; }
+.accents button { min-width: 44px; padding: 8px 10px; font-size: 1.1rem; }
+.choice button.picked { border-color: var(--blue); background: var(--blue-soft); }
+.numline { width: 100%; height: auto; display: block; }
+.numline .axis { stroke: var(--ink); stroke-width: 2; }
+.numline .tick { stroke: var(--ink); stroke-width: 1.2; }
+.numline .lbl { fill: var(--ink); font: 600 15px var(--f-body); }
+.numline .arrow { fill: var(--orange); }
+.hint { border-left: 4px solid var(--orange); background: var(--orange-soft); padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.95rem; }
+.feedback { padding: 12px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
+.feedback.ok { background: var(--good-soft); }
+.feedback.ok strong { color: var(--good); }
+.feedback.no { background: var(--bad-soft); }
+.feedback.no strong { color: var(--bad); }
+.timer { font: 800 3rem var(--f-display); color: var(--blue); font-variant-numeric: tabular-nums; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.mode { text-align: left; background: var(--sheet); color: var(--ink); border: 1.5px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 6px; font-weight: 400; }
+.mode:hover { border-color: var(--blue); }
+.mode h3 { color: var(--blue); }
+.mistake { padding: 10px 0; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 2px; }
+.feel { display: flex; flex-wrap: wrap; gap: 8px; }
+.feel button { background: var(--paper); color: var(--ink); border-color: var(--line); }
+.feel button[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+
+/* Lerntricks */
+.tricks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.trick { background: var(--sheet); border: 1.5px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.trick .do { font-size: 0.9rem; border-top: 1px dashed var(--line); padding-top: 8px; }
+.trick .do b { color: var(--orange); }
+
+/* Verlauf */
+.hist { display: flex; flex-direction: column; }
+.hist .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px dashed var(--line); }
+.hist .item:first-child { border-top: 0; }
+.bar { height: 8px; border-radius: 4px; background: var(--bad-soft); overflow: hidden; grid-column: 1 / -1; }
+.bar i { display: block; height: 100%; background: var(--good); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 480px) {
+  .exam { grid-template-columns: 56px 1fr; }
+  .exam .pill { grid-column: 2; justify-self: start; }
+  .hero-exam { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: rise 0.25s ease-out both; }
+  @keyframes rise { from { transform: translateY(6px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <p class="eyebrow">Lernstation</p>
+    <h1>Hallo Levin!</h1>
+    <svg class="ruler" viewBox="0 0 320 22" aria-hidden="true" id="ruler"></svg>
+  </header>
+  <nav class="tabs" aria-label="Bereiche">
+    <a href="#start" data-view="start">Start</a>
+    <a href="#pruefungen" data-view="pruefungen">Prüfungen</a>
+    <a href="#ueben" data-view="ueben">Üben</a>
+    <a href="#lerntricks" data-view="lerntricks">Lerntricks</a>
+    <a href="#verlauf" data-view="verlauf">Verlauf</a>
+  </nav>
+  <div id="status"></div>
+  <main id="view" class="stack"></main>
+</div>
+
+<script>
+"use strict";
+/* ---------- kleine Helfer ---------- */
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, text) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; }
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* Zahlen intern als ganze Tausendstel: 1340 = 1.34 */
+function fmt(m) { const i = Math.floor(m / 1000), f = m % 1000; return f ? i + "." + String(f).padStart(3, "0").replace(/0+$/, "") : String(i); }
+function fmtD(m, d) { const i = Math.floor(m / 1000), f = String(m % 1000).padStart(3, "0").slice(0, d); return d ? i + "." + f : String(i); }
+function parseMicro(s) {
+  if (s == null) return null;
+  s = String(s).trim().replace(/\s/g, "").replace(",", ".");
+  if (!/^(\d+(\.\d{0,6})?|\.\d{1,6})$/.test(s)) return null;
+  let [i, f = ""] = s.split(".");
+  return parseInt(i || "0", 10) * 1e6 + parseInt((f + "000000").slice(0, 6), 10);
+}
+const same = (s, m) => parseMicro(s) === m * 1000;
+
+/* Datum */
+function todayISO() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function toDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
+function addDays(iso, n) { const d = toDate(iso); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function daysBetween(a, b) { return Math.round((toDate(b) - toDate(a)) / 86400000); }
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const MO = ["Jan", "Feb", "März", "April", "Mai", "Juni", "Juli", "Aug", "Sept", "Okt", "Nov", "Dez"];
+function niceDate(iso) { const d = toDate(iso); return WD[d.getDay()] + ", " + d.getDate() + ". " + MO[d.getMonth()]; }
+function inDays(n) { return n === 0 ? "heute" : n === 1 ? "morgen" : n < 0 ? "vorbei" : "in " + n + " Tagen"; }
+
+/* ---------- Lerntricks ---------- */
+const TRICKS = {
+  themenliste: { name: "Themenliste", kurz: "Erst schauen, was drankommt.", text: "Bevor du lernst, schreibst du auf, was in der Prüfung drankommt. Dann hakst du ab, was du schon gut kannst. So weisst du, wo du anfangen musst.", tun: "Schau ins Heft und in die Arbeitsblätter und schreib 3 bis 6 Themen auf." },
+  abrufen: { name: "Aus dem Kopf holen", kurz: "Heft zu, Kopf an.", text: "Mach das Heft zu und schreib auf, was du noch weisst. Danach kontrollierst du. Das ist anstrengender als nochmals lesen. Genau deshalb bleibt es länger im Kopf.", tun: "Bei jeder Aufgabe zuerst selbst überlegen und eine Antwort hinschreiben. Erst dann den Tipp oder die Lösung anschauen." },
+  verteilen: { name: "Verteilen statt pauken", kurz: "Lieber oft und kurz.", text: "Viermal 15 Minuten an verschiedenen Tagen bringen mehr als eine Stunde am Abend vor der Prüfung. Dazwischen vergisst du ein bisschen, und beim Wiederholen wird es fester.", tun: "Halte dich an deinen Lernplan: jeden Schritt an einem anderen Tag." },
+  mischen: { name: "Mischen", kurz: "Aufgaben durcheinander.", text: "Übe verschiedene Aufgabentypen durcheinander. Dann musst du jedes Mal überlegen, welche Art Aufgabe das ist. Genau das musst du in der Prüfung auch.", tun: "Die Übungen hier sind schon gemischt. Im Heft: abwechselnd aus verschiedenen Seiten rechnen." },
+  erklaeren: { name: "Erklären", kurz: "Wer erklärt, versteht.", text: "Erklär jemandem, wie es geht: Papa, Mama oder einem Kuscheltier. Wo du ins Stocken kommst, ist eine Lücke. Die schaust du dann nochmals an.", tun: "Erklär in 2 Minuten, wie man die Nachbar-Hundertstel von 6.19 findet." },
+  fehler: { name: "Fehler-Jagd", kurz: "Fehler sind Hinweise.", text: "Fehler zeigen dir, was du noch lernen kannst. Rechne die Aufgabe nochmals ohne Hilfe. Die Lernstation bringt deine Fehler beim nächsten Üben automatisch wieder.", tun: "Schau im Verlauf, welcher Stolperstein am häufigsten ist, und übe genau den." },
+  bild: { name: "Zeichnen", kurz: "Mach ein Bild dazu.", text: "Zeichne die Aufgabe, zum Beispiel einen Zahlenstrahl. Bild und Worte zusammen merkst du dir besser als nur Worte.", tun: "Bei Dezimalzahlen: einen Zahlenstrahl zeichnen und die Zahlen eintragen." },
+  lernkartei: { name: "Lernkartei", kurz: "Wörter wandern durch Fächer.", text: "Jedes Wort liegt in einem Fach. Weisst du es, rutscht es ein Fach weiter und kommt erst in ein paar Tagen wieder. Weisst du es nicht, muss es zurück ins erste Fach. So übst du vor allem die Wörter, die du noch nicht kannst.", tun: "Unter «Üben» bei Französisch die Lernkartei starten: jeden Tag 10 Wörter, immer mit le, la oder les." },
+  probe: { name: "Probeprüfung", kurz: "Üben wie echt.", text: "Mach eine Übung wie in der richtigen Prüfung: mit Zeit, ohne Tipps, ohne Nachschauen. So merkst du, was schon sitzt und wo du noch üben musst.", tun: "Starte unter «Üben» die Probeprüfung." },
+  schlaf: { name: "Schlafen", kurz: "Das Gehirn lernt im Schlaf weiter.", text: "Im Schlaf sortiert dein Gehirn, was du gelernt hast. Am Abend vor der Prüfung nur kurz wiederholen und dann früh ins Bett.", tun: "Am Abend vorher: 10 Minuten Themenliste anschauen, dann schlafen." }
+};
+
+/* ---------- Lernplan ---------- */
+const STEPS = [
+  { key: "ueberblick", prio: 1, off: 10, titel: "Überblick: Was kommt dran?", trick: "themenliste" },
+  { key: "erklaeren", prio: 5, off: 8, titel: "Erklär es jemandem", trick: "erklaeren" },
+  { key: "ueben", prio: 2, off: 7, titel: "Gemischt üben", trick: "mischen", practice: "normal" },
+  { key: "fehler", prio: 4, off: 5, titel: "Fehler-Jagd", trick: "fehler", practice: "normal" },
+  { key: "probe", prio: 3, off: 3, titel: "Probeprüfung", trick: "probe", practice: "probe" },
+  { key: "kurz", prio: 2.5, off: 1, titel: "Kurz wiederholen, früh schlafen", trick: "schlaf" }
+];
+function makePlan(examISO, fromISO) {
+  const left = daysBetween(fromISO, examISO);
+  if (left <= 0) return [];
+  if (left > 10) return STEPS.map((s) => ({ key: s.key, datum: addDays(examISO, -s.off) }));
+  const m = Math.min(STEPS.length, left);
+  const chosen = STEPS.slice().sort((a, b) => a.prio - b.prio).slice(0, m);
+  const ordered = STEPS.filter((s) => chosen.includes(s));
+  return ordered.map((s, i) => ({ key: s.key, datum: addDays(fromISO, m === 1 ? left - 1 : Math.round(i * (left - 1) / (m - 1))) }));
+}
+const stepOf = (key) => STEPS.find((s) => s.key === key);
+const isMathDecimal = (ex) => !!ex && ex.fach === "Mathematik" && /dezimal|komma|zahlenstrahl|zehntel|hundertstel/i.test((ex.thema || "") + " " + (ex.notiz || ""));
+
+/* ---------- Aufgaben ---------- */
+const UNIT = { 100: ["Zehntel", 1], 10: ["Hundertstel", 2], 1: ["Tausendstel", 3] };
+const TYPE_LABEL = { nachbar: "Nachbarzahlen", zwischen: "Zahl dazwischen", strahl: "Zahlenstrahl", zaehlen: "Zählen in Schritten", vergleich: "Vergleichen",
+  "fr-wort": "Wörter", "fr-mmm": "mon, ma, mes", "fr-verbe": "est/sont, s'appelle/s'appellent", "fr-lien": "Lionels Familie", "fr-devinette": "Devinette",
+  "fr-bio": "Lernziel 1 · Kurzbiografie", "fr-fiche": "Lernziel 3 · Steckbrief", "fr-langues": "Lernziel S · Sprachen vergleichen", "fr-k": "Lernziel K · Sprachfamilien", "fr-hoer": "Hörverstehen" };
+const isFrench = (ex) => !!ex && ex.fach === "Französisch";
+const subjectOf = (ex) => isMathDecimal(ex) ? "math" : isFrench(ex) ? "fr" : null;
+const SUBJ_THEMA = { math: "Dezimalzahlen", fr: "Französisch: Famille" };
+const sessionSubj = (s) => /^Französisch/.test(s.thema || "") ? "fr" : "math";
+const LINES = [
+  { s: 0, e: 1000, t: 100, maj: 5 }, { s: 1000, e: 2000, t: 100, maj: 5 }, { s: 1300, e: 1400, t: 10, maj: 5 },
+  { s: 500, e: 600, t: 5, maj: 10 }, { s: 1640, e: 1650, t: 1, maj: 5 }, { s: 14000, e: 15000, t: 50, maj: 5 }, { s: 8800, e: 8900, t: 5, maj: 10 }
+];
+const STEP_BOUND = { 200: 1000, 20: 100, 50: 100, 2: 10, 250: 1000, 25: 100 };
+
+/* Stolpersteine (Sammlung `fokus`, von Claude gepflegt): Nachbarzahlen bei Zahlen mit mehr Stellen
+   (2.785 → 2.7 und 2.8, nicht 2.685 und 2.885) und Zählen über einen vollen Zehntel oder ein Ganzes (0.102 → 0.1 → 0.098). */
+const FOCUS_BACK = [[2, 100], [2, 1000], [20, 100], [20, 1000], [50, 1000], [25, 100], [250, 1000]];
+function genFocus(typ) {
+  if (typ === "nachbar") {
+    const unit = pick([100, 100, 10]), g = unit === 100 ? pick([10, 1]) : 1;
+    for (;;) { const x = ri(1, Math.floor(20000 / g)) * g; if (x % unit !== 0 && x > unit) return { typ, x, unit }; }
+  }
+  const [step, B] = pick(FOCUS_BACK), k = ri(1, Math.floor(20000 / B) - 1);
+  if (Math.random() < 0.75) return { typ: "zaehlen", s: k * B + step * ri(1, 2), step, dir: -1, B };
+  return { typ: "zaehlen", s: k * B - step * ri(1, 2), step, B };
+}
+const activeFocus = () => S.fokus.find((f) => f.aktiv) || null;
+const specKey = (sp) => JSON.stringify(Object.keys(sp).filter((k) => k !== "repeat" && k !== "vomBlatt").sort().map((k) => [k, sp[k]]));
+
+function genSpec(typ) {
+  if ((typ === "nachbar" || typ === "zaehlen") && activeFocus() && Math.random() < 0.5) return genFocus(typ);
+  if (typ === "nachbar") {
+    const unit = pick([100, 10, 1]);
+    if (Math.random() < 0.4) { /* über eine Grenze: 3 → 2.99 und 3.01, 2.96 → 2.9 und 3 */
+      const B = unit * 10, base = ri(1, Math.floor(20000 / B)) * B;
+      return { typ, x: unit > 1 && Math.random() < 0.5 ? base - ri(1, unit - 1) : base, unit };
+    }
+    for (;;) { const d = ri(0, 3); const g = [1000, 100, 10, 1][d]; const x = ri(1, Math.floor(20000 / g)) * g; if (x > unit) return { typ, x, unit }; }
+  }
+  if (typ === "zwischen") {
+    const unit = pick([100, 10]);
+    let a = unit === 100 ? ri(0, 99) * 100 : ri(0, 999) * 10;
+    if (unit === 10 && Math.random() < 0.35) a = ri(1, 99) * 100 - 10; /* wie 0.39 und 0.4 */
+    return { typ, a: Math.max(a, 0), unit };
+  }
+  if (typ === "strahl") { const c = ri(0, LINES.length - 1); const n = (LINES[c].e - LINES[c].s) / LINES[c].t; return { typ, c, k: ri(1, n - 1) }; }
+  if (typ === "zaehlen") {
+    const step = pick([200, 20, 50, 2, 250, 25]); const B = STEP_BOUND[step];
+    const hi = Math.floor(20000 / B);
+    if (Math.random() < 0.4) { let s = ri(1, hi) * B + step * ri(1, 2); while (s - 3 * step <= 0) s += B; return { typ, s, step, dir: -1 }; }
+    const s = ri(1, hi) * B - step * ri(1, 2);
+    return { typ, s: Math.max(s, step), step };
+  }
+  /* vergleich: oft eine längere, aber kleinere Zahl */
+  const a = ri(2, 9) * 100 + ri(0, 9) * 1000;
+  const b = Math.random() < 0.7 ? a - 100 + ri(11, 99) : a + ri(1, 9) * 10 - (Math.random() < 0.5 ? 0 : 100);
+  const pair = shuffle([a, b === a ? a + 5 : b]);
+  return { typ, a: pair[0], b: pair[1] };
+}
+
+/* ---------- Französisch: dis donc! Unité 2 «Drôle de famille» ---------- */
+/* [id, französisch (Alternativen mit |), deutsch (Alternativen mit |), Lernziel, plus?] */
+const VOC = [
+  ["famille", "la famille", "die Familie", 1], ["enfant", "un enfant|une enfant", "ein Kind", 1],
+  ["mere", "la mère|la maman", "die Mutter", 2], ["pere", "le père|le papa", "der Vater", 2], ["parents", "les parents", "die Eltern", 2],
+  ["soeur", "la sœur", "die Schwester", 2], ["frere", "le frère", "der Bruder", 2], ["gmere", "la grand-mère", "die Grossmutter", 2],
+  ["gpere", "le grand-père", "der Grossvater", 2], ["gparents", "les grands-parents", "die Grosseltern", 2], ["tante", "la tante", "die Tante", 2],
+  ["oncle", "un oncle|l'oncle", "ein Onkel|der Onkel", 2], ["cousine", "la cousine", "die Cousine", 2], ["cousin", "le cousin", "der Cousin", 2],
+  ["bebe", "le bébé", "das Baby|das Kleinkind", 2], ["fille", "la fille", "die Tochter|das Mädchen", 2], ["fils", "le fils", "der Sohn", 2],
+  ["voici", "voici|voilà", "hier ist|da ist", 2], ["ilest", "il est", "er ist", 2], ["elleest", "elle est", "sie ist", 2],
+  ["ilssont", "ils sont|elles sont", "sie sind", 2], ["cest", "c'est", "das ist", 2], ["cestfam", "C'est ma famille.", "Das ist meine Familie.", 2],
+  ["cesont", "ce sont", "das sind", 2], ["cesontgp", "Ce sont mes grands-parents.", "Das sind meine Grosseltern.", 2], ["qui", "qui?", "wer?", 2],
+  ["ilsap", "il s'appelle", "er heisst", 2], ["ellesap", "elle s'appelle", "sie heisst", 2], ["ilssap", "ils s'appellent|elles s'appellent", "sie heissen", 2],
+  ["lionel", "Lionel est le frère de Nathalie.", "Lionel ist der Bruder von Nathalie.", 2],
+  ["fiche", "la fiche personnelle", "der Steckbrief", 3], ["nom", "le nom", "der Name", 3], ["prenom", "le prénom", "der Vorname", 3],
+  ["langue", "la langue", "die Sprache", 3], ["parle", "Je parle allemand, français et anglais.", "Ich spreche Deutsch, Französisch und Englisch.", 3],
+  ["acteur", "un acteur", "ein Schauspieler", 1, 1], ["muet", "le cinéma muet", "der Stummfilm", 1, 1], ["marie", "marié|mariée", "verheiratet", 1, 1],
+  ["onze", "onze", "elf", 1, 1], ["pfils", "le petit-fils", "der Enkel", 2, 1], ["pfille", "la petite-fille", "die Enkelin", 2, 1],
+  ["chien", "le chien", "der Hund", 2, 1], ["chat", "le chat", "die Katze", 2, 1], ["membre", "le membre de la famille", "das Familienmitglied", 2, 1],
+  ["arbre", "un arbre généalogique|l'arbre généalogique", "ein Stammbaum|der Stammbaum", 2, 1], ["age", "l'âge", "das Alter", 3, 1],
+  ["adresse", "une adresse|l'adresse", "eine Adresse|die Adresse", 3, 1], ["pays", "le pays", "das Land", 3, 1], ["signature", "la signature", "die Unterschrift", 3, 1],
+  ["drapeau", "le drapeau", "die Fahne", 3, 1], ["italien", "l'italien", "Italienisch", 3, 1], ["espagnol", "l'espagnol", "Spanisch", 3, 1]
+].map(([id, fr, de, lz, plus]) => ({ id, fr: fr.split("|"), de: de.split("|"), lz, plus: !!plus }));
+const VOC_BY = Object.fromEntries(VOC.map((v) => [v.id, v])), VOC_ALL = VOC;
+/* mon/ma/mes: [Wort, Geschlecht m|f|p] */
+const MMM = [["grand-père", "m"], ["grand-mère", "f"], ["parents", "p"], ["cousin", "m"], ["cousine", "f"], ["tante", "f"], ["oncle", "m"], ["frère", "m"],
+  ["sœur", "f"], ["père", "m"], ["mère", "f"], ["grands-parents", "p"], ["cousins", "p"], ["cousines", "p"], ["fils", "m"], ["fille", "f"], ["bébé", "m"],
+  ["chat", "m"], ["chien", "m"], ["famille", "f"], ["cahier", "m"], ["trousse", "f"], ["livres", "p"], ["gomme", "f"], ["classeurs", "p"], ["crayon", "m"]];
+const MMM_ART = { m: "le", f: "la", p: "les" };
+/* est/sont und s'appelle/s'appellent, alles wahre Sätze über Lionels Familie */
+const VERB = [["Jérémy ___ le père de Lionel.", "est"], ["Nathalie ___ la sœur de Pascal.", "est"], ["Alain et Sophie ___ les cousins de Lionel.", "sont"],
+  ["Georges et Yvette ___ les grands-parents de Nathalie.", "sont"], ["Lionel et Pascal ___ les petits-fils de Georges.", "sont"], ["Joëlle ___ la tante de Lionel.", "est"],
+  ["Toufou ___ le chien de Lionel.", "est"], ["Ce ___ mes grands-parents.", "sont"], ["Lionel et Pascal ___ les frères de Nathalie.", "sont"], ["Cédric ___ l'oncle de Pascal.", "est"],
+  ["Le père de Lionel ___ Jérémy.", "s'appelle"], ["Les parents de Jérémy ___ Georges et Yvette.", "s'appellent"], ["La cousine de Lionel ___ Sophie.", "s'appelle"],
+  ["Le chat ___ Flèche.", "s'appelle"], ["Les cousins de Nathalie ___ Alain et Sophie.", "s'appellent"], ["Le bébé ___ Carmen.", "s'appelle"],
+  ["La mère de Lionel ___ Mireille.", "s'appelle"], ["Les frères de Nathalie ___ Lionel et Pascal.", "s'appellent"], ["Les grands-parents de Lionel ___ Georges et Yvette.", "s'appellent"]];
+/* Lionels Familie: [Person, Bezugsperson, Antwort mit Begleiter] */
+const LIEN = [["Jérémy", "Lionel", "le père"], ["Mireille", "Pascal", "la mère"], ["Nathalie", "Lionel", "la sœur"], ["Pascal", "Nathalie", "le frère"],
+  ["Georges", "Lionel", "le grand-père"], ["Yvette", "Nathalie", "la grand-mère"], ["Cédric", "Lionel", "l'oncle"], ["Joëlle", "Pascal", "la tante"],
+  ["Alain", "Lionel", "le cousin"], ["Sophie", "Nathalie", "la cousine"], ["Lionel", "Jérémy", "le fils"], ["Nathalie", "Mireille", "la fille"],
+  ["Lionel", "Georges", "le petit-fils"], ["Sophie", "Georges", "la petite-fille"], ["Alain", "Sophie", "le frère"], ["Carmen", "Sophie", "la sœur"]];
+const DEVI = [["Le père de ma mère, c'est …", "mon grand-père"], ["La mère de mon père, c'est …", "ma grand-mère"], ["La sœur de mon père, c'est …", "ma tante"],
+  ["Le frère de ma mère, c'est …", "mon oncle"], ["Le fils de ma tante, c'est …", "mon cousin"], ["La fille de mon oncle, c'est …", "ma cousine"],
+  ["Le fils de mes parents (pas moi!), c'est …", "mon frère"], ["La fille de mes parents (pas moi!), c'est …", "ma sœur"], ["Les parents de mon père, ce sont …", "mes grands-parents"],
+  ["La fille de la sœur de ma mère, c'est …", "ma cousine"], ["Le fils du frère de mon père, c'est …", "mon cousin"], ["Le père de mon cousin, c'est …", "mon oncle"],
+  ["La mère de ma cousine, c'est …", "ma tante"], ["Le père de mon père, c'est …", "mon grand-père"], ["Le mari de ma mère, c'est …", "mon père"]];
+/* Lernziel 1: Kurzbiografien (eigene Texte im Stil von S. 44), Fragen auf Deutsch: [Frage, richtig, falsch, falsch] */
+const BIO = [
+  { text: "Charlie Chaplin est né à Londres le 16 avril 1889. Il était acteur. Il est connu pour son personnage de Charlot, avec un chapeau melon et une canne. Il s'est marié quatre fois et il a eu onze enfants. Il est mort le 25 décembre 1977 à Vevey, en Suisse.",
+    qs: [["In welcher Stadt ist Charlie Chaplin geboren?", "in London", "in Vevey", "in Paris"], ["Wie viele Kinder hatte er?", "elf", "vier", "sechzehn"],
+      ["Wie oft war er verheiratet?", "viermal", "einmal", "elfmal"], ["Was war sein Beruf?", "Schauspieler", "Musiker", "Lehrer"], ["Wo ist er gestorben?", "in Vevey in der Schweiz", "in London", "in Hollywood"]] },
+  { text: "Roger Federer est né à Bâle, en Suisse. Il est joueur de tennis. Il parle allemand, français et anglais. Il est marié avec Mirka. Ils ont quatre enfants: deux filles et deux fils.",
+    qs: [["In welcher Stadt ist Roger Federer geboren?", "in Basel", "in Bern", "in Genf"], ["Was ist er von Beruf?", "Tennisspieler", "Fussballspieler", "Schauspieler"],
+      ["Wie viele Kinder hat er?", "vier", "zwei", "elf"], ["Welche Sprachen spricht er?", "Deutsch, Französisch und Englisch", "nur Deutsch", "Italienisch und Spanisch"],
+      ["Wie heisst seine Frau?", "Mirka", "Roger", "Bâle"]] },
+  { text: "Léa Martin a onze ans. Elle habite à Fribourg, en Suisse. Son père s'appelle Marc et sa mère s'appelle Sandrine. Elle a un frère, Hugo, et une sœur, Chloé. Sa grand-mère habite en Italie. Léa parle français et allemand. Elle a un chat. Il s'appelle Minou.",
+    qs: [["Wie alt ist Léa?", "11 Jahre", "10 Jahre", "12 Jahre"], ["Wie heisst ihre Mutter?", "Sandrine", "Chloé", "Minou"], ["Wie viele Geschwister hat Léa?", "zwei", "eins", "keine"],
+      ["Wo wohnt ihre Grossmutter?", "in Italien", "in Fribourg", "in Frankreich"], ["Wer ist Minou?", "ihre Katze", "ihre Schwester", "ihr Hund"]] }
+];
+/* Lernziel 3: Steckbrief. Auswahl: [Frage, richtig, falsch, falsch]; Schreiben: [Deutsch, Französisch-Alternativen] */
+const FICHE_Q = [
+  ["Was bedeutet «le prénom» im Steckbrief?", "der Vorname", "der Familienname", "das Alter"], ["Was bedeutet «le nom» im Steckbrief?", "der Familienname", "der Vorname", "das Land"],
+  ["Was bedeutet «l'âge»?", "das Alter", "die Adresse", "die Sprache"], ["Was bedeutet «le pays»?", "das Land", "die Stadt", "der Vater"],
+  ["Was bedeutet «les langues»?", "die Sprachen", "die Länder", "die Lieder"], ["Was bedeutet «la signature»?", "die Unterschrift", "die Adresse", "der Name"],
+  ["Was bedeutet «l'adresse électronique»?", "die E-Mail-Adresse", "die Wohnadresse", "die Telefonnummer"], ["Was bedeutet «la matière préférée»?", "das Lieblingsfach", "das Lieblingsessen", "die Lieblingsmusik"],
+  ["Was bedeutet «le film préféré»?", "der Lieblingsfilm", "die Lieblingsmusik", "das Lieblingsfach"],
+  ["In welches Feld schreibst du «Suisse»?", "Pays", "Langues", "Prénom"], ["In welches Feld schreibst du «11 ans»?", "Âge", "Adresse", "Nom"],
+  ["In welches Feld schreibst du «français et allemand»?", "Langues", "Pays", "Matière préférée"], ["In welches Feld schreibst du «dessin»?", "Matière préférée", "Langues", "Signature"],
+  ["In welches Feld schreibst du «Rue du Lac 5, 1800 Vevey»?", "Adresse", "Pays", "Adresse électronique"], ["In welches Feld schreibst du deinen Vornamen?", "Prénom", "Nom", "Signature"]];
+const FICHE_T = [["Ich spreche Deutsch und Französisch.", "Je parle allemand et français."], ["Ich spreche Deutsch, Französisch und Englisch.", "Je parle allemand, français et anglais."],
+  ["Ich bin 11 Jahre alt.", "J'ai 11 ans.|J'ai onze ans."], ["Ich heisse Emma.", "Je m'appelle Emma."]];
+/* Lernziel S: Familienwörter in mehreren Sprachen (S. 60–62) */
+const LANGS = { "français": ["la mère", "le père", "la grand-mère", "le grand-père"], "anglais": ["the mother", "the father", "the grandmother", "the grandfather"],
+  "espagnol": ["la madre", "el padre", "la abuela", "el abuelo"], "italien": ["la madre", "il padre", "la nonna", "il nonno"],
+  "allemand": ["die Mutter", "der Vater", "die Grossmutter", "der Grossvater"], "néerlandais": ["de moeder", "de vader", "de grootmoeder", "de grootvader"],
+  "suédois": ["mamma", "pappa", "farmor", "farfar"] };
+const PAYS = [["la Suisse", "die Schweiz"], ["la France", "Frankreich"], ["l'Allemagne", "Deutschland"], ["l'Italie", "Italien"], ["l'Espagne", "Spanien"],
+  ["le Royaume-Uni", "Grossbritannien"], ["la Suède", "Schweden"], ["les Pays-Bas", "die Niederlande"]];
+/* Lernziel K: Sprachfamilien (S. 55) */
+const KFAM = [["Wie viele Landessprachen hat die Schweiz?", "vier", "drei", "fünf"],
+  ["Welches sind die vier Landessprachen der Schweiz?", "Deutsch, Französisch, Italienisch, Rätoromanisch", "Deutsch, Französisch, Italienisch, Englisch", "Deutsch, Französisch, Spanisch, Rätoromanisch"],
+  ["Zu welcher Sprachfamilie gehört Deutsch?", "zu den germanischen Sprachen", "zu den romanischen Sprachen", "zu den slawischen Sprachen"],
+  ["Zu welcher Sprachfamilie gehört Französisch?", "zu den romanischen Sprachen", "zu den germanischen Sprachen", "zu den keltischen Sprachen"],
+  ["Zu welcher Sprachfamilie gehört Italienisch?", "zu den romanischen Sprachen", "zu den germanischen Sprachen", "zu den slawischen Sprachen"],
+  ["Zu welcher Sprachfamilie gehört Rätoromanisch?", "zu den romanischen Sprachen", "zu den germanischen Sprachen", "zu den keltischen Sprachen"],
+  ["Welche Landessprache ist keine romanische Sprache?", "Deutsch", "Französisch", "Rätoromanisch"],
+  ["Aus welcher alten Sprache sind die romanischen Sprachen entstanden?", "aus Latein", "aus Gotisch", "aus Sanskrit"],
+  ["Zu welcher grossen Sprachfamilie gehören fast alle Sprachen Europas?", "zu den indoeuropäischen Sprachen", "zu den keltischen Sprachen", "zu den baltischen Sprachen"],
+  ["Wie viele Sprachen gibt es ungefähr auf der Welt?", "etwa 7000", "etwa 70", "etwa 700"],
+  ["Welche Sprache ist germanisch, wie Deutsch?", "Englisch", "Spanisch", "Italienisch"], ["Welche Sprache ist romanisch, wie Französisch?", "Spanisch", "Englisch", "Schwedisch"]];
+const LZ_FR = { "1": "Kurzbiografie lesen", "2": "Familie benennen", "3": "Steckbrief", "H": "Hörverstehen", "S": "Sprachen vergleichen (nicht im Test)", "K": "Sprachfamilien (nicht im Test)" };
+const DE_REL = { "le père": "der Vater", "la mère": "die Mutter", "la sœur": "die Schwester", "le frère": "der Bruder", "le grand-père": "der Grossvater", "la grand-mère": "die Grossmutter",
+  "l'oncle": "der Onkel", "la tante": "die Tante", "le cousin": "der Cousin", "la cousine": "die Cousine", "le fils": "der Sohn", "la fille": "die Tochter", "le petit-fils": "der Enkel", "la petite-fille": "die Enkelin" };
+const REL_M = ["le père", "le frère", "le grand-père", "l'oncle", "le cousin", "le fils", "le petit-fils"], REL_F = ["la mère", "la sœur", "la grand-mère", "la tante", "la cousine", "la fille", "la petite-fille"];
+
+/* Hörtexte wie im Test: jemand stellt sich vor, Fragen auf Deutsch [Frage, richtig, falsch, falsch] */
+const HOERTEXT = [
+  { text: "Bonjour! Je m'appelle Lucas. J'ai onze ans. J'habite à Lausanne, en Suisse. Ma mère s'appelle Claire et mon père s'appelle Paul. J'ai une sœur. Elle s'appelle Julie. Je parle français et allemand.",
+    qs: [["Wie heisst der Junge?", "Lucas", "Paul", "Julie"], ["Wie alt ist er?", "elf Jahre", "zehn Jahre", "zwölf Jahre"], ["Wo wohnt er?", "in Lausanne", "in Paris", "in Bern"],
+      ["Wie heisst seine Schwester?", "Julie", "Claire", "Lucas"], ["Welche Sprachen spricht er?", "Französisch und Deutsch", "Französisch und Englisch", "nur Französisch"]] },
+  { text: "Voici ma famille. Mon grand-père s'appelle Henri et ma grand-mère s'appelle Rose. Ils ont deux enfants: mon père et ma tante Sophie. Ma tante a un fils. C'est mon cousin Léo. Il a six ans.",
+    qs: [["Wie heisst die Grossmutter?", "Rose", "Sophie", "Henri"], ["Wer ist Sophie?", "die Tante", "die Cousine", "die Mutter"], ["Wer ist Léo?", "der Cousin", "der Bruder", "der Onkel"],
+      ["Wie alt ist Léo?", "sechs Jahre", "zehn Jahre", "sechzehn Jahre"]] },
+  { text: "Salut! Moi, c'est Emma. J'ai dix ans. J'ai deux frères, Tom et Hugo. Nous avons un chien. Il s'appelle Rex. Et nous avons un chat. Il s'appelle Filou. Ma matière préférée, c'est le dessin.",
+    qs: [["Wie viele Brüder hat Emma?", "zwei", "einen", "drei"], ["Wie heisst der Hund?", "Rex", "Filou", "Tom"], ["Was ist ihr Lieblingsfach?", "Zeichnen", "Sport", "Musik"],
+      ["Wie alt ist Emma?", "zehn Jahre", "elf Jahre", "zwölf Jahre"]] },
+  { text: "Charlie Chaplin est né à Londres. Il était acteur. Il s'est marié quatre fois et il a eu onze enfants. Il est mort en Suisse, à Vevey.",
+    qs: [["Wo ist Chaplin geboren?", "in London", "in Vevey", "in Paris"], ["Was war er von Beruf?", "Schauspieler", "Sänger", "Lehrer"], ["Wie viele Kinder hatte er?", "elf", "vier", "zwei"]] }
+];
+
+/* Hörverstehen: zuerst die mitgelieferten Sprachdateien (audio/*.mp4, mit macOS-Stimme erzeugt),
+   sonst die Stimme des Browsers, sonst die Claude-Stimme. Gesprochen wird nur auf Klick. */
+const AUDIO = { voice: null, tts: null, clip: null };
+function initAudio() {
+  try {
+    const pickV = () => { const vs = speechSynthesis.getVoices(); AUDIO.voice = vs.find((v) => /^fr[-_](CH|FR)/i.test(v.lang)) || vs.find((v) => /^fr/i.test(v.lang)) || null; };
+    pickV(); speechSynthesis.addEventListener("voiceschanged", pickV);
+  } catch (e) { AUDIO.voice = null; }
+  (async () => { try { AUDIO.tts = window.claude && window.claude.use ? await window.claude.use("tts") : null; } catch (e) { AUDIO.tts = null; } })();
+}
+const audioOk = () => true; /* Sprachdateien sind immer dabei */
+const lienSatz = (n) => LIEN[n][0] + " est " + LIEN[n][2] + " de " + LIEN[n][1] + ".";
+const player = (play) => () => el("div", { class: "row" },
+  el("button", { type: "button", onclick: () => play(false) }, "▶ Anhören"),
+  el("button", { type: "button", class: "ghost", onclick: () => play(true) }, "Langsam"));
+/* Alle Texte, für die es eine Sprachdatei gibt (make_audio.sh erzeugt sie daraus) */
+function audioTexts() {
+  const out = {};
+  for (const v of VOC) out["w-" + v.id] = v.fr[0];
+  LIEN.forEach((_, n) => { out["l-" + n] = lienSatz(n); });
+  HOERTEXT.forEach((h, n) => { out["t-" + n] = h.text; });
+  return out;
+}
+function sayFr(text, slow, key) {
+  if (key) {
+    try {
+      if (AUDIO.clip) AUDIO.clip.pause();
+      const a = new Audio("audio/" + key + ".mp4"); a.playbackRate = slow ? 0.7 : 1; a.preservesPitch = true; AUDIO.clip = a;
+      a.play().catch(() => sayFr(text, slow)); return;
+    } catch (e) { /* weiter mit Sprachausgabe */ }
+  }
+  if (AUDIO.voice) {
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = AUDIO.voice; u.lang = AUDIO.voice.lang; u.rate = slow ? 0.6 : 0.85; speechSynthesis.speak(u); return; } catch (e) { /* weiter mit tts */ }
+  }
+  if (AUDIO.tts) AUDIO.tts.speak(text, { language: "fr", rate: slow ? 0.75 : 0.9 }).catch(() => {});
+}
+
+const LIONEL_TREE ="Grosseltern: Georges ♥ Yvette. Eltern von Lionel, Pascal und Nathalie: Jérémy ♥ Mireille. Onkel und Tante: Cédric ♥ Joëlle, ihre Kinder: Alain, Sophie und das Baby Carmen.";
+
+const DETS = ["l'", "le", "la", "les", "un", "une", "mon", "ma", "mes"];
+const normFr = (s) => String(s || "").toLowerCase().replace(/[’`´‘]/g, "'").replace(/oe/g, "œ").replace(/[.!?,;:…]/g, " ").replace(/\s*'\s*/g, "'").replace(/\s+/g, " ").trim().replace(/\b([lcdjmnst]) (?=[aeiouhéèêàâîôœ])/g, "$1'");
+const noAcc = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe");
+function splitDet(s) {
+  if (s.startsWith("l'")) return ["l'", s.slice(2)];
+  const i = s.indexOf(" "), w = i < 0 ? s : s.slice(0, i);
+  return DETS.includes(w) && i > 0 ? [w, s.slice(i + 1)] : ["", s];
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+/* Vergleicht eine französische Antwort und sagt, was fast stimmt (Akzent, Begleiter, Rechtschreibung). */
+function checkFr(ans, alts) {
+  const a = normFr(ans), cs = alts.map(normFr);
+  if (!a) return { ok: false, tag: "Leer", hint: "Schreib etwas hin, auch wenn du unsicher bist." };
+  if (cs.includes(a)) return { ok: true };
+  const [da, ra] = splitDet(a);
+  let best = cs[0], bd = 1e9;
+  for (const c of cs) { const dd = lev(noAcc(splitDet(c)[1]), noAcc(ra)); if (dd < bd) { bd = dd; best = c; } }
+  const [dc, rc] = splitDet(best);
+  const poss = ["mon", "ma", "mes"].includes(dc);
+  if (noAcc(a) === noAcc(best)) return { ok: false, tag: "Akzent", hint: "Fast! Nur die Akzente stimmen noch nicht. Schau genau: é, è, ê, à, ç oder œ?" };
+  if (dc && !da && noAcc(ra) === noAcc(rc)) return { ok: false, tag: poss ? "mon/ma/mes fehlt" : "Begleiter fehlt", hint: poss ? "Das Wort stimmt. Es fehlt noch mon, ma oder mes davor." : "Das Wort stimmt. Schreib noch le, la, l' oder les davor." };
+  if (dc && !da && lev(noAcc(ra), noAcc(rc)) <= 2) return { ok: false, tag: poss ? "mon/ma/mes fehlt" : "Begleiter fehlt", hint: (poss ? "Es fehlt mon, ma oder mes davor." : "Es fehlt le, la, l' oder les davor.") + " Und schau das Wort nochmals genau an: männlich oder weiblich?" };
+  if (noAcc(a).replace(/-/g, " ") === noAcc(best).replace(/-/g, " ")) return { ok: false, tag: "Bindestrich", hint: "Fast! Es fehlt ein Bindestrich (-), zum Beispiel grand-mère." };
+  if (dc && da && da !== dc && noAcc(ra) === noAcc(rc)) return { ok: false, tag: poss ? "mon/ma/mes verwechselt" : "le/la verwechselt", hint: "Das Wort stimmt, aber der Begleiter nicht. Ist das Wort männlich, weiblich oder Mehrzahl?" };
+  if (bd <= 2 && rc.length > 3) return { ok: false, tag: "Rechtschreibung", hint: "Fast! Ein, zwei Buchstaben stimmen noch nicht." };
+  return { ok: false, tag: "Wort falsch", hint: "" };
+}
+const normDe = (s) => String(s || "").toLowerCase().replace(/ß/g, "ss").replace(/[.!?,;:…]/g, " ").replace(/^\s*(der|die|das|den|ein|eine)\s+/, "").replace(/\s+/g, " ").trim();
+function checkDe(ans, alts) {
+  const a = normDe(ans);
+  if (!a) return { ok: false, tag: "Leer", hint: "Schreib etwas hin, auch wenn du unsicher bist." };
+  const ok = alts.some((c) => { const n = normDe(c); return n === a || (n.length > 4 && lev(n, a) <= 1); });
+  return { ok, tag: "Bedeutung", hint: "" };
+}
+
+/* Lernkartei: Fach aus dem Verlauf. Richtig beim ersten Versuch = ein Fach weiter, falsch = zurück in Fach 1. */
+const BOX_DAYS = [0, 1, 2, 3, 5, 8];
+function cardStats() {
+  const st = {};
+  for (const s of S.sessions.slice().reverse()) for (const it of s.items || []) {
+    if (!it.spec || it.spec.typ !== "fr-wort") continue;
+    const c = st[it.spec.id] || (st[it.spec.id] = { box: 0, last: null });
+    c.box = it.richtig ? Math.min(5, c.box + 1) : 0; c.last = (s.datum || "").slice(0, 10);
+  }
+  return st;
+}
+function pickCards(n, lz, part) {
+  const st = cardStats(), today = todayISO();
+  const VOC = VOC_ALL.filter((v) => (!lz || String(v.lz) === lz) && (!part || (part === "plus") === v.plus));
+  const isDue = (v) => { const c = st[v.id]; return c && c.last && daysBetween(c.last, today) >= BOX_DAYS[c.box]; };
+  const due = shuffle(VOC.filter(isDue)).sort((a, b) => st[a.id].box - st[b.id].box || a.plus - b.plus);
+  const fresh = shuffle(VOC.filter((v) => !st[v.id])).sort((a, b) => a.plus - b.plus);
+  const rest = shuffle(VOC.filter((v) => st[v.id] && !isDue(v))).sort((a, b) => st[a.id].box - st[b.id].box || a.plus - b.plus);
+  /* S. 72 muss er schreiben können (meist Deutsch → Französisch), S. 73 nur verstehen (Französisch → Deutsch) */
+  return due.concat(fresh, rest).slice(0, n).map((v) => ({ typ: "fr-wort", id: v.id, dir: v.plus ? "fr2de" : Math.random() < 0.8 ? "de2fr" : "fr2de" }));
+}
+/* Wörter, die nur in einer Sprache vorkommen (la madre gibt es spanisch und italienisch) */
+const LANG_WORDS = Object.entries(LANGS).flatMap(([l, ws]) => ws.map((w, m) => ({ w, l, m }))).filter((x, _, all) => all.filter((y) => y.w === x.w).length === 1);
+function genFr(typ) {
+  if (typ === "fr-mmm") return { typ, n: ri(0, MMM.length - 1) };
+  if (typ === "fr-verbe") return { typ, n: ri(0, VERB.length - 1) };
+  if (typ === "fr-lien") return { typ, n: ri(0, LIEN.length - 1) };
+  if (typ === "fr-bio") { const b = ri(0, BIO.length - 1), q = ri(0, BIO[b].qs.length - 1); return { typ, b, q, o: shuffle(BIO[b].qs[q].slice(1)) }; }
+  if (typ === "fr-fiche") {
+    if (Math.random() < 0.3) return { typ, t: ri(0, FICHE_T.length - 1) };
+    const n = ri(0, FICHE_Q.length - 1); return { typ, n, o: shuffle(FICHE_Q[n].slice(1)) };
+  }
+  if (typ === "fr-langues") {
+    const r = Math.random();
+    if (r < 0.4) { const x = pick(LANG_WORDS), others = shuffle(Object.keys(LANGS).filter((l) => l !== x.l)).slice(0, 2); return { typ, k: "welche", w: x.w, l: x.l, o: shuffle([x.l, ...others]) }; }
+    if (r < 0.75) {
+      const m = ri(0, 3), same = [...new Set(shuffle(Object.keys(LANGS)).map((l) => LANGS[l][m]))].slice(0, 3);
+      let odd; do { const l = pick(Object.keys(LANGS)), mm = pick([0, 1, 2, 3].filter((x) => x !== m)); odd = LANGS[l][mm]; } while (Object.values(LANGS).some((ws) => ws[m] === odd));
+      return { typ, k: "intrus", odd, o: shuffle(same.concat(odd)) };
+    }
+    const p = ri(0, PAYS.length - 1), wrong = shuffle(PAYS.filter((_, i) => i !== p)).slice(0, 2).map((x) => x[1]);
+    return { typ, k: "pays", p, o: shuffle([PAYS[p][1], ...wrong]) };
+  }
+  if (typ === "fr-k") { const n = ri(0, KFAM.length - 1); return { typ, n, o: shuffle(KFAM[n].slice(1)) }; }
+  if (typ === "fr-hoer") {
+    const r = Math.random(), words = VOC.filter((v) => !/[.!?]$/.test(v.fr[0]));
+    if (r < 0.4) { const t = ri(0, HOERTEXT.length - 1), q = ri(0, HOERTEXT[t].qs.length - 1); return { typ, k: "text", t, q, o: shuffle(HOERTEXT[t].qs[q].slice(1)) }; }
+    if (r < 0.6) { const v = pick(words.filter((w) => !w.plus)); return { typ, k: "diktat", id: v.id }; }
+    if (r < 0.8) { const v = pick(words), wrong = shuffle(words.filter((w) => w.id !== v.id && w.de[0] !== v.de[0])).slice(0, 2); return { typ, k: "wort", id: v.id, o: shuffle([v.de[0], ...wrong.map((w) => w.de[0])]) }; }
+    const n = ri(0, LIEN.length - 1), [x, y, rel] = LIEN[n], pool = REL_M.includes(rel) ? REL_M : REL_F;
+    const de = (r2) => x + " ist " + DE_REL[r2] + " von " + y + ".";
+    return { typ, k: "satz", n, o: shuffle([de(rel), ...shuffle(pool.filter((p) => p !== rel)).slice(0, 2).map(de)]) };
+  }
+  return { typ: "fr-devinette", n: ri(0, DEVI.length - 1) };
+}
+function frSpecs(mode) {
+  if (mode === "karten") return pickCards(10);
+  if (mode.startsWith("lz:")) {
+    const z = mode.slice(3);
+    if (z === "1") return [1, 2, 3, 4, 5].map(() => genFr("fr-bio")).concat(pickCards(1, "1"));
+    if (z === "2") return pickCards(2, "2").concat(["fr-mmm", "fr-verbe", "fr-lien", "fr-devinette"].map(genFr));
+    if (z === "3") return pickCards(2, "3").concat([1, 2, 3, 4].map(() => genFr("fr-fiche")));
+    if (z === "H") return [1, 2, 3, 4, 5, 6].map(() => genFr("fr-hoer"));
+    if (z === "S") return [1, 2, 3, 4, 5, 6].map(() => genFr("fr-langues"));
+    return shuffle(KFAM.map((_, n) => n)).slice(0, 6).map((n) => ({ typ: "fr-k", n, o: shuffle(KFAM[n].slice(1)) }));
+  }
+  /* Wie im Test: Hören, Lesen, Schreiben zu den Lernzielen 1–3 und den Voci (S. 72 schreiben, S. 73 verstehen) */
+  const probe = mode === "probe", hoer = audioOk() ? "fr-hoer" : "fr-bio";
+  const words = pickCards(probe ? 2 : 2, null, "core").map((s) => Object.assign(s, { dir: "de2fr" }));
+  const plus = probe ? pickCards(1, null, "plus") : [];
+  const others = probe ? [hoer, hoer, "fr-mmm", pick(["fr-verbe", "fr-devinette"]), "fr-lien", "fr-bio", "fr-fiche"]
+    : [hoer, pick(["fr-mmm", "fr-verbe"]), pick(["fr-lien", "fr-devinette"]), "fr-bio", "fr-fiche", hoer];
+  return words.concat(plus, others.map(genFr));
+}
+
+function buildFr(spec) {
+  const t = spec.typ;
+  if (t === "fr-wort") {
+    const v = VOC_BY[spec.id], toFr = spec.dir !== "fr2de";
+    const ask = toFr ? v.de[0] : v.fr[0], alts = toFr ? v.fr : v.de;
+    const sentence = /[.!?]$/.test(v.fr[0]);
+    return {
+      text: true, lang: toFr ? "fr" : "de",
+      frage: [toFr ? "Wie heisst das auf Französisch? " : "Was heisst das auf Deutsch? ", el("span", { class: "big", text: ask })],
+      fields: [{ before: "", after: "" }],
+      check: (ans) => toFr ? checkFr(ans[0], alts) : checkDe(ans[0], alts),
+      loesung: alts.join(" oder "),
+      warum: toFr ? v.fr[0] + " = " + v.de.join(", ") + (v.fr.length > 1 ? ". Auch richtig: " + v.fr.slice(1).join(", ") + "." : ".") : v.fr[0] + " heisst " + v.de.join(" oder ") + ".",
+      tipps: toFr
+        ? [sentence ? "Es ist ein ganzer Satz. Schau im Vocabulaire bei Lernziel " + v.lz + "." : (/^(l'|le |la |les |un |une )/.test(v.fr[0]) ? "Schreib den Begleiter dazu (le, la, l', les, un oder une)." : "Dieses Wort braucht keinen Begleiter."),
+          "Es beginnt mit «" + v.fr[0].slice(0, Math.min(v.fr[0].length - 1, splitDet(normFr(v.fr[0]))[0].length + 2)) + "…»."]
+        : ["Denk an ein Parallelwort: Klingt es ähnlich wie ein deutsches oder englisches Wort?", "Es beginnt mit «" + v.de[0].slice(0, Math.min(v.de[0].length - 1, (v.de[0].indexOf(" ") + 1) + 2)) + "…»."]
+    };
+  }
+  if (t === "fr-mmm") {
+    const [w, g] = MMM[spec.n], right = { m: "mon", f: "ma", p: "mes" }[g];
+    const lead = (g === "p" ? ["Ce sont", "Voilà", "Voici"] : ["C'est", "Voilà", "Voici"])[spec.n % 3]; /* fest, weil build bei jedem Zeichnen läuft */
+    const art = /^[aeiouéèh]/.test(w) && g !== "p" ? "l'" : MMM_ART[g] + " ";
+    return {
+      frage: ["Was passt in die Lücke? ", el("span", { class: "big", text: lead + " ___ " + w + "." })],
+      choice: ["mon", "ma", "mes"],
+      check: (ans) => ({ ok: ans[0] === right, tag: "mon/ma/mes" }),
+      loesung: lead + " " + right + " " + w + ".",
+      warum: art + w + (g === "m" ? " ist männlich, darum mon." : g === "f" ? " ist weiblich, darum ma." : " ist Mehrzahl, darum mes."),
+      tipps: ["Sag das Wort mit Begleiter: le, la oder les " + w + "?", "le → mon, la → ma, les → mes."]
+    };
+  }
+  if (t === "fr-verbe") {
+    const [s, right] = VERB[spec.n], pair = right === "est" || right === "sont" ? ["est", "sont"] : ["s'appelle", "s'appellent"];
+    return {
+      frage: ["Was passt in die Lücke? ", el("span", { class: "big", text: s })],
+      choice: pair,
+      check: (ans) => ({ ok: ans[0] === right, tag: pair[0] + "/" + pair[1] }),
+      loesung: s.replace("___", right),
+      warum: (right === "est" || right === "s'appelle" ? "Eine Person oder ein Ding: " : "Mehrere Personen: ") + right + ".",
+      tipps: ["Wer ist gemeint: eine Person oder mehrere?", "Eine Person → est / s'appelle. Mehrere → sont / s'appellent."]
+    };
+  }
+  if (t === "fr-lien") {
+    const [x, y, right] = LIEN[spec.n];
+    return {
+      text: true, lang: "fr",
+      frage: ["Die Familie von Lionel. Ergänze mit le, la oder l': ", el("span", { class: "big", text: x + " est ___ de " + y + "." })],
+      visual: () => el("p", { class: "hint", text: LIONEL_TREE }),
+      fields: [{ before: x + " est", after: "de " + y + "." }],
+      check: (ans) => checkFr(ans[0], [right]),
+      loesung: x + " est " + right + " de " + y + ".",
+      warum: x + " est " + right + " de " + y + ". Lernt man das Wort immer mit Begleiter, weiss man gleich, ob es le oder la heisst.",
+      tipps: ["Schau den Stammbaum oben an. Was ist " + x + " für " + y + "?", "Ist " + x + " ein Junge/Mann (le) oder ein Mädchen/eine Frau (la)?"]
+    };
+  }
+  if (t === "fr-bio") {
+    const B = BIO[spec.b], [q, right] = B.qs[spec.q];
+    return {
+      frage: ["Lies die Kurzbiografie und beantworte die Frage: ", el("span", { class: "big", text: q })],
+      visual: () => el("p", { class: "bio", lang: "fr", text: B.text }),
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === right, tag: "Kurzbiografie" }), loesung: right,
+      warum: "Die Antwort steht im Text. Achte auf Zahlen, Namen und Parallelwörter wie «acteur» (Schauspieler) oder «Suisse» (Schweiz).",
+      tipps: ["Lies zuerst die Frage, dann suchst du im Text nur nach dieser Information.", "Suche nach Namen, Zahlen und Wörtern, die ähnlich wie auf Deutsch oder Englisch klingen."]
+    };
+  }
+  if (t === "fr-fiche") {
+    if (spec.t !== undefined) {
+      const [de, fr] = FICHE_T[spec.t], alts = fr.split("|");
+      return {
+        text: true, lang: "fr",
+        frage: ["Steckbrief: Schreib auf Französisch. ", el("span", { class: "big", text: de })],
+        fields: [{ before: "", after: "" }], check: (ans) => checkFr(ans[0], alts), loesung: alts[0],
+        warum: alts[0] + " So schreibst du es in den Steckbrief oder sagst es bei der Präsentation.",
+        tipps: [/parle/.test(fr) ? "«Ich spreche» heisst «je parle». Sprachen schreibt man auf Französisch klein." : /ans/.test(fr) ? "Auf Französisch sagt man «ich habe 11 Jahre»: j'ai … ans." : "«Ich heisse» heisst «je m'appelle».",
+          "Es beginnt mit «" + alts[0].slice(0, 6) + "…»."]
+      };
+    }
+    const [q, right] = FICHE_Q[spec.n];
+    return {
+      frage: ["Steckbrief (fiche personnelle): ", el("span", { class: "big", text: q })],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === right, tag: "Steckbrief" }), loesung: right,
+      warum: "Im Steckbrief von Emma (S. 57) stehen: Nom, Prénom, Âge, Adresse, Pays, Adresse électronique, Signature, Matière préférée, Langues.",
+      tipps: ["Denk an Emmas Steckbrief im Buch.", "prénom = Vorname, nom = Name, âge = Alter, pays = Land, langue = Sprache, préféré = Lieblings-."]
+    };
+  }
+  if (t === "fr-langues") {
+    if (spec.k === "welche") return {
+      frage: ["Welche Sprache ist das? ", el("span", { class: "big", text: spec.w })],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === spec.l, tag: "Sprachen vergleichen" }), loesung: spec.l,
+      warum: "«" + spec.w + "» ist " + spec.l + ". So heissen die vier Wörter auf " + spec.l + ": " + LANGS[spec.l].join(", ") + ".",
+      tipps: ["Englisch: the … · Spanisch: el/la … · Italienisch: il/la … · Niederländisch: de … · Schwedisch: ohne Begleiter.", "Schau die Tabelle «Détective de langues» auf S. 61 an."]
+    };
+    if (spec.k === "intrus") return {
+      frage: ["Cherche l'intrus: Drei Wörter bedeuten dasselbe. Welches passt nicht?"],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === spec.odd, tag: "Sprachen vergleichen" }), loesung: spec.odd,
+      warum: "«" + spec.odd + "» bedeutet etwas anderes als die drei anderen Wörter.",
+      tipps: ["Übersetze jedes Wort ins Deutsche.", "Mutter, Vater, Grossmutter oder Grossvater? Drei Wörter sind gleich."]
+    };
+    const [fr, de] = PAYS[spec.p];
+    return {
+      frage: ["Welches Land ist das? ", el("span", { class: "big", text: fr })],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === de, tag: "Länder" }), loesung: de,
+      warum: fr + " = " + de + ".", tipps: ["Klingt es wie ein deutsches oder englisches Wort?", "Schau die Flaggen auf S. 60 an."]
+    };
+  }
+  if (t === "fr-hoer") {
+    const v = spec.id ? VOC_BY[spec.id] : null;
+    const said = spec.k === "text" ? HOERTEXT[spec.t].text : spec.k === "satz" ? lienSatz(spec.n) : v.fr[0];
+    const key = spec.k === "text" ? "t-" + spec.t : spec.k === "satz" ? "l-" + spec.n : "w-" + v.id;
+    const play = (slow) => sayFr(said, slow, key);
+    if (spec.k === "text") {
+      const [q, right] = HOERTEXT[spec.t].qs[spec.q];
+      return {
+        visual: player(play),
+        frage: ["Hörverstehen: Hör dir den Text an (so oft du willst) und beantworte die Frage: ", el("span", { class: "big", text: q })],
+        choice: spec.o, check: (ans) => ({ ok: ans[0] === right, tag: "Hörverstehen" }), loesung: right,
+        warum: "Der Text: «" + said + "»",
+        tipps: ["Lies zuerst die Frage. Dann hörst du nur auf diese Information: einen Namen, eine Zahl, ein Familienwort.", "Hör es langsam an. Zahlen: six = 6, dix = 10, onze = 11."]
+      };
+    }
+    if (spec.k === "diktat") return {
+      text: true, lang: "fr", visual: player(play),
+      frage: ["Hören und schreiben: Hör zu und schreib das Wort auf Französisch, mit Begleiter."],
+      fields: [{ before: "", after: "" }], check: (ans) => checkFr(ans[0], [v.fr[0]]), loesung: v.fr[0],
+      warum: v.fr[0] + " = " + v.de[0] + ".",
+      tipps: ["Hör es langsam an. Hörst du le, la, l' oder les am Anfang?", "Es heisst auf Deutsch: " + v.de[0] + "."]
+    };
+    const right = spec.k === "wort" ? v.de[0] : spec.o.find((o) => o.includes(" " + DE_REL[LIEN[spec.n][2]] + " "));
+    return {
+      visual: player(play),
+      frage: [spec.k === "wort" ? "Hörverstehen: Hör zu. Was bedeutet das Wort?" : "Hörverstehen: Hör zu. Was bedeutet der Satz?"],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === right, tag: "Hörverstehen" }), loesung: right,
+      warum: "Gesagt wurde: «" + said + "»",
+      tipps: ["Hör es nochmals langsam an. Auf welches Wort kommt es an?", "Der Text lautet: «" + said + "»"]
+    };
+  }
+  if (t === "fr-k") {
+    const [q, right] = KFAM[spec.n];
+    return {
+      frage: ["Sprachfamilien: ", el("span", { class: "big", text: q })],
+      choice: spec.o, check: (ans) => ({ ok: ans[0] === right, tag: "Sprachfamilien" }), loesung: right,
+      warum: "Deutsch ist germanisch (wie Englisch, Niederländisch, Schwedisch). Französisch, Italienisch und Rätoromanisch sind romanisch, sie kommen vom Latein. Beide Familien gehören zu den indoeuropäischen Sprachen.",
+      tipps: ["Schau das Schema auf S. 55 an.", "Die romanischen Sprachen kommen vom Latein der Römer."]
+    };
+  }
+  const [q, right] = DEVI[spec.n];
+  return {
+    text: true, lang: "fr",
+    frage: ["Devinette: Wer ist das? Schreib mit mon, ma oder mes. ", el("span", { class: "big", text: q })],
+    fields: [{ before: "", after: "" }],
+    check: (ans) => checkFr(ans[0], [right]),
+    loesung: right,
+    warum: q.replace("…", right) + (right.startsWith("ma ") ? " Weiblich, darum ma." : right.startsWith("mes ") ? " Mehrzahl, darum mes." : " Männlich, darum mon."),
+    tipps: ["Zeichne einen kleinen Stammbaum und geh Schritt für Schritt.", "Ist die Person männlich (mon), weiblich (ma) oder sind es mehrere (mes)?"]
+  };
+}
+
+function build(spec) {
+  const t = spec.typ;
+  if (t.startsWith("fr-")) return buildFr(spec);
+  if (t === "nachbar") {
+    const [name, dig] = UNIT[spec.unit]; const x = spec.x, u = spec.unit;
+    const lo = x % u === 0 ? x - u : Math.floor(x / u) * u, hi = x % u === 0 ? x + u : Math.ceil(x / u) * u;
+    return {
+      frage: ["Schreibe die Nachbar-" + name + " von ", el("span", { class: "big num", text: fmt(x) }), " auf."],
+      fields: [{ before: "", after: " < " + fmt(x) + " < " }, { before: "", after: "" }],
+      check(ans) {
+        const ok = same(ans[0], lo) && same(ans[1], hi);
+        let tag = "Nachbarzahlen";
+        if (!ok) for (const v of [100, 10, 1]) if (v !== u) { const l2 = x % v === 0 ? x - v : Math.floor(x / v) * v, h2 = x % v === 0 ? x + v : Math.ceil(x / v) * v; if (same(ans[0], l2) && same(ans[1], h2)) tag = "Stellenwert verwechselt"; }
+        if (!ok && x % u !== 0 && (same(ans[0], x - u) || same(ans[1], x + u))) tag = "Plus/minus statt Nachbarn";
+        return { ok, tag };
+      },
+      loesung: fmt(lo) + " und " + fmt(hi),
+      warum: x % u === 0 ? fmt(x) + " ist selbst eine " + name + "-Zahl. Darum gehst du einen Schritt von " + fmt(u) + " zurück und einen vor."
+        : fmt(x) + " liegt zwischen den zwei " + name + "-Zahlen " + fmt(lo) + " und " + fmt(hi) + ". Nachbarn sind die " + name + "-Zahlen gleich links und rechts davon, nicht " + fmt(x) + " minus und plus " + fmt(u) + ".",
+      tipps: x % u === 0
+        ? [name + " sind Zahlen mit " + (dig === 1 ? "einer Stelle" : dig + " Stellen") + " nach dem Punkt. Sie liegen " + fmt(u) + " auseinander.",
+          "Zähle in Schritten von " + fmt(u) + " rund um " + fmt(x) + ". Welche " + name + "-Zahl kommt gleich davor, welche gleich danach?"]
+        : ["Der linke Nachbar: Schreib " + fmt(x) + " nur bis zur " + name.replace(/l$/, "lstelle") + " ab und lass den Rest weg.",
+          "Der rechte Nachbar ist die nächste " + name + "-Zahl nach dem linken: einen Schritt von " + fmt(u) + " weiter. Prüf am Schluss: Liegt " + fmt(x) + " wirklich dazwischen?"]
+    };
+  }
+  if (t === "zwischen") {
+    const a = spec.a, b = a + spec.unit, d = spec.unit === 100 ? 2 : 3;
+    return {
+      frage: ["Schreibe eine Zahl, die zwischen ", el("span", { class: "big num", text: fmt(a) }), " und ", el("span", { class: "big num", text: fmt(b) }), " liegt."],
+      fields: [{ before: "", after: "" }],
+      check(ans) { const p = parseMicro(ans[0]); return { ok: p !== null && p > a * 1000 && p < b * 1000, tag: "Zahl dazwischen" }; },
+      loesung: "zum Beispiel " + fmt(a + spec.unit / 2),
+      warum: "Mit einer Null mehr siehst du es: " + fmtD(a, d) + " und " + fmtD(b, d) + ". Dazwischen liegen " + fmtD(a + spec.unit / 10, d) + ", " + fmtD(a + spec.unit / 5, d) + " und so weiter.",
+      tipps: ["Hänge eine Null an: " + fmt(a) + " = " + fmtD(a, d) + " und " + fmt(b) + " = " + fmtD(b, d) + ".", "Jetzt sind beide Zahlen gleich lang. Welche Zahlen mit " + d + " Stellen nach dem Punkt liegen dazwischen?"]
+    };
+  }
+  if (t === "strahl") {
+    const L = LINES[spec.c], n = (L.e - L.s) / L.t, val = L.s + spec.k * L.t;
+    return {
+      frage: ["Welche Zahl zeigt der Pfeil?"],
+      visual: () => numberLine(L, spec.k),
+      fields: [{ before: "", after: "" }],
+      check(ans) { return { ok: same(ans[0], val), tag: "Zahlenstrahl" }; },
+      loesung: fmt(val),
+      warum: "Von " + fmt(L.s) + " bis " + fmt(L.e) + " sind es " + n + " Abstände, einer ist " + fmt(L.t) + ". Der Pfeil steht " + spec.k + " Abstände nach " + fmt(L.s) + ".",
+      tipps: ["Wie viele kleine Abstände liegen zwischen " + fmt(L.s) + " und " + fmt(L.e) + "? Zähle sie.", "Es sind " + n + " Abstände. Teile " + fmt(L.e - L.s) + " durch " + n + ", dann weisst du, wie gross ein Abstand ist."]
+    };
+  }
+  if (t === "zaehlen") {
+    const s = spec.s, st = spec.step, back = spec.dir === -1, sg = back ? -1 : 1, vals = [s + sg * st, s + sg * 2 * st, s + sg * 3 * st];
+    const B = spec.B || STEP_BOUND[st], crosses = (v) => v % B === 0 || Math.floor(v / B) !== Math.floor(s / B);
+    const edge = vals.find((v) => v % B === 0);
+    return {
+      frage: ["Starte bei ", el("span", { class: "big num", text: fmt(s) }), ". Zähle " + (back ? "rückwärts " : "") + "in Schritten von ", el("span", { class: "big num", text: fmt(st) }), ". Schreibe die nächsten drei Zahlen."],
+      fields: [{ before: fmt(s) + " →", after: "" }, { before: "→", after: "" }, { before: "→", after: "" }],
+      check(ans) {
+        const ok = vals.every((v, i) => same(ans[i], v));
+        const skipped = edge !== undefined && vals.every((v, i) => same(ans[i], v + sg * st));
+        const crossWrong = vals.some((v, i) => !same(ans[i], v) && crosses(v));
+        return { ok, tag: skipped ? "Volle Zahl übersprungen" : crossWrong ? "Übergang beim Zählen" : "Zählen in Schritten" };
+      },
+      loesung: vals.map(fmt).join(", "),
+      warum: edge !== undefined
+        ? "Unterwegs kommst du genau auf " + fmtD(edge, 3) + " = " + fmt(edge) + ". Diese Zahl gehört dazu, auch wenn sie kürzer aussieht. Danach geht es mit " + fmt(edge + sg * st) + " weiter."
+        : back ? "Immer " + fmt(st) + " weg. Achtung, wenn du über einen vollen Zehntel oder ein Ganzes zurückgehst: zum Beispiel 1.4 − 0.02 = 1.40 − 0.02 = 1.38." : "Immer " + fmt(st) + " dazu. Achtung bei vollen Zehnteln oder Ganzen: zum Beispiel 1.38 + 0.02 = 1.40 = 1.4, und nicht 1.310.",
+      tipps: ["Rechne Schritt für Schritt: " + fmt(s) + (back ? " − " : " + ") + fmt(st) + " = ?", "Schreib beide Zahlen gleich lang untereinander: " + fmtD(s, 3) + (back ? " − " : " + ") + fmtD(st, 3) + ". Dann rechnest du Stelle für Stelle."]
+    };
+  }
+  /* vergleich */
+  const a = spec.a, b = spec.b, big = Math.max(a, b);
+  return {
+    frage: ["Welche Zahl ist grösser? Tippe sie an."],
+    choice: [a, b],
+    check(ans) {
+      const p = Number(ans[0]); const ok = p === big;
+      const longer = fmt(p).length > fmt(p === a ? b : a).length;
+      return { ok, tag: !ok && longer ? "Länger heisst nicht grösser" : "Vergleichen" };
+    },
+    loesung: fmt(big),
+    warum: "Gleich lang geschrieben: " + fmtD(a, 3) + " und " + fmtD(b, 3) + ". Von links Stelle für Stelle vergleichen. Mehr Stellen machen eine Zahl nicht grösser.",
+    tipps: ["Schreibe beide Zahlen gleich lang, indem du Nullen anhängst.", fmtD(a, 3) + " und " + fmtD(b, 3) + ": Vergleiche zuerst die Ganzen, dann die Zehntel, dann die Hundertstel."]
+  };
+}
+
+function numberLine(L, k) {
+  const n = (L.e - L.s) / L.t, W = 620, x0 = 34, x1 = W - 34, y = 62;
+  const svg = sv("svg", { viewBox: "0 0 " + W + " 110", class: "numline", role: "img", "aria-label": "Zahlenstrahl von " + fmt(L.s) + " bis " + fmt(L.e) + " mit Pfeil" });
+  svg.append(sv("line", { x1: x0 - 14, y1: y, x2: x1 + 14, y2: y, class: "axis" }));
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n; const end = i === 0 || i === n; const maj = i % L.maj === 0;
+    svg.append(sv("line", { x1: x, y1: y - (end ? 16 : maj ? 11 : 6), x2: x, y2: y + (end ? 16 : maj ? 11 : 6), class: "tick" }));
+  }
+  svg.append(sv("text", { x: x0, y: y + 38, "text-anchor": "middle", class: "lbl" }, fmt(L.s)));
+  svg.append(sv("text", { x: x1, y: y + 38, "text-anchor": "middle", class: "lbl" }, fmt(L.e)));
+  const ax = x0 + (x1 - x0) * k / n;
+  svg.append(sv("path", { d: "M" + ax + " " + (y - 10) + " l-8 -16 h16 z", class: "arrow" }));
+  svg.append(sv("rect", { x: ax - 3, y: y - 44, width: 6, height: 20, rx: 2, class: "arrow" }));
+  return el("div", { style: "overflow-x:auto" }, svg);
+}
+
+/* ---------- Zustand und Datenbank ---------- */
+const S = { exams: [], sessions: [], fokus: [], db: null, dbState: "loading", examsReady: false, sessionsReady: false, selected: null, practice: null, addOpen: false, confirmDel: null };
+
+async function initDb() {
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db) { S.dbState = "off"; render(); return; }
+  S.db = db;
+  const timer = setTimeout(() => { if (S.dbState === "loading") { S.dbState = "slow"; render(); } }, 10000);
+  const done = () => { if (S.examsReady && S.sessionsReady) { clearTimeout(timer); S.dbState = "ok"; } };
+  const fail = () => { clearTimeout(timer); S.dbState = "error"; render(); };
+  db.collection("exams").onSnapshot((snap) => {
+    S.exams = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.datum || "").localeCompare(b.datum || ""));
+    if (!snap.metadata.fromCache) { S.examsReady = true; done(); }
+    renderUnlessTyping();
+  }, fail);
+  db.collection("sessions").onSnapshot((snap) => {
+    S.sessions = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => !x.test).sort((a, b) => (b.datum || "").localeCompare(a.datum || ""));
+    if (!snap.metadata.fromCache) { S.sessionsReady = true; done(); }
+    renderUnlessTyping();
+  }, fail);
+  /* optional: ohne Fokus-Eintrag gibt es einfach keinen Stolpersteine-Modus */
+  db.collection("fokus").onSnapshot((snap) => {
+    S.fokus = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.erstellt || "").localeCompare(a.erstellt || ""));
+    renderUnlessTyping();
+  }, () => {});
+}
+/* Während einer Übung oder beim Tippen nicht neu zeichnen. */
+function renderUnlessTyping() {
+  const v = currentView();
+  if (v === "ueben" && S.practice) { renderStatus(); return; }
+  if (S.addOpen && document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { renderStatus(); return; }
+  render();
+}
+async function write(fn) {
+  if (!S.db) return false;
+  try { await fn(S.db); return true; } catch (e) {
+    S.writeError = e && e.code === "quota_exceeded" ? "Der Speicher ist voll. Sag Papa Bescheid." : "Speichern hat nicht geklappt. Versuch es nochmals oder sag Papa Bescheid.";
+    renderStatus(); return false;
+  }
+}
+
+/* ---------- Ansichten ---------- */
+const VIEWS = ["start", "pruefungen", "ueben", "lerntricks", "verlauf"];
+function currentView() { const h = location.hash.replace("#", ""); return VIEWS.includes(h) ? h : "start"; }
+function go(v) { if (location.hash === "#" + v) render(); else location.hash = v; window.scrollTo(0, 0); }
+
+function renderStatus() {
+  const box = document.getElementById("status"); box.textContent = "";
+  let msg = null;
+  if (S.dbState === "off") msg = "Hier kann nichts gespeichert werden. Öffne die Lernstation in claude.ai mit Papas Konto, dann bleiben Prüfungen und Übungen erhalten. Üben geht trotzdem.";
+  if (S.dbState === "slow") msg = "Deine Daten laden noch. Vielleicht ist die Verbindung langsam.";
+  if (S.dbState === "error") msg = "Deine Daten konnten nicht geladen werden. Lade die Seite später nochmals.";
+  if (S.writeError) msg = S.writeError;
+  if (msg) box.append(el("p", { class: "notice", style: "margin-bottom:16px", text: msg }));
+}
+
+function render() {
+  const v = currentView();
+  document.querySelectorAll("nav.tabs a").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  renderStatus();
+  const main = document.getElementById("view"); main.textContent = "";
+  main.append(...({ start: viewStart, pruefungen: viewExams, ueben: viewPractice, lerntricks: viewTricks, verlauf: viewHistory }[v])());
+}
+
+function upcoming() { const t = todayISO(); return S.exams.filter((e) => e.datum >= t); }
+function dueSteps() {
+  const t = todayISO(), out = [];
+  for (const ex of upcoming()) for (const p of ex.plan || []) if (p.datum <= t && !(ex.erledigt || {})[p.key]) out.push({ ex, p });
+  return out;
+}
+
+function viewStart() {
+  const out = [];
+  const next = upcoming()[0];
+  if (S.dbState === "loading" && !S.examsReady) {
+    out.push(el("section", { class: "sheet" }, el("p", { class: "muted", text: "Deine Prüfungen werden geladen …" })));
+  } else if (next) {
+    const n = daysBetween(todayISO(), next.datum);
+    out.push(el("section", { class: "sheet" },
+      el("p", { class: "eyebrow", text: "Nächste Prüfung" }),
+      el("div", { class: "hero-exam" },
+        el("div", { class: "countdown num" }, n === 0 ? el("b", { text: "!" }) : el("b", { text: String(n) }), el("span", { text: n === 0 ? "heute" : n === 1 ? "Tag" : "Tage" })),
+        el("div", { class: "stack", style: "gap:4px;min-width:0" },
+          el("h2", { text: next.fach + ": " + next.thema }),
+          el("p", { class: "muted", text: niceDate(next.datum) + (next.notiz ? " · " + next.notiz : "") })))));
+  } else {
+    out.push(el("section", { class: "sheet" },
+      el("p", { class: "eyebrow", text: "Los geht's" }),
+      el("h2", { text: "Wann ist deine nächste Prüfung?" }),
+      el("p", { text: "Trag sie ein. Die Lernstation macht dir dann einen Lernplan, damit du nicht alles am letzten Abend lernen musst." }),
+      el("div", { class: "row" }, el("button", { onclick: () => { S.addOpen = true; go("pruefungen"); } }, "Prüfung eintragen"))));
+  }
+  const due = dueSteps();
+  if (due.length) {
+    const sec = el("section", { class: "sheet" }, el("p", { class: "eyebrow", text: "Heute dran" }));
+    for (const { ex, p } of due) {
+      const st = stepOf(p.key);
+      sec.append(el("div", { class: "stack", style: "gap:6px" },
+        el("h3", { text: st.titel + " · " + ex.thema }),
+        el("p", { class: "muted small", text: "Lerntrick: " + TRICKS[st.trick].name + ". " + TRICKS[st.trick].tun }),
+        el("div", { class: "row" },
+          st.practice && subjectOf(ex) ? el("button", { onclick: () => startPractice(st.practice, ex.id, p.key, subjectOf(ex)) }, st.practice === "probe" ? "Probeprüfung starten" : "Jetzt üben") : null,
+          el("button", { class: "ghost", onclick: () => toggleStep(ex, p.key, true) }, "Erledigt"))));
+    }
+    out.push(sec);
+  }
+  const keys = Object.keys(TRICKS), tr = TRICKS[keys[toDate(todayISO()).getDate() % keys.length]];
+  out.push(el("div", { class: "grid2" },
+    el("section", { class: "sheet" },
+      el("p", { class: "eyebrow", text: "Schnell üben" }),
+      el("h3", { text: "Dezimalzahlen" }),
+      el("p", { class: "muted small", text: "8 gemischte Aufgaben: Nachbarzahlen, Zahlenstrahl, Zahlen dazwischen. Etwa 10 Minuten." }),
+      el("div", { class: "row" }, el("button", { onclick: () => startPractice("normal") }, "Üben"),
+        activeFocus() ? el("button", { class: "ghost", onclick: () => startPractice("fokus") }, "Stolpersteine") : null),
+      el("h3", { text: "Französisch: Famille" }),
+      el("p", { class: "muted small", text: "10 Wörter aus der Lernkartei oder 8 gemischte Aufgaben. Etwa 10 Minuten." }),
+      el("div", { class: "row" }, el("button", { onclick: () => startPractice("karten", null, null, "fr") }, "Lernkartei"),
+        el("button", { class: "ghost", onclick: () => startPractice("normal", null, null, "fr") }, "Gemischt"))),
+    el("section", { class: "sheet" },
+      el("p", { class: "eyebrow", text: "Lerntrick des Tages" }),
+      el("h3", { text: tr.name }),
+      el("p", { class: "small", text: tr.text }))));
+  return out;
+}
+
+/* Prüfungen */
+function viewExams() {
+  const out = [];
+  const head = el("section", { class: "sheet" },
+    el("div", { class: "row", style: "justify-content:space-between" },
+      el("h2", { text: "Meine Prüfungen" }),
+      S.addOpen ? null : el("button", { onclick: () => { S.addOpen = true; render(); } }, "+ Prüfung eintragen")));
+  if (S.addOpen) head.append(examForm());
+  const list = S.exams.slice();
+  if (!list.length && S.examsReady) head.append(el("p", { class: "muted", text: "Noch keine Prüfung eingetragen. Frag in der Schule nach dem Datum und trag es hier ein." }));
+  const t = todayISO();
+  for (const ex of list) {
+    const n = daysBetween(t, ex.datum); const d = toDate(ex.datum);
+    const plan = ex.plan || [], done = plan.filter((p) => (ex.erledigt || {})[p.key]).length;
+    head.append(el("button", { class: "exam", "aria-pressed": S.selected === ex.id ? "true" : "false", onclick: () => { S.selected = S.selected === ex.id ? null : ex.id; S.confirmDel = null; render(); } },
+      el("span", { class: "date num" }, el("b", { text: String(d.getDate()) }), el("span", { text: MO[d.getMonth()] })),
+      el("span", { style: "min-width:0;display:flex;flex-direction:column" }, el("strong", { class: "exam-title", text: ex.thema }), el("span", { class: "muted small", text: ex.fach + (plan.length ? " · Lernplan " + done + " von " + plan.length : "") })),
+      el("span", { class: "pill " + (n < 0 ? "past" : n <= 3 ? "warn" : ""), text: inDays(n) })));
+  }
+  out.push(head);
+  const ex = S.exams.find((e) => e.id === S.selected);
+  if (ex) out.push(planSheet(ex));
+  return out;
+}
+
+function examForm() {
+  const f = el("form", { class: "stack", style: "gap:12px;border-top:1px dashed var(--line);padding-top:14px" });
+  const fach = el("select", { id: "f-fach" }, ["Mathematik", "Deutsch", "NMG", "Französisch", "Englisch", "Anderes"].map((x) => el("option", { value: x, text: x })));
+  const thema = el("input", { id: "f-thema", required: true, placeholder: "z.B. Dezimalzahlen", maxlength: "80" });
+  const datum = el("input", { id: "f-datum", type: "date", required: true, min: addDays(todayISO(), 1) });
+  const notiz = el("textarea", { id: "f-notiz", placeholder: "Was kommt dran? z.B. Arbeitsheft S. 24 bis 31, Zahlenstrahl, Nachbarzahlen", maxlength: "400" });
+  f.append(
+    el("div", { class: "grid2" }, el("label", { class: "field" }, "Fach", fach), el("label", { class: "field" }, "Datum", datum)),
+    el("label", { class: "field" }, "Thema", thema),
+    el("label", { class: "field" }, "Was kommt dran?", notiz),
+    el("div", { class: "row" }, el("button", { type: "submit" }, "Speichern und Lernplan machen"), el("button", { type: "button", class: "quiet", onclick: () => { S.addOpen = false; render(); } }, "Abbrechen")));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!thema.value.trim() || !datum.value) return;
+    const doc = { fach: fach.value, thema: thema.value.trim(), datum: datum.value, notiz: notiz.value.trim(), erstellt: new Date().toISOString(), plan: makePlan(datum.value, todayISO()), erledigt: {} };
+    if (!S.db) { S.exams.push(Object.assign({ id: "lokal-" + Date.now() }, doc)); S.exams.sort((a, b) => a.datum.localeCompare(b.datum)); S.addOpen = false; render(); return; }
+    const ref = S.db.collection("exams").doc();
+    S.addOpen = false; S.selected = ref.id;
+    if (await write(() => ref.set(doc))) { S.writeError = null; }
+    render();
+  });
+  return f;
+}
+
+function planSheet(ex) {
+  const t = todayISO();
+  const sec = el("section", { class: "sheet" },
+    el("p", { class: "eyebrow", text: "Lernplan" }),
+    el("h2", { text: ex.thema }),
+    el("p", { class: "muted", text: ex.fach + " · Prüfung am " + niceDate(ex.datum) + (ex.notiz ? " · " + ex.notiz : "") }));
+  const plan = ex.plan || [];
+  if (!plan.length) sec.append(el("p", { class: "muted", text: "Für diese Prüfung gibt es keinen Lernplan mehr, weil sie heute oder schon vorbei ist." }));
+  const ul = el("ul", { class: "plan" });
+  for (const p of plan) {
+    const st = stepOf(p.key); const done = !!(ex.erledigt || {})[p.key]; const tr = TRICKS[st.trick];
+    const cb = el("input", { type: "checkbox", id: "cb-" + ex.id + "-" + p.key, "aria-label": st.titel + " erledigt" });
+    cb.checked = done; cb.addEventListener("change", () => toggleStep(ex, p.key, cb.checked));
+    ul.append(el("li", { class: (done ? "done " : "") + (p.datum === t ? "today" : "") }, cb,
+      el("div", { class: "stack", style: "gap:4px;min-width:0" },
+        el("p", { class: "when", text: niceDate(p.datum) + (p.datum < t && !done ? " · verpasst? Kein Problem, hol es nach." : "") }),
+        el("h3", { text: st.titel }),
+        el("p", { class: "small", text: tr.tun }),
+        el("p", { class: "muted small", text: "Lerntrick: " + tr.name + ". " + tr.kurz }),
+        st.practice && subjectOf(ex) && !done ? el("div", { class: "row" }, el("button", { class: "ghost", onclick: () => startPractice(st.practice, ex.id, p.key, subjectOf(ex)) }, st.practice === "probe" ? "Probeprüfung starten" : "Jetzt üben")) : null)));
+  }
+  sec.append(ul);
+  if (!subjectOf(ex)) sec.append(el("p", { class: "muted small", text: "Für dieses Fach gibt es hier noch keine Übungen. Fotografiere deine Arbeitsblätter und gib sie Papa. Dann macht Claude passende Übungen dazu." }));
+  const del = S.confirmDel === ex.id
+    ? el("div", { class: "row" }, el("span", { class: "small", text: "Wirklich löschen?" }),
+        el("button", { class: "quiet", onclick: async () => { const id = ex.id; S.confirmDel = null; S.selected = null; if (S.db) await write((db) => db.doc("exams/" + id).delete()); else S.exams = S.exams.filter((e) => e.id !== id); render(); } }, "Ja, löschen"),
+        el("button", { class: "ghost", onclick: () => { S.confirmDel = null; render(); } }, "Nein"))
+    : el("div", { class: "row" }, el("button", { class: "quiet", onclick: () => { S.confirmDel = ex.id; render(); } }, "Prüfung löschen"));
+  sec.append(del);
+  return sec;
+}
+
+async function toggleStep(ex, key, val) {
+  const erledigt = Object.assign({}, ex.erledigt || {}); erledigt[key] = val;
+  if (!S.db) { ex.erledigt = erledigt; render(); return; }
+  await write((db) => db.doc("exams/" + ex.id).update({ erledigt }));
+}
+
+/* Üben */
+function recentMistakes(subj) {
+  const specs = [], seen = new Set();
+  for (const s of S.sessions.filter((x) => sessionSubj(x) === subj).slice(0, 6)) for (const it of s.items || []) {
+    if (it.richtig || !it.spec) continue; const k = JSON.stringify(it.spec);
+    if (!seen.has(k)) { seen.add(k); specs.push(it.spec); }
+  }
+  return specs;
+}
+function startPractice(mode, examId, stepKey, subj) {
+  subj = subj || "math";
+  const probe = mode === "probe", total = probe ? 10 : 8;
+  let specs;
+  if (subj === "fr") {
+    const repeats = mode !== "normal" ? [] : recentMistakes("fr").slice(0, 2).map((s) => Object.assign({ repeat: true }, s));
+    const all = mode === "karten" ? frSpecs(mode) : shuffle(frSpecs(mode));
+    const fresh = all.filter((s) => !repeats.some((r) => specKey(r) === specKey(s))).slice(0, (mode === "karten" ? 10 : total) - repeats.length);
+    specs = mode === "karten" ? fresh : shuffle(repeats.concat(fresh));
+  } else if (mode === "fokus") {
+    /* Aufgaben vom Blatt, bis er sie einmal beim ersten Versuch richtig hat, dazu neue Aufgaben gleicher Art und eine andere zum Mischen */
+    const F = activeFocus(), solved = new Set();
+    for (const s of S.sessions) for (const it of s.items || []) if (it.richtig && it.spec) solved.add(specKey(it.spec));
+    const sheet = ((F && F.specs) || []).filter((sp) => !solved.has(specKey(sp))).slice(0, 3).map((sp) => Object.assign({ vomBlatt: true }, sp));
+    const fresh = [genSpec(pick(["zwischen", "strahl", "vergleich"]))];
+    while (sheet.length + fresh.length < total) fresh.push(genFocus(fresh.length % 2 ? "nachbar" : "zaehlen"));
+    specs = shuffle(sheet.concat(fresh));
+  } else {
+    const repeats = probe ? [] : recentMistakes("math").slice(0, 2).map((s) => Object.assign({ repeat: true }, s));
+    const types = ["nachbar", "zwischen", "strahl", "zaehlen", "vergleich"];
+    const fresh = [];
+    while (repeats.length + fresh.length < total) fresh.push(genSpec(types[fresh.length % types.length]));
+    specs = repeats.concat(shuffle(fresh));
+  }
+  S.practice = { mode, subj, examId: examId || null, stepKey: stepKey || null, phase: "tasks", specs, i: 0, results: [], tries: 0, tipps: 0, state: "ask", picked: null, start: Date.now(), feel: null, saved: false };
+  go("ueben");
+}
+
+function viewPractice() {
+  const P = S.practice;
+  if (!P) {
+    const st = cardStats(), known = VOC.filter((v) => st[v.id] && st[v.id].box >= 2).length;
+    const fr = el("section", { class: "sheet" },
+      el("h2", { text: "Üben: Französisch · Drôle de famille" }),
+      el("p", { text: "Wie im Test: Hören, Lesen und Schreiben zu den Lernzielen 1 (Kurzbiografie), 2 (Familie) und 3 (Steckbrief). Dazu die Voci: S. 72 schreiben, S. 73 verstehen." }),
+      el("p", { class: "small muted", text: "Lernkartei: " + known + " von " + VOC.length + " Wörtern sitzen schon (mindestens Fach 3)." }),
+      el("div", { class: "modes" },
+        el("button", { class: "mode", onclick: () => startPractice("karten", null, null, "fr") }, el("h3", { text: "Lernkartei" }), el("span", { class: "small", text: "10 Wörter. Was du nicht weisst, kommt gleich nochmals und morgen wieder." })),
+        el("button", { class: "mode", onclick: () => startPractice("normal", null, null, "fr") }, el("h3", { text: "Gemischt üben" }), el("span", { class: "small", text: "8 Aufgaben mit Tipps: Hören, Lesen, Schreiben." })),
+        el("button", { class: "mode", onclick: () => startPractice("probe", null, null, "fr") }, el("h3", { text: "Probeprüfung" }), el("span", { class: "small", text: "10 Aufgaben ohne Tipps, wie im Test. Ein Versuch pro Aufgabe." }))),
+      el("h3", { text: "Nach Lernziel üben" }),
+      el("div", { class: "row" }, Object.entries(LZ_FR).map(([z, name]) => el("button", { class: "ghost", onclick: () => startPractice("lz:" + z, null, null, "fr") }, z + " · " + name))));
+    return [fr, el("section", { class: "sheet" },
+      el("h2", { text: "Üben: Dezimalzahlen" }),
+      el("p", { text: "Wähle, wie du üben willst. Deine Fehler von letztem Mal kommen automatisch nochmals dran." }),
+      el("div", { class: "modes" },
+        el("button", { class: "mode", onclick: () => startPractice("normal") }, el("h3", { text: "Gemischt üben" }), el("span", { class: "small", text: "8 Aufgaben mit Tipps. Du darfst zweimal probieren." })),
+        activeFocus() ? el("button", { class: "mode", onclick: () => startPractice("fokus") }, el("h3", { text: "Stolpersteine" }), el("span", { class: "small", text: activeFocus().text || "8 Aufgaben genau zu dem, was beim letzten Mal knifflig war." })) : null,
+        el("button", { class: "mode", onclick: () => startPractice("probe") }, el("h3", { text: "Probeprüfung" }), el("span", { class: "small", text: "10 Aufgaben ohne Tipps, ein Versuch pro Aufgabe. Wie in der echten Prüfung." }))))];
+  }
+  if (P.phase === "end") return [endSheet(P)];
+  return [taskSheet(P)];
+}
+
+function taskSheet(P) {
+  const spec = P.specs[P.i], it = build(spec), probe = P.mode === "probe";
+  const prog = el("div", { class: "progress", "aria-hidden": "true" }, P.specs.map((_, j) => el("i", { class: j < P.results.length ? (P.results[j].richtig ? "ok" : "no") : j === P.i ? "now" : "" })));
+  const box = spec.typ === "fr-wort" ? (cardStats()[spec.id] || { box: 0 }).box : null;
+  const sec = el("section", { class: "sheet" }, prog,
+    el("p", { class: "eyebrow", text: "Aufgabe " + (P.i + 1) + " von " + P.specs.length + " · " + TYPE_LABEL[spec.typ] + (box !== null ? " · Fach " + (box + 1) : "") + (spec.again ? " · Nochmals" : spec.repeat ? " · Fehler von letztem Mal" : spec.vomBlatt ? " · Von deinem Arbeitsblatt" : "") }),
+    el("p", { class: "task" }, it.frage));
+  if (it.visual) sec.append(it.visual());
+  const inputs = [];
+  const locked = P.state === "solved" || P.state === "shown";
+  if (it.choice) {
+    sec.append(el("div", { class: "choice", style: "grid-template-columns:repeat(" + (it.choice.some((c) => String(c).length > 14) ? 1 : it.choice.length === 4 ? 2 : it.choice.length) + ",1fr)" }, it.choice.map((v) => {
+      const isNum = typeof v === "number";
+      const b = el("button", { type: "button", class: (isNum ? "num" : "word") + (P.picked === v ? " picked" : ""), disabled: locked, lang: isNum ? null : "fr" }, isNum ? fmt(v) : v);
+      b.addEventListener("click", () => { P.picked = v; check(it, [String(v)]); });
+      return b;
+    })));
+  } else {
+    const row = el("div", { class: "answer-row" });
+    it.fields.forEach((f, j) => {
+      const inp = it.text
+        ? el("input", { id: "ans-" + P.i + "-" + j, class: "text", lang: it.lang || "fr", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", "aria-label": "Antwort", disabled: locked })
+        : el("input", { id: "ans-" + P.i + "-" + j, inputmode: "decimal", autocomplete: "off", "aria-label": "Antwort " + (j + 1), disabled: locked });
+      if (P.lastAns) inp.value = P.lastAns[j] || "";
+      inputs.push(inp);
+      if (f.before) row.append(el("span", { class: "num", text: f.before }));
+      row.append(inp);
+      if (f.after) row.append(el("span", { class: "num", text: f.after }));
+    });
+    sec.append(row);
+    if (it.text && it.lang !== "de" && !locked) {
+      /* Akzent-Tasten: fügen das Zeichen an der Cursor-Position ein */
+      sec.append(el("div", { class: "accents", role: "group", "aria-label": "Sonderzeichen" }, ["é", "è", "ê", "à", "ç", "œ", "ë", "ï", "ô", "'"].map((ch) => {
+        const b = el("button", { type: "button", class: "ghost", "aria-label": "Zeichen " + ch }, ch);
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => {
+          const inp = inputs.find((x) => x === document.activeElement) || inputs[0];
+          const s = inp.selectionStart ?? inp.value.length, e2 = inp.selectionEnd ?? inp.value.length;
+          inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e2); inp.focus(); inp.setSelectionRange(s + 1, s + 1);
+        });
+        return b;
+      })));
+    }
+    const submit = () => { if (!locked) check(it, inputs.map((x) => x.value)); };
+    inputs.forEach((x) => x.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); }));
+    if (!locked) sec.append(el("div", { class: "row" }, el("button", { onclick: submit }, "Prüfen"),
+      !probe && P.tipps < it.tipps.length ? el("button", { class: "ghost", onclick: () => { P.tipps++; P.lastAns = inputs.map((x) => x.value); render(); } }, P.tipps ? "Noch ein Tipp" : "Tipp") : null));
+    setTimeout(() => { const first = inputs.find((x) => !x.value) || inputs[0]; if (first && !locked) first.focus(); }, 0);
+  }
+  if (it.choice && !locked && !probe && P.tipps < it.tipps.length) sec.append(el("div", { class: "row" }, el("button", { class: "ghost", onclick: () => { P.tipps++; render(); } }, P.tipps ? "Noch ein Tipp" : "Tipp")));
+  for (let j = 0; j < P.tipps; j++) sec.append(el("p", { class: "hint", text: "Tipp " + (j + 1) + ": " + it.tipps[j] }));
+  if (P.state === "retry") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Noch nicht ganz." }), el("span", { text: (P.lastHint || "Schau nochmals genau hin und versuch es ein zweites Mal.") + (P.tipps < it.tipps.length ? " Ein Tipp hilft vielleicht." : "") })));
+  if (P.state === "solved") sec.append(el("div", { class: "feedback ok" }, el("strong", { text: "Richtig!" }), el("span", { text: it.warum })));
+  if (P.state === "shown") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Lösung: " + it.loesung }), el("span", { text: it.warum }), el("span", { class: "small muted", text: "Diese Aufgabe kommt beim nächsten Üben nochmals." })));
+  if (locked) {
+    const nextBtn = el("button", { onclick: () => { P.i++; P.state = "ask"; P.tries = 0; P.tipps = 0; P.picked = null; P.lastAns = null; P.lastHint = null; if (P.i >= P.specs.length) P.phase = "end"; render(); } }, P.i + 1 >= P.specs.length ? "Fertig" : "Weiter");
+    sec.append(el("div", { class: "row" }, nextBtn));
+    setTimeout(() => nextBtn.focus(), 0);
+  }
+  return sec;
+}
+
+function check(it, ans) {
+  const P = S.practice, spec = P.specs[P.i];
+  if (it.text && ans.every((a) => !a.trim())) { P.lastAns = ans; alertFormat("Schreib etwas hin, auch wenn du unsicher bist."); return; }
+  if (!it.choice && !it.text && ans.some((a) => parseMicro(a) === null)) { P.lastAns = ans; alertFormat(); return; }
+  const r = it.check(ans); P.tries++; P.lastAns = ans;
+  const clean = Object.assign({}, spec); delete clean.repeat; delete clean.vomBlatt; delete clean.again;
+  const record = () => P.results.push({ typ: spec.typ, spec: clean, antwort: ans.join(" | "), loesung: it.loesung, richtig: r.ok && P.tries === 1, versuche: P.tries, tipps: P.tipps, tag: r.ok ? null : r.tag, wiederholung: !!spec.repeat, vomBlatt: !!spec.vomBlatt });
+  if (r.ok) { P.state = "solved"; record(); }
+  else if (P.mode === "probe" || P.tries >= 2) { P.state = "shown"; record(); }
+  else { P.state = "retry"; P.lastTag = r.tag; P.lastHint = r.hint || null; }
+  if (r.ok && P.tries > 1) P.results[P.results.length - 1].tag = P.lastTag || null;
+  /* Lernkartei: nicht gewusste Karten kommen am Ende dieser Runde nochmals */
+  if (P.mode === "karten" && P.state !== "retry" && !(r.ok && P.tries === 1) && !spec.again) P.specs.push(Object.assign({}, clean, { again: true }));
+  render();
+}
+function alertFormat(msg) {
+  const sec = document.querySelector("#view .sheet");
+  if (sec && !sec.querySelector(".fmt-note")) sec.append(el("p", { class: "hint fmt-note", text: msg || "Schreib nur Zahlen, zum Beispiel 0.45. Ein Komma geht auch." }));
+}
+
+function endSheet(P) {
+  const ok = P.results.filter((r) => r.richtig).length, n = P.results.length;
+  const mins = Math.min(60, Math.max(1, Math.round((Date.now() - P.start) / 60000)));
+  const sec = el("section", { class: "sheet" },
+    el("p", { class: "eyebrow", text: P.mode === "probe" ? "Probeprüfung fertig" : "Übung fertig" }),
+    el("h2", { class: "num", text: ok + " von " + n + " beim ersten Versuch richtig" }),
+    el("p", { class: "muted", text: "Du hast etwa " + mins + " Minuten geübt." + (ok === n ? " Stark! Nächstes Mal darf es schwieriger werden." : "") }));
+  const wrong = P.results.filter((r) => !r.richtig);
+  if (wrong.length) {
+    const box = el("div", {}, el("h3", { text: "Fehler-Jagd" }), el("p", { class: "small muted", text: "Diese Aufgaben kommen beim nächsten Mal nochmals. Schau dir die Lösung jetzt nochmals an." }));
+    for (const w of wrong) box.append(el("div", { class: "mistake" }, el("span", { class: "small eyebrow", text: TYPE_LABEL[w.typ] + (w.tag && w.tag !== TYPE_LABEL[w.typ] ? " · " + w.tag : "") }), el("span", { class: "num", text: "Deine Antwort: " + w.antwort + " · Richtig: " + w.loesung })));
+    sec.append(box);
+  }
+  const feel = el("div", { class: "feel", role: "group", "aria-label": "Wie war es?" }, ["leicht", "gerade richtig", "schwer"].map((f) => el("button", { type: "button", "aria-pressed": P.feel === f ? "true" : "false", onclick: () => { P.feel = f; P.refl = refl.value; render(); } }, f)));
+  const refl = el("textarea", { id: "refl", placeholder: "z.B. Bei den Nachbar-Tausendsteln musste ich überlegen …", maxlength: "500" });
+  refl.value = P.refl || "";
+  sec.append(el("h3", { text: "Wie war es?" }), feel,
+    el("label", { class: "field" }, "Was hast du heute gelernt, oder was war knifflig?", refl),
+    el("p", { class: "small muted", text: "Erklär Papa eine Aufgabe, die du heute gelöst hast. Wenn etwas unklar ist: Papa kann Claude fragen." }));
+  const saveBtn = el("button", { disabled: P.saved }, P.saved ? "Gespeichert" : "Speichern");
+  saveBtn.addEventListener("click", async () => {
+    P.refl = refl.value;
+    const doc = { datum: new Date().toISOString(), thema: SUBJ_THEMA[P.subj || "math"], modus: P.mode, examId: P.examId, total: n, richtig: ok, minuten: mins, gefuehl: P.feel, reflexion: refl.value.trim(), items: P.results };
+    if (!S.db) { S.sessions.unshift(Object.assign({ id: "lokal-" + Date.now() }, doc)); P.saved = true; render(); return; }
+    saveBtn.disabled = true;
+    if (await write((db) => db.collection("sessions").add(doc))) {
+      P.saved = true; S.writeError = null;
+      const ex = S.exams.find((e) => e.id === P.examId);
+      if (ex && P.stepKey) await toggleStep(ex, P.stepKey, true);
+    } else saveBtn.disabled = false;
+    render();
+  });
+  sec.append(el("div", { class: "row" }, saveBtn,
+    el("button", { class: "ghost", onclick: () => { S.practice = null; render(); } }, "Nochmals üben"),
+    el("button", { class: "quiet", onclick: () => { S.practice = null; go("verlauf"); } }, "Zum Verlauf")));
+  return sec;
+}
+
+/* Lerntricks */
+function viewTricks() {
+  return [el("section", { class: "sheet" },
+      el("h2", { text: "Lerntricks, die wirklich helfen" }),
+      el("p", { text: "Nochmals lesen und Sätze markieren fühlt sich nach Lernen an, bringt aber wenig. Diese Tricks sind anstrengender und wirken dafür viel besser." }),
+      el("p", { class: "small muted" }, "Quelle: ", el("a", { href: "https://www.learningscientists.org/downloadable-materials", target: "_blank", rel: "noopener" }, "The Learning Scientists"), ", Lernforschung zu Abrufen, Verteilen, Mischen und Erklären.")),
+    el("div", { class: "tricks" }, Object.values(TRICKS).map((t) => el("article", { class: "trick" },
+      el("h3", { text: t.name }), el("p", { class: "eyebrow", text: t.kurz }), el("p", { class: "small", text: t.text }),
+      el("p", { class: "do" }, el("b", { text: "So geht's: " }), t.tun))))];
+}
+
+/* Verlauf */
+function viewHistory() {
+  const out = [];
+  const tagCount = {};
+  for (const s of S.sessions) for (const it of s.items || []) if (!it.richtig && it.tag) tagCount[it.tag] = (tagCount[it.tag] || 0) + 1;
+  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]);
+  out.push(el("section", { class: "sheet" },
+    el("h2", { text: "Meine Stolpersteine" }),
+    tags.length ? el("div", { class: "tags" }, tags.map(([t, c]) => el("span", { class: "pill warn num", text: t + " · " + c + "×" })))
+      : el("p", { class: "muted", text: S.sessions.length ? "Keine Fehler bisher. Super!" : "Sobald du geübt hast, siehst du hier, wo du am häufigsten stolperst." })));
+  const sec = el("section", { class: "sheet" }, el("h2", { text: "Meine Übungen" }));
+  if (!S.sessions.length) sec.append(el("p", { class: "muted", text: S.sessionsReady || S.dbState === "off" ? "Noch keine Übung gespeichert." : "Wird geladen …" }));
+  const list = el("div", { class: "hist" });
+  for (const s of S.sessions.slice(0, 30)) {
+    const d = new Date(s.datum);
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const pct = s.total ? Math.round(100 * s.richtig / s.total) : 0;
+    list.append(el("div", { class: "item" },
+      el("div", { style: "min-width:0" }, el("h3", { text: (s.thema || "Übung") + (s.modus === "probe" ? " · Probeprüfung" : s.modus === "fokus" ? " · Stolpersteine" : "") }),
+        el("p", { class: "muted small", text: niceDate(iso) + (s.minuten ? " · " + s.minuten + " Min." : "") + (s.gefuehl ? " · " + s.gefuehl : "") }),
+        s.reflexion ? el("p", { class: "small", text: "«" + s.reflexion + "»" }) : null),
+      el("span", { class: "pill " + (pct >= 80 ? "good" : pct >= 50 ? "" : "warn") + " num", text: s.richtig + "/" + s.total }),
+      el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: "width:" + pct + "%" }))));
+  }
+  sec.append(list);
+  out.push(sec);
+  return out;
+}
+
+/* Lineal-Ornament im Kopf */
+(function ruler() {
+  const r = document.getElementById("ruler");
+  for (let i = 0; i <= 40; i++) { const x = 4 + i * 7.8; r.append(sv("line", { x1: x, y1: 2, x2: x, y2: i % 10 === 0 ? 14 : i % 5 === 0 ? 10 : 6, "stroke-width": i % 10 === 0 ? 1.6 : 1 })); }
+  [["0", 4], ["0.5", 160], ["1", 316]].forEach(([t, x]) => r.append(sv("text", { x, y: 21, "text-anchor": i0(x) }, t)));
+  function i0(x) { return x < 10 ? "start" : x > 300 ? "end" : "middle"; }
+})();
+
+window.addEventListener("hashchange", () => { S.writeError = null; render(); });
+render();
+initDb();
+initAudio();
+</script>
