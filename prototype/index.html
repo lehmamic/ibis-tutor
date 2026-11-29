@@ -50,7 +50,11 @@ nav.main a[aria-current="page"] { background: var(--blue); color: var(--sheet); 
 nav.main a .ic { width: 22px; text-align: center; }
 nav.main a .lbl-short { display: none; }
 nav.main .badge { margin-left: auto; background: var(--orange); color: #fff; border-radius: 999px; font-size: 0.72rem; padding: 0 7px; }
-.side .profile { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.side .profile { margin-top: auto; display: flex; flex-direction: column-reverse; gap: 8px; }
+.plist { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--sheet); }
+.plist button { background: transparent; color: var(--ink); border: 0; justify-content: flex-start; text-align: left; width: 100%; white-space: nowrap; padding: 6px 8px; font-size: 0.9rem; }
+.plist button:hover { background: var(--paper); }
+.plist hr { border: 0; border-top: 1px dashed var(--line); margin: 2px 0; width: 100%; }
 .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--sheet); color: var(--ink); font-weight: 400; text-align: left; width: 100%; }
 .me b { font: 800 1rem var(--f-display); display: block; }
 .avatar { border-radius: 50%; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); font: 800 1.1rem var(--f-display); overflow: hidden; border: 2px solid var(--orange); }
@@ -331,10 +335,10 @@ function renderNav() {
   for (const [id, ic, label] of VIEWS) nav.append(el("a", { href: "#" + id, "aria-current": cur === id ? "page" : null },
     el("span", { class: "ic", "aria-hidden": "true", text: ic }), el("span", { class: "lbl", text: label }), el("span", { class: "lbl-short", text: SHORT[id] }), id === "material" && open ? el("span", { class: "badge", text: open }) : null));
   const pr = document.getElementById("profile"); pr.textContent = "";
-  const sel = el("select", { "aria-label": "Profil wechseln", onchange: (e) => { if (e.target.value === "+") { e.target.value = S.who; profilDialog(null); return; } switchTo(e.target.value); } },
-    Object.entries(PROFILES).map(([k, v]) => el("option", { value: k, selected: k === S.who, text: nick(v) + " · " + v.klasse })), el("option", { value: "+", text: "+ Neues Profil" }));
-  pr.append(el("button", { class: "me", type: "button", onclick: () => profilDialog(S.who) }, avatar(P(), 44), el("span", {}, el("b", { text: nick(P()) }), el("span", { class: "small muted", text: "Profil bearbeiten" }))),
-    el("label", { class: "field small" }, "Wer lernt?", sel));
+  /* Ein einziger Knopf: zeigt, wer lernt. Antippen öffnet die Liste zum Wechseln, Bearbeiten und Neu-Anlegen. */
+  pr.append(el("button", { class: "me", type: "button", "aria-expanded": S.menu ? "true" : "false", onclick: () => { S.menu = !S.menu; renderNav(); } },
+    avatar(P(), 44), el("span", { style: "flex:1;min-width:0" }, el("b", { text: nick(P()) }), el("span", { class: "small muted", text: P().klasse })), el("span", { class: "muted", "aria-hidden": "true", text: S.menu ? "▴" : "▾" })));
+  if (S.menu) pr.append(profilListe());
 }
 function render() {
   renderNav();
@@ -349,7 +353,7 @@ window.addEventListener("hashchange", render);
 /* ---------- Übersicht ---------- */
 function vHeute() {
   const p = P(), lv = level(p.xp), plan = S.plan || (S.plan = makePlan()), heute = plan[0];
-  const hello = el("section", { class: "sheet" }, el("div", { class: "hello" }, el("div", { class: "row", style: "gap:6px" }, ibis(70), el("button", { class: "hello-me", type: "button", "aria-label": "Profil bearbeiten", onclick: () => profilDialog(S.who) }, avatar(p, 44))),
+  const hello = el("section", { class: "sheet" }, el("div", { class: "hello" }, el("div", { class: "row", style: "gap:6px" }, ibis(70), el("button", { class: "hello-me", type: "button", "aria-label": "Profil wechseln", onclick: () => { const d = document.getElementById("dlg"); d.textContent = ""; d.append(el("div", { class: "stack" }, el("div", { class: "spread" }, el("h2", { text: "Wer lernt?" }), el("button", { class: "small quiet", type: "button", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")), profilListe(() => d.close()))); d.showModal(); } }, avatar(p, 44))),
     el("div", {}, el("p", { class: "eyebrow", text: nice(iso(TODAY)) }), el("h1", { text: "Salut " + nick(p) + "!" }),
       el("p", { class: "muted", text: heute.items.length ? "Heute sind " + heute.min + " Minuten geplant. Du schaffst das!" : "Heute ist frei. Geniess es!" })),
     el("div", { class: "stats" },
@@ -599,6 +603,14 @@ document.getElementById("fabIbis").append(ibis(28));
 /* ---------- Profil anlegen und bearbeiten ---------- */
 const AVATARE = ["🦉", "🦊", "🐼", "🐬", "🦖", "🐯", "🚀", "⚽", "🎸", "🎮", "🏔️", "🌈"];
 const FAECHER_STD = [["fr", "Französisch", "#1f4fd1"], ["ma", "Mathe", "#b86d22"], ["en", "Englisch", "#1b7f45"], ["nmg", "NMG", "#8a4fd1"], ["de", "Deutsch", "#c23b6b"], ["gy", "Gymi-Vorbereitung", "#0f8a8a"]];
+function profilListe(vorher) {
+  const zu = (f) => () => { S.menu = false; if (vorher) vorher(); f(); };
+  return el("div", { class: "plist", role: "menu" },
+    Object.entries(PROFILES).filter(([k]) => k !== S.who).map(([k, v]) => el("button", { type: "button", role: "menuitem", onclick: zu(() => switchTo(k)) }, avatar(v, 28), nick(v) + " · " + v.klasse)),
+    Object.keys(PROFILES).length > 1 ? el("hr") : null,
+    el("button", { type: "button", role: "menuitem", onclick: zu(() => profilDialog(S.who)) }, "✏️ Profil bearbeiten"),
+    el("button", { type: "button", role: "menuitem", onclick: zu(() => profilDialog(null)) }, "➕ Neues Profil"));
+}
 function switchTo(k) { S.who = k; S.plan = null; S.uebung = null; S.chat = []; saveProfiles(); render(); }
 function resizeImage(file, size) {
   /* Foto quadratisch zuschneiden und verkleinern, damit es klein bleibt */
