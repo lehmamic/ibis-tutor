@@ -32,6 +32,8 @@ Ansichten:
 - Material: hochladen, Ibis liest, Eingang für Papa
 - Arbeitsblätter
 
+Neu sind ein Eltern-Bereich mit Passwort (Kinder anlegen, Einstellungen, Freigaben) und grafische Übungen (Zahlenstrahl, Stammbaum). Solche Grafiken übernimmt Claude später aus den Arbeitsheften.
+
 Dazu kommen der Chat «Frag Ibis», eigene Profile mit Nickname und Bild (Foto oder Avatar), das Wechseln zwischen Profilen (z.B. für Freunde) und Gamification (Sterne, Stufen, Tage am Stück).
 
 ## Grundsätze
@@ -47,6 +49,6 @@ Dazu kommen der Chat «Frag Ibis», eigene Profile mit Nickname und Bild (Foto o
 ## Nächste Schritte
 
 1. Mit Levin die Oberflächen auf Papier skizzieren.
-2. Technik wählen (Tauri, Electron oder lokale Web-App) und den Lern-Ordner anlegen.
+2. Electron-App aufsetzen (Entscheid im Brainstorming) und den Daten-Ordner `~/.ibis-studio` anlegen.
 3. Die Üben-Oberfläche aus `reference/lernstation/` übernehmen.
 4. Erster Claude-Job: «Wörterliste fotografieren → Lernkartei».

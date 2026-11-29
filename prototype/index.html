@@ -54,6 +54,10 @@ nav.main .badge { margin-left: auto; background: var(--orange); color: #fff; bor
 .plist { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--sheet); }
 .plist button { background: transparent; color: var(--ink); border: 0; justify-content: flex-start; text-align: left; width: 100%; white-space: nowrap; padding: 6px 8px; font-size: 0.9rem; }
 .plist button:hover { background: var(--paper); }
+.kids { display: flex; flex-direction: column; border: 1.5px solid var(--line); border-radius: 12px; }
+.kid { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px dashed var(--line); }
+.kid:first-child { border-top: 0; }
+.kid .row { flex-wrap: nowrap; }
 .plist hr { border: 0; border-top: 1px dashed var(--line); margin: 2px 0; width: 100%; }
 .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--sheet); color: var(--ink); font-weight: 400; text-align: left; width: 100%; }
 .me b { font: 800 1rem var(--f-display); display: block; }
@@ -153,6 +157,12 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .choice button { font: 800 1.2rem var(--f-display); padding: 16px; background: var(--paper); color: var(--ink); border-color: var(--line); justify-content: center; }
 .feedback { padding: 12px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
 .feedback.ok { background: var(--good-soft); } .feedback.no { background: var(--bad-soft); }
+.grafik { width: 100%; height: auto; max-width: 640px; }
+.grafik .ax { stroke: var(--ink); stroke-width: 2; } .grafik .tk { stroke: var(--ink); stroke-width: 1.3; }
+.grafik text { font: 600 15px var(--f-body); fill: var(--ink); }
+.grafik .ar { fill: var(--orange); } .grafik .al { fill: var(--orange); font-weight: 800; }
+.grafik .tb { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; } .grafik .tb.hi { stroke: var(--orange); stroke-width: 2.5; }
+.grafik .tl { fill: none; stroke: var(--ink); stroke-width: 1.4; }
 .levelup { padding: 10px 14px; border-radius: 10px; background: var(--orange-soft); font-weight: 600; }
 .xpfly { color: var(--orange); font-weight: 700; }
 
@@ -467,17 +477,41 @@ function vFach(f) {
 }
 
 /* ---------- Üben (mit Schwierigkeitsstufen und Erklärungen) ---------- */
+/* Grafiken aus Arbeitsheften: Claude übernimmt sie später als SVG. Hier zwei Beispiele. */
+function zahlenstrahl(s, e, n, pfeil, label) {
+  const g = svg("svg", { viewBox: "0 0 640 110", class: "grafik", role: "img", "aria-label": "Zahlenstrahl von " + s + " bis " + e });
+  const x0 = 30, x1 = 610, y = 62;
+  g.append(svg("line", { x1: x0 - 14, y1: y, x2: x1 + 14, y2: y, class: "ax" }));
+  for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, h = i === 0 || i === n ? 15 : i % 5 === 0 ? 10 : 6; g.append(svg("line", { x1: x, y1: y - h, x2: x, y2: y + h, class: "tk" })); }
+  const lab = (x, txt) => { const t = svg("text", { x, y: y + 38, "text-anchor": "middle" }); t.textContent = txt; g.append(t); };
+  lab(x0, s); lab(x1, e);
+  const xa = x0 + (x1 - x0) * pfeil / n; g.append(svg("path", { d: "M" + xa + " " + (y - 9) + " l-7 -15 h14 z", class: "ar" }));
+  const t = svg("text", { x: xa, y: y - 30, "text-anchor": "middle", class: "al" }); t.textContent = label; g.append(t);
+  return g;
+}
+function stammbaum() {
+  const g = svg("svg", { viewBox: "0 0 470 170", class: "grafik", role: "img", "aria-label": "Stammbaum" });
+  const box = (x, y, txt, hi) => { g.append(svg("rect", { x, y, width: 96, height: 30, rx: 7, class: hi ? "tb hi" : "tb" })); const t = svg("text", { x: x + 48, y: y + 20, "text-anchor": "middle" }); t.textContent = txt; g.append(t); };
+  box(110, 6, "Georges"); box(214, 6, "Yvette");
+  g.append(svg("path", { d: "M210 36 V54 H110 V68 M210 54 H360 V68", class: "tl" }));
+  box(14, 68, "Jérémy"); box(110, 68, "Mireille"); box(262, 68, "Cédric"); box(362, 68, "Joëlle");
+  g.append(svg("path", { d: "M110 98 V116 H62 V130 M110 116 H158 V130 M360 98 V116 H310 V130", class: "tl" }));
+  box(14, 130, "Lionel"); box(110, 130, "Nathalie", true); box(262, 130, "Sophie");
+  return g;
+}
 const AUFGABEN = {
   fr: [
     { stufe: 1, frage: ["Was passt? ", el("span", { class: "big", text: "Voici ___ cousins." })], wahl: ["mon", "ma", "mes"], ok: "mes", erkl: "«cousins» ist Mehrzahl (les cousins). Bei Mehrzahl heisst es immer mes, egal ob männlich oder weiblich." },
     { stufe: 2, frage: ["Wie heisst das auf Französisch? ", el("span", { class: "big", text: "die Grosseltern" })], text: true, ok: ["les grands-parents"], erkl: "Bei «grands-parents» bekommen beide Teile ein Mehrzahl-s: grands und parents. Und dazwischen der Bindestrich." },
     { stufe: 2, frage: ["Was passt? ", el("span", { class: "big", text: "Mes cousins ___ Alain et Sophie." })], wahl: ["s'appelle", "s'appellent"], ok: "s'appellent", erkl: "Zwei Cousins = Mehrzahl, also s'appellent. Bei einer Person: s'appelle." },
     { stufe: 3, frage: ["Schreib auf Französisch: ", el("span", { class: "big", text: "Ich bin elf Jahre alt." })], text: true, ok: ["j'ai onze ans", "j'ai 11 ans"], erkl: "Auf Französisch «hat» man sein Alter: J'ai onze ans. Und elf schreibt man o-n-z-e." },
+    { stufe: 3, grafik: () => stammbaum(), quelle: "dis donc! S. 48", frage: ["Schau den Stammbaum an. Wer ist ", el("span", { class: "big", text: "Sophie" }), " für Nathalie?"], wahl: ["la sœur", "la cousine", "la tante"], ok: "la cousine", erkl: "Sophie ist die Tochter von Cédric, dem Onkel von Nathalie. Also ist sie la cousine de Nathalie." },
     { stufe: 4, frage: ["Devinette: ", el("span", { class: "big", text: "La fille du frère de mon père, c'est …" })], text: true, ok: ["ma cousine"], erkl: "Der Bruder deines Vaters ist dein Onkel. Seine Tochter ist deine Cousine, weiblich, also ma cousine." }
   ],
   ma: [
     { stufe: 1, frage: ["Welche Zahl ist grösser?"], wahl: ["0.125", "0.3"], ok: "0.3", erkl: "Schau zuerst auf die Zehntel: 0.3 hat 3 Zehntel, 0.125 nur 1 Zehntel. Mehr Ziffern machen eine Zahl nicht grösser." },
     { stufe: 2, frage: ["Nachbar-Zehntel von ", el("span", { class: "big", text: "2.785" }), ": der kleinere Nachbar ist …"], text: true, ok: ["2.7"], erkl: "2.785 liegt zwischen 2.7 und 2.8. Den kleineren Nachbarn findest du, wenn du nach der Zehntelstelle einfach abschneidest: 2.7." },
+    { stufe: 2, grafik: () => zahlenstrahl("1.3", "1.4", 10, 7, "A"), quelle: "Arbeitsheft S. 28", frage: ["Welche Zahl zeigt der Pfeil ", el("span", { class: "big", text: "A" }), "?"], text: true, ok: ["1.37"], erkl: "Von 1.3 bis 1.4 sind es 10 Abstände, einer ist 0.01. Der Pfeil steht beim 7. Strich: 1.37." },
     { stufe: 3, frage: ["Zähle rückwärts in Schritten von 0.002: ", el("span", { class: "big", text: "0.102 → ?" })], text: true, ok: ["0.1", "0.100"], erkl: "0.102 − 0.002 = 0.100 = 0.1. Diese Zahl sieht kürzer aus, gehört aber dazu!" },
     { stufe: 4, frage: ["Welche Zahl liegt genau in der Mitte von ", el("span", { class: "big", text: "1.9 und 2" }), "?"], text: true, ok: ["1.95"], erkl: "Häng eine Null an: 1.90 und 2.00. Die Mitte ist 1.95." }
   ]
@@ -504,7 +538,8 @@ function vUeben() {
     el("div", { class: "progress" }, U.list.map((_, j) => el("i", { class: j < U.results.length ? (U.results[j] ? "ok" : "no") : j === U.i ? "now" : "" }))),
     el("div", { class: "spread" }, el("p", { class: "eyebrow", text: "Aufgabe " + (U.i + 1) + " von " + U.list.length + " · " + fach(U.fid).name }),
       el("span", { class: "lvl", title: "Stufe " + a.stufe }, el("span", { class: "small muted", text: "Stufe " }), [1, 2, 3, 4, 5].map((k) => el("i", { class: k <= a.stufe ? "on" : "" })))),
-    el("p", { class: "q" }, a.frage.map((x) => x.nodeType ? x.cloneNode(true) : x)));
+    el("p", { class: "q" }, a.frage.map((x) => x.nodeType ? x.cloneNode(true) : x)),
+    a.grafik ? a.grafik() : null, a.quelle ? el("p", { class: "small muted", text: "🖼️ Grafik aus «" + a.quelle + "» übernommen" }) : null);
   if (U.up) sec.append(el("div", { class: "levelup", text: "⬆️ Stark! Zwei richtig hintereinander, jetzt wird es etwas schwieriger." }));
   const check = (ans) => {
     const ok = a.wahl ? ans === a.ok : a.ok.some((o) => norm(o) === norm(ans)); U.tries++;
@@ -615,7 +650,7 @@ function profilListe(vorher) {
     Object.entries(PROFILES).filter(([k]) => k !== S.who).map(([k, v]) => el("button", { type: "button", role: "menuitem", onclick: zu(() => switchTo(k)) }, avatar(v, 28), nick(v) + " · " + v.klasse)),
     Object.keys(PROFILES).length > 1 ? el("hr") : null,
     el("button", { type: "button", role: "menuitem", onclick: zu(() => profilDialog(S.who)) }, "✏️ Profil bearbeiten"),
-    el("button", { type: "button", role: "menuitem", onclick: zu(() => profilDialog(null)) }, "➕ Neues Profil"));
+    el("button", { type: "button", role: "menuitem", onclick: zu(() => elternLogin()) }, "🔒 Eltern-Bereich"));
 }
 function switchTo(k) { S.who = k; S.plan = null; S.uebung = null; S.chat = []; saveProfiles(); render(); }
 function resizeImage(file, size) {
@@ -667,7 +702,53 @@ function avatarAusText(beschreibung, variante) {
   return { url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTxt), erkannt: [wesen.length ? "Figur" : null, farben.length ? "Farben" : null, zub.length ? "Zubehör" : null, szene ? "Hintergrund" : null].filter(Boolean) };
 }
 
-function profilDialog(key) {
+/* ---------- Eltern-Bereich ----------
+   Kinder werden durch die Eltern angelegt. Prototyp: Passwort wird beim ersten Mal festgelegt und als SHA-256 im Browser gespeichert.
+   In der echten App (Electron) liegt es verschlüsselt unter ~/.ibis-studio. */
+const PW_KEY = "ibis-studio-eltern";
+async function hash(s) {
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ibis:" + s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+  catch (e) { return "plain:" + s; }
+}
+function elternLogin() {
+  const d = document.getElementById("dlg"); d.textContent = "";
+  let gespeichert = null; try { gespeichert = localStorage.getItem(PW_KEY); } catch (e) { /* kein Speicher */ }
+  const erst = !gespeichert, pw = el("input", { type: "password", required: true, minlength: "4", autocomplete: erst ? "new-password" : "current-password" });
+  const pw2 = erst ? el("input", { type: "password", required: true, minlength: "4", autocomplete: "new-password" }) : null;
+  const fehler = el("p", { class: "small", style: "color:var(--bad)", role: "alert" });
+  const form = el("form", { class: "stack", onsubmit: async (e) => {
+    e.preventDefault();
+    if (erst) { if (pw.value !== pw2.value) { fehler.textContent = "Die beiden Passwörter sind nicht gleich."; return; } try { localStorage.setItem(PW_KEY, await hash(pw.value)); } catch (err) { /* egal */ } d.close(); elternBereich(); return; }
+    if (await hash(pw.value) === gespeichert) { d.close(); elternBereich(); } else { fehler.textContent = "Falsches Passwort."; pw.value = ""; pw.focus(); }
+  } },
+    el("div", { class: "spread" }, el("h2", { text: "🔒 Eltern-Bereich" }), el("button", { type: "button", class: "small quiet", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")),
+    el("p", { class: "small muted", text: erst ? "Lege ein Passwort für die Eltern fest. Nur damit kann man Kinder hinzufügen und Einstellungen ändern." : "Nur für Eltern." }),
+    el("label", { class: "field" }, erst ? "Neues Passwort" : "Passwort", pw), erst ? el("label", { class: "field" }, "Nochmals", pw2) : null, fehler,
+    el("div", { class: "row" }, el("button", { type: "submit" }, erst ? "Festlegen" : "Öffnen")));
+  d.append(form); d.showModal(); pw.focus();
+}
+function elternBereich() {
+  const d = document.getElementById("dlg"); d.textContent = "";
+  const offen = Object.values(PROFILES).reduce((s, p) => s + p.eingang.filter((e) => e.status === "frei").length, 0);
+  d.append(el("div", { class: "stack" },
+    el("div", { class: "spread" }, el("h2", { text: "Eltern-Bereich" }), el("button", { type: "button", class: "small quiet", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")),
+    el("h3", { text: "Kinder" }),
+    el("div", { class: "kids" }, Object.entries(PROFILES).map(([k, v]) => el("div", { class: "kid" },
+      el("span", { class: "row", style: "gap:8px" }, avatar(v, 32), el("span", {}, el("b", { text: nick(v) }), el("span", { class: "small muted", text: " · " + v.klasse + " · max. " + v.maxMin + " Min./Tag" }))),
+      el("span", { class: "row", style: "gap:4px" },
+        el("button", { type: "button", class: "small ghost", onclick: () => { d.close(); profilDialog(k, true); } }, "Bearbeiten"),
+        k !== S.who ? el("button", { type: "button", class: "small quiet", onclick: () => { d.close(); switchTo(k); } }, "Wechseln") : el("span", { class: "pill good", text: "aktiv" }))))),
+    el("div", { class: "row" }, el("button", { type: "button", onclick: () => { d.close(); profilDialog(null, true); } }, "➕ Kind hinzufügen")),
+    el("h3", { text: "Freigaben" }),
+    el("p", { class: "small", text: offen ? offen + " Ergebnis(se) von Ibis warten auf deine Freigabe." : "Nichts offen." }),
+    offen ? el("div", { class: "row" }, el("button", { type: "button", class: "small ghost", onclick: () => { d.close(); location.hash = "material"; } }, "Zum Eingang")) : null,
+    el("h3", { text: "Daten" }),
+    el("p", { class: "small muted", text: "In der echten App liegen alle Daten als Dateien unter ~/.ibis-studio (pro Kind ein Ordner). Im Prototyp nur im Browser." }),
+    el("div", { class: "row" }, el("button", { type: "button", class: "small quiet", onclick: () => { try { localStorage.removeItem(PW_KEY); } catch (e) { /* egal */ } d.close(); } }, "Passwort zurücksetzen (nur Prototyp)"))));
+  if (!d.open) d.showModal();
+}
+
+function profilDialog(key, eltern) {
   const neu = !key, p = neu ? { nick: "", avatar: "🦊", alter: 11, klasse: "5. Klasse", ziel: "" } : PROFILES[key];
   const d = document.getElementById("dlg"); d.textContent = "";
   let bild = p.avatar;
@@ -696,23 +777,24 @@ function profilDialog(key) {
     el("div", { class: "row" }, FAECHER_STD.map(([id, name]) => el("label", { class: "row small", style: "gap:4px" }, el("input", { type: "checkbox", name: "f_" + id, checked: id !== "gy", style: "width:auto" }), name)))) : null;
   const form = el("form", { class: "stack", onsubmit: (e) => {
     e.preventDefault(); const fd = new FormData(form);
-    const daten = { nick: fd.get("nick").trim(), avatar: bild, alter: +fd.get("alter"), klasse: fd.get("klasse"), ziel: fd.get("ziel").trim() };
+    const daten = eltern ? { nick: fd.get("nick").trim(), avatar: bild, alter: +fd.get("alter"), klasse: fd.get("klasse"), ziel: fd.get("ziel").trim(), maxMin: +fd.get("maxMin") } : { nick: fd.get("nick").trim(), avatar: bild };
     if (neu) {
       const k = "p" + Date.now();
       PROFILES[k] = Object.assign({ name: daten.nick, xp: 0, streak: 0, maxMin: 30, frei: [3, 6], termine: [], eingang: [], abzeichen: [],
         faecher: FAECHER_STD.filter(([id]) => fd.get("f_" + id)).map(([id, name, farbe]) => ({ id, name, farbe, lehrmittel: "–", themen: [["Noch kein Thema", 0, 1]], schwach: [], material: 0 })) }, daten);
-      d.close(); switchTo(k);
-    } else { Object.assign(p, daten); saveProfiles(); d.close(); render(); }
+      d.close(); saveProfiles(); elternBereich();
+    } else { Object.assign(p, daten); saveProfiles(); d.close(); render(); if (eltern) elternBereich(); }
   } },
-    el("div", { class: "spread" }, el("h2", { text: neu ? "Neues Profil" : "Mein Profil" }), el("button", { type: "button", class: "small quiet", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")),
+    el("div", { class: "spread" }, el("h2", { text: neu ? "Kind hinzufügen" : eltern ? "Profil von " + nick(p) : "Mein Profil" }), el("button", { type: "button", class: "small quiet", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")),
     vorschau,
     el("label", { class: "field" }, "Nickname", nickIn),
     el("div", { class: "field" }, el("span", { text: "Bild" }), el("div", { class: "row" }, el("button", { type: "button", class: "ghost small", onclick: () => datei.click() }, "📷 Foto wählen"), el("span", { class: "small muted", text: "oder einen Avatar:" })), avs, datei),
     el("div", { class: "field" }, el("span", { text: "✨ Oder beschreib deinen Avatar" }), wunsch, el("div", { class: "row" }, genBtn), vorschlaege),
-    el("div", { class: "grid g3", style: "gap:10px" },
+    eltern ? el("div", { class: "grid g3", style: "gap:10px" },
       el("label", { class: "field" }, "Alter", el("input", { type: "number", name: "alter", min: "6", max: "20", value: p.alter })),
       el("label", { class: "field" }, "Klasse", el("input", { name: "klasse", value: p.klasse })),
-      el("label", { class: "field" }, "Mein Ziel", el("input", { name: "ziel", value: p.ziel || "", placeholder: "z.B. Gymi" }))),
+      el("label", { class: "field" }, "Ziel", el("input", { name: "ziel", value: p.ziel || "", placeholder: "z.B. Gymi" })),
+      el("label", { class: "field" }, "Höchstens Min. pro Tag", el("input", { type: "number", name: "maxMin", min: "10", max: "120", step: "5", value: p.maxMin || 30 }))) : el("p", { class: "small muted", text: "Alter, Klasse, Ziel und Lernzeit stellen deine Eltern im Eltern-Bereich ein." }),
     fachBox,
     el("p", { class: "small muted", text: "Das Foto bleibt auf diesem Gerät. Nimm lieber einen Avatar, wenn du die App mit Freunden teilst." }),
     el("div", { class: "row" }, el("button", { type: "submit" }, neu ? "Profil erstellen" : "Speichern"), el("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Abbrechen")));

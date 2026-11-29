@@ -31,6 +31,7 @@ Schreib alles auf, was dir einfällt, auch verrückte Ideen.
 - Ich möchte dass ich den Agent selber in einem mini Chat fregen kann
 - ich möchte die App auch meinen Freunden geben können, die ein anderes Alter, andere Schule, andere Ziele haben können
 - Ich mcöhte auch übungsblätter ausdrucken udn wieder einsannen könne (wie in der lernstation) die ausgefühltten übungsblätter weden direkt im Plan und Status berücksichtigt
+- mit eltern verwaltung passwort geschützt. kinder werden durch die eltern angelegt
 
 ## Was soll ich sehen, wenn ich die App öffne?
 
@@ -65,6 +66,16 @@ Farben, Bilder, ein Maskottchen (ein Ibis?), Name der Bildschirme …
 
 -
 -
+
+## Feedback zum Prototyp
+
+Was wir nach dem Ausprobieren geändert haben (neueste zuerst):
+
+- **Avatar beschreiben:** Man beschreibt ein Profilbild in Worten, und Ibis zeichnet drei Vorschläge. Im Prototyp erkennt Ibis Stichwörter (Tier, Farbe, Zubehör, Ort). In der echten App zeichnet Claude.
+- **Mehr Avatare:** Tiere, Ninja, Piraten und Sonstiges, insgesamt 66. Echte Figuren aus Naruto und One Piece gibt es nicht, weil sie ihren Zeichnern gehören (Urheberrecht). Selbst gezeichnete Figuren kann man als Foto hochladen.
+- **«Wer lernt?» und Profil zusammengelegt:** Unten links gibt es nur noch einen Knopf mit Bild und Nickname. Ein Klick öffnet das Menü zum Wechseln und Bearbeiten.
+- **Profil mit Bild und Nickname:** Eigenes Foto oder Avatar, dazu Nickname, Alter, Klasse und Ziel.
+- **Sterne statt Federn:** Für richtige Antworten gibt es Sterne ⭐.
 
 ## Fragen, die wir noch klären müssen
 
