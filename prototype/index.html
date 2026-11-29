@@ -334,7 +334,7 @@ function vHeute() {
       el("p", { class: "muted", text: heute.items.length ? "Heute sind " + heute.min + " Minuten geplant. Du schaffst das!" : "Heute ist frei. Geniess es!" })),
     el("div", { class: "stats" },
       el("div", { class: "stat" }, el("b", { class: "num", text: "🔥 " + p.streak }), el("span", { text: "Tage am Stück" })),
-      el("div", { class: "stat" }, el("b", { class: "num", text: "Stufe " + lv.n }), el("span", { text: lv.rest + "/400 Federn" })),
+      el("div", { class: "stat" }, el("b", { class: "num", text: "Stufe " + lv.n }), el("span", { text: lv.rest + "/400 Sterne" })),
       el("div", { class: "stat" }, el("b", { class: "num", text: p.abzeichen.length }), el("span", { text: "Abzeichen" })))));
   /* Heute dran */
   const todo = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Heute dran" }), el("a", { href: "#plan", class: "small", text: "Ganzer Plan →" })));
@@ -472,7 +472,7 @@ function vUeben() {
   if (U.i >= U.list.length) {
     const ok = U.results.filter(Boolean).length;
     return [el("section", { class: "sheet", style: "max-width:640px" }, el("div", { class: "row" }, ibis(56), el("div", {}, el("p", { class: "eyebrow", text: "Geschafft" }), el("h2", { class: "num", text: ok + " von " + U.list.length + " beim ersten Versuch" }))),
-      el("p", { class: "xpfly", text: "+" + U.xp + " Federn 🪶" }), el("p", { text: "Ibis merkt sich deine Fehler und bringt sie in ein paar Tagen wieder. So bleiben sie hängen." }),
+      el("p", { class: "xpfly", text: "+" + U.xp + " Sterne ⭐" }), el("p", { text: "Ibis merkt sich deine Fehler und bringt sie in ein paar Tagen wieder. So bleiben sie hängen." }),
       el("div", { class: "row" }, el("button", { onclick: () => { S.uebung = null; location.hash = "heute"; } }, "Zur Übersicht"), el("button", { class: "ghost", onclick: () => startUebung(U.fid) }, "Nochmals")))];
   }
   const a = U.list[U.i], locked = U.state !== "ask";
@@ -494,7 +494,7 @@ function vUeben() {
     sec.append(el("div", { class: "row" }, el("div", { style: "flex:1;min-width:200px" }, inp), locked ? null : el("button", { onclick: () => check(inp.value) }, "Prüfen")));
     if (!locked) setTimeout(() => inp.focus(), 0); }
   if (U.state === "retry") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Noch nicht ganz." }), el("span", { text: "Versuch es nochmals, oder frag Ibis." })));
-  if (U.state === "ok") sec.append(el("div", { class: "feedback ok" }, el("strong", { text: "Richtig! +" + (U.tries === 1 ? 15 : 8) + " Federn" }), el("span", { text: a.erkl })));
+  if (U.state === "ok") sec.append(el("div", { class: "feedback ok" }, el("strong", { text: "Richtig! +" + (U.tries === 1 ? 15 : 8) + " Sterne ⭐" }), el("span", { text: a.erkl })));
   if (U.state === "shown") sec.append(el("div", { class: "feedback no" }, el("strong", { text: "Lösung: " + (a.wahl ? a.ok : a.ok[0]) }), el("span", { text: a.erkl })));
   sec.append(el("div", { class: "row" },
     locked ? el("button", { onclick: () => { const last = U.results[U.results.length - 1]; U.streak = last ? U.streak + 1 : 0; U.up = U.streak === 2; if (U.up) U.streak = 0; U.i++; U.state = "ask"; U.tries = 0; render(); } }, U.i + 1 >= U.list.length ? "Fertig" : "Weiter") : null,
