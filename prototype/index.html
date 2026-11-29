@@ -601,7 +601,13 @@ document.getElementById("fab").addEventListener("click", () => { S.chatOpen ? (S
 document.getElementById("logo").append(ibis(40));
 document.getElementById("fabIbis").append(ibis(28));
 /* ---------- Profil anlegen und bearbeiten ---------- */
-const AVATARE = ["🦉", "🦊", "🐼", "🐬", "🦖", "🐯", "🚀", "⚽", "🎸", "🎮", "🏔️", "🌈"];
+/* Avatare in Gruppen. Ninja und Piraten sind Themen-Zeichen, keine Figuren aus Animes (die gehören ihren Zeichnern). */
+const AVATAR_GRUPPEN = [
+  ["Tiere", ["🦉", "🦊", "🐼", "🐬", "🦖", "🐯", "🦁", "🐺", "🐻", "🐨", "🐸", "🐵", "🐧", "🦅", "🐢", "🐙", "🦈", "🐳", "🦒", "🐘", "🦓", "🦄", "🐉", "🐱", "🐶", "🐰", "🦔", "🦦", "🦩", "🐝", "🦋", "🦥"]],
+  ["Ninja", ["🥷", "🍥", "🍜", "🌀", "⚡", "🍃", "🔥", "💨", "🗡️", "📜", "⛩️", "🌙"]],
+  ["Piraten", ["🏴‍☠️", "👒", "⚓", "🍖", "🦜", "🗺️", "⛵", "⚔️", "💰", "🍊", "🧭", "🌊"]],
+  ["Sonstiges", ["🚀", "⚽", "🏀", "🎸", "🎮", "🎨", "🧩", "🤖", "🏔️", "🌈"]]
+];
 const FAECHER_STD = [["fr", "Französisch", "#1f4fd1"], ["ma", "Mathe", "#b86d22"], ["en", "Englisch", "#1b7f45"], ["nmg", "NMG", "#8a4fd1"], ["de", "Deutsch", "#c23b6b"], ["gy", "Gymi-Vorbereitung", "#0f8a8a"]];
 function profilListe(vorher) {
   const zu = (f) => () => { S.menu = false; if (vorher) vorher(); f(); };
@@ -629,7 +635,9 @@ function profilDialog(key) {
   const zeig = () => { vorschau.textContent = ""; vorschau.append(avatar({ avatar: bild, nick: nickIn.value || "?" }, 72), el("p", { class: "small muted", text: bild && bild.startsWith("data:") ? "Dein Foto" : "Dein Avatar" })); };
   const nickIn = el("input", { name: "nick", required: true, maxlength: "20", value: p.nick || p.name || "", placeholder: "z.B. Levi_11", oninput: zeig });
   const datei = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { bild = await resizeImage(f, 160); zeig(); markAv(); } catch (err) { /* kein Bild */ } } });
-  const avs = el("div", { class: "avatars", role: "group", "aria-label": "Avatar wählen" }, AVATARE.map((a) => el("button", { type: "button", "aria-pressed": a === bild ? "true" : "false", onclick: () => { bild = a; zeig(); markAv(); } }, a)));
+  const avs = el("div", { class: "stack", style: "gap:6px", role: "group", "aria-label": "Avatar wählen" }, AVATAR_GRUPPEN.map(([gruppe, liste]) => [
+    el("span", { class: "small muted", text: gruppe }),
+    el("div", { class: "avatars" }, liste.map((a) => el("button", { type: "button", "aria-label": "Avatar " + a, "aria-pressed": a === bild ? "true" : "false", onclick: () => { bild = a; zeig(); markAv(); } }, a)))]));
   const markAv = () => avs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === bild ? "true" : "false"));
   const fachBox = neu ? el("fieldset", { class: "stack", style: "gap:6px;border:0;padding:0;margin:0" }, el("legend", { class: "small", text: "Welche Fächer?" }),
     el("div", { class: "row" }, FAECHER_STD.map(([id, name]) => el("label", { class: "row small", style: "gap:4px" }, el("input", { type: "checkbox", name: "f_" + id, checked: id !== "gy", style: "width:auto" }), name)))) : null;
