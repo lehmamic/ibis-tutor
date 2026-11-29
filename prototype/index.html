@@ -627,6 +627,46 @@ function resizeImage(file, size) {
     img.onerror = fail; img.src = url;
   });
 }
+/* ---------- Avatar aus einer Beschreibung zeichnen ----------
+   Prototyp: Ibis sucht Stichwörter (Tier, Farben, Zubehör, Hintergrund) und setzt daraus ein SVG zusammen.
+   In der echten App schreibt Claude das SVG. Der Text des Kindes landet nie im Bild, nur die erkannten Bausteine. */
+const GEN = {
+  wesen: [[/eule/, "🦉"], [/fuchs/, "🦊"], [/panda/, "🐼"], [/delfin/, "🐬"], [/dino|t-?rex/, "🦖"], [/tiger/, "🐯"], [/löwe|loewe/, "🦁"], [/wolf/, "🐺"], [/bär|baer/, "🐻"],
+    [/frosch/, "🐸"], [/affe/, "🐵"], [/pinguin/, "🐧"], [/adler/, "🦅"], [/schildkröte|schildkroete/, "🐢"], [/krake|oktopus/, "🐙"], [/hai/, "🦈"], [/wal/, "🐳"], [/drache/, "🐉"],
+    [/einhorn/, "🦄"], [/katze/, "🐱"], [/hund/, "🐶"], [/hase|kaninchen/, "🐰"], [/igel/, "🦔"], [/otter/, "🦦"], [/papagei/, "🦜"], [/roboter/, "🤖"],
+    [/ninja/, "🥷"], [/pirat/, "🏴‍☠️"], [/ibis|vogel/, "IBIS"]],
+  farben: [[/rot/, "#d8443a"], [/orange/, "#ef8a2c"], [/gelb|gold/, "#f2c230"], [/grün|gruen/, "#3fa25a"], [/türkis|tuerkis/, "#22a8a8"], [/hellblau/, "#6fb5ff"], [/blau/, "#2f5fd8"],
+    [/lila|violett/, "#8a4fd1"], [/pink|rosa/, "#e45a9a"], [/schwarz/, "#262a35"], [/weiss|weiß/, "#eef1f7"], [/braun/, "#8a5a33"], [/grau|silber/, "#9aa3b5"]],
+  zubehoer: [[/strohhut|hut/, "👒"], [/krone|könig|koenig/, "👑"], [/stirnband|ninja/, "🎗️"], [/schwert|katana/, "🗡️"], [/brille/, "👓"], [/kopfhörer|kopfhoerer|musik/, "🎧"],
+    [/cap|mütze|muetze/, "🧢"], [/zauber|magie/, "🪄"], [/fussball|fußball/, "⚽"], [/blitz/, "⚡"], [/feuer|flamme/, "🔥"], [/stern/, "⭐"]],
+  szene: [[/weltall|all|sterne|nacht/, "nacht"], [/meer|wasser|ozean|see/, "meer"], [/wald|blätter|blaetter/, "wald"], [/feuer|vulkan/, "feuer"], [/regenbogen/, "regenbogen"]]
+};
+const SZENEN = {
+  nacht: ["#1b2350", "#3b2a6b", '<circle cx="30" cy="34" r="2" fill="#fff"/><circle cx="128" cy="40" r="1.6" fill="#fff"/><circle cx="112" cy="20" r="1.2" fill="#fff"/><circle cx="46" cy="130" r="1.4" fill="#fff"/>'],
+  meer: ["#2a8fd8", "#0f4f8a", '<path d="M0 128 q20 -10 40 0 t40 0 t40 0 t40 0 v32 h-160z" fill="#ffffff" opacity=".25"/>'],
+  wald: ["#3fa25a", "#1f5f35", '<path d="M14 160 l18 -46 l18 46z M110 160 l18 -40 l18 40z" fill="#164a28" opacity=".55"/>'],
+  feuer: ["#f2a23a", "#c23b1e", '<path d="M20 160 q10 -30 22 -10 q6 -26 20 -6 q10 -22 22 4 q12 -20 20 12z" fill="#fff3" />'],
+  regenbogen: ["#ffd6e8", "#c6e2ff", '<path d="M10 150 a70 70 0 0 1 140 0" fill="none" stroke="#e45a9a" stroke-width="8" opacity=".6"/><path d="M22 150 a58 58 0 0 1 116 0" fill="none" stroke="#f2c230" stroke-width="8" opacity=".6"/><path d="M34 150 a46 46 0 0 1 92 0" fill="none" stroke="#3fa25a" stroke-width="8" opacity=".6"/>']
+};
+function treffer(liste, text) { return liste.filter(([re]) => re.test(text)).map(([, v]) => v); }
+function avatarAusText(beschreibung, variante) {
+  const tx = beschreibung.toLowerCase();
+  const wesen = treffer(GEN.wesen, tx), farben = treffer(GEN.farben, tx), zub = [...new Set(treffer(GEN.zubehoer, tx))], szene = treffer(GEN.szene, tx)[0];
+  const w = wesen[variante % Math.max(wesen.length, 1)] || ["🦉", "🦊", "🐉"][variante % 3];
+  const f1 = farben[0] || ["#2f5fd8", "#ef8a2c", "#8a4fd1"][variante % 3], f2 = farben[1] || ["#6fb5ff", "#f2c230", "#e45a9a"][variante % 3];
+  const [b1, b2, deko] = szene ? SZENEN[szene] : [f1, f2, ""];
+  const id = "g" + Math.random().toString(36).slice(2, 7);
+  const figur = w === "IBIS"
+    ? '<g transform="translate(30 30) scale(1.6)"><ellipse cx="30" cy="38" rx="15" ry="11" fill="#fff" stroke="#1b2747" stroke-width="2.4"/><path d="M40 31 q4 -12 10 -14" fill="none" stroke="#1b2747" stroke-width="2.4"/><circle cx="50" cy="16" r="5.5" fill="#fff" stroke="#1b2747" stroke-width="2.4"/><circle cx="51.5" cy="15" r="1.3" fill="#1b2747"/><path d="M55 17 q7 3 6 14" fill="none" stroke="#b86d22" stroke-width="3.2" stroke-linecap="round"/></g>'
+    : '<text x="80" y="104" text-anchor="middle" font-size="82">' + w + '</text>';
+  const pos = [[80, 40, 44], [128, 118, 34], [34, 120, 30]][0];
+  const extra = zub.slice(0, 3).map((z, i) => { const [x, y, s] = [[80, 42, 42], [130, 122, 32], [32, 124, 30]][(i + variante) % 3]; return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + s + '">' + z + '</text>'; }).join("");
+  const rahmen = ['<circle cx="80" cy="80" r="76" fill="none" stroke="' + f2 + '" stroke-width="6"/>', '<circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>', ""][variante % 3];
+  const svgTxt = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b1 + '"/><stop offset="1" stop-color="' + b2 + '"/></linearGradient></defs>' +
+    '<rect width="160" height="160" fill="url(#' + id + ')"/>' + deko + figur + extra + rahmen + '</svg>';
+  return { url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTxt), erkannt: [wesen.length ? "Figur" : null, farben.length ? "Farben" : null, zub.length ? "Zubehör" : null, szene ? "Hintergrund" : null].filter(Boolean) };
+}
+
 function profilDialog(key) {
   const neu = !key, p = neu ? { nick: "", avatar: "🦊", alter: 11, klasse: "5. Klasse", ziel: "" } : PROFILES[key];
   const d = document.getElementById("dlg"); d.textContent = "";
@@ -638,6 +678,19 @@ function profilDialog(key) {
   const avs = el("div", { class: "stack", style: "gap:6px", role: "group", "aria-label": "Avatar wählen" }, AVATAR_GRUPPEN.map(([gruppe, liste]) => [
     el("span", { class: "small muted", text: gruppe }),
     el("div", { class: "avatars" }, liste.map((a) => el("button", { type: "button", "aria-label": "Avatar " + a, "aria-pressed": a === bild ? "true" : "false", onclick: () => { bild = a; zeig(); markAv(); } }, a)))]));
+  const wunsch = el("textarea", { rows: "2", maxlength: "200", placeholder: "z.B. ein blauer Fuchs mit Strohhut und Schwert im Weltall" });
+  const vorschlaege = el("div", { class: "row" });
+  const genBtn = el("button", { type: "button", onclick: () => {
+    if (!wunsch.value.trim()) { wunsch.focus(); return; }
+    genBtn.disabled = true; vorschlaege.textContent = ""; vorschlaege.append(el("span", { class: "small muted", text: "Ibis zeichnet …" }));
+    setTimeout(() => {
+      genBtn.disabled = false; vorschlaege.textContent = "";
+      const v = [0, 1, 2].map((n) => avatarAusText(wunsch.value, n));
+      v.forEach((x, n) => vorschlaege.append(el("button", { type: "button", class: "quiet", style: "padding:4px;border-radius:50%", "aria-label": "Vorschlag " + (n + 1) + " wählen",
+        onclick: () => { bild = x.url; zeig(); markAv(); } }, el("img", { src: x.url, alt: "", class: "avatar", style: "width:64px;height:64px" }))));
+      vorschlaege.append(el("p", { class: "small muted", style: "flex-basis:100%", text: v[0].erkannt.length ? "Ibis hat erkannt: " + v[0].erkannt.join(", ") + ". Tipp auf deinen Liebling!" : "Ibis hat nicht viel erkannt. Nenn ein Tier, Farben, Zubehör (Hut, Schwert, Brille …) oder einen Ort (Weltall, Meer, Wald)." }));
+    }, 700);
+  } }, "✨ Ibis, zeichne mir das!");
   const markAv = () => avs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === bild ? "true" : "false"));
   const fachBox = neu ? el("fieldset", { class: "stack", style: "gap:6px;border:0;padding:0;margin:0" }, el("legend", { class: "small", text: "Welche Fächer?" }),
     el("div", { class: "row" }, FAECHER_STD.map(([id, name]) => el("label", { class: "row small", style: "gap:4px" }, el("input", { type: "checkbox", name: "f_" + id, checked: id !== "gy", style: "width:auto" }), name)))) : null;
@@ -655,6 +708,7 @@ function profilDialog(key) {
     vorschau,
     el("label", { class: "field" }, "Nickname", nickIn),
     el("div", { class: "field" }, el("span", { text: "Bild" }), el("div", { class: "row" }, el("button", { type: "button", class: "ghost small", onclick: () => datei.click() }, "📷 Foto wählen"), el("span", { class: "small muted", text: "oder einen Avatar:" })), avs, datei),
+    el("div", { class: "field" }, el("span", { text: "✨ Oder beschreib deinen Avatar" }), wunsch, el("div", { class: "row" }, genBtn), vorschlaege),
     el("div", { class: "grid g3", style: "gap:10px" },
       el("label", { class: "field" }, "Alter", el("input", { type: "number", name: "alter", min: "6", max: "20", value: p.alter })),
       el("label", { class: "field" }, "Klasse", el("input", { name: "klasse", value: p.klasse })),

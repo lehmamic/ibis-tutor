@@ -82,3 +82,4 @@ Hier kommen Fotos von deinen Zeichnungen hin (z.B. `docs/skizzen/startseite.jpg`
 - soll skills wie /tutor und /math-skill eingettet haben
 - soll eine electron app sein
 - soll claude code wie magpie integrieren
+- die daten sind unter ~/.ibis-studio strukturiert abgelegt
