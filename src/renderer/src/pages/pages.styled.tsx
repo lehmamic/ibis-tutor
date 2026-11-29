@@ -1,0 +1,140 @@
+// pages.styled.tsx – How the pages look (lists, the week, stats …). The pages themselves are in the other files here.
+import { styled } from "next-yak";
+
+export const Hello = styled.div`
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 18px;
+  align-items: center;
+`;
+
+export const Stats = styled.div`
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+`;
+
+export const Stat = styled.div`
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  text-align: center;
+  min-width: 84px;
+  b { font: 800 1.35rem var(--font-display); display: block; line-height: 1.1; }
+  span { font-size: 0.72rem; color: var(--muted); }
+`;
+
+// One line in a list (a to-do, an appointment …), with a dashed line between lines
+export const ListRow = styled.div<{ $columns?: string }>`
+  display: grid;
+  grid-template-columns: ${({ $columns }) => $columns || "26px 1fr auto"};
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  & + & { border-top: 1px dashed var(--line); }
+  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--good); }
+  &[data-done="true"] h3 { text-decoration: line-through; color: var(--muted); }
+`;
+
+export const DateBadge = styled.div`
+  text-align: center;
+  border-right: 1.5px dashed var(--line);
+  padding-right: 8px;
+  line-height: 1.05;
+  b { font: 800 1.35rem var(--font-display); display: block; }
+  span { font-size: 0.7rem; color: var(--muted); }
+`;
+
+export const Week = styled.div`
+  display: grid;
+  grid-template-columns: repeat(7, minmax(110px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+`;
+
+export const Day = styled.div<{ $today?: boolean; $free?: boolean }>`
+  background: ${({ $free }) => ($free ? "repeating-linear-gradient(135deg, var(--sheet), var(--sheet) 8px, var(--paper) 8px, var(--paper) 16px)" : "var(--sheet)")};
+  border: 1.5px solid ${({ $today }) => ($today ? "var(--orange)" : "var(--line)")};
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 180px;
+  h3 { font-size: 0.9rem; }
+`;
+
+export const Slot = styled.div<{ $color: string; $exam?: boolean }>`
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  border-left: 4px solid ${({ $color }) => $color};
+  background: ${({ $exam }) => ($exam ? "var(--orange-soft)" : "var(--paper)")};
+  b { display: block; font-weight: 600; }
+`;
+
+// The little bars "minutes per day" on the overview
+export const LoadChart = styled.div`
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 130px;
+`;
+
+export const LoadColumn = styled.div<{ $today?: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  small { font-size: 0.72rem; color: ${({ $today }) => ($today ? "var(--orange)" : "var(--muted)")}; font-weight: ${({ $today }) => ($today ? 700 : 400)}; }
+`;
+
+export const LoadStack = styled.div`
+  width: 100%;
+  max-width: 38px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 6px;
+  overflow: hidden;
+  i { display: block; }
+`;
+
+export const SubjectCard = styled.button`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  background: var(--sheet);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  &:hover { border-color: var(--blue); }
+`;
+
+export const LevelBoxes = styled.span`
+  display: inline-flex;
+  gap: 3px;
+  i { width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
+  i[data-on="true"] { background: var(--orange); }
+`;
+
+export const DropZone = styled.label<{ $over?: boolean }>`
+  border: 2px dashed ${({ $over }) => ($over ? "var(--blue)" : "var(--line)")};
+  background: ${({ $over }) => ($over ? "var(--blue-soft)" : "transparent")};
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+`;

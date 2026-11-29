@@ -1,0 +1,69 @@
+/* tokens.css – The design tokens of Ibis Studio.
+   A token is a named value (a colour, a size …). Components use the names, never the raw values,
+   so changing a colour here changes it everywhere. Same idea as the DM-Tool design system.
+   Look: a notebook page on squared paper, ink blue, a warm copper and a cool blue accent (like the Lernstation). */
+
+:root {
+  --paper: #f7f8fb;
+  --grid: rgba(31, 79, 209, 0.07);
+  --sheet: #ffffff;
+  --ink: #1b2747;
+  --muted: #5a647e;
+  --line: #d8dce7;
+  --blue: #1f4fd1;
+  --blue-soft: #e7eeff;
+  --orange: #b86d22;
+  --orange-soft: #fcefdf;
+  --good: #1b7f45;
+  --good-soft: #e1f4e8;
+  --bad: #b83a26;
+  --bad-soft: #fbe6e1;
+
+  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --font-body: "Lexend", "Avenir Next", system-ui, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+/* Dark mode: same names, other values */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
+    --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717;
+    --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body {
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font: 400 16px/1.55 var(--font-body);
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 800; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--blue); }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+input, select, textarea {
+  font: 400 1rem var(--font-body); color: var(--ink); background: var(--paper);
+  border: 1.5px solid var(--line); border-radius: var(--radius-md); padding: 8px 11px; width: 100%;
+}
+dialog { border: 1.5px solid var(--line); border-radius: var(--radius-lg); background: var(--sheet); color: var(--ink); padding: var(--space-5); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+dialog::backdrop { background: rgba(10, 14, 25, 0.45); }

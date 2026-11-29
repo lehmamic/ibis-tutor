@@ -1,54 +1,45 @@
 # Ibis Studio
 
-Eine Lern-App für Levin, die er mitbaut: Er plant seine Prüfungen selbst, übt in kurzen Einheiten und lernt dabei Lerntechniken. Claude Code ist direkt eingebunden und arbeitet im Hintergrund, z.B. beim Auswerten von Fotos, beim Einlesen einer neuen Unité oder beim Erstellen von Arbeitsblättern. Die Bedienung läuft über gezielte Oberflächen. Der Chat ist nur Support.
+Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfungen und Hausaufgaben, beim Üben in kurzen Einheiten und beim Lernen von Lerntechniken. Claude Code arbeitet im Hintergrund: Es liest fotografierte Heftseiten, macht daraus Übungen und beantwortet Fragen im Mini-Chat «Frag Ibis».
 
-Vorbild ist Magpie: ein Ordner voller Dateien als System of Record, darüber eine App, darunter Claude Code mit Skills und einem eigenen MCP-Server.
+Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
-## Ausgangslage
+1. Die Eltern legen beim ersten Start ein Passwort und das erste Kind an.
+2. Das Kind lädt Fotos aus dem Heft hoch.
+3. Claude liest sie und schlägt Wörter und Übungen vor.
+4. Die Eltern geben die Vorschläge frei.
+5. Das Kind übt.
 
-Ibis Studio löst die «Lernstation» ab, ein claude.ai-Artifact aus dem Magpie-Projekt *tutor*. Sie lief vom 27. November 2026 an mit:
+## Starten
 
-- **Mathe:** Dezimalzahlen
-- **Französisch:** *dis donc!* Unité 2, mit Lernkartei und Hörverstehen
-- **Organisation:** Prüfungen mit Lernplan, Lerntricks, Verlauf mit Stolpersteinen
-- **Papier:** Arbeitsblätter zum Ausdrucken
+```sh
+npm install        # einmal: alle Bausteine herunterladen
+npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speichern)
+npm start          # fertige App bauen und starten
+npm test           # automatische Tests der Logik
+npm run typecheck  # TypeScript prüft alle Dateien
+```
 
-| Pfad | Inhalt |
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
+
+Die Daten liegen in `~/.ibis-studio`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
+
+## Aufbau
+
+| Ordner | Was drin ist |
 |---|---|
-| `docs/vorgeschichte-lernstation.md` | Technische Doku der Lernstation: Datenmodell, Aufgaben-Architektur, Fehlerdiagnose, Lernkartei, Audio, Arbeitsblatt-Design, Einsatz der Skills `teach` und `solve-math-rigorously`, Ausblick (Abschnitt 10) |
-| `reference/lernstation/` | Quellcode der Lernstation und der Generatoren als Vorlage. Nicht Teil der App, wird schrittweise übernommen. |
+| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Claude Code starten |
+| `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
+| `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
+| `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |
+| `skills/` | Anleitungen für Claude Code (z.B. wie man Material liest) |
+| `test/` | Automatische Tests |
+| `docs/` | Brainstorming, Architektur, Vorgeschichte |
+| `prototype/` | Der erste klickbare Prototyp (nur zum Anschauen) |
+| `reference/lernstation/` | Code der alten Lernstation als Vorlage |
 
-## Prototyp
+Mehr dazu in [`docs/architektur.md`](docs/architektur.md).
 
-`prototype/index.html` ist ein klickbarer Web-Prototyp aus dem Brainstorming (`docs/brainstorming.md`). Einfach im Browser öffnen, er braucht keinen Server. Die Daten sind Beispiele, und Ibis antwortet mit vorbereiteten Texten.
+## Technologien
 
-Ansichten:
-
-- Übersicht: heute dran, Termine, Woche, Stand
-- Lernplan: automatisch verteilt, mit Tageslimit und freien Tagen
-- Termine
-- Fächer: Stand, Stufen, Stolpersteine, Fach hinzufügen
-- Üben: Schwierigkeitsstufen, «Ich verstehe es nicht»
-- Material: hochladen, Ibis liest, Eingang für Papa
-- Arbeitsblätter
-
-Neu sind ein Eltern-Bereich mit Passwort (Kinder anlegen, Einstellungen, Freigaben) und grafische Übungen (Zahlenstrahl, Stammbaum). Solche Grafiken übernimmt Claude später aus den Arbeitsheften.
-
-Dazu kommen der Chat «Frag Ibis», eigene Profile mit Nickname und Bild (Foto oder Avatar), das Wechseln zwischen Profilen (z.B. für Freunde) und Gamification (Sterne, Stufen, Tage am Stück).
-
-## Grundsätze
-
-- **Üben ohne KI:** Aufgaben, Lernkartei, Lernplan und Hören sind deterministischer Code. Sie laufen offline, schnell und ohne Kosten.
-- **Claude für Jobs:** Claude Code übernimmt Jobs mit festem Auftrag und eng begrenzten Werkzeugen. Die Ergebnisse landen in einem Eingang, den Papa freigibt.
-- **Daten als Dateien:** Markdown und JSON in einem Lern-Ordner, versioniert mit git.
-- **Kindersicherheit und Datenschutz:**
-  - Keine freien KI-Aufrufe aus Levins Oberflächen.
-  - Private Angaben aus Heften (Adresse, Namen der Familie) kommen nie in Übungen.
-  - API-Schlüssel und andere Geheimnisse gehören nie ins Repository.
-
-## Nächste Schritte
-
-1. Mit Levin die Oberflächen auf Papier skizzieren.
-2. Electron-App aufsetzen (Entscheid im Brainstorming) und den Daten-Ordner `~/.ibis-studio` anlegen.
-3. Die Üben-Oberfläche aus `reference/lernstation/` übernehmen.
-4. Erster Claude-Job: «Wörterliste fotografieren → Lernkartei».
+Electron · React · TypeScript · Vite (mit electron-vite) · next-yak (Styling, wie im DM-Tool) · Claude Code

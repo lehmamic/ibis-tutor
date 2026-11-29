@@ -1,0 +1,215 @@
+// main/index.ts – The engine room of Ibis Studio.
+//
+// An Electron app has two parts:
+//  1. The main process (this file): opens the window, reads and saves files, starts Claude Code.
+//  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
+// The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
+
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import fs from "node:fs/promises";
+import path from "node:path";
+import * as storage from "./storage.ts";
+import * as password from "./password.ts";
+import * as jobs from "./jobs.ts";
+import { safeSvg } from "./claude.ts";
+import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject } from "../shared/types.ts";
+
+const ROOT = app.getAppPath(); // the project folder (where package.json is)
+let win: BrowserWindow | null = null;
+
+// ---------- Parents' lock ----------
+// After the right password, the parents' area stays open for 15 minutes.
+let parentsUntil = 0;
+const parentsOpen = () => Date.now() < parentsUntil;
+function parentsOnly(): void { if (!parentsOpen()) throw new Error("Dafür braucht es das Eltern-Passwort."); }
+
+// ---------- Window ----------
+function openWindow(): void {
+  const w = new BrowserWindow({
+    width: 1280, height: 860, minWidth: 900, minHeight: 600,
+    title: "Ibis Studio",
+    backgroundColor: "#11141c",
+    webPreferences: {
+      preload: path.join(import.meta.dirname, "../preload/index.cjs"),
+      contextIsolation: true, // user interface and engine room are kept apart
+      nodeIntegration: false, // the user interface may not touch the computer directly
+      sandbox: true,
+    },
+  });
+  win = w;
+  // Open links to the internet in the normal browser, never inside the app.
+  w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
+  const devUrl = process.env.ELECTRON_RENDERER_URL; // set by electron-vite while developing
+  w.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file://") && !(devUrl && url.startsWith(devUrl))) e.preventDefault(); });
+
+  // While developing, Vite serves the page (it updates instantly when you save). Otherwise we load the built files.
+  if (devUrl) w.loadURL(devUrl + "#" + (process.env.IBIS_VIEW || ""));
+  else w.loadFile(path.join(import.meta.dirname, "../renderer/index.html"), { hash: process.env.IBIS_VIEW || "" });
+  if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
+}
+
+// Self test: IBIS_SMOKE=picture.png npm start → takes a screenshot and quits.
+function smokeTest(w: BrowserWindow, picture: string): void {
+  const errors: string[] = [];
+  w.webContents.on("console-message", (e) => { if (e.level === "error") errors.push(e.message); });
+  w.webContents.once("did-finish-load", () => setTimeout(async () => {
+    const script = process.env.IBIS_SMOKE_JS;
+    if (script) await w.webContents.executeJavaScript(script).catch((e: unknown) => errors.push(String(e)));
+    await new Promise((r) => setTimeout(r, 900));
+    const image = await w.webContents.capturePage();
+    await fs.writeFile(picture, image.toPNG());
+    await fs.writeFile(picture + ".log", errors.join("\n"));
+    app.quit();
+  }, 1500));
+}
+
+// At start, copy our skills for Claude Code into the data folder (like project skills in Magpie).
+async function installSkills(): Promise<void> {
+  const target = path.join(storage.HOME, ".claude", "skills");
+  await fs.mkdir(target, { recursive: true });
+  await fs.cp(path.join(ROOT, "skills"), target, { recursive: true });
+}
+
+// ---------- Checking what the user interface sends ----------
+function checkAvatar(a: unknown): string {
+  if (typeof a !== "string") return "🦉";
+  if (a.length <= 16 && !a.startsWith("data:")) return a; // emoji
+  if (/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(a) && a.length < 400_000) return a; // photo
+  if (a.startsWith("data:image/svg+xml")) { // drawing
+    const svg = safeSvg(decodeURIComponent(a.replace(/^data:image\/svg\+xml(;charset=utf-8)?,/, "")));
+    if (svg) return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  return "🦉";
+}
+const text = (s: unknown, n: number): string => String(s ?? "").trim().slice(0, n);
+
+// Subjects the parents can tick when adding a kid. Only name and colour: the content comes from uploaded material.
+const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
+  fr: { name: "Französisch", color: "#1f4fd1" },
+  ma: { name: "Mathe", color: "#b86d22" },
+  en: { name: "Englisch", color: "#1b7f45" },
+  nmg: { name: "NMG", color: "#8a4fd1" },
+  de: { name: "Deutsch", color: "#c23b6b" },
+  gy: { name: "Gymi-Vorbereitung", color: "#0f8a8a" },
+};
+
+// ---------- Messages from the user interface ----------
+// Every message from the user interface goes through here. Errors become { error: "…" } instead of crashing.
+function handle(channel: string, fn: (...args: any[]) => unknown): void {
+  ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
+    try { return await fn(...args); } catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
+  });
+}
+
+handle("kids:list", () => storage.listKids());
+
+handle("kids:create", async (d: NewKid) => {
+  parentsOnly();
+  const nickname = text(d.nickname, 20) || "Neues Kind";
+  const id = (nickname.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "kid") + "-" + Date.now().toString(36);
+  const profile: Profile = {
+    id, nickname, avatar: checkAvatar(d.avatar), age: Number(d.age) || 11, grade: text(d.grade, 30), goal: text(d.goal, 60),
+    maxMinutes: Math.min(120, Math.max(10, Number(d.maxMinutes) || 30)), freeDays: [3, 6],
+    stars: 0, streak: 0, lastDay: null, badges: [], created: new Date().toISOString(),
+  };
+  const subjects: Subject[] = (Array.isArray(d.subjects) ? d.subjects : []).filter((s) => SUBJECT_TEMPLATES[s])
+    .map((s) => ({ id: s, ...SUBJECT_TEMPLATES[s], book: "", level: 1, stumblingBlocks: [], material: 0 }));
+  await storage.writeKidFile(id, "profile.json", profile);
+  await storage.writeKidFile(id, "subjects.json", subjects);
+  await storage.writeKidFile(id, "appointments.json", []);
+  return profile;
+});
+
+handle("kids:update", async (id: string, d: KidChanges) => {
+  const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
+  if (!p) throw new Error("Kind nicht gefunden");
+  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || p.nickname;
+  if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
+  if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
+  if (parentsOpen()) { // only parents may change age, grade, goal and daily time
+    if (d.age) p.age = Number(d.age) || p.age;
+    if (d.grade !== undefined) p.grade = text(d.grade, 30);
+    if (d.goal !== undefined) p.goal = text(d.goal, 60);
+    if (d.maxMinutes) p.maxMinutes = Math.min(120, Math.max(10, Number(d.maxMinutes)));
+  }
+  await storage.writeKidFile(id, "profile.json", p);
+  return p;
+});
+
+handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
+handle("data:write", (id: string, name: KidFileName, content: KidFiles[KidFileName]) => {
+  if (name === "profile.json") throw new Error("Use kids:update for the profile.");
+  return storage.writeKidFile(id, name, content as never);
+});
+
+// Save a practice session and update stars and the streak (days in a row).
+handle("session:save", async (id: string, session: Session) => {
+  await storage.saveSession(id, session);
+  const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  if (p.lastDay !== today) p.streak = p.lastDay === yesterday ? (p.streak || 0) + 1 : 1;
+  p.lastDay = today;
+  p.stars = (p.stars || 0) + Math.max(0, Math.min(500, Number(session.stars) || 0));
+  if (p.streak >= 7 && !p.badges.includes("7 Tage am Stück")) p.badges.push("7 Tage am Stück");
+  if (session.total && session.correct === session.total && !p.badges.includes("Alles richtig")) p.badges.push("Alles richtig");
+  await storage.writeKidFile(id, "profile.json", p);
+  return p;
+});
+handle("session:list", (id: string) => storage.recentSessions(id));
+
+handle("parents:hasPassword", () => password.hasPassword());
+handle("parents:setPassword", async (pw: string) => {
+  if (await password.hasPassword()) parentsOnly(); // only a logged-in parent may change an existing password
+  await password.setPassword(pw);
+  parentsUntil = Date.now() + 15 * 60_000;
+  return true;
+});
+handle("parents:login", async (pw: string) => {
+  const ok = await password.checkPassword(pw);
+  if (ok) parentsUntil = Date.now() + 15 * 60_000;
+  return ok;
+});
+handle("parents:logout", () => { parentsUntil = 0; return true; });
+
+handle("claude:ask", (id: string, question: string, context: string) => jobs.ibisAnswers(id, text(question, 500), text(context, 300)));
+handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
+
+handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => {
+  const name = path.basename(String(file.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80);
+  if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new Error("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
+  const target = path.join(storage.kidFolder(id), "material", Date.now() + "-" + name);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, Buffer.from(file.bytes));
+  // Claude works in the background; the user interface hears about it when something changes.
+  const subject = { id: text(file.subjectId, 20), name: text(file.subjectName, 40) };
+  jobs.readMaterial(id, path.basename(target), subject, () => win?.webContents.send("news", "inbox"));
+  return true;
+});
+handle("exercises:make", async (id: string, subjectId: string) => {
+  jobs.makeExercises(id, String(subjectId), () => win?.webContents.send("news", "inbox")).catch(() => {});
+  return true;
+});
+handle("inbox:list", (id: string) => jobs.inbox(id));
+handle("inbox:decide", async (id: string, jobId: string, approve: boolean) => { parentsOnly(); await jobs.decide(id, jobId, approve); return true; });
+
+// Worksheet: print the HTML in an invisible window to PDF, save it and open it.
+handle("worksheet:create", async (id: string, html: string, title: string) => {
+  const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
+  await printer.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(String(html)));
+  const pdf = await printer.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  printer.destroy();
+  const file = path.join(storage.kidFolder(id), "worksheets", new Date().toISOString().slice(0, 10) + "-" + text(title, 40).replace(/[^\p{L}\p{N}-]+/gu, "-") + ".pdf");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, pdf);
+  if (!process.env.IBIS_SMOKE) shell.openPath(file);
+  return file;
+});
+
+// ---------- Start ----------
+app.whenReady().then(async () => {
+  await fs.mkdir(storage.HOME, { recursive: true });
+  await installSkills().catch(() => {});
+  openWindow();
+});
+app.on("window-all-closed", () => app.quit());

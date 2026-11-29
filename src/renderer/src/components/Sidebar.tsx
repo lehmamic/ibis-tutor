@@ -1,0 +1,66 @@
+// Sidebar.tsx – The menu on the left: pages, and the button for the profile.
+import { useState } from "react";
+import type { Profile } from "../../../shared/types.ts";
+import { useKid } from "../store.tsx";
+import { Avatar, Ibis } from "./Pictures.tsx";
+import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
+
+export const PAGES: [id: string, icon: string, label: string][] = [
+  ["overview", "🏠", "Übersicht"],
+  ["plan", "🗓️", "Lernplan"],
+  ["appointments", "📌", "Termine"],
+  ["subjects", "📚", "Fächer"],
+  ["practice", "✏️", "Üben"],
+  ["material", "📷", "Material"],
+  ["worksheets", "🖨️", "Arbeitsblätter"],
+];
+
+type Props = {
+  page: string;
+  kids: Profile[];
+  onSwitchKid: (id: string) => void;
+  onEditProfile: () => void;
+  onParents: () => void;
+};
+
+export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: Props) {
+  const { profile, inbox } = useKid();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const waiting = inbox.filter((j) => j.status === "waiting").length;
+  const choose = (action: () => void) => () => { setMenuOpen(false); action(); };
+
+  return (
+    <Side>
+      <Brand><Ibis size={40} /><b>Ibis Studio</b></Brand>
+      <nav aria-label="Hauptnavigation">
+        {PAGES.map(([id, icon, label]) => (
+          <NavLink key={id} href={"#" + id} aria-current={page === id ? "page" : undefined}>
+            <span aria-hidden="true">{icon}</span> {label}
+            {id === "material" && waiting > 0 && <Badge>{waiting}</Badge>}
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* One button shows who is learning. Clicking opens the menu to switch, edit, or go to the parents' area. */}
+      <ProfileArea>
+        <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <Avatar profile={profile} size={44} />
+          <span style={{ flex: 1 }}><b>{profile.nickname}</b><small>{profile.grade}</small></span>
+          <span aria-hidden="true">{menuOpen ? "▴" : "▾"}</span>
+        </MeButton>
+        {menuOpen && (
+          <Menu role="menu">
+            {kids.filter((k) => k.id !== profile.id).map((k) => (
+              <button key={k.id} type="button" role="menuitem" onClick={choose(() => onSwitchKid(k.id))}>
+                <Avatar profile={k} size={28} /> {k.nickname} · {k.grade}
+              </button>
+            ))}
+            {kids.length > 1 && <hr />}
+            <button type="button" role="menuitem" onClick={choose(onEditProfile)}>✏️ Profil bearbeiten</button>
+            <button type="button" role="menuitem" onClick={choose(onParents)}>🔒 Eltern-Bereich</button>
+          </Menu>
+        )}
+      </ProfileArea>
+    </Side>
+  );
+}

@@ -1,13 +1,24 @@
-.DS_Store
+# dependencies and build output
 node_modules/
 dist/
 build/
+.old/
+
+# secrets never go into the repository
 .env*
 *.pem
 *.key
 *.local.json
 .claude/settings.local.json
-# erzeugte Sprachdateien (make_audio.sh)
-reference/lernstation/audio/
-# Fotos aus Levins Heften bleiben lokal
+
+# photos from school books stay local
 fotos/
+
+# generated audio (make_audio.sh)
+reference/lernstation/audio/
+
+.DS_Store
+out/
+
+# build caches
+.swc/

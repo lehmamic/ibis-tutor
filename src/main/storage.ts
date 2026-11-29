@@ -1,0 +1,90 @@
+// storage.ts – The memory of the app.
+//
+// Everything Ibis Studio remembers is stored as plain files in ~/.ibis-studio.
+// You can open, back up or track them with git at any time (just like Magpie does).
+//
+//   ~/.ibis-studio/
+//   ├─ parents.json              parents' password (only its "fingerprint", see password.js)
+//   ├─ .claude/skills/           instructions for Claude Code (copied in at start)
+//   └─ kids/<id>/
+//      ├─ profile.json           nickname, picture, class, stars …
+//      ├─ subjects.json          subjects with level and stumbling blocks
+//      ├─ appointments.json      exams and homework
+//      ├─ flashcards.json        which box of the flashcard system each word is in
+//      ├─ words.json             words from uploaded material (after parents approved)
+//      ├─ tasks.json             exercises Claude made (after parents approved)
+//      ├─ sessions/              every practice session as its own file
+//      ├─ material/              uploaded photos and PDFs
+//      ├─ inbox/                 results from Claude waiting for approval
+//      └─ worksheets/            generated worksheets (PDF)
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts";
+
+// For tests you can use another folder: IBIS_HOME=/tmp/test npm start
+export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-studio");
+
+// The user interface may only read and write these files. This protects against tricks like "../../secret".
+const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json"];
+
+// A kid id only contains lowercase letters, digits and dashes.
+export function checkId(id: unknown): string {
+  if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) throw new Error("Invalid id: " + id);
+  return id;
+}
+
+export const kidFolder = (id: string): string => path.join(HOME, "kids", checkId(id));
+
+export async function readJson<T>(file: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8"));
+  } catch {
+    return fallback; // file does not exist yet
+  }
+}
+
+export async function writeJson(file: string, content: unknown): Promise<void> {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  // Write to a temporary file first, then rename it. That way nothing breaks if the power goes out.
+  const temp = file + ".tmp";
+  await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
+  await fs.rename(temp, file);
+}
+
+export async function readKidFile<N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]): Promise<KidFiles[N]> {
+  if (!ALLOWED_FILES.includes(name)) throw new Error("File not allowed: " + name);
+  return readJson(path.join(kidFolder(id), name), fallback);
+}
+
+export async function writeKidFile<N extends KidFileName>(id: string, name: N, content: KidFiles[N]): Promise<void> {
+  if (!ALLOWED_FILES.includes(name)) throw new Error("File not allowed: " + name);
+  await writeJson(path.join(kidFolder(id), name), content);
+}
+
+export async function listKids(): Promise<Profile[]> {
+  let folders: string[] = [];
+  try { folders = await fs.readdir(path.join(HOME, "kids")); } catch { return []; }
+  const kids: Profile[] = [];
+  for (const id of folders) {
+    if (!/^[a-z0-9-]+$/.test(id)) continue;
+    const profile = await readJson<Profile | null>(path.join(HOME, "kids", id, "profile.json"), null);
+    if (profile) kids.push(profile);
+  }
+  return kids.sort((a, b) => (a.created || "").localeCompare(b.created || ""));
+}
+
+// One file per practice session, named after the time it was saved.
+export async function saveSession(id: string, session: Session): Promise<void> {
+  const name = new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+  await writeJson(path.join(kidFolder(id), "sessions", name), session);
+}
+
+export async function recentSessions(id: string, count = 30): Promise<Session[]> {
+  const folder = path.join(kidFolder(id), "sessions");
+  let names: string[] = [];
+  try { names = (await fs.readdir(folder)).filter((n) => n.endsWith(".json")).sort().reverse().slice(0, count); } catch { return []; }
+  const list = await Promise.all(names.map((n) => readJson<Session | null>(path.join(folder, n), null)));
+  return list.filter((s): s is Session => s !== null);
+}

@@ -1,0 +1,96 @@
+// App.tsx – The frame of the whole app: sidebar on the left, the current page on the right.
+//
+// The first time, there are no kids yet. Then the parents set a password and add the first kid (Welcome).
+import { useCallback, useEffect, useState } from "react";
+import { styled } from "next-yak";
+import type { Profile } from "../../shared/types.ts";
+import { KidProvider, ibis, useHashRoute } from "./store.tsx";
+import { Sidebar } from "./components/Sidebar.tsx";
+import { ChatPanel } from "./components/ChatPanel.tsx";
+import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
+import { ParentsDialog } from "./dialogs/ParentsDialog.tsx";
+import { Welcome } from "./dialogs/Welcome.tsx";
+import { Overview } from "./pages/Overview.tsx";
+import { Plan } from "./pages/Plan.tsx";
+import { Appointments } from "./pages/Appointments.tsx";
+import { Subjects } from "./pages/Subjects.tsx";
+import { Practice } from "./pages/Practice.tsx";
+import { Material } from "./pages/Material.tsx";
+import { Worksheets } from "./pages/Worksheets.tsx";
+
+const Layout = styled.div`
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  min-height: 100vh;
+`;
+const Main = styled.main`
+  padding: 22px clamp(16px, 3vw, 36px) 90px;
+  max-width: 1100px;
+  width: 100%;
+  min-width: 0;
+`;
+
+const LAST_KID = "ibis-last-kid"; // remember who learned last (only a convenience)
+
+export function App() {
+  const [kids, setKids] = useState<Profile[] | null>(null);
+  const [kidId, setKidId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"profile" | "parents" | null>(null);
+
+  const loadKids = useCallback(async () => {
+    const list = await ibis.listKids();
+    setKids(list);
+    setKidId((current) => {
+      const wanted = current || localStorage.getItem(LAST_KID);
+      return list.find((k) => k.id === wanted)?.id || list[0]?.id || null;
+    });
+  }, []);
+  useEffect(() => { loadKids(); }, [loadKids]);
+  useEffect(() => { if (kidId) localStorage.setItem(LAST_KID, kidId); }, [kidId]);
+
+  if (kids === null) return null; // still loading
+  if (!kidId) return <Welcome onDone={loadKids} />;
+
+  return (
+    // key={kidId}: when you switch the kid, everything below starts fresh with the other kid's data
+    <KidProvider key={kidId} kidId={kidId}>
+      <Shell
+        kids={kids}
+        onSwitchKid={setKidId}
+        dialog={dialog}
+        setDialog={setDialog}
+        onKidsChanged={loadKids}
+      />
+    </KidProvider>
+  );
+}
+
+type ShellProps = {
+  kids: Profile[];
+  onSwitchKid: (id: string) => void;
+  dialog: "profile" | "parents" | null;
+  setDialog: (d: "profile" | "parents" | null) => void;
+  onKidsChanged: () => void;
+};
+
+function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellProps) {
+  const [page, detail] = useHashRoute();
+  const pages: Record<string, React.ReactNode> = {
+    overview: <Overview />,
+    plan: <Plan />,
+    appointments: <Appointments />,
+    subjects: <Subjects subjectId={detail} />,
+    practice: <Practice subjectId={detail} />,
+    material: <Material />,
+    worksheets: <Worksheets />,
+  };
+  return (
+    <Layout>
+      <Sidebar page={page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={() => setDialog("profile")} onParents={() => setDialog("parents")} />
+      <Main>{pages[page] ?? pages.overview}</Main>
+      <ChatPanel page={page} />
+      {dialog === "profile" && <ProfileDialog onClose={() => { setDialog(null); onKidsChanged(); }} />}
+      {dialog === "parents" && <ParentsDialog kids={kids} onSwitchKid={onSwitchKid} onClose={() => { setDialog(null); onKidsChanged(); }} />}
+    </Layout>
+  );
+}

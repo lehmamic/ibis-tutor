@@ -1,0 +1,218 @@
+// Practice.tsx – Practise! Mixed exercises with levels, or the flashcards.
+//
+// How it works:
+//  • The level adapts: 2 right in a row → harder, 2 wrong in a row → easier.
+//  • You get 2 tries. After a wrong try, Ibis says what exactly is wrong (accent missing …).
+//  • Stars: 15 for right on the first try, 8 on the second.
+//  • At the end the session is saved; mistakes show up as stumbling blocks.
+import { useState } from "react";
+import { styled } from "next-yak";
+import type { Session, SessionTask, Subject, Task } from "../../../shared/types.ts";
+import { failed } from "../../../shared/types.ts";
+import { goTo, ibis, useKid } from "../store.tsx";
+import { askIbisAbout } from "../components/ChatPanel.tsx";
+import { Ibis, Graphic } from "../components/Pictures.tsx";
+import { Button, Dot, Eyebrow, Grid, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
+import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
+import { checkNumber, checkWord, type CheckResult } from "../lib/check.ts";
+import { daysBetween, today } from "../lib/dates.ts";
+import { dueWords, nextDifficulty, starsFor, updateCard } from "../lib/progress.ts";
+import { pickTasks, wordTask } from "../content/index.ts";
+
+const Progress = styled.div`
+  display: flex;
+  gap: 4px;
+  i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+  i[data-state="ok"] { background: var(--good); }
+  i[data-state="no"] { background: var(--bad); }
+  i[data-state="now"] { background: var(--blue); }
+`;
+const QuestionText = styled.p`
+  font-size: 1.15rem;
+  font-weight: 500;
+  .big { font: 800 1.35rem var(--font-display); color: var(--blue); }
+`;
+const Choices = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  button { font: 800 1.15rem var(--font-display); padding: 16px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
+`;
+const Feedback = styled.div<{ $ok: boolean }>`
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: ${({ $ok }) => ($ok ? "var(--good-soft)" : "var(--bad-soft)")};
+`;
+const Accents = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  button { min-width: 40px; padding: 6px 8px; font-size: 1.05rem; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+`;
+
+const ROUND = 8;
+
+export function Practice({ subjectId }: { subjectId?: string }) {
+  const { subjects, tasks, words } = useKid();
+  const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
+  const subject = subjects.find((s) => s.id === subjectId);
+
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} onEnd={() => setMode(null)} />;
+
+  const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
+  if (subject) {
+    const hasTasks = tasks.some((t) => t.subject === subject.id), hasWords = words.some((w) => w.subject === subject.id);
+    return (
+      <Stack>
+        <a href="#practice">← Alle Fächer</a>
+        <h1><Dot $color={subject.color} />{subject.name} üben</h1>
+        <Grid $min="220px">
+          <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
+          <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
+        </Grid>
+        {!hasTasks && !hasWords && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
+      </Stack>
+    );
+  }
+  return (
+    <Stack>
+      <h1>Üben</h1>
+      {!withContent.length && <Notice $tone="warm">Noch keine Übungen. Lade ein Foto aus deinem Heft hoch, dann macht Ibis Übungen daraus. <a href="#material">Material hochladen</a></Notice>}
+      <Grid $min="220px">
+        {withContent.map((s) => (
+          <SubjectCard key={s.id} onClick={() => goTo("practice/" + s.id)}><h3><Dot $color={s.color} />{s.name}</h3><Muted $small>Stufe {s.level} von 5</Muted></SubjectCard>
+        ))}
+      </Grid>
+    </Stack>
+  );
+}
+
+function Round({ subject, mode, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; onEnd: () => void }) {
+  const { profile, setProfile, tasks, words, cards, saveCards, subjects, saveSubjects, reload } = useKid();
+  // The list of tasks is chosen once, when the round starts.
+  const [list, setList] = useState<Task[]>(() => mode === "flashcards"
+    ? dueWords(words.filter((w) => w.subject === subject.id), cards, today(), 10, daysBetween).map(wordTask)
+    : pickTasks(tasks.filter((t) => t.subject === subject.id), subject.level, ROUND));
+  const [index, setIndex] = useState(0);
+  const [attempts, setAttempts] = useState(0);
+  const [state, setState] = useState<"ask" | "retry" | "right" | "shown">("ask");
+  const [answer, setAnswer] = useState("");
+  const [lastCheck, setLastCheck] = useState<CheckResult | null>(null);
+  const [results, setResults] = useState<SessionTask[]>([]);
+  const [level, setLevel] = useState(subject.level);
+  const [levelNote, setLevelNote] = useState("");
+  const [stars, setStars] = useState(0);
+  const [showHint, setShowHint] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const task = list[index];
+  const finished = index >= list.length;
+
+  async function finish() {
+    const session: Session = { subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
+      total: results.length, correct: results.filter((r) => r.correct).length, stars, tasks: results };
+    const p = await ibis.saveSession(profile.id, session);
+    if (!failed(p)) setProfile(p);
+    if (level !== subject.level) await saveSubjects(subjects.map((s) => (s.id === subject.id ? { ...s, level } : s)));
+    await reload();
+    setSaved(true);
+  }
+
+  function check(given: string) {
+    if (task.kind !== "choice" && !given.trim()) { setLastCheck({ ok: false, hint: "Schreib etwas hin, auch wenn du unsicher bist." }); return; } // no try used
+    const result = task.kind === "choice" ? { ok: given === task.solutions[0] } : task.kind === "number" ? checkNumber(given, task.solutions[0]) : checkWord(given, task.solutions);
+    const attempt = attempts + 1;
+    setAttempts(attempt);
+    setLastCheck(result);
+    if (!result.ok && attempt < 2) { setState("retry"); return; }
+    const correct = result.ok && attempt === 1;
+    setState(result.ok ? "right" : "shown");
+    setStars((s) => s + (result.ok ? starsFor(attempt) : 0));
+    // The mistake tag says what kind of mistake it was (e.g. "Akzent"). It becomes a stumbling block.
+    const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId };
+    const all = [...results, record];
+    setResults(all);
+    if (task.wordId) saveCards(updateCard(cards, task.wordId, correct, today()));
+    if (mode === "flashcards" && !correct && task.wordId && !list.slice(index + 1).some((t) => t.wordId === task.wordId)) setList([...list, task]); // once more at the end
+    if (mode === "mixed") {
+      const change = nextDifficulty(level, all.slice(-2).map((r) => r.correct));
+      setLevel(change.level);
+      setLevelNote(change.up ? "⬆️ Stark! Jetzt wird es etwas schwieriger." : change.down ? "Wir machen es etwas leichter. Kein Problem!" : "");
+    }
+  }
+
+  function next() {
+    setIndex(index + 1); setAttempts(0); setState("ask"); setAnswer(""); setLastCheck(null); setShowHint(false);
+  }
+
+  if (!list.length) return <Notice $tone="warm">Hier gibt es noch nichts zu üben. <Button $small $variant="ghost" onClick={onEnd}>Zurück</Button></Notice>;
+
+  if (finished) {
+    const right = results.filter((r) => r.correct).length;
+    return (
+      <Sheet style={{ maxWidth: 640 }}>
+        <Row><Ibis size={56} /><div><Eyebrow>Geschafft</Eyebrow><h2>{right} von {results.length} beim ersten Versuch</h2></div></Row>
+        <p style={{ color: "var(--orange)", fontWeight: 700 }}>+{stars} Sterne ⭐</p>
+        <Muted>Ibis merkt sich deine Fehler und bringt sie bald wieder. So bleiben sie hängen.</Muted>
+        <Row>
+          {!saved ? <Button onClick={finish}>Speichern</Button> : <Button onClick={() => goTo("overview")}>Zur Übersicht</Button>}
+          <Button $variant="ghost" onClick={onEnd}>Nochmals</Button>
+        </Row>
+      </Sheet>
+    );
+  }
+
+  const locked = state === "right" || state === "shown";
+  return (
+    <Sheet style={{ maxWidth: 680 }}>
+      <Progress aria-hidden="true">{list.map((_, i) => <i key={i} data-state={i < results.length ? (results[i].correct ? "ok" : "no") : i === index ? "now" : ""} />)}</Progress>
+      <Spread>
+        <Eyebrow>Aufgabe {index + 1} von {list.length} · {task.topic}</Eyebrow>
+        {mode === "mixed" && <LevelBoxes title={"Stufe " + task.level}>{[1, 2, 3, 4, 5].map((k) => <i key={k} data-on={k <= task.level} />)}</LevelBoxes>}
+      </Spread>
+      {levelNote && state === "ask" && <Notice $tone="warm">{levelNote}</Notice>}
+      <QuestionText>{task.question.map((part, i) => (typeof part === "string" ? part : <span key={i} className="big" lang={part.lang}>{part.big}</span>))}</QuestionText>
+      {task.graphic && <Graphic graphic={task.graphic} />}
+
+      {task.kind === "choice" ? (
+        <Choices>{task.choices?.map((c) => <button key={c} type="button" disabled={locked} onClick={() => check(c)}>{c}</button>)}</Choices>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); if (!locked) check(answer); }}>
+          <Stack $gap="8px">
+            <Row>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <input autoFocus value={answer} disabled={locked} onChange={(e) => setAnswer(e.target.value)} aria-label="Antwort" autoComplete="off" spellCheck={false}
+                  inputMode={task.kind === "number" ? "decimal" : "text"} />
+              </div>
+              {!locked && <Button type="submit">Prüfen</Button>}
+            </Row>
+            {task.kind === "word" && !locked && (
+              <Accents role="group" aria-label="Sonderzeichen">
+                {["é", "è", "ê", "à", "ç", "œ", "ë", "ï", "ô", "ü", "ä", "ö", "'"].map((ch) => (
+                  <button key={ch} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setAnswer(answer + ch)}>{ch}</button>
+                ))}
+              </Accents>
+            )}
+          </Stack>
+        </form>
+      )}
+
+      {showHint && <Muted>💡 {task.hint}</Muted>}
+      {state === "retry" && <Feedback $ok={false}><strong>Noch nicht ganz.</strong><span>{lastCheck?.hint || "Schau nochmals genau hin und versuch es ein zweites Mal."}</span></Feedback>}
+      {state === "ask" && lastCheck?.hint && <Muted>{lastCheck.hint}</Muted>}
+      {state === "right" && <Feedback $ok><strong>Richtig! +{starsFor(attempts)} Sterne ⭐</strong><span>{task.explain}</span></Feedback>}
+      {state === "shown" && <Feedback $ok={false}><strong>Lösung: {task.solutions[0]}</strong><span>{task.explain}</span></Feedback>}
+
+      <Row>
+        {locked && <Button autoFocus onClick={next}>{index + 1 >= list.length ? "Fertig" : "Weiter"}</Button>}
+        {!locked && !showHint && task.hint && <Button $variant="ghost" onClick={() => setShowHint(true)}>💡 Tipp</Button>}
+        <Button $variant="ghost" onClick={() => askIbisAbout(`Ich verstehe diese Aufgabe nicht: «${task.question.map((p) => (typeof p === "string" ? p : p.big)).join("")}». Erklär sie mir anders, ohne die Lösung zu verraten.`)}>
+          🤔 Ich verstehe es nicht
+        </Button>
+      </Row>
+    </Sheet>
+  );
+}

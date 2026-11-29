@@ -1,0 +1,18 @@
+// ProfileDialog.tsx – "Profil bearbeiten" for the kid: nickname and picture.
+import { failed } from "../../../shared/types.ts";
+import { Modal } from "../components/Modal.tsx";
+import { ibis, useKid } from "../store.tsx";
+import { KidForm } from "./KidForm.tsx";
+
+export function ProfileDialog({ onClose }: { onClose: () => void }) {
+  const { profile, setProfile } = useKid();
+  return (
+    <Modal title="Mein Profil" onClose={onClose}>
+      <KidForm start={profile} parents={false} submitLabel="Speichern" onSubmit={async (d) => {
+        const updated = await ibis.updateKid(profile.id, { nickname: d.nickname, avatar: d.avatar });
+        if (!failed(updated)) setProfile(updated);
+        onClose();
+      }} />
+    </Modal>
+  );
+}
