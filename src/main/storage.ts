@@ -15,6 +15,7 @@
 //      ├─ tasks.json             exercises Claude made (after parents approved)
 //      ├─ goals.json             learning goals (exams and topics)
 //      ├─ plan.json              the steps of the plan, with status and results
+//      ├─ days.json              how much time the kid has on single days (0 = none)
 //      ├─ material.json          list of all material (photos, PDFs, texts) and what became of it
 //      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
 //      ├─ events.jsonl           things that happened that Ibis has not heard about yet
@@ -34,7 +35,7 @@ import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts
 export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-studio");
 
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
-const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json"];
+const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json"];
 
 // The user interface may only write these. Everything else changes through checked functions in the engine room.
 export const UI_WRITABLE: readonly KidFileName[] = ["subjects.json", "flashcards.json"];

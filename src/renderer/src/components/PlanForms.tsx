@@ -1,0 +1,113 @@
+// PlanForms.tsx – Small forms Ibis shows in its panel while planning together with the kid.
+//   DaysForm    the days until the exam: how many minutes do you have? (0 = no time)
+//   TopicsForm  what comes in the exam: «kann ich», «unsicher» or «neu»?
+// What the kid chooses is saved by the engine room and goes to Ibis as a message (host.ts → formAnswer).
+import { useState } from "react";
+import { styled } from "next-yak";
+import type { IbisForm, TopicLevel } from "../../../shared/types.ts";
+import { WEEKDAYS, toDate } from "../../../shared/dates.ts";
+import { ibis, useKid } from "../store.tsx";
+import { Button } from "./ui.styled.tsx";
+import { Check, Icon } from "./Icon.tsx";
+
+const FormBox = styled.form`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  box-shadow: var(--shadow-1);
+`;
+
+const DayRow = styled.label`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-sm);
+  select { width: auto; padding: var(--space-1) var(--space-2); }
+  span[data-free="true"] { color: var(--muted); }
+`;
+
+const TopicRow = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  &:first-of-type { border-top: 0; padding-top: 0; }
+`;
+
+const Choice = styled.div`
+  display: flex;
+  gap: var(--space-1);
+  button { flex: 1; }
+`;
+
+const Done = styled.p`
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+`;
+
+const LEVEL: Record<TopicLevel, string> = { known: "kann ich", unsure: "unsicher", new: "neu" };
+const dayLabel = (date: string) => `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
+
+export function PlanForm({ form, active }: { form: IbisForm; active: boolean }) {
+  if (form.kind === "days") return <DaysForm form={form} active={active && !form.answered} />;
+  return <TopicsForm form={form} active={active && !form.answered} />;
+}
+
+function DaysForm({ form, active }: { form: Extract<IbisForm, { kind: "days" }>; active: boolean }) {
+  const { profile } = useKid();
+  const choices = [0, 10, 15, 20, 30, 45, 60].filter((m) => m <= form.max);
+  if (!choices.includes(form.max)) choices.push(form.max);
+  const [minutes, setMinutes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(form.days.filter((d) => !d.free).map((d) => [d.date, form.answered?.[d.date] ?? d.minutes ?? form.max])));
+  const [busy, setBusy] = useState(false);
+  return (
+    <FormBox aria-label="Zeit pro Tag" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ibis.ibisForm(profile.id, { kind: "days", days: minutes }); setBusy(false); }}>
+      {form.days.map((d) => (
+        <DayRow key={d.date}>
+          <span data-free={d.free}>{dayLabel(d.date)}</span>
+          {d.free ? <span data-free="true">frei</span> : (
+            <select value={minutes[d.date]} disabled={!active} aria-label={"Minuten am " + dayLabel(d.date)}
+              onChange={(e) => setMinutes({ ...minutes, [d.date]: Number(e.target.value) })}>
+              {choices.map((m) => <option key={m} value={m}>{m === 0 ? "keine Zeit" : m + " Min."}</option>)}
+            </select>
+          )}
+        </DayRow>
+      ))}
+      {active ? <Button type="submit" $small disabled={busy}>Passt so</Button> : <Done><Icon of={Check} size={14} /> gespeichert</Done>}
+    </FormBox>
+  );
+}
+
+function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: "topics" }>; active: boolean }) {
+  const { profile } = useKid();
+  const [levels, setLevels] = useState<Record<string, TopicLevel>>(() =>
+    Object.fromEntries(form.topics.filter((t) => form.answered?.[t.topic] ?? t.level).map((t) => [t.topic, (form.answered?.[t.topic] ?? t.level)!])));
+  const [busy, setBusy] = useState(false);
+  const complete = form.topics.every((t) => levels[t.topic]);
+  return (
+    <FormBox aria-label="Was kannst du schon?" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ibis.ibisForm(profile.id, { kind: "topics", goalId: form.goalId, levels }); setBusy(false); }}>
+      {form.topics.map((t) => (
+        <TopicRow key={t.topic}>
+          <span>{t.topic}</span>
+          <Choice role="radiogroup" aria-label={t.topic}>
+            {(Object.keys(LEVEL) as TopicLevel[]).map((l) => (
+              <Button key={l} type="button" $small $variant={levels[t.topic] === l ? undefined : "ghost"} aria-pressed={levels[t.topic] === l} disabled={!active}
+                onClick={() => setLevels({ ...levels, [t.topic]: l })}>{LEVEL[l]}</Button>
+            ))}
+          </Choice>
+        </TopicRow>
+      ))}
+      {active ? <Button type="submit" $small disabled={busy || !complete}>Fertig</Button> : <Done><Icon of={Check} size={14} /> gespeichert</Done>}
+    </FormBox>
+  );
+}

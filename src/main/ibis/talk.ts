@@ -9,13 +9,14 @@ import { goalsOverview } from "../goals.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { Episode } from "./episode.ts";
 import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
-import { IBIS_PAGES, type IbisPage } from "../../shared/types.ts";
+import { IBIS_PAGES, type IbisForm, type IbisPage } from "../../shared/types.ts";
+import { addDays, toDate, today } from "../../shared/dates.ts";
 
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 export type TalkHooks = {
   onChange: () => void;                                         // status changed (thinking, waiting …)
-  onSay: (text: string, options?: string[]) => boolean;         // false: this episode may not talk now
+  onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
   onOpenPage: (page: IbisPage, focus?: string) => void;
   page: () => string;                                           // the page the kid has open
   startPractice: (input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<string>;
@@ -66,6 +67,33 @@ export class TalkEpisode extends Episode {
     if (opts.length > 4) throw new Error("At most 4 options.");
     if (!this.hooks.onSay(t, opts.length ? opts : undefined)) throw new Error("The kid is practising right now. Wait until the practice is finished.");
     return "Shown.";
+  }
+
+  // Planning together, step 1: a form with the days until the exam; the kid says how much time it has.
+  async askDays(input: { text: string; goalId?: string; to?: string }): Promise<string> {
+    const [profile, goals, days] = await Promise.all([
+      storage.readKidFile(this.kidId, "profile.json", null as never), storage.readKidFile(this.kidId, "goals.json", []), storage.readKidFile(this.kidId, "days.json", {}),
+    ]);
+    const goal = input.goalId ? goals.find((g) => g.id === input.goalId && g.status === "active") : undefined;
+    if (input.goalId && !goal) throw new Error("Unknown or finished goal: " + input.goalId);
+    const last = input.to && /^\d{4}-\d{2}-\d{2}$/.test(input.to) ? input.to : goal?.targetDate ? addDays(goal.targetDate, -1) : addDays(today(), 6);
+    const list: Extract<IbisForm, { kind: "days" }>["days"] = [];
+    for (let d = today(); d <= last && list.length < 14; d = addDays(d, 1))
+      list.push({ date: d, minutes: days[d] ?? null, free: (profile?.freeDays || []).includes(toDate(d).getDay()) });
+    if (!list.length) throw new Error("There are no days left before that date.");
+    const form: IbisForm = { kind: "days", goalId: goal?.id, max: profile?.maxMinutes || 30, days: list };
+    if (!this.hooks.onSay(short(input.text, 500) || "Wann hast du Zeit?", undefined, form)) throw new Error("The kid is practising right now.");
+    return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
+  }
+
+  // Planning together, step 2: the topics of the goal; the kid says what it knows already.
+  async askTopics(input: { text: string; goalId: string }): Promise<string> {
+    const goal = (await storage.readKidFile(this.kidId, "goals.json", [])).find((g) => g.id === input.goalId && g.status === "active");
+    if (!goal) throw new Error("Unknown or finished goal: " + input.goalId);
+    if (!goal.topics.length) throw new Error("This goal has no topics yet. Ask the kid what comes in the exam and save it with update_goal (topics) first.");
+    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: goal.topics.map((t) => ({ topic: t, level: goal.topicLevels?.[t] })) };
+    if (!this.hooks.onSay(short(input.text, 500) || "Was kannst du schon?", undefined, form)) throw new Error("The kid is practising right now.");
+    return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
 
   async note(text: string): Promise<string> {

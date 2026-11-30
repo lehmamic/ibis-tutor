@@ -100,9 +100,14 @@ export type Goal = {
   appointmentId?: string; // for an exam: its entry in appointments.json
   targetDate?: string;    // the exam date, or a date the kid wants to be ready by
   topics: string[];
+  topicLevels?: Record<string, TopicLevel>; // how well the kid knows each topic (asked when planning together)
   status: "active" | "done" | "dropped";
   created: string;
 };
+
+export type TopicLevel = "known" | "unsure" | "new";
+// How many minutes the kid has on a day (0 = no time). Only for days the kid told; other days use maxMinutes.
+export type DayTimes = Record<string, number>;
 
 export type StepKind = "practice" | "flashcards" | "worksheet" | "practiceTest" | "review" | "homework";
 
@@ -232,7 +237,14 @@ export type TutorView = {
 };
 
 // The Ibis panel on every page. One conversation ("episode") owns it at a time.
-export type IbisMessage = { from: "ibis" | "kid" | "app"; text: string; options?: string[] };
+// A small form Ibis shows in the panel while planning together. "answered" holds what the kid chose.
+export type IbisForm =
+  | { kind: "days"; goalId?: string; max: number; days: { date: string; minutes: number | null; free: boolean }[]; answered?: DayTimes }
+  | { kind: "topics"; goalId: string; topics: { topic: string; level?: TopicLevel }[]; answered?: Record<string, TopicLevel> };
+export type IbisFormAnswer =
+  | { kind: "days"; days: Record<string, number> }
+  | { kind: "topics"; goalId: string; levels: Record<string, TopicLevel> };
+export type IbisMessage = { from: "ibis" | "kid" | "app"; text: string; options?: string[]; form?: IbisForm };
 export type IbisView = {
   status: "off" | "starting" | "thinking" | "waiting";
   owner: "talk" | "practice" | null;
@@ -270,6 +282,7 @@ export type KidFiles = {
   "goals.json": Goal[];
   "plan.json": PlanStep[];
   "material.json": MaterialEntry[];
+  "days.json": DayTimes;
 };
 export type KidFileName = keyof KidFiles;
 
@@ -314,6 +327,7 @@ export type IbisApi = {
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
   practiceStart: (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
+  ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;
   onIbisPage: (listener: (kidId: string, page: string, focus?: string) => void) => () => void;
 };

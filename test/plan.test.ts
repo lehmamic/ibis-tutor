@@ -57,3 +57,15 @@ test("fallbackSteps shrinks steps to a small daily limit instead of planning not
   assert.ok(steps.every((s) => s.minutes <= 10));
   assert.deepEqual(validatePlan({ ...base, maxMinutes: 10, steps, otherSteps: [], deadline: "2026-12-10" }), []);
 });
+
+test("time per day: a day without time is like a free day, a short day has a lower limit", () => {
+  const dayLimits = { "2026-12-01": 0, "2026-12-03": 10 };
+  assert.match(validatePlan({ ...base, dayLimits, steps: [step("2026-12-01")], otherSteps: [] }).join(), /no time/);
+  assert.match(validatePlan({ ...base, dayLimits, steps: [step("2026-12-03", 15)], otherSteps: [] }).join(), /more than 10 minutes/);
+  assert.deepEqual(validatePlan({ ...base, dayLimits, steps: [step("2026-12-03", 10)], otherSteps: [] }), []);
+  // the parents' limit stays the top: a kid cannot give itself more than maxMinutes
+  assert.match(validatePlan({ ...base, dayLimits: { "2026-12-04": 90 }, steps: [step("2026-12-04", 45)], otherSteps: [] }).join(), /more than 40 minutes/);
+  const steps = fallbackSteps({ ...base, dayLimits, goal: exam("2026-12-10"), otherSteps: [] });
+  assert.ok(steps.every((s) => s.date !== "2026-12-01"));
+  assert.ok(steps.filter((s) => s.date === "2026-12-03").every((s) => s.minutes <= 10));
+});

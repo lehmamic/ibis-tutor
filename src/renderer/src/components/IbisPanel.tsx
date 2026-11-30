@@ -1,10 +1,11 @@
 // IbisPanel.tsx – Ibis sits next to you on every page.
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
 import { Ibis } from "./Pictures.tsx";
 import { Icon, Send, X } from "./Icon.tsx";
+import { PlanForm } from "./PlanForms.tsx";
 import { Button } from "./ui.styled.tsx";
 import { Bubble, Composer, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
 
@@ -52,7 +53,12 @@ export function IbisPanel({ page }: { page: string }) {
           {open && <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}><Icon of={X} size={18} /></Button>}
         </PanelHead>
         <Talk ref={list} aria-live="polite">
-          {messages.map((m, i) => <Bubble key={i} $from={m.from}>{m.text}</Bubble>)}
+          {messages.map((m, i) => (
+            <Fragment key={i}>
+              <Bubble $from={m.from}>{m.text}</Bubble>
+              {m.form && <PlanForm form={m.form} active={!m.form.answered} />}
+            </Fragment>
+          ))}
           {lastIsQuestion && !busy && (
             <Options>{lastIbis!.options!.map((o) => <Button key={o} type="button" $small $variant="ghost" onClick={() => send(o)}>{o}</Button>)}</Options>
           )}

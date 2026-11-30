@@ -11,7 +11,7 @@ import { readKidFile, writeKidFile } from "./storage.ts";
 import { newId, pushEvent } from "./learning.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import type { Appointment, Goal, PlanStep, Profile, StepKind } from "../shared/types.ts";
+import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
 export type NewStep = { date: string; minutes: number; kind: StepKind; title: string; focus?: string[] };
@@ -33,7 +33,8 @@ function locked<T>(kidId: string, work: () => Promise<T>): Promise<T> {
 
 async function rules(kidId: string) {
   const p = await readKidFile(kidId, "profile.json", null as unknown as Profile);
-  return { today: today(), maxMinutes: p?.maxMinutes || 30, freeDays: p?.freeDays || [] };
+  const days = await readKidFile(kidId, "days.json", {});
+  return { today: today(), maxMinutes: p?.maxMinutes || 30, freeDays: p?.freeDays || [], dayLimits: days && typeof days === "object" ? days : {} };
 }
 
 const tell = (kidId: string, by: Actor, what: string) => (by === "ibis" ? Promise.resolve() : pushEvent(kidId, what));
@@ -179,6 +180,43 @@ async function finishGoalIfDone(kidId: string, goalId?: string): Promise<void> {
   }
 }
 
+// ---------- Time per day and how well the kid knows the topics (planning together) ----------
+// The kid tells how many minutes it has on single days (0 = no time). Never more than the parents allow.
+// Days in the past are dropped. Returns the days from today on.
+export function setDayTimes(kidId: string, days: Record<string, unknown>, by: Actor): Promise<DayTimes> {
+  return locked(kidId, async () => {
+    const { maxMinutes, today: now } = await rules(kidId);
+    const saved: DayTimes = await readKidFile(kidId, "days.json", {});
+    for (const [date, value] of Object.entries(days || {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < now) continue;
+      const minutes = Math.round(Number(value));
+      if (!Number.isFinite(minutes)) continue;
+      saved[date] = Math.max(0, Math.min(maxMinutes, minutes));
+    }
+    for (const date of Object.keys(saved)) if (date < now) delete saved[date]; // forget old days
+    await writeKidFile(kidId, "days.json", saved);
+    await tell(kidId, by, `Kid set its time per day: ${Object.entries(saved).map(([d, m]) => `${d} ${m} min`).join(", ")}.`);
+    return saved;
+  });
+}
+
+const LEVELS: TopicLevel[] = ["known", "unsure", "new"];
+
+export function setTopicLevels(kidId: string, goalId: string, levels: Record<string, unknown>, by: Actor): Promise<Record<string, TopicLevel>> {
+  return locked(kidId, async () => {
+    const goals = await readKidFile(kidId, "goals.json", []);
+    const goal = goals.find((g) => g.id === goalId);
+    if (!goal || goal.status !== "active") throw new Error("Unknown or finished goal: " + goalId);
+    const next: Record<string, TopicLevel> = { ...(goal.topicLevels || {}) };
+    for (const [topic, level] of Object.entries(levels || {}))
+      if (goal.topics.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
+    goal.topicLevels = next;
+    await writeKidFile(kidId, "goals.json", goals);
+    await tell(kidId, by, `Kid rated the topics of "${goal.title}": ${Object.entries(next).map(([t, l]) => `${t}: ${l}`).join("; ")}.`);
+    return next;
+  });
+}
+
 // ---------- Appointments (exams and homework entered by hand) ----------
 export function addAppointment(kidId: string, input: { type: "exam" | "homework"; subject: string; title: string; date: string; minutes?: number }): Promise<Appointment> {
   if (input.type === "exam") return addGoal(kidId, { title: input.title, subject: input.subject, kind: "exam", date: input.date }, "kid").then(async ({ goal }) =>
@@ -241,14 +279,14 @@ export function syncAppointments(kidId: string): Promise<number> {
 // ---------- For Ibis: a short overview ----------
 export async function goalsOverview(kidId: string): Promise<object> {
   const now = today();
-  const [goals, plan] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", [])]);
+  const [goals, plan, days] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "days.json", {})]);
   const soon = (s: PlanStep) => s.status === "open" && s.date >= now && s.date <= addDays(now, 7);
   const brief = (s: PlanStep) => ({ id: s.id, date: s.date, kind: s.kind, title: s.title, minutes: s.minutes, focus: s.focus, ...(s.medium ? { medium: s.medium } : {}) });
   return {
     goals: goals.filter((g) => g.status === "active").map((g) => {
       const steps = plan.filter((s) => s.goalId === g.id);
       return {
-        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, topics: g.topics,
+        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, topics: g.topics, topicLevels: g.topicLevels ?? {},
         progress: { done: steps.filter((s) => s.status === "done").length, total: steps.filter((s) => s.status !== "skipped").length },
         lastResults: steps.filter((s) => s.result).slice(-3).map((s) => ({ title: s.title, right: s.result!.right, total: s.result!.total })),
         next: steps.filter(soon).map(brief),
@@ -256,6 +294,7 @@ export async function goalsOverview(kidId: string): Promise<object> {
       };
     }),
     homework: plan.filter((s) => s.kind === "homework" && soon(s)).map(brief),
+    dayTimes: Object.fromEntries(Object.entries(days || {}).filter(([d]) => d >= now)), // minutes the kid has on single days (0 = none)
     today: plan.filter((s) => s.date === now && s.status === "open").map(brief),
   };
 }
