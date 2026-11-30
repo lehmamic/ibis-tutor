@@ -1,5 +1,6 @@
 // StepCard.tsx – One step of the plan, with the right button to start it.
 //   practice, review, flashcards → «Mit Ibis» or «Allein»
+//   practice, review             → «Mit Ibis», «Allein» or «Auf Papier» (a worksheet for this step)
 //   worksheet                    → make the sheet, open it, give it back as a photo
 //   practice test                → choose «Auf Papier» or «Am Bildschirm»
 //   homework                     → just tick it off
@@ -44,6 +45,13 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const update = (change: Parameters<typeof ibis.updateStep>[2]) => run(() => ibis.updateStep(profile.id, step.id, change));
   const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode).then((e) => e || ""));
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id }));
+  // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
+  const toPaper = run(async () => {
+    const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
+    if (failed(made)) return made;
+    return ibis.updateStep(profile.id, step.id, { medium: "paper" });
+  });
+  const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
 
   return (
     <Card $color={subject?.color || "var(--line)"} $done={done} $focus={focus} data-done={done} data-focus={step.id}>
@@ -60,13 +68,14 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
         {step.focus.length > 0 && <Meta>{step.focus.map((f) => <Chip key={f}>{f}</Chip>)}</Meta>}
         {!done && step.status !== "skipped" && (
           <Actions>
-            {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && (
+            {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
               <>
                 <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
                 <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
+                {step.kind !== "flashcards" && <Button disabled={busy} $variant="ghost" onClick={toPaper}><Icon of={Printer} size={18} /> {busy ? "Wird erstellt …" : "Auf Papier"}</Button>}
               </>
             )}
-            {(step.kind === "worksheet" || (step.kind === "practiceTest" && step.medium === "paper")) && (
+            {onPaper && (
               !sheet ? <Button disabled={busy} onClick={makeSheet}>{busy ? "Wird erstellt …" : <><Icon of={Printer} size={18} /> Blatt erstellen</>}</Button>
                 : sheet.status === "created" ? (
                   <>
@@ -77,7 +86,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
             )}
             {step.kind === "practiceTest" && !step.medium && (
               <>
-                <Button disabled={busy} onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "paper" }); return ibis.createWorksheet(profile.id, { stepId: step.id }); })}><Icon of={FileText} size={18} /> Auf Papier</Button>
+                <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
                 <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
               </>
             )}
@@ -94,7 +103,12 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
             )}
           </Actions>
         )}
-        {(done || step.status === "skipped") && editable && <Actions><Button $small $variant="quiet" onClick={update({ status: "open" })}>Wieder öffnen</Button></Actions>}
+        {(done || step.status === "skipped") && (sheet || editable) && (
+          <Actions>
+            {sheet && <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}><Icon of={FileText} size={16} /> Blatt {sheet.code} öffnen</Button>}
+            {editable && <Button $small $variant="quiet" onClick={update({ status: "open" })}>Wieder öffnen</Button>}
+          </Actions>
+        )}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Body>
     </Card>

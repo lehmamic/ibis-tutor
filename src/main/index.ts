@@ -17,7 +17,7 @@ import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
-import { listWorksheets } from "./learning.ts";
+import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import type { IbisFormAnswer, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
@@ -264,10 +264,12 @@ async function printPdf(html: string): Promise<Buffer> {
 }
 const openFile = (file: string) => { if (!process.env.IBIS_SMOKE) shell.openPath(file); };
 
-// A sheet by the fixed rule (for a plan step, or a subject). Ibis makes sheets with its tool create_worksheet.
-handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string }) => {
+// A sheet by the fixed rule (for a plan step, a goal with an optional topic, or a subject). Ibis makes sheets with its tool create_worksheet.
+handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }) => {
   const kid = storage.checkId(id);
-  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: input?.stepId ? text(input.stepId, 60) : undefined, subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined }, printPdf);
+  const opt = (value: unknown, max: number) => (value ? text(value, max) : undefined);
+  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topic: opt(input?.topic, 60) }, printPdf);
+  await pushEvent(kid, `Kid made worksheet ${sheet.code} (${sheet.id}) «${sheet.title}» by hand${sheet.stepId ? " for step " + sheet.stepId : ""}.`);
   openFile(worksheets.worksheetPdf(kid, sheet.id));
   return sheet;
 });

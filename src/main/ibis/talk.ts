@@ -114,14 +114,14 @@ export class TalkEpisode extends Episode {
     return this.hooks.startPractice(input);
   }
 
-  // A worksheet for a plan step (or a subject). The PDF opens, so the kid can print it.
+  // A worksheet for a plan step, or a free one for a goal or subject. The PDF opens, so the kid can print it.
   async createWorksheet(input: Omit<NewWorksheet, "subject" | "title"> & { subject?: string; title?: string }): Promise<object> {
     const step = input.stepId ? (await storage.readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
     const subject = step?.subject ?? input.subject;
     if (!subject) throw new Error("Give a stepId or a subject.");
     const sheet = await createWorksheet(this.kidId, {
-      ...input, subject, title: input.title || step?.title || "Arbeitsblatt", goalId: step?.goalId, minutes: input.minutes ?? step?.minutes,
+      ...input, subject, title: input.title || step?.title || "Arbeitsblatt", goalId: step?.goalId ?? input.goalId, focus: input.focus ?? step?.focus, minutes: input.minutes ?? step?.minutes,
       test: input.test ?? step?.kind === "practiceTest",
     }, this.hooks.print);
     this.hooks.openFile(worksheetPdf(this.kidId, sheet.id));
@@ -132,6 +132,6 @@ export class TalkEpisode extends Episode {
   newsHook(): () => void { return () => this.hooks.news(); }
 
   async worksheets(): Promise<object> {
-    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, test: w.test }));
+    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, goalId: w.goalId, focus: w.focus, test: w.test }));
   }
 }

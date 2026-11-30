@@ -8,7 +8,7 @@ import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
-import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Target, Trash2, X } from "../components/Icon.tsx";
+import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -93,9 +93,10 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
             {!shown.length && <li><Muted><Icon of={PartyPopper} size={18} /> Alle Schritte erledigt.</Muted></li>}
           </Timeline>
           {steps.some((s) => s.status !== "open") && <div><Button $small $variant="quiet" onClick={() => setShowDone(!showDone)}>{showDone ? "Erledigte ausblenden" : "Erledigte zeigen"}</Button></div>}
-          {sheets.length > 0 && (
+          {(sheets.length > 0 || goal.status === "active") && (
             <Stack $gap="6px">
               <h3>Arbeitsblätter</h3>
+              {goal.status === "active" && <NewSheet goal={goal} />}
               {sheets.map((w) => <WorksheetRow key={w.id} id={w.id} />)}
             </Stack>
           )}
@@ -105,16 +106,47 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   );
 }
 
-function WorksheetRow({ id }: { id: string }) {
-  const { profile, worksheets } = useKid();
+// A free sheet for the goal: one topic or mixed. When it comes back checked, it ticks off the next open step that practises the same.
+function NewSheet({ goal }: { goal: Goal }) {
+  const { profile, reload } = useKid();
+  const [topic, setTopic] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const make = async () => {
+    setBusy(true);
+    const r = await ibis.createWorksheet(profile.id, { goalId: goal.id, ...(topic ? { topic } : {}) });
+    setBusy(false);
+    setError(failed(r) ? r.error : "");
+    reload();
+  };
+  return (
+    <Stack $gap="6px">
+      <Row>
+        {goal.topics.length > 0 && (
+          <select aria-label="Thema des Arbeitsblatts" value={topic} onChange={(e) => setTopic(e.target.value)} style={{ width: "auto" }}>
+            <option value="">Gemischt</option>
+            {goal.topics.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
+        <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Arbeitsblatt erstellen"}</Button>
+      </Row>
+      {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
+    </Stack>
+  );
+}
+
+// One printed sheet: open it again any time, give it back as a photo, see the result.
+export function WorksheetRow({ id }: { id: string }) {
+  const { profile, worksheets, plan } = useKid();
   const w = worksheets.find((x) => x.id === id)!;
+  const step = w.stepId ? plan.find((s) => s.id === w.stepId) : undefined;
   const right = w.check?.filter((i) => i.correct).length ?? 0;
   const unsure = w.check?.filter((i) => i.correct === null).length ?? 0;
   return (
     <ListRow $columns="1fr auto" data-focus={w.id}>
       <div>
         <b style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={w.test ? ClipboardCheck : FileText} size={18} />{w.title}</b>
-        <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}
+        <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}{step ? ` · für «${step.title}»` : ""}
           {w.status === "checked" ? ` · ${right} von ${w.tasks.length - unsure} richtig${unsure ? `, ${unsure} unklar` : ""}` : w.status === "returned" ? " · Ibis prüft …" : ""}</Muted>
       </div>
       <Row>

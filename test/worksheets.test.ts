@@ -63,6 +63,31 @@ test("without Ibis, a sheet for a plan step is picked by the fixed rule", async 
   assert.ok(sheet.tasks.every((t) => t.topic === "Stellenwerte"));
 });
 
+test("a free sheet for a goal: one topic, or mixed over the goal's topics", async () => {
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-1", kind: "exam", subject: "ma", title: "Zahlen bis 1000", targetDate: "2026-12-20", topics: ["Nachbarzahlen", "Stellenwerte"], status: "active", created: "2026-11-01" }]);
+  const one = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Nachbarzahlen" }, print);
+  assert.equal(one.goalId, "g-1");
+  assert.equal(one.stepId, undefined);
+  assert.deepEqual(one.focus, ["Nachbarzahlen"]);
+  assert.equal(one.title, "Nachbarzahlen");
+  assert.ok(one.tasks.every((t) => t.topic === "Nachbarzahlen"));
+  const mixed = await sheets.fallbackWorksheet(KID, { goalId: "g-1" }, print);
+  assert.equal(mixed.focus, undefined);
+  assert.equal(mixed.title, "Gemischt: Zahlen bis 1000");
+  assert.equal(new Set(mixed.tasks.map((t) => t.topic)).size, 2);
+  await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Brüche" }, print), /zu wenig Aufgaben/);
+  await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "nope" }, print), /Unknown goal/);
+});
+
+test("a practice step can be done on paper: the sheet takes the step's focus", async () => {
+  await storage.writeKidFile(KID, "plan.json", [{ id: "s-p", goalId: "g-1", subject: "ma", date: "2026-12-02", minutes: 15, kind: "practice", title: "Nachbarzahlen üben", focus: ["Nachbarzahlen"], status: "open" }]);
+  const sheet = await sheets.fallbackWorksheet(KID, { stepId: "s-p" }, print);
+  assert.equal(sheet.stepId, "s-p");
+  assert.equal(sheet.goalId, "g-1");
+  assert.equal(sheet.test, false);
+  assert.deepEqual(sheet.focus, ["Nachbarzahlen"]);
+});
+
 // ---------- Giving a sheet back ----------
 const check = await import("../src/main/worksheetCheck.ts");
 const jobs = await import("../src/main/jobs.ts");
@@ -122,4 +147,44 @@ test("a check that was interrupted is started again at the next start", async ()
   const job = (await jobs.inbox(KID)).find((j) => j.id === "job-77")!;
   assert.equal(job.status, "failed");
   assert.match(job.error!, /Foto/);
+});
+
+test("stepForSheet: a free sheet does the next open step that practises the same", async () => {
+  const step = (id: string, over: Record<string, unknown> = {}) => ({ id, goalId: "g-1", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: id, focus: [] as string[], status: "open", ...over }) as import("../src/shared/types.ts").PlanStep;
+  const topicSheet = { id: "ws-a", code: "AAA", subject: "ma", goalId: "g-1", title: "x", focus: ["Nachbarzahlen"], test: false, tasks: [task(1), task(3), task(5), task(7)], created: "", status: "checked" } as import("../src/shared/types.ts").WorksheetRecord;
+  const mixedSheet = { ...topicSheet, id: "ws-b", focus: undefined, tasks: [task(1), task(2), task(3), task(4)] };
+  const plan = [
+    step("later", { focus: ["Nachbarzahlen"], date: "2026-12-09" }),
+    step("mixed", { kind: "review", date: "2026-12-03" }),
+    step("other", { focus: ["Stellenwerte"], date: "2026-12-01" }),
+    step("done", { focus: ["Nachbarzahlen"], date: "2026-11-20", status: "done" }),
+    step("taken", { focus: ["nachbarzahlen bis 1000"], date: "2026-11-25" }),
+    step("test", { kind: "practiceTest", date: "2026-11-21" }),
+    step("otherGoal", { goalId: "g-2", focus: ["Nachbarzahlen"], date: "2026-11-22" }),
+  ];
+  const ownSheet = { ...topicSheet, id: "ws-c", stepId: "taken" };
+  assert.equal(check.stepForSheet(topicSheet, plan, [ownSheet])?.id, "later");
+  assert.equal(check.stepForSheet(topicSheet, plan, [])?.id, "taken"); // loose topic match, earliest first
+  assert.equal(check.stepForSheet(mixedSheet, plan, [ownSheet])?.id, "mixed");
+  assert.equal(check.stepForSheet({ ...topicSheet, focus: ["Brüche"], tasks: [task(1)] }, plan.filter((s) => s.focus.length), [ownSheet]), undefined);
+  assert.equal(check.stepForSheet({ ...mixedSheet, test: true }, plan, [])?.id, "test");
+});
+
+test("a free sheet that comes back checked ticks off the matching step", async () => {
+  await storage.writeKidFile(KID, "plan.json", [
+    { id: "s-free", goalId: "g-1", subject: "ma", date: "2026-12-04", minutes: 15, kind: "practice", title: "Nachbarzahlen", focus: ["Nachbarzahlen"], status: "open" },
+  ]);
+  const sheet = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Nachbarzahlen" }, print);
+  const items = check.mergeCheck(sheet, { code: sheet.code, items: sheet.tasks.map((t, i) => ({ n: i + 1, read: i ? t.solutions[0] : "0" })) });
+  await check.applyCheck(KID, sheet, items);
+  const step = (await storage.readKidFile(KID, "plan.json", []))[0];
+  assert.equal(step.status, "done");
+  assert.equal(step.result?.worksheetId, sheet.id);
+  assert.equal(step.result?.right, sheet.tasks.length - 1);
+  const [saved] = await storage.recentSessions(KID);
+  assert.equal(saved.stepId, "s-free");
+  assert.equal(saved.goalId, "g-1");
+  assert.equal(saved.tasks.filter((t) => !t.correct).length, 1); // the mistake counts as a stumbling block
+  const { readWorksheet } = await import("../src/main/learning.ts");
+  assert.equal((await readWorksheet(KID, sheet.id))?.stepId, "s-free");
 });

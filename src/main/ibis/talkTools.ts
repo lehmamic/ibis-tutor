@@ -62,14 +62,14 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     { subjectId: z.string(), limit: z.number().int().min(1).max(30).optional() }, async (a) => listDueWords(id, (await findSubject(id, a.subjectId)).id, a.limit));
 
   const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
-  tool("create_worksheet", "Make a worksheet to print, best for a plan step (stepId). taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+  tool("create_worksheet", "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) with focus = the topics on it (none = mixed). A free sheet ticks off the next open step with the same topic when it comes back checked. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
     {
-      stepId: z.string().optional(), subject: z.string().optional(), title: z.string().optional(), test: z.boolean().optional(), minutes: z.number().optional(),
+      stepId: z.string().optional(), subject: z.string().optional(), goalId: z.string().optional(), focus: z.array(z.string()).max(10).optional(), title: z.string().optional(), test: z.boolean().optional(), minutes: z.number().optional(),
       taskIds: z.array(z.string()).max(20),
       variants: z.array(z.object({ baseTaskId: z.string(), question: z.array(part).min(1).max(6), choices: z.array(z.string()).max(5).optional(), solutions: z.array(z.string()).min(1).max(6), hint: z.string(), explain: z.string(), level: z.number().int().min(1).max(5).optional() })).max(20).optional(),
     }, (a) => talk.createWorksheet(a));
 
-  tool("list_worksheets", "The last worksheets: id, code, title, status (created, returned, checked), step.", {}, () => talk.worksheets());
+  tool("list_worksheets", "The last worksheets: id, code, title, status (created, returned, checked), step, goal, focus.", {}, () => talk.worksheets());
 
   tool("resolve_unsure", "After a worksheet check with unsure items: you asked the kid what was written at task n, and you know whether it is right. Then this item counts.",
     { worksheetId: z.string(), n: z.number().int().min(1), correct: z.boolean() }, (a) => clarifyItem(id, a.worksheetId, a.n, a.correct));
