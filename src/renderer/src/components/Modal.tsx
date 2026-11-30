@@ -2,6 +2,7 @@
 // It uses the browser's own <dialog> element, which already handles the Escape key and focus.
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button, Spread, Stack } from "./ui.styled.tsx";
+import { Icon, X } from "./Icon.tsx";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -15,7 +16,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <Stack>
         <Spread>
           <h2>{title}</h2>
-          <Button type="button" $variant="quiet" $small aria-label="Schliessen" onClick={onClose}>✕</Button>
+          <Button type="button" $variant="quiet" $small aria-label="Schliessen" onClick={onClose}><Icon of={X} size={18} /></Button>
         </Spread>
         {children}
       </Stack>

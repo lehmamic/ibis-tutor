@@ -16,12 +16,13 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Der Ordner trägt eine Formatversion (z.B. `~/.ibis-studio/version.json`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
   - Eine Migration macht vorher eine Sicherung und lässt sich gefahrlos zweimal ausführen. Jede bekommt einen Test mit einem Ordner im alten Format.
   - Neue Felder sind optional oder bekommen beim Lesen einen Standardwert. Unbekannte oder kaputte Dateien führen zu einem leeren Standardwert, nie zu einem Absturz.
-- Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css`.
+- Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css` (drei Schichten: Primitive, Semantik, Komponenten; siehe `docs/design-system.md`).
+- Keine Emojis als Icons: Icons nur aus `lucide-react` über `src/renderer/src/components/Icon.tsx`. Emojis sind nur als Inhalt erlaubt (z.B. Profilbild).
 - Kein vorbefüllter Inhalt und keine Lehrmittel im Code (keine Wörter, Aufgaben, Buchnamen oder Figuren). Inhalte kommen nur über Material-Upload → Claude → Freigabe durch die Eltern.
 - Sicherheit:
   - Die Oberfläche darf nur über `window.ibis` (preload) mit dem Hauptprozess reden.
   - Der Hauptprozess prüft alle Eingaben (IDs, Dateinamen, Avatare, SVG von Claude).
   - Eltern-Aktionen (Kind anlegen, Freigabe) laufen nur nach dem Passwort.
   - Keine Geheimnisse ins Repository, keine privaten Angaben aus Heften in Code oder Tests.
-- Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto.
+- Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`).
 - Commit-Nachrichten: ein Satz, klein geschrieben.

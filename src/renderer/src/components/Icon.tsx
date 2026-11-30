@@ -1,0 +1,19 @@
+// Icon.tsx – All icons of the app, in one place. They come from Lucide (lucide.dev): simple line icons
+// that all look alike. No emojis as icons (rule of the design system, see docs/design-system.md).
+//
+//   <Icon of={Camera} />            an icon next to text (screen readers skip it)
+//   <Icon of={Camera} label="…" />  an icon on its own: screen readers read the label
+import type { LucideIcon } from "lucide-react";
+
+export function Icon({ of: Of, size, label, className }: { of: LucideIcon; size?: number; label?: string; className?: string }) {
+  return (
+    <Of className={"icon" + (className ? " " + className : "")} size={size ?? 20} strokeWidth={2}
+      aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />
+  );
+}
+
+export {
+  AlarmClock, ArrowRight, Award, BookOpen, CalendarDays, Camera, Check, ChevronDown, ChevronUp, ClipboardCheck, FileText, Flame, Hand, ImageUp,
+  Inbox, Layers, Library, Lightbulb, Lock, MessageCircleQuestion, Monitor, NotebookPen, Paperclip, PartyPopper, Pencil,
+  PencilLine, Plus, Printer, RotateCcw, Send, Sparkles, Star, Sun, Target, Timer, Trash2, TriangleAlert, Upload, X,
+} from "lucide-react";

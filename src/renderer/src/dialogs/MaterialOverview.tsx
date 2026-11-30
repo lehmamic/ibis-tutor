@@ -5,6 +5,7 @@ import { styled } from "next-yak";
 import { failed, type MaterialTree } from "../../../shared/types.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button, Muted, Pill, Row, Stack } from "../components/ui.styled.tsx";
+import { Camera, Icon, PencilLine, TriangleAlert } from "../components/Icon.tsx";
 
 const Topic = styled.section`
   border: 1.5px solid var(--line);
@@ -31,7 +32,7 @@ export function MaterialOverview() {
     reload();
   }
 
-  if (error) return <Muted>⚠️ {error}</Muted>;
+  if (error) return <Muted><Icon of={TriangleAlert} size={16} /> {error}</Muted>;
   if (!tree) return null;
   if (!tree.length) return <Muted>Noch kein Material.</Muted>;
   return (
@@ -45,7 +46,7 @@ export function MaterialOverview() {
               {t.entries.map((e) => (
                 <div key={e.id}>
                   <span>
-                    {e.source === "text" ? "✏️" : "📷"} <b>{e.title}</b>
+                    <Icon of={e.source === "text" ? PencilLine : Camera} size={16} /> <b>{e.title}</b>
                     <Muted $small>{new Date(e.created).toLocaleDateString("de-CH")} · {e.tasks} Übungen · {e.words} Wörter{e.goal ? " · für " + e.goal : ""} · {percent(e.solveRate)}</Muted>
                   </span>
                   <Row>

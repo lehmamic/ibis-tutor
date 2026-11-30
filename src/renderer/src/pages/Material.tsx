@@ -7,6 +7,7 @@ import { failed, type Job } from "../../../shared/types.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Notice, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { DropZone, ListRow } from "./pages.styled.tsx";
+import { Icon, Lock, TriangleAlert, Upload } from "../components/Icon.tsx";
 
 const Steps = styled.ul`
   list-style: none;
@@ -14,7 +15,7 @@ const Steps = styled.ul`
   margin: 4px 0 0;
   font-size: 0.85rem;
   li::before { content: "○ "; color: var(--muted); }
-  li[data-state="done"]::before { content: "✓ "; color: var(--good); }
+  li[data-state="done"]::before { content: "● "; color: var(--good); }
   li[data-state="running"]::before { content: "◔ "; color: var(--orange); }
 `;
 
@@ -74,7 +75,7 @@ export function Material() {
         <DropZone $over={over}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
-          <span style={{ fontSize: "2rem" }}>📷</span>
+          <Icon of={Upload} size={36} />
           <h3>Fotos oder PDF hierher ziehen</h3>
           <Muted $small>Lehrmittelseiten, Wörterlisten, ausgefüllte Arbeitsblätter. Ibis erkennt Fach und Thema selbst und macht Wörter und Übungen daraus.</Muted>
           <ButtonLabel>Dateien wählen</ButtonLabel>
@@ -132,7 +133,7 @@ export function Material() {
                   )}
                 </>
               )}
-              {job.error && <Muted $small>⚠️ {job.error}</Muted>}
+              {job.error && <Muted $small><Icon of={TriangleAlert} size={14} /> {job.error}</Muted>}
             </Stack>
             <Stack $gap="6px">
               <Pill $tone={STATUS[job.status].tone}>{STATUS[job.status].label}</Pill>
@@ -164,7 +165,7 @@ function ParentUnlock({ onUnlocked }: { onUnlocked: () => void }) {
   return (
     <form onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
       <Grid $min="200px">
-        <Field>🔒 Freigeben dürfen nur Eltern. Passwort:<input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field><span><Icon of={Lock} size={16} /> Freigeben dürfen nur Eltern. Passwort:</span><input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <Row><Button type="submit">OK</Button>{wrong && <span style={{ color: "var(--bad)" }}>Falsches Passwort.</span>}</Row>
       </Grid>
     </form>

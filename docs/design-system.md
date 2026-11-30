@@ -1,0 +1,50 @@
+# Designsystem von Ibis Studio
+
+Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit weichen Schatten, Glas für die Seitenspalten, ein Verlauf von Tintenblau zu Violett für die Hauptaktion und ein warmes Kupfer als Akzent (Prüfungen, Serien, Sterne). Hell und dunkel.
+
+## Tokens in drei Schichten (`src/renderer/src/theme/tokens.css`)
+
+| Schicht | Beispiele | Wann ändern |
+|---|---|---|
+| **1. Primitive**: rohe Werte | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | selten |
+| **2. Semantik**: wofür ein Wert da ist | `--paper` (Hintergrund), `--sheet` (Karte), `--sheet-raised`, `--glass`, `--ink` (Text), `--muted`, `--line`, `--blue` (Hauptaktion), `--orange` (Akzent), `--good`, `--bad`, `--gradient`, `--ring` (Fokus), `--shadow-1/2/pop` | Hell und dunkel tauschen nur diese Schicht |
+| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*` | wenn ein Baustein anders aussehen soll |
+
+Regeln:
+- Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen.
+- Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
+- Die Fachfarben (`subject.color`) sind Daten. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
+
+## Icons
+
+- **Keine Emojis als Icons.** Icons kommen aus [Lucide](https://lucide.dev) (`lucide-react`, ISC-Lizenz), immer über `src/renderer/src/components/Icon.tsx`:
+  - `<Icon of={Camera} />` neben Text: Screenreader überspringen es (`aria-hidden`).
+  - `<Icon of={X} label="Schliessen" />` allein: Screenreader lesen das Label.
+- Grösse 20 px als Standard, 14–18 px in kleinen Knöpfen und Listen, Strichstärke 2.
+- Neue Icons in `Icon.tsx` aufnehmen (der Export dort ist die Liste aller Icons der App).
+- Emojis bleiben nur als Inhalt erlaubt, zum Beispiel als Profilbild, das Levin selbst auswählt.
+
+## Bausteine (`components/ui.styled.tsx` und Nachbarn)
+
+| Baustein | Aussehen |
+|---|---|
+| `Button` | Hauptaktion: Verlauf, hebt sich beim Zeigen 1 px an, drückt beim Klicken. `ghost`: Rahmen in der Hauptfarbe. `quiet`: ohne Rahmen, Fläche erst beim Zeigen. Mindestens 40 px hoch, `$small` 34 px. |
+| `Sheet` | Karte: `--card-radius` (22 px), feiner Rand, `--card-shadow` |
+| `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
+| `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
+| `StepCard` | Schritt des Plans: Icon-Kachel in der Fachfarbe, Start-Knopf, abhaken |
+| `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
+| `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
+
+## Bewegung und Zugänglichkeit
+
+- Übergänge: `--dur-fast` (140 ms) für Druck und Rahmen, `--dur` (220 ms) für Flächen; immer mit `--ease-out`.
+- Bei «Bewegung reduzieren» sind alle Übergänge fast null, die Denk-Punkte pulsieren dann nur.
+- Fokus mit der Tastatur: `--ring` (Kupfer-Ring). Nie entfernen.
+- Klickflächen mindestens `--hit` (44 px) in Navigation und Schritt-Karten.
+- Kontrast: `--muted` auf `--sheet` mindestens 4.5:1, in hell und dunkel.
+
+## Prüfen
+
+- Bildschirmfotos im Selbsttest: `IBIS_SMOKE=bild.png IBIS_THEME=light|dark IBIS_SMOKE_SIZE=1600x1000 IBIS_VIEW=plan npx electron .`
+- Fest eingetragene Werte finden: `node <skill ui-ux-pro-max>/design-system/scripts/validate-tokens.cjs --dir src/renderer/src`

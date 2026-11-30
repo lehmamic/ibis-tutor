@@ -10,6 +10,7 @@ import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } fr
 import { WEEKDAYS, pretty, toDate, today } from "../../../shared/dates.ts";
 import { daySummary } from "../../../shared/plan.ts";
 import { levelFromStars } from "../../../shared/progress.ts";
+import { Award, Flame, Hand, Icon, Inbox } from "../components/Icon.tsx";
 
 export function Today() {
   const { profile, subjects, words, tasks, inbox, plan, goals } = useKid();
@@ -36,9 +37,9 @@ export function Today() {
             <Muted>{minutes ? `Heute stehen ${minutes} Minuten an. Du schaffst das!` : todays.length ? "Für heute ist alles erledigt. Stark!" : "Heute ist nichts geplant."}</Muted>
           </div>
           <Stats>
-            <Stat><b>🔥 {profile.streak}</b><span>Tage am Stück</span></Stat>
-            <Stat><b>Stufe {level}</b><span>{rest}/400 Sterne ⭐</span></Stat>
-            <Stat><b>{profile.badges.length}</b><span>Abzeichen</span></Stat>
+            <Stat><b><Icon of={Flame} size={20} /> {profile.streak}</b><span>Tage am Stück</span></Stat>
+            <Stat><b>Stufe {level}</b><span>{rest}/400 Sterne</span></Stat>
+            <Stat><b><Icon of={Award} size={20} /> {profile.badges.length}</b><span>Abzeichen</span></Stat>
           </Stats>
         </Hello>
         <Bar percent={rest / 4} color="var(--orange)" />
@@ -46,11 +47,11 @@ export function Today() {
 
       {isEmpty && (
         <Notice $tone="warm">
-          👋 Noch keine Übungen da. Lade ein Foto aus deinem Heft hoch oder schreib auf, was du lernen musst. Ibis macht daraus Übungen.{" "}
-          <a href="#material">Zum Material</a>
+          <Icon of={Hand} /><span>Noch keine Übungen da. Lade ein Foto aus deinem Heft hoch oder schreib auf, was du lernen musst. Ibis macht daraus Übungen.{" "}
+          <a href="#material">Zum Material</a></span>
         </Notice>
       )}
-      {waiting > 0 && <Notice>📬 Ibis hat {waiting} Ergebnis(se) vorbereitet. Papa oder Mama muss sie noch freigeben. <a href="#material">Ansehen</a></Notice>}
+      {waiting > 0 && <Notice><Icon of={Inbox} /><span>Ibis hat {waiting} Ergebnis(se) vorbereitet. Papa oder Mama muss sie noch freigeben. <a href="#material">Ansehen</a></span></Notice>}
 
       <TodayColumns>
       <Stack $gap="12px">

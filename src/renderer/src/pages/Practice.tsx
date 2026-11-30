@@ -18,6 +18,7 @@ import { daysBetween, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor, updateCard } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
+import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
 
 const ROUND = 8;
 
@@ -39,7 +40,7 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
         <a href="#practice">← Alle Fächer</a>
         <h1><Dot $color={subject.color} />{subject.name} üben</h1>
         <Grid $min="220px">
-          <SubjectCard disabled={!hasTasks && !hasWords} onClick={() => withIbis(subject.id)}><h3>🦉 Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
+          <SubjectCard disabled={!hasTasks && !hasWords} onClick={() => withIbis(subject.id)}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
@@ -52,7 +53,7 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
     <Stack>
       <Spread>
         <h1>Üben</h1>
-        {withContent.length > 0 && <Button onClick={() => withIbis()}>🦉 Ibis, was übe ich heute?</Button>}
+        {withContent.length > 0 && <Button onClick={() => withIbis()}><Icon of={Sparkles} size={18} /> Ibis, was übe ich heute?</Button>}
       </Spread>
       {error && <Notice $tone="warm">{error}</Notice>}
       {!withContent.length && <Notice $tone="warm">Noch keine Übungen. Lade ein Foto aus deinem Heft hoch, dann macht Ibis Übungen daraus. <a href="#material">Material hochladen</a></Notice>}
@@ -131,7 +132,7 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
     return (
       <Sheet style={{ maxWidth: 640 }}>
         <Row><Ibis size={56} /><div><Eyebrow>Geschafft</Eyebrow><h2>{right} von {results.length} beim ersten Versuch</h2></div></Row>
-        <p style={{ color: "var(--orange)", fontWeight: 700 }}>+{stars} Sterne ⭐</p>
+        <p style={{ color: "var(--orange)", fontWeight: 700 }}><Icon of={Star} size={18} /> +{stars} Sterne</p>
         <Muted>Ibis merkt sich deine Fehler und bringt sie bald wieder. So bleiben sie hängen.</Muted>
         <Row>
           {!saved ? <Button onClick={finish}>Speichern</Button> : <Button onClick={() => goTo("overview")}>Zur Übersicht</Button>}
@@ -176,17 +177,17 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
         </form>
       )}
 
-      {showHint && <Muted>💡 {task.hint}</Muted>}
+      {showHint && <Muted><Icon of={Lightbulb} size={16} /> {task.hint}</Muted>}
       {state === "retry" && <Feedback $ok={false}><strong>Noch nicht ganz.</strong><span>{lastCheck?.hint || "Schau nochmals genau hin und versuch es ein zweites Mal."}</span></Feedback>}
       {state === "ask" && lastCheck?.hint && <Muted>{lastCheck.hint}</Muted>}
-      {state === "right" && <Feedback $ok><strong>Richtig! +{starsFor(attempts)} Sterne ⭐</strong><span>{task.explain}</span></Feedback>}
+      {state === "right" && <Feedback $ok><strong>Richtig! +{starsFor(attempts)} Sterne</strong><span>{task.explain}</span></Feedback>}
       {state === "shown" && <Feedback $ok={false}><strong>Lösung: {task.solutions[0]}</strong><span>{task.explain}</span></Feedback>}
 
       <Row>
         {locked && <Button autoFocus onClick={next}>{index + 1 >= list.length ? "Fertig" : "Weiter"}</Button>}
-        {!locked && !showHint && task.hint && <Button $variant="ghost" onClick={() => setShowHint(true)}>💡 Tipp</Button>}
+        {!locked && !showHint && task.hint && <Button $variant="ghost" onClick={() => setShowHint(true)}><Icon of={Lightbulb} size={18} /> Tipp</Button>}
         <Button $variant="ghost" onClick={() => ibis.ibisSay(profile.id, `Ich verstehe diese Aufgabe nicht: «${task.question.map((p) => (typeof p === "string" ? p : p.big)).join("")}». Erklär sie mir anders, ohne die Lösung zu verraten.`, ibisPageName("practice"))}>
-          🤔 Ich verstehe es nicht
+          <Icon of={MessageCircleQuestion} size={18} /> Ich verstehe es nicht
         </Button>
       </Row>
     </Sheet>

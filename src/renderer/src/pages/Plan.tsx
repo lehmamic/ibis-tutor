@@ -8,6 +8,7 @@ import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
+import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Target, Trash2, X } from "../components/Icon.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -71,16 +72,16 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
     <GoalCardBox $color={subject?.color || "var(--line)"} data-focus={goal.id}>
       <Spread>
         <div>
-          <h2>{goal.kind === "exam" ? "📝 " : "🎯 "}{goal.title}</h2>
+          <h2 style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
           <Muted $small>{subject && <><Dot $color={subject.color} />{subject.name} · </>}{goal.targetDate ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})` : "ohne Termin"}</Muted>
         </div>
         <Row>
           <Pill $tone={goal.status === "active" ? (done === counted.length && counted.length ? "good" : undefined) : "past"}>{done} von {counted.length} Schritten</Pill>
-          {withSteps && goal.status === "active" && !editing && <Button $small $variant="ghost" onClick={() => { setEditing(true); setSaved(""); }}>✏️ Bearbeiten</Button>}
+          {withSteps && goal.status === "active" && !editing && <Button $small $variant="ghost" onClick={() => { setEditing(true); setSaved(""); }}><Icon of={Pencil} size={16} /> Bearbeiten</Button>}
         </Row>
       </Spread>
       {editing && <EditGoal goal={goal} onDone={(msg) => { setEditing(false); setSaved(msg); }} />}
-      {saved && <Muted $small role="status">✓ {saved}</Muted>}
+      {saved && <Muted $small role="status"><Icon of={Check} size={14} /> {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
       {goal.topics.length > 0 && (
         <TopicList aria-label={goal.kind === "exam" ? "Was kommt dran" : "Themen"}>{goal.topics.map((t) => <li key={t}>{t}</li>)}</TopicList>
@@ -89,7 +90,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
         <>
           <Timeline aria-label={"Schritte für " + goal.title}>
             {shown.map((s) => <li key={s.id}><StepCard step={s} showDate editable focus={focus === s.id} /></li>)}
-            {!shown.length && <li><Muted>Alle Schritte erledigt. 🎉</Muted></li>}
+            {!shown.length && <li><Muted><Icon of={PartyPopper} size={18} /> Alle Schritte erledigt.</Muted></li>}
           </Timeline>
           {steps.some((s) => s.status !== "open") && <div><Button $small $variant="quiet" onClick={() => setShowDone(!showDone)}>{showDone ? "Erledigte ausblenden" : "Erledigte zeigen"}</Button></div>}
           {sheets.length > 0 && (
@@ -112,7 +113,7 @@ function WorksheetRow({ id }: { id: string }) {
   return (
     <ListRow $columns="1fr auto" data-focus={w.id}>
       <div>
-        <b>{w.test ? "📝 " : "📄 "}{w.title}</b>
+        <b style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={w.test ? ClipboardCheck : FileText} size={18} />{w.title}</b>
         <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}
           {w.status === "checked" ? ` · ${right} von ${w.tasks.length - unsure} richtig${unsure ? `, ${unsure} unklar` : ""}` : w.status === "returned" ? " · Ibis prüft …" : ""}</Muted>
       </div>
@@ -167,7 +168,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           <Button type="button" $small $variant="ghost" onClick={() => onDone("")}>Abbrechen</Button>
           <span style={{ flex: 1 }} />
           {!confirm
-            ? <Button type="button" $small $variant="quiet" onClick={() => setConfirm(true)}>🗑️ Ziel löschen</Button>
+            ? <Button type="button" $small $variant="quiet" onClick={() => setConfirm(true)}><Icon of={Trash2} size={16} /> Ziel löschen</Button>
             : <Button type="button" $small onClick={async () => { const r = await ibis.dropGoal(profile.id, goal.id); if (failed(r)) return setError(r.error); await reload(); onDone("Gelöscht."); }}>Wirklich löschen?</Button>}
         </Row>
         {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
@@ -188,7 +189,7 @@ function Calendar() {
   const open = (id: string) => { goTo("plan/" + id); setTimeout(() => document.querySelector(`[data-focus="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
   return (
     <Sheet aria-label="Kalender">
-      <Spread><h2>Kalender</h2><Muted $small>Diese und nächste Woche · ✓ = erledigt</Muted></Spread>
+      <Spread><h2>Kalender</h2><Muted $small>Diese und nächste Woche · durchgestrichen = erledigt</Muted></Spread>
       <WeekHead aria-hidden="true">{[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d}>{WEEKDAYS[d]}</span>)}</WeekHead>
       <Week>
         {days.map((date) => {
@@ -200,11 +201,11 @@ function Calendar() {
           return (
             <Day key={date} $today={date === now} $free={free} $past={date < now} aria-label={`${pretty(date)}${free ? ", frei" : ""}`}>
               <Spread><h3>{toDate(date).getDate()}.</h3><Muted $small>{free ? "frei" : minutes ? minutes + "′" : ""}</Muted></Spread>
-              {exams.map((g) => <Slot key={g.id} type="button" $color={color(g.subject)} $exam onClick={() => open(g.id)}><b>📝 {g.title}</b></Slot>)}
-              {due.map((a) => <Pill key={a.id}>📎 {a.title}</Pill>)}
+              {exams.map((g) => <Slot key={g.id} type="button" $color={color(g.subject)} $exam onClick={() => open(g.id)}><b><Icon of={ClipboardCheck} size={14} /> {g.title}</b></Slot>)}
+              {due.map((a) => <Pill key={a.id}><Icon of={Paperclip} size={12} /> {a.title}</Pill>)}
               {steps.map((s) => (
                 <Slot key={s.id} type="button" $color={color(s.subject)} data-done={s.status === "done"} onClick={() => open(s.id)} title={s.title}>
-                  <b>{s.status === "done" ? "✓ " : ""}{STEP[s.kind].icon} {s.title}</b>{s.minutes}′
+                  <b><Icon of={s.status === "done" ? Check : STEP[s.kind].icon} size={14} /> {s.title}</b>{s.minutes}′
                 </Slot>
               ))}
             </Day>
@@ -237,8 +238,8 @@ function NewGoal() {
       }}>
         <Stack $gap="10px">
           <Row role="radiogroup" aria-label="Art">
-            <Button type="button" $small $variant={kind === "exam" ? undefined : "ghost"} aria-pressed={kind === "exam"} onClick={() => setKind("exam")}>📝 Prüfung</Button>
-            <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}>🎯 Thema üben</Button>
+            <Button type="button" $small $variant={kind === "exam" ? undefined : "ghost"} aria-pressed={kind === "exam"} onClick={() => setKind("exam")}><Icon of={ClipboardCheck} size={16} /> Prüfung</Button>
+            <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}><Icon of={Target} size={16} /> Thema üben</Button>
           </Row>
           <Grid $min="160px">
             <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
@@ -287,7 +288,7 @@ export function AppointmentRow({ a }: { a: Appointment }) {
     <ListRow $columns="52px 1fr auto">
       <DateBadge><b>{d.getDate()}</b><span>{MONTHS[d.getMonth()]}</span></DateBadge>
       <div><h3>{subject && <Dot $color={subject.color} />}{a.title}</h3><Muted $small>{subject?.name} · {pretty(a.date)}</Muted></div>
-      <Button $small $variant="quiet" aria-label={"Löschen: " + a.title} onClick={async () => { await ibis.deleteAppointment(profile.id, a.id); reload(); }}>✕</Button>
+      <Button $small $variant="quiet" aria-label={"Löschen: " + a.title} onClick={async () => { await ibis.deleteAppointment(profile.id, a.id); reload(); }}><Icon of={X} size={16} /></Button>
     </ListRow>
   );
 }

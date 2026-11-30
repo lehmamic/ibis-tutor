@@ -5,7 +5,7 @@
 //  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
 // The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
 
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as storage from "./storage.ts";
@@ -57,6 +57,7 @@ function openWindow(): void {
 
 // Self test: IBIS_SMOKE=picture.png npm start → takes a screenshot and quits (IBIS_SMOKE_SIZE=1920x1080 for another window size).
 function smokeTest(w: BrowserWindow, picture: string): void {
+  if (process.env.IBIS_THEME === "light" || process.env.IBIS_THEME === "dark") nativeTheme.themeSource = process.env.IBIS_THEME; // IBIS_THEME=light|dark
   const size = /^(\d+)x(\d+)$/.exec(process.env.IBIS_SMOKE_SIZE || ""); // e.g. IBIS_SMOKE_SIZE=1920x1080
   if (size) w.setSize(Number(size[1]), Number(size[2]));
   const errors: string[] = [];

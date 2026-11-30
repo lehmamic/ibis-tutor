@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
 import { Ibis } from "./Pictures.tsx";
+import { Icon, Send, X } from "./Icon.tsx";
 import { Button } from "./ui.styled.tsx";
 import { Bubble, Composer, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
 
@@ -48,7 +49,7 @@ export function IbisPanel({ page }: { page: string }) {
         <PanelHead>
           <Ibis size={40} />
           <div style={{ flex: 1 }}><h2>Ibis</h2><small>{STATUS[view?.status ?? "starting"]}</small></div>
-          {open && <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}>✕</Button>}
+          {open && <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}><Icon of={X} size={18} /></Button>}
         </PanelHead>
         <Talk ref={list} aria-live="polite">
           {messages.map((m, i) => <Bubble key={i} $from={m.from}>{m.text}</Bubble>)}
@@ -59,7 +60,7 @@ export function IbisPanel({ page }: { page: string }) {
         </Talk>
         <Composer onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Schreib Ibis …" aria-label="Nachricht an Ibis" maxLength={500} />
-          <Button type="submit" $small>Senden</Button>
+          <Button type="submit" $small aria-label="Senden"><Icon of={Send} size={18} /></Button>
         </Composer>
       </PanelColumn>
     </>

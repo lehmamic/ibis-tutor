@@ -7,6 +7,7 @@ import { Bar, Button, Dot, Field, Grid, Muted, Notice, Pill, Row, Sheet, Spread,
 import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { stumblingBlocks } from "../../../shared/progress.ts";
+import { Icon, Sparkles, TriangleAlert, Upload } from "../components/Icon.tsx";
 
 const AddCard = styled(SubjectCard)`
   border-style: dashed;
@@ -31,7 +32,7 @@ export function Subjects({ subjectId }: { subjectId?: string }) {
               <Spread><h3><Dot $color={s.color} />{s.name}</h3><Muted $small>Stufe {s.level}</Muted></Spread>
               <Bar percent={s.level * 20} color={s.color} />
               <Muted $small>{s.book ? s.book + " · " : ""}{w} Wörter · {t} Übungen</Muted>
-              {s.stumblingBlocks[0] && <small>⚠️ {s.stumblingBlocks[0]}</small>}
+              {s.stumblingBlocks[0] && <small><Icon of={TriangleAlert} size={14} /> {s.stumblingBlocks[0]}</small>}
             </SubjectCard>
           );
         })}
@@ -91,9 +92,9 @@ function SubjectDetail({ subject }: { subject: Subject }) {
           <Row>
             <Button onClick={() => goTo("practice/" + subject.id)} disabled={!ownTasks.length && !ownWords.length}>Üben</Button>
             <Button $variant="ghost" onClick={async () => { await ibis.makeExercises(profile.id, subject.id); setAsked(true); }} disabled={asked || (!ownTasks.length && !ownWords.length)}>
-              ✨ Neue Übungen machen
+              <Icon of={Sparkles} size={18} /> Neue Übungen machen
             </Button>
-            <Button $variant="ghost" onClick={() => goTo("material")}>📷 Material hochladen</Button>
+            <Button $variant="ghost" onClick={() => goTo("material")}><Icon of={Upload} size={18} /> Material hochladen</Button>
           </Row>
           {asked && <Notice>Claude macht neue Übungen zu deinen Stolpersteinen. Sie kommen in den Eingang, Papa oder Mama gibt sie frei.</Notice>}
         </Sheet>

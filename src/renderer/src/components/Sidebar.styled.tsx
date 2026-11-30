@@ -9,8 +9,9 @@ export const Side = styled.aside`
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-right: 1.5px solid var(--line);
-  background: color-mix(in srgb, var(--sheet) 82%, transparent);
+  border-right: 1px solid var(--line);
+  background: var(--panel-bg);
+  backdrop-filter: var(--panel-blur);
 `;
 
 export const Brand = styled.div`
@@ -22,27 +23,43 @@ export const Brand = styled.div`
 `;
 
 export const NavLink = styled.a`
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 12px;
+  min-height: var(--hit);
+  padding: 0 14px;
   border-radius: var(--radius-md);
-  color: var(--ink);
+  color: var(--muted);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 600;
+  transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+  &:hover { background: var(--blue-soft); color: var(--ink); }
   &[aria-current="page"] {
-    background: var(--blue);
-    color: var(--sheet);
+    background: var(--nav-active-bg);
+    color: var(--nav-active-ink);
+  }
+  /* the active page has a small accent bar on the left */
+  &[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 4px;
+    border-radius: var(--radius-full);
+    background: var(--gradient);
   }
 `;
 
 export const Badge = styled.span`
   margin-left: auto;
   background: var(--orange);
-  color: #fff;
+  color: var(--on-blue);
   border-radius: var(--radius-full);
-  font-size: 0.72rem;
-  padding: 0 7px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: 1px 8px;
 `;
 
 export const ProfileArea = styled.div`
@@ -57,9 +74,10 @@ export const MeButton = styled.button`
   align-items: center;
   gap: 10px;
   padding: 8px;
-  border-radius: 12px;
-  border: 1.5px solid var(--line);
+  border-radius: var(--radius-lg);
+  border: var(--card-border);
   background: var(--sheet);
+  box-shadow: var(--shadow-1);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -74,9 +92,10 @@ export const Menu = styled.div`
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
+  border: var(--card-border);
+  border-radius: var(--radius-lg);
   background: var(--sheet);
+  box-shadow: var(--shadow-2);
   button {
     display: flex;
     align-items: center;
@@ -88,10 +107,10 @@ export const Menu = styled.div`
     color: var(--ink);
     border: 0;
     border-radius: var(--radius-sm);
-    padding: 6px 8px;
+    padding: 8px 10px;
     font: 500 0.9rem var(--font-body);
     cursor: pointer;
   }
-  button:hover { background: var(--paper); }
+  button:hover { background: var(--blue-soft); }
   hr { border: 0; border-top: 1px dashed var(--line); margin: 2px 0; }
 `;

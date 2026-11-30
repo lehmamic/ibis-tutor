@@ -7,6 +7,7 @@ import { ibis } from "../store.tsx";
 import { Avatar } from "../components/Pictures.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Row, Stack } from "../components/ui.styled.tsx";
 import { AVATAR_GROUPS, drawAvatar, shrinkPhoto, svgToUrl } from "../lib/avatarDrawer.ts";
+import { Camera, Icon, Sparkles } from "../components/Icon.tsx";
 
 const AvatarGrid = styled.div`
   display: grid;
@@ -52,7 +53,7 @@ export function KidForm({ start, parents, submitLabel, onSubmit }: Props) {
   const [drawing, setDrawing] = useState(false);
   const [found, setFound] = useState<string[] | null>(null);
 
-  // "✨ Ibis, zeichne mir das!": two drawings from our own drawer right away, plus one from Claude if available.
+  // "Ibis, zeichne mir das!": two drawings from our own drawer right away, plus one from Claude if available.
   async function draw() {
     if (!wish.trim()) return;
     const own = [0, 1].map((v) => drawAvatar(wish, v));
@@ -74,7 +75,7 @@ export function KidForm({ start, parents, submitLabel, onSubmit }: Props) {
           <span>Bild</span>
           <Row>
             <label>
-              <ButtonLabel $variant="ghost" $small>📷 Foto wählen</ButtonLabel>
+              <ButtonLabel $variant="ghost" $small><Icon of={Camera} size={16} /> Foto wählen</ButtonLabel>
               <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setAvatar(await shrinkPhoto(f)); }} />
             </label>
             <Muted $small>oder einen Avatar:</Muted>
@@ -90,9 +91,9 @@ export function KidForm({ start, parents, submitLabel, onSubmit }: Props) {
         </FieldGroup>
 
         <FieldGroup>
-          <span>✨ Oder beschreib deinen Avatar</span>
+          <span><Icon of={Sparkles} size={16} /> Oder beschreib deinen Avatar</span>
           <textarea rows={2} maxLength={200} value={wish} onChange={(e) => setWish(e.target.value)} placeholder="z.B. ein blauer Fuchs mit Hut im Weltall" />
-          <Row><Button type="button" onClick={draw} disabled={drawing}>✨ Ibis, zeichne mir das!</Button>{drawing && <Muted $small>Claude zeichnet …</Muted>}</Row>
+          <Row><Button type="button" onClick={draw} disabled={drawing}><Icon of={Sparkles} size={18} /> Ibis, zeichne mir das!</Button>{drawing && <Muted $small>Claude zeichnet …</Muted>}</Row>
           {suggestions.length > 0 && (
             <Row>
               {suggestions.map((s, i) => (

@@ -15,14 +15,15 @@ export const Stats = styled.div`
 `;
 
 export const Stat = styled.div`
-  background: var(--paper);
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  padding: 8px 12px;
+  background: var(--sheet-raised);
+  border: var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
   text-align: center;
-  min-width: 84px;
-  b { font: 800 1.35rem var(--font-display); display: block; line-height: 1.1; }
-  span { font-size: 0.72rem; color: var(--muted); }
+  min-width: 96px;
+  b { font: 800 1.35rem var(--font-display); display: inline-flex; align-items: center; gap: 6px; line-height: 1.1; }
+  b svg { color: var(--orange); }
+  span { display: block; font-size: var(--text-xs); color: var(--muted); }
 `;
 
 // One line in a list (a to-do, an appointment …), with a dashed line between lines
@@ -32,7 +33,7 @@ export const ListRow = styled.div<{ $columns?: string }>`
   gap: 10px;
   align-items: center;
   padding: 10px 0;
-  & + & { border-top: 1px dashed var(--line); }
+  & + & { border-top: 1px solid var(--line); }
   input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--good); }
   &[data-done="true"] h3 { text-decoration: line-through; color: var(--muted); }
 `;
@@ -63,9 +64,10 @@ export const WeekHead = styled.div`
 
 export const Day = styled.div<{ $today?: boolean; $free?: boolean; $past?: boolean }>`
   opacity: ${({ $past }) => ($past ? 0.5 : 1)};
-  background: ${({ $free }) => ($free ? "repeating-linear-gradient(135deg, var(--sheet), var(--sheet) 8px, var(--paper) 8px, var(--paper) 16px)" : "var(--sheet)")};
-  border: 1.5px solid ${({ $today }) => ($today ? "var(--orange)" : "var(--line)")};
-  border-radius: 12px;
+  background: ${({ $free }) => ($free ? "repeating-linear-gradient(135deg, var(--sheet-raised), var(--sheet-raised) 8px, var(--paper) 8px, var(--paper) 16px)" : "var(--sheet-raised)")};
+  border: 1px solid ${({ $today }) => ($today ? "var(--blue)" : "var(--line)")};
+  box-shadow: ${({ $today }) => ($today ? "0 0 0 3px var(--blue-soft)" : "none")};
+  border-radius: var(--radius-lg);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -79,12 +81,15 @@ export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   font-size: 0.78rem;
   line-height: 1.3;
-  border-left: 4px solid ${({ $color }) => $color};
-  background: ${({ $exam }) => ($exam ? "var(--orange-soft)" : "var(--paper)")};
+  border-left: 3px solid ${({ $color }) => $color};
+  background: ${({ $exam, $color }) => ($exam ? "var(--orange-soft)" : `color-mix(in srgb, ${$color} 10%, var(--sheet))`)};
+  transition: transform var(--dur-fast) var(--ease-out);
+  &:hover { transform: translateY(-1px); }
+  svg { vertical-align: -2px; }
   b {
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -136,10 +141,15 @@ export const SubjectCard = styled.button`
   font: inherit;
   cursor: pointer;
   background: var(--sheet);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
-  &:hover { border-color: var(--blue); }
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--space-5);
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+  h3 { display: flex; align-items: center; gap: 8px; }
+  h3 svg { color: var(--blue); }
+  &:hover:not(:disabled) { border-color: var(--blue); transform: translateY(-2px); }
+  &:disabled { opacity: 0.5; cursor: default; }
 `;
 
 export const LevelBoxes = styled.span`
@@ -150,9 +160,11 @@ export const LevelBoxes = styled.span`
 `;
 
 export const DropZone = styled.label<{ $over?: boolean }>`
-  border: 2px dashed ${({ $over }) => ($over ? "var(--blue)" : "var(--line)")};
-  background: ${({ $over }) => ($over ? "var(--blue-soft)" : "transparent")};
-  border-radius: var(--radius-lg);
+  border: 2px dashed ${({ $over }) => ($over ? "var(--blue)" : "var(--slate-300)")};
+  background: ${({ $over }) => ($over ? "var(--blue-soft)" : "var(--sheet-raised)")};
+  border-radius: var(--card-radius);
+  color: var(--muted);
+  > svg { color: var(--blue); }
   padding: 26px;
   text-align: center;
   display: flex;
@@ -167,12 +179,14 @@ export const GoalCardBox = styled.article<{ $color: string }>`
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-xl);
-  background: var(--sheet);
-  border: 2px solid var(--line);
-  border-top: 6px solid ${({ $color }) => $color};
-  box-shadow: var(--shadow-card);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--card-radius);
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, ${({ $color }) => $color} 12%, transparent), transparent 60%),
+    var(--sheet);
+  border: var(--card-border);
+  box-shadow: var(--card-shadow);
+  h2 svg { color: ${({ $color }) => $color}; }
   min-width: 0;
 `;
 
@@ -181,7 +195,7 @@ export const Timeline = styled.ol`
   list-style: none;
   margin: 0;
   padding: 0 0 0 var(--space-4);
-  border-left: 3px dotted var(--line);
+  border-left: 2px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

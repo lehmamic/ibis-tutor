@@ -9,6 +9,7 @@ import { Button, Field, Muted, Pill, Row, Stack } from "../components/ui.styled.
 import { goTo, ibis, useKid } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";
 import { MaterialOverview } from "./MaterialOverview.tsx";
+import { Icon, Plus } from "../components/Icon.tsx";
 
 const KidList = styled.div`
   border: 1.5px solid var(--line);
@@ -32,7 +33,7 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
   if (step === "login") {
     if (hasPassword === null) return null;
     return (
-      <Modal title="🔒 Eltern-Bereich" onClose={close}>
+      <Modal title="Eltern-Bereich" onClose={close}>
         <PasswordForm first={!hasPassword} error={error} onSubmit={async (pw, repeat) => {
           if (!hasPassword) {
             if (pw !== repeat) return setError("Die beiden Passwörter sind nicht gleich.");
@@ -76,7 +77,7 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
             </div>
           ))}
         </KidList>
-        <Row><Button onClick={() => setStep("new")}>➕ Kind hinzufügen</Button></Row>
+        <Row><Button onClick={() => setStep("new")}><Icon of={Plus} size={18} /> Kind hinzufügen</Button></Row>
         <h3>Freigaben</h3>
         <Muted $small>{waiting ? `${waiting} Ergebnis(se) von Claude warten auf deine Freigabe.` : "Nichts offen."}</Muted>
         {waiting > 0 && <Row><Button $small $variant="ghost" onClick={() => { goTo("material"); onClose(); }}>Zum Eingang (bleibt 15 Min. entsperrt)</Button></Row>}

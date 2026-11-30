@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "lucide-react": "^1.84.0",
     "next-yak": "^9.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

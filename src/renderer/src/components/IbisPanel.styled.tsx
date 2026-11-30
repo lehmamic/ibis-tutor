@@ -17,8 +17,9 @@ export const PanelColumn = styled.aside<{ $open: boolean }>`
   height: 100vh;
   display: flex;
   flex-direction: column;
-  border-left: 1.5px solid var(--line);
-  background: var(--sheet);
+  border-left: 1px solid var(--line);
+  background: var(--panel-bg);
+  backdrop-filter: var(--panel-blur);
   min-width: 0;
   @media (max-width: 1100px) {
     position: fixed;
@@ -38,7 +39,7 @@ export const PanelHead = styled.header`
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-bottom: 1.5px solid var(--line);
+  border-bottom: 1px solid var(--line);
   h2 { font-size: 1.1rem; margin: 0; }
   small { color: var(--muted); }
 `;
@@ -54,15 +55,16 @@ export const Talk = styled.div`
 
 export const Bubble = styled.div<{ $from: "ibis" | "kid" | "app" }>`
   max-width: 92%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  border-radius: ${({ $from }) => ($from === "kid" ? "var(--radius-lg) var(--radius-lg) 4px var(--radius-lg)" : "var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px")};
+  box-shadow: ${({ $from }) => ($from === "app" ? "none" : "var(--shadow-1)")};
   white-space: pre-wrap;
   line-height: 1.45;
   align-self: ${({ $from }) => ($from === "kid" ? "flex-end" : "flex-start")};
-  background: ${({ $from }) => ($from === "kid" ? "var(--orange-soft)" : $from === "app" ? "transparent" : "var(--blue-soft)")};
-  color: ${({ $from }) => ($from === "app" ? "var(--muted)" : "var(--ink)")};
+  background: ${({ $from }) => ($from === "kid" ? "var(--gradient)" : $from === "app" ? "transparent" : "var(--sheet)")};
+  color: ${({ $from }) => ($from === "app" ? "var(--muted)" : $from === "kid" ? "var(--on-blue)" : "var(--ink)")};
   font-size: ${({ $from }) => ($from === "app" ? "0.85rem" : "0.95rem")};
-  border: ${({ $from }) => ($from === "app" ? "1.5px dashed var(--line)" : "0")};
+  border: ${({ $from }) => ($from === "app" ? "1px dashed var(--line)" : $from === "ibis" ? "1px solid var(--line)" : "0")};
 `;
 
 export const Options = styled.div`
@@ -75,8 +77,9 @@ export const Options = styled.div`
 export const Typing = styled.div`
   align-self: flex-start;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--blue-soft);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
   color: var(--muted);
   display: flex;
   gap: 5px;
@@ -91,8 +94,9 @@ export const Composer = styled.form`
   display: flex;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1.5px solid var(--line);
-  input { flex: 1; min-width: 0; }
+  border-top: 1px solid var(--line);
+  input { flex: 1; min-width: 0; border-radius: var(--radius-full); padding-left: 16px; }
+  button { border-radius: var(--radius-full); min-width: 40px; }
 `;
 
 export const PanelToggle = styled.button`
@@ -106,10 +110,10 @@ export const PanelToggle = styled.button`
   border-radius: var(--radius-full);
   padding: 10px 16px 10px 10px;
   border: 0;
-  background: var(--blue);
-  color: var(--sheet);
+  background: var(--gradient);
+  color: var(--on-blue);
   font: 600 1rem var(--font-body);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--btn-shadow);
   cursor: pointer;
   @media (max-width: 1100px) { display: flex; }
 `;

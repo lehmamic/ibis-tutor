@@ -11,6 +11,7 @@ import { Graphic, Ibis } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes } from "./pages.styled.tsx";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
+import { Check, Icon, Lightbulb, Star, Timer } from "../components/Icon.tsx";
 
 // Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
 export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn"): Promise<string | null> {
@@ -53,7 +54,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <h1>{view.subject && <Dot $color={view.subject.color} />}{view.mode === "test" ? "Probeprüfung " : ""}{view.subject ? view.subject.name : "Üben"}{view.mode === "test" ? "" : " mit Ibis"}</h1>
         <Row>
           {view.mode === "test" && view.status !== "done" && view.startedAt && <Clock since={view.startedAt} />}
-          {view.mode !== "test" && <strong style={{ color: "var(--orange)" }}>⭐ {view.stars}</strong>}
+          {view.mode !== "test" && <strong style={{ color: "var(--orange)", display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={Star} size={18} /> {view.stars}</strong>}
           {view.status !== "done" && <Button $small $variant="ghost" onClick={() => act({ type: "stop" })}>Fertig für heute</Button>}
         </Row>
       </Spread>
@@ -118,10 +119,10 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       {task.state === "retry" && <Feedback $ok={false}><strong>Noch nicht ganz.</strong>{task.appHint && <span>{task.appHint}</span>}</Feedback>}
       {task.state === "right" && <Feedback $ok><strong>Richtig!</strong>{task.explain && <span>{task.explain}</span>}</Feedback>}
       {task.state === "shown" && <Feedback $ok={false}><strong>Lösung: {task.solution}</strong>{task.explain && <span>{task.explain}</span>}</Feedback>}
-      {task.state === "answered" && <Muted>✓ Gespeichert. Die Auflösung kommt am Schluss.</Muted>}
+      {task.state === "answered" && <Muted><Icon of={Check} size={16} /> Gespeichert. Die Auflösung kommt am Schluss.</Muted>}
 
       <Row>
-        {!over && view.mode !== "test" && <Button $variant="ghost" disabled={busy} onClick={() => act({ type: "help" })}>💡 Hilfe</Button>}
+        {!over && view.mode !== "test" && <Button $variant="ghost" disabled={busy} onClick={() => act({ type: "help" })}><Icon of={Lightbulb} size={18} /> Hilfe</Button>}
         {over && <Muted $small>{busy ? "Ibis überlegt, was als Nächstes kommt …" : ""}</Muted>}
       </Row>
     </Sheet>
@@ -133,7 +134,7 @@ function End({ view }: { view: TutorView }) {
   return (
     <Sheet>
       <Row><Ibis size={56} /><div><Eyebrow>Geschafft</Eyebrow><h2>{right} von {view.results.length} beim ersten Versuch</h2></div></Row>
-      <p style={{ color: "var(--orange)", fontWeight: 700 }}>+{view.stars} Sterne ⭐</p>
+      <p style={{ color: "var(--orange)", fontWeight: 700 }}><Icon of={Star} size={18} /> +{view.stars} Sterne</p>
       {view.summary && <Muted>{view.summary}</Muted>}
       {view.review && (
         <Stack $gap="6px">
@@ -141,7 +142,7 @@ function End({ view }: { view: TutorView }) {
           {view.review.map((r, i) => (
             <Feedback key={i} $ok={r.correct}>
               <strong>{i + 1}. {r.question}</strong>
-              <span>Deine Antwort: {r.given || "–"}{r.correct ? " ✓" : ` · richtig: ${r.solution}`}</span>
+              <span>Deine Antwort: {r.given || "–"}{r.correct ? " · richtig" : ` · richtig wäre: ${r.solution}`}</span>
             </Feedback>
           ))}
         </Stack>
@@ -159,5 +160,5 @@ function Clock({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
-  return <strong aria-label="Zeit">⏱ {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</strong>;
+  return <strong aria-label="Zeit" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={Timer} size={18} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</strong>;
 }

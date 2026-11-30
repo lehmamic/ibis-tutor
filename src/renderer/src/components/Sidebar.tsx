@@ -1,16 +1,18 @@
 // Sidebar.tsx – The menu on the left: pages, and the button for the profile.
 import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
 import { Avatar, Ibis } from "./Pictures.tsx";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
-export const PAGES: [id: string, icon: string, label: string][] = [
-  ["overview", "☀️", "Heute"],
-  ["plan", "🗓️", "Lernplan"],
-  ["practice", "✏️", "Üben"],
-  ["material", "📷", "Material"],
-  ["subjects", "📚", "Fächer"],
+export const PAGES: [id: string, icon: LucideIcon, label: string][] = [
+  ["overview", Sun, "Heute"],
+  ["plan", CalendarDays, "Lernplan"],
+  ["practice", PencilLine, "Üben"],
+  ["material", ImageUp, "Material"],
+  ["subjects", Library, "Fächer"],
 ];
 
 type Props = {
@@ -33,7 +35,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
       <nav aria-label="Hauptnavigation">
         {PAGES.map(([id, icon, label]) => (
           <NavLink key={id} href={"#" + id} aria-current={page === id ? "page" : undefined}>
-            <span aria-hidden="true">{icon}</span> {label}
+            <Icon of={icon} /> {label}
             {id === "material" && waiting > 0 && <Badge>{waiting}</Badge>}
           </NavLink>
         ))}
@@ -44,7 +46,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
         <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <Avatar profile={profile} size={44} />
           <span style={{ flex: 1 }}><b>{profile.nickname}</b><small>{profile.grade}</small></span>
-          <span aria-hidden="true">{menuOpen ? "▴" : "▾"}</span>
+          <Icon of={menuOpen ? ChevronUp : ChevronDown} size={18} />
         </MeButton>
         {menuOpen && (
           <Menu role="menu">
@@ -54,8 +56,8 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
               </button>
             ))}
             {kids.length > 1 && <hr />}
-            <button type="button" role="menuitem" onClick={choose(onEditProfile)}>✏️ Profil bearbeiten</button>
-            <button type="button" role="menuitem" onClick={choose(onParents)}>🔒 Eltern-Bereich</button>
+            <button type="button" role="menuitem" onClick={choose(onEditProfile)}><Icon of={Pencil} size={18} /> Profil bearbeiten</button>
+            <button type="button" role="menuitem" onClick={choose(onParents)}><Icon of={Lock} size={18} /> Eltern-Bereich</button>
           </Menu>
         )}
       </ProfileArea>

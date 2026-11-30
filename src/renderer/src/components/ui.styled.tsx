@@ -2,14 +2,15 @@
 //
 // We style with next-yak: you write normal CSS inside `styled.div\`...\``, and the result is a React component.
 // Props that start with $ (like $variant) only change the style, they do not end up in the HTML.
-// All colours come from the tokens in theme/tokens.css (var(--blue) and so on).
+// All values come from the tokens in theme/tokens.css (var(--blue), var(--btn-bg) and so on).
 import { styled, css } from "next-yak";
 
 export const Sheet = styled.section`
   background: var(--sheet);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--card-pad);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -44,29 +45,44 @@ export const Grid = styled.div<{ $min?: string }>`
 `;
 
 // The look of a button, shared by <Button> and <ButtonLabel>.
+//   (default)  the main action: gradient, lifts a little when you point at it
+//   ghost      a second action: outline
+//   quiet      small things: no frame until you point at it
 const buttonLook = css<{ $variant?: "ghost" | "quiet"; $small?: boolean }>`
-  font: 500 0.95rem var(--font-body);
+  font: 600 0.95rem var(--font-body);
   cursor: pointer;
-  border-radius: var(--radius-md);
-  padding: 9px 15px;
-  border: 1.5px solid var(--blue);
-  background: var(--blue);
-  color: var(--sheet);
+  border-radius: var(--btn-radius);
+  padding: var(--btn-pad);
+  min-height: 40px;
+  border: 1px solid transparent;
+  background: var(--btn-bg);
+  color: var(--on-blue);
+  box-shadow: var(--btn-shadow);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+  &:hover:not(:disabled) { transform: translateY(-1px); }
+  &:active:not(:disabled) { transform: translateY(0) scale(0.98); }
   ${({ $variant }) => $variant === "ghost" && css`
-    background: transparent;
+    background: var(--sheet);
     color: var(--blue);
+    border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+    box-shadow: var(--shadow-1);
+    &:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-soft); }
   `}
   ${({ $variant }) => $variant === "quiet" && css`
     background: transparent;
     color: var(--muted);
-    border-color: var(--line);
+    box-shadow: none;
+    &:hover:not(:disabled) { background: var(--blue-soft); color: var(--ink); transform: none; }
   `}
   ${({ $small }) => $small && css`
-    padding: 5px 10px;
-    font-size: 0.85rem;
+    padding: var(--btn-pad-small);
+    min-height: 34px;
+    font-size: var(--text-sm);
   `}
   &:disabled {
     opacity: 0.5;
@@ -84,9 +100,12 @@ export const ButtonLabel = styled.span<{ $variant?: "ghost" | "quiet"; $small?: 
 `;
 
 export const Pill = styled.span<{ $tone?: "warn" | "good" | "bad" | "past" }>`
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
   font-weight: 600;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: var(--radius-full);
   white-space: nowrap;
   background: var(--blue-soft);
@@ -98,16 +117,17 @@ export const Pill = styled.span<{ $tone?: "warn" | "good" | "bad" | "past" }>`
 `;
 
 const BarTrack = styled.div`
-  height: 8px;
-  border-radius: 4px;
-  background: var(--line);
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--line) 70%, transparent);
   overflow: hidden;
 `;
 const BarFill = styled.i<{ $color?: string }>`
   display: block;
   height: 100%;
-  border-radius: 4px;
-  background: ${({ $color }) => $color || "var(--blue)"};
+  border-radius: var(--radius-full);
+  background: ${({ $color }) => $color || "var(--gradient)"};
+  transition: width var(--dur) var(--ease-out);
 `;
 // A progress bar from 0 to 100 percent
 export function Bar({ percent, color }: { percent: number; color?: string }) {
@@ -152,10 +172,15 @@ export const FieldGroup = styled.div`
 `;
 
 export const Notice = styled.div<{ $tone?: "warm" }>`
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid ${({ $tone }) => ($tone === "warm" ? "color-mix(in srgb, var(--orange) 30%, transparent)" : "color-mix(in srgb, var(--blue) 25%, transparent)")};
   background: ${({ $tone }) => ($tone === "warm" ? "var(--orange-soft)" : "var(--blue-soft)")};
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
+  > svg { color: ${({ $tone }) => ($tone === "warm" ? "var(--orange)" : "var(--blue)")}; margin-top: 1px; }
 `;
 
 export const Dot = styled.span<{ $color: string }>`

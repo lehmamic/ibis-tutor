@@ -11,15 +11,17 @@ import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
 import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
-import { Actions, Body, Card, Chip, Icon, Meta, Tick } from "./StepCard.styled.tsx";
+import { Actions, Body, Card, Chip, Meta, Tick, Tile } from "./StepCard.styled.tsx";
+import { Sparkles, AlarmClock, Check, ClipboardCheck, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
+import type { LucideIcon } from "lucide-react";
 
-export const STEP: Record<StepKind, { icon: string; label: string }> = {
-  practice: { icon: "✏️", label: "Üben" },
-  review: { icon: "🔁", label: "Wiederholen" },
-  flashcards: { icon: "🗂️", label: "Lernkartei" },
-  worksheet: { icon: "📄", label: "Arbeitsblatt" },
-  practiceTest: { icon: "📝", label: "Probeprüfung" },
-  homework: { icon: "📎", label: "Hausaufgabe" },
+export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
+  practice: { icon: PencilLine, label: "Üben" },
+  review: { icon: RotateCcw, label: "Wiederholen" },
+  flashcards: { icon: Layers, label: "Lernkartei" },
+  worksheet: { icon: FileText, label: "Arbeitsblatt" },
+  practiceTest: { icon: ClipboardCheck, label: "Probeprüfung" },
+  homework: { icon: Paperclip, label: "Hausaufgabe" },
 };
 
 export function StepCard({ step, showDate = false, editable = false, focus = false }: { step: PlanStep; showDate?: boolean; editable?: boolean; focus?: boolean }) {
@@ -45,13 +47,13 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
 
   return (
     <Card $color={subject?.color || "var(--line)"} $done={done} $focus={focus} data-done={done} data-focus={step.id}>
-      <Icon aria-hidden="true">{STEP[step.kind].icon}</Icon>
+      <Tile $color={subject?.color || "var(--blue)"}><Icon of={done ? Check : STEP[step.kind].icon} size={22} /></Tile>
       <Body>
         <h3>{step.title}</h3>
         <Meta>
           {subject && <span><Dot $color={subject.color} />{subject.name}</span>}
           <span>{STEP[step.kind].label} · {step.minutes} Min.</span>
-          {(showDate || late) && <span>{late ? "⏰ nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
+          {(showDate || late) && <span>{late ? <><Icon of={AlarmClock} size={14} /> nachholen · </> : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
           {step.result && <Pill $tone="good">{step.result.right} von {step.result.total} richtig</Pill>}
           {step.status === "skipped" && <Pill $tone="past">übersprungen</Pill>}
         </Meta>
@@ -60,12 +62,12 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           <Actions>
             {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && (
               <>
-                <Button disabled={busy} onClick={withIbis()}>Mit Ibis</Button>
+                <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
                 <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
               </>
             )}
             {(step.kind === "worksheet" || (step.kind === "practiceTest" && step.medium === "paper")) && (
-              !sheet ? <Button disabled={busy} onClick={makeSheet}>{busy ? "Wird erstellt …" : "🖨️ Blatt erstellen"}</Button>
+              !sheet ? <Button disabled={busy} onClick={makeSheet}>{busy ? "Wird erstellt …" : <><Icon of={Printer} size={18} /> Blatt erstellen</>}</Button>
                 : sheet.status === "created" ? (
                   <>
                     <Button $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}>Blatt {sheet.code} öffnen</Button>
@@ -75,8 +77,8 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
             )}
             {step.kind === "practiceTest" && !step.medium && (
               <>
-                <Button disabled={busy} onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "paper" }); return ibis.createWorksheet(profile.id, { stepId: step.id }); })}>📝 Auf Papier</Button>
-                <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}>💻 Am Bildschirm</Button>
+                <Button disabled={busy} onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "paper" }); return ibis.createWorksheet(profile.id, { stepId: step.id }); })}><Icon of={FileText} size={18} /> Auf Papier</Button>
+                <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
               </>
             )}
             {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
@@ -93,7 +95,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           </Actions>
         )}
         {(done || step.status === "skipped") && editable && <Actions><Button $small $variant="quiet" onClick={update({ status: "open" })}>Wieder öffnen</Button></Actions>}
-        {error && <Muted $small role="alert">⚠️ {error}</Muted>}
+        {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Body>
     </Card>
   );

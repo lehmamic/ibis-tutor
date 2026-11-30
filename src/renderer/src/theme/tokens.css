@@ -1,76 +1,144 @@
-/* tokens.css – The design tokens of Ibis Studio.
-   A token is a named value (a colour, a size …). Components use the names, never the raw values,
-   so changing a colour here changes it everywhere. Same idea as the DM-Tool design system.
-   Look: a notebook page on squared paper, ink blue, a warm copper and a cool blue accent (like the Lernstation). */
+/* tokens.css – The design system of Ibis Studio, in three layers (see docs/design-system.md).
+   A token is a named value (a colour, a size …). Components use names, never raw values.
+
+   1. Primitives  – the raw values: colour scales, sizes, shadows, motion.   Change rarely.
+   2. Semantics   – what a value is FOR: --ink (text), --sheet (card), --blue (main action) …
+                    Light and dark mode only swap this layer.
+   3. Components  – values of one component: --btn-*, --card-*, --input-*, --nav-*, --panel-*.
+
+   Look: a calm notebook (fine dot grid) made modern: layered surfaces, soft depth, glass for the
+   side columns, an ink-blue to violet gradient for the main action, a warm copper accent. */
 
 :root {
-  --paper: #f7f8fb;
-  --grid: rgba(31, 79, 209, 0.07);
-  --sheet: #ffffff;
-  --ink: #1b2747;
-  --muted: #5a647e;
-  --line: #d8dce7;
-  --blue: #1f4fd1;
-  --blue-soft: #e7eeff;
-  --orange: #b86d22;
-  --orange-soft: #fcefdf;
-  --good: #1b7f45;
-  --good-soft: #e1f4e8;
-  --bad: #b83a26;
-  --bad-soft: #fbe6e1;
+  /* ---------- 1. Primitives ---------- */
+  --slate-0: #ffffff; --slate-25: #fbfbfe; --slate-50: #f4f5fa; --slate-100: #eceef6; --slate-200: #dde1ee;
+  --slate-300: #c5cbdd; --slate-500: #67708e; --slate-600: #4e5774; --slate-700: #363e5a; --slate-800: #232a44;
+  --slate-850: #1b2138; --slate-900: #141a2e; --slate-950: #0c1020;
+  --indigo-50: #eef1ff; --indigo-100: #e0e5ff; --indigo-300: #a9b5ff; --indigo-400: #8d9cff; --indigo-500: #5b6cf6;
+  --indigo-600: #4452e6; --indigo-700: #3540c4; --indigo-900: #1d2360;
+  --violet-500: #7a5cf5; --violet-400: #9a84ff;
+  --copper-50: #fff3e5; --copper-300: #f4bd7c; --copper-400: #eca055; --copper-600: #bd6c1a; --copper-900: #3d250d;
+  --green-50: #e4f7ec; --green-400: #55d194; --green-600: #17874d; --green-900: #10301f;
+  --red-50: #fdebe8; --red-400: #ff8b78; --red-600: #c63f2a; --red-900: #3c1712;
 
   --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --font-body: "Lexend", "Avenir Next", system-ui, sans-serif;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.15rem; --text-xl: 1.4rem;
 
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-full: 999px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 28px;
-  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.25);
-  --radius-xl: 20px;                                                     /* big, friendly cards */
-  --shadow-card: 0 2px 0 var(--line), 0 8px 22px rgba(27, 39, 71, 0.06); /* soft "clay" lift */
-  --hit: 44px;                                                           /* smallest thing you can click */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 28px; --space-7: 40px;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 22px; --radius-full: 999px;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 140ms; --dur: 220ms;
+  --hit: 44px; /* the smallest thing you can click */
+
+  /* ---------- 2. Semantics (light) ---------- */
+  --paper: var(--slate-50);              /* the app background */
+  --grid: rgba(68, 82, 230, 0.10);       /* the dots of the notebook */
+  --sheet: var(--slate-0);               /* cards */
+  --sheet-raised: var(--slate-25);       /* things inside cards (inputs, tiles) */
+  --glass: rgba(255, 255, 255, 0.72);    /* side columns, with blur */
+  --ink: var(--slate-900);               /* text */
+  --muted: var(--slate-600);             /* quiet text (still 4.5:1 on cards) */
+  --line: var(--slate-200);              /* borders */
+  --blue: var(--indigo-600);             /* main action, links */
+  --blue-soft: var(--indigo-50);
+  --orange: var(--copper-600);           /* warm accent: exams, streaks, stars */
+  --orange-soft: var(--copper-50);
+  --good: var(--green-600);
+  --good-soft: var(--green-50);
+  --bad: var(--red-600);
+  --bad-soft: var(--red-50);
+  --on-blue: var(--slate-0);             /* text on the main colour */
+  --gradient: linear-gradient(135deg, var(--indigo-600), var(--violet-500));
+  --ring: 0 0 0 3px var(--slate-0), 0 0 0 6px var(--copper-400); /* keyboard focus */
+  --shadow-1: 0 1px 2px rgba(20, 26, 46, 0.06), 0 1px 1px rgba(20, 26, 46, 0.04);
+  --shadow-2: 0 2px 4px rgba(20, 26, 46, 0.05), 0 10px 28px rgba(20, 26, 46, 0.08);
+  --shadow-pop: 0 18px 50px rgba(20, 26, 46, 0.22);
+  --shadow-card: var(--shadow-2);
+
+  /* ---------- 3. Components ---------- */
+  --btn-radius: var(--radius-md);
+  --btn-pad: 10px 18px;
+  --btn-pad-small: 6px 12px;
+  --btn-bg: var(--gradient);
+  --btn-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 4px 14px rgba(68, 82, 230, 0.30);
+  --card-radius: var(--radius-xl);
+  --card-pad: var(--space-5) var(--space-6);
+  --card-border: 1px solid var(--line);
+  --card-shadow: var(--shadow-2);
+  --input-bg: var(--sheet-raised);
+  --input-border: 1px solid var(--slate-300);
+  --nav-active-bg: var(--indigo-50);
+  --nav-active-ink: var(--indigo-700);
+  --panel-bg: var(--glass);
+  --panel-blur: saturate(160%) blur(16px);
+  --icon-size: 20px;
+  --icon-stroke: 2;
 }
 
-/* Dark mode: same names, other values */
+/* Dark mode: only the semantic layer changes. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
-    --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717;
-    --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
-    --shadow-card: 0 2px 0 var(--line), 0 8px 22px rgba(0, 0, 0, 0.25);
+    --paper: var(--slate-950);
+    --grid: rgba(141, 156, 255, 0.07);
+    --sheet: var(--slate-900);
+    --sheet-raised: var(--slate-850);
+    --glass: rgba(20, 26, 46, 0.72);
+    --ink: #e9ecf7;
+    --muted: #a3abc4;
+    --line: var(--slate-700);
+    --blue: var(--indigo-300);
+    --blue-soft: var(--indigo-900);
+    --orange: var(--copper-300);
+    --orange-soft: var(--copper-900);
+    --good: var(--green-400);
+    --good-soft: var(--green-900);
+    --bad: var(--red-400);
+    --bad-soft: var(--red-900);
+    --on-blue: #ffffff;
+    --gradient: linear-gradient(135deg, var(--indigo-500), var(--violet-500));
+    --ring: 0 0 0 3px var(--slate-950), 0 0 0 6px var(--copper-400);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 30px rgba(0, 0, 0, 0.35);
+    --shadow-card: var(--shadow-2);
+    --btn-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 18px rgba(91, 108, 246, 0.35);
+    --input-border: 1px solid var(--slate-700);
+    --nav-active-bg: rgba(141, 156, 255, 0.14);
+    --nav-active-ink: #ffffff;
     color-scheme: dark;
   }
 }
 
+/* ---------- Base ---------- */
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
   background-color: var(--paper);
-  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); /* notebook dots */
   background-size: 22px 22px;
   color: var(--ink);
-  font: 400 16px/1.55 var(--font-body);
+  font: 400 var(--text-md)/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.15; text-wrap: balance; }
-h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.01em; }
-h2 { font-size: 1.35rem; font-weight: 800; }
+h1 { font-size: clamp(1.8rem, 3.4vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.01em; }
 h3 { font-size: 1.05rem; font-weight: 600; }
 p { margin: 0; }
-a { color: var(--blue); }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+a { color: var(--blue); text-underline-offset: 3px; }
+:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm); }
 input, select, textarea {
-  font: 400 1rem var(--font-body); color: var(--ink); background: var(--paper);
-  border: 1.5px solid var(--line); border-radius: var(--radius-md); padding: 8px 11px; width: 100%;
+  font: 400 var(--text-md) var(--font-body); color: var(--ink); background: var(--input-bg);
+  border: var(--input-border); border-radius: var(--radius-md); padding: 10px 12px; width: 100%;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-dialog { border: 1.5px solid var(--line); border-radius: var(--radius-lg); background: var(--sheet); color: var(--ink); padding: var(--space-5); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
-dialog::backdrop { background: rgba(10, 14, 25, 0.45); }
+input:hover, select:hover, textarea:hover { border-color: var(--blue); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--blue); }
+input[type="checkbox"] { width: auto; }
+dialog { border: var(--card-border); border-radius: var(--card-radius); background: var(--sheet); color: var(--ink); padding: var(--space-6); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); box-shadow: var(--shadow-pop); }
+dialog::backdrop { background: rgba(12, 16, 32, 0.5); backdrop-filter: blur(4px); }
 
 button, [role="button"], label:has(> input[type="file"]) { cursor: pointer; }
+svg.icon { flex: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
