@@ -104,7 +104,7 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
   const shown = options[selected];
   return (
     <>
-      <FieldButton ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={pop.open} aria-controls={pop.panel.id}
+      <FieldButton ref={button} id={listId + "-field"} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={pop.open} aria-controls={pop.panel.id}
         aria-activedescendant={pop.open ? optionId(active) : undefined} aria-label={rest["aria-label"]}
         disabled={disabled} $small={small} $auto={auto} $empty={!shown} onKeyDown={onKeyDown}
         {...pop.field} style={{ ...style, ...pop.field.style }}>
@@ -112,7 +112,7 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
         <Icon of={ChevronDown} size={small ? 16 : 18} />
       </FieldButton>
       <PopoverPanel {...pop.panel}>
-        <List role="listbox" aria-label={rest["aria-label"]}>
+        <List role="listbox" aria-labelledby={listId + "-field"}>
           {options.map((o, i) => (
             <Item key={o.value} id={optionId(i)} role="option" aria-selected={i === selected} $active={i === active} $selected={i === selected}
               onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(i)}>

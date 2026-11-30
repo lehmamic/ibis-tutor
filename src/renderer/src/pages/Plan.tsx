@@ -193,7 +193,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       <Stack $gap="10px">
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
-          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={date === (goal.targetDate ?? "") ? undefined : addDays(today(), 1)} value={date} onChange={setDate} /></Field>
+          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} keep={goal.targetDate} value={date} onChange={setDate} /></Field>
           <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         </Grid>
         <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />

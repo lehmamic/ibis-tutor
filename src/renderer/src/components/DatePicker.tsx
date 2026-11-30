@@ -113,6 +113,7 @@ type Props = {
   value: string;
   onChange: (date: string) => void;
   min?: string;
+  keep?: string;              // a date that stays valid although it is before `min` (the date a goal already has)
   required?: boolean;
   clearable?: boolean;        // shows «Kein Datum», for an optional date
   small?: boolean;
@@ -122,7 +123,7 @@ type Props = {
   style?: CSSProperties;
 };
 
-export function DatePicker({ value, onChange, min, required, clearable, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
+export function DatePicker({ value, onChange, min, keep, required, clearable, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const pop = usePopover(button);
   const [problem, setProblem] = useState(""); // why the form check failed, shown in the calendar
@@ -143,7 +144,7 @@ export function DatePicker({ value, onChange, min, required, clearable, small, a
     if (pop.open) grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
   }, [focus, pop.open]);
   // The form check: missing or too early date
-  const invalid = required && !value ? "Wähle ein Datum." : value && min && value < min ? "Wähle ein Datum ab " + prettyLong(min) + "." : "";
+  const invalid = required && !value ? "Wähle ein Datum." : value && min && value < min && value !== keep ? "Wähle ein Datum ab " + prettyLong(min) + "." : "";
   useEffect(() => {
     check.current?.setCustomValidity(invalid);
     if (!invalid) setProblem("");
@@ -184,7 +185,7 @@ export function DatePicker({ value, onChange, min, required, clearable, small, a
     <Wrap $auto={auto} style={style}>
       <FieldButton ref={button} type="button" aria-haspopup="dialog" aria-expanded={pop.open} aria-controls={pop.panel.id} aria-label={rest["aria-label"]}
         $small={small} $auto={auto} $empty={!value}
-        onKeyDown={(e) => { if (e.key === "ArrowDown" && !pop.open) { e.preventDefault(); pop.show(); } }}
+        onKeyDown={(e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !pop.open) { e.preventDefault(); pop.show(); } }}
         {...pop.field}>
         <Icon of={CalendarDays} size={small ? 16 : 18} />
         <span>{value ? shortDate(value) : placeholder}</span>

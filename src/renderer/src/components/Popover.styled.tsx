@@ -67,14 +67,19 @@ export function usePopover(field: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let focusInside = false;
+    // Just before it closes, the focus is still where it was
+    const onBeforeToggle = (e: Event) => { if ((e as ToggleEvent).newState === "closed") focusInside = el.contains(document.activeElement); };
     const onToggle = (e: Event) => {
       const isOpen = (e as ToggleEvent).newState === "open";
       setOpen(isOpen);
-      // Closed with Escape or a click outside: the focused day is gone, so focus goes back to the field
-      if (!isOpen && (el.contains(document.activeElement) || document.activeElement === document.body)) field.current?.focus();
+      // Closed with Escape while a day had the focus: that day is gone, so focus goes back to the field.
+      // A click somewhere else keeps the focus there.
+      if (!isOpen && focusInside && (document.activeElement === document.body || el.contains(document.activeElement))) field.current?.focus();
     };
+    el.addEventListener("beforetoggle", onBeforeToggle);
     el.addEventListener("toggle", onToggle);
-    return () => el.removeEventListener("toggle", onToggle);
+    return () => { el.removeEventListener("beforetoggle", onBeforeToggle); el.removeEventListener("toggle", onToggle); };
   }, []);
   const isOpen = () => !!ref.current?.matches(":popover-open");
   return {
