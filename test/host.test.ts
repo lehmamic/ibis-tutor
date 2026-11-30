@@ -127,3 +127,14 @@ test("say with options shows buttons, and talk may not speak during a practice",
   assert.throws(() => ep.say("Hallo"), /practising/);
   host.close();
 });
+
+test("during a practice, the prewarmed talk episode may not open pages", async () => {
+  const { host, fakes, pages } = setUp();
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  await host.startPractice({ subjectId: "fr" });
+  const warm = (host as unknown as { warm: { openPage: (p: string) => string } }).warm;
+  assert.throws(() => warm.openPage("practice"), /practising/);
+  assert.deepEqual(pages, []);
+  host.close();
+});

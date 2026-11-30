@@ -234,6 +234,8 @@ export type TutorView = {
   stepId?: string;
   startedAt?: string;
   review?: { question: string; given: string; solution: string; correct: boolean }[]; // after a test
+  coach?: { id: number; text: string };   // Ibis' latest message, shown right next to the task
+  kidQuestion?: string;                   // the kid's last question during the practice
 };
 
 // The Ibis panel on every page. One conversation ("episode") owns it at a time.

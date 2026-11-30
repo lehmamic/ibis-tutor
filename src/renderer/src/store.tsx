@@ -111,8 +111,13 @@ export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): Ib
     opened.add(kidId);
     (first ? ibis.ibisOpen(kidId, ibisPageName(page)) : ibis.ibisView(kidId)).then((v) => { if (!failed(v)) setView(v); });
     let busy = false;
+    let practising = false;
     const offView = ibis.onIbis((kid, v) => {
       if (kid !== kidId) return;
+      // A practice started (also when Ibis started it from the chat): jump straight to it.
+      const nowPractising = v.owner === "practice" && !!v.practice && v.practice.status !== "done";
+      if (nowPractising && !practising) goTo("tutor");
+      practising = nowPractising;
       const nowBusy = v.status === "thinking" || v.status === "starting" || v.practice?.status === "thinking";
       if (busy && !nowBusy) turnEnd.current?.();
       busy = nowBusy;

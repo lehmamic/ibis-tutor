@@ -1,5 +1,5 @@
 // practice.styled.tsx – Looks of a practice round, used by Practice.tsx and Tutor.tsx.
-import { styled } from "next-yak";
+import { keyframes, styled } from "next-yak";
 
 export const Progress = styled.div`
   display: flex;
@@ -36,3 +36,54 @@ export const Accents = styled.div`
 `;
 
 export const ACCENTS = ["é", "è", "ê", "à", "ç", "œ", "ë", "ï", "ô", "ü", "ä", "ö", "'"];
+
+// ---------- Ibis right next to the task ----------
+// One speech bubble above the task: Ibis' latest message. A new message replaces the old one.
+const popIn = keyframes`
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+`;
+const hop = keyframes`
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+`;
+
+export const CoachRow = styled.div`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+  min-height: 64px; /* keeps its place while Ibis thinks, so the task does not jump */
+`;
+
+export const CoachBubble = styled.div`
+  position: relative;
+  justify-self: start;
+  max-width: 62ch;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px;
+  background: var(--sheet);
+  border: 1px solid color-mix(in srgb, var(--blue) 35%, var(--line));
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  animation: ${popIn} var(--dur) var(--ease-out);
+  small { display: block; color: var(--muted); font-size: var(--text-xs); margin-bottom: var(--space-1); }
+`;
+
+export const CoachDots = styled.span`
+  display: inline-flex;
+  gap: 5px;
+  padding: var(--space-1) 0;
+  i { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); animation: ${hop} 1.1s ease-in-out infinite; }
+  i:nth-child(2) { animation-delay: 0.15s; }
+  i:nth-child(3) { animation-delay: 0.3s; }
+`;
+
+// Ask Ibis something about the task, right under it.
+export const AskRow = styled.form`
+  display: flex;
+  gap: var(--space-2);
+  input { flex: 1; min-width: 0; border-radius: var(--radius-full); padding-left: var(--space-4); }
+  button { border-radius: var(--radius-full); }
+`;

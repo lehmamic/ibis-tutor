@@ -46,7 +46,7 @@ test("Claude leads a session through the ibis tools", async () => {
   const toClaude: string[] = [];
   const said: string[] = [];
   let finished = "";
-  const session = new PracticeEpisode(KID, "fr", { onView: (v) => views.push(v), onSay: (t) => said.push(t), onFinished: (s, right, total) => { finished = `${s} ${right}/${total}`; } });
+  const session = new PracticeEpisode(KID, "fr", { onView: (v) => views.push(v), onFinished: (s, right, total) => { finished = `${s} ${right}/${total}`; } });
   session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
   const server = new IbisServer();
   await server.start();
@@ -72,7 +72,9 @@ test("Claude leads a session through the ibis tools", async () => {
   assert.ok(!JSON.stringify(view).includes("le frère"));
 
   await call("say", { text: "Los geht's!" });
-  assert.equal(said.at(-1), "Los geht's!");
+  // Ibis talks right next to the task (coach), not in the chat panel
+  assert.equal((await last()).coach?.text, "Los geht's!");
+  assert.ok(!said.length);
 
   // the kid answers: the app checks it and tells Claude
   session.turnEnded(true);
@@ -124,7 +126,7 @@ test("Claude leads a session through the ibis tools", async () => {
 test("the MCP server only answers with the right token", async () => {
   const server = new IbisServer();
   await server.start();
-  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onSay: () => {}, onFinished: () => {} });
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} });
   server.add(session);
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };
   const res = await fetch(config.mcpServers.ibis.url, { method: "POST", headers: { Authorization: "Bearer wrong", "Content-Type": "application/json" }, body: "{}" });
@@ -134,7 +136,7 @@ test("the MCP server only answers with the right token", async () => {
 
 test("without Claude, stopping still saves what was done", async () => {
   await setUp();
-  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onSay: () => {}, onFinished: () => {} });
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} });
   await session.showTask({ taskId: "t-1" });
   await session.act({ type: "answer", text: "le frère" });
   session.exited("Claude Code ist nicht installiert.");
@@ -143,7 +145,7 @@ test("without Claude, stopping still saves what was done", async () => {
   assert.equal((await session.view()).status, "done");
 });
 
-const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {}) => ({ onView: () => {}, onSay: () => {}, onFinished });
+const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {}) => ({ onView: () => {}, onFinished });
 
 test("a practice for a plan step ticks the step off with its result", async () => {
   await setUp();
@@ -208,4 +210,20 @@ test("an interrupted practice is saved at the next start", async () => {
   assert.equal((await storage.recentSessions(KID, 99)).length, before + 1);
   assert.match((await learning.takeEvents(KID))[0].text, /interrupted after 2 tasks/);
   assert.equal(await recoverPractice(KID), false); // only once
+});
+
+test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {
+  await setUp();
+  const session = new PracticeEpisode(KID, "fr", noHooks());
+  session.connect({ send: () => {}, stop: () => {} });
+  await session.showTask({ taskId: "t-1" });
+  session.say("Erste Nachricht");
+  await session.act({ type: "message", text: "Was heisst Bruder nochmal?" });
+  let view = await session.view();
+  assert.equal(view.kidQuestion, "Was heisst Bruder nochmal?");
+  session.say("Denk an die Familie: le …");
+  view = await session.view();
+  assert.equal(view.coach?.text, "Denk an die Familie: le …");
+  assert.equal(view.kidQuestion, "Was heisst Bruder nochmal?");
+  assert.ok(view.coach!.id > 1);
 });

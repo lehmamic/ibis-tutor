@@ -10,8 +10,8 @@ import { goTo, ibis, useIbisView, useKid } from "../store.tsx";
 import { Graphic, Ibis } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes } from "./pages.styled.tsx";
-import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
-import { Check, Icon, Lightbulb, Star, Timer } from "../components/Icon.tsx";
+import { ACCENTS, Accents, AskRow, Choices, CoachBubble, CoachDots, CoachRow, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
+import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.tsx";
 
 // Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
 export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn"): Promise<string | null> {
@@ -73,10 +73,44 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
           </Row>
         </Notice>
       )}
+      {view.status !== "failed" && <Coach view={view} busy={busy} />}
       {view.status === "done" ? <End view={view} /> : view.task ? <TaskCard key={view.task.shownId} view={view} act={act} busy={busy} /> : (
         view.status !== "failed" && <Sheet><Muted>Ibis sucht die passende Aufgabe für dich aus …</Muted></Sheet>
       )}
+      {view.status !== "done" && view.status !== "failed" && view.mode !== "test" && <Ask act={act} />}
     </Stack>
+  );
+}
+
+// Ibis right next to the task: one speech bubble with its latest message (a new one replaces the old one).
+// Screen readers read it as one polite status message.
+function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
+  return (
+    <CoachRow>
+      <Ibis size={56} />
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {busy && !view.coach ? (
+          <CoachBubble><CoachDots aria-label="Ibis denkt nach"><i /><i /><i /></CoachDots></CoachBubble>
+        ) : view.coach ? (
+          <CoachBubble key={view.coach.id}>
+            {view.kidQuestion && busy && <small>Du: {view.kidQuestion}</small>}
+            {view.coach.text}
+            {busy && <><br /><CoachDots aria-label="Ibis denkt nach"><i /><i /><i /></CoachDots></>}
+          </CoachBubble>
+        ) : null}
+      </div>
+    </CoachRow>
+  );
+}
+
+// A question about the task goes to Ibis; the answer comes in the bubble above.
+function Ask({ act }: { act: (a: TutorAction) => void }) {
+  const [question, setQuestion] = useState("");
+  return (
+    <AskRow onSubmit={(e) => { e.preventDefault(); if (question.trim()) { act({ type: "message", text: question }); setQuestion(""); } }}>
+      <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Frag Ibis etwas zur Aufgabe …" aria-label="Frage an Ibis" maxLength={300} />
+      <Button type="submit" $small $variant="ghost" aria-label="Frage senden"><Icon of={Send} size={18} /></Button>
+    </AskRow>
   );
 }
 

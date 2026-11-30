@@ -2,9 +2,9 @@
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
+import { goTo, ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
 import { Ibis } from "./Pictures.tsx";
-import { Icon, Send, X } from "./Icon.tsx";
+import { Icon, PencilLine, Send, X } from "./Icon.tsx";
 import { PlanForm } from "./PlanForms.tsx";
 import { Button } from "./ui.styled.tsx";
 import { Bubble, Composer, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
@@ -52,6 +52,12 @@ export function IbisPanel({ page }: { page: string }) {
           <div style={{ flex: 1 }}><h2>Ibis</h2><small>{STATUS[view?.status ?? "starting"]}</small></div>
           {open && <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}><Icon of={X} size={18} /></Button>}
         </PanelHead>
+        {view?.owner === "practice" && view.practice?.status !== "done" ? (
+          <Talk>
+            <Bubble $from="ibis">Du übst gerade mit Ibis. Ibis ist bei deiner Aufgabe.</Bubble>
+            <Options><Button type="button" $small onClick={() => goTo("tutor")}><Icon of={PencilLine} size={16} /> Zur Übung</Button></Options>
+          </Talk>
+        ) : (
         <Talk ref={list} aria-live="polite">
           {messages.map((m, i) => (
             <Fragment key={i}>
@@ -64,6 +70,7 @@ export function IbisPanel({ page }: { page: string }) {
           )}
           {busy && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
         </Talk>
+        )}
         <Composer onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Schreib Ibis …" aria-label="Nachricht an Ibis" maxLength={500} />
           <Button type="submit" $small aria-label="Senden"><Icon of={Send} size={18} /></Button>

@@ -18,10 +18,11 @@ import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
 import { NARROW } from "./theme/breakpoints.ts";
 
-const Layout = styled.div`
+const Layout = styled.div<{ $panel: boolean }>`
   display: grid;
   /* menu · page · Ibis. Page and Ibis grow with the window. */
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--panel-width);
+  /* (the whole value is swapped: an empty part would make the rule invalid) */
+  grid-template-columns: ${({ $panel }) => ($panel ? "var(--sidebar-width) minmax(0, 1fr) var(--panel-width)" : "var(--sidebar-width) minmax(0, 1fr)")};
   @media (max-width: ${NARROW}px) { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   min-height: 100vh;
 `;
@@ -79,6 +80,7 @@ function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellPro
   const [page, detail, extra] = useHashRoute();
   const { profile, reload } = useKid();
   const ibisView = useIbis(profile.id, page, reload); // Ibis next to you on every page
+  const practising = page === "tutor" && ibisView?.owner === "practice" && ibisView.practice?.status !== "done";
   const pages: Record<string, React.ReactNode> = {
     overview: <Today />,
     plan: <Plan />,
@@ -91,10 +93,11 @@ function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellPro
   };
   return (
     <IbisContext.Provider value={ibisView}>
-    <Layout>
+    <Layout $panel={!practising}>
       <Sidebar page={page === "tutor" ? "practice" : page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={() => setDialog("profile")} onParents={() => setDialog("parents")} />
       <Main>{pages[page] ?? pages.overview}</Main>
-      <IbisPanel page={page} />
+      {/* While practising, Ibis talks right next to the task (Tutor.tsx): the chat column steps aside. */}
+      {!practising && <IbisPanel page={page} />}
       {dialog === "profile" && <ProfileDialog onClose={() => { setDialog(null); onKidsChanged(); }} />}
       {dialog === "parents" && <ParentsDialog kids={kids} onSwitchKid={onSwitchKid} onClose={() => { setDialog(null); onKidsChanged(); }} />}
     </Layout>

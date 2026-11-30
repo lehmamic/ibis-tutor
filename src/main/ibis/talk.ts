@@ -17,7 +17,7 @@ const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 export type TalkHooks = {
   onChange: () => void;                                         // status changed (thinking, waiting …)
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
-  onOpenPage: (page: IbisPage, focus?: string) => void;
+  onOpenPage: (page: IbisPage, focus?: string) => boolean;        // false: the kid is practising, do not move it away
   page: () => string;                                           // the page the kid has open
   startPractice: (input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<string>;
   print: (html: string) => Promise<Buffer>;
@@ -106,7 +106,7 @@ export class TalkEpisode extends Episode {
 
   openPage(page: string, focus?: string): string {
     if (!(IBIS_PAGES as readonly string[]).includes(page)) throw new Error("Unknown page. One of: " + IBIS_PAGES.join(", "));
-    this.hooks.onOpenPage(page as IbisPage, focus ? short(focus, 60) : undefined);
+    if (!this.hooks.onOpenPage(page as IbisPage, focus ? short(focus, 60) : undefined)) throw new Error("The kid is practising right now. Do not open pages until the practice is finished.");
     return "Opened " + page + ".";
   }
 

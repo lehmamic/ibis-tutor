@@ -36,7 +36,6 @@ const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 export type PracticeHooks = {
   onView: (view: TutorView) => void;           // the task area changed
-  onSay: (text: string) => void;               // Ibis says something (shown in the Ibis panel)
   onFinished: (summary: string, right: number, total: number) => void; // the session is saved
 };
 
@@ -58,6 +57,9 @@ export class PracticeEpisode extends Episode {
   private shownCount = 0;
   private summary?: string;
   private hooks: PracticeHooks;
+  // What Ibis says during a practice belongs to the task, not to the chat: one message next to the task.
+  private coach?: { id: number; text: string };
+  private kidQuestion?: string;
 
   constructor(kidId: string, subjectId: string | null, hooks: PracticeHooks, options: PracticeOptions = {}) {
     super(kidId);
@@ -84,7 +86,9 @@ export class PracticeEpisode extends Episode {
     if (action.type === "message") {
       const text = short(action.text, 300);
       if (!text) return;
+      this.kidQuestion = text;
       this.tell("[kid] " + text);
+      this.changed();
       return;
     }
     if (action.type === "stop") {
@@ -208,8 +212,9 @@ export class PracticeEpisode extends Episode {
   say(text: string): string {
     const t = short(text, 500);
     if (!t) throw new Error("Empty message.");
-    this.hooks.onSay(t);
-    return "Shown.";
+    this.coach = { id: (this.coach?.id ?? 0) + 1, text: t };
+    this.changed();
+    return "Shown next to the task (it replaces your last message).";
   }
 
   showSolution(): string {
@@ -268,7 +273,7 @@ export class PracticeEpisode extends Episode {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
       task, results: test && this.status !== "done" ? runs.map(() => true) : runs.map(rightFirstTry),
       stars: test && this.status !== "done" ? 0 : runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
-      mode: this.mode, stepId: this.stepId, startedAt: this.startedAt,
+      mode: this.mode, stepId: this.stepId, startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
       // after a test: every task with your answer and the solution
       review: test && this.status === "done" ? this.finished.map((x) => ({ question: plain(x.task.question), given: x.attempts.at(-1)?.answer ?? "", solution: x.task.solutions[0], correct: rightFirstTry(x) })) : undefined,
     };

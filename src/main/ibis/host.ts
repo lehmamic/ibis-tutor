@@ -88,7 +88,12 @@ export class IbisHost {
         this.add({ from: "ibis", text, options, form });
         return true;
       },
-      onOpenPage: (page, focus) => { this.page = page; this.deps.openPage(page, focus); },
+      onOpenPage: (page, focus) => {
+        if (ep !== this.talk || this.owner === "practice") return false; // never pull the kid out of a practice
+        this.page = page;
+        this.deps.openPage(page, focus);
+        return true;
+      },
       page: () => this.page,
       startPractice: (input) => this.startPractice(input),
       print: (html) => (this.deps.print ? this.deps.print(html) : Promise.resolve(Buffer.from(""))),
@@ -163,8 +168,9 @@ export class IbisHost {
     const t = String(text).trim().slice(0, 500);
     if (!t) return;
     this.page = page;
-    this.add({ from: "kid", text: t });
+    // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
+    this.add({ from: "kid", text: t });
     if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
     const pageNote = page !== this.sentPage ? ` (page: ${page})` : "";
     this.sentPage = page;
@@ -229,7 +235,6 @@ export class IbisHost {
 
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
-      onSay: (text) => { if (ep === this.practice) this.add({ from: "ibis", text }); },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
     }, { stepId: step?.id, goalId: step?.goalId, mode });
     this.practice = ep;
