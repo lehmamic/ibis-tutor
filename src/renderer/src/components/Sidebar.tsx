@@ -29,18 +29,27 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const waiting = inbox.filter((j) => j.status === "waiting").length;
   const choose = (action: () => void) => () => { setMenuOpen(false); action(); };
   const areaRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // While the menu is open, a click anywhere else or the Escape key closes it.
+  // While the menu is open, it closes when a click or the keyboard focus goes somewhere else, or on Escape.
   useEffect(() => {
     if (!menuOpen) return;
-    const onPointer = (e: PointerEvent) => {
+    const outside = (e: Event) => {
       if (!areaRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
-    document.addEventListener("pointerdown", onPointer);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      // If the focus was in the menu, give it back to the profile button so it is not lost.
+      const hadFocus = areaRef.current?.contains(document.activeElement) ?? false;
+      setMenuOpen(false);
+      if (hadFocus) buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
@@ -59,21 +68,21 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
 
       {/* One button shows who is learning. Clicking opens the menu to switch, edit, or go to the parents' area. */}
       <ProfileArea ref={areaRef}>
-        <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <MeButton ref={buttonRef} type="button" aria-expanded={menuOpen} aria-controls="profile-menu" onClick={() => setMenuOpen(!menuOpen)}>
           <Avatar profile={profile} size={44} />
           <span style={{ flex: 1 }}><b>{profile.nickname}</b><small>{profile.grade}</small></span>
           <Icon of={menuOpen ? ChevronUp : ChevronDown} size={18} />
         </MeButton>
         {menuOpen && (
-          <Menu role="menu">
+          <Menu id="profile-menu">
             {kids.filter((k) => k.id !== profile.id).map((k) => (
-              <button key={k.id} type="button" role="menuitem" onClick={choose(() => onSwitchKid(k.id))}>
+              <button key={k.id} type="button" onClick={choose(() => onSwitchKid(k.id))}>
                 <Avatar profile={k} size={28} /> {k.nickname} · {k.grade}
               </button>
             ))}
             {kids.length > 1 && <hr />}
-            <button type="button" role="menuitem" onClick={choose(onEditProfile)}><Icon of={Pencil} size={18} /> Profil bearbeiten</button>
-            <button type="button" role="menuitem" onClick={choose(onParents)}><Icon of={Lock} size={18} /> Eltern-Bereich</button>
+            <button type="button" onClick={choose(onEditProfile)}><Icon of={Pencil} size={18} /> Profil bearbeiten</button>
+            <button type="button" onClick={choose(onParents)}><Icon of={Lock} size={18} /> Eltern-Bereich</button>
           </Menu>
         )}
       </ProfileArea>
