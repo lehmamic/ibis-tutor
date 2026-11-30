@@ -33,6 +33,9 @@
   --space-5: 20px;
   --space-6: 28px;
   --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.25);
+  --radius-xl: 20px;                                                     /* big, friendly cards */
+  --shadow-card: 0 2px 0 var(--line), 0 8px 22px rgba(27, 39, 71, 0.06); /* soft "clay" lift */
+  --hit: 44px;                                                           /* smallest thing you can click */
 }
 
 /* Dark mode: same names, other values */
@@ -41,6 +44,7 @@
     --paper: #11141c; --grid: rgba(143, 176, 255, 0.06); --sheet: #1a1f2c; --ink: #e7ebf6; --muted: #9ba4bc; --line: #2d3447;
     --blue: #8fb0ff; --blue-soft: #1f2a4a; --orange: #e5a560; --orange-soft: #352717;
     --good: #63d295; --good-soft: #163324; --bad: #ff8f7a; --bad-soft: #3b1c17;
+    --shadow-card: 0 2px 0 var(--line), 0 8px 22px rgba(0, 0, 0, 0.25);
     color-scheme: dark;
   }
 }
@@ -67,3 +71,6 @@ input, select, textarea {
 }
 dialog { border: 1.5px solid var(--line); border-radius: var(--radius-lg); background: var(--sheet); color: var(--ink); padding: var(--space-5); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
 dialog::backdrop { background: rgba(10, 14, 25, 0.45); }
+
+button, [role="button"], label:has(> input[type="file"]) { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

@@ -6,13 +6,11 @@ import { Avatar, Ibis } from "./Pictures.tsx";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
 export const PAGES: [id: string, icon: string, label: string][] = [
-  ["overview", "🏠", "Übersicht"],
+  ["overview", "☀️", "Heute"],
   ["plan", "🗓️", "Lernplan"],
-  ["appointments", "📌", "Termine"],
-  ["subjects", "📚", "Fächer"],
   ["practice", "✏️", "Üben"],
   ["material", "📷", "Material"],
-  ["worksheets", "🖨️", "Arbeitsblätter"],
+  ["subjects", "📚", "Fächer"],
 ];
 
 type Props = {

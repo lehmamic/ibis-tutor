@@ -10,14 +10,12 @@ import { IbisPanel } from "./components/IbisPanel.tsx";
 import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
 import { ParentsDialog } from "./dialogs/ParentsDialog.tsx";
 import { Welcome } from "./dialogs/Welcome.tsx";
-import { Overview } from "./pages/Overview.tsx";
+import { Today } from "./pages/Today.tsx";
 import { Plan } from "./pages/Plan.tsx";
-import { Appointments } from "./pages/Appointments.tsx";
 import { Subjects } from "./pages/Subjects.tsx";
 import { Practice } from "./pages/Practice.tsx";
 import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
-import { Worksheets } from "./pages/Worksheets.tsx";
 
 const Layout = styled.div`
   display: grid;
@@ -77,17 +75,17 @@ type ShellProps = {
 
 function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellProps) {
   const [page, detail, extra] = useHashRoute();
-  const { profile } = useKid();
-  const ibisView = useIbis(profile.id, page); // Ibis next to you on every page
+  const { profile, reload } = useKid();
+  const ibisView = useIbis(profile.id, page, reload); // Ibis next to you on every page
   const pages: Record<string, React.ReactNode> = {
-    overview: <Overview />,
+    overview: <Today />,
     plan: <Plan />,
-    appointments: <Appointments />,
+    appointments: <Plan />, // older links: appointments and worksheets are part of the plan now
     subjects: <Subjects subjectId={detail} />,
     practice: <Practice subjectId={detail} stepId={extra} />,
     tutor: <Tutor />,
     material: <Material />,
-    worksheets: <Worksheets />,
+    worksheets: <Plan />,
   };
   return (
     <IbisContext.Provider value={ibisView}>

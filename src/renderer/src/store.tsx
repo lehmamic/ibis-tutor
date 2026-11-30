@@ -4,8 +4,8 @@
 // Instead of loading them again on every page, we load them ONCE here and share them through a
 // React "context". Every page can then call useKid() and gets everything it needs.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Appointment, Cards, Goal, IbisView, Job, PlanStep, Profile, Session, Subject, Task, Word } from "../../shared/types.ts";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Appointment, Cards, Goal, IbisView, Job, PlanStep, Profile, Session, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
 import { failed } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
@@ -22,6 +22,7 @@ type KidData = {
   inbox: Job[];
   goals: Goal[];
   plan: PlanStep[];
+  worksheets: WorksheetRecord[];
 };
 
 type KidStore = KidData & {
@@ -44,7 +45,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan] = await Promise.all([
+    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets] = await Promise.all([
       ibis.read(kidId, "profile.json", null as unknown as Profile),
       ibis.read(kidId, "subjects.json", []),
       ibis.read(kidId, "appointments.json", []),
@@ -55,8 +56,9 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.inbox(kidId),
       ibis.read(kidId, "goals.json", []),
       ibis.read(kidId, "plan.json", []),
+      ibis.listWorksheets(kidId),
     ]);
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets });
   }, [kidId]);
 
   useEffect(() => {
@@ -99,13 +101,23 @@ export const useIbisView = () => useContext(IbisContext);
 
 const opened = new Set<string>(); // greet once per kid and app start (React may run effects twice)
 
-export function useIbis(kidId: string, page: string): IbisView | null {
+// onTurnEnd: Ibis finished a turn (it may have changed the plan, made a worksheet …): load the data again.
+export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): IbisView | null {
   const [view, setView] = useState<IbisView | null>(null);
+  const turnEnd = useRef(onTurnEnd);
+  turnEnd.current = onTurnEnd;
   useEffect(() => {
     const first = !opened.has(kidId);
     opened.add(kidId);
     (first ? ibis.ibisOpen(kidId, ibisPageName(page)) : ibis.ibisView(kidId)).then((v) => { if (!failed(v)) setView(v); });
-    const offView = ibis.onIbis((kid, v) => { if (kid === kidId) setView(v); });
+    let busy = false;
+    const offView = ibis.onIbis((kid, v) => {
+      if (kid !== kidId) return;
+      const nowBusy = v.status === "thinking" || v.status === "starting" || v.practice?.status === "thinking";
+      if (busy && !nowBusy) turnEnd.current?.();
+      busy = nowBusy;
+      setView(v);
+    });
     // Ibis opens a page (and can point at a step or worksheet with "focus").
     const offPage = ibis.onIbisPage((kid, p, focus) => {
       if (kid !== kidId) return;

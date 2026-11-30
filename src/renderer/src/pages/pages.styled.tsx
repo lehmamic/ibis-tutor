@@ -138,3 +138,36 @@ export const DropZone = styled.label<{ $over?: boolean }>`
   align-items: center;
   cursor: pointer;
 `;
+
+// A learning goal: title, date and how far you are.
+export const GoalCardBox = styled.article<{ $color: string }>`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
+  background: var(--sheet);
+  border: 2px solid var(--line);
+  border-top: 6px solid ${({ $color }) => $color};
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+`;
+
+// Steps one under the other, with a line like a path between them.
+export const Timeline = styled.ol`
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 3px dotted var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+`;
+
+export const Columns = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-5);
+  align-items: start;
+  @media (max-width: 1250px) { grid-template-columns: 1fr; }
+`;
