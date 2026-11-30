@@ -55,7 +55,7 @@ export function IbisPanel({ page }: { page: string }) {
           {lastIsQuestion && !busy && (
             <Options>{lastIbis!.options!.map((o) => <Button key={o} type="button" $small $variant="ghost" onClick={() => send(o)}>{o}</Button>)}</Options>
           )}
-          {busy && <Typing aria-label="Ibis denkt nach"><span>●</span> <span>●</span> <span>●</span></Typing>}
+          {busy && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
         </Talk>
         <Composer onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Schreib Ibis …" aria-label="Nachricht an Ibis" maxLength={500} />

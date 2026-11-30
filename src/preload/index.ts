@@ -44,6 +44,8 @@ const api = {
   returnWorksheet: ask("worksheets:return"),
   // learning goals and the plan
   addGoal: ask("goals:add"),
+  updateGoal: ask("goals:update"),
+  dropGoal: ask("goals:drop"),
   updateStep: ask("goals:updateStep"),
   addAppointment: ask("goals:addAppointment"),
   deleteAppointment: ask("goals:deleteAppointment"),

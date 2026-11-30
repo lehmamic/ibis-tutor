@@ -2,11 +2,11 @@
 // worksheets and your free days. Ibis plans with you; you can change everything by hand, too.
 import { useState } from "react";
 import { failed, type Appointment, type Goal } from "../../../shared/types.ts";
-import { ibis, useHashRoute, useKid } from "../store.tsx";
-import { StepCard } from "../components/StepCard.tsx";
+import { goTo, ibis, useHashRoute, useKid } from "../store.tsx";
+import { STEP, StepCard } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { Columns, DateBadge, GoalCardBox, ListRow, Timeline } from "./pages.styled.tsx";
+import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 
 export function Plan() {
@@ -22,6 +22,7 @@ export function Plan() {
         <h1>Lernplan</h1>
         <Muted $small>Lieber oft und kurz als einmal lang. Höchstens {profile.maxMinutes} Min. pro Tag.</Muted>
       </Spread>
+      <Calendar />
       <Columns>
         <Stack>
           {!active.length && <Sheet><Muted>Noch kein Lernziel. Trag rechts eine Prüfung oder ein Thema ein, oder sag es Ibis.</Muted></Sheet>}
@@ -57,6 +58,8 @@ export function Plan() {
 export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withSteps?: boolean; focus?: string }) {
   const { subjects, plan, worksheets } = useKid();
   const [showDone, setShowDone] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState("");
   const subject = subjects.find((s) => s.id === goal.subject);
   const steps = plan.filter((s) => s.goalId === goal.id).sort((a, b) => a.date.localeCompare(b.date));
   const counted = steps.filter((s) => s.status !== "skipped");
@@ -71,8 +74,13 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
           <h2>{goal.kind === "exam" ? "📝 " : "🎯 "}{goal.title}</h2>
           <Muted $small>{subject && <><Dot $color={subject.color} />{subject.name} · </>}{goal.targetDate ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})` : "ohne Termin"}</Muted>
         </div>
-        <Pill $tone={goal.status === "active" ? (done === counted.length && counted.length ? "good" : undefined) : "past"}>{done} von {counted.length} Schritten</Pill>
+        <Row>
+          <Pill $tone={goal.status === "active" ? (done === counted.length && counted.length ? "good" : undefined) : "past"}>{done} von {counted.length} Schritten</Pill>
+          {withSteps && goal.status === "active" && !editing && <Button $small $variant="ghost" onClick={() => { setEditing(true); setSaved(""); }}>✏️ Bearbeiten</Button>}
+        </Row>
       </Spread>
+      {editing && <EditGoal goal={goal} onDone={(msg) => { setEditing(false); setSaved(msg); }} />}
+      {saved && <Muted $small role="status">✓ {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
       {goal.topics.length > 0 && <Muted $small>Themen: {goal.topics.join(", ")}</Muted>}
       {withSteps && (
@@ -111,6 +119,83 @@ function WorksheetRow({ id }: { id: string }) {
         {w.status === "created" && <ReturnButton sheetId={w.id} />}
       </Row>
     </ListRow>
+  );
+}
+
+// ---------- Change or delete a goal ----------
+function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => void }) {
+  const { profile, subjects, reload } = useKid();
+  const [title, setTitle] = useState(goal.title);
+  const [date, setDate] = useState(goal.targetDate ?? "");
+  const [subject, setSubject] = useState(goal.subject);
+  const [topics, setTopics] = useState(goal.topics.join(", "));
+  const [confirm, setConfirm] = useState(false); // deleting needs a second click
+  const [error, setError] = useState("");
+  return (
+    <form onSubmit={async (e) => {
+      e.preventDefault();
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, date, subject, topics: topics.split(",").map((t) => t.trim()).filter(Boolean) });
+      if (failed(r)) return setError(r.error);
+      await reload();
+      onDone(date !== (goal.targetDate ?? "") ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
+    }}>
+      <Stack $gap="10px">
+        <Grid $min="160px">
+          <Field>{goal.kind === "exam" ? "Prüfung" : "Thema"}<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
+          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<input type="date" required={goal.kind === "exam"} min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field>Themen (mit Komma getrennt)<input value={topics} onChange={(e) => setTopics(e.target.value)} /></Field>
+        </Grid>
+        <Row>
+          <Button type="submit" $small>Speichern</Button>
+          <Button type="button" $small $variant="ghost" onClick={() => onDone("")}>Abbrechen</Button>
+          <span style={{ flex: 1 }} />
+          {!confirm
+            ? <Button type="button" $small $variant="quiet" onClick={() => setConfirm(true)}>🗑️ Ziel löschen</Button>
+            : <Button type="button" $small onClick={async () => { const r = await ibis.dropGoal(profile.id, goal.id); if (failed(r)) return setError(r.error); await reload(); onDone("Gelöscht."); }}>Wirklich löschen?</Button>}
+        </Row>
+        {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      </Stack>
+    </form>
+  );
+}
+
+// ---------- The calendar: this week and next week ----------
+// Every step is a small slot in its subject's colour; exams and homework due dates are marked.
+// Click a slot to jump to its step below.
+function Calendar() {
+  const { profile, subjects, plan, goals, appointments } = useKid();
+  const now = today();
+  const monday = addDays(now, -((toDate(now).getDay() + 6) % 7));
+  const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
+  const color = (id: string) => subjects.find((s) => s.id === id)?.color || "var(--muted)";
+  const open = (id: string) => { goTo("plan/" + id); setTimeout(() => document.querySelector(`[data-focus="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  return (
+    <Sheet aria-label="Kalender">
+      <Spread><h2>Kalender</h2><Muted $small>Diese und nächste Woche · ✓ = erledigt</Muted></Spread>
+      <WeekHead aria-hidden="true">{[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d}>{WEEKDAYS[d]}</span>)}</WeekHead>
+      <Week>
+        {days.map((date) => {
+          const free = profile.freeDays.includes(toDate(date).getDay());
+          const steps = plan.filter((s) => s.date === date && s.status !== "skipped");
+          const exams = goals.filter((g) => g.status === "active" && g.kind === "exam" && g.targetDate === date);
+          const due = appointments.filter((a) => a.type === "homework" && a.date === date);
+          const minutes = steps.reduce((n, s) => n + s.minutes, 0);
+          return (
+            <Day key={date} $today={date === now} $free={free} $past={date < now} aria-label={`${pretty(date)}${free ? ", frei" : ""}`}>
+              <Spread><h3>{toDate(date).getDate()}.</h3><Muted $small>{free ? "frei" : minutes ? minutes + "′" : ""}</Muted></Spread>
+              {exams.map((g) => <Slot key={g.id} type="button" $color={color(g.subject)} $exam onClick={() => open(g.id)}><b>📝 {g.title}</b></Slot>)}
+              {due.map((a) => <Pill key={a.id}>📎 {a.title}</Pill>)}
+              {steps.map((s) => (
+                <Slot key={s.id} type="button" $color={color(s.subject)} data-done={s.status === "done"} onClick={() => open(s.id)} title={s.title}>
+                  <b>{s.status === "done" ? "✓ " : ""}{STEP[s.kind].icon} {s.title}</b>{s.minutes}′
+                </Slot>
+              ))}
+            </Day>
+          );
+        })}
+      </Week>
+    </Sheet>
   );
 }
 

@@ -303,6 +303,8 @@ export type IbisApi = {
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
+  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
+  dropGoal: (id: string, goalId: string) => Promise<Maybe<void>>;
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
   addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;
   deleteAppointment: (id: string, appointmentId: string) => Promise<Maybe<void>>;

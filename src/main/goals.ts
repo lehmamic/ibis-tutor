@@ -57,6 +57,56 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
   });
 }
 
+// Change a goal by hand (or by Ibis). For an exam, its appointment changes along.
+// Open steps that are now on or after the exam date are removed; Ibis hears about it and plans again.
+export function updateGoal(kidId: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; subject?: string }, by: Actor): Promise<Goal> {
+  return locked(kidId, async () => {
+    const goals = await readKidFile(kidId, "goals.json", []);
+    const goal = goals.find((g) => g.id === goalId);
+    if (!goal || goal.status !== "active") throw new Error("Unknown or finished goal: " + goalId);
+    if (change.subject !== undefined && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === change.subject)) throw new Error("Unknown subject: " + change.subject);
+    if (change.date !== undefined) {
+      if (change.date && !/^\d{4}-\d{2}-\d{2}$/.test(change.date)) throw new Error("Invalid date");
+      if (change.date && change.date <= today()) throw new Error("The date must be in the future.");
+      if (!change.date && goal.kind === "exam") throw new Error("An exam needs a date in the future.");
+    }
+    const before = { title: goal.title, date: goal.targetDate };
+    if (change.title !== undefined) goal.title = text(change.title, 80) || goal.title;
+    if (change.topics) goal.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 10);
+    if (change.subject) goal.subject = change.subject;
+    if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
+    await writeKidFile(kidId, "goals.json", goals);
+
+    if (goal.appointmentId) {
+      const appointments = await readKidFile(kidId, "appointments.json", []);
+      const a = appointments.find((x) => x.id === goal.appointmentId);
+      if (a) { a.title = goal.title; a.subject = goal.subject; if (goal.targetDate) a.date = goal.targetDate; await writeKidFile(kidId, "appointments.json", appointments); }
+    }
+    const plan = await readKidFile(kidId, "plan.json", []);
+    const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
+    const removed = plan.filter(late).length;
+    for (const s of plan) if (s.goalId === goalId && s.status === "open") s.subject = goal.subject;
+    await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
+    const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`].filter(Boolean).join(", ");
+    await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
+    return goal;
+  });
+}
+
+// Delete a goal: it is dropped, its open steps go away, and an exam's appointment too.
+export function dropGoal(kidId: string, goalId: string, by: Actor): Promise<void> {
+  return locked(kidId, async () => {
+    const goals = await readKidFile(kidId, "goals.json", []);
+    const goal = goals.find((g) => g.id === goalId);
+    if (!goal || goal.status === "dropped") return;
+    goal.status = "dropped";
+    await writeKidFile(kidId, "goals.json", goals);
+    await writeKidFile(kidId, "plan.json", (await readKidFile(kidId, "plan.json", [])).filter((s) => !(s.goalId === goalId && s.status === "open")));
+    if (goal.appointmentId) await writeKidFile(kidId, "appointments.json", (await readKidFile(kidId, "appointments.json", [])).filter((a) => a.id !== goal.appointmentId));
+    await tell(kidId, by, `Kid deleted goal "${goal.title}" (${goal.id}). Its open steps are gone.`);
+  });
+}
+
 async function saveNewGoal(kidId: string, goal: Goal): Promise<PlanStep[]> {
   const goals = await readKidFile(kidId, "goals.json", []);
   goals.push(goal);

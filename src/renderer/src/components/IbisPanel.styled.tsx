@@ -1,5 +1,15 @@
 // IbisPanel.styled.tsx – How the Ibis panel looks: a column on the right of every page.
-import { styled } from "next-yak";
+import { keyframes, styled } from "next-yak";
+
+// The three dots while Ibis thinks. (@keyframes must not be inside a styled block: CSS ignores them there.)
+const hop = keyframes`
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-5px); opacity: 1; }
+`;
+const pulse = keyframes`
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+`;
 
 export const PanelColumn = styled.aside<{ $open: boolean }>`
   position: sticky;
@@ -68,11 +78,13 @@ export const Typing = styled.div`
   border-radius: var(--radius-md);
   background: var(--blue-soft);
   color: var(--muted);
-  span { display: inline-block; animation: hop 1.2s infinite; }
+  display: flex;
+  gap: 5px;
+  span { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); animation: ${hop} 1.1s ease-in-out infinite; }
   span:nth-child(2) { animation-delay: 0.15s; }
   span:nth-child(3) { animation-delay: 0.3s; }
-  @keyframes hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
-  @media (prefers-reduced-motion: reduce) { span { animation: none; } }
+  /* less motion wanted: the dots only glow, they do not jump */
+  @media (prefers-reduced-motion: reduce) { span { animation: ${pulse} 1.4s ease-in-out infinite !important; animation-duration: 1.4s !important; } }
 `;
 
 export const Composer = styled.form`

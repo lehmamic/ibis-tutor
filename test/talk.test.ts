@@ -38,7 +38,7 @@ const freeDay = () => { let d = addDays(today(), 1); while (toDate(d).getDay() !
 
 test("talk tools: goals, plan, steps", async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  for (const n of ["add_goal", "get_overview", "list_due_words", "list_tasks", "note", "open_page", "plan_goal", "say", "start_practice", "update_step"]) assert.ok(names.includes(n), n);
+  for (const n of ["add_goal", "update_goal", "drop_goal", "get_overview", "list_due_words", "list_tasks", "note", "open_page", "plan_goal", "say", "start_practice", "update_step"]) assert.ok(names.includes(n), n);
 
   const added = await call("add_goal", { title: "Prüfung Unité 2", subject: "fr", kind: "exam", date: addDays(today(), 12) });
   assert.equal(added.error, false);

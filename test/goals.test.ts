@@ -89,3 +89,30 @@ test("goalsOverview shows progress and the next steps", async () => {
   assert.equal(overview.goals[0].progress.total, steps.length);
   assert.match((await learning.takeEvents(KID)).at(-1)!.text, /ticked off/);
 });
+
+test("an exam can be changed: the appointment moves along and steps after the new date go away", async () => {
+  await setUp();
+  const { goal, steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 12) }, "kid");
+  await learning.takeEvents(KID);
+  const newDate = addDays(now, 5);
+  const changed = await goals.updateGoal(KID, goal.id, { title: "Prüfung Unité 3", date: newDate, topics: ["Familie", "Zahlen"] }, "kid");
+  assert.deepEqual([changed.title, changed.targetDate, changed.topics], ["Prüfung Unité 3", newDate, ["Familie", "Zahlen"]]);
+  const [appointment] = await storage.readKidFile(KID, "appointments.json", []);
+  assert.deepEqual([appointment.title, appointment.date], ["Prüfung Unité 3", newDate]);
+  const open = (await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === goal.id && s.status === "open");
+  assert.ok(open.every((s) => s.date < newDate));
+  assert.ok(open.length < steps.length);
+  assert.match((await learning.takeEvents(KID)).at(-1)!.text, /changed goal "Prüfung Unité 3".*re-plan/);
+  await assert.rejects(goals.updateGoal(KID, goal.id, { date: addDays(now, -1) }, "kid"), /future/);
+  await assert.rejects(goals.updateGoal(KID, goal.id, { subject: "nope" }, "kid"), /Unknown subject/);
+});
+
+test("a goal can be deleted: its open steps and its exam appointment go away", async () => {
+  await setUp();
+  const { goal } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 12) }, "kid");
+  await goals.dropGoal(KID, goal.id, "kid");
+  assert.equal((await storage.readKidFile(KID, "goals.json", []))[0].status, "dropped");
+  assert.equal((await storage.readKidFile(KID, "appointments.json", [])).length, 0);
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.status === "open").length, 0);
+  assert.match((await learning.takeEvents(KID)).at(-1)!.text, /deleted goal/);
+});

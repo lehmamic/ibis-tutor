@@ -48,12 +48,21 @@ export const DateBadge = styled.div`
 
 export const Week = styled.div`
   display: grid;
-  grid-template-columns: repeat(7, minmax(110px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  overflow-x: auto;
 `;
 
-export const Day = styled.div<{ $today?: boolean; $free?: boolean }>`
+export const WeekHead = styled.div`
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+  font: 700 0.8rem var(--font-body);
+  color: var(--muted);
+`;
+
+export const Day = styled.div<{ $today?: boolean; $free?: boolean; $past?: boolean }>`
+  opacity: ${({ $past }) => ($past ? 0.5 : 1)};
   background: ${({ $free }) => ($free ? "repeating-linear-gradient(135deg, var(--sheet), var(--sheet) 8px, var(--paper) 8px, var(--paper) 16px)" : "var(--sheet)")};
   border: 1.5px solid ${({ $today }) => ($today ? "var(--orange)" : "var(--line)")};
   border-radius: 12px;
@@ -61,18 +70,32 @@ export const Day = styled.div<{ $today?: boolean; $free?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 180px;
+  min-height: 118px;
+  min-width: 0;
   h3 { font-size: 0.9rem; }
 `;
 
-export const Slot = styled.div<{ $color: string; $exam?: boolean }>`
+export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
   border-radius: 8px;
   padding: 6px 8px;
   font-size: 0.78rem;
   line-height: 1.3;
   border-left: 4px solid ${({ $color }) => $color};
   background: ${({ $exam }) => ($exam ? "var(--orange-soft)" : "var(--paper)")};
-  b { display: block; font-weight: 600; }
+  b {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-weight: 600;
+    hyphens: auto;          /* German words are split at syllables, not anywhere */
+    overflow-wrap: break-word;
+  }
+  &[data-done="true"] b { text-decoration: line-through; }
+  &:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 `;
 
 // The little bars "minutes per day" on the overview
