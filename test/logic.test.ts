@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkWord, checkNumber } from "../src/shared/check.ts";
 import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/shared/progress.ts";
-import { daysBetween } from "../src/shared/dates.ts";
+import { addMonths, daysBetween, monthGrid } from "../src/shared/dates.ts";
 import { pickTasks, wordTask } from "../src/shared/content.ts";
 import type { Task } from "../src/shared/types.ts";
 
@@ -63,4 +63,14 @@ test("every gallery avatar is a safe, small SVG with its own id", async () => {
     assert.ok(a.svg.length < 12_000, a.id + " is too big");
   }
   assert.equal(DEFAULT_AVATAR, avatarUrl(all[0].svg));
+});
+
+test("monthGrid shows six weeks starting on the Monday before the 1st", () => {
+  const grid = monthGrid("2026-12-17"); // 1 December 2026 is a Tuesday
+  assert.equal(grid.length, 42);
+  assert.equal(grid[0], "2026-11-30");
+  assert.equal(grid[1], "2026-12-01");
+  assert.equal(monthGrid("2026-06-10")[0], "2026-06-01"); // 1 June 2026 is a Monday
+  assert.equal(addMonths("2026-12-17", 1), "2027-01-01");
+  assert.equal(addMonths("2026-01-31", -1), "2025-12-01");
 });

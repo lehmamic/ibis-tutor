@@ -8,6 +8,7 @@ import { ibis, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Notice, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { DropZone, ListRow } from "./pages.styled.tsx";
 import { Icon, Lock, TriangleAlert, Upload } from "../components/Icon.tsx";
+import { Select } from "../components/Select.tsx";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 
 const Steps = styled.ul`
@@ -105,10 +106,8 @@ export function Material() {
               <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
               {job.status === "waiting" && job.materialId && (
                 <Row>
-                  <select aria-label="Fach korrigieren" value={job.subjectId} onChange={(e) => correct(job, { subject: e.target.value })}>
-                    {!job.subjectId && <option value="">– Fach wählen –</option>}
-                    {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
+                  <Select aria-label="Fach korrigieren" value={job.subjectId ?? ""} onChange={(subject) => correct(job, { subject })} placeholder="Fach wählen …" small auto
+                    options={subjects.map((s) => ({ value: s.id, label: s.name }))} />
                   <input aria-label="Themen korrigieren" defaultValue={(job.topics || []).join(", ")} placeholder="Themen, mit Komma getrennt"
                     onBlur={(e) => { const topics = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); if (topics.join() !== (job.topics || []).join()) correct(job, { topics }); }} />
                 </Row>
