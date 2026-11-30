@@ -7,7 +7,7 @@
 
 import crypto from "node:crypto";
 import path from "node:path";
-import { HOME, readJson, writeJson } from "./storage.js";
+import { HOME, readJson, writeJson } from "./storage.ts";
 
 const FILE = path.join(HOME, "parents.json");
 
@@ -30,8 +30,16 @@ export async function setPassword(password: unknown): Promise<void> {
 }
 
 export async function checkPassword(password: unknown): Promise<boolean> {
-  const p = await readJson<ParentsFile | null>(FILE, null);
-  if (!p || typeof password !== "string") return false;
+  return matches(await readJson<ParentsFile | null>(FILE, null), password);
+}
+
+// The fingerprint as it is stored in parents.json (location.json keeps a copy, see location.ts).
+export const readFingerprint = (): Promise<unknown> => readJson<unknown>(FILE, null);
+
+// Does the password fit this fingerprint? (null or a broken one: never.)
+export async function matches(fingerprintFile: unknown, password: unknown): Promise<boolean> {
+  const p = fingerprintFile as ParentsFile | null;
+  if (!p || typeof p.salt !== "string" || typeof p.hash !== "string" || typeof password !== "string") return false;
   const attempt = Buffer.from(await fingerprint(password, p.salt), "hex");
   const correct = Buffer.from(p.hash, "hex");
   // timingSafeEqual always takes the same time, so nobody can learn anything from how long it took.

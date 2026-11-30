@@ -1,11 +1,12 @@
 // Sidebar.tsx – The menu on the left: pages, and the button for the profile.
+// The profile menu lists the other kids and the parents' profile (for adults: «Einstellungen»).
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
+import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Settings, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
-import { useKid } from "../store.tsx";
+import { useAdults, useKid } from "../store.tsx";
 import { AppIcon, Avatar } from "./Pictures.tsx";
-import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
+import { Badge, Brand, MeButton, Menu, MenuPicture, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
 export const PAGES: [id: string, icon: LucideIcon, label: string][] = [
   ["overview", Sun, "Heute"],
@@ -25,6 +26,7 @@ type Props = {
 
 export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: Props) {
   const { profile, inbox } = useKid();
+  const adults = useAdults();
   const [menuOpen, setMenuOpen] = useState(false);
   const waiting = inbox.filter((j) => j.status === "waiting").length;
   const choose = (action: () => void) => () => { setMenuOpen(false); action(); };
@@ -41,7 +43,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
         ))}
       </nav>
 
-      {/* One button shows who is learning. Clicking opens the menu to switch, edit, or go to the parents' area. */}
+      {/* One button shows who is learning. Clicking opens the menu to switch to another profile (also the parents') or to edit. */}
       <ProfileArea>
         <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <Avatar profile={profile} size={44} />
@@ -55,9 +57,11 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
                 <Avatar profile={k} size={28} /> {k.nickname} · {k.grade}
               </button>
             ))}
-            {kids.length > 1 && <hr />}
+            <button type="button" role="menuitem" onClick={choose(onParents)}>
+              <MenuPicture><Icon of={adults ? Settings : Lock} size={16} /></MenuPicture> {adults ? "Einstellungen" : "Eltern"}
+            </button>
+            <hr />
             <button type="button" role="menuitem" onClick={choose(onEditProfile)}><Icon of={Pencil} size={18} /> Profil bearbeiten</button>
-            <button type="button" role="menuitem" onClick={choose(onParents)}><Icon of={Lock} size={18} /> Eltern-Bereich</button>
           </Menu>
         )}
       </ProfileArea>

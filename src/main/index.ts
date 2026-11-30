@@ -5,12 +5,14 @@
 //  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
 // The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
 
-import { app, BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
+import * as settings from "./settings.ts";
+import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
@@ -23,17 +25,26 @@ import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
-import type { IbisFormAnswer, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
+import type { AppMode, IbisFormAnswer, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon.svg by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
 
 // ---------- Parents' lock ----------
-// After the right password, the parents' area stays open for 15 minutes.
+// After the right password, the parents' area stays open for 15 minutes; every parents' action makes it 15 minutes again.
+// For adults (settings mode "adults") there is no lock: everyone may do everything.
+// It never stays open longer than one hour after the password, so a kid cannot keep it open by clicking.
+const UNLOCKED_MS = 15 * 60_000;
+const UNLOCKED_MAX_MS = 60 * 60_000;
 let parentsUntil = 0;
-const parentsOpen = () => Date.now() < parentsUntil;
-function parentsOnly(): void { if (!parentsOpen()) throw new Error("Dafür braucht es das Eltern-Passwort."); }
+let parentsLoginAt = 0;
+const parentsOpen = () => settings.isAdults() || Date.now() < parentsUntil;
+function unlockParents(): void { parentsLoginAt = Date.now(); parentsUntil = parentsLoginAt + UNLOCKED_MS; }
+function parentsOnly(): void {
+  if (!parentsOpen()) throw new Error("Dafür braucht es das Eltern-Passwort.");
+  if (!settings.isAdults()) parentsUntil = Math.min(Date.now() + UNLOCKED_MS, parentsLoginAt + UNLOCKED_MAX_MS);
+}
 
 // ---------- Window ----------
 function openWindow(): void {
@@ -104,8 +115,15 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 
 // ---------- Messages from the user interface ----------
 // Every message from the user interface goes through here. Errors become { error: "…" } instead of crashing.
+// The chosen data folder is missing: only these messages work, so nothing makes a new, empty folder there.
+const MISSING_FOLDER_OK = new Set(["settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
+// While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
+let moving = false;
+const MOVING_OK = new Set(["settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
+    if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
+    if (moving && !MOVING_OK.has(channel)) return { error: "Ibis Tutor zieht gerade in einen anderen Ordner um." };
     try { return await fn(...args); } catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
   });
 }
@@ -135,7 +153,10 @@ handle("kids:update", async (id: string, d: KidChanges) => {
   if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || p.nickname;
   if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
   if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
-  if (parentsOpen()) { // only parents may change age, grade, goal and daily time
+  // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
+  const parentsFields = d.age !== undefined || d.grade !== undefined || d.goal !== undefined || d.maxMinutes !== undefined;
+  if (parentsFields) {
+    parentsOnly();
     if (d.age) p.age = Number(d.age) || p.age;
     if (d.grade !== undefined) p.grade = text(d.grade, 30);
     if (d.goal !== undefined) p.goal = text(d.goal, 60);
@@ -143,6 +164,15 @@ handle("kids:update", async (id: string, d: KidChanges) => {
   }
   await storage.writeKidFile(id, "profile.json", p);
   return p;
+});
+
+// Deleting moves the folder to deleted/ (see storage.ts), so nothing is lost by mistake.
+handle("kids:delete", async (id: string) => {
+  parentsOnly();
+  const kid = storage.checkId(id);
+  ibisHosts.stop(kid);
+  await storage.deleteKid(kid);
+  return true;
 });
 
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
@@ -156,18 +186,117 @@ handle("session:save", (id: string, session: Session) => storage.recordSession(i
 handle("session:list", (id: string) => storage.recentSessions(id));
 
 handle("parents:hasPassword", () => password.hasPassword());
+handle("parents:isOpen", () => parentsOpen());
 handle("parents:setPassword", async (pw: string) => {
   if (await password.hasPassword()) parentsOnly(); // only a logged-in parent may change an existing password
   await password.setPassword(pw);
-  parentsUntil = Date.now() + 15 * 60_000;
+  if (!settings.isAdults()) await refreshLock(await password.readFingerprint()); // the copy that guards «Standardordner verwenden»
+  unlockParents();
   return true;
 });
 handle("parents:login", async (pw: string) => {
   const ok = await password.checkPassword(pw);
-  if (ok) parentsUntil = Date.now() + 15 * 60_000;
+  if (ok) unlockParents();
   return ok;
 });
 handle("parents:logout", () => { parentsUntil = 0; return true; });
+
+// ---------- Settings (the parents' profile, tab «Einstellungen») ----------
+// No mode saved, but kids or a password are there (e.g. the migration failed): that is a folder for kids.
+async function isFirstStart(): Promise<boolean> {
+  return settings.mode() === null && (await storage.listKids()).length === 0 && !(await password.hasPassword());
+}
+async function settingsView(): Promise<SettingsView> {
+  return {
+    mode: settings.mode() ?? ((await isFirstStart()) ? null : "kids"),
+    model: settings.claudeModel(),
+    modelFixed: Boolean(process.env.IBIS_TUTOR_MODEL),
+    dataFolder: storage.HOME,
+    dataFolderFixed: storage.HOME_CHOICE.source === "env",
+    dataFolderMissing: Boolean(storage.HOME_CHOICE.missing),
+    hasPassword: storage.HOME_CHOICE.missing ? Boolean(chosenLock()) : await password.hasPassword(),
+    theme: settings.theme(),
+    version: app.getVersion(),
+  };
+}
+handle("settings:get", () => settingsView());
+// The very first start (no mode, no kids, no password) may choose without a password. Later only the parents.
+handle("settings:setMode", async (m: AppMode) => {
+  if (m !== "kids" && m !== "adults") throw new Error("Unknown mode");
+  if (!(await isFirstStart())) {
+    parentsOnly();
+    if (m === "kids" && !(await password.hasPassword())) throw new Error("Lege zuerst ein Eltern-Passwort fest.");
+  }
+  const wasAdults = settings.isAdults();
+  await settings.saveSettings({ mode: m });
+  await refreshLock(m === "kids" ? await password.readFingerprint() : null);
+  if (wasAdults && m === "kids") unlockParents(); // the parents are still in their area
+  if (m === "adults") jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals
+  return settingsView();
+});
+handle("settings:setModel", async (model: string) => {
+  parentsOnly();
+  if (!settings.validModel(model)) throw new Error("Diesen Modellnamen kennt Claude Code nicht.");
+  await settings.saveSettings({ model });
+  return settingsView();
+});
+// Light, dark or like the computer. Electron passes it to the page as prefers-color-scheme (see theme/tokens.css).
+handle("settings:setTheme", async (t: string) => {
+  parentsOnly();
+  if (t !== "system" && t !== "light" && t !== "dark") throw new Error("Unknown theme");
+  await settings.saveSettings({ theme: t });
+  nativeTheme.themeSource = t;
+  return settingsView();
+});
+// The data folder: pick one in the system's dialog, then copy the data there (or use it as it is) and restart.
+// The password of another data folder (none when it is used by adults).
+async function folderLock(folder: string): Promise<unknown> {
+  const other = settings.cleanSettings(await storage.readJson(path.join(folder, "settings.json"), null));
+  if (other.mode === "adults") return null;
+  return storage.readJson(path.join(folder, "parents.json"), null);
+}
+function folderChangeable(): void {
+  parentsOnly();
+  if (storage.HOME_CHOICE.source === "env") throw new Error("Der Datenordner ist mit IBIS_HOME fest eingestellt.");
+}
+handle("settings:pickFolder", async () => {
+  folderChangeable();
+  const options = { title: "Neuer Datenordner", buttonLabel: "Wählen", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  if (r.canceled || !r.filePaths[0]) return null;
+  return checkTarget(storage.HOME, r.filePaths[0]);
+});
+// The chosen folder is missing: try again (e.g. after plugging in the drive), or go back to ~/.ibis-tutor.
+function restart(): void { setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 200); }
+handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da."); restart(); return true; });
+handle("settings:defaultFolder", async (pw: string) => {
+  if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da.");
+  const lock = chosenLock();
+  if (lock && !(await password.matches(lock, pw))) throw new Error("Falsches Passwort.");
+  await forgetChosenHome();
+  restart();
+  return true;
+});
+handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
+  folderChangeable();
+  // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
+  if (how === "copy" && jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
+  moving = true;
+  ibisHosts.stopAll();
+  try {
+    // The fingerprint of the password goes along: it guards «Standardordner verwenden» if the new folder goes missing.
+    // It is the password of the folder the app will use: this one when copying, the other one when using its data.
+    const target = await checkTarget(storage.HOME, folder, true);
+    const lock = how === "use" && target.ibisData ? await folderLock(target.path) : settings.isAdults() ? null : await password.readFingerprint();
+    await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use", LOCATION_FILE, lock);
+  } catch (e) {
+    moving = false;
+    throw e;
+  }
+  // Start again with the new folder (the folder is read once at the start, see location.ts).
+  setTimeout(() => { app.relaunch(); app.exit(0); }, 400);
+  return true;
+});
 
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
@@ -205,6 +334,7 @@ handle("inbox:retry", async (id: string, jobId: string) => {
 handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => {
   parentsOnly();
   await jobs.decide(id, jobId, approve, newSubject ? { name: text(newSubject.name, 30), color: text(newSubject.color, 7) } : undefined);
+  win?.webContents.send("news", "inbox"); // e.g. the number next to «Freigaben»
   return true;
 });
 
@@ -298,10 +428,14 @@ app.whenReady().then(async () => {
   // On macOS the icon there is the one from app.dock.setIcon; on Windows and Linux it comes from iconPath.
   app.setAboutPanelOptions({ applicationName: "Ibis Tutor", applicationVersion: app.getVersion(), version: "", iconPath: ICON });
   if (process.env.IBIS_ABOUT) setTimeout(() => app.showAboutPanel(), 1500); // for checking the About window by hand
+  // The chosen data folder is missing: open only the window with the message, touch no files.
+  if (storage.HOME_CHOICE.missing) return openWindow();
   // Bring the data folder up to date before anything reads it. A failed migration never stops the app.
   await migrate({ home: storage.HOME, legacyHome: storage.LEGACY_HOME, appVersion: app.getVersion(), migrations: MIGRATIONS })
     .catch((err) => console.error("[migrations]", err));
   await fs.mkdir(storage.HOME, { recursive: true });
+  await settings.loadSettings(); // for kids or adults, the Claude model and the colours
+  nativeTheme.themeSource = settings.theme();
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await storage.listKids()) {
@@ -312,6 +446,8 @@ app.whenReady().then(async () => {
   openWindow();
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
+  // Adults: material that was left waiting (switched from kids, or the app stopped before approving) is approved now.
+  jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => ibisHosts.stopAll());
