@@ -20,7 +20,9 @@ Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/r
 
 **macOS** ab Version 12 (Monterey), Apple Silicon und Intel: `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
+Neue Versionen sind mit einem Apple-Zertifikat signiert und von Apple geprüft (notarisiert): Sie starten mit einem Doppelklick, macOS fragt höchstens einmal, ob man die aus dem Internet geladene App öffnen will.
+
+Versionen bis 1.0.0-alpha.3 und die `.dmg` aus den Build-Läufen (Pull Requests, `main`) sind nicht signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
@@ -33,7 +35,7 @@ Oder ohne Terminal: die App einmal öffnen und die Meldung schliessen, dann Syst
 
 Für Windows und Linux gibt es noch keine Version.
 
-Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Auch die neue Version blockiert macOS beim ersten Start, also die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand. Bis 1.0.0-alpha.2 lagen sie in `~/.ibis-studio`; die neue Version verschiebt den Ordner beim ersten Start, aber nur, wenn `~/.ibis-tutor` noch leer ist. Sonst bleiben die alten Daten unverändert in `~/.ibis-studio`.
+Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Ist die neue Version nicht signiert, blockiert macOS sie beim ersten Start, dann die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand. Bis 1.0.0-alpha.2 lagen sie in `~/.ibis-studio`; die neue Version verschiebt den Ordner beim ersten Start, aber nur, wenn `~/.ibis-tutor` noch leer ist. Sonst bleiben die alten Daten unverändert in `~/.ibis-studio`.
 
 Was sich geändert hat: die Release Notes bei jedem Release.
 
@@ -43,7 +45,8 @@ Was sich geändert hat: die Release Notes bei jedem Release.
 npm install        # einmal: alle Bausteine herunterladen
 npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speichern)
 npm start          # fertige App bauen und starten
-npm run dist       # App packen: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac)
+npm run dist       # App packen und signieren: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac, Zertifikat im Schlüsselbund)
+npm run dist:unsigned  # dasselbe ohne Apple-Zertifikat (nur ad hoc signiert)
 npm test           # automatische Tests der Logik
 npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
@@ -61,12 +64,12 @@ Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Zum Ausprobieren mit e
 
 Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
-- **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App. Das `.dmg` hängt am Lauf unter «Artifacts».
-- **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg`. Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
+- **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App, nur ad hoc signiert. Das `.dmg` hängt am Lauf unter «Artifacts».
+- **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, signiert und notarisiert sie, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg`. Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Wie man sie trotzdem öffnet, steht unter [Installieren](#installieren).
+Der Release signiert die App mit dem Apple-Zertifikat «Developer ID Application» und lässt sie von Apple notarisieren. Zertifikat und Schlüssel liegen als Secrets auf GitHub; wie man sie einrichtet und erneuert, steht in [docs/signieren.md](docs/signieren.md).
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 

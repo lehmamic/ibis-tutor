@@ -11,6 +11,7 @@
     "postinstall": "node scripts/dev-app-name.ts",
     "build": "electron-vite build",
     "dist": "electron-vite build && electron-builder",
+    "dist:unsigned": "electron-vite build && electron-builder -c.mac.identity=-",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "node --test test/*.test.ts"

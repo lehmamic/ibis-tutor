@@ -1,5 +1,5 @@
 # release.yml – Makes a release by hand: Actions tab → Release → Run workflow.
-# It takes the version from package.json, builds the app (build.yml), tags the commit
+# It takes the version from package.json, builds, signs and notarizes the app (build.yml), tags the commit
 # with v<version> and publishes a GitHub release with the installers.
 # Raise the version first (see README, "Version und Migrationen"), otherwise the tag already exists.
 name: Release
@@ -35,6 +35,9 @@ jobs:
   build:
     needs: version
     uses: ./.github/workflows/build.yml
+    with:
+      sign: true
+    secrets: inherit   # certificate and App Store Connect key, see docs/signieren.md
 
   release:
     needs: [version, build]
