@@ -3,7 +3,7 @@ import { useState } from "react";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Sheet, Stack } from "../components/ui.styled.tsx";
-import { pickTasks } from "../content/index.ts";
+import { pickTasks } from "../../../shared/content.ts";
 import { worksheetHtml } from "../lib/worksheet.ts";
 
 export function Worksheets() {

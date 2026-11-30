@@ -4,7 +4,7 @@ import { failed } from "../../../shared/types.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { Day, Slot, Week } from "./pages.styled.tsx";
-import { WEEKDAYS, toDate, today } from "../lib/dates.ts";
+import { WEEKDAYS, toDate, today } from "../../../shared/dates.ts";
 import { makeStudyPlan } from "../lib/studyPlan.ts";
 
 export function Plan() {

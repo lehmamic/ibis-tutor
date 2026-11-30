@@ -34,6 +34,16 @@ const api = {
   decide: ask("inbox:decide"),              // parents only
   // worksheet as PDF
   createWorksheet: ask("worksheet:create"),
+  // practice with Ibis (Claude leads the session)
+  tutorStart: ask("tutor:start"),
+  tutorView: ask("tutor:view"),
+  tutorAct: ask("tutor:act"),
+  tutorClose: ask("tutor:close"),
+  onTutor: (fn: (view: unknown) => void) => {
+    const listener = (_e: unknown, view: unknown) => fn(view);
+    ipcRenderer.on("tutor", listener);
+    return () => { ipcRenderer.removeListener("tutor", listener); };
+  },
   // news from the engine room, e.g. "Claude is done"
   onNews: (fn: (what: string) => void) => {
     const listener = (_e: unknown, what: string) => fn(what);

@@ -7,7 +7,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { kidFolder, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
-import type { AvatarAnswer, ClaudeAnswer, Graphic, Job, MaterialResult, Profile, Subject, Task, Word } from "../shared/types.ts";
+import { clean } from "./clean.ts";
+import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
 // ---------- 1. "Frag Ibis" (mini chat) ----------
 export async function ibisAnswers(kidId: string, question: string, context: string): Promise<ClaudeAnswer> {
@@ -47,7 +48,7 @@ export async function readMaterial(kidId: string, fileName: string, subject: { i
   await writeJson(jobFile, job);
   notify();
 
-  const instructions = "Du hilfst in einer Lern-App für ein Schweizer Primarschulkind. Benutze den Skill «ibis-material». " +
+  const instructions = "Du hilfst in einer Lern-App für ein Schweizer Primarschulkind. Benutze den Skill «ibis:material». " +
     "Lies die angegebene Datei (Foto oder PDF einer Lehrmittelseite oder eines ausgefüllten Arbeitsblatts) und antworte NUR mit JSON nach dem Format im Skill. " +
     "Übernimm NIE Namen, Adressen, E-Mails oder andere private Angaben des Kindes oder seiner Familie.";
   const result = await askClaude({ instructions, prompt: `Fach: ${subjectName}. Datei: material/${fileName}`, folder, tools: ["Read", "Skill"] });
@@ -56,42 +57,6 @@ export async function readMaterial(kidId: string, fileName: string, subject: { i
   else Object.assign(job, { status: "failed", error: result.ok ? "Claude hat kein lesbares Ergebnis geliefert." : result.error });
   await writeJson(jobFile, job);
   notify();
-}
-
-// Only keep the fields we expect, and make every text short. Never trust data blindly.
-function clean(d: Record<string, unknown>): MaterialResult {
-  const str = (s: unknown, n: number) => String(s || "").slice(0, n);
-  const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
-  return {
-    summary: str(d.summary, 400),
-    kind: d.kind === "worksheet" ? "worksheet" : d.kind === "exercises" ? "exercises" : "textbook",
-    tasks: list(d.tasks).slice(0, 60).map(cleanTask).filter((t): t is Omit<Task, "id" | "subject"> => t !== null),
-    words: list(d.words).slice(0, 200).map((w) => ({ question: str(w.question, 120), answer: str(w.answer, 120) })).filter((w) => w.question && w.answer),
-    stumblingBlocks: list(d.stumblingBlocks).slice(0, 10).map((s) => str(s, 160)),
-    goals: list(d.goals).slice(0, 10).map((s) => str(s, 160)),
-  };
-}
-
-// Check one exercise from Claude. Anything strange is thrown away.
-function cleanTask(x: any): Omit<Task, "id" | "subject"> | null {
-  const str = (s: unknown, n: number) => String(s ?? "").slice(0, n);
-  const kind = ["choice", "word", "number"].includes(x?.kind) ? x.kind : null;
-  const solutions = Array.isArray(x?.solutions) ? x.solutions.slice(0, 6).map((s: unknown) => str(s, 120)).filter(Boolean) : [];
-  if (!kind || !solutions.length) return null;
-  const question = (Array.isArray(x.question) ? x.question : [x.question]).slice(0, 6)
-    .map((p: any) => (typeof p === "string" ? str(p, 300) : p && typeof p.big === "string" ? { big: str(p.big, 200), ...(p.lang ? { lang: str(p.lang, 5) } : {}) } : null))
-    .filter(Boolean);
-  const choices = kind === "choice" && Array.isArray(x.choices) ? [...new Set(x.choices.slice(0, 5).map((c: unknown) => str(c, 120)))] as string[] : undefined;
-  if (kind === "choice" && !choices?.includes(solutions[0])) return null; // the right answer must be one of the choices
-  return {
-    topic: str(x.topic, 60) || "Übung", level: Math.min(5, Math.max(1, Number(x.level) || 1)), kind, question, choices, solutions,
-    explain: str(x.explain, 400), hint: str(x.hint, 200), graphic: cleanGraphic(x.graphic),
-  };
-}
-
-function cleanGraphic(g: any): Graphic | undefined {
-  const svg = g?.type === "svg" ? safeSvg(String(g.svg || "")) : null;
-  return svg ? { type: "svg", svg, alt: String(g.alt || "Grafik").slice(0, 120) } : undefined;
 }
 
 // ---------- 4. Make new exercises ----------
@@ -109,7 +74,7 @@ export async function makeExercises(kidId: string, subjectId: string, notify: ()
   const jobFile = path.join(folder, "inbox", jobId + ".json");
   await writeJson(jobFile, job);
   notify();
-  const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis-material» für das JSON-Format. " +
+  const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis:material» für das JSON-Format. " +
     `Das Kind ist ${profile.age || 11} Jahre alt. Erstelle 15 neue, abwechslungsreiche Übungen mit Stufen 1 bis 5, ` +
     "vor allem zu den Stolpersteinen. Bleib beim Stoff aus den Wörtern und bisherigen Aufgaben. Antworte NUR mit JSON (kind = \"exercises\").";
   const prompt = JSON.stringify({ fach: subject.name, stolpersteine: subject.stumblingBlocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });

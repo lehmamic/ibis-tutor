@@ -72,16 +72,17 @@ export type Task = {
 // Flashcards: for each word id, which box it is in and when it was practised last.
 export type Cards = Record<string, { box: number; last: string | null }>;
 
-export type SessionTask = { topic: string; level: number; correct: boolean; attempts: number; tag?: string; wordId?: string };
+export type SessionTask = { topic: string; level: number; correct: boolean; attempts: number; tag?: string; wordId?: string; taskId?: string };
 
 export type Session = {
   subject: SubjectId;
-  mode: "mixed" | "flashcards" | "practiceTest";
+  mode: "mixed" | "flashcards" | "practiceTest" | "tutor";
   date: string;
   total: number;
   correct: number;
   stars: number;
   tasks: SessionTask[];
+  summary?: string; // written by Ibis (Claude) for the parents, only in "tutor" sessions
 };
 
 export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
@@ -107,6 +108,45 @@ export type Job = {
   result?: MaterialResult;
   error?: string;
 };
+
+// ---------- Practice with Ibis (Claude leads the session) ----------
+// Claude decides what is on the screen through the MCP tools in src/main/tutor/tools.ts.
+// The engine room keeps the state and sends this view to the user interface after every change.
+// The view never contains the solution of an open task.
+export type TutorStatus = "starting" | "thinking" | "waiting" | "done" | "failed";
+
+export type TutorTaskView = {
+  shownId: string;
+  topic: string;
+  level: number;
+  kind: Task["kind"];
+  question: QuestionPart[];
+  choices?: string[];
+  graphic?: Graphic;
+  attempts: number;
+  state: "ask" | "retry" | "right" | "shown";
+  appHint?: string;   // what the answer check found, e.g. "Nur die Akzente stimmen noch nicht"
+  solution?: string;  // only once the task is over
+  explain?: string;   // only once the task is over
+};
+
+export type TutorView = {
+  id: string;
+  status: TutorStatus;
+  subject?: { id: SubjectId; name: string; color: string };
+  messages: { from: "ibis" | "kid"; text: string }[];
+  task?: TutorTaskView;
+  results: boolean[]; // one per finished task: right on the first try?
+  stars: number;
+  summary?: string;
+  error?: string;
+};
+
+export type TutorAction =
+  | { type: "answer"; text: string }
+  | { type: "help" }
+  | { type: "message"; text: string }
+  | { type: "stop" };
 
 export type NewKid = { nickname: string; avatar: string; age: number; grade: string; goal: string; maxMinutes: number; subjects: SubjectId[] };
 export type KidChanges = Partial<Pick<Profile, "nickname" | "avatar" | "age" | "grade" | "goal" | "maxMinutes" | "freeDays">>;
@@ -151,4 +191,9 @@ export type IbisApi = {
   decide: (id: string, jobId: string, approve: boolean) => Promise<Maybe<true>>;
   createWorksheet: (id: string, html: string, title: string) => Promise<Maybe<string>>;
   onNews: (listener: (what: string) => void) => () => void;
+  tutorStart: (id: string, subjectId?: string) => Promise<Maybe<TutorView>>;
+  tutorView: (id: string) => Promise<TutorView | null>;
+  tutorAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
+  tutorClose: (id: string) => Promise<true>;
+  onTutor: (listener: (view: TutorView) => void) => () => void;
 };

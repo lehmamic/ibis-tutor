@@ -12,7 +12,9 @@ import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
-import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject } from "../shared/types.ts";
+import { installPlugin } from "./plugin.ts";
+import * as tutor from "./tutor/index.ts";
+import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 let win: BrowserWindow | null = null;
@@ -61,13 +63,6 @@ function smokeTest(w: BrowserWindow, picture: string): void {
     await fs.writeFile(picture + ".log", errors.join("\n"));
     app.quit();
   }, 1500));
-}
-
-// At start, copy our skills for Claude Code into the data folder (like project skills in Magpie).
-async function installSkills(): Promise<void> {
-  const target = path.join(storage.HOME, ".claude", "skills");
-  await fs.mkdir(target, { recursive: true });
-  await fs.cp(path.join(ROOT, "skills"), target, { recursive: true });
 }
 
 // ---------- Checking what the user interface sends ----------
@@ -143,19 +138,7 @@ handle("data:write", (id: string, name: KidFileName, content: KidFiles[KidFileNa
 });
 
 // Save a practice session and update stars and the streak (days in a row).
-handle("session:save", async (id: string, session: Session) => {
-  await storage.saveSession(id, session);
-  const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  if (p.lastDay !== today) p.streak = p.lastDay === yesterday ? (p.streak || 0) + 1 : 1;
-  p.lastDay = today;
-  p.stars = (p.stars || 0) + Math.max(0, Math.min(500, Number(session.stars) || 0));
-  if (p.streak >= 7 && !p.badges.includes("7 Tage am Stück")) p.badges.push("7 Tage am Stück");
-  if (session.total && session.correct === session.total && !p.badges.includes("Alles richtig")) p.badges.push("Alles richtig");
-  await storage.writeKidFile(id, "profile.json", p);
-  return p;
-});
+handle("session:save", (id: string, session: Session) => storage.recordSession(id, session));
 handle("session:list", (id: string) => storage.recentSessions(id));
 
 handle("parents:hasPassword", () => password.hasPassword());
@@ -193,6 +176,23 @@ handle("exercises:make", async (id: string, subjectId: string) => {
 handle("inbox:list", (id: string) => jobs.inbox(id));
 handle("inbox:decide", async (id: string, jobId: string, approve: boolean) => { parentsOnly(); await jobs.decide(id, jobId, approve); return true; });
 
+// Practice with Ibis: Claude leads the session (see tutor/). Every change goes to the user interface as "tutor".
+handle("tutor:start", (id: string, subjectId?: string) => {
+  storage.checkId(id);
+  return tutor.startTutor(id, subjectId ? text(subjectId, 20) : null, (view) => win?.webContents.send("tutor", view));
+});
+handle("tutor:view", async (id: string) => (await tutor.tutorSession(storage.checkId(id))?.view()) ?? null);
+handle("tutor:act", async (id: string, action: TutorAction) => {
+  const session = tutor.tutorSession(storage.checkId(id));
+  if (!session) throw new Error("Keine Übung mit Ibis offen.");
+  const type = action?.type;
+  if (type === "answer" || type === "message") await session.act({ type, text: text(action.text, 300) });
+  else if (type === "help" || type === "stop") await session.act({ type });
+  else throw new Error("Unknown action");
+  return true;
+});
+handle("tutor:close", (id: string) => { tutor.stopTutor(storage.checkId(id)); return true; });
+
 // Worksheet: print the HTML in an invisible window to PDF, save it and open it.
 handle("worksheet:create", async (id: string, html: string, title: string) => {
   const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
@@ -209,7 +209,8 @@ handle("worksheet:create", async (id: string, html: string, title: string) => {
 // ---------- Start ----------
 app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
-  await installSkills().catch(() => {});
+  await installPlugin(ROOT, storage.HOME).catch(() => {});
   openWindow();
 });
 app.on("window-all-closed", () => app.quit());
+app.on("before-quit", () => tutor.stopAll());

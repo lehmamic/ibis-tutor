@@ -15,6 +15,7 @@ import { Plan } from "./pages/Plan.tsx";
 import { Appointments } from "./pages/Appointments.tsx";
 import { Subjects } from "./pages/Subjects.tsx";
 import { Practice } from "./pages/Practice.tsx";
+import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
 import { Worksheets } from "./pages/Worksheets.tsx";
 
@@ -81,14 +82,15 @@ function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellPro
     appointments: <Appointments />,
     subjects: <Subjects subjectId={detail} />,
     practice: <Practice subjectId={detail} />,
+    tutor: <Tutor />,
     material: <Material />,
     worksheets: <Worksheets />,
   };
   return (
     <Layout>
-      <Sidebar page={page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={() => setDialog("profile")} onParents={() => setDialog("parents")} />
+      <Sidebar page={page === "tutor" ? "practice" : page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={() => setDialog("profile")} onParents={() => setDialog("parents")} />
       <Main>{pages[page] ?? pages.overview}</Main>
-      <ChatPanel page={page} />
+      {page !== "tutor" && <ChatPanel page={page} />} {/* while practising with Ibis, you talk to Ibis on the page */}
       {dialog === "profile" && <ProfileDialog onClose={() => { setDialog(null); onKidsChanged(); }} />}
       {dialog === "parents" && <ParentsDialog kids={kids} onSwitchKid={onSwitchKid} onClose={() => { setDialog(null); onKidsChanged(); }} />}
     </Layout>

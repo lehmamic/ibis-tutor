@@ -4,7 +4,7 @@ import type { AppointmentType } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Sheet, Stack } from "../components/ui.styled.tsx";
 import { AppointmentRow } from "./Overview.tsx";
-import { addDays, today } from "../lib/dates.ts";
+import { addDays, today } from "../../../shared/dates.ts";
 
 export function Appointments() {
   const { subjects, appointments, saveAppointments } = useKid();

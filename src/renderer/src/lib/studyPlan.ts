@@ -7,7 +7,7 @@
 //  • If something does not fit on its wanted day, Ibis looks earlier first, then later (but before the deadline).
 //  • Where there is still room: 10 minutes of flashcards (short and often).
 
-import { addDays, daysBetween, toDate } from "./dates.ts";
+import { addDays, daysBetween, toDate } from "../../../shared/dates.ts";
 import type { Appointment, SubjectId } from "../../../shared/types.ts";
 
 export type PlanItem = { subject: SubjectId; text: string; minutes: number; kind: "homework" | "exam" | "practiceTest" | "flashcards"; appointment?: string };

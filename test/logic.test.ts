@@ -1,11 +1,11 @@
 // logic.test.js – Automatic checks for the "brain" of the app. Run them with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkWord, checkNumber } from "../src/renderer/src/lib/check.ts";
+import { checkWord, checkNumber } from "../src/shared/check.ts";
 import { makeStudyPlan } from "../src/renderer/src/lib/studyPlan.ts";
-import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/renderer/src/lib/progress.ts";
-import { daysBetween } from "../src/renderer/src/lib/dates.ts";
-import { pickTasks, wordTask } from "../src/renderer/src/content/index.ts";
+import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/shared/progress.ts";
+import { daysBetween } from "../src/shared/dates.ts";
+import { pickTasks, wordTask } from "../src/shared/content.ts";
 import type { Task } from "../src/shared/types.ts";
 
 test("checkWord recognises typical mistakes", () => {

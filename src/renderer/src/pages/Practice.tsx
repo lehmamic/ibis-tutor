@@ -1,12 +1,11 @@
-// Practice.tsx – Practise! Mixed exercises with levels, or the flashcards.
+// Practice.tsx – Practise! With Ibis (Claude leads, see Tutor.tsx), or alone: mixed exercises or the flashcards.
 //
-// How it works:
+// How practising alone works (also the fallback when Claude Code is not there):
 //  • The level adapts: 2 right in a row → harder, 2 wrong in a row → easier.
 //  • You get 2 tries. After a wrong try, Ibis says what exactly is wrong (accent missing …).
 //  • Stars: 15 for right on the first try, 8 on the second.
 //  • At the end the session is saved; mistakes show up as stumbling blocks.
 import { useState } from "react";
-import { styled } from "next-yak";
 import type { Session, SessionTask, Subject, Task } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
@@ -14,50 +13,20 @@ import { askIbisAbout } from "../components/ChatPanel.tsx";
 import { Ibis, Graphic } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Grid, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
-import { checkNumber, checkWord, type CheckResult } from "../lib/check.ts";
-import { daysBetween, today } from "../lib/dates.ts";
-import { dueWords, nextDifficulty, starsFor, updateCard } from "../lib/progress.ts";
-import { pickTasks, wordTask } from "../content/index.ts";
-
-const Progress = styled.div`
-  display: flex;
-  gap: 4px;
-  i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-  i[data-state="ok"] { background: var(--good); }
-  i[data-state="no"] { background: var(--bad); }
-  i[data-state="now"] { background: var(--blue); }
-`;
-const QuestionText = styled.p`
-  font-size: 1.15rem;
-  font-weight: 500;
-  .big { font: 800 1.35rem var(--font-display); color: var(--blue); }
-`;
-const Choices = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
-  button { font: 800 1.15rem var(--font-display); padding: 16px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
-`;
-const Feedback = styled.div<{ $ok: boolean }>`
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: ${({ $ok }) => ($ok ? "var(--good-soft)" : "var(--bad-soft)")};
-`;
-const Accents = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  button { min-width: 40px; padding: 6px 8px; font-size: 1.05rem; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
-`;
+import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
+import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
+import { daysBetween, today } from "../../../shared/dates.ts";
+import { dueWords, nextDifficulty, starsFor, updateCard } from "../../../shared/progress.ts";
+import { pickTasks, wordTask } from "../../../shared/content.ts";
+import { startTutor } from "./Tutor.tsx";
 
 const ROUND = 8;
 
 export function Practice({ subjectId }: { subjectId?: string }) {
-  const { subjects, tasks, words } = useKid();
+  const { profile, subjects, tasks, words } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
+  const [error, setError] = useState("");
+  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id)) || "");
   const subject = subjects.find((s) => s.id === subjectId);
 
   if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} onEnd={() => setMode(null)} />;
@@ -70,16 +39,22 @@ export function Practice({ subjectId }: { subjectId?: string }) {
         <a href="#practice">← Alle Fächer</a>
         <h1><Dot $color={subject.color} />{subject.name} üben</h1>
         <Grid $min="220px">
+          <SubjectCard disabled={!hasTasks && !hasWords} onClick={() => withIbis(subject.id)}><h3>🦉 Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
+        {error && <Notice $tone="warm">{error}</Notice>}
         {!hasTasks && !hasWords && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
       </Stack>
     );
   }
   return (
     <Stack>
-      <h1>Üben</h1>
+      <Spread>
+        <h1>Üben</h1>
+        {withContent.length > 0 && <Button onClick={() => withIbis()}>🦉 Ibis, was übe ich heute?</Button>}
+      </Spread>
+      {error && <Notice $tone="warm">{error}</Notice>}
       {!withContent.length && <Notice $tone="warm">Noch keine Übungen. Lade ein Foto aus deinem Heft hoch, dann macht Ibis Übungen daraus. <a href="#material">Material hochladen</a></Notice>}
       <Grid $min="220px">
         {withContent.map((s) => (
@@ -191,7 +166,7 @@ function Round({ subject, mode, onEnd }: { subject: Subject; mode: "mixed" | "fl
             </Row>
             {task.kind === "word" && !locked && (
               <Accents role="group" aria-label="Sonderzeichen">
-                {["é", "è", "ê", "à", "ç", "œ", "ë", "ï", "ô", "ü", "ä", "ö", "'"].map((ch) => (
+                {ACCENTS.map((ch) => (
                   <button key={ch} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setAnswer(answer + ch)}>{ch}</button>
                 ))}
               </Accents>

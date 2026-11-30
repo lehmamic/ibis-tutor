@@ -1,9 +1,14 @@
 # Ibis Studio
 
-Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, Claude Code erledigt im Hintergrund Jobs mit festem Auftrag, und der Chat ist nur Support. Siehe `README.md` und `docs/architektur.md`.
+Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code steht hinter dem Üben: In «Mit Ibis üben» führt Claude die ganze Übung und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/tutor/`). Daneben erledigt es Jobs mit festem Auftrag (Material lesen, Avatar). Siehe `README.md` und `docs/architektur.md`.
 
 - Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak. Den Aufbau gleich halten wie im DM-Tool (`~/Data/Repositories/DM-Tool/src/studio`).
-- Code, Bezeichner und Kommentare auf Englisch, einfach formuliert (Levin liest mit). Texte in der App auf Deutsch (Schweizer Schreibweise, ss).
+- Code, Bezeichner, Kommentare, MCP-Tools (Namen, Beschreibungen, Parameter) und Anweisungen an Claude (System-Prompts, Skills) auf Englisch, einfach formuliert (Levin liest mit). Texte in der App und alles, was das Kind von Claude liest, auf Deutsch (Schweizer Schreibweise, ss).
+- Claude-Integration:
+  - Die Skills liegen im Plugin `claude-plugin/` (`ibis:material`, `ibis:practice-session`, `ibis:teach`, `ibis:solve-math-rigorously`) und gehen mit `--plugin-dir` an jeden Claude-Aufruf. `teach` und `solve-math-rigorously` sind Kopien, Herkunft und Änderungen in `claude-plugin/VENDORED.md`.
+  - Jeder Claude-Aufruf läuft mit `--setting-sources project` und `--strict-mcp-config`: keine Skills, Plugins, Hooks, MCP-Server oder `CLAUDE.md` vom Rechner.
+  - Claude bestimmt den Ablauf, aber der Hauptprozess prüft die Antworten (`src/shared/check.ts`), zeigt Lösungen erst nach der Aufgabe und nimmt nur freigegebene Aufgaben oder geprüfte Varianten davon (`cleanTask`).
+  - Neue MCP-Tools gehören in `src/main/tutor/tools.ts`, mit einem Test in `test/tutor.test.ts`.
 - Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css`.
 - Kein vorbefüllter Inhalt und keine Lehrmittel im Code (keine Wörter, Aufgaben, Buchnamen oder Figuren). Inhalte kommen nur über Material-Upload → Claude → Freigabe durch die Eltern.
 - Sicherheit:

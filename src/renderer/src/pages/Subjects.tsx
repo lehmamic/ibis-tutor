@@ -6,7 +6,7 @@ import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, Field, Grid, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
-import { stumblingBlocks } from "../lib/progress.ts";
+import { stumblingBlocks } from "../../../shared/progress.ts";
 
 const AddCard = styled(SubjectCard)`
   border-style: dashed;

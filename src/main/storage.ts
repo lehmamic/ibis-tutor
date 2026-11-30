@@ -5,7 +5,7 @@
 //
 //   ~/.ibis-studio/
 //   ├─ parents.json              parents' password (only its "fingerprint", see password.js)
-//   ├─ .claude/skills/           instructions for Claude Code (copied in at start)
+//   ├─ claude-plugin/            skills for Claude Code (copied in at every start, see plugin.ts)
 //   └─ kids/<id>/
 //      ├─ profile.json           nickname, picture, class, stars …
 //      ├─ subjects.json          subjects with level and stumbling blocks
@@ -79,6 +79,22 @@ export async function listKids(): Promise<Profile[]> {
 export async function saveSession(id: string, session: Session): Promise<void> {
   const name = new Date().toISOString().replace(/[:.]/g, "-") + ".json";
   await writeJson(path.join(kidFolder(id), "sessions", name), session);
+}
+
+// Save a session and update stars, the streak (days in a row) and badges. Returns the new profile.
+export async function recordSession(id: string, session: Session): Promise<Profile> {
+  await saveSession(id, session);
+  const p = await readKidFile(id, "profile.json", null as unknown as Profile);
+  if (!p) throw new Error("Kind nicht gefunden");
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  if (p.lastDay !== today) p.streak = p.lastDay === yesterday ? (p.streak || 0) + 1 : 1;
+  p.lastDay = today;
+  p.stars = (p.stars || 0) + Math.max(0, Math.min(500, Number(session.stars) || 0));
+  if (p.streak >= 7 && !p.badges.includes("7 Tage am Stück")) p.badges.push("7 Tage am Stück");
+  if (session.total && session.correct === session.total && !p.badges.includes("Alles richtig")) p.badges.push("Alles richtig");
+  await writeKidFile(id, "profile.json", p);
+  return p;
 }
 
 export async function recentSessions(id: string, count = 30): Promise<Session[]> {

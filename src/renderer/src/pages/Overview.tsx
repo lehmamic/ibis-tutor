@@ -1,12 +1,13 @@
 // Overview.tsx – The start page: what is due today, next appointments, the week and how far you are.
 import { useMemo, useState } from "react";
 import { useKid, goTo } from "../store.tsx";
+import { startTutor } from "./Tutor.tsx";
 import { Ibis } from "../components/Pictures.tsx";
 import { Bar, Button, Dot, Eyebrow, Grid, Muted, Notice, Pill, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { DateBadge, Hello, ListRow, LoadChart, LoadColumn, LoadStack, Stat, Stats } from "./pages.styled.tsx";
-import { MONTHS, WEEKDAYS, daysBetween, inDays, pretty, toDate, today } from "../lib/dates.ts";
+import { MONTHS, WEEKDAYS, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 import { makeStudyPlan } from "../lib/studyPlan.ts";
-import { levelFromStars } from "../lib/progress.ts";
+import { levelFromStars } from "../../../shared/progress.ts";
 import type { Appointment } from "../../../shared/types.ts";
 
 export function Overview() {
@@ -34,6 +35,7 @@ export function Overview() {
             <Eyebrow>{pretty(today())}</Eyebrow>
             <h1>Salut {profile.nickname}!</h1>
             <Muted>{todayPlan.items.length ? `Heute sind ${todayPlan.minutes} Minuten geplant. Du schaffst das!` : "Heute ist nichts geplant."}</Muted>
+            {!isEmpty && <Button $small style={{ marginTop: 8 }} onClick={() => startTutor(profile.id)}>🦉 Mit Ibis lernen</Button>}
           </div>
           <Stats>
             <Stat><b>🔥 {profile.streak}</b><span>Tage am Stück</span></Stat>
@@ -64,7 +66,7 @@ export function Overview() {
                   <h3><Dot $color={color(item.subject)} />{item.text}</h3>
                   <Muted $small>{name(item.subject)} · {item.minutes} Min.</Muted>
                 </div>
-                {item.kind !== "homework" && <Button $small onClick={() => goTo("practice/" + item.subject)}>Los</Button>}
+                {item.kind !== "homework" && <Button $small onClick={async () => { if (await startTutor(profile.id, item.subject)) goTo("practice/" + item.subject); }}>Los</Button>}
               </ListRow>
             );
           })}

@@ -1,5 +1,5 @@
 ---
-name: ibis-material
+name: material
 description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Studio, and makes exercises from them. Returns words, exercises, goals and stumbling blocks as JSON.
 ---
 
@@ -12,7 +12,7 @@ You read a file from a kid's `material/` folder (Swiss primary school, around gr
 3. **Filled-in worksheets:** look for patterns of mistakes, not just the count, e.g. "Mehrzahl-s fehlt (grand-parents statt grands-parents)". Write them short under `stumblingBlocks`.
 4. **Goals:** if the page says what should be learned, copy it short under `goals`.
 5. **Exercises:** make 10–20 exercises from the material, levels 1 (easy) to 5 (hard). Mix the kinds. Focus on the stumbling blocks.
-6. **Maths:** for calculations and numbers use the skill `solve-math-rigorously` (read the photo, check every solution) if it is available. Every solution must be correct.
+6. **Maths:** for calculations and numbers use the skill `ibis:solve-math-rigorously` (read the photo, check every solution) if it is available. Every solution must be correct.
 7. **Graphics:** if an exercise needs a picture from the book (number line, diagram, map …), redraw it as a simple SVG in `graphic`: `{ "type": "svg", "alt": "short description", "svg": "<svg viewBox=…>…</svg>" }`. Only shapes and text, no scripts, no links, no images, white background, dark lines.
 8. **Privacy:** never copy names, addresses, e-mail addresses, phone numbers or family names of the kid. Names of characters printed in the book are fine.
 

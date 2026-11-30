@@ -1,6 +1,6 @@
-// content/index.ts – Turns saved words and exercises into tasks for practising.
+// content.ts – Turns saved words and exercises into tasks for practising.
 // The app has no built-in content: everything comes from uploaded material that Claude read and the parents approved.
-import type { Task, Word } from "../../../shared/types.ts";
+import type { Task, Word } from "./types.ts";
 
 // A flashcard as a task: German → foreign language.
 export function wordTask(word: Word): Task {

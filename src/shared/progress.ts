@@ -1,6 +1,6 @@
 // progress.ts – Stars, levels, difficulty and the flashcard boxes.
 
-import type { Cards, Session } from "../../../shared/types.ts";
+import type { Cards, Session } from "./types.ts";
 
 // Stars: 15 if right on the first try, 8 on the second. Every 400 stars = one level up.
 export const starsFor = (attempt: number): number => (attempt === 1 ? 15 : attempt === 2 ? 8 : 0);
