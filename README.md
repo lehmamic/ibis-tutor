@@ -10,6 +10,33 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 4. Die Eltern geben die Vorschläge frei.
 5. Das Kind übt.
 
+## Installieren
+
+Vorher selbst installieren (Voraussetzung):
+
+- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
+
+Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
+
+**macOS** ab Version 12 (Monterey), Apple Silicon und Intel: `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
+
+Die App ist noch nicht mit einem Apple-Zertifikat signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
+open -a "Ibis Tutor"
+```
+
+Liegt die App an einem anderen Ort (zum Beispiel `~/Applications`), stattdessen `xattr -dr com.apple.quarantine ` tippen (mit Leerschlag am Ende), die App aus dem Finder ins Terminal ziehen (das setzt den richtigen Pfad ein), Enter drücken und die App danach mit Doppelklick starten.
+
+Oder ohne Terminal: die App einmal öffnen und die Meldung schliessen, dann Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen», mit dem Mac-Passwort bestätigen und in der nächsten Meldung nochmals «Dennoch öffnen» klicken. Der Knopf erscheint nur etwa eine Stunde lang nach dem Startversuch; ist er weg, die App nochmals öffnen.
+
+Für Windows und Linux gibt es noch keine Version.
+
+Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Auch die neue Version blockiert macOS beim ersten Start, also die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand. Bis 1.0.0-alpha.2 lagen sie in `~/.ibis-studio`; die neue Version verschiebt den Ordner beim ersten Start, aber nur, wenn `~/.ibis-tutor` noch leer ist. Sonst bleiben die alten Daten unverändert in `~/.ibis-studio`.
+
+Was sich geändert hat: die Release Notes bei jedem Release.
+
 ## Starten
 
 ```sh
@@ -22,7 +49,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
@@ -39,7 +66,7 @@ Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Beim ersten Öffnen sagt macOS deshalb, die App könne nicht überprüft werden. Dann: Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen». Oder im Terminal: `xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"`.
+Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Wie man sie trotzdem öffnet, steht unter [Installieren](#installieren).
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 
