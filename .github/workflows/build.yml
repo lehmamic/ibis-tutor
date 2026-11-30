@@ -35,9 +35,9 @@ jobs:
           #   files: release/*.exe
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -49,7 +49,7 @@ jobs:
       - name: Pack the app
         run: npm run dist -- --publish never
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ibis-tutor-${{ matrix.name }}
           path: ${{ matrix.files }}
