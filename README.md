@@ -23,7 +23,22 @@ node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert
 
 Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
 
-Die Daten liegen in `~/.ibis-studio`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
+Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
+
+## Version und Migrationen
+
+Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://semver.org) (zurzeit `1.0.0-alpha.3`). Die Eltern sehen sie im Elternbereich unter «Daten». Hochzählen: `npm version prerelease --preid alpha --no-git-tag-version` (oder `patch`, `minor`, `major`).
+
+Ändert sich der Aufbau des Datenordners, bringt eine Migration ältere Ordner beim Start auf den neuen Stand (`src/main/migrations/`):
+
+- `version.json` im Datenordner merkt sich das Format (`format`), die letzte App-Version (`app`) und welche Migrationen gelaufen sind.
+- Beim Start laufen alle Migrationen, deren Nummer grösser ist als `format`, der Reihe nach, bevor das Fenster aufgeht. Vorher kommt eine Kopie des Ordners nach `backups/` (die fünf neusten bleiben).
+- Schlägt eine Migration fehl, hört die Reihe dort auf, die App startet trotzdem, und beim nächsten Start versucht sie es nochmals.
+- Neue Migration: Datei `NNN-was-sie-macht.ts` mit der nächsten Nummer, hinten in `MIGRATIONS` eintragen, Test mit einem Ordner im alten Format in `test/migrations.test.ts`. Ausgelieferte Migrationen ändert man nie.
+
+| Format | Migration | seit |
+|---|---|---|
+| v1 | Datenordner von `~/.ibis-studio` nach `~/.ibis-tutor` verschieben | 1.0.0-alpha.3 |
 
 ## Aufbau
 

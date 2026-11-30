@@ -8,7 +8,7 @@ Ibis Tutor ist wie ein Restaurant:
 - **Die Brücke** (`src/preload`) ist die Durchreiche zur Küche. Nur was dort durchpasst, kommt in die Küche.
 - **Der Maschinenraum** (`src/main`) ist die Küche. Dort wird gespeichert, geprüft und gekocht.
 - **Claude Code** ist die Gastgeberin (Ibis). Sie sitzt bei dir am Tisch (die Ibis-Spalte rechts) und begleitet dich durch das ganze Essen: Sie plant mit dir, was es wann gibt (Lernziele und Lernplan), entscheidet beim Üben, was als Nächstes kommt, und fragt nach, wie es geschmeckt hat. Dafür hat sie ein Bestell-Tablet, mit dem sie direkt in den Gastraum zeigen kann, was kommt: den **MCP-Server** `ibis`. Für besondere Aufträge geht sie auch in die Küche, zum Beispiel «Lies dieses Foto und mach Übungen daraus».
-- **Der Ordner `~/.ibis-studio`** ist die Vorratskammer. Dort liegt alles als Dateien.
+- **Der Ordner `~/.ibis-tutor`** ist die Vorratskammer. Dort liegt alles als Dateien. Beim Start räumt die App sie zuerst auf den neusten Stand um (Migrationen, siehe `README.md`).
 
 ```
  Oberfläche (React)         Brücke (preload)         Maschinenraum (Electron main)        Claude Code
@@ -17,7 +17,7 @@ Ibis Tutor ist wie ein Restaurant:
  │ Üben, Lernplan … │ ◀─── │ (nur diese   │ ◀───  │ Schloss, startet Claude-Jobs  │ ◀── │ macht Übungen│
  └──────────────────┘      │  Funktionen) │       └───────────────┬───────────────┘     │ antwortet    │
                            └──────────────┘                       ▼                     └──────────────┘
-                                                      ~/.ibis-studio/kids/<id>/*.json
+                                                      ~/.ibis-tutor/kids/<id>/*.json
 ```
 
 ## Ibis begleitet alles: Ziele, Plan, Üben, Arbeitsblätter
@@ -87,7 +87,7 @@ Beim Üben ist Claude Code die ganze Zeit dabei. Die Oberfläche entscheidet nic
 
 ### Die Skills
 
-Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibis`). Beim Start kopiert die App sie nach `~/.ibis-studio/claude-plugin/` und gibt sie jedem Claude-Aufruf mit `--plugin-dir`. So muss auf dem Computer nichts installiert sein.
+Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibis`). Beim Start kopiert die App sie nach `~/.ibis-tutor/claude-plugin/` und gibt sie jedem Claude-Aufruf mit `--plugin-dir`. So muss auf dem Computer nichts installiert sein.
 
 | Skill | Wofür |
 |---|---|

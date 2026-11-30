@@ -14,6 +14,7 @@ import * as password from "./password.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
+import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
 import * as worksheets from "./worksheets.ts";
@@ -289,6 +290,9 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 // ---------- Start ----------
 app.whenReady().then(async () => {
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
+  // Bring the data folder up to date before anything reads it. A failed migration never stops the app.
+  await migrate({ home: storage.HOME, legacyHome: storage.LEGACY_HOME, appVersion: app.getVersion(), migrations: MIGRATIONS })
+    .catch((err) => console.error("[migrations]", err));
   await fs.mkdir(storage.HOME, { recursive: true });
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
