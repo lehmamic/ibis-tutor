@@ -16,7 +16,7 @@ Vorher selbst installieren (Voraussetzung):
 
 - [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit. Ohne Claude Code startet die App zwar, aber sie kann keine Fotos lesen und keine Übungen vorschlagen. Weil alle Inhalte so hereinkommen, bleibt sie dann leer.
 
-Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Gibt es dort noch keines, liegt das `.dmg` im neusten Lauf des Workflows «Build» unter «Artifacts» (Actions → Build), oder man baut es mit `npm run dist` selbst.
+Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases).
 
 **macOS** (Apple Silicon und Intel): `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
 
@@ -32,7 +32,7 @@ Oder ohne Terminal: die App einmal öffnen und die Meldung schliessen, dann Syst
 
 Für Windows und Linux gibt es noch keine Version.
 
-Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand.
+Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Auch die neue Version blockiert macOS beim ersten Start, also die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand.
 
 Was sich geändert hat: die Release Notes bei jedem Release.
 
