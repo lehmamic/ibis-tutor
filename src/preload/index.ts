@@ -20,7 +20,18 @@ const api = {
   write: ask("data:write"),
   saveSession: ask("session:save"),
   recentSessions: ask("session:list"),
+  deleteKid: ask("kids:delete"),            // parents only
+  // settings (for kids or adults, Claude model, data folder)
+  settings: ask("settings:get"),
+  setMode: ask("settings:setMode"),         // parents only (except the very first start)
+  setModel: ask("settings:setModel"),       // parents only
+  setTheme: ask("settings:setTheme"),       // parents only
+  pickDataFolder: ask("settings:pickFolder"), // parents only
+  moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
+  retryDataFolder: ask("settings:retryFolder"), // only when the data folder is missing: restart
+  useDefaultDataFolder: ask("settings:defaultFolder"), // only when the data folder is missing: back to ~/.ibis-tutor
   // parents
+  parentsOpen: ask("parents:isOpen"),
   hasParentPassword: ask("parents:hasPassword"),
   setParentPassword: ask("parents:setPassword"),
   parentLogin: ask("parents:login"),

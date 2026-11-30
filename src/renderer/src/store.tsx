@@ -5,11 +5,17 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, PlanStep, Profile, Session, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
+import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, PlanStep, Profile, Session, SettingsView, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
 import { failed } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
+
+// ---------- Settings of the whole app ----------
+// App.tsx loads them once; every component can ask: for kids or for adults?
+export const SettingsContext = createContext<SettingsView | null>(null);
+export const useSettings = () => useContext(SettingsContext);
+export const useAdults = () => useContext(SettingsContext)?.mode === "adults";
 
 type KidData = {
   profile: Profile;

@@ -38,12 +38,16 @@ Regeln:
 |---|---|
 | `Button` | Hauptaktion: Verlauf, hebt sich beim Zeigen 1 px an, drückt beim Klicken. `ghost`: Rahmen in der Hauptfarbe. `quiet`: ohne Rahmen, Fläche erst beim Zeigen. Mindestens 40 px hoch, `$small` 34 px. |
 | `Sheet` | Karte: `--card-radius` (22 px), feiner Rand, `--card-shadow` |
+| `Select` | Auswahlliste statt des `<select>` vom Browser: Feld wie ein Eingabefeld mit Chevron rechts (Abstand `--input-chevron-gap`), Liste als Popover mit Häkchen beim gewählten Eintrag. Pfeiltasten, Enter, Escape und Anfangsbuchstaben. |
+| `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
 | `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
 | `StepCard` | Schritt des Plans: Icon-Kachel in der Fachfarbe, Start-Knopf, abhaken |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
+
+- Keine Bedienelemente vom Browser für Auswahl und Datum: immer `Select` und `DatePicker` (`components/Popover.styled.tsx` teilt Feld und Popover, Werte über `--popover-*`, `--option-pad`, `--calendar-cell`).
 
 ## Bewegung und Zugänglichkeit
 

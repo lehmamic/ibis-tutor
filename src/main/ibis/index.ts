@@ -7,6 +7,8 @@
 // See host.ts for how conversations ("episodes") are cut, and docs/architektur.md.
 
 import { startConversation } from "../claude.ts";
+import { claudeModel } from "../settings.ts";
+import { kidExists } from "../storage.ts";
 import { setEventSink } from "../learning.ts";
 import { IbisServer } from "./server.ts";
 import { IbisHost } from "./host.ts";
@@ -38,6 +40,7 @@ export function host(kidId: string): Promise<IbisHost> {
 }
 
 async function makeHost(kidId: string): Promise<IbisHost> {
+  if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
   await server.start();
   const h = new IbisHost(kidId, {
     start: startConversation,
@@ -47,11 +50,18 @@ async function makeHost(kidId: string): Promise<IbisHost> {
     openFile: (file) => screen.openFile(file),
     news: () => screen.news(),
     server,
-    model: process.env.IBIS_TUTOR_MODEL || "sonnet",
+    get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
   });
   await h.load();
   hosts.set(kidId, h);
   return h;
+}
+
+// A deleted profile: its Ibis stops talking (also one that is still being made).
+export function stop(kidId: string): void {
+  hosts.get(kidId)?.close();
+  hosts.delete(kidId);
+  starting.get(kidId)?.then((h) => { h.close(); if (hosts.get(kidId) === h) hosts.delete(kidId); }, () => {});
 }
 
 export function stopAll(): void {

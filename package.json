@@ -1,7 +1,7 @@
 {
   "name": "ibis-tutor",
   "productName": "Ibis Tutor",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.0-alpha.4",
   "description": "Ibis Tutor: a learning app for kids. Plan exams, practise, learn study techniques. Claude Code helps in the background.",
   "private": true,
   "type": "module",

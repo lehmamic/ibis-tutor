@@ -9,6 +9,7 @@ import { WEEKDAYS, toDate } from "../../../shared/dates.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button } from "./ui.styled.tsx";
 import { Check, Icon } from "./Icon.tsx";
+import { Select } from "./Select.tsx";
 
 const FormBox = styled.form`
   display: flex;
@@ -27,7 +28,6 @@ const DayRow = styled.label`
   gap: var(--space-2);
   align-items: center;
   font-size: var(--text-sm);
-  select { width: auto; padding: var(--space-1) var(--space-2); }
   span[data-free="true"] { color: var(--muted); }
 `;
 
@@ -70,16 +70,18 @@ function DaysForm({ form, active }: { form: Extract<IbisForm, { kind: "days" }>;
   const [minutes, setMinutes] = useState<Record<string, number>>(() =>
     Object.fromEntries(form.days.filter((d) => !d.free).map((d) => [d.date, form.answered?.[d.date] ?? d.minutes ?? form.max])));
   const [busy, setBusy] = useState(false);
+  // A value from Ibis that is not in the list (e.g. 25) is still shown and can be kept
+  for (const m of Object.values(minutes)) if (!choices.includes(m)) choices.push(m);
+  choices.sort((a, b) => a - b);
   return (
     <FormBox aria-label="Zeit pro Tag" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ibis.ibisForm(profile.id, { kind: "days", days: minutes }); setBusy(false); }}>
       {form.days.map((d) => (
         <DayRow key={d.date}>
           <span data-free={d.free}>{dayLabel(d.date)}</span>
           {d.free ? <span data-free="true">frei</span> : (
-            <select value={minutes[d.date]} disabled={!active} aria-label={"Minuten am " + dayLabel(d.date)}
-              onChange={(e) => setMinutes({ ...minutes, [d.date]: Number(e.target.value) })}>
-              {choices.map((m) => <option key={m} value={m}>{m === 0 ? "keine Zeit" : m + " Min."}</option>)}
-            </select>
+            <Select value={String(minutes[d.date])} disabled={!active} aria-label={"Minuten am " + dayLabel(d.date)} small auto
+              onChange={(m) => setMinutes({ ...minutes, [d.date]: Number(m) })}
+              options={choices.map((m) => ({ value: String(m), label: m === 0 ? "keine Zeit" : m + " Min." }))} />
           )}
         </DayRow>
       ))}

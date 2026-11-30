@@ -1,9 +1,11 @@
-// Welcome.tsx – The very first start: no kids yet. A parent sets a password and adds the first kid.
+// Welcome.tsx – The very first start: nobody is there yet.
+// 1. For kids or for adults?  2. Kids: a parent sets a password.  3. The first profile.
 import { useState } from "react";
 import { styled } from "next-yak";
-import { failed } from "../../../shared/types.ts";
+import { failed, type AppMode } from "../../../shared/types.ts";
 import { AppIcon } from "../components/Pictures.tsx";
-import { Button, Field, Muted, Row, Sheet, Stack } from "../components/ui.styled.tsx";
+import { Button, Field, Muted, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
+import { ChoiceCard } from "../pages/parents/parents.styled.tsx";
 import { ibis } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";
 
@@ -13,11 +15,24 @@ const Center = styled.div`
   padding: 0 var(--space-4);
 `;
 
-export function Welcome({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState<"password" | "kid">("password");
+type Step = "mode" | "password" | "kid";
+
+// mode: what was chosen before (null: nothing yet). onSettingsChanged: the mode was saved.
+export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | null; onDone: () => void; onSettingsChanged: () => Promise<void> }) {
+  const [chosen, setChosen] = useState<AppMode>(mode ?? "kids");
+  const [step, setStep] = useState<Step>(mode === null ? "mode" : mode === "kids" ? "password" : "kid");
   const [pw, setPw] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
+  const adults = chosen === "adults";
+
+  async function saveMode() {
+    const r = await ibis.setMode(chosen);
+    if (failed(r)) return setError(r.error);
+    setError("");
+    await onSettingsChanged();
+    setStep(adults ? "kid" : "password");
+  }
 
   async function savePassword() {
     if (pw !== repeat) return setError("Die beiden Passwörter sind nicht gleich.");
@@ -32,26 +47,47 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <Center>
       <Sheet>
         <Row><AppIcon size={64} /><div><h1>Willkommen bei Ibis Tutor</h1><Muted>Lernen planen, üben und dabei Lerntricks lernen.</Muted></div></Row>
-        {step === "password" ? (
-          <form onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
-            <Stack $gap="10px">
-              <h2>1. Eltern-Passwort</h2>
-              <Muted $small>Kinder werden von den Eltern angelegt. Mit diesem Passwort öffnest du später den Eltern-Bereich.</Muted>
-              <Field>Passwort<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
-              <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
-              {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+        {step === "mode" && (
+          <form onSubmit={(e) => { e.preventDefault(); saveMode(); }}>
+            <Stack $gap="var(--space-2-5)">
+              <h2>Wer lernt mit Ibis Tutor?</h2>
+              <ChoiceCard>
+                <input type="radio" name="mode" checked={chosen === "kids"} onChange={() => setChosen("kids")} />
+                <b>Kinder</b>
+                <small>Die Eltern haben ein eigenes Profil mit Passwort. Dort legen sie Kinder an, geben Material frei und ändern Einstellungen.</small>
+              </ChoiceCard>
+              <ChoiceCard>
+                <input type="radio" name="mode" checked={chosen === "adults"} onChange={() => setChosen("adults")} />
+                <b>Erwachsene</b>
+                <small>Ohne Passwort und ohne Freigaben: Wer lernt, darf alles.</small>
+              </ChoiceCard>
+              <Muted $small>Das lässt sich später in den Einstellungen ändern.</Muted>
+              {error && <ErrorText role="alert">{error}</ErrorText>}
               <Row><Button type="submit">Weiter</Button></Row>
             </Stack>
           </form>
-        ) : (
-          <Stack $gap="10px">
-            <h2>2. Erstes Kind</h2>
-            <KidForm parents submitLabel="Los geht's" onSubmit={async (d) => {
+        )}
+        {step === "password" && (
+          <form onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
+            <Stack $gap="var(--space-2-5)">
+              <h2>Eltern-Passwort</h2>
+              <Muted $small>Kinder werden von den Eltern angelegt. Mit diesem Passwort öffnest du später das Eltern-Profil.</Muted>
+              <Field>Passwort<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
+              <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
+              {error && <ErrorText role="alert">{error}</ErrorText>}
+              <Row><Button type="submit">Weiter</Button></Row>
+            </Stack>
+          </form>
+        )}
+        {step === "kid" && (
+          <Stack $gap="var(--space-2-5)">
+            <h2>{adults ? "Dein Profil" : "Erstes Kind"}</h2>
+            <KidForm parents adults={adults} submitLabel="Los geht's" onSubmit={async (d) => {
               const r = await ibis.createKid(d);
               if (failed(r)) return setError(r.error);
               onDone();
             }} />
-            {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+            {error && <ErrorText role="alert">{error}</ErrorText>}
           </Stack>
         )}
       </Sheet>

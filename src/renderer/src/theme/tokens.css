@@ -70,6 +70,18 @@
   --card-shadow: var(--shadow-2);
   --input-bg: var(--sheet-raised);
   --input-border: 1px solid var(--slate-300);
+  --input-pad: 10px 12px;
+  --input-pad-small: var(--space-1-5) var(--space-2-5);
+  --input-chevron-gap: var(--space-3);   /* space between the text and the chevron of a dropdown */
+  --popover-bg: var(--sheet);            /* the list of a dropdown, the calendar */
+  --popover-border: 1px solid var(--line);
+  --popover-radius: var(--radius-md);
+  --popover-shadow: var(--shadow-pop);
+  --popover-offset: var(--space-1-5);    /* gap between the field and its popover */
+  --popover-pad: var(--space-1-5);
+  --popover-max-h: 320px;
+  --option-pad: var(--space-2) var(--space-2-5);
+  --calendar-cell: 36px;                 /* one day in the date picker */
   --nav-active-bg: var(--indigo-50);
   --nav-active-ink: var(--indigo-700);
   --panel-bg: var(--glass);
@@ -170,7 +182,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 :focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm); }
 input, select, textarea {
   font: 400 var(--text-md) var(--font-body); color: var(--ink); background: var(--input-bg);
-  border: var(--input-border); border-radius: var(--radius-md); padding: 10px 12px; width: 100%;
+  border: var(--input-border); border-radius: var(--radius-md); padding: var(--input-pad); width: 100%;
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 input:hover, select:hover, textarea:hover { border-color: var(--blue); }

@@ -1,0 +1,97 @@
+// parents.styled.tsx – How the parents' profile looks. (What it does is in ParentsProfile.tsx and the tabs.)
+import { styled } from "next-yak";
+
+// menu · page (no Ibis column: Ibis talks with the kids, not in the parents' profile)
+export const AdminLayout = styled.div`
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+`;
+
+export const AdminMain = styled.main`
+  padding: var(--space-5) var(--page-pad-x) var(--space-8);
+  max-width: var(--content-max);
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+`;
+
+// The picture of the parents' profile: an icon in a round badge (no photo, no emoji).
+export const ParentPicture = styled.span`
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 50%;
+  background: var(--gradient);
+  color: var(--on-blue);
+`;
+
+// Name and hint next to the picture of the parents' profile (fills the button)
+export const ParentName = styled.span`
+  flex: 1;
+`;
+
+// Choose the kid for the tabs about one kid (Material, Fortschritt).
+export const KidChips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+`;
+
+export const KidChip = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-full);
+  border: var(--card-border);
+  background: var(--sheet);
+  color: var(--ink);
+  font: 600 var(--text-sm) var(--font-body);
+  cursor: pointer;
+  &:hover { background: var(--blue-soft); }
+  &[aria-selected="true"] { background: var(--nav-active-bg); color: var(--nav-active-ink); border-color: var(--blue); }
+`;
+
+// One kid in the list of the tab «Kinder»
+export const KidCard = styled.div`
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  & + & { border-top: 1px solid var(--line); }
+  b { font: 800 1.05rem var(--font-display); }
+`;
+
+// A choice that is a whole card (for kids / for adults, the Claude model)
+export const ChoiceCard = styled.label`
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: var(--card-border);
+  background: var(--sheet-raised);
+  cursor: pointer;
+  input { margin-top: var(--space-1); accent-color: var(--blue); width: auto; }
+  b { font: 700 1rem var(--font-display); }
+  small { grid-column: 2; color: var(--muted); font-size: var(--text-sm); }
+  &:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+  &:has(input:disabled) { cursor: default; opacity: 0.7; }
+`;
+
+export const FolderPath = styled.code`
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+`;
