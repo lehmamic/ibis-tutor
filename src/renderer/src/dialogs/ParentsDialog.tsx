@@ -84,7 +84,8 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
         <h3>Material von {profile.nickname}</h3>
         <details><summary>Übersicht nach Fach und Thema öffnen</summary><MaterialOverview /></details>
         <h3>Daten</h3>
-        <Muted $small>Alle Daten liegen als Dateien im Ordner ~/.ibis-studio (pro Kind ein Ordner).</Muted>
+        <Muted $small>Alle Daten liegen als Dateien im Ordner ~/.ibis-tutor (pro Kind ein Ordner).</Muted>
+        <Muted $small>Ibis Tutor {__APP_VERSION__}</Muted>
       </Stack>
     </Modal>
   );

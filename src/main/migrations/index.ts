@@ -1,0 +1,14 @@
+// migrations/index.ts – All migrations of the data folder, in order.
+//
+// A new migration: add a file NNN-what-it-does.ts with version = the next number, put it at the end
+// of this list, and add a test with a folder in the old format to test/migrations.test.ts.
+
+import type { Migration } from "./runner.ts";
+import { dataFolderIbisTutor } from "./001-data-folder-ibis-tutor.ts";
+
+export const MIGRATIONS: Migration[] = [
+  dataFolderIbisTutor,
+];
+
+export { migrate, readVersion } from "./runner.ts";
+export type { Migration, MigrationReport } from "./runner.ts";

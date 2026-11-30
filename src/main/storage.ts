@@ -1,9 +1,11 @@
 // storage.ts – The memory of the app.
 //
-// Everything Ibis Tutor remembers is stored as plain files in ~/.ibis-studio.
+// Everything Ibis Tutor remembers is stored as plain files in ~/.ibis-tutor (older versions: ~/.ibis-studio).
 // You can open, back up or track them with git at any time (just like Magpie does).
 //
-//   ~/.ibis-studio/
+//   ~/.ibis-tutor/
+//   ├─ version.json              format of the folder and the migrations that ran (see migrations/)
+//   ├─ backups/                  a copy of the folder from before the last migrations
 //   ├─ parents.json              parents' password (only its "fingerprint", see password.js)
 //   ├─ claude-plugin/            skills for Claude Code (copied in at every start, see plugin.ts)
 //   └─ kids/<id>/
@@ -32,7 +34,9 @@ import os from "node:os";
 import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts";
 
 // For tests you can use another folder: IBIS_HOME=/tmp/test npm start
-export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-studio");
+export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-tutor");
+// Where versions before 1.0.0-alpha.3 kept the data. Migration v1 moves it to HOME.
+export const LEGACY_HOME: string | null = process.env.IBIS_HOME ? null : path.join(os.homedir(), ".ibis-studio");
 
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
 const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json"];

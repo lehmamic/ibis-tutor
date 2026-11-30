@@ -2,6 +2,7 @@
 import type { IbisApi } from "../../shared/types.ts";
 
 declare global {
+  const __APP_VERSION__: string; // from package.json, see electron.vite.config.ts
   interface Window {
     ibis: IbisApi;
   }

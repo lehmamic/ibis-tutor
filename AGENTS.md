@@ -1,6 +1,6 @@
 # Ibis Tutor
 
-Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code (Ibis) begleitet alles wie ein Nachhilfelehrer: Lernziele, Lernplan, Übungen, Arbeitsblätter. Es sitzt in einer Spalte auf jeder Seite und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/ibis/`). Die Arbeit ist in kurze Gespräche geschnitten (talk, practice, Jobs); das Gedächtnis liegt in Dateien (Plan, Lernjournal, Ereignisse). Siehe `README.md` und `docs/architektur.md`.
+Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-tutor` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code (Ibis) begleitet alles wie ein Nachhilfelehrer: Lernziele, Lernplan, Übungen, Arbeitsblätter. Es sitzt in einer Spalte auf jeder Seite und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/ibis/`). Die Arbeit ist in kurze Gespräche geschnitten (talk, practice, Jobs); das Gedächtnis liegt in Dateien (Plan, Lernjournal, Ereignisse). Siehe `README.md` und `docs/architektur.md`.
 
 - Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak. Den Aufbau gleich halten wie im DM-Tool (`~/Data/Repositories/DM-Tool/src/studio`).
 - Code, Bezeichner, Kommentare, MCP-Tools (Namen, Beschreibungen, Parameter) und Anweisungen an Claude (System-Prompts, Skills) auf Englisch, einfach formuliert (Levin liest mit). Texte in der App und alles, was das Kind von Claude liest, auf Deutsch (Schweizer Schreibweise, ss).
@@ -12,8 +12,8 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Was das Kind von Hand tut, wird ein Ereignis (`pushEvent`), damit Ibis es erfährt. Pläne von Ibis prüft `src/shared/plan.ts`.
   - Hintergrund-Jobs und laufende Übungen müssen einen Absturz überstehen (Job-Datei vor dem Start, `tutor/current.json`).
   - Live-Test gegen das echte Claude Code: `node scripts/live-ibis.ts` (nicht Teil von `npm test`).
-- Datenordner `~/.ibis-studio`: Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
-  - Der Ordner trägt eine Formatversion (z.B. `~/.ibis-studio/version.json`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
+- Datenordner `~/.ibis-tutor` (bis 1.0.0-alpha.2 `~/.ibis-studio`): Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
+  - Der Ordner trägt eine Formatversion in `~/.ibis-tutor/version.json`. Die Migrationen liegen in `src/main/migrations/` (Liste `MIGRATIONS`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
   - Eine Migration macht vorher eine Sicherung und lässt sich gefahrlos zweimal ausführen. Jede bekommt einen Test mit einem Ordner im alten Format.
   - Neue Felder sind optional oder bekommen beim Lesen einen Standardwert. Unbekannte oder kaputte Dateien führen zu einem leeren Standardwert, nie zu einem Absturz.
 - Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css` (drei Schichten: Primitive, Semantik, Komponenten; siehe `docs/design-system.md`).
@@ -24,5 +24,6 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Der Hauptprozess prüft alle Eingaben (IDs, Dateinamen, Avatare, SVG von Claude).
   - Eltern-Aktionen (Kind anlegen, Freigabe) laufen nur nach dem Passwort.
   - Keine Geheimnisse ins Repository, keine privaten Angaben aus Heften in Code oder Tests.
+- Version: Semver in `package.json` (`app.getVersion()`, in der Oberfläche `__APP_VERSION__`).
 - Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`).
 - Commit-Nachrichten: ein Satz, klein geschrieben.
