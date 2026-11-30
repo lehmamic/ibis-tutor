@@ -10,6 +10,30 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 4. Die Eltern geben die Vorschläge frei.
 5. Das Kind übt.
 
+## Installieren
+
+Aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases):
+
+**macOS** (Apple Silicon und Intel): `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
+
+Die App ist noch nicht mit einem Apple-Zertifikat signiert, deshalb blockiert macOS sie beim ersten Start. Im Terminal freigeben und starten:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app" && open "/Applications/Ibis Tutor.app"
+```
+
+Oder: Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen».
+
+Für Windows und Linux gibt es noch keine Version.
+
+Selbst installieren:
+
+- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit. Ohne Claude Code geht alles andere weiterhin, nur Ibis nicht.
+
+Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand.
+
+Was sich geändert hat: die Release Notes bei jedem Release.
+
 ## Starten
 
 ```sh
@@ -39,7 +63,7 @@ Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Beim ersten Öffnen sagt macOS deshalb, die App könne nicht überprüft werden. Dann: Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen». Oder im Terminal: `xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"`.
+Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Wie man sie trotzdem öffnet, steht unter [Installieren](#installieren).
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 
