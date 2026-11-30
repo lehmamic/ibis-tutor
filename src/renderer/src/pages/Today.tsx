@@ -6,7 +6,7 @@ import { Ibis } from "../components/Pictures.tsx";
 import { StepCard } from "../components/StepCard.tsx";
 import { GoalCard } from "./Plan.tsx";
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats } from "./pages.styled.tsx";
+import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } from "./pages.styled.tsx";
 import { WEEKDAYS, pretty, toDate, today } from "../../../shared/dates.ts";
 import { daySummary } from "../../../shared/plan.ts";
 import { levelFromStars } from "../../../shared/progress.ts";
@@ -52,6 +52,7 @@ export function Today() {
       )}
       {waiting > 0 && <Notice>📬 Ibis hat {waiting} Ergebnis(se) vorbereitet. Papa oder Mama muss sie noch freigeben. <a href="#material">Ansehen</a></Notice>}
 
+      <TodayColumns>
       <Stack $gap="12px">
         <Spread><h2>Heute dran</h2><a href="#plan">Ganzer Lernplan →</a></Spread>
         {late.map((s) => <StepCard key={s.id} step={s} />)}
@@ -65,6 +66,7 @@ export function Today() {
         {!todays.some((s) => s.status === "open") && !late.length && next.map((s) => <StepCard key={s.id} step={s} showDate />)}
       </Stack>
 
+      <Stack>
       {active.length > 0 && (
         <Stack $gap="12px">
           <h2>Meine Lernziele</h2>
@@ -87,6 +89,8 @@ export function Today() {
           ))}
         </LoadChart>
       </Sheet>
+      </Stack>
+      </TodayColumns>
     </Stack>
   );
 }

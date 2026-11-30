@@ -203,3 +203,12 @@ export const TopicList = styled.ul`
   font-size: 0.9rem;
   li + li { margin-top: 2px; }
 `;
+
+// «Heute» on a wide window: steps on the left, goals and the week on the right.
+export const TodayColumns = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+  @media (min-width: 1500px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+`;

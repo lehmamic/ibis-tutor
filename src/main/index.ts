@@ -55,8 +55,10 @@ function openWindow(): void {
   if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
 }
 
-// Self test: IBIS_SMOKE=picture.png npm start → takes a screenshot and quits.
+// Self test: IBIS_SMOKE=picture.png npm start → takes a screenshot and quits (IBIS_SMOKE_SIZE=1920x1080 for another window size).
 function smokeTest(w: BrowserWindow, picture: string): void {
+  const size = /^(\d+)x(\d+)$/.exec(process.env.IBIS_SMOKE_SIZE || ""); // e.g. IBIS_SMOKE_SIZE=1920x1080
+  if (size) w.setSize(Number(size[1]), Number(size[2]));
   const errors: string[] = [];
   w.webContents.on("console-message", (e) => { if (e.level === "error") errors.push(e.message); });
   w.webContents.once("did-finish-load", () => setTimeout(async () => {
