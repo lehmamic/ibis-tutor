@@ -105,6 +105,7 @@
   --accent-bar: 4px;                /* the bar next to the active page */
   --choice-min: 120px;              /* answer buttons of a choice task */
   --stat-min: 96px;                 /* the small number tiles on «Heute» */
+  --coach-min: 64px;                /* Ibis' speech bubble above a task keeps this height */
   /* calendar and week chart */
   --calendar-day-min: 118px;
   --chart-h: 130px;

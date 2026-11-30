@@ -53,7 +53,7 @@ export const CoachRow = styled.div`
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
   align-items: end;
-  min-height: 64px; /* keeps its place while Ibis thinks, so the task does not jump */
+  min-height: var(--coach-min); /* keeps its place while Ibis thinks, so the task does not jump */
 `;
 
 export const CoachBubble = styled.div`
