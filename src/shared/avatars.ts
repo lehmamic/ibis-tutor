@@ -31,6 +31,33 @@ const bamboo = (x: number) =>
 const sea = (y: number) =>
   `<rect y="${y}" width="160" height="${160 - y}" fill="#2a8fd8"/><path d="M0 ${y} q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#e3f4ff" stroke-width="3"/>`;
 
+// The four-pointed sparkle from manga pictures.
+const sparkle = (x: number, y: number, s = 6, color = "#fff") =>
+  `<path d="M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s}z" fill="${color}"/>`;
+// Happy closed eyes, like ^^ in a manga.
+const happyEyes = (x1: number, x2: number, y: number) =>
+  [x1, x2].map((x) => `<path d="M${x - 6} ${y + 2} q6 -8 12 0" fill="none" stroke="#2b2233" stroke-width="2.6" stroke-linecap="round"/>`).join("");
+// A Japanese paper lantern.
+const lantern = (x: number, y: number) =>
+  `<line x1="${x}" y1="0" x2="${x}" y2="${y - 14}" stroke="#5d4037" stroke-width="1.5"/><rect x="${x - 8}" y="${y - 16}" width="16" height="4" rx="1" fill="#3b3040"/>` +
+  `<ellipse cx="${x}" cy="${y}" rx="12" ry="14" fill="#e53935"/><path d="M${x - 12} ${y} h24 M${x - 10} ${y - 7} h20 M${x - 10} ${y + 7} h20" stroke="#b71c1c" stroke-width="1.2"/>` +
+  `<rect x="${x - 8}" y="${y + 12}" width="16" height="4" rx="1" fill="#3b3040"/>`;
+
+// A kitten: ears, body, head, then the parts that make each one different.
+type KittenParts = { fur: string; inner: string; line?: string; marks?: string; outfit?: string; face?: string; over?: string };
+const kitten = (k: KittenParts) => {
+  const edge = k.line ? ` stroke="${k.line}" stroke-width="2"` : "";
+  return `<defs><clipPath id="hc"><ellipse cx="80" cy="98" rx="38" ry="32"/></clipPath></defs>` +
+    `<polygon points="48,82 50,40 78,62"${edge} fill="${k.fur}"/><polygon points="112,82 110,40 82,62"${edge} fill="${k.fur}"/>` +
+    `<polygon points="54,72 55,50 70,63" fill="${k.inner}"/><polygon points="106,72 105,50 90,63" fill="${k.inner}"/>` +
+    `<ellipse cx="80" cy="150" rx="34" ry="22"${edge} fill="${k.fur}"/>` + (k.outfit || "") +
+    `<ellipse cx="80" cy="98" rx="38" ry="32"${edge} fill="${k.fur}"/>` +
+    (k.marks ? `<g clip-path="url(#hc)">${k.marks}</g>` : "") +
+    (k.face ?? eyes(66, 94, 98, 6) + cheeks(55, 105, 110) + `<path d="M77 106 h6 l-3 3z" fill="#ff8fab"/>` + catMouth(80, 111)) +
+    `<path d="M44 104 h-14 M44 110 h-12 M116 104 h14 M116 110 h12" stroke="${k.line || "#8a7f8e"}" stroke-width="1.3" stroke-linecap="round"/>` +
+    (k.over || "");
+};
+
 const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">${body}</svg>`;
 
 // ---------- The figures ----------
@@ -180,14 +207,118 @@ const penguin = svg(sky("#e3f2fd", "#bbdefb") + `<path d="M0 132 q80 -14 160 0 v
   `<path d="M46 124 q34 12 68 0 l2 8 q-36 12 -72 0z" fill="#e53935"/><path d="M100 130 l6 18 -12 -4z" fill="#e53935"/>` +
   eyes(66, 94, 98) + `<path d="M74 106 l6 6 6 -6z" fill="#ffa000"/>` + cheeks(55, 105, 110));
 
+// ---------- Kittens ----------
+const sakuraKitten = svg(sky("#ffe6f0", "#ffcfe0") + blossom(22, 30, 1.2) + blossom(138, 26) + blossom(144, 96, 1.1) + blossom(16, 110, 0.9) +
+  sparkle(36, 64, 6) + sparkle(128, 58, 5) +
+  kitten({ fur: "#fffaf6", inner: "#ffc0d6", line: "#f1c3cf",
+    marks: `<ellipse cx="54" cy="78" rx="22" ry="18" fill="#ffa64d"/><ellipse cx="110" cy="80" rx="14" ry="12" fill="#3b3040"/>`,
+    outfit: `<ellipse cx="80" cy="128" rx="20" ry="5" fill="#ff7aa8"/><circle cx="80" cy="134" r="5" fill="#ffd54f"/>`,
+    over: `<path d="M98 56 l12 -10 v20z M122 56 l-12 -10 v20z" fill="#ff5c93"/><circle cx="110" cy="56" r="4.5" fill="#ff8fb3"/>` }));
+
+const ninjaKitten = svg(sky("#1f1d47", "#4b2d6b") + `<circle cx="124" cy="36" r="18" fill="#fff3b0"/>` + stars([[24, 22, 1.4], [56, 14, 1], [20, 70, 1.2]]) +
+  `<path d="M0 128 h40 l6 -12 h-52z M118 128 l8 -14 h34 v14z" fill="#141233"/><rect y="126" width="160" height="34" fill="#141233"/>` +
+  kitten({ fur: "#2f2b3a", inner: "#ff8fab",
+    outfit: `<path d="M46 140 q34 -12 68 0 v20 h-68z" fill="#3b3550"/>`,
+    face: `<path d="M44 102 q36 -6 72 0 v10 q-6 14 -36 16 q-30 -2 -36 -16z" fill="#c62828"/><path d="M114 104 q16 0 24 10 q-12 2 -22 -2z" fill="#c62828"/>` +
+      [66, 94].map((x) => `<ellipse cx="${x}" cy="90" rx="7" ry="8" fill="#ffd54f"/><ellipse cx="${x}" cy="90" rx="2.6" ry="6" fill="#1a1722"/><circle cx="${x + 2.5}" cy="86.5" r="2" fill="#fff"/>`).join(""),
+    over: sparkle(30, 96, 5, "#fff3b0") }));
+
+const moonKitten = svg(sky("#232a6b", "#5a3f8f") + stars([[20, 26, 1.4], [44, 12, 1], [140, 20, 1.3], [146, 70, 1], [16, 84, 1.1]]) + sparkle(130, 44, 7, "#fff3b0") +
+  `<path d="M6 160 a60 60 0 0 1 60 -60 a46 46 0 0 0 -32 60z" fill="#fff3b0"/>` +
+  kitten({ fur: "#c3c8dc", inner: "#f3b4d0",
+    marks: `<path d="M68 66 q4 10 0 16 M80 66 v18 M92 66 q-4 10 0 16" stroke="#9aa1bb" stroke-width="3" fill="none"/>`,
+    face: happyEyes(66, 94, 96) + cheeks(55, 105, 108) + `<path d="M77 104 h6 l-3 3z" fill="#ff8fab"/>` + catMouth(80, 109),
+    over: `<path d="M56 64 q-6 -26 22 -30 q-12 10 -10 28z" fill="#5c6bc0"/><circle cx="60" cy="36" r="5" fill="#fff"/>` }));
+
+const schoolKitten = svg(sky("#cfeaff", "#fbe3f0") + blossom(20, 24) + blossom(144, 34, 1.2) + blossom(132, 120) + sparkle(30, 78, 6) + sparkle(140, 76, 4) +
+  kitten({ fur: "#ffb366", inner: "#ffd7b0",
+    marks: `<path d="M68 66 q4 10 0 16 M80 66 v18 M92 66 q-4 10 0 16 M44 96 h10 M44 104 h8 M116 96 h-10 M116 104 h-8" stroke="#e08a35" stroke-width="3.2" fill="none" stroke-linecap="round"/>`,
+    outfit: `<path d="M46 136 l34 18 34 -18 v24 h-68z" fill="#fff"/><path d="M50 132 l30 16 30 -16 l4 8 -34 18 -34 -18z" fill="#283593"/>` +
+      `<path d="M72 148 l8 4 8 -4 -4 12 h-8z" fill="#e53935"/>`,
+    face: [66, 94].map((x) => `<ellipse cx="${x}" cy="98" rx="6.5" ry="8" fill="#2b2233"/>` + sparkle(x + 1, 95, 3.6) + `<circle cx="${x - 2.5}" cy="102" r="1.2" fill="#fff"/>`).join("") +
+      cheeks(55, 105, 110) + `<path d="M77 106 h6 l-3 3z" fill="#ff8fab"/>` + catMouth(80, 111) }));
+
+const ramenKitten = svg(sky("#fff0d6", "#ffd9a8") +
+  `<rect width="160" height="26" fill="#c62828"/><path d="M52 0 v26 M108 0 v26" stroke="#fff0d6" stroke-width="3"/><circle cx="80" cy="13" r="7" fill="#fff0d6"/>` +
+  kitten({ fur: "#f3f0ec", inner: "#ffc0d6", line: "#d9cfc6",
+    marks: `<ellipse cx="106" cy="76" rx="18" ry="14" fill="#9e9e9e"/>`,
+    face: happyEyes(66, 94, 96) + cheeks(55, 105, 108) + `<path d="M77 104 h6 l-3 3z" fill="#ff8fab"/><path d="M72 110 q8 10 16 0z" fill="#e57373"/>` }) +
+  `<path d="M22 126 h116 q-6 34 -58 34 q-52 0 -58 -34z" fill="#e53935"/><path d="M30 136 h100" stroke="#ffcdd2" stroke-width="3" stroke-dasharray="6 5"/>` +
+  `<ellipse cx="80" cy="126" rx="58" ry="8" fill="#ffcc80"/><path d="M40 126 q8 -6 16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke="#fff3c4" stroke-width="3"/>` +
+  `<ellipse cx="54" cy="124" rx="9" ry="6" fill="#fff"/><ellipse cx="54" cy="124" rx="4.5" ry="3.5" fill="#ffb300"/>` +
+  `<ellipse cx="104" cy="124" rx="9" ry="6" fill="#fff"/><path d="M104 124 m-5 0 a5 4 0 1 0 5 -4" fill="none" stroke="#f06292" stroke-width="1.6"/>` +
+  `<path d="M118 92 L96 130 M128 96 L104 132" stroke="#8d6e63" stroke-width="3.5" stroke-linecap="round"/>`);
+
+const rainKitten = svg(sky("#b9d3ea", "#dfeaf5") +
+  [[14, 30], [40, 70], [26, 110], [136, 96], [146, 40], [120, 130], [50, 20]].map(([x, y]) => `<path d="M${x} ${y} l-4 10" stroke="#7aa6cf" stroke-width="2" stroke-linecap="round"/>`).join("") +
+  `<path d="M28 58 q52 -62 104 0z" fill="#d32f2f"/><path d="M80 4 v54 M54 30 q12 -18 26 -26 M106 30 q-12 -18 -26 -26 M28 58 q26 -20 52 -54 M132 58 q-26 -20 -52 -54" stroke="#9a1f1f" stroke-width="1.4" fill="none"/>` +
+  `<path d="M28 58 q13 6 26 0 q13 6 26 0 q13 6 26 0 q13 6 26 0" fill="none" stroke="#9a1f1f" stroke-width="2"/>` +
+  kitten({ fur: "#ffffff", inner: "#ffc0d6", line: "#c9d6e3",
+    outfit: `<path d="M46 140 q34 -14 68 0 v20 h-68z" fill="#ffd54f"/><circle cx="80" cy="146" r="2.5" fill="#f9a825"/><circle cx="80" cy="154" r="2.5" fill="#f9a825"/>` }) +
+  `<path d="M120 58 v76 q0 8 -8 8" fill="none" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>`);
+
+// ---------- More Japanese animals ----------
+const kitsune = svg(sky("#ffb199", "#ffe0c2") +
+  `<rect x="22" y="40" width="10" height="90" fill="#d84315"/><rect x="128" y="40" width="10" height="90" fill="#d84315"/>` +
+  `<path d="M8 32 q72 -14 144 0 v9 q-72 -12 -144 0z" fill="#2b2233"/><rect x="14" y="52" width="132" height="7" fill="#d84315"/>` +
+  `<rect y="130" width="160" height="30" fill="#e7b48a"/>` +
+  `<polygon points="48,82 54,36 80,66" fill="#fffdf8" stroke="#f0d7c6" stroke-width="2"/><polygon points="112,82 106,36 80,66" fill="#fffdf8" stroke="#f0d7c6" stroke-width="2"/>` +
+  `<polygon points="54,74 57,48 72,66" fill="#ff6e6e"/><polygon points="106,74 103,48 88,66" fill="#ff6e6e"/>` +
+  `<ellipse cx="80" cy="150" rx="34" ry="22" fill="#fffdf8"/><path d="M60 132 l20 14 20 -14" fill="none" stroke="#d32f2f" stroke-width="5"/><circle cx="80" cy="146" r="5" fill="#ffd54f"/>` +
+  `<ellipse cx="80" cy="96" rx="38" ry="33" fill="#fffdf8" stroke="#f0d7c6" stroke-width="2"/>` +
+  `<path d="M80 68 q-5 8 0 14 q5 -6 0 -14z" fill="#e53935"/><path d="M56 88 q6 -6 14 -4 M104 88 q-6 -6 -14 -4" stroke="#e53935" stroke-width="3" stroke-linecap="round" fill="none"/>` +
+  eyes(66, 94, 98) + cheeks(56, 104, 110) + `<ellipse cx="80" cy="108" rx="4" ry="3" fill="#2b2233"/>` + catMouth(80, 113) + sparkle(130, 100, 5, "#fff"));
+
+const onigiriHamster = svg(sky("#d7f5e6", "#b8ead0") + sparkle(28, 30, 7) + sparkle(134, 36, 5) + sparkle(140, 120, 6) +
+  `<circle cx="52" cy="66" r="12" fill="#f2b880"/><circle cx="108" cy="66" r="12" fill="#f2b880"/><circle cx="52" cy="66" r="6" fill="#ffc0d6"/><circle cx="108" cy="66" r="6" fill="#ffc0d6"/>` +
+  `<ellipse cx="80" cy="112" rx="50" ry="46" fill="#f2b880"/><ellipse cx="80" cy="126" rx="30" ry="28" fill="#fff3e3"/>` +
+  `<path d="M80 72 v14" stroke="#d99256" stroke-width="5" stroke-linecap="round"/>` +
+  eyes(64, 96, 96, 5.5) + cheeks(50, 110, 108) + `<ellipse cx="80" cy="104" rx="3" ry="2" fill="#ff8fab"/>` + catMouth(80, 108) +
+  `<path d="M80 114 l-22 34 h44z" fill="#fff" stroke="#e0e0e0" stroke-width="1.5" stroke-linejoin="round"/><rect x="66" y="136" width="28" height="12" fill="#2e4a3a"/>` +
+  `<ellipse cx="58" cy="140" rx="8" ry="6" fill="#f2b880"/><ellipse cx="102" cy="140" rx="8" ry="6" fill="#f2b880"/>`);
+
+const redPanda = svg(sky("#ffe5d0", "#fff4ea") +
+  `<polygon points="18,124 70,56 122,124" fill="#8ea6c9"/><path d="M57 73 l13 -17 13 17 -6 -3 -7 6 -7 -6z" fill="#fff"/>` +
+  `<rect y="122" width="160" height="38" fill="#9ccc65"/>` + blossom(136, 30, 1.1) + blossom(144, 66, 0.9) +
+  `<path d="M120 160 q30 -10 26 -40 q-10 6 -12 14 q-6 -6 -14 -2 q6 8 0 28z" fill="#c8502a"/><path d="M134 136 l10 -4 M130 148 l12 -3" stroke="#7a2e14" stroke-width="4"/>` +
+  `<polygon points="46,76 50,42 74,62" fill="#c8502a" stroke="#fff" stroke-width="3"/><polygon points="114,76 110,42 86,62" fill="#c8502a" stroke="#fff" stroke-width="3"/>` +
+  `<ellipse cx="80" cy="150" rx="34" ry="22" fill="#5d2a1a"/>` +
+  `<ellipse cx="80" cy="98" rx="40" ry="33" fill="#c8502a"/>` +
+  `<path d="M42 104 q10 24 38 24 q28 0 38 -24 q-12 2 -22 -6 q-8 8 -16 8 q-8 0 -16 -8 q-10 8 -22 6z" fill="#fff8f0"/>` +
+  `<ellipse cx="62" cy="80" rx="8" ry="5" fill="#fff8f0"/><ellipse cx="98" cy="80" rx="8" ry="5" fill="#fff8f0"/>` +
+  `<path d="M60 92 q-4 14 -12 20 M100 92 q4 14 12 20" stroke="#7a2e14" stroke-width="5" stroke-linecap="round" fill="none"/>` +
+  eyes(66, 94, 96) + cheeks(56, 104, 110) + `<ellipse cx="80" cy="106" rx="4.5" ry="3" fill="#2b2233"/>` + catMouth(80, 111));
+
+const kimonoKoala = svg(sky("#2c2c5e", "#5b3f86") + lantern(22, 46) + lantern(138, 40) + sparkle(42, 90, 4, "#ffe082") + sparkle(124, 86, 5, "#ffe082") +
+  `<circle cx="42" cy="78" r="22" fill="#9aa3b5"/><circle cx="118" cy="78" r="22" fill="#9aa3b5"/><circle cx="42" cy="78" r="12" fill="#f3d4e1"/><circle cx="118" cy="78" r="12" fill="#f3d4e1"/>` +
+  `<path d="M44 160 v-22 q36 -14 72 0 v22z" fill="#3949ab"/><path d="M58 132 l22 26 22 -26" fill="none" stroke="#fff" stroke-width="6"/>` +
+  `<path d="M58 132 l22 26" stroke="#e53935" stroke-width="3"/><rect x="44" y="150" width="72" height="10" fill="#ffca28"/>` +
+  [[54, 146], [104, 144], [68, 156]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#9fa8da"/>`).join("") +
+  `<ellipse cx="80" cy="98" rx="38" ry="33" fill="#aab3c5"/><ellipse cx="80" cy="112" rx="18" ry="12" fill="#e3e7ef"/>` +
+  `<ellipse cx="80" cy="102" rx="9" ry="11" fill="#3b3550"/><ellipse cx="77" cy="98" rx="2.5" ry="3" fill="#6b6585"/>` +
+  eyes(62, 98, 92) + cheeks(52, 108, 108) + smile(80, 116, 5) +
+  `<path d="M96 66 q10 -10 18 -2 q-8 6 -18 2z" fill="#f48fb1"/><circle cx="104" cy="66" r="2.5" fill="#fff"/>`);
+
 // The gallery in groups. The first one is the default for a new kid.
 export const AVATAR_GALLERY: { group: string; avatars: GalleryAvatar[] }[] = [
+  { group: "Kätzchen", avatars: [
+    { id: "sakura-kitten", name: "Sakura-Kätzchen", svg: sakuraKitten },
+    { id: "school-kitten", name: "Schul-Kätzchen", svg: schoolKitten },
+    { id: "moon-kitten", name: "Mond-Kätzchen", svg: moonKitten },
+    { id: "rain-kitten", name: "Regen-Kätzchen", svg: rainKitten },
+    { id: "ramen-kitten", name: "Ramen-Kätzchen", svg: ramenKitten },
+    { id: "ninja-kitten", name: "Ninja-Kätzchen", svg: ninjaKitten },
+  ] },
   { group: "Herzig & japanisch", avatars: [
     { id: "sakura-bunny", name: "Sakura-Häschen", svg: sakuraBunny },
     { id: "moon-bunny", name: "Mond-Häschen", svg: moonBunny },
     { id: "lucky-cat", name: "Glückskatze", svg: luckyCat },
     { id: "tanuki", name: "Tanuki", svg: tanuki },
     { id: "shiba", name: "Shiba", svg: shiba },
+    { id: "kitsune", name: "Kitsune", svg: kitsune },
+    { id: "onigiri-hamster", name: "Onigiri-Hamster", svg: onigiriHamster },
+    { id: "red-panda", name: "Roter Panda", svg: redPanda },
+    { id: "kimono-koala", name: "Kimono-Koala", svg: kimonoKoala },
   ] },
   { group: "Ninja & Samurai", avatars: [
     { id: "ninja-fox", name: "Ninja-Fuchs", svg: ninjaFox },
@@ -207,4 +338,4 @@ export const AVATAR_GALLERY: { group: string; avatars: GalleryAvatar[] }[] = [
 ];
 
 export const avatarUrl = (svg: string): string => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-export const DEFAULT_AVATAR = avatarUrl(sakuraBunny);
+export const DEFAULT_AVATAR = avatarUrl(sakuraKitten);
