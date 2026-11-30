@@ -53,8 +53,9 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      // Only an Escape pressed in the profile area is used up. Elsewhere (a search field, a dialog) it keeps its own meaning too.
+      if (areaRef.current?.contains(e.target as Node)) e.preventDefault();
       closeMenu();
-      e.preventDefault(); // This Escape is used up, other handlers should not act on it too.
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("focusout", onFocusOut);
