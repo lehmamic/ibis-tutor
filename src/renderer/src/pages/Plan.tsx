@@ -183,15 +183,17 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   return (
     <form onSubmit={async (e) => {
       e.preventDefault();
-      const r = await ibis.updateGoal(profile.id, goal.id, { title, date, subject, topics: lines(topics) });
+      const dateChanged = date !== (goal.targetDate ?? "");
+      // The date is only sent (and checked) when it changed, so a goal due today can still get a new title
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics) });
       if (failed(r)) return setError(r.error);
       await reload();
-      onDone(date !== (goal.targetDate ?? "") ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
+      onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
     }}>
       <Stack $gap="10px">
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
-          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
+          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={date === (goal.targetDate ?? "") ? undefined : addDays(today(), 1)} value={date} onChange={setDate} /></Field>
           <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         </Grid>
         <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />

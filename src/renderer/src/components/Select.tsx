@@ -48,14 +48,15 @@ type Props = {
 };
 
 export function Select({ value, options, onChange, placeholder = "Wählen …", disabled, small, auto, style, ...rest }: Props) {
-  const pop = usePopover();
   const button = useRef<HTMLButtonElement>(null);
+  const pop = usePopover(button);
   const listId = useId();
   const selected = options.findIndex((o) => o.value === value);
   const [active, setActive] = useState(0);
   const optionId = (i: number) => listId + "-" + i;
 
-  useEffect(() => { if (pop.open) setActive(Math.max(selected, 0)); }, [pop.open]);
+  const [typed, setTyped] = useState(-1); // an entry found by typing while the list was closed
+  useEffect(() => { if (pop.open) setActive(typed >= 0 ? typed : Math.max(selected, 0)); else setTyped(-1); }, [pop.open]);
   useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
 
   const choose = (i: number) => {
@@ -80,9 +81,10 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
     if (!pop.open) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pop.show(); }
       else if (e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Like a normal select: typing a letter chooses the next matching entry without opening the list
-        const i = byLetter(e.key, selected < 0 ? -1 : selected);
-        if (i >= 0 && options[i].value !== value) onChange(options[i].value);
+        // Typing a letter opens the list at the next matching entry; Enter then chooses it.
+        // (Choosing right away would be risky: some selects act at once, e.g. «Fach ändern».)
+        const i = byLetter(e.key, selected);
+        if (i >= 0) { pop.show(); setTyped(i); }
       }
       return;
     }

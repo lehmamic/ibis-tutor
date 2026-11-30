@@ -6,7 +6,7 @@
 // The panel uses the browser's popover feature: it lies above everything (also above a <dialog>),
 // closes with Escape or a click outside, and sits next to its field with CSS anchor positioning.
 // If there is no room below the field, it opens above it (position-try-fallbacks: flip-block).
-import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type RefObject } from "react";
 import { styled, css } from "next-yak";
 
 export const FieldButton = styled.button<{ $small?: boolean; $auto?: boolean; $empty?: boolean }>`
@@ -57,7 +57,9 @@ export const PopoverPanel = styled.div`
 `;
 
 // Wires a field and its popover together. Put {...field} on the button and {...panel} on the PopoverPanel.
-export function usePopover() {
+// `field` is the button: focus goes back to it when the popover closes while the focus was inside,
+// and the popover closes when the focus leaves it (Tab).
+export function usePopover(field: RefObject<HTMLElement | null>) {
   const id = useId();
   const anchor = "--pop-" + id.replace(/[^a-zA-Z0-9]/g, "");
   const ref = useRef<HTMLDivElement>(null);
@@ -65,7 +67,12 @@ export function usePopover() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const onToggle = (e: Event) => setOpen((e as ToggleEvent).newState === "open");
+    const onToggle = (e: Event) => {
+      const isOpen = (e as ToggleEvent).newState === "open";
+      setOpen(isOpen);
+      // Closed with Escape or a click outside: the focused day is gone, so focus goes back to the field
+      if (!isOpen && (el.contains(document.activeElement) || document.activeElement === document.body)) field.current?.focus();
+    };
     el.addEventListener("toggle", onToggle);
     return () => el.removeEventListener("toggle", onToggle);
   }, []);
@@ -80,6 +87,10 @@ export function usePopover() {
       // Our fields often sit inside a <label>. A click inside the panel would otherwise "click the label"
       // again, and that would toggle the popover.
       onClick: (e: MouseEvent) => e.preventDefault(),
+      onBlur: (e: FocusEvent) => {
+        const next = e.relatedTarget as Node | null;
+        if (next && !ref.current?.contains(next) && next !== field.current && isOpen()) ref.current?.hidePopover();
+      },
     },
   };
 }

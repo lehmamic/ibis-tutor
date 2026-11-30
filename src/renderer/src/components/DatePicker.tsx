@@ -5,13 +5,13 @@
 // The value is a date as text ("2026-12-04"), "" means no date (only with `clearable` can it be removed again). Days before `min` cannot be chosen.
 // Keyboard in the calendar: arrow keys move by a day or a week, Page Up/Down by a month,
 // Home/End to the start or end of the week, Enter chooses, Escape closes.
-// For `required` and `min`, a hidden input takes part in the form check, so the form shows the
-// usual hint and does not submit.
+// For `required` and `min`, a hidden input takes part in the form check: the form does not submit,
+// the calendar opens and says why.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { styled, css } from "next-yak";
 import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today } from "../../../shared/dates.ts";
 import { FieldButton, PopoverPanel, usePopover } from "./Popover.styled.tsx";
-import { CalendarDays, ChevronLeft, ChevronRight, Icon } from "./Icon.tsx";
+import { CalendarDays, ChevronLeft, ChevronRight, Icon, TriangleAlert } from "./Icon.tsx";
 import { Button } from "./ui.styled.tsx";
 
 const Wrap = styled.span<{ $auto?: boolean }>`
@@ -76,6 +76,19 @@ const Day = styled.button<{ $outside: boolean; $today: boolean; $selected: boole
   `}
 `;
 
+const Problem = styled.p`
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 500;
+`;
+
 const Foot = styled.div`
   display: flex;
   justify-content: flex-end;
@@ -110,8 +123,9 @@ type Props = {
 };
 
 export function DatePicker({ value, onChange, min, required, clearable, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
-  const pop = usePopover();
   const button = useRef<HTMLButtonElement>(null);
+  const pop = usePopover(button);
+  const [problem, setProblem] = useState(""); // why the form check failed, shown in the calendar
   const grid = useRef<HTMLDivElement>(null);
   const check = useRef<HTMLInputElement>(null);
   const [focus, setFocus] = useState(value || today());
@@ -129,9 +143,11 @@ export function DatePicker({ value, onChange, min, required, clearable, small, a
     if (pop.open) grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
   }, [focus, pop.open]);
   // The form check: missing or too early date
+  const invalid = required && !value ? "Wähle ein Datum." : value && min && value < min ? "Wähle ein Datum ab " + prettyLong(min) + "." : "";
   useEffect(() => {
-    check.current?.setCustomValidity(value && min && value < min ? "Wähle ein Datum ab " + prettyLong(min) + "." : "");
-  }, [value, min]);
+    check.current?.setCustomValidity(invalid);
+    if (!invalid) setProblem("");
+  }, [invalid]);
 
   const pick = (d: string) => {
     if (!allowed(d)) return;
@@ -175,8 +191,9 @@ export function DatePicker({ value, onChange, min, required, clearable, small, a
       </FieldButton>
       {/* After the button, so a wrapping <label> belongs to the button. A failed check opens the calendar instead. */}
       <Check ref={check} tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => {}}
-        onInvalid={(e) => { e.preventDefault(); button.current?.focus(); pop.show(); }} />
-      <PopoverPanel {...pop.panel} role="dialog" aria-label={rest["aria-label"] ?? "Datum wählen"}>
+        onInvalid={(e) => { e.preventDefault(); setProblem(invalid); button.current?.focus(); pop.show(); }} />
+      <PopoverPanel {...pop.panel} style={{ ...pop.panel.style, maxHeight: "none" }} role="dialog" aria-label={rest["aria-label"] ?? "Datum wählen"}>
+        {problem && <Problem role="alert"><Icon of={TriangleAlert} size={16} /> {problem}</Problem>}
         <Head>
           <Button type="button" $small $variant="quiet" aria-label="Voriger Monat" disabled={!!min && month <= monthStart(min)}
             onClick={() => setFocus(shiftMonth(focus, -1) < (min ?? "") ? min! : shiftMonth(focus, -1))}><Icon of={ChevronLeft} size={18} /></Button>
