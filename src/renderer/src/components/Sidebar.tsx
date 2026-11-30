@@ -1,5 +1,5 @@
 // Sidebar.tsx – The menu on the left: pages, and the button for the profile.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
@@ -27,29 +27,39 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const { profile, inbox } = useKid();
   const [menuOpen, setMenuOpen] = useState(false);
   const waiting = inbox.filter((j) => j.status === "waiting").length;
-  const choose = (action: () => void) => () => { setMenuOpen(false); action(); };
   const areaRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
-  // While the menu is open, it closes when a click or the keyboard focus goes somewhere else, or on Escape.
+  // Close the menu. If the keyboard focus was in it, give the focus back to the profile button so it is not lost.
+  const closeMenu = () => {
+    const hadFocus = areaRef.current?.contains(document.activeElement) ?? false;
+    setMenuOpen(false);
+    if (hadFocus) buttonRef.current?.focus();
+  };
+  const choose = (action: () => void) => () => { closeMenu(); action(); };
+
+  // While the menu is open, it closes on a click somewhere else, when the keyboard focus leaves it, or on Escape.
   useEffect(() => {
     if (!menuOpen) return;
-    const outside = (e: Event) => {
+    const onPointer = (e: PointerEvent) => {
       if (!areaRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
-      // If the focus was in the menu, give it back to the profile button so it is not lost.
-      const hadFocus = areaRef.current?.contains(document.activeElement) ?? false;
-      setMenuOpen(false);
-      if (hadFocus) buttonRef.current?.focus();
+    // Only focus that moves from inside the menu to somewhere else counts, not focus that other parts of the app set.
+    const onFocusOut = (e: FocusEvent) => {
+      const area = areaRef.current;
+      const to = e.relatedTarget as Node | null;
+      if (area?.contains(e.target as Node) && to && !area.contains(to)) setMenuOpen(false);
     };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented) closeMenu();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
@@ -68,13 +78,13 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
 
       {/* One button shows who is learning. Clicking opens the menu to switch, edit, or go to the parents' area. */}
       <ProfileArea ref={areaRef}>
-        <MeButton ref={buttonRef} type="button" aria-expanded={menuOpen} aria-controls="profile-menu" onClick={() => setMenuOpen(!menuOpen)}>
+        <MeButton ref={buttonRef} type="button" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} onClick={() => setMenuOpen(!menuOpen)}>
           <Avatar profile={profile} size={44} />
           <span style={{ flex: 1 }}><b>{profile.nickname}</b><small>{profile.grade}</small></span>
           <Icon of={menuOpen ? ChevronUp : ChevronDown} size={18} />
         </MeButton>
         {menuOpen && (
-          <Menu id="profile-menu">
+          <Menu id={menuId}>
             {kids.filter((k) => k.id !== profile.id).map((k) => (
               <button key={k.id} type="button" onClick={choose(() => onSwitchKid(k.id))}>
                 <Avatar profile={k} size={28} /> {k.nickname} · {k.grade}
