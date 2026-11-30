@@ -25,7 +25,9 @@ jobs:
       matrix:
         include:
           - name: mac
-            os: macos-latest
+            # Intel runner: GitHub often has no free Apple Silicon runner (jobs got cancelled after 15 minutes).
+            # The dmg is universal anyway, so it runs on both kinds of Mac.
+            os: macos-15-intel
             files: release/*.dmg
           # Windows later: electron-builder.yml already has a "win" section (nsis installer).
           # - name: windows
