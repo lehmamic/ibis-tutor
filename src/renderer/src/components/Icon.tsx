@@ -14,6 +14,6 @@ export function Icon({ of: Of, size, label, className }: { of: LucideIcon; size?
 
 export {
   AlarmClock, ArrowRight, Award, BookOpen, CalendarDays, Camera, Check, ChevronDown, ChevronUp, ClipboardCheck, FileText, Flame, Hand, ImageUp,
-  Inbox, Layers, Library, Lightbulb, Lock, MessageCircleQuestion, Monitor, NotebookPen, Paperclip, PartyPopper, Pencil,
-  PencilLine, Plus, Printer, RotateCcw, Send, Sparkles, Star, Sun, Target, Timer, Trash2, TriangleAlert, Upload, X,
+  Images, Inbox, Layers, Library, Lightbulb, Lock, MessageCircleQuestion, Monitor, NotebookPen, Paperclip, PartyPopper, Pencil,
+  PencilLine, Plus, Printer, RotateCcw, Send, Smile, Sparkles, Star, Sun, Target, Timer, Trash2, TriangleAlert, Upload, WandSparkles, X,
 } from "lucide-react";

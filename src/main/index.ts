@@ -8,6 +8,7 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as jobs from "./jobs.ts";
@@ -78,14 +79,14 @@ function smokeTest(w: BrowserWindow, picture: string): void {
 
 // ---------- Checking what the user interface sends ----------
 function checkAvatar(a: unknown): string {
-  if (typeof a !== "string") return "🦉";
+  if (typeof a !== "string") return DEFAULT_AVATAR;
   if (a.length <= 16 && !a.startsWith("data:")) return a; // emoji
   if (/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(a) && a.length < 400_000) return a; // photo
   if (a.startsWith("data:image/svg+xml")) { // drawing
     const svg = safeSvg(decodeURIComponent(a.replace(/^data:image\/svg\+xml(;charset=utf-8)?,/, "")));
     if (svg) return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
-  return "🦉";
+  return DEFAULT_AVATAR;
 }
 const text = (s: unknown, n: number): string => String(s ?? "").trim().slice(0, n);
 
