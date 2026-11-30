@@ -7,6 +7,7 @@
 // See host.ts for how conversations ("episodes") are cut, and docs/architektur.md.
 
 import { startConversation } from "../claude.ts";
+import { claudeModel } from "../settings.ts";
 import { setEventSink } from "../learning.ts";
 import { IbisServer } from "./server.ts";
 import { IbisHost } from "./host.ts";
@@ -47,11 +48,17 @@ async function makeHost(kidId: string): Promise<IbisHost> {
     openFile: (file) => screen.openFile(file),
     news: () => screen.news(),
     server,
-    model: process.env.IBIS_TUTOR_MODEL || "sonnet",
+    get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
   });
   await h.load();
   hosts.set(kidId, h);
   return h;
+}
+
+// A deleted profile: its Ibis stops talking.
+export function stop(kidId: string): void {
+  hosts.get(kidId)?.close();
+  hosts.delete(kidId);
 }
 
 export function stopAll(): void {

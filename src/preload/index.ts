@@ -20,7 +20,15 @@ const api = {
   write: ask("data:write"),
   saveSession: ask("session:save"),
   recentSessions: ask("session:list"),
+  deleteKid: ask("kids:delete"),            // parents only
+  // settings (for kids or adults, Claude model, data folder)
+  settings: ask("settings:get"),
+  setMode: ask("settings:setMode"),         // parents only (except the very first start)
+  setModel: ask("settings:setModel"),       // parents only
+  pickDataFolder: ask("settings:pickFolder"), // parents only
+  moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
   // parents
+  parentsOpen: ask("parents:isOpen"),
   hasParentPassword: ask("parents:hasPassword"),
   setParentPassword: ask("parents:setPassword"),
   parentLogin: ask("parents:login"),

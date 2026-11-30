@@ -22,7 +22,7 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
 - Sicherheit:
   - Die Oberfläche darf nur über `window.ibis` (preload) mit dem Hauptprozess reden.
   - Der Hauptprozess prüft alle Eingaben (IDs, Dateinamen, Avatare, SVG von Claude).
-  - Eltern-Aktionen (Kind anlegen, Freigabe) laufen nur nach dem Passwort.
+  - Eltern-Aktionen (Kind anlegen, Freigabe, Einstellungen) laufen nur nach dem Passwort (`parentsOnly`). Ausnahme: Modus «Erwachsene» in `settings.json`, dort ist alles offen.
   - Keine Geheimnisse ins Repository, keine privaten Angaben aus Heften in Code oder Tests.
 - Version: Semver in `package.json` (`app.getVersion()`, in der Oberfläche `__APP_VERSION__`).
 - Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`).

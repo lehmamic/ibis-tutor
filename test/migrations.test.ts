@@ -97,7 +97,7 @@ test("v1: the old folder ~/.ibis-studio moves to ~/.ibis-tutor", async () => {
   await write(path.join(legacyHome, "parents.json"), { hash: "x" });
   await write(path.join(legacyHome, "kids/kim/profile.json"), { id: "kim" });
 
-  const report = await migrate({ home, legacyHome, appVersion: "1.0.0-alpha.3", migrations: MIGRATIONS, log: quiet });
+  const report = await migrate({ home, legacyHome, appVersion: "1.0.0-alpha.3", migrations: MIGRATIONS.slice(0, 1), log: quiet }); // the app as shipped with v1
   assert.equal(report.to, 1);
   assert.equal(report.failed, undefined);
   assert.ok(await exists(path.join(home, "kids/kim/profile.json")));
@@ -113,7 +113,7 @@ test("v1: the old folder ~/.ibis-studio moves to ~/.ibis-tutor", async () => {
 test("v1: a fresh start without old data, and both folders with data", async () => {
   const root = await tempDir("v1b");
   const home = path.join(root, ".ibis-tutor");
-  const fresh = await migrate({ home, legacyHome: path.join(root, ".ibis-studio"), appVersion: "1.0.0", migrations: MIGRATIONS, log: quiet });
+  const fresh = await migrate({ home, legacyHome: path.join(root, ".ibis-studio"), appVersion: "1.0.0", migrations: MIGRATIONS.slice(0, 1), log: quiet });
   assert.equal(fresh.to, 1);
   assert.equal(fresh.backup, null);
 
@@ -124,4 +124,43 @@ test("v1: a fresh start without old data, and both folders with data", async () 
   await MIGRATIONS[0].run({ home, legacyHome, log: quiet });
   assert.equal(JSON.parse(await fs.readFile(path.join(home, "parents.json"), "utf8")).hash, "new");
   assert.ok(await exists(path.join(legacyHome, "parents.json")));
+});
+
+test("v2: folders with kids or a password are for kids, a new folder asks at the first start", async () => {
+  const run = (home: string) => MIGRATIONS[1].run({ home, legacyHome: null, log: quiet });
+  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+
+  // an old folder with a kid (format v1)
+  const withKid = await tempDir("v2a");
+  await write(path.join(withKid, "version.json"), { format: 1, app: "1.0.0-alpha.3", migrations: [] });
+  await write(path.join(withKid, "kids/kim/profile.json"), { id: "kim" });
+  const report = await migrate({ home: withKid, appVersion: "1.0.0-alpha.4", migrations: MIGRATIONS, log: quiet });
+  assert.equal(report.to, 2);
+  assert.equal(report.failed, undefined);
+  assert.equal((await settingsOf(withKid)).mode, "kids");
+
+  // only a password, and a settings.json with other fields: they stay
+  const withPassword = await tempDir("v2b");
+  await write(path.join(withPassword, "parents.json"), { hash: "x" });
+  await write(path.join(withPassword, "settings.json"), { model: "opus" });
+  await run(withPassword);
+  assert.deepEqual(await settingsOf(withPassword), { model: "opus", mode: "kids" });
+
+  // a mode that is already there is never changed, also when it runs twice
+  const adults = await tempDir("v2c");
+  await write(path.join(adults, "kids/sam/profile.json"), { id: "sam" });
+  await write(path.join(adults, "settings.json"), { mode: "adults" });
+  await run(adults);
+  await run(adults);
+  assert.equal((await settingsOf(adults)).mode, "adults");
+
+  // a broken settings.json does not crash; a new, empty folder gets no settings.json
+  const broken = await tempDir("v2d");
+  await write(path.join(broken, "parents.json"), { hash: "x" });
+  await write(path.join(broken, "settings.json"), "{ not json");
+  await run(broken);
+  assert.equal((await settingsOf(broken)).mode, "kids");
+  const fresh = await tempDir("v2e");
+  await run(fresh);
+  assert.equal(await exists(path.join(fresh, "settings.json")), false);
 });

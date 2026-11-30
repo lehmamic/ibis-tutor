@@ -10,6 +10,7 @@ import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntry, updateFromJob } from "./material.ts";
+import { isAdults } from "./settings.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
@@ -81,12 +82,12 @@ function newJobId(): string {
 async function runJob(kidId: string, job: Job, notify: () => void): Promise<void> {
   if (busy.has(kidId + "/" + job.id)) return;
   busy.add(kidId + "/" + job.id);
+  const kind = job.kind ?? (job.file ? "material" : "exercises");
   try {
     job.attempts = (job.attempts || 0) + 1;
     job.status = "running";
     delete job.error;
     await writeJson(jobFile(kidId, job.id), job); // remember the attempt before Claude starts
-    const kind = job.kind ?? (job.file ? "material" : "exercises");
     if (kind === "worksheet-check") return await runCheck(kidId, job);
     const result = kind === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
     const data = result.ok ? jsonFromText(result.text) : null;
@@ -100,7 +101,10 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     busy.delete(kidId + "/" + job.id);
     await writeJson(jobFile(kidId, job.id), job);
     if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
-    if (job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). It waits for the parents' approval.`).catch(() => {});
+    // Adults approve their own material: it goes straight into practising (when Claude found the subject).
+    const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && !!job.subjectId;
+    if (auto) await decide(kidId, job.id, true).catch(() => {});
+    else if (job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). It waits for the parents' approval.`).catch(() => {});
     notify();
   }
 }
@@ -257,7 +261,7 @@ export async function decide(kidId: string, jobId: string, approve: boolean, new
       s.stumblingBlocks = [...new Set([...job.result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
       await writeKidFile(kidId, "subjects.json", subjects);
     }
-    await pushEvent(kidId, `The parents approved material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
+    await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
   }
   await writeJson(file, job);
   if (job.materialId) await updateFromJob(kidId, job);

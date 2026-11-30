@@ -7,6 +7,8 @@
 //   ├─ version.json              format of the folder and the migrations that ran (see migrations/)
 //   ├─ backups/                  a copy of the folder from before the last migrations
 //   ├─ parents.json              parents' password (only its "fingerprint", see password.js)
+//   ├─ settings.json             for kids or adults (mode), Claude model (see settings.ts)
+//   ├─ deleted/                  profiles the parents deleted (kept, so nothing is lost by mistake)
 //   ├─ claude-plugin/            skills for Claude Code (copied in at every start, see plugin.ts)
 //   └─ kids/<id>/
 //      ├─ profile.json           nickname, picture, class, stars …
@@ -32,11 +34,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts";
+import { resolveHome } from "./location.ts";
 
-// For tests you can use another folder: IBIS_HOME=/tmp/test npm start
-export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-tutor");
-// Where versions before 1.0.0-alpha.3 kept the data. Migration v1 moves it to HOME.
-export const LEGACY_HOME: string | null = process.env.IBIS_HOME ? null : path.join(os.homedir(), ".ibis-studio");
+// Where the data folder is: IBIS_HOME (for tests: IBIS_HOME=/tmp/test npm start), the folder the parents
+// chose in the settings, or ~/.ibis-tutor (see location.ts). Read once at the start.
+export const HOME_CHOICE = resolveHome();
+export const HOME = HOME_CHOICE.home;
+// Where versions before 1.0.0-alpha.3 kept the data. Migration v1 moves it to HOME (only into the default folder).
+export const LEGACY_HOME: string | null = HOME_CHOICE.source === "default" ? path.join(os.homedir(), ".ibis-studio") : null;
 
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
 const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json"];
@@ -98,6 +103,16 @@ export async function listKids(): Promise<Profile[]> {
     if (profile) kids.push(profile);
   }
   return kids.sort((a, b) => (a.created || "").localeCompare(b.created || ""));
+}
+
+// Deleting a profile moves its folder to deleted/, so a mistake can be undone by moving it back.
+export async function deleteKid(id: string): Promise<string> {
+  const from = kidFolder(id);
+  await fs.access(from); // throws when the kid does not exist
+  const to = path.join(HOME, "deleted", id + "-" + new Date().toISOString().replace(/[:.]/g, "-"));
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.rename(from, to);
+  return to;
 }
 
 // One file per practice session, named after the time it was saved.

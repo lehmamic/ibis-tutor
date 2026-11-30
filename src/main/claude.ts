@@ -15,6 +15,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { appendFile } from "node:fs";
 import { pluginDir } from "./plugin.ts";
+import { claudeModel } from "./settings.ts";
 import type { ClaudeAnswer } from "../shared/types.ts";
 
 // Settings every Claude job gets: our skills, and nothing from the computer's own Claude setup
@@ -36,12 +37,12 @@ type ClaudeJob = {
   prompt: string;       // the actual question
   folder: string;       // where Claude may work
   tools?: string[];     // which tools Claude may use ([] = none)
-  model?: string;       // e.g. "haiku" for quick answers
+  model?: string;       // e.g. "haiku" for quick answers (default: the model from the settings)
 };
 
 const TIME_LIMIT_MS = 120_000; // give up after 2 minutes
 
-export function askClaude({ instructions, prompt, folder, tools = [], model }: ClaudeJob): Promise<ClaudeAnswer> {
+export function askClaude({ instructions, prompt, folder, tools = [], model = claudeModel() }: ClaudeJob): Promise<ClaudeAnswer> {
   return new Promise((resolve) => {
     const args = ["-p", prompt, "--output-format", "json", "--system-prompt", instructions, ...commonArgs(tools)];
     if (tools.length) args.push("--allowedTools", tools.join(","));

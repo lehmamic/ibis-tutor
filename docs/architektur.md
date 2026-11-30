@@ -60,7 +60,7 @@ Ibis sitzt rechts auf jeder Seite (`components/IbisPanel.tsx`). Du kannst alles 
 4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Themen und das passende Lernziel; du kannst das vor der Freigabe korrigieren.
 5. Claude antwortet mit JSON. `clean()` und `cleanTask()` werfen alles weg, was nicht passt, zum Beispiel eine Auswahlaufgabe, bei der die richtige Antwort fehlt.
 6. Das Ergebnis landet im **Eingang** (`inbox/`). Die Oberfläche bekommt die Nachricht «news» und lädt neu.
-7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Bereich gibt es eine Übersicht nach Fach und Thema (`material.ts`).
+7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Profil gibt es eine Übersicht nach Fach und Thema (`material.ts`). Für Erwachsene (Modus «Erwachsene») gibt der Maschinenraum das Ergebnis gleich selbst frei, wenn Claude das Fach erkannt hat.
 8. Auf der Seite **Üben** führt Ibis (Claude) durch die Übung, siehe unten. Ohne Claude wählt `pickTasks` passende Übungen aus, und `nextDifficulty` passt die Stufe an.
 
 ## Eine Übung mit Ibis im Detail
@@ -122,8 +122,9 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 - **Alles wird geprüft:** Der Maschinenraum prüft IDs, Dateinamen und Bilder. Ein SVG von Claude wird mit `safeSvg` geprüft (keine Skripte, keine Links) und nur als `<img>` angezeigt.
 - **Eltern-Schloss:**
   - Das Passwort wird nur als **Hash** gespeichert (`scrypt`). Das ist ein Fingerabdruck, aus dem man das Passwort nicht zurückrechnen kann.
-  - Kinder anlegen und Inhalte freigeben geht nur nach dem Passwort.
-  - Nach dem Entsperren bleibt das Schloss 15 Minuten offen.
+  - Kinder anlegen, Inhalte freigeben und Einstellungen ändern geht nur nach dem Passwort. Das Eltern-Profil öffnet sich nur damit.
+  - Nach dem Entsperren bleibt das Schloss 15 Minuten offen, jede Eltern-Aktion verlängert es.
+  - Im Modus «Erwachsene» (`settings.json`) gibt es kein Schloss. Den Modus wechseln dürfen nur die Eltern, ausser beim allerersten Start (noch keine Profile, kein Passwort).
 - **Claude mit Leine:**
   - Jeder Auftrag hat einen festen System-Prompt, wenige Werkzeuge und den Ordner des Kindes als Arbeitsort. Die Aufträge verbieten, Lösungen zu verraten oder nach privaten Angaben zu fragen.
   - Claude sieht nichts von der Claude-Einrichtung des Computers (`--setting-sources project`, `--strict-mcp-config`): keine fremden Skills, Plugins, Hooks, MCP-Server und keine `CLAUDE.md` der Eltern.
