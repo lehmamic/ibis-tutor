@@ -126,3 +126,18 @@ test("what comes in an exam can be several longer lines", async () => {
   const changed = await goals.updateGoal(KID, goal.id, { topics: [long + " und noch mehr"] }, "kid");
   assert.equal(changed.topics[0], long + " und noch mehr");
 });
+
+test("the kid's time per day and how well it knows the topics are saved", async () => {
+  await setUp();
+  const { goal } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 10), topics: ["Wörter Familie", "mon, ma, mes"] }, "kid");
+  await learning.takeEvents(KID);
+  const day = schoolDay(2), later = schoolDay(4);
+  const saved = await goals.setDayTimes(KID, { [day]: 0, [later]: 99, "1999-01-01": 10, "nonsense": 5 }, "kid");
+  assert.deepEqual(saved, { [day]: 0, [later]: 40 }); // past and broken dates are ignored, minutes stop at the parents' limit
+  await assert.rejects(goals.planGoal(KID, goal.id, [{ date: day, minutes: 15, kind: "practice", title: "Üben" }]), /no time/);
+  const levels = await goals.setTopicLevels(KID, goal.id, { "Wörter Familie": "known", "mon, ma, mes": "new", "Fremd": "new" }, "kid");
+  assert.deepEqual(levels, { "Wörter Familie": "known", "mon, ma, mes": "new" }); // only the goal's topics
+  const overview = await goals.goalsOverview(KID) as { goals: { topicLevels: object }[]; dayTimes: object };
+  assert.deepEqual(overview.goals[0].topicLevels, levels);
+  assert.deepEqual(overview.dayTimes, { [day]: 0, [later]: 40 });
+});

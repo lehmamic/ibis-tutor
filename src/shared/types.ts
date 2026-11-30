@@ -100,9 +100,14 @@ export type Goal = {
   appointmentId?: string; // for an exam: its entry in appointments.json
   targetDate?: string;    // the exam date, or a date the kid wants to be ready by
   topics: string[];
+  topicLevels?: Record<string, TopicLevel>; // how well the kid knows each topic (asked when planning together)
   status: "active" | "done" | "dropped";
   created: string;
 };
+
+export type TopicLevel = "known" | "unsure" | "new";
+// How many minutes the kid has on a day (0 = no time). Only for days the kid told; other days use maxMinutes.
+export type DayTimes = Record<string, number>;
 
 export type StepKind = "practice" | "flashcards" | "worksheet" | "practiceTest" | "review" | "homework";
 
@@ -270,6 +275,7 @@ export type KidFiles = {
   "goals.json": Goal[];
   "plan.json": PlanStep[];
   "material.json": MaterialEntry[];
+  "days.json": DayTimes;
 };
 export type KidFileName = keyof KidFiles;
 
