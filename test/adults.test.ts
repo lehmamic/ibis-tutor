@@ -57,3 +57,12 @@ test("deleting a profile moves its folder to deleted/", async () => {
   assert.equal(JSON.parse(await fs.readFile(path.join(to, "profile.json"), "utf8")).nickname, "Sam");
   await assert.rejects(storage.deleteKid(KID));
 });
+
+test("a profile deleted while Claude works stays deleted", async () => {
+  await setUp();
+  await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await storage.deleteKid(KID);
+  await until(async () => jobs.busyJobs() === 0);
+  assert.equal(jobs.busyJobs(), 0);
+  assert.equal(await fs.access(storage.kidFolder(KID)).then(() => true, () => false), false);
+});

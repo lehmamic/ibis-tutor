@@ -105,6 +105,8 @@ export async function listKids(): Promise<Profile[]> {
   return kids.sort((a, b) => (a.created || "").localeCompare(b.created || ""));
 }
 
+export const kidExists = (id: string): Promise<boolean> => fs.access(path.join(kidFolder(id), "profile.json")).then(() => true, () => false);
+
 // Deleting a profile moves its folder to deleted/, so a mistake can be undone by moving it back.
 export async function deleteKid(id: string): Promise<string> {
   const from = kidFolder(id);

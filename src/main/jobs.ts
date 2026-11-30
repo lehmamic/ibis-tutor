@@ -5,7 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, listKids, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidExists, kidFolder, listKids, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
@@ -99,15 +99,24 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     Object.assign(job, { status: "failed", error: e instanceof Error ? e.message : String(e) });
   } finally {
     busy.delete(kidId + "/" + job.id);
-    await writeJson(jobFile(kidId, job.id), job);
-    if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
-    // Adults approve their own material: it goes straight into practising (when Claude found the subject).
-    const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && !!job.subjectId;
-    if (auto) await decide(kidId, job.id, true).catch(() => {});
-    else if (job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). It waits for the parents' approval.`).catch(() => {});
-    notify();
+    await finishJob(kidId, job, kind, notify);
   }
 }
+
+// Saves the result. A profile deleted while Claude was working stays deleted (no empty folder comes back).
+async function finishJob(kidId: string, job: Job, kind: string, notify: () => void): Promise<void> {
+  if (!(await kidExists(kidId))) return notify();
+  await writeJson(jobFile(kidId, job.id), job);
+  if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
+  // Adults approve their own material: it goes straight into practising (when Claude found the subject).
+  const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && !!job.subjectId;
+  const approved = auto && (await decide(kidId, job.id, true).then(() => true, (e) => { console.error("[jobs] auto approve failed", e); return false; }));
+  if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). It waits for the parents' approval.`).catch(() => {});
+  notify();
+}
+
+// How many jobs Claude is working on right now. Moving the data folder waits until there are none.
+export const busyJobs = (): number => busy.size;
 
 // What Claude found out about the material: subject (one of the kid's), topics, the goal it fits.
 async function recognise(kidId: string, job: Job, data: Record<string, unknown>): Promise<void> {
@@ -229,6 +238,7 @@ export async function inbox(kidId: string): Promise<Job[]> {
 // Material without a fitting subject needs a new subject from the parents (newSubject).
 export async function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<void> {
   if (!/^job-\d+$/.test(jobId)) throw new Error("Invalid job");
+  if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden");
   const file = jobFile(kidId, jobId);
   const job = await readJson<Job | null>(file, null);
   if (!job || job.status !== "waiting") return;

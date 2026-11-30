@@ -9,7 +9,7 @@ export const AdminLayout = styled.div`
 `;
 
 export const AdminMain = styled.main`
-  padding: var(--space-5) clamp(var(--space-4), 3vw, 36px) 90px;
+  padding: var(--space-5) var(--page-pad-x) var(--space-8);
   max-width: var(--content-max);
   width: 100%;
   min-width: 0;
@@ -30,6 +30,11 @@ export const ParentPicture = styled.span`
   color: var(--on-blue);
 `;
 
+// Name and hint next to the picture of the parents' profile (fills the button)
+export const ParentName = styled.span`
+  flex: 1;
+`;
+
 // Choose the kid for the tabs about one kid (Material, Fortschritt).
 export const KidChips = styled.div`
   display: flex;
@@ -41,7 +46,7 @@ export const KidChip = styled.button`
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px var(--space-3) 4px 4px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   border-radius: var(--radius-full);
   border: var(--card-border);
   background: var(--sheet);
@@ -74,7 +79,7 @@ export const ChoiceCard = styled.label`
   border: var(--card-border);
   background: var(--sheet-raised);
   cursor: pointer;
-  input { margin-top: 4px; accent-color: var(--blue); width: auto; }
+  input { margin-top: var(--space-1); accent-color: var(--blue); width: auto; }
   b { font: 700 1rem var(--font-display); }
   small { grid-column: 2; color: var(--muted); font-size: var(--text-sm); }
   &:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }

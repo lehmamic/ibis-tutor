@@ -18,7 +18,7 @@ import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "../../
 import { Muted, Stack } from "../../components/ui.styled.tsx";
 import { ChevronDown, ChevronUp, Icon, Inbox, Library, Lock, Settings, TrendingUp, Users } from "../../components/Icon.tsx";
 import { MaterialOverview } from "../../dialogs/MaterialOverview.tsx";
-import { AdminLayout, AdminMain, KidChip, KidChips, ParentPicture } from "./parents.styled.tsx";
+import { AdminLayout, AdminMain, KidChip, KidChips, ParentName, ParentPicture } from "./parents.styled.tsx";
 import { KidsTab } from "./KidsTab.tsx";
 import { ApprovalsTab } from "./ApprovalsTab.tsx";
 import { ProgressTab } from "./ProgressTab.tsx";
@@ -96,7 +96,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onKidsChanged, onSettin
         <ProfileArea>
           <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <ParentPicture><Icon of={adults ? Settings : Lock} size={22} /></ParentPicture>
-            <span style={{ flex: 1 }}><b>{adults ? "Einstellungen" : "Eltern"}</b><small>{adults ? "für alle offen" : "mit Passwort"}</small></span>
+            <ParentName><b>{adults ? "Einstellungen" : "Eltern"}</b><small>{adults ? "für alle offen" : "mit Passwort"}</small></ParentName>
             <Icon of={menuOpen ? ChevronUp : ChevronDown} size={18} />
           </MeButton>
           {menuOpen && (

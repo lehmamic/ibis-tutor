@@ -28,6 +28,8 @@ const api = {
   setTheme: ask("settings:setTheme"),       // parents only
   pickDataFolder: ask("settings:pickFolder"), // parents only
   moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
+  retryDataFolder: ask("settings:retryFolder"), // only when the data folder is missing: restart
+  useDefaultDataFolder: ask("settings:defaultFolder"), // only when the data folder is missing: back to ~/.ibis-tutor
   // parents
   parentsOpen: ask("parents:isOpen"),
   hasParentPassword: ask("parents:hasPassword"),

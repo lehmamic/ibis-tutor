@@ -12,7 +12,7 @@ import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
-import { changeHome, checkTarget } from "./location.ts";
+import { changeHome, checkTarget, forgetChosenHome } from "./location.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
@@ -111,8 +111,11 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 
 // ---------- Messages from the user interface ----------
 // Every message from the user interface goes through here. Errors become { error: "…" } instead of crashing.
+// The chosen data folder is missing: only these messages work, so nothing makes a new, empty folder there.
+const MISSING_FOLDER_OK = new Set(["settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
+    if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
     try { return await fn(...args); } catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
   });
 }
@@ -198,6 +201,7 @@ async function settingsView(): Promise<SettingsView> {
     modelFixed: Boolean(process.env.IBIS_TUTOR_MODEL),
     dataFolder: storage.HOME,
     dataFolderFixed: storage.HOME_CHOICE.source === "env",
+    dataFolderMissing: Boolean(storage.HOME_CHOICE.missing),
     hasPassword: await password.hasPassword(),
     theme: settings.theme(),
     version: app.getVersion(),
@@ -242,11 +246,23 @@ handle("settings:pickFolder", async () => {
   if (r.canceled || !r.filePaths[0]) return null;
   return checkTarget(storage.HOME, r.filePaths[0]);
 });
+// The chosen folder is missing: try again (e.g. after plugging in the drive), or go back to ~/.ibis-tutor.
+function restart(): void { setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 200); }
+handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da."); restart(); return true; });
+handle("settings:defaultFolder", async () => {
+  if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da.");
+  await forgetChosenHome();
+  restart();
+  return true;
+});
 handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   folderChangeable();
+  // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
+  if (how === "copy" && jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
+  ibisHosts.stopAll();
   await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use");
   // Start again with the new folder (the folder is read once at the start, see location.ts).
-  setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 400);
+  setTimeout(() => { app.relaunch(); app.exit(0); }, 400);
   return true;
 });
 
@@ -286,6 +302,7 @@ handle("inbox:retry", async (id: string, jobId: string) => {
 handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => {
   parentsOnly();
   await jobs.decide(id, jobId, approve, newSubject ? { name: text(newSubject.name, 30), color: text(newSubject.color, 7) } : undefined);
+  win?.webContents.send("news", "inbox"); // e.g. the number next to «Freigaben»
   return true;
 });
 
@@ -379,6 +396,8 @@ app.whenReady().then(async () => {
   // On macOS the icon there is the one from app.dock.setIcon; on Windows and Linux it comes from iconPath.
   app.setAboutPanelOptions({ applicationName: "Ibis Tutor", applicationVersion: app.getVersion(), version: "", iconPath: ICON });
   if (process.env.IBIS_ABOUT) setTimeout(() => app.showAboutPanel(), 1500); // for checking the About window by hand
+  // The chosen data folder is missing: open only the window with the message, touch no files.
+  if (storage.HOME_CHOICE.missing) return openWindow();
   // Bring the data folder up to date before anything reads it. A failed migration never stops the app.
   await migrate({ home: storage.HOME, legacyHome: storage.LEGACY_HOME, appVersion: app.getVersion(), migrations: MIGRATIONS })
     .catch((err) => console.error("[migrations]", err));

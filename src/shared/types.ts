@@ -289,6 +289,7 @@ export type SettingsView = {
   modelFixed: boolean;     // IBIS_TUTOR_MODEL is set: the model cannot be changed in the app
   dataFolder: string;
   dataFolderFixed: boolean; // IBIS_HOME is set: the folder cannot be changed in the app
+  dataFolderMissing: boolean; // the chosen folder is not there: the app shows only a message
   hasPassword: boolean;
   theme: AppTheme;
   version: string;
@@ -333,6 +334,8 @@ export type IbisApi = {
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: "copy" | "use") => Promise<Maybe<true>>;
+  retryDataFolder: () => Promise<Maybe<true>>;
+  useDefaultDataFolder: () => Promise<Maybe<true>>;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
   setParentPassword: (password: string) => Promise<Maybe<true>>;

@@ -11,6 +11,7 @@ import { Sidebar } from "./components/Sidebar.tsx";
 import { IbisPanel } from "./components/IbisPanel.tsx";
 import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
 import { ParentsLogin } from "./dialogs/ParentsLogin.tsx";
+import { MissingFolder } from "./dialogs/MissingFolder.tsx";
 import { ParentsProfile } from "./pages/parents/ParentsProfile.tsx";
 import { Welcome } from "./dialogs/Welcome.tsx";
 import { Today } from "./pages/Today.tsx";
@@ -71,6 +72,7 @@ export function App() {
   const openParents = () => { if (settings?.mode === "adults") showParents(); else setDialog("parents-login"); };
 
   if (kids === null || settings === null) return null; // still loading
+  if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} />;
 
   let content: React.ReactNode;
   if (parents) {

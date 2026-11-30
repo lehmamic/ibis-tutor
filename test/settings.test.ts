@@ -54,6 +54,7 @@ test("data folder: IBIS_HOME wins, then the chosen folder, then ~/.ibis-tutor", 
   assert.equal(location.resolveHome({}, file).source, "default");
   await write(file, { home: "relative/path" });
   assert.equal(location.resolveHome({}, file).source, "default");
+  await fs.mkdir(path.join(dir, "data"));
   await write(file, { home: path.join(dir, "data") });
   assert.deepEqual(location.resolveHome({}, file), { home: path.join(dir, "data"), source: "chosen" });
   assert.match(location.configDir("darwin", {}, "/Users/kim"), /Library\/Application Support\/Ibis Tutor$/);
@@ -93,4 +94,34 @@ test("data folder: a folder with other files gets a sub folder, nesting and the 
   // the folder around the data folder has other things in it: the data goes into a sub folder there
   assert.deepEqual(await location.checkTarget(from, dir), { path: path.join(dir, "Ibis Tutor"), ibisData: false });
   await assert.rejects(location.checkTarget(from, "relative"), /Ordner/);
+});
+
+test("data folder: a chosen folder that is gone is reported as missing, not made again", async () => {
+  const dir = await tempDir("missing");
+  const file = path.join(dir, "location.json");
+  await write(file, { home: path.join(dir, "drive", "Ibis Tutor") });
+  assert.deepEqual(location.resolveHome({}, file), { home: path.join(dir, "drive", "Ibis Tutor"), source: "chosen", missing: true });
+  assert.equal(await exists(path.join(dir, "drive")), false);
+  await location.forgetChosenHome(file);
+  assert.equal(location.resolveHome({}, file).source, "default");
+});
+
+test("data folder: a failed copy removes only what it copied, never what was in the folder before", { skip: process.getuid?.() === 0 }, async () => {
+  const dir = await tempDir("failed");
+  const from = path.join(dir, "data");
+  await write(path.join(from, "version.json"), { format: 2 });
+  await write(path.join(from, "kids/kim/profile.json"), { id: "kim" });
+  await write(path.join(from, "kids/kim/locked.json"), "{}");
+  await fs.chmod(path.join(from, "kids/kim/locked.json"), 0o000); // cannot be read: the copy fails
+  const target = path.join(dir, "notes");
+  await write(path.join(target, ".git/HEAD"), "ref: refs/heads/main");
+  const file = path.join(dir, "location.json");
+  try {
+    await assert.rejects(location.changeHome(from, target, "copy", file));
+  } finally {
+    await fs.chmod(path.join(from, "kids/kim/locked.json"), 0o644);
+  }
+  assert.ok(await exists(path.join(target, ".git/HEAD")), "what was there stays");
+  assert.equal(await exists(path.join(target, "kids")), false);
+  assert.equal(await exists(file), false, "the folder is not changed");
 });

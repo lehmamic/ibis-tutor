@@ -28,15 +28,25 @@ export function configDir(platform: string = process.platform, env: NodeJS.Proce
 export const LOCATION_FILE = path.join(configDir(), "location.json");
 
 // env: IBIS_HOME wins (tests, trying things out). Then the folder the parents chose. Then the default.
-export type HomeChoice = { home: string; source: "env" | "chosen" | "default" };
+// missing: the chosen folder is not there (e.g. an external drive that is not plugged in). The app must not
+// make a new, empty one there: that would look like a first start, without the parents' password.
+export type HomeChoice = { home: string; source: "env" | "chosen" | "default"; missing?: boolean };
 
 export function resolveHome(env: NodeJS.ProcessEnv = process.env, locationFile: string = LOCATION_FILE): HomeChoice {
   if (env.IBIS_HOME) return { home: env.IBIS_HOME, source: "env" };
   try {
     const saved = JSON.parse(fsSync.readFileSync(locationFile, "utf8"));
-    if (typeof saved?.home === "string" && path.isAbsolute(saved.home)) return { home: path.normalize(saved.home), source: "chosen" };
+    if (typeof saved?.home === "string" && path.isAbsolute(saved.home)) {
+      const home = path.normalize(saved.home);
+      return fsSync.existsSync(home) ? { home, source: "chosen" } : { home, source: "chosen", missing: true };
+    }
   } catch { /* no file or a broken one: use the default */ }
   return { home: DEFAULT_HOME, source: "default" };
+}
+
+// Back to ~/.ibis-tutor (when the chosen folder is gone for good).
+export async function forgetChosenHome(locationFile: string = LOCATION_FILE): Promise<void> {
+  await fs.rm(locationFile, { force: true });
 }
 
 // ---------- Changing the folder ----------
@@ -90,6 +100,7 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
   if (mode === "copy") {
     if (ibisData) throw new Error("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
     const before = await fileList(current);
+    const existed = (await entries(target)) !== null; // e.g. an empty folder, or one with only .git in it
     await fs.mkdir(target, { recursive: true });
     try {
       await fs.cp(current, target, { recursive: true, filter: (src) => !src.endsWith(".tmp") });
@@ -99,7 +110,9 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
         if (after.get(file) !== size) throw new Error("Die Kopie ist nicht vollständig: " + file);
       }
     } catch (e) {
-      await fs.rm(target, { recursive: true, force: true }).catch(() => {}); // no half copy left behind
+      // No half copy left behind, but never touch what was in the folder before: remove only what we copied.
+      if (!existed) await fs.rm(target, { recursive: true, force: true }).catch(() => {});
+      else for (const name of await fs.readdir(current)) await fs.rm(path.join(target, name), { recursive: true, force: true }).catch(() => {});
       throw e;
     }
   } else {

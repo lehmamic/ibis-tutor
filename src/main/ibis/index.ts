@@ -55,10 +55,11 @@ async function makeHost(kidId: string): Promise<IbisHost> {
   return h;
 }
 
-// A deleted profile: its Ibis stops talking.
+// A deleted profile: its Ibis stops talking (also one that is still being made).
 export function stop(kidId: string): void {
   hosts.get(kidId)?.close();
   hosts.delete(kidId);
+  starting.get(kidId)?.then((h) => { h.close(); if (hosts.get(kidId) === h) hosts.delete(kidId); }, () => {});
 }
 
 export function stopAll(): void {
