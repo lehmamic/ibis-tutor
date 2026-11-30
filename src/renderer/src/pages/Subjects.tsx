@@ -1,13 +1,14 @@
 // Subjects.tsx – All subjects, and the details of one subject (level, stumbling blocks, what to practise).
 import { useState } from "react";
 import { styled } from "next-yak";
-import type { Subject } from "../../../shared/types.ts";
+import { failed, type Subject } from "../../../shared/types.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, Field, Grid, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { stumblingBlocks } from "../../../shared/progress.ts";
-import { Icon, Sparkles, TriangleAlert, Upload } from "../components/Icon.tsx";
+import { Icon, Printer, Sparkles, TriangleAlert, Upload } from "../components/Icon.tsx";
+import { WorksheetRow } from "./Plan.tsx";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 
 const AddCard = styled(SubjectCard)`
@@ -64,8 +65,18 @@ function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: Subj
 }
 
 function SubjectDetail({ subject }: { subject: Subject }) {
-  const { profile, words, tasks, sessions, cards } = useKid();
+  const { profile, words, tasks, sessions, cards, worksheets, reload } = useKid();
   const [asked, setAsked] = useState(false);
+  const [sheetError, setSheetError] = useState("");
+  const [making, setMaking] = useState(false);
+  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId); // sheets of a goal are shown with the goal
+  const makeSheet = async () => {
+    setMaking(true);
+    const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });
+    setMaking(false);
+    setSheetError(failed(r) ? r.error : "");
+    reload();
+  };
   const ownWords = words.filter((w) => w.subject === subject.id);
   const ownTasks = tasks.filter((t) => t.subject === subject.id);
   const mistakes = stumblingBlocks(sessions, subject.id);
@@ -98,6 +109,13 @@ function SubjectDetail({ subject }: { subject: Subject }) {
             <Button $variant="ghost" onClick={() => goTo("material")}><Icon of={Upload} size={18} /> Material hochladen</Button>
           </Row>
           {asked && <Notice>Claude macht neue Übungen zu deinen Stolpersteinen. Sie kommen in den Eingang, Papa oder Mama gibt sie frei.</Notice>}
+        </Sheet>
+        <Sheet>
+          <h2>Arbeitsblätter</h2>
+          <Muted $small>Ein gemischtes Blatt aus dem ganzen Fach. Blätter zu einem Lernziel findest du im Lernplan.</Muted>
+          <div><Button $variant="ghost" disabled={making || ownTasks.length < 4} onClick={makeSheet}><Icon of={Printer} size={18} /> {making ? "Wird erstellt …" : "Arbeitsblatt erstellen"}</Button></div>
+          {sheetError && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {sheetError}</Muted>}
+          {sheets.map((w) => <WorksheetRow key={w.id} id={w.id} />)}
         </Sheet>
       </Grid>
     </Stack>

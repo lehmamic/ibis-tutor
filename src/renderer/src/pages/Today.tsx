@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { goTo, useKid } from "../store.tsx";
 import { Ibis } from "../components/Pictures.tsx";
 import { StepCard } from "../components/StepCard.tsx";
-import { GoalCard } from "./Plan.tsx";
+import { GoalCard, WorksheetRow } from "./Plan.tsx";
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } from "./pages.styled.tsx";
 import { WEEKDAYS, pretty, toDate, today } from "../../../shared/dates.ts";
@@ -13,7 +13,7 @@ import { levelFromStars } from "../../../shared/progress.ts";
 import { Award, Flame, Hand, Icon, Inbox } from "../components/Icon.tsx";
 
 export function Today() {
-  const { profile, subjects, words, tasks, inbox, plan, goals } = useKid();
+  const { profile, subjects, words, tasks, inbox, plan, goals, worksheets } = useKid();
   const now = today();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || "var(--muted)";
   const week = useMemo(() => daySummary(plan, now, 7), [plan, now]);
@@ -21,6 +21,7 @@ export function Today() {
   const late = plan.filter((s) => s.status === "open" && s.date < now);
   const next = plan.filter((s) => s.status === "open" && s.date > now).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
   const active = goals.filter((g) => g.status === "active");
+  const openSheets = worksheets.filter((w) => w.status !== "checked"); // printed, not given back (or being checked)
   const { level, rest } = levelFromStars(profile.stars);
   const waiting = inbox.filter((j) => j.status === "waiting").length;
   const minutes = todays.filter((s) => s.status === "open").reduce((n, s) => n + s.minutes, 0);
@@ -65,6 +66,13 @@ export function Today() {
           </Sheet>
         )}
         {!todays.some((s) => s.status === "open") && !late.length && next.map((s) => <StepCard key={s.id} step={s} showDate />)}
+        {openSheets.length > 0 && (
+          <Sheet>
+            <h2>Offene Arbeitsblätter</h2>
+            <Muted $small>Fertig ausgefüllt? Gib das Blatt mit einem Foto zurück. Ibis prüft es, und es zählt wie eine Übung.</Muted>
+            {openSheets.map((w) => <WorksheetRow key={w.id} id={w.id} />)}
+          </Sheet>
+        )}
       </Stack>
 
       <Stack>

@@ -137,6 +137,7 @@ export type WorksheetRecord = {
   goalId?: string;
   stepId?: string;
   title: string;
+  focus?: string[];         // the topics the sheet is about (missing or empty = mixed)
   test: boolean;            // a practice test (no hints)
   tasks: Task[];
   created: string;
@@ -312,7 +313,7 @@ export type IbisApi = {
   inbox: (id: string) => Promise<Job[]>;
   decide: (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
-  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string }) => Promise<Maybe<WorksheetRecord>>;
+  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;

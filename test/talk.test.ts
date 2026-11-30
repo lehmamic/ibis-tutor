@@ -59,6 +59,17 @@ test("talk tools: goals, plan, steps", async () => {
   assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
 });
 
+test("talk tools: a free worksheet for a goal keeps its goal and focus", async () => {
+  await storage.writeKidFile(KID, "tasks.json", Array.from({ length: 6 }, (_, i) => ({ id: "f-" + i, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Wort " + i], solutions: ["mot " + i], explain: "", hint: "" })));
+  const goalId = (await call("add_goal", { title: "Thema Familie", subject: "fr", kind: "topic" })).json().goal.id;
+  const made = await call("create_worksheet", { goalId, subject: "fr", focus: ["Familie"], title: "Familie", taskIds: ["f-0", "f-1", "f-2", "f-3"] });
+  assert.equal(made.error, false, made.text);
+  const sheet = (await call("list_worksheets")).json().find((w: { id: string }) => w.id === made.json().id);
+  assert.equal(sheet.goalId, goalId);
+  assert.deepEqual(sheet.focus, ["Familie"]);
+  assert.equal(sheet.stepId, undefined);
+});
+
 test("talk tools: say, note and pages are checked", async () => {
   assert.equal((await call("say", { text: "Wollen wir planen?", options: ["Zusammen planen", "Mach du"] })).error, false);
   assert.deepEqual(host.view().messages.at(-1)?.options, ["Zusammen planen", "Mach du"]);

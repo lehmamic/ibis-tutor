@@ -1,4 +1,4 @@
-// worksheets.ts – Worksheets to print, as a step of the plan.
+// worksheets.ts – Worksheets to print: for any practice step of the plan, or freely for a goal (one topic or mixed).
 //
 // A worksheet is saved (worksheets/<id>.json) with exactly the tasks on it, plus the PDF.
 // It has a short code. When the kid gives the sheet back as a photo, Ibis checks it against these tasks.
@@ -14,7 +14,7 @@ import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 
 export type Print = (html: string) => Promise<Buffer>;
-export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
+export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: they look alike in handwriting
 const MIN_TASKS = 4, MAX_TASKS = 20;
@@ -49,7 +49,8 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
   const sheet: WorksheetRecord = {
     id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId,
-    title: String(input.title || "").trim().slice(0, 80) || subject.name, test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
+    title: String(input.title || "").trim().slice(0, 80) || subject.name,
+    ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
   const pdf = await print(worksheetHtml({ title: sheet.title, subject: subject.name, code: sheet.code, tasks, test: sheet.test, minutes: input.minutes }));
   await fs.mkdir(path.dirname(worksheetPdf(kidId, sheet.id)), { recursive: true });
@@ -58,21 +59,36 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   return sheet;
 }
 
-// Without Ibis: pick tasks by the fixed rule, around the subject's level and the step's focus.
-export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string }, print: Print): Promise<WorksheetRecord> {
+// Does a task fit one of these topics? (Topics of goals and tasks are written by different people: compare loosely.)
+export const fitsTopic = (topic: string, focus: string[]): boolean => {
+  const t = topic.toLowerCase();
+  return focus.some((f) => { const x = f.toLowerCase(); return !!x && (t.includes(x) || x.includes(t)); });
+};
+
+// Without Ibis: pick tasks by the fixed rule, around the subject's level and the focus.
+//   stepId          → for this plan step (its focus; a practice test gets more tasks)
+//   goalId (+topic) → a free sheet for a goal: one topic, or mixed over all topics of the goal
+//   subjectId       → mixed over the whole subject
+export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }, print: Print): Promise<WorksheetRecord> {
   const step = input.stepId ? (await readKidFile(kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
   if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
-  const subjectId = step?.subject ?? input.subjectId;
+  const goalId = step?.goalId ?? input.goalId;
+  const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
+  if (input.goalId && !step && !goal) throw new Error("Unknown goal: " + input.goalId);
+  const subjectId = step?.subject ?? goal?.subject ?? input.subjectId;
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Unknown subject");
+  const topic = !step && input.topic ? String(input.topic).trim().slice(0, 60) : "";
+  const focus = step ? step.focus : topic ? [topic] : goal?.topics ?? [];
   let pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id);
-  const focus = (step?.focus || []).map((f) => f.toLowerCase());
-  const focused = pool.filter((t) => focus.some((f) => t.topic.toLowerCase().includes(f) || f.includes(t.topic.toLowerCase())));
+  const focused = pool.filter((t) => fitsTopic(t.topic, focus));
+  if (topic && focused.length < MIN_TASKS) throw new Error(`Zu «${topic}» gibt es noch zu wenig Aufgaben für ein Blatt. Nimm «Gemischt» oder lade mehr Material hoch.`);
   if (focused.length >= MIN_TASKS) pool = focused;
   if (pool.length < MIN_TASKS) throw new Error("Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
   const chosen = pickTasks(pool, subject.level, step?.kind === "practiceTest" ? 12 : 10);
+  const title = step?.title || (topic ? topic : goal ? "Gemischt: " + goal.title : subject.name);
   return createWorksheet(kidId, {
-    subject: subject.id, title: step?.title || subject.name, stepId: step?.id, goalId: step?.goalId,
+    subject: subject.id, title, stepId: step?.id, goalId: goal?.id ?? step?.goalId, focus: topic ? [topic] : step?.focus,
     test: step?.kind === "practiceTest", minutes: step?.minutes, taskIds: chosen.map((t) => t.id),
   }, print);
 }

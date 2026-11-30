@@ -5,16 +5,19 @@
 //  2. mergeCheck compares that with the solutions saved with the sheet (check.ts, like in a practice).
 //     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
 //  3. applyCheck saves the result like a practice session and ticks off the plan step.
+//     A free sheet (made without a step) ticks off the next open step that practises the same:
+//     same subject (and goal), a topic of the sheet in the step's focus, or a mixed step for a mixed sheet.
 
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as storage from "./storage.ts";
 import { askClaude } from "./claude.ts";
 import { updateStep } from "./goals.ts";
-import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
+import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
+import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import type { ClaudeAnswer, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");
 const baseId = (t: Task) => t.id.replace(/~w\d+$/, ""); // a variant counts for the task it was made from
@@ -63,8 +66,33 @@ function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): Ses
   });
 }
 
+// A free sheet: which open plan step does it do? Steps that already have their own sheet do not count.
+// A topic sheet does a step with that topic; a mixed sheet a mixed step first. The earliest date wins (late steps first).
+export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[]): PlanStep | undefined {
+  const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId));
+  const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
+  const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
+  const mixed = topics.length !== 1;
+  const fits = (s: PlanStep) => s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
+  const rank = (s: PlanStep) => (mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
+  const open = plan
+    .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
+    .filter((s) => fits(s) || (mixed && !s.focus.length))
+    .sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date));
+  return open[0];
+}
+
 // Saves the result: the sheet, a session (stars, stumbling blocks), and the plan step.
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
+  let matched = "";
+  if (!sheet.stepId) {
+    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId));
+    if (step) {
+      sheet.stepId = step.id;
+      sheet.goalId ??= step.goalId;
+      matched = ` It did plan step "${step.title}" (${step.id}), which is ticked off now.`;
+    }
+  }
   const tasks = sessionTasks(sheet, items);
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {
@@ -77,7 +105,7 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
   if (sheet.stepId) await updateStep(kidId, sheet.stepId, { status: "done", result: { right, total: tasks.length, worksheetId: sheet.id } }, "app").catch(() => {});
   const unsure = items.filter((i) => i.correct === null);
   await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) checked: ${right} of ${tasks.length} right` +
-    (unsure.length ? `, ${unsure.length} unsure (task ${unsure.map((u) => u.n).join(", ")}: ask the kid, then resolve_unsure)` : "") + ".");
+    (unsure.length ? `, ${unsure.length} unsure (task ${unsure.map((u) => u.n).join(", ")}: ask the kid, then resolve_unsure)` : "") + "." + matched);
   return { right, total: tasks.length, unsure: unsure.length };
 }
 
