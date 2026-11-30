@@ -16,6 +16,7 @@ import { installPlugin } from "./plugin.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
 import * as worksheets from "./worksheets.ts";
+import * as material from "./material.ts";
 import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
@@ -161,17 +162,28 @@ handle("parents:logout", () => { parentsUntil = 0; return true; });
 
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
-handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => {
+// Material: no subject to choose first, Claude finds it. A text works like a photo.
+handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer }) => {
   const name = path.basename(String(file.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80);
   if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new Error("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
   const target = path.join(storage.kidFolder(id), "material", Date.now() + "-" + name);
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, Buffer.from(file.bytes));
   // Claude works in the background; the user interface hears about it when something changes.
-  const subject = { id: text(file.subjectId, 20), name: text(file.subjectName, 40) };
-  jobs.readMaterial(id, path.basename(target), subject, () => win?.webContents.send("news", "inbox"));
+  jobs.readMaterial(id, path.basename(target), () => win?.webContents.send("news", "inbox")).catch(() => {});
   return true;
 });
+handle("material:text", async (id: string, value: string) => { await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox")); return true; });
+// The kid may correct subject, topics and goal while material waits; the parents always.
+handle("material:correct", (id: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }) =>
+  material.correctMaterial(storage.checkId(id), text(materialId, 60), {
+    subject: change?.subject !== undefined ? text(change.subject, 20) : undefined,
+    topics: Array.isArray(change?.topics) ? change.topics.map((t) => text(t, 60)) : undefined,
+    goalId: change?.goalId !== undefined ? text(change.goalId, 60) : undefined,
+  }, parentsOpen()));
+handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
+handle("material:list", (id: string) => storage.readKidFile(storage.checkId(id), "material.json", []));
+handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });
 handle("exercises:make", async (id: string, subjectId: string) => {
   jobs.makeExercises(id, String(subjectId), () => win?.webContents.send("news", "inbox")).catch(() => {});
   return true;
@@ -181,7 +193,11 @@ handle("inbox:retry", async (id: string, jobId: string) => {
   jobs.retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
   return true;
 });
-handle("inbox:decide", async (id: string, jobId: string, approve: boolean) => { parentsOnly(); await jobs.decide(id, jobId, approve); return true; });
+handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => {
+  parentsOnly();
+  await jobs.decide(id, jobId, approve, newSubject ? { name: text(newSubject.name, 30), color: text(newSubject.color, 7) } : undefined);
+  return true;
+});
 
 // Learning goals and the plan. Changes by hand become events for Ibis (see goals.ts).
 handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) =>
@@ -257,6 +273,7 @@ app.whenReady().then(async () => {
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+    await material.syncMaterialIndex(kid.id).catch(() => 0); // material from older versions gets its entry
   }
   openWindow();
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.

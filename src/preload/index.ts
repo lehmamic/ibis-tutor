@@ -31,6 +31,11 @@ const api = {
   uploadMaterial: ask("material:upload"),
   inbox: ask("inbox:list"),
   decide: ask("inbox:decide"),              // parents only
+  addMaterialText: ask("material:text"),
+  correctMaterial: ask("material:correct"),
+  materialList: ask("material:list"),
+  materialOverview: ask("material:overview"), // parents only
+  withdrawMaterial: ask("material:withdraw"), // parents only
   retryJob: ask("inbox:retry"),
   // worksheet as PDF
   createWorksheet: ask("worksheets:create"),

@@ -101,6 +101,8 @@ export class TalkEpisode extends Episode {
     return { id: sheet.id, code: sheet.code, tasks: sheet.tasks.length, test: sheet.test, opened: true };
   }
 
+  newsHook(): () => void { return () => this.hooks.news(); }
+
   async worksheets(): Promise<object> {
     return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, test: w.test }));
   }

@@ -146,6 +146,8 @@ export type JournalEntry = { at: string; kind: "talk" | "practice" | "worksheet"
 export type IbisEvent = { at: string; text: string };
 
 // ---------- Material ----------
+// The parents' overview: subject → topic → material.
+export type MaterialTree = { subject: string; topics: { topic: string; entries: { id: string; source: "file" | "text"; title: string; created: string; status: JobStatus; words: number; tasks: number; topics: string[]; goal?: string; solveRate: number | null }[] }[] }[];
 export type MaterialEntry = {
   id: string;
   source: "file" | "text";
@@ -286,9 +288,14 @@ export type IbisApi = {
   parentLogout: () => Promise<true>;
   drawAvatar: (description: string) => Promise<AvatarAnswer>;
   makeExercises: (id: string, subjectId: string) => Promise<Maybe<true>>;
-  uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => Promise<Maybe<true>>;
+  uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
+  addMaterialText: (id: string, text: string) => Promise<Maybe<true>>;
+  correctMaterial: (id: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }) => Promise<Maybe<MaterialEntry>>;
+  materialList: (id: string) => Promise<MaterialEntry[]>;
+  materialOverview: (id: string) => Promise<Maybe<MaterialTree>>;
+  withdrawMaterial: (id: string, materialId: string) => Promise<Maybe<true>>;
   inbox: (id: string) => Promise<Job[]>;
-  decide: (id: string, jobId: string, approve: boolean) => Promise<Maybe<true>>;
+  decide: (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
   createWorksheet: (id: string, input: { stepId?: string; subjectId?: string }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;

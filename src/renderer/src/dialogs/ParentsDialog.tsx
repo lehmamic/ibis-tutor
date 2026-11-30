@@ -8,6 +8,7 @@ import { Avatar } from "../components/Pictures.tsx";
 import { Button, Field, Muted, Pill, Row, Stack } from "../components/ui.styled.tsx";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";
+import { MaterialOverview } from "./MaterialOverview.tsx";
 
 const KidList = styled.div`
   border: 1.5px solid var(--line);
@@ -59,7 +60,7 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
     );
   }
 
-  const waiting = inbox.filter((j) => j.status === "waiting").length;
+  const waiting = inbox.filter((j) => j.status === "waiting" && j.kind !== "worksheet-check").length;
   return (
     <Modal title="Eltern-Bereich" onClose={close}>
       <Stack>
@@ -79,6 +80,8 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
         <h3>Freigaben</h3>
         <Muted $small>{waiting ? `${waiting} Ergebnis(se) von Claude warten auf deine Freigabe.` : "Nichts offen."}</Muted>
         {waiting > 0 && <Row><Button $small $variant="ghost" onClick={() => { goTo("material"); onClose(); }}>Zum Eingang (bleibt 15 Min. entsperrt)</Button></Row>}
+        <h3>Material von {profile.nickname}</h3>
+        <details><summary>Übersicht nach Fach und Thema öffnen</summary><MaterialOverview /></details>
         <h3>Daten</h3>
         <Muted $small>Alle Daten liegen als Dateien im Ordner ~/.ibis-studio (pro Kind ein Ordner).</Muted>
       </Stack>

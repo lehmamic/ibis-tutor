@@ -8,6 +8,7 @@ import { toolMaker } from "./toolMaker.ts";
 import { addGoal, planGoal, updateStep } from "../goals.ts";
 import { findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
+import { addMaterialText } from "../jobs.ts";
 import type { TalkEpisode } from "./talk.ts";
 
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
@@ -59,6 +60,9 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
 
   tool("resolve_unsure", "After a worksheet check with unsure items: you asked the kid what was written at task n, and you know whether it is right. Then this item counts.",
     { worksheetId: z.string(), n: z.number().int().min(1), correct: z.boolean() }, (a) => clarifyItem(id, a.worksheetId, a.n, a.correct));
+
+  tool("add_material_text", "The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. 10–4000 characters.",
+    { text: z.string() }, async (a) => { await addMaterialText(id, a.text, talk.newsHook()); return "Sent. You will hear when it is read; then the parents must approve it."; });
 
   tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best), or a subjectId. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     { stepId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional() }, (a) => talk.startPractice(a));

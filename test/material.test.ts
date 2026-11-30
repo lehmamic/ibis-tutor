@@ -1,0 +1,105 @@
+// material.test.ts – Material without choosing a subject first, text material, corrections and the parents' overview.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import type { Job, MaterialResult } from "../src/shared/types.ts";
+
+const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-material-"));
+process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+const storage = await import("../src/main/storage.ts");
+const jobs = await import("../src/main/jobs.ts");
+const material = await import("../src/main/material.ts");
+
+const KID = "kim-material";
+const result: MaterialResult = {
+  summary: "Stellenwerte", kind: "textbook", words: [{ question: "Zehntel", answer: "z" }], stumblingBlocks: [], goals: [],
+  tasks: [{ topic: "Stellenwerte", level: 1, kind: "number", question: ["Wie viele Zehntel hat ", { big: "0.4" }, "?"], solutions: ["4"], explain: "", hint: "" }],
+};
+const inboxFile = (id: string) => path.join(storage.kidFolder(KID), "inbox", id + ".json");
+
+async function setUp() {
+  await fs.rm(storage.kidFolder(KID), { recursive: true, force: true });
+  await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "ma", name: "Mathe", color: "#b86d22", book: "", level: 2, stumblingBlocks: [], material: 0 },
+    { id: "fr", name: "Französisch", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 }]);
+}
+
+// A job as it looks after Claude read the material (waiting for the parents).
+async function waitingJob(id: string, over: Partial<Job> = {}): Promise<string> {
+  const entry = await material.addEntry(KID, { source: "text", text: "Dezimalzahlen, Stellenwerte" }, id);
+  await storage.writeJson(inboxFile(id), { id, kind: "material", materialId: entry.id, file: "", text: "Dezimalzahlen", subjectId: "fr", subject: "Französisch", topics: ["Stellenwerte"], title: "Stellenwerte", status: "waiting", created: new Date().toISOString(), result, ...over });
+  await material.updateFromJob(KID, (await jobs.inbox(KID)).find((j) => j.id === id)!);
+  return entry.id;
+}
+
+test("text material is checked before it goes to Claude", async () => {
+  await setUp();
+  await assert.rejects(jobs.addMaterialText(KID, "kurz", () => {}), /10/);
+});
+
+test("old inbox jobs get an entry in the material list, only once", async () => {
+  await setUp();
+  await storage.writeJson(inboxFile("job-1"), { id: "job-1", file: "1-foto.jpg", subjectId: "fr", subject: "Französisch", title: "Unité 2", status: "approved", created: "2026-11-01", result });
+  assert.equal(await material.syncMaterialIndex(KID), 1);
+  assert.equal(await material.syncMaterialIndex(KID), 0);
+  const [entry] = await storage.readKidFile(KID, "material.json", []);
+  assert.deepEqual([entry.source, entry.subject, entry.jobId, entry.status], ["file", "fr", "job-1", "approved"]);
+});
+
+test("a wrong subject is corrected before approval, and approval uses the corrected subject", async () => {
+  await setUp();
+  const id = await waitingJob("job-2");
+  await material.correctMaterial(KID, id, { subject: "ma", topics: ["Dezimalzahlen"] }, false);
+  await jobs.decide(KID, "job-2", true);
+  const tasks = await storage.readKidFile(KID, "tasks.json", []);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].subject, "ma");
+  assert.equal(tasks[0].materialId, id);
+  const [word] = await storage.readKidFile(KID, "words.json", []);
+  assert.deepEqual([word.subject, word.topic, word.materialId], ["ma", "Dezimalzahlen", id]);
+  const [entry] = await storage.readKidFile(KID, "material.json", []);
+  assert.deepEqual([entry.status, entry.tasks, entry.words], ["approved", 1, 1]);
+  // the kid may not change it any more, the parents may
+  await assert.rejects(material.correctMaterial(KID, id, { subject: "fr" }, false), /parents/);
+  await material.correctMaterial(KID, id, { subject: "fr" }, true);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", []))[0].subject, "fr");
+});
+
+test("material without a fitting subject needs a new subject from the parents", async () => {
+  await setUp();
+  await waitingJob("job-3", { subjectId: "", subject: "", suggestedSubject: "NMG" });
+  await assert.rejects(jobs.decide(KID, "job-3", true), /new subject/);
+  await jobs.decide(KID, "job-3", true, { name: "NMG", color: "#8a4fd1" });
+  const subjects = await storage.readKidFile(KID, "subjects.json", []);
+  const nmg = subjects.find((s) => s.name === "NMG")!;
+  assert.ok(nmg);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", []))[0].subject, nmg.id);
+});
+
+test("withdrawing material removes exactly its tasks and words", async () => {
+  await setUp();
+  const id = await waitingJob("job-4");
+  await jobs.decide(KID, "job-4", true);
+  const other = { id: "t-other", subject: "fr", topic: "x", level: 1, kind: "word" as const, question: ["x"], solutions: ["y"], explain: "", hint: "" };
+  await storage.writeKidFile(KID, "tasks.json", [...await storage.readKidFile(KID, "tasks.json", []), other]);
+  await material.withdrawMaterial(KID, id);
+  assert.deepEqual((await storage.readKidFile(KID, "tasks.json", [])).map((t) => t.id), ["t-other"]);
+  assert.equal((await storage.readKidFile(KID, "words.json", [])).length, 0);
+  assert.equal((await storage.readKidFile(KID, "material.json", []))[0].status, "rejected");
+});
+
+test("the parents' overview groups material by subject and topic and shows how well it goes", async () => {
+  await setUp();
+  const id = await waitingJob("job-5");
+  await jobs.decide(KID, "job-5", true);
+  const [t] = await storage.readKidFile(KID, "tasks.json", []);
+  await storage.saveSession(KID, { subject: "fr", mode: "tutor", date: new Date().toISOString(), total: 2, correct: 1, stars: 15, tasks: [
+    { topic: "Stellenwerte", level: 1, correct: true, attempts: 1, taskId: t.id }, { topic: "Stellenwerte", level: 1, correct: false, attempts: 2, taskId: t.id }] });
+  const tree = await material.materialOverview(KID) as { subject: string; topics: { topic: string; entries: { id: string; solveRate: number | null }[] }[] }[];
+  const fr = tree.find((s) => s.subject === "Französisch")!;
+  assert.equal(fr.topics[0].topic, "Stellenwerte");
+  assert.equal(fr.topics[0].entries[0].id, id);
+  assert.equal(fr.topics[0].entries[0].solveRate, 0.5);
+});

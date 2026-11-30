@@ -1,0 +1,134 @@
+// material.ts – The list of all material (material.json): photos, PDFs and texts, and what became of them.
+//
+// You do not choose a subject before uploading: Claude finds subject and topics (see jobs.ts).
+// The kid can correct that while it waits for approval, the parents any time.
+// The parents' overview groups the material by subject → topic → goal and shows how well the kid
+// solves the tasks made from it.
+
+import { readKidFile, recentSessions, writeKidFile } from "./storage.ts";
+import { newId } from "./learning.ts";
+import { inbox, saveJob } from "./jobs.ts";
+import type { Job, MaterialEntry } from "../shared/types.ts";
+
+const locks = new Map<string, Promise<unknown>>();
+function locked<T>(kidId: string, work: () => Promise<T>): Promise<T> {
+  const run = (locks.get(kidId) ?? Promise.resolve()).then(work, work);
+  locks.set(kidId, run.catch(() => {}));
+  return run;
+}
+const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+
+export function addEntry(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string): Promise<MaterialEntry> {
+  return locked(kidId, async () => {
+    const list = await readKidFile(kidId, "material.json", []);
+    const entry: MaterialEntry = { id: newId("m"), source: source.source, ...(source.file ? { file: source.file } : {}), ...(source.text ? { text: text(source.text, 4000) } : {}),
+      subject: null, topics: [], jobId, status: "running", words: 0, tasks: 0, created: new Date().toISOString() };
+    await writeKidFile(kidId, "material.json", [...list, entry]);
+    return entry;
+  });
+}
+
+// After a job changed (read, approved, rejected …), its entry shows the same.
+export function updateFromJob(kidId: string, job: Job): Promise<void> {
+  return locked(kidId, async () => {
+    const list = await readKidFile(kidId, "material.json", []);
+    const entry = list.find((e) => e.jobId === job.id);
+    if (!entry) return;
+    Object.assign(entry, {
+      subject: job.subjectId || null, topics: job.topics || entry.topics, status: job.status,
+      words: job.result?.words.length ?? 0, tasks: job.result?.tasks.length ?? 0,
+    });
+    if (job.goalId) entry.goalId = job.goalId; else delete entry.goalId;
+    await writeKidFile(kidId, "material.json", list);
+  });
+}
+
+// Material from older versions (only in the inbox) gets its entry. Safe to run again and again.
+export function syncMaterialIndex(kidId: string): Promise<number> {
+  return locked(kidId, async () => {
+    const list = await readKidFile(kidId, "material.json", []);
+    let made = 0;
+    for (const job of await inbox(kidId)) {
+      if ((job.kind ?? (job.file ? "material" : "exercises")) !== "material" || list.some((e) => e.jobId === job.id)) continue;
+      list.push({
+        id: newId("m"), source: job.text ? "text" : "file", ...(job.file ? { file: job.file } : {}), ...(job.text ? { text: job.text } : {}),
+        subject: job.subjectId || null, topics: job.topics || [], ...(job.goalId ? { goalId: job.goalId } : {}), jobId: job.id, status: job.status,
+        words: job.result?.words.length ?? 0, tasks: job.result?.tasks.length ?? 0, created: job.created,
+      });
+      made++;
+    }
+    if (made) await writeKidFile(kidId, "material.json", list);
+    return made;
+  });
+}
+
+// Correct subject, topics or goal. The kid may do it while the material waits; the parents always.
+export async function correctMaterial(kidId: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }, parents: boolean): Promise<MaterialEntry> {
+  const list = await readKidFile(kidId, "material.json", []);
+  const entry = list.find((e) => e.id === materialId);
+  if (!entry) throw new Error("Unknown material");
+  if (!parents && !["running", "waiting", "failed"].includes(entry.status)) throw new Error("Only the parents can change approved material.");
+  const subjects = await readKidFile(kidId, "subjects.json", []);
+  const subject = change.subject !== undefined ? subjects.find((s) => s.id === change.subject) : undefined;
+  if (change.subject !== undefined && !subject) throw new Error("Unknown subject");
+  const goals = await readKidFile(kidId, "goals.json", []);
+  if (change.goalId && !goals.some((g) => g.id === change.goalId)) throw new Error("Unknown goal");
+  const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
+  if (job) {
+    if (subject) { job.subjectId = subject.id; job.subject = subject.name; }
+    if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
+    if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
+    await saveJob(kidId, job);
+    await updateFromJob(kidId, job);
+  }
+  // Approved material: its tasks and words move along.
+  if (entry.status === "approved" && (subject || change.topics)) {
+    const tasks = await readKidFile(kidId, "tasks.json", []);
+    for (const t of tasks) if (t.materialId === materialId && subject) t.subject = subject.id;
+    await writeKidFile(kidId, "tasks.json", tasks);
+    const words = await readKidFile(kidId, "words.json", []);
+    for (const w of words) if (w.materialId === materialId) { if (subject) w.subject = subject.id; if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
+    await writeKidFile(kidId, "words.json", words);
+  }
+  return (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId)!;
+}
+
+// Parents take material back: its words and tasks disappear from practising.
+export async function withdrawMaterial(kidId: string, materialId: string): Promise<void> {
+  const list = await readKidFile(kidId, "material.json", []);
+  const entry = list.find((e) => e.id === materialId);
+  if (!entry) throw new Error("Unknown material");
+  await writeKidFile(kidId, "tasks.json", (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.materialId !== materialId));
+  await writeKidFile(kidId, "words.json", (await readKidFile(kidId, "words.json", [])).filter((w) => w.materialId !== materialId));
+  const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
+  if (job) { job.status = "rejected"; await saveJob(kidId, job); await updateFromJob(kidId, job); }
+  else { entry.status = "rejected"; await writeKidFile(kidId, "material.json", list); }
+}
+
+// For the parents: subject → topic → entries, each with how well the kid solves its tasks.
+export async function materialOverview(kidId: string): Promise<object> {
+  const [list, subjects, goals, tasks, sessions, jobs] = await Promise.all([
+    readKidFile(kidId, "material.json", []), readKidFile(kidId, "subjects.json", []), readKidFile(kidId, "goals.json", []),
+    readKidFile(kidId, "tasks.json", []), recentSessions(kidId, 200), inbox(kidId),
+  ]);
+  const record: Record<string, { right: number; all: number }> = {};
+  for (const s of sessions) for (const t of s.tasks) if (t.taskId) { const r = (record[t.taskId] ??= { right: 0, all: 0 }); r.all++; if (t.correct) r.right++; }
+  const bySubject = new Map<string, Map<string, object[]>>();
+  for (const e of list.slice().sort((a, b) => b.created.localeCompare(a.created))) {
+    const subject = subjects.find((s) => s.id === e.subject)?.name ?? "Ohne Fach";
+    const topic = e.topics[0] || "Allgemein";
+    let ids = tasks.filter((t) => t.materialId === e.id).map((t) => t.id);
+    if (!ids.length) { const title = jobs.find((j) => j.id === e.jobId)?.title; ids = tasks.filter((t) => title && t.source === title).map((t) => t.id); } // older material
+    const done = ids.map((id) => record[id]).filter(Boolean);
+    const all = done.reduce((n, r) => n + r.all, 0);
+    const item = {
+      id: e.id, source: e.source, title: jobs.find((j) => j.id === e.jobId)?.title ?? (e.text?.slice(0, 40) || e.file || "Material"),
+      created: e.created, status: e.status, words: e.words, tasks: e.tasks, topics: e.topics,
+      goal: goals.find((g) => g.id === e.goalId)?.title, solveRate: all ? done.reduce((n, r) => n + r.right, 0) / all : null,
+    };
+    const topics = bySubject.get(subject) ?? new Map<string, object[]>();
+    topics.set(topic, [...(topics.get(topic) ?? []), item]);
+    bySubject.set(subject, topics);
+  }
+  return [...bySubject.entries()].map(([subject, topics]) => ({ subject, topics: [...topics.entries()].map(([topic, entries]) => ({ topic, entries })) }));
+}
