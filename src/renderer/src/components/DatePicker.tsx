@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { styled, css } from "next-yak";
 import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today } from "../../../shared/dates.ts";
-import { FieldButton, PopoverPanel, usePopover } from "./Popover.styled.tsx";
+import { FieldButton, PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { CalendarDays, ChevronLeft, ChevronRight, Icon, TriangleAlert } from "./Icon.tsx";
 import { Button } from "./ui.styled.tsx";
 
@@ -126,6 +126,7 @@ type Props = {
 export function DatePicker({ value, onChange, min, keep, required, clearable, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const pop = usePopover(button);
+  useFieldName(button, rest["aria-label"]);
   const [problem, setProblem] = useState(""); // why the form check failed, shown in the calendar
   const grid = useRef<HTMLDivElement>(null);
   const check = useRef<HTMLInputElement>(null);
@@ -192,7 +193,13 @@ export function DatePicker({ value, onChange, min, keep, required, clearable, sm
       </FieldButton>
       {/* After the button, so a wrapping <label> belongs to the button. A failed check opens the calendar instead. */}
       <Check ref={check} tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => {}}
-        onInvalid={(e) => { e.preventDefault(); setProblem(invalid); button.current?.focus(); pop.show(); }} />
+        onInvalid={(e) => {
+          e.preventDefault();
+          setProblem(invalid);
+          // Only the first wrong field of the form gets the focus; otherwise the browser shows its own hint there
+          const input = e.currentTarget;
+          if (input.form?.querySelector(":invalid") === input) { button.current?.focus(); pop.show(); }
+        }} />
       <PopoverPanel {...pop.panel} style={{ ...pop.panel.style, maxHeight: "none" }} role="dialog" aria-label={rest["aria-label"] ?? "Datum wählen"}>
         {problem && <Problem role="alert"><Icon of={TriangleAlert} size={16} /> {problem}</Problem>}
         <Head>

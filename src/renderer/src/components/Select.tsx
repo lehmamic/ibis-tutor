@@ -7,7 +7,7 @@
 // The focus stays on the field; the list shows the active entry (aria-activedescendant).
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { styled } from "next-yak";
-import { FieldButton, PopoverPanel, usePopover } from "./Popover.styled.tsx";
+import { FieldButton, PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { Check, ChevronDown, Icon } from "./Icon.tsx";
 
 export type SelectOption = { value: string; label: string };
@@ -50,6 +50,7 @@ type Props = {
 export function Select({ value, options, onChange, placeholder = "Wählen …", disabled, small, auto, style, ...rest }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const pop = usePopover(button);
+  useFieldName(button, rest["aria-label"]);
   const listId = useId();
   const selected = options.findIndex((o) => o.value === value);
   const [active, setActive] = useState(0);

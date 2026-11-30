@@ -56,6 +56,18 @@ export const PopoverPanel = styled.div`
   max-height: var(--popover-max-h);
 `;
 
+// The name of a field inside a <label>: only the label's own text («Fach»), not the open list or calendar,
+// which also lies inside the label. Set as aria-label when the caller gave none.
+export function useFieldName(field: RefObject<HTMLElement | null>, given: string | undefined) {
+  useEffect(() => {
+    const el = field.current;
+    const label = el?.closest("label");
+    if (!el || given || !label) return;
+    const own = [...label.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(" ").trim();
+    if (own) el.setAttribute("aria-label", own);
+  });
+}
+
 // Wires a field and its popover together. Put {...field} on the button and {...panel} on the PopoverPanel.
 // `field` is the button: focus goes back to it when the popover closes while the focus was inside,
 // and the popover closes when the focus leaves it (Tab).
