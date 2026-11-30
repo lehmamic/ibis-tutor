@@ -78,7 +78,7 @@ export function Material() {
               {job.status === "running" && (
                 <Steps>
                   <li data-state="done">Hochgeladen</li>
-                  <li data-state="running">Claude liest und macht Übungen</li>
+                  <li data-state="running">Claude liest und macht Übungen{(job.attempts || 0) > 1 ? " (neu gestartet)" : ""}</li>
                   <li>Wartet auf Freigabe</li>
                 </Steps>
               )}
@@ -101,6 +101,7 @@ export function Material() {
                   <Button $small $variant="quiet" onClick={() => decide(job, false)}>Verwerfen</Button>
                 </Row>
               )}
+              {job.status === "failed" && <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>}
             </Stack>
           </ListRow>
         ))}

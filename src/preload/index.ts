@@ -32,6 +32,7 @@ const api = {
   uploadMaterial: ask("material:upload"),
   inbox: ask("inbox:list"),
   decide: ask("inbox:decide"),              // parents only
+  retryJob: ask("inbox:retry"),
   // worksheet as PDF
   createWorksheet: ask("worksheet:create"),
   // practice with Ibis (Claude leads the session)

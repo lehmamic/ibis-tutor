@@ -8,5 +8,5 @@
 - termin was kommt dran ist eine text area und sollte auch ein titel haben
 - dem chat fehlt der context
 - nach der übung, sollte es auto9matisch gespecihert werden und es sollt eine übersicht da sei was falsch eingegeben wurde und was richtig
-- - wenn die app abstürtzt eim materiall generieren solte sie die aufgabe automatisch wieder aufnehmen
+- - ~~wenn die app abstürtzt eim materiall generieren solte sie die aufgabe automatisch wieder aufnehmen~~ erledigt: unterbrochene Jobs starten beim nächsten Start neu (`resumeJobs`), höchstens 3 Versuche, danach «Nochmals versuchen»
 - balance sterne punkte, stufen

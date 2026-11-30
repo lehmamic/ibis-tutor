@@ -174,6 +174,10 @@ handle("exercises:make", async (id: string, subjectId: string) => {
   return true;
 });
 handle("inbox:list", (id: string) => jobs.inbox(id));
+handle("inbox:retry", async (id: string, jobId: string) => {
+  jobs.retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
+  return true;
+});
 handle("inbox:decide", async (id: string, jobId: string, approve: boolean) => { parentsOnly(); await jobs.decide(id, jobId, approve); return true; });
 
 // Practice with Ibis: Claude leads the session (see tutor/). Every change goes to the user interface as "tutor".
@@ -211,6 +215,8 @@ app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   openWindow();
+  // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
+  jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => tutor.stopAll());

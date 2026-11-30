@@ -99,6 +99,8 @@ export type MaterialResult = {
 
 export type Job = {
   id: string;
+  kind?: "material" | "exercises"; // missing in jobs from older versions: then "file" decides
+  attempts?: number;                // how often it was started (a job is started again after a crash)
   file: string;
   subjectId: SubjectId;
   subject: string;
@@ -189,6 +191,7 @@ export type IbisApi = {
   uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => Promise<Maybe<true>>;
   inbox: (id: string) => Promise<Job[]>;
   decide: (id: string, jobId: string, approve: boolean) => Promise<Maybe<true>>;
+  retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
   createWorksheet: (id: string, html: string, title: string) => Promise<Maybe<string>>;
   onNews: (listener: (what: string) => void) => () => void;
   tutorStart: (id: string, subjectId?: string) => Promise<Maybe<TutorView>>;
