@@ -1,5 +1,5 @@
 // Sidebar.tsx – The menu on the left: pages, and the button for the profile.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
@@ -28,6 +28,22 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const [menuOpen, setMenuOpen] = useState(false);
   const waiting = inbox.filter((j) => j.status === "waiting").length;
   const choose = (action: () => void) => () => { setMenuOpen(false); action(); };
+  const areaRef = useRef<HTMLDivElement>(null);
+
+  // While the menu is open, a click anywhere else or the Escape key closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!areaRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   return (
     <Side>
@@ -42,7 +58,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
       </nav>
 
       {/* One button shows who is learning. Clicking opens the menu to switch, edit, or go to the parents' area. */}
-      <ProfileArea>
+      <ProfileArea ref={areaRef}>
         <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <Avatar profile={profile} size={44} />
           <span style={{ flex: 1 }}><b>{profile.nickname}</b><small>{profile.grade}</small></span>
