@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkWord, checkNumber } from "../src/shared/check.ts";
-import { makeStudyPlan } from "../src/renderer/src/lib/studyPlan.ts";
 import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/shared/progress.ts";
 import { daysBetween } from "../src/shared/dates.ts";
 import { pickTasks, wordTask } from "../src/shared/content.ts";
@@ -20,15 +19,6 @@ test("checkWord recognises typical mistakes", () => {
 test("checkNumber accepts comma and trailing zeros", () => {
   assert.equal(checkNumber("1,40", "1.4").ok, true);
   assert.equal(checkNumber("0.098", "0.1").ok, false);
-});
-
-test("study plan respects free days and the daily limit", () => {
-  const days = makeStudyPlan({ start: "2026-11-30", maxMinutes: 40, freeDays: [3, 6],
-    appointments: [{ id: "1", type: "exam", subject: "fr", title: "Test", date: "2026-12-04" }, { id: "2", type: "homework", subject: "ma", title: "S. 31", date: "2026-12-02", minutes: 20 }],
-    flashcardSubject: "fr" });
-  for (const d of days) assert.ok(d.minutes <= 40);
-  assert.equal(days.find((d) => d.date === "2026-12-02")?.items.length, 0); // Wednesday is free
-  assert.ok(days.some((d) => d.items.some((i) => i.text === "Probeprüfung")));
 });
 
 test("difficulty goes up after two right and down after two wrong", () => {

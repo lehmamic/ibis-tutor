@@ -277,6 +277,10 @@ export type IbisApi = {
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
   createWorksheet: (id: string, html: string, title: string) => Promise<Maybe<string>>;
   onNews: (listener: (what: string) => void) => () => void;
+  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
+  updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
+  addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;
+  deleteAppointment: (id: string, appointmentId: string) => Promise<Maybe<void>>;
   tutorStart: (id: string, subjectId?: string) => Promise<Maybe<TutorView>>;
   tutorView: (id: string) => Promise<TutorView | null>;
   tutorAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;

@@ -5,7 +5,7 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Appointment, Cards, Job, Profile, Session, Subject, Task, Word } from "../../shared/types.ts";
+import type { Appointment, Cards, Goal, Job, PlanStep, Profile, Session, Subject, Task, Word } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -19,6 +19,8 @@ type KidData = {
   tasks: Task[]; // exercises from approved material
   sessions: Session[];
   inbox: Job[];
+  goals: Goal[];
+  plan: PlanStep[];
 };
 
 type KidStore = KidData & {
@@ -41,7 +43,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox] = await Promise.all([
+    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan] = await Promise.all([
       ibis.read(kidId, "profile.json", null as unknown as Profile),
       ibis.read(kidId, "subjects.json", []),
       ibis.read(kidId, "appointments.json", []),
@@ -50,8 +52,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.read(kidId, "tasks.json", []),
       ibis.recentSessions(kidId),
       ibis.inbox(kidId),
+      ibis.read(kidId, "goals.json", []),
+      ibis.read(kidId, "plan.json", []),
     ]);
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan });
   }, [kidId]);
 
   useEffect(() => {

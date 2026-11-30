@@ -5,14 +5,13 @@ import { ibis, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { Day, Slot, Week } from "./pages.styled.tsx";
 import { WEEKDAYS, toDate, today } from "../../../shared/dates.ts";
-import { makeStudyPlan } from "../lib/studyPlan.ts";
+import { daySummary } from "../../../shared/plan.ts";
 
 export function Plan() {
-  const { profile, setProfile, subjects, appointments, words } = useKid();
+  const { profile, setProfile, subjects, appointments, plan } = useKid();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || "var(--muted)";
   const name = (id: string) => subjects.find((s) => s.id === id)?.name || id;
-  const plan = useMemo(() => makeStudyPlan({ start: today(), maxMinutes: profile.maxMinutes, freeDays: profile.freeDays, appointments, flashcardSubject: words[0]?.subject }),
-    [profile, appointments, words]);
+  const days = useMemo(() => daySummary(plan, today(), 7), [plan]);
 
   async function toggleFreeDay(day: number) {
     const freeDays = profile.freeDays.includes(day) ? profile.freeDays.filter((d) => d !== day) : [...profile.freeDays, day];
@@ -43,15 +42,15 @@ export function Plan() {
         </Grid>
       </Sheet>
       <Week>
-        {plan.map((d, i) => {
+        {days.map((d, i) => {
           const free = profile.freeDays.includes(toDate(d.date).getDay());
           return (
             <Day key={d.date} $today={i === 0} $free={free}>
               <h3>{WEEKDAYS[toDate(d.date).getDay()]} {toDate(d.date).getDate()}.</h3>
               <Muted $small>{free ? "frei" : d.minutes + " Min."}</Muted>
-              {d.items.map((it, k) => (
-                <Slot key={k} $color={color(it.subject)} $exam={it.kind === "exam" || it.kind === "practiceTest"}>
-                  <b>{it.text}</b>{name(it.subject)} · {it.minutes}′
+              {d.steps.map((it, k) => (
+                <Slot key={k} $color={color(it.subject)} $exam={it.kind === "practiceTest"}>
+                  <b>{it.status === "done" ? "✓ " : ""}{it.title}</b>{name(it.subject)} · {it.minutes}′
                 </Slot>
               ))}
               {appointments.filter((a) => a.date === d.date).map((a) => (

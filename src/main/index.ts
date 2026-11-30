@@ -14,6 +14,7 @@ import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
 import * as tutor from "./tutor/index.ts";
+import * as goals from "./goals.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -180,6 +181,15 @@ handle("inbox:retry", async (id: string, jobId: string) => {
 });
 handle("inbox:decide", async (id: string, jobId: string, approve: boolean) => { parentsOnly(); await jobs.decide(id, jobId, approve); return true; });
 
+// Learning goals and the plan. Changes by hand become events for Ibis (see goals.ts).
+handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) =>
+  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.map((t) => text(t, 60)) : [] }, "kid"));
+handle("goals:updateStep", (id: string, stepId: string, change: { status?: "open" | "done" | "skipped"; date?: string; medium?: "paper" | "screen" }) =>
+  goals.updateStep(storage.checkId(id), text(stepId, 60), { status: change?.status, date: change?.date ? text(change.date, 10) : undefined, medium: change?.medium }, "kid"));
+handle("goals:addAppointment", (id: string, a: { type: "exam" | "homework"; subject: string; title: string; date: string; minutes?: number }) =>
+  goals.addAppointment(storage.checkId(id), { type: a?.type === "exam" ? "exam" : "homework", subject: text(a?.subject, 20), title: text(a?.title, 80), date: text(a?.date, 10), minutes: Number(a?.minutes) || undefined }));
+handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.deleteAppointment(storage.checkId(id), text(appointmentId, 60)));
+
 // Practice with Ibis: Claude leads the session (see tutor/). Every change goes to the user interface as "tutor".
 handle("tutor:start", (id: string, subjectId?: string) => {
   storage.checkId(id);
@@ -214,6 +224,8 @@ handle("worksheet:create", async (id: string, html: string, title: string) => {
 app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
   await installPlugin(ROOT, storage.HOME).catch(() => {});
+  // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
+  for (const kid of await storage.listKids()) await goals.syncAppointments(kid.id).catch(() => 0);
   openWindow();
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});

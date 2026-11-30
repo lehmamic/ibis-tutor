@@ -1,26 +1,22 @@
 // Overview.tsx – The start page: what is due today, next appointments, the week and how far you are.
 import { useMemo, useState } from "react";
-import { useKid, goTo } from "../store.tsx";
+import { useKid, goTo, ibis } from "../store.tsx";
 import { startTutor } from "./Tutor.tsx";
 import { Ibis } from "../components/Pictures.tsx";
 import { Bar, Button, Dot, Eyebrow, Grid, Muted, Notice, Pill, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { DateBadge, Hello, ListRow, LoadChart, LoadColumn, LoadStack, Stat, Stats } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
-import { makeStudyPlan } from "../lib/studyPlan.ts";
+import { daySummary } from "../../../shared/plan.ts";
 import { levelFromStars } from "../../../shared/progress.ts";
 import type { Appointment } from "../../../shared/types.ts";
 
 export function Overview() {
-  const { profile, subjects, appointments, words, tasks, inbox } = useKid();
-  const [done, setDone] = useState<Record<string, boolean>>({});
+  const { profile, subjects, appointments, words, tasks, inbox, plan, reload } = useKid();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || "var(--muted)";
   const name = (id: string) => subjects.find((s) => s.id === id)?.name || id;
 
-  const plan = useMemo(() => makeStudyPlan({
-    start: today(), maxMinutes: profile.maxMinutes, freeDays: profile.freeDays, appointments,
-    flashcardSubject: words[0]?.subject,
-  }), [profile, appointments, words]);
-  const todayPlan = plan[0];
+  const week = useMemo(() => daySummary(plan, today(), 7), [plan]);
+  const todayPlan = week[0];
   const { level, rest } = levelFromStars(profile.stars);
   const next = appointments.filter((a) => daysBetween(today(), a.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
   const waiting = inbox.filter((j) => j.status === "waiting").length;
@@ -34,7 +30,7 @@ export function Overview() {
           <div>
             <Eyebrow>{pretty(today())}</Eyebrow>
             <h1>Salut {profile.nickname}!</h1>
-            <Muted>{todayPlan.items.length ? `Heute sind ${todayPlan.minutes} Minuten geplant. Du schaffst das!` : "Heute ist nichts geplant."}</Muted>
+            <Muted>{todayPlan.steps.length ? `Heute sind ${todayPlan.minutes} Minuten geplant. Du schaffst das!` : "Heute ist nichts geplant."}</Muted>
             {!isEmpty && <Button $small style={{ marginTop: 8 }} onClick={() => startTutor(profile.id)}>🦉 Mit Ibis lernen</Button>}
           </div>
           <Stats>
@@ -56,14 +52,14 @@ export function Overview() {
       <Grid>
         <Sheet>
           <Spread><h2>Heute dran</h2><a href="#plan">Ganzer Plan →</a></Spread>
-          {!todayPlan.items.length && <Muted>Nichts geplant. Trag deine Prüfungen und Hausaufgaben unter «Termine» ein.</Muted>}
-          {todayPlan.items.map((item, i) => {
+          {!todayPlan.steps.length && <Muted>Nichts geplant. Trag deine Prüfungen und Hausaufgaben unter «Termine» ein.</Muted>}
+          {todayPlan.steps.map((item, i) => {
             const key = todayPlan.date + ":" + i;
             return (
-              <ListRow key={key} data-done={!!done[key]}>
-                <input type="checkbox" checked={!!done[key]} aria-label={"Erledigt: " + item.text} onChange={(e) => setDone({ ...done, [key]: e.target.checked })} />
+              <ListRow key={key} data-done={item.status === "done"}>
+                <input type="checkbox" checked={item.status === "done"} aria-label={"Erledigt: " + item.title} onChange={async (e) => { await ibis.updateStep(profile.id, item.id, { status: e.target.checked ? "done" : "open" }); reload(); }} />
                 <div>
-                  <h3><Dot $color={color(item.subject)} />{item.text}</h3>
+                  <h3><Dot $color={color(item.subject)} />{item.title}</h3>
                   <Muted $small>{name(item.subject)} · {item.minutes} Min.</Muted>
                 </div>
                 {item.kind !== "homework" && <Button $small onClick={async () => { if (await startTutor(profile.id, item.subject)) goTo("practice/" + item.subject); }}>Los</Button>}
@@ -84,11 +80,11 @@ export function Overview() {
           <h2>Meine Woche</h2>
           <Muted $small>Höchstens {profile.maxMinutes} Minuten pro Tag. So wird es nicht zu viel.</Muted>
           <LoadChart role="img" aria-label="Lernminuten pro Tag diese Woche">
-            {plan.map((d, i) => (
+            {week.map((d, i) => (
               <LoadColumn key={d.date} $today={i === 0}>
                 <small>{d.minutes ? d.minutes + "′" : ""}</small>
                 <LoadStack style={{ height: Math.round((100 * d.minutes) / 60) + "%" }}>
-                  {d.items.map((it, k) => <i key={k} style={{ background: color(it.subject), height: Math.round((100 * it.minutes) / Math.max(d.minutes, 1)) + "%" }} />)}
+                  {d.steps.map((it, k) => <i key={k} style={{ background: color(it.subject), height: Math.round((100 * it.minutes) / Math.max(d.minutes, 1)) + "%" }} />)}
                 </LoadStack>
                 <small>{WEEKDAYS[toDate(d.date).getDay()]}</small>
               </LoadColumn>

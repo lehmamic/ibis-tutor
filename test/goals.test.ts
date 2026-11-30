@@ -1,0 +1,91 @@
+// goals.test.ts – Learning goals, the saved plan and the exams and homework from appointments.json.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { addDays, today, toDate } from "../src/shared/dates.ts";
+
+const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-goals-"));
+process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+const storage = await import("../src/main/storage.ts");
+const goals = await import("../src/main/goals.ts");
+const learning = await import("../src/main/learning.ts");
+
+const KID = "kim-goals";
+const now = today();
+// a school day (not Wednesday or Saturday) a few days from now
+const schoolDay = (from: number) => { let d = addDays(now, from); while ([3, 6].includes(toDate(d).getDay())) d = addDays(d, 1); return d; };
+
+async function setUp() {
+  await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [3, 6], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "fr", name: "Französisch", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 }]);
+  await storage.writeKidFile(KID, "appointments.json", []);
+  await storage.writeKidFile(KID, "goals.json", []);
+  await storage.writeKidFile(KID, "plan.json", []);
+  await learning.takeEvents(KID);
+}
+
+test("an exam goal added by the kid gets an appointment, a first plan and an event", async () => {
+  await setUp();
+  const date = addDays(now, 10);
+  const { goal, steps } = await goals.addGoal(KID, { title: "Prüfung Unité 2", subject: "fr", kind: "exam", date }, "kid");
+  const appointments = await storage.readKidFile(KID, "appointments.json", []);
+  assert.equal(appointments.length, 1);
+  assert.equal(appointments[0].id, goal.appointmentId);
+  assert.equal(appointments[0].date, date);
+  assert.ok(steps.length >= 3);
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).length, steps.length);
+  assert.match((await learning.takeEvents(KID))[0].text, /Kid added goal "Prüfung Unité 2"/);
+  // Ibis adding a goal is no news for Ibis
+  await goals.addGoal(KID, { title: "Dezimalzahlen", subject: "fr", kind: "topic" }, "ibis");
+  assert.deepEqual(await learning.takeEvents(KID), []);
+});
+
+test("planGoal checks the rules and keeps done steps", async () => {
+  await setUp();
+  const { goal, steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 12) }, "ibis");
+  await goals.updateStep(KID, steps[0].id, { status: "done", result: { right: 4, total: 5 } }, "app");
+  let wednesday = addDays(now, 1);
+  while (toDate(wednesday).getDay() !== 3) wednesday = addDays(wednesday, 1);
+  await assert.rejects(goals.planGoal(KID, goal.id, [{ date: wednesday, minutes: 15, kind: "practice", title: "Üben", focus: [] }]), /free day/);
+  const planned = await goals.planGoal(KID, goal.id, [{ date: schoolDay(2), minutes: 20, kind: "practice", title: "Wörter", focus: ["Familie"] }]);
+  assert.equal(planned.length, 1);
+  const plan = await storage.readKidFile(KID, "plan.json", []);
+  assert.equal(plan.filter((s) => s.goalId === goal.id).length, 2); // the done step and the new one
+  assert.ok(plan.some((s) => s.status === "done" && s.result?.right === 4 && s.doneAt));
+});
+
+test("syncAppointments makes goals and homework steps once", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "appointments.json", [
+    { id: "a1", type: "exam", subject: "fr", title: "Test Unité 2", date: addDays(now, 9) },
+    { id: "a2", type: "homework", subject: "fr", title: "S. 31", date: addDays(now, 3), minutes: 20 },
+    { id: "a3", type: "exam", subject: "fr", title: "Alt", date: addDays(now, -3) },
+  ]);
+  assert.equal(await goals.syncAppointments(KID), 2);
+  assert.equal(await goals.syncAppointments(KID), 0);
+  const list = await storage.readKidFile(KID, "goals.json", []);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].appointmentId, "a1");
+  assert.ok((await storage.readKidFile(KID, "plan.json", [])).some((s) => s.kind === "homework" && s.title === "S. 31"));
+});
+
+test("deleting an appointment drops its goal and the open steps", async () => {
+  await setUp();
+  const { goal } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 10) }, "kid");
+  await goals.deleteAppointment(KID, goal.appointmentId!);
+  assert.equal((await storage.readKidFile(KID, "goals.json", []))[0].status, "dropped");
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.status === "open").length, 0);
+  assert.equal((await storage.readKidFile(KID, "appointments.json", [])).length, 0);
+});
+
+test("goalsOverview shows progress and the next steps", async () => {
+  await setUp();
+  const { steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(now, 10) }, "ibis");
+  await goals.updateStep(KID, steps[0].id, { status: "done" }, "kid");
+  const overview = await goals.goalsOverview(KID) as { goals: { progress: { done: number; total: number } }[] };
+  assert.equal(overview.goals[0].progress.done, 1);
+  assert.equal(overview.goals[0].progress.total, steps.length);
+  assert.match((await learning.takeEvents(KID)).at(-1)!.text, /ticked off/);
+});

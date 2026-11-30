@@ -35,6 +35,11 @@ const api = {
   retryJob: ask("inbox:retry"),
   // worksheet as PDF
   createWorksheet: ask("worksheet:create"),
+  // learning goals and the plan
+  addGoal: ask("goals:add"),
+  updateStep: ask("goals:updateStep"),
+  addAppointment: ask("goals:addAppointment"),
+  deleteAppointment: ask("goals:deleteAppointment"),
   // practice with Ibis (Claude leads the session)
   tutorStart: ask("tutor:start"),
   tutorView: ask("tutor:view"),
