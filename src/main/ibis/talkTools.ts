@@ -33,6 +33,12 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     { title: z.string(), subject: z.string(), kind: z.enum(["exam", "topic"]), date: z.string().optional(), topics: z.array(z.string()).optional() },
     (a) => addGoal(id, a, "ibis"));
 
+  tool("ask_days", "Planning together, step 1: show the kid a small form with the days until the exam (or until `to`), where it picks how many minutes it has each day (0 = no time). Its answer is saved and comes back as a [kid] (form) message. Free week days are shown as free.",
+    { text: z.string(), goalId: z.string().optional(), to: z.string().optional() }, (a) => talk.askDays(a));
+
+  tool("ask_topics", "Planning together, step 2: show the topics of a goal with the buttons «kann ich», «unsicher», «neu». The answer is saved (topicLevels) and comes back as a [kid] (form) message.",
+    { text: z.string(), goalId: z.string() }, (a) => talk.askTopics(a));
+
   tool("update_goal", "Change a goal when the kid tells you (exam moved, other topics, new title). For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
     { goalId: z.string(), title: z.string().optional(), date: z.string().optional(), topics: z.array(z.string()).optional() },
     (a) => updateGoal(id, a.goalId, a, "ibis"));

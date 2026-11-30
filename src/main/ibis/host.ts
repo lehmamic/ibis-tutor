@@ -16,7 +16,9 @@ import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
-import type { IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
+import { setDayTimes, setTopicLevels } from "../goals.ts";
+import { WEEKDAYS, toDate } from "../../shared/dates.ts";
+import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
 
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
@@ -81,9 +83,9 @@ export class IbisHost {
     const ep: TalkEpisode = new TalkEpisode(this.kidId, {
       // A failed episode (Claude not logged in, no answer in time …) is gone: claude.ts does not report the end after stop().
       onChange: () => { if (ep.status === "failed") this.talkGone(ep); this.changed(); },
-      onSay: (text, options) => {
+      onSay: (text, options, form) => {
         if (ep !== this.talk || this.owner === "practice") return false;
-        this.add({ from: "ibis", text, options });
+        this.add({ from: "ibis", text, options, form });
         return true;
       },
       onOpenPage: (page, focus) => { this.page = page; this.deps.openPage(page, focus); },
@@ -169,6 +171,36 @@ export class IbisHost {
     this.owner = "talk";
     if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
     this.talk.tell(`[kid]${pageNote} ${t}`);
+    this.touch();
+  }
+
+  // The kid filled in a planning form in the panel. Saved first, then Ibis hears what was chosen.
+  async formAnswer(answer: IbisFormAnswer): Promise<void> {
+    const message = [...this.messages].reverse().find((m) => m.form?.kind === answer.kind && !m.form.answered);
+    if (!message?.form) throw new Error("No open form.");
+    let text: string, shown: string;
+    if (answer.kind === "days" && message.form.kind === "days") {
+      const allowed = new Set(message.form.days.filter((d) => !d.free).map((d) => d.date));
+      const chosen = Object.fromEntries(Object.entries(answer.days || {}).filter(([d]) => allowed.has(d)));
+      const saved = await setDayTimes(this.kidId, chosen, "ibis"); // "ibis": no extra event, Ibis gets the message below
+      message.form.answered = Object.fromEntries(Object.entries(saved).filter(([d]) => allowed.has(d)));
+      const form = message.form, answered = form.answered ?? {};
+      const open = form.days.filter((d) => !d.free);
+      text = "Zeit pro Tag: " + open.map((d) => `${d.date}: ${answered[d.date] ?? form.max} min`).join(", ") + " (other days are free)";
+      const day = (date: string) => `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
+      shown = open.map((d) => `${day(d.date)} ${(answered[d.date] ?? form.max) === 0 ? "keine Zeit" : (answered[d.date] ?? form.max) + " Min."}`).join(" · ");
+    } else if (answer.kind === "topics" && message.form.kind === "topics") {
+      const saved = await setTopicLevels(this.kidId, answer.goalId, answer.levels || {}, "ibis");
+      message.form.answered = saved;
+      const label = { known: "kann ich", unsure: "unsicher", new: "neu" };
+      text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join("; ");
+      shown = Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join(" · ");
+    } else throw new Error("Wrong form.");
+    this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
+    if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
+    this.owner = "talk";
+    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    this.talk.tell("[kid] (form) " + text);
     this.touch();
   }
 

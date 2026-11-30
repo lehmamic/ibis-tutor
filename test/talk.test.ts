@@ -38,7 +38,7 @@ const freeDay = () => { let d = addDays(today(), 1); while (toDate(d).getDay() !
 
 test("talk tools: goals, plan, steps", async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  for (const n of ["add_goal", "update_goal", "drop_goal", "get_overview", "list_due_words", "list_tasks", "note", "open_page", "plan_goal", "say", "start_practice", "update_step"]) assert.ok(names.includes(n), n);
+  for (const n of ["add_goal", "ask_days", "ask_topics", "update_goal", "drop_goal", "get_overview", "list_due_words", "list_tasks", "note", "open_page", "plan_goal", "say", "start_practice", "update_step"]) assert.ok(names.includes(n), n);
 
   const added = await call("add_goal", { title: "Prüfung Unité 2", subject: "fr", kind: "exam", date: addDays(today(), 12) });
   assert.equal(added.error, false);
@@ -69,6 +69,29 @@ test("talk tools: say, note and pages are checked", async () => {
   assert.equal((await call("note", { text: "Prüfung geplant, Kim will Wörter zuerst." })).error, false);
   const journal = await fs.readFile(path.join(storage.kidFolder(KID), "journal.jsonl"), "utf8");
   assert.match(journal, /Wörter zuerst/);
+});
+
+test("planning together: forms for time per day and for the topics", async () => {
+  const goal = (await call("add_goal", { title: "Test Unité 2", subject: "fr", kind: "exam", date: addDays(today(), 6), topics: ["Wörter Familie", "mon, ma, mes"] })).json().goal;
+  const asked = await call("ask_days", { goalId: goal.id, text: "Bis Montag sind es 6 Tage. Wann hast du Zeit?" });
+  assert.equal(asked.error, false);
+  const form = host.view().messages.at(-1)!.form!;
+  assert.equal(form.kind, "days");
+  if (form.kind !== "days") return;
+  assert.ok(form.days.length >= 1 && form.days.every((d) => d.date >= today() && d.date < goal.targetDate));
+  assert.equal(form.max, 40);
+  const day = form.days.find((d) => !d.free)!.date;
+  await host.formAnswer({ kind: "days", days: { [day]: 0 } });
+  assert.deepEqual(await storage.readKidFile(KID, "days.json", {}), { [day]: 0 });
+  assert.equal(host.view().messages.find((m) => m.form?.kind === "days")?.form?.answered !== undefined, true);
+  const sent = (host as unknown as { talk: { lastSent?: string } });
+  assert.ok(sent);
+
+  assert.equal((await call("ask_topics", { goalId: goal.id, text: "Was kannst du schon?" })).error, false);
+  await host.formAnswer({ kind: "topics", goalId: goal.id, levels: { "Wörter Familie": "known", "mon, ma, mes": "new" } });
+  const saved = (await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === goal.id)!;
+  assert.deepEqual(saved.topicLevels, { "Wörter Familie": "known", "mon, ma, mes": "new" });
+  assert.equal((await call("ask_topics", { goalId: "nope", text: "?" })).error, true);
 });
 
 test("start_practice hands the panel to the practice", async () => {

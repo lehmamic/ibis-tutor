@@ -20,7 +20,7 @@ import * as material from "./material.ts";
 import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
-import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
+import type { IbisFormAnswer, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 let win: BrowserWindow | null = null;
@@ -230,6 +230,14 @@ const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
 handle("ibis:view", async (id: string) => (await ibisHosts.host(storage.checkId(id))).view());
 handle("ibis:say", async (id: string, message: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).kidSays(text(message, 500), page(p)); return true; });
+// A planning form in the Ibis panel (time per day, topics). The host checks the values against the form.
+handle("ibis:form", async (id: string, a: IbisFormAnswer) => {
+  const h = await ibisHosts.host(storage.checkId(id));
+  if (a?.kind === "days" && a.days && typeof a.days === "object") await h.formAnswer({ kind: "days", days: Object.fromEntries(Object.entries(a.days).slice(0, 31).map(([d, m]) => [text(d, 10), Number(m)])) });
+  else if (a?.kind === "topics" && a.levels && typeof a.levels === "object") await h.formAnswer({ kind: "topics", goalId: text(a.goalId, 60), levels: Object.fromEntries(Object.entries(a.levels).slice(0, 20).map(([t, l]) => [text(t, 120), text(l, 10) as TopicLevel])) });
+  else throw new Error("Invalid form");
+  return true;
+});
 handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
 handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({

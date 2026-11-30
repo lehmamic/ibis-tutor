@@ -54,6 +54,7 @@ const api = {
   ibisView: ask("ibis:view"),
   ibisSay: ask("ibis:say"),
   ibisPage: ask("ibis:page"),
+  ibisForm: ask("ibis:form"),
   practiceStart: ask("ibis:practiceStart"),
   practiceAct: ask("ibis:practiceAct"),
   onIbis: (fn: (kidId: string, view: unknown) => void) => {

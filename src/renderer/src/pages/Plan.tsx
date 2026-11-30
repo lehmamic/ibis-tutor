@@ -181,7 +181,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
 // Every step is a small slot in its subject's colour; exams and homework due dates are marked.
 // Click a slot to jump to its step below.
 function Calendar() {
-  const { profile, subjects, plan, goals, appointments } = useKid();
+  const { profile, subjects, plan, goals, appointments, days: dayTimes } = useKid();
   const now = today();
   const monday = addDays(now, -((toDate(now).getDay() + 6) % 7));
   const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
@@ -200,7 +200,7 @@ function Calendar() {
           const minutes = steps.reduce((n, s) => n + s.minutes, 0);
           return (
             <Day key={date} $today={date === now} $free={free} $past={date < now} aria-label={`${pretty(date)}${free ? ", frei" : ""}`}>
-              <Spread><h3>{toDate(date).getDate()}.</h3><Muted $small>{free ? "frei" : minutes ? minutes + "′" : ""}</Muted></Spread>
+              <Spread><h3>{toDate(date).getDate()}.</h3><Muted $small>{free ? "frei" : dayTimes[date] === 0 ? "keine Zeit" : minutes ? minutes + "′" + (dayTimes[date] ? " / " + dayTimes[date] + "′" : "") : dayTimes[date] ? "Zeit: " + dayTimes[date] + "′" : ""}</Muted></Spread>
               {exams.map((g) => <Slot key={g.id} type="button" $color={color(g.subject)} $exam onClick={() => open(g.id)}><b><Icon of={ClipboardCheck} size={14} /> {g.title}</b></Slot>)}
               {due.map((a) => <Pill key={a.id}><Icon of={Paperclip} size={12} /> {a.title}</Pill>)}
               {steps.map((s) => (
