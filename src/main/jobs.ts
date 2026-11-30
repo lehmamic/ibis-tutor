@@ -98,8 +98,8 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
   } catch (e) {
     Object.assign(job, { status: "failed", error: e instanceof Error ? e.message : String(e) });
   } finally {
-    busy.delete(kidId + "/" + job.id);
-    await finishJob(kidId, job, kind, notify);
+    // The job counts as busy until its result is saved (moving the data folder waits for that).
+    try { await finishJob(kidId, job, kind, notify); } finally { busy.delete(kidId + "/" + job.id); }
   }
 }
 

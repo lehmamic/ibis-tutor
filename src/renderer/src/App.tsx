@@ -67,16 +67,17 @@ export function App() {
     setKidId(id);
     if (location.hash) location.hash = "overview";
   }, [settings?.mode]);
+  const closeParents = useCallback(() => setParents(false), []);
   // The parents' profile always starts with a fresh list of kids.
   const showParents = () => { loadKids(); setParents(true); };
   const openParents = () => { if (settings?.mode === "adults") showParents(); else setDialog("parents-login"); };
 
   if (kids === null || settings === null) return null; // still loading
-  if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} />;
+  if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
 
   let content: React.ReactNode;
   if (parents) {
-    content = <ParentsProfile kids={kids} kidId={kidId} onLearnAs={learnAs} onKidsChanged={loadKids} onSettingsChanged={loadSettings} />;
+    content = <ParentsProfile kids={kids} kidId={kidId} onLearnAs={learnAs} onLocked={closeParents} onKidsChanged={loadKids} onSettingsChanged={loadSettings} />;
   } else if (!settings.mode || !kidId) {
     content = <Welcome mode={settings.mode} onDone={loadKids} onSettingsChanged={loadSettings} />;
   } else {

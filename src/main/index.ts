@@ -12,7 +12,7 @@ import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
-import { changeHome, checkTarget, forgetChosenHome } from "./location.ts";
+import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome } from "./location.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
@@ -113,9 +113,13 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 // Every message from the user interface goes through here. Errors become { error: "…" } instead of crashing.
 // The chosen data folder is missing: only these messages work, so nothing makes a new, empty folder there.
 const MISSING_FOLDER_OK = new Set(["settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
+// While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
+let moving = false;
+const MOVING_OK = new Set(["settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
+    if (moving && !MOVING_OK.has(channel)) return { error: "Ibis Tutor zieht gerade in einen anderen Ordner um." };
     try { return await fn(...args); } catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
   });
 }
@@ -202,7 +206,7 @@ async function settingsView(): Promise<SettingsView> {
     dataFolder: storage.HOME,
     dataFolderFixed: storage.HOME_CHOICE.source === "env",
     dataFolderMissing: Boolean(storage.HOME_CHOICE.missing),
-    hasPassword: await password.hasPassword(),
+    hasPassword: storage.HOME_CHOICE.missing ? Boolean(chosenLock()) : await password.hasPassword(),
     theme: settings.theme(),
     version: app.getVersion(),
   };
@@ -249,8 +253,10 @@ handle("settings:pickFolder", async () => {
 // The chosen folder is missing: try again (e.g. after plugging in the drive), or go back to ~/.ibis-tutor.
 function restart(): void { setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 200); }
 handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da."); restart(); return true; });
-handle("settings:defaultFolder", async () => {
+handle("settings:defaultFolder", async (pw: string) => {
   if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da.");
+  const lock = chosenLock();
+  if (lock && !(await password.matches(lock, pw))) throw new Error("Falsches Passwort.");
   await forgetChosenHome();
   restart();
   return true;
@@ -259,8 +265,15 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   folderChangeable();
   // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
   if (how === "copy" && jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
+  moving = true;
   ibisHosts.stopAll();
-  await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use");
+  try {
+    // The fingerprint of the password goes along: it guards «Standardordner verwenden» if the new folder goes missing.
+    await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use", LOCATION_FILE, await password.readFingerprint());
+  } catch (e) {
+    moving = false;
+    throw e;
+  }
   // Start again with the new folder (the folder is read once at the start, see location.ts).
   setTimeout(() => { app.relaunch(); app.exit(0); }, 400);
   return true;

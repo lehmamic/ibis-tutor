@@ -4,7 +4,7 @@ import { useState } from "react";
 import { styled } from "next-yak";
 import { failed, type AppMode } from "../../../shared/types.ts";
 import { AppIcon } from "../components/Pictures.tsx";
-import { Button, Field, Muted, Row, Sheet, Stack } from "../components/ui.styled.tsx";
+import { Button, Field, Muted, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { ChoiceCard } from "../pages/parents/parents.styled.tsx";
 import { ibis } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";
@@ -62,7 +62,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
                 <small>Ohne Passwort und ohne Freigaben: Wer lernt, darf alles.</small>
               </ChoiceCard>
               <Muted $small>Das lässt sich später in den Einstellungen ändern.</Muted>
-              {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+              {error && <ErrorText role="alert">{error}</ErrorText>}
               <Row><Button type="submit">Weiter</Button></Row>
             </Stack>
           </form>
@@ -74,7 +74,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
               <Muted $small>Kinder werden von den Eltern angelegt. Mit diesem Passwort öffnest du später das Eltern-Profil.</Muted>
               <Field>Passwort<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
               <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
-              {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+              {error && <ErrorText role="alert">{error}</ErrorText>}
               <Row><Button type="submit">Weiter</Button></Row>
             </Stack>
           </form>
@@ -87,7 +87,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
               if (failed(r)) return setError(r.error);
               onDone();
             }} />
-            {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+            {error && <ErrorText role="alert">{error}</ErrorText>}
           </Stack>
         )}
       </Sheet>

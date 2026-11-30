@@ -125,3 +125,26 @@ test("data folder: a failed copy removes only what it copied, never what was in 
   assert.equal(await exists(path.join(target, "kids")), false);
   assert.equal(await exists(file), false, "the folder is not changed");
 });
+
+test("data folder: the password fingerprint goes along, so only parents can go back to the default folder", async () => {
+  const password = await import("../src/main/password.ts");
+  await password.setPassword("geheim");
+  const lock = await password.readFingerprint();
+  const dir = await tempDir("lock");
+  const from = path.join(dir, "data");
+  await write(path.join(from, "version.json"), { format: 2 });
+  const file = path.join(dir, "location.json");
+  await location.changeHome(from, path.join(dir, "new"), "copy", file, lock);
+  const kept = location.chosenLock(file);
+  assert.equal(await password.matches(kept, "geheim"), true);
+  assert.equal(await password.matches(kept, "falsch"), false);
+  assert.equal(await password.matches(null, "geheim"), false);
+  assert.equal(location.chosenLock(path.join(dir, "none.json")), null);
+});
+
+test("data folder: a sub folder whose name starts with .. is inside", async () => {
+  const dir = await tempDir("dots");
+  const from = path.join(dir, "data");
+  await write(path.join(from, "version.json"), { format: 2 });
+  await assert.rejects(location.checkTarget(from, path.join(from, "..backup")), /nicht im alten/);
+});

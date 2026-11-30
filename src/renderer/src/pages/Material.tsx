@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { failed } from "../../../shared/types.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
-import { Button, ButtonLabel, Field, Muted, Row, Sheet, Stack } from "../components/ui.styled.tsx";
+import { Button, ButtonLabel, Field, Muted, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { DropZone } from "./pages.styled.tsx";
 import { Icon, Upload } from "../components/Icon.tsx";
 import { InboxList } from "../components/InboxList.tsx";
@@ -56,7 +56,7 @@ export function Material() {
             <Row><Button type="submit" $small disabled={text.trim().length < 10}>An Ibis schicken</Button></Row>
           </Stack>
         </form>
-        {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+        {error && <ErrorText role="alert">{error}</ErrorText>}
       </Sheet>
 
       <Sheet>

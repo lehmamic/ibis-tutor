@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { MODEL_CHOICES, failed, type AppMode, type AppTheme } from "../../../../shared/types.ts";
 import { ibis, useSettings } from "../../store.tsx";
-import { Button, Field, Muted, Notice, Row, Sheet, Stack } from "../../components/ui.styled.tsx";
+import { Button, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, KeyRound, TriangleAlert } from "../../components/Icon.tsx";
 import { ChoiceCard, FolderPath } from "./parents.styled.tsx";
 
@@ -60,7 +60,7 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
       {wanted !== mode && (needsPassword
         ? <NewPasswordForm label="Für den Kinder-Modus braucht es ein Eltern-Passwort." submit="Passwort festlegen und wechseln" onSubmit={save} />
         : <Row><Button onClick={() => save()}>Wechseln zu «{wanted === "kids" ? "Kinder" : "Erwachsene"}»</Button></Row>)}
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
 }
@@ -106,7 +106,7 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
           </form>
         )}
       </Row>
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
 }
@@ -129,7 +129,7 @@ function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => 
           {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </Field>
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
 }
@@ -187,7 +187,7 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
           </Stack>
         </Notice>
       )}
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
 }
@@ -208,7 +208,7 @@ function PasswordSetting({ onChanged }: { onChanged: () => Promise<void> }) {
           await onChanged();
         }} />
       )}
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
 }
@@ -225,7 +225,7 @@ function NewPasswordForm({ label, submit, onSubmit }: { label: string; submit: s
           <Field>Passwort<input type="password" required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
           <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
         </Row>
-        {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+        {error && <ErrorText role="alert">{error}</ErrorText>}
         <Row><Button type="submit">{submit}</Button></Row>
       </Stack>
     </form>

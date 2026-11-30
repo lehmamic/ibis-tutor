@@ -3,7 +3,7 @@ import { useState } from "react";
 import { failed, type Profile } from "../../../../shared/types.ts";
 import { ibis, useAdults } from "../../store.tsx";
 import { Avatar } from "../../components/Pictures.tsx";
-import { Button, Muted, Row, Sheet, Spread, Stack } from "../../components/ui.styled.tsx";
+import { Button, Muted, Row, Sheet, Spread, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { Icon, Plus, Trash2 } from "../../components/Icon.tsx";
 import { KidForm } from "../../dialogs/KidForm.tsx";
 import { KidCard } from "./parents.styled.tsx";
@@ -33,7 +33,7 @@ export function KidsTab({ kids, onLearnAs, onKidsChanged }: Props) {
             setEditing(null);
             await onKidsChanged();
           }} />
-          {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
         </Sheet>
       </Stack>
     );
@@ -77,7 +77,7 @@ export function KidsTab({ kids, onLearnAs, onKidsChanged }: Props) {
             )}
           </KidCard>
         ))}
-        {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+        {error && <ErrorText role="alert">{error}</ErrorText>}
       </Sheet>
       <Muted $small>Gelöschte Profile kommen in den Ordner «deleted» im Datenordner. Von dort lassen sie sich zurückholen.</Muted>
     </Stack>

@@ -6,7 +6,7 @@ import { styled } from "next-yak";
 import { failed, type Job } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
-import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack } from "./ui.styled.tsx";
+import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
 import { Icon, Lock, TriangleAlert } from "./Icon.tsx";
 
@@ -103,7 +103,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
           </Stack>
         </ListRow>
       ))}
-      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
       {needPassword && (
         <Notice $tone="warm">
           <ParentUnlock onUnlocked={async () => { const n = needPassword; setNeedPassword(null); await decide(n.job, n.approve); }} />
@@ -121,7 +121,7 @@ function ParentUnlock({ onUnlocked }: { onUnlocked: () => void }) {
     <form onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
       <Grid $min="200px">
         <Field><span><Icon of={Lock} size={16} /> Freigeben dürfen nur Eltern. Passwort:</span><input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-        <Row><Button type="submit">OK</Button>{wrong && <span style={{ color: "var(--bad)" }}>Falsches Passwort.</span>}</Row>
+        <Row><Button type="submit">OK</Button>{wrong && <ErrorText role="alert">Falsches Passwort.</ErrorText>}</Row>
       </Grid>
     </form>
   );

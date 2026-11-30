@@ -8,7 +8,10 @@
 //   Windows  %APPDATA%\Ibis Tutor\location.json
 //   Linux    ~/.config/Ibis Tutor/location.json
 //
-//   { "home": "/Users/…/Ibis Tutor", "changed": "2026-11-30T…" }
+//   { "home": "/Users/…/Ibis Tutor", "changed": "2026-11-30T…", "parents": { salt, hash } }
+//
+// "parents" is a copy of the fingerprint of the parents' password (see password.ts). When the chosen folder
+// is missing, going back to the default folder needs that password, so a kid cannot get past the lock.
 //
 // The folder is read once when the app starts. Changing it restarts the app.
 
@@ -45,6 +48,11 @@ export function resolveHome(env: NodeJS.ProcessEnv = process.env, locationFile: 
 }
 
 // Back to ~/.ibis-tutor (when the chosen folder is gone for good).
+// The copy of the parents' password fingerprint (null: there was no password, e.g. for adults).
+export function chosenLock(locationFile: string = LOCATION_FILE): unknown {
+  try { return JSON.parse(fsSync.readFileSync(locationFile, "utf8"))?.parents ?? null; } catch { return null; }
+}
+
 export async function forgetChosenHome(locationFile: string = LOCATION_FILE): Promise<void> {
   await fs.rm(locationFile, { force: true });
 }
@@ -63,7 +71,7 @@ export async function hasIbisData(folder: string): Promise<boolean> {
 
 const inside = (child: string, parent: string) => {
   const rel = path.relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)); // "..backup" is inside
 };
 
 export type FolderCheck = { path: string; ibisData: boolean };
@@ -95,7 +103,7 @@ async function fileList(folder: string, prefix = ""): Promise<Map<string, number
 // "copy": the data comes along (the old folder stays as it is, as a backup).
 // "use":  the app starts with the new folder as it is (empty, or Ibis data from before).
 // Writes location.json only when everything worked. Returns the new folder.
-export async function changeHome(current: string, picked: unknown, mode: "copy" | "use", locationFile: string = LOCATION_FILE): Promise<string> {
+export async function changeHome(current: string, picked: unknown, mode: "copy" | "use", locationFile: string = LOCATION_FILE, lock: unknown = null): Promise<string> {
   const { path: target, ibisData } = await checkTarget(current, picked);
   if (mode === "copy") {
     if (ibisData) throw new Error("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
@@ -123,6 +131,6 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
   await fs.writeFile(probe, "ok");
   await fs.rm(probe, { force: true });
   await fs.mkdir(path.dirname(locationFile), { recursive: true });
-  await fs.writeFile(locationFile, JSON.stringify({ home: target, changed: new Date().toISOString() }, null, 2));
+  await fs.writeFile(locationFile, JSON.stringify({ home: target, changed: new Date().toISOString(), ...(lock ? { parents: lock } : {}) }, null, 2));
   return target;
 }

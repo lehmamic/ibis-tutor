@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { failed } from "../../../shared/types.ts";
 import { Modal } from "../components/Modal.tsx";
-import { Button, Field, Muted, Row, Stack } from "../components/ui.styled.tsx";
+import { Button, Field, Muted, Row, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { ibis } from "../store.tsx";
 
 export function ParentsLogin({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }) {
@@ -31,7 +31,7 @@ export function ParentsLogin({ onOpen, onClose }: { onOpen: () => void; onClose:
           <Muted $small>{first ? "Lege ein Passwort für die Eltern fest. Nur damit kann man Kinder hinzufügen, Material freigeben und Einstellungen ändern." : "Das Eltern-Profil ist mit einem Passwort geschützt."}</Muted>
           <Field>{first ? "Neues Passwort" : "Passwort"}<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={first ? "new-password" : "current-password"} /></Field>
           {first && <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>}
-          {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
           <Row><Button type="submit">{first ? "Festlegen" : "Öffnen"}</Button></Row>
         </Stack>
       </form>

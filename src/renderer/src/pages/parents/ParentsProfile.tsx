@@ -30,11 +30,12 @@ type Props = {
   kids: Profile[];
   kidId: string | null;               // the kid chosen last (the per-kid tabs start with it)
   onLearnAs: (kidId: string) => void; // leave the parents' profile and learn as this kid
+  onLocked: () => void;               // the lock closed (no kid to switch to): leave the parents' profile
   onKidsChanged: () => Promise<void>;
   onSettingsChanged: () => Promise<void>;
 };
 
-export function ParentsProfile({ kids, kidId, onLearnAs, onKidsChanged, onSettingsChanged }: Props) {
+export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged, onSettingsChanged }: Props) {
   const adults = useAdults();
   const [tab, setTab] = useState<Tab>("kids");
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : kids[0]?.id ?? null);
@@ -52,9 +53,13 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onKidsChanged, onSettin
   // The lock closes after 15 minutes without a parents' action: then the parents' profile closes, too.
   useEffect(() => {
     if (adults) return;
-    const timer = setInterval(async () => { if (!(await ibis.parentsOpen()) && kids[0]) onLearnAs(kidId ?? kids[0].id); }, 30_000);
+    const timer = setInterval(async () => {
+      if (await ibis.parentsOpen()) return;
+      if (kids[0]) onLearnAs(kids.some((k) => k.id === kidId) ? kidId! : kids[0].id);
+      else onLocked();
+    }, 30_000);
     return () => clearInterval(timer);
-  }, [adults, kids, kidId, onLearnAs]);
+  }, [adults, kids, kidId, onLearnAs, onLocked]);
 
   const who = adults ? "Profile" : "Kinder";
   const tabs: [Tab, LucideIcon, string][] = [
