@@ -1,7 +1,8 @@
 {
   "name": "ibis-studio",
+  "productName": "Ibis Tutor",
   "version": "0.1.0",
-  "description": "Ibis Studio: a learning app for kids. Plan exams, practise, learn study techniques. Claude Code helps in the background.",
+  "description": "Ibis Tutor: a learning app for kids. Plan exams, practise, learn study techniques. Claude Code helps in the background.",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",

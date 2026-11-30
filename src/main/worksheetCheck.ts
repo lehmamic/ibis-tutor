@@ -112,7 +112,7 @@ export async function readScan(kidId: string, sheet: WorksheetRecord): Promise<C
   if (!sheet.scan) throw new Error("Zu diesem Blatt gibt es noch kein Foto.");
   const scan = path.join(storage.kidFolder(kidId), "worksheets", path.basename(sheet.scan));
   try { await fs.access(scan); } catch { throw new Error("Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück."); }
-  const instructions = "You check a filled-in worksheet of a Swiss primary school kid for the app Ibis Studio. Use the skill «ibis:worksheet-check». " +
+  const instructions = "You check a filled-in worksheet of a Swiss primary school kid for the app Ibis Tutor. Use the skill «ibis:worksheet-check». " +
     "Read the photo and write down, for each task number, exactly what the kid wrote. Do not judge and do not correct. " +
     "Never copy names or other private details. Answer with JSON only, in the format of the skill.";
   const tasks = sheet.tasks.map((t, i) => ({ n: i + 1, question: plain(t), kind: t.kind, ...(t.choices ? { choices: t.choices } : {}) }));

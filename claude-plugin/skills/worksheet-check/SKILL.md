@@ -1,6 +1,6 @@
 ---
 name: worksheet-check
-description: Reads a photo or scan of a filled-in Ibis Studio worksheet and writes down, per task number, exactly what the kid wrote. Does not judge; the app compares with the solutions. Returns JSON.
+description: Reads a photo or scan of a filled-in Ibis Tutor worksheet and writes down, per task number, exactly what the kid wrote. Does not judge; the app compares with the solutions. Returns JSON.
 ---
 
 # Reading a filled-in worksheet

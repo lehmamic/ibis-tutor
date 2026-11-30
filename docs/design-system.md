@@ -1,4 +1,4 @@
-# Designsystem von Ibis Studio
+# Designsystem von Ibis Tutor
 
 Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit weichen Schatten, Glas für die Seitenspalten, ein Verlauf von Tintenblau zu Violett für die Hauptaktion und ein warmes Kupfer als Akzent (Prüfungen, Serien, Sterne). Hell und dunkel.
 

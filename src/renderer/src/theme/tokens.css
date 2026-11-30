@@ -1,4 +1,4 @@
-/* tokens.css – The design system of Ibis Studio, in three layers (see docs/design-system.md).
+/* tokens.css – The design system of Ibis Tutor, in three layers (see docs/design-system.md).
    A token is a named value (a colour, a size …). Components use names, never raw values.
 
    1. Primitives  – the raw values: colour scales, sizes, shadows, motion.   Change rarely.

@@ -46,10 +46,10 @@ export function worksheetHtml({ title, subject, code, tasks, test = false, minut
   const time = test ? `Zeit ____ Min. (Ziel: ${Number(minutes) || 20} Min.)` : "Zeit ____ Min.";
   const tips = test
     ? `<li>Löse alles ohne Hilfe, wie in einer echten Prüfung. Schau erst am Schluss aufs Lösungsblatt.</li>
-    <li>Fotografiere das Blatt und gib es in Ibis Studio zurück («Blatt zurückgeben», Blatt ${esc(code)}).</li>`
+    <li>Fotografiere das Blatt und gib es in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}).</li>`
     : `<li>Kontrolliere erst jetzt mit dem Lösungsblatt. Korrigiere Fehler mit Farbe.</li>
     <li>Schau dir bei jedem Fehler an: Was habe ich falsch gedacht?</li>
-    <li>Fotografiere das Blatt und gib es in Ibis Studio zurück («Blatt zurückgeben», Blatt ${esc(code)}). Dann weiss Ibis, was du noch üben musst.</li>`;
+    <li>Fotografiere das Blatt und gib es in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}). Dann weiss Ibis, was du noch üben musst.</li>`;
   return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <section class="page">
   <header><div><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1></div>
@@ -61,6 +61,6 @@ export function worksheetHtml({ title, subject, code, tasks, test = false, minut
 <section class="page sol">
   <header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>
   <ol style="list-style:none;padding:0">${solutions}</ol>
-  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString("de-CH")} mit Ibis Studio</p>
+  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString("de-CH")} mit Ibis Tutor</p>
 </section></body></html>`;
 }

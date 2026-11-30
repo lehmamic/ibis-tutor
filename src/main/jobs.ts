@@ -1,4 +1,4 @@
-// jobs.ts – The tasks Claude Code does for Ibis Studio.
+// jobs.ts – The tasks Claude Code does for Ibis Tutor.
 //
 // Each job is a small function: it tells Claude exactly what to do
 // and checks the result before it goes into the app.

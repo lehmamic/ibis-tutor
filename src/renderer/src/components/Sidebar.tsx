@@ -31,7 +31,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
 
   return (
     <Side>
-      <Brand><Ibis size={40} /><b>Ibis Studio</b></Brand>
+      <Brand><Ibis size={40} /><b>Ibis Tutor</b></Brand>
       <nav aria-label="Hauptnavigation">
         {PAGES.map(([id, icon, label]) => (
           <NavLink key={id} href={"#" + id} aria-current={page === id ? "page" : undefined}>

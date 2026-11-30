@@ -1,4 +1,4 @@
-// main/index.ts – The engine room of Ibis Studio.
+// main/index.ts – The engine room of Ibis Tutor.
 //
 // An Electron app has two parts:
 //  1. The main process (this file): opens the window, reads and saves files, starts Claude Code.
@@ -35,7 +35,7 @@ function parentsOnly(): void { if (!parentsOpen()) throw new Error("Dafür brauc
 function openWindow(): void {
   const w = new BrowserWindow({
     width: 1280, height: 860, minWidth: 900, minHeight: 600,
-    title: "Ibis Studio",
+    title: "Ibis Tutor",
     backgroundColor: "#11141c",
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),

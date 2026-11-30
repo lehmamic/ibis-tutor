@@ -31,7 +31,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   return (
     <Center>
       <Sheet>
-        <Row><Ibis size={64} /><div><h1>Willkommen bei Ibis Studio</h1><Muted>Lernen planen, üben und dabei Lerntricks lernen.</Muted></div></Row>
+        <Row><Ibis size={64} /><div><h1>Willkommen bei Ibis Tutor</h1><Muted>Lernen planen, üben und dabei Lerntricks lernen.</Muted></div></Row>
         {step === "password" ? (
           <form onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
             <Stack $gap="10px">

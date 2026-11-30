@@ -1,4 +1,4 @@
-# Ibis Studio
+# Ibis Tutor
 
 Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfungen und Hausaufgaben, beim Üben in kurzen Einheiten und beim Lernen von Lerntechniken. Claude Code steckt hinter allem: Ibis sitzt rechts auf jeder Seite wie ein Nachhilfelehrer. Es plant mit dir Prüfungen und Themen, führt durch Übungen, macht Arbeitsblätter, prüft sie vom Foto und passt den Plan nach jedem Ergebnis an. Daneben liest es fotografierte Heftseiten oder getippte Themen und macht daraus Übungen.
 
