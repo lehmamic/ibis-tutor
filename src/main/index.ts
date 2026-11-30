@@ -13,7 +13,7 @@ import * as password from "./password.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
-import * as tutor from "./tutor/index.ts";
+import * as ibisHosts from "./ibis/index.ts";
 import * as goals from "./goals.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
@@ -156,7 +156,6 @@ handle("parents:login", async (pw: string) => {
 });
 handle("parents:logout", () => { parentsUntil = 0; return true; });
 
-handle("claude:ask", (id: string, question: string, context: string) => jobs.ibisAnswers(id, text(question, 500), text(context, 300)));
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
 handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => {
@@ -190,22 +189,28 @@ handle("goals:addAppointment", (id: string, a: { type: "exam" | "homework"; subj
   goals.addAppointment(storage.checkId(id), { type: a?.type === "exam" ? "exam" : "homework", subject: text(a?.subject, 20), title: text(a?.title, 80), date: text(a?.date, 10), minutes: Number(a?.minutes) || undefined }));
 handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.deleteAppointment(storage.checkId(id), text(appointmentId, 60)));
 
-// Practice with Ibis: Claude leads the session (see tutor/). Every change goes to the user interface as "tutor".
-handle("tutor:start", (id: string, subjectId?: string) => {
-  storage.checkId(id);
-  return tutor.startTutor(id, subjectId ? text(subjectId, 20) : null, (view) => win?.webContents.send("tutor", view));
+// Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
+ibisHosts.connectScreen({
+  push: (kidId, view) => win?.webContents.send("ibis", kidId, view),
+  openPage: (kidId, page, focus) => win?.webContents.send("ibis-page", kidId, page, focus),
 });
-handle("tutor:view", async (id: string) => (await tutor.tutorSession(storage.checkId(id))?.view()) ?? null);
-handle("tutor:act", async (id: string, action: TutorAction) => {
-  const session = tutor.tutorSession(storage.checkId(id));
-  if (!session) throw new Error("Keine Übung mit Ibis offen.");
+const page = (p: unknown) => text(p, 20) || "today";
+handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
+handle("ibis:view", async (id: string) => (await ibisHosts.host(storage.checkId(id))).view());
+handle("ibis:say", async (id: string, message: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).kidSays(text(message, 500), page(p)); return true; });
+handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
+handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) =>
+  (await ibisHosts.host(storage.checkId(id))).startPractice({
+    subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn",
+  }));
+handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
+  const h = await ibisHosts.host(storage.checkId(id));
   const type = action?.type;
-  if (type === "answer" || type === "message") await session.act({ type, text: text(action.text, 300) });
-  else if (type === "help" || type === "stop") await session.act({ type });
+  if (type === "answer" || type === "message") await h.practiceAct({ type, text: text(action.text, 300) });
+  else if (type === "help" || type === "stop") await h.practiceAct({ type });
   else throw new Error("Unknown action");
   return true;
 });
-handle("tutor:close", (id: string) => { tutor.stopTutor(storage.checkId(id)); return true; });
 
 // Worksheet: print the HTML in an invisible window to PDF, save it and open it.
 handle("worksheet:create", async (id: string, html: string, title: string) => {
@@ -231,4 +236,4 @@ app.whenReady().then(async () => {
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => tutor.stopAll());
+app.on("before-quit", () => ibisHosts.stopAll());

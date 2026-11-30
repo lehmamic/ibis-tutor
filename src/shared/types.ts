@@ -192,7 +192,7 @@ export type Job = {
 };
 
 // ---------- Practice with Ibis (Claude leads the session) ----------
-// Claude decides what is on the screen through the MCP tools in src/main/tutor/tools.ts.
+// Claude decides what is on the screen through the MCP tools in src/main/ibis/practiceTools.ts.
 // The engine room keeps the state and sends this view to the user interface after every change.
 // The view never contains the solution of an open task.
 export type TutorStatus = "starting" | "thinking" | "waiting" | "done" | "failed";
@@ -216,13 +216,23 @@ export type TutorView = {
   id: string;
   status: TutorStatus;
   subject?: { id: SubjectId; name: string; color: string };
-  messages: { from: "ibis" | "kid"; text: string }[];
   task?: TutorTaskView;
   results: boolean[]; // one per finished task: right on the first try?
   stars: number;
   summary?: string;
   error?: string;
 };
+
+// The Ibis panel on every page. One conversation ("episode") owns it at a time.
+export type IbisMessage = { from: "ibis" | "kid" | "app"; text: string; options?: string[] };
+export type IbisView = {
+  status: "off" | "starting" | "thinking" | "waiting";
+  owner: "talk" | "practice" | null;
+  messages: IbisMessage[];
+  practice?: TutorView;
+};
+export const IBIS_PAGES = ["today", "plan", "practice", "material", "subjects"] as const;
+export type IbisPage = (typeof IBIS_PAGES)[number];
 
 export type TutorAction =
   | { type: "answer"; text: string }
@@ -268,7 +278,6 @@ export type IbisApi = {
   setParentPassword: (password: string) => Promise<Maybe<true>>;
   parentLogin: (password: string) => Promise<boolean>;
   parentLogout: () => Promise<true>;
-  askIbis: (id: string, question: string, context?: string) => Promise<ClaudeAnswer>;
   drawAvatar: (description: string) => Promise<AvatarAnswer>;
   makeExercises: (id: string, subjectId: string) => Promise<Maybe<true>>;
   uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer; subjectId: string; subjectName: string }) => Promise<Maybe<true>>;
@@ -281,9 +290,12 @@ export type IbisApi = {
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
   addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;
   deleteAppointment: (id: string, appointmentId: string) => Promise<Maybe<void>>;
-  tutorStart: (id: string, subjectId?: string) => Promise<Maybe<TutorView>>;
-  tutorView: (id: string) => Promise<TutorView | null>;
-  tutorAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
-  tutorClose: (id: string) => Promise<true>;
-  onTutor: (listener: (view: TutorView) => void) => () => void;
+  ibisOpen: (id: string, page: string) => Promise<Maybe<IbisView>>;
+  ibisView: (id: string) => Promise<Maybe<IbisView>>;
+  ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
+  ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
+  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
+  practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
+  onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;
+  onIbisPage: (listener: (kidId: string, page: string, focus?: string) => void) => () => void;
 };

@@ -1,28 +1,19 @@
-// tools.ts – The tools Claude gets in a practice session (MCP server "ibis").
+// practiceTools.ts – The tools Claude gets in a practice session (MCP server "ibis").
 //
 // MCP (Model Context Protocol) is how Claude Code uses tools of other programs. Each tool has
 // a name, a description for Claude and the shape of its input (written with zod).
-// Every tool calls a method of the TutorSession, so what Claude does shows up on the screen at once.
+// Every tool calls a method of the PracticeEpisode, so what Claude does shows up on the screen at once.
 // Claude sees the tools as mcp__ibis__show_task, mcp__ibis__say …
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { TutorSession } from "./session.ts";
+import type { PracticeEpisode } from "./practice.ts";
+import { toolMaker } from "./toolMaker.ts";
 
 const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
 
-export function registerTools(server: McpServer, session: TutorSession): void {
-  // Same helper as in Magpie: an error becomes a tool error Claude can read, never a crash.
-  const tool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, run: (a: z.infer<z.ZodObject<S>>) => Promise<unknown> | unknown) => {
-    server.registerTool(name, { description, inputSchema: shape }, (async (args: z.infer<z.ZodObject<S>>) => {
-      try {
-        const out = await run(args);
-        return { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out) }] };
-      } catch (e) {
-        return { isError: true, content: [{ type: "text", text: (e as Error).message }] };
-      }
-    }) as never);
-  };
+export function registerPracticeTools(server: McpServer, session: PracticeEpisode): void {
+  const tool = toolMaker(server);
 
   tool("get_learner", "The kid's profile, subjects (level, stumbling blocks, number of tasks and words, due words), exams in the next 4 weeks and the last sessions. Call it first.",
     {}, () => session.learner());

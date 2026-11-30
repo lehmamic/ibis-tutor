@@ -4,9 +4,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { styled } from "next-yak";
 import type { Profile } from "../../shared/types.ts";
-import { KidProvider, ibis, useHashRoute } from "./store.tsx";
+import { IbisContext, KidProvider, ibis, useHashRoute, useIbis, useKid } from "./store.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
-import { ChatPanel } from "./components/ChatPanel.tsx";
+import { IbisPanel } from "./components/IbisPanel.tsx";
 import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
 import { ParentsDialog } from "./dialogs/ParentsDialog.tsx";
 import { Welcome } from "./dialogs/Welcome.tsx";
@@ -21,7 +21,8 @@ import { Worksheets } from "./pages/Worksheets.tsx";
 
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: 236px 1fr;
+  grid-template-columns: 236px minmax(0, 1fr) 340px;
+  @media (max-width: 1100px) { grid-template-columns: 236px minmax(0, 1fr); }
   min-height: 100vh;
 `;
 const Main = styled.main`
@@ -76,6 +77,8 @@ type ShellProps = {
 
 function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellProps) {
   const [page, detail] = useHashRoute();
+  const { profile } = useKid();
+  const ibisView = useIbis(profile.id, page); // Ibis next to you on every page
   const pages: Record<string, React.ReactNode> = {
     overview: <Overview />,
     plan: <Plan />,
@@ -87,12 +90,14 @@ function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellPro
     worksheets: <Worksheets />,
   };
   return (
+    <IbisContext.Provider value={ibisView}>
     <Layout>
       <Sidebar page={page === "tutor" ? "practice" : page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={() => setDialog("profile")} onParents={() => setDialog("parents")} />
       <Main>{pages[page] ?? pages.overview}</Main>
-      {page !== "tutor" && <ChatPanel page={page} />} {/* while practising with Ibis, you talk to Ibis on the page */}
+      <IbisPanel page={page} />
       {dialog === "profile" && <ProfileDialog onClose={() => { setDialog(null); onKidsChanged(); }} />}
       {dialog === "parents" && <ParentsDialog kids={kids} onSwitchKid={onSwitchKid} onClose={() => { setDialog(null); onKidsChanged(); }} />}
     </Layout>
+    </IbisContext.Provider>
   );
 }

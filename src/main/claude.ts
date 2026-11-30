@@ -73,7 +73,7 @@ export function askClaude({ instructions, prompt, folder, tools = [], model }: C
 }
 
 // ---------- A conversation that stays open ----------
-type ConversationJob = {
+export type ConversationJob = {
   instructions: string;
   folder: string;
   tools: string[];        // built-in tools, e.g. ["Skill", "Read"]

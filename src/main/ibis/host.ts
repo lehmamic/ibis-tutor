@@ -1,0 +1,241 @@
+// host.ts – Ibis next to the kid: the panel on every page, and the conversations behind it.
+//
+//   kid types / clicks ──▶ IbisHost ──▶ the episode that owns the panel ──▶ Claude Code
+//   Claude's tools ──▶ episode ──▶ IbisHost ──▶ panel (view)
+//
+// One episode owns the panel at a time:
+//  • talk: greeting, planning, questions. Ends after 15 minutes without activity or 30 turns,
+//    after writing a note into the journal. The next message starts a fresh one.
+//  • practice: a practice session. While it runs, a new talk episode is started in the background
+//    ("prewarmed"), so Ibis is ready at once when the practice is over.
+// Things the kid does by hand (adds an exam …) reach Ibis as [app] events (see appEvent).
+
+import path from "node:path";
+import { kidFolder, readJson, readKidFile, writeJson } from "../storage.ts";
+import type { Conversation, ConversationJob } from "../claude.ts";
+import { TalkEpisode } from "./talk.ts";
+import { PracticeEpisode } from "./practice.ts";
+import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
+import type { IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
+
+export const TALK_IDLE_MS = 15 * 60_000;
+export const TALK_MAX_TURNS = 30;
+const NOTE_WAIT_MS = 20_000;
+const RETRY_AFTER_MS = 2 * 60_000; // when Claude was not there, try again after this time
+const KEEP_MESSAGES = 60;
+
+type Episode = TalkEpisode | PracticeEpisode;
+export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpConfig(e: Episode): object };
+export type HostDeps = {
+  start: (job: ConversationJob) => Conversation;  // starts Claude (a fake one in tests)
+  push: (view: IbisView) => void;                 // send the panel view to the screen
+  openPage: (page: IbisPage, focus?: string) => void;
+  server: ServerLike;
+  model?: string;
+};
+
+export class IbisHost {
+  readonly kidId: string;
+  private deps: HostDeps;
+  private messages: IbisMessage[] = [];
+  private talk: TalkEpisode | null = null;
+  private warm: TalkEpisode | null = null;
+  private practice: PracticeEpisode | null = null;
+  private practiceView?: TutorView;
+  private owner: "talk" | "practice" | null = null;
+  private offSince = 0;          // when Claude was found missing (0 = Claude is there)
+  private page = "today";
+  private sentPage = "";
+  private pending: string[] = []; // events that happened during a practice
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(kidId: string, deps: HostDeps) {
+    this.kidId = kidId;
+    this.deps = deps;
+  }
+
+  private get chatFile(): string { return path.join(kidFolder(this.kidId), "ibis-chat.json"); }
+  async load(): Promise<void> { this.messages = (await readJson<IbisMessage[]>(this.chatFile, [])).slice(-KEEP_MESSAGES); }
+
+  // ---------- The view of the panel ----------
+  view(): IbisView {
+    const ep = this.owner === "practice" ? this.practice : this.talk;
+    const status: IbisView["status"] = this.offSince && this.owner !== "practice" ? "off"
+      : ep && (ep.status === "starting" || ep.status === "thinking") ? ep.status : "waiting";
+    return { status, owner: this.owner, messages: this.messages.slice(-30), practice: this.practiceView };
+  }
+
+  private changed(): void { this.deps.push(this.view()); }
+
+  private add(message: IbisMessage): void {
+    this.messages.push(message);
+    if (this.messages.length > KEEP_MESSAGES) this.messages.splice(0, this.messages.length - KEEP_MESSAGES);
+    writeJson(this.chatFile, this.messages).catch(() => {});
+    this.changed();
+  }
+
+  // ---------- Talk episodes ----------
+  private startTalk(first: string): TalkEpisode {
+    const ep: TalkEpisode = new TalkEpisode(this.kidId, {
+      onChange: () => this.changed(),
+      onSay: (text, options) => {
+        if (ep !== this.talk || this.owner === "practice") return false;
+        this.add({ from: "ibis", text, options });
+        return true;
+      },
+      onOpenPage: (page, focus) => { this.page = page; this.deps.openPage(page, focus); },
+      page: () => this.page,
+      startPractice: (input) => this.startPractice(input),
+    });
+    this.deps.server.add(ep);
+    const conversation = this.deps.start({
+      instructions: TALK_INSTRUCTIONS, folder: kidFolder(this.kidId), tools: ["Skill", "Read"], allowed: ["mcp__ibis", "Skill"],
+      mcpConfig: this.deps.server.mcpConfig(ep), model: this.deps.model,
+      onTurnEnd: (ok, error) => { ep.turnEnded(ok, error); this.afterTurn(ep); },
+      onExit: (error) => { ep.exited(error); this.talkGone(ep); },
+    });
+    ep.connect(conversation);
+    ep.tell(first);
+    return ep;
+  }
+
+  private afterTurn(ep: TalkEpisode): void {
+    if (ep.okTurns) this.offSince = 0;
+    if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) this.retire(ep);
+    else if (ep === this.talk) this.touch();
+    this.changed();
+  }
+
+  private talkGone(ep: TalkEpisode): void {
+    this.deps.server.remove(ep);
+    if (ep.okTurns === 0 && ep.error) this.offSince = Date.now(); // Claude did not even answer once
+    if (ep === this.talk) this.talk = null;
+    if (ep === this.warm) this.warm = null;
+    this.changed();
+  }
+
+  // Ends a talk episode: first Ibis writes its note into the journal.
+  private async retire(ep: TalkEpisode): Promise<void> {
+    if (ep === this.talk) this.talk = null;
+    if (ep.isOpen && !ep.noted && ep.okTurns > 0) {
+      await ep.waitForTurn(NOTE_WAIT_MS);
+      ep.tell(notePrompt);
+      await ep.waitForTurn(NOTE_WAIT_MS);
+    }
+    ep.stop();
+    this.deps.server.remove(ep);
+    this.changed();
+  }
+
+  // Restart the idle clock: a talk episode with no activity for TALK_IDLE_MS ends.
+  private touch(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => { if (this.talk) this.retire(this.talk); }, TALK_IDLE_MS);
+    this.idleTimer.unref?.();
+  }
+
+  private claudeMissing(): boolean { return this.offSince > 0 && Date.now() - this.offSince < RETRY_AFTER_MS; }
+
+  // ---------- What the kid does ----------
+  // The app opened (or the kid came back): Ibis greets, if no conversation is running.
+  open(page: string): void {
+    this.page = page;
+    if (this.owner === "practice" || (this.talk && this.talk.isOpen) || this.claudeMissing()) return this.changed();
+    this.owner = "talk";
+    this.talk = this.startTalk(greetPrompt(page));
+    this.sentPage = page;
+    this.touch();
+    this.changed();
+  }
+
+  setPage(page: string): void { this.page = page; }
+
+  kidSays(text: string, page: string): void {
+    const t = String(text).trim().slice(0, 500);
+    if (!t) return;
+    this.page = page;
+    this.add({ from: "kid", text: t });
+    if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
+    if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
+    const pageNote = page !== this.sentPage ? ` (page: ${page})` : "";
+    this.sentPage = page;
+    this.owner = "talk";
+    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    this.talk.tell(`[kid]${pageNote} ${t}`);
+    this.touch();
+  }
+
+  // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
+  appEvent(text: string): boolean {
+    if (this.owner === "practice") { this.pending.push(text); return true; }
+    if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.tell("[app] " + text); this.touch(); return true; }
+    return false;
+  }
+
+  // ---------- Practice ----------
+  async startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
+    let subjectId = input.subjectId;
+    if (input.stepId) {
+      const step = (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId);
+      if (!step) throw new Error("Unknown step: " + input.stepId);
+      subjectId = step.subject;
+    }
+    const subjects = await readKidFile(this.kidId, "subjects.json", []);
+    const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
+    if (subjectId && !subject) throw new Error("Unknown subject: " + subjectId);
+    if (this.practice?.isOpen) this.practice.stop();
+
+    const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
+      onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
+      onSay: (text) => { if (ep === this.practice) this.add({ from: "ibis", text }); },
+      onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
+    });
+    this.practice = ep;
+    this.owner = "practice";
+    this.deps.server.add(ep);
+    const conversation = this.deps.start({
+      instructions: PRACTICE_INSTRUCTIONS, folder: kidFolder(this.kidId), tools: ["Skill", "Read"], allowed: ["mcp__ibis", "Skill"],
+      mcpConfig: this.deps.server.mcpConfig(ep), model: this.deps.model,
+      onTurnEnd: (ok, error) => { ep.turnEnded(ok, error); this.changed(); },
+      onExit: (error) => { ep.exited(error); this.deps.server.remove(ep); this.changed(); },
+    });
+    ep.connect(conversation);
+    ep.tell(subject
+      ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}). Load the skill ibis:practice-session and begin.`
+      : "[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject. Load the skill ibis:practice-session and begin.");
+    this.practiceView = await ep.view();
+
+    // The talk episode ends (with its note), and a fresh one gets ready in the background.
+    if (this.talk) this.retire(this.talk);
+    this.talk = null;
+    if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
+    this.changed();
+    return "Practice started. The panel belongs to the practice now.";
+  }
+
+  practiceAct(action: TutorAction): Promise<void> {
+    if (!this.practice) throw new Error("Keine Übung offen.");
+    return this.practice.act(action);
+  }
+
+  private endPractice(summary: string, right: number, total: number): void {
+    this.owner = "talk";
+    const ep = this.warm && this.warm.isOpen ? this.warm : null;
+    this.warm = null;
+    const events = this.pending.splice(0);
+    const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
+      (events.length ? " Meanwhile: " + events.join(" ") : "") + " Adapt the plan if needed, tell the kid in one sentence and offer the next step.";
+    if (this.claudeMissing()) { this.changed(); return; }
+    this.talk = ep ?? this.startTalk(freshPrompt);
+    this.talk.tell(message);
+    this.touch();
+    this.changed();
+  }
+
+  // ---------- End ----------
+  close(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    for (const ep of [this.talk, this.warm, this.practice]) if (ep) { ep.stop(); this.deps.server.remove(ep); }
+    this.talk = this.warm = this.practice = null;
+  }
+}

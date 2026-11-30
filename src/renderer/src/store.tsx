@@ -5,7 +5,8 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Appointment, Cards, Goal, Job, PlanStep, Profile, Session, Subject, Task, Word } from "../../shared/types.ts";
+import type { Appointment, Cards, Goal, IbisView, Job, PlanStep, Profile, Session, Subject, Task, Word } from "../../shared/types.ts";
+import { failed } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -83,6 +84,39 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
 
   if (!store) return null; // still loading
   return <KidContext.Provider value={store}>{children}</KidContext.Provider>;
+}
+
+// ---------- Ibis ----------
+// The panel view comes from the engine room (src/main/ibis/host.ts) whenever something changes.
+// The app pages have their own names; Ibis uses these (IBIS_PAGES).
+const TO_IBIS: Record<string, string> = { overview: "today", plan: "plan", appointments: "plan", worksheets: "plan", practice: "practice", tutor: "practice", material: "material", subjects: "subjects" };
+const FROM_IBIS: Record<string, string> = { today: "overview", plan: "plan", practice: "practice", material: "material", subjects: "subjects" };
+export const ibisPageName = (page: string) => TO_IBIS[page] || "today";
+
+// Shell (App.tsx) holds the view; the panel and the practice page read it from here.
+export const IbisContext = createContext<IbisView | null>(null);
+export const useIbisView = () => useContext(IbisContext);
+
+const opened = new Set<string>(); // greet once per kid and app start (React may run effects twice)
+
+export function useIbis(kidId: string, page: string): IbisView | null {
+  const [view, setView] = useState<IbisView | null>(null);
+  useEffect(() => {
+    const first = !opened.has(kidId);
+    opened.add(kidId);
+    (first ? ibis.ibisOpen(kidId, ibisPageName(page)) : ibis.ibisView(kidId)).then((v) => { if (!failed(v)) setView(v); });
+    const offView = ibis.onIbis((kid, v) => { if (kid === kidId) setView(v); });
+    // Ibis opens a page (and can point at a step or worksheet with "focus").
+    const offPage = ibis.onIbisPage((kid, p, focus) => {
+      if (kid !== kidId) return;
+      goTo(FROM_IBIS[p] || "overview");
+      if (focus) setTimeout(() => document.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    });
+    return () => { offView(); offPage(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kidId]);
+  useEffect(() => { ibis.ibisPage(kidId, ibisPageName(page)); }, [kidId, page]);
+  return view;
 }
 
 // A tiny hook for the current page (#overview, #plan …). Changing the hash switches the page.

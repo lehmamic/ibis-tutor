@@ -26,7 +26,6 @@ const api = {
   parentLogin: ask("parents:login"),
   parentLogout: ask("parents:logout"),
   // Claude Code
-  askIbis: ask("claude:ask"),
   drawAvatar: ask("claude:avatar"),
   makeExercises: ask("exercises:make"),
   uploadMaterial: ask("material:upload"),
@@ -40,15 +39,22 @@ const api = {
   updateStep: ask("goals:updateStep"),
   addAppointment: ask("goals:addAppointment"),
   deleteAppointment: ask("goals:deleteAppointment"),
-  // practice with Ibis (Claude leads the session)
-  tutorStart: ask("tutor:start"),
-  tutorView: ask("tutor:view"),
-  tutorAct: ask("tutor:act"),
-  tutorClose: ask("tutor:close"),
-  onTutor: (fn: (view: unknown) => void) => {
-    const listener = (_e: unknown, view: unknown) => fn(view);
-    ipcRenderer.on("tutor", listener);
-    return () => { ipcRenderer.removeListener("tutor", listener); };
+  // Ibis: the panel and practice sessions led by Ibis
+  ibisOpen: ask("ibis:open"),
+  ibisView: ask("ibis:view"),
+  ibisSay: ask("ibis:say"),
+  ibisPage: ask("ibis:page"),
+  practiceStart: ask("ibis:practiceStart"),
+  practiceAct: ask("ibis:practiceAct"),
+  onIbis: (fn: (kidId: string, view: unknown) => void) => {
+    const listener = (_e: unknown, kidId: string, view: unknown) => fn(kidId, view);
+    ipcRenderer.on("ibis", listener);
+    return () => { ipcRenderer.removeListener("ibis", listener); };
+  },
+  onIbisPage: (fn: (kidId: string, page: string, focus?: string) => void) => {
+    const listener = (_e: unknown, kidId: string, page: string, focus?: string) => fn(kidId, page, focus);
+    ipcRenderer.on("ibis-page", listener);
+    return () => { ipcRenderer.removeListener("ibis-page", listener); };
   },
   // news from the engine room, e.g. "Claude is done"
   onNews: (fn: (what: string) => void) => {

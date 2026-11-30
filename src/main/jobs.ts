@@ -10,22 +10,6 @@ import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
-// ---------- 1. "Frag Ibis" (mini chat) ----------
-export async function ibisAnswers(kidId: string, question: string, context: string): Promise<ClaudeAnswer> {
-  const profile = await readKidFile(kidId, "profile.json", {} as Profile);
-  const instructions = [
-    "Du bist Ibis, ein freundlicher Lernvogel in der App «Ibis Studio».",
-    `Du sprichst mit einem Kind (${profile.age || 11} Jahre, ${profile.grade || "Primarschule"}) in der Schweiz.`,
-    "Antworte auf Deutsch mit Schweizer Schreibweise (ss statt ß), kurz (höchstens 4 Sätze), freundlich und altersgerecht.",
-    "Verrate bei Übungsaufgaben nie die Lösung. Gib stattdessen einen Tipp oder erkläre den Weg mit einem anderen Beispiel.",
-    "Bei Fragen, die nichts mit Lernen zu tun haben, antworte kurz und lenke freundlich zum Lernen zurück.",
-    "Frag nie nach Adresse, Telefonnummer oder anderen privaten Angaben.",
-  ].join(" ");
-  const prompt = context ? `Gerade offen in der App: ${context}\n\nFrage des Kindes: ${question}` : question;
-  const result = await askClaude({ instructions, prompt, folder: kidFolder(kidId), tools: [], model: "haiku" });
-  return result.ok ? { ok: true, text: result.text.trim() } : result;
-}
-
 // ---------- 2. Draw an avatar ----------
 export async function drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
   const instructions = "Du zeichnest Profilbilder für Kinder als SVG. Antworte NUR mit einem einzigen <svg>-Element, ohne Erklärung. " +

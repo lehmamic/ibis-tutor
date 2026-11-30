@@ -1,41 +1,31 @@
 // Tutor.tsx – "Mit Ibis üben": Ibis (Claude) leads the whole session.
 //
 // This page decides nothing by itself. It shows what Ibis puts on the screen (src/main/tutor/)
-// and sends what you do back: your answer, «Hilfe», a question or «Fertig für heute».
+// and sends what you do back: your answer, «Hilfe» or «Fertig für heute». Questions go to the Ibis panel.
 // Whether an answer is right is checked by the engine room, not by Claude.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { TutorAction, TutorView } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
-import { goTo, ibis, useKid } from "../store.tsx";
+import { goTo, ibis, useIbisView, useKid } from "../store.tsx";
 import { Graphic, Ibis } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes } from "./pages.styled.tsx";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
-import { Coach, Say, Talk, TutorLayout, Typing } from "./tutor.styled.tsx";
 
-// Start a session and open the page. Without a subject, Ibis chooses one.
-export async function startTutor(kidId: string, subjectId?: string): Promise<string | null> {
-  const view = await ibis.tutorStart(kidId, subjectId);
-  if (failed(view)) return view.error;
+// Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
+export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn"): Promise<string | null> {
+  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode });
+  if (failed(r)) return r.error;
   goTo("tutor");
   return null;
 }
 
 export function Tutor() {
   const { profile, reload } = useKid();
-  const [view, setView] = useState<TutorView | null | undefined>(undefined); // undefined = still loading
-
-  useEffect(() => {
-    let id: string | null = null;
-    ibis.tutorView(profile.id).then((v) => { id = v?.id ?? null; setView(v); });
-    return ibis.onTutor((v) => { if (!id || v.id === id) { id = v.id; setView(v); } });
-  }, [profile.id]);
-
+  const view = useIbisView()?.practice;
   useEffect(() => { if (view?.status === "done") reload(); }, [view?.status, reload]);
-
-  if (view === undefined) return null;
-  if (view === null) return <NoSession />;
-  return <Screen view={view} act={(a) => ibis.tutorAct(profile.id, a)} />;
+  if (!view) return <NoSession />;
+  return <Screen view={view} act={(a) => ibis.practiceAct(profile.id, a)} />;
 }
 
 function NoSession() {
@@ -53,13 +43,10 @@ function NoSession() {
   );
 }
 
+// The task area. Ibis talks in the panel on the right (IbisPanel), not here.
 function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void }) {
   const { profile } = useKid();
-  const [question, setQuestion] = useState("");
-  const talk = useRef<HTMLDivElement>(null);
   const busy = view.status === "starting" || view.status === "thinking";
-  useEffect(() => { talk.current?.scrollTo({ top: talk.current.scrollHeight, behavior: "smooth" }); }, [view.messages.length, busy]);
-
   return (
     <Stack>
       <Spread>
@@ -75,37 +62,18 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
           {view.task && view.task.state !== "right" && view.task.state !== "shown" && <i data-state="now" />}
         </Progress>
       )}
-
-      <TutorLayout>
-        <Coach aria-label="Ibis">
-          <Row><Ibis size={44} /><b>Ibis</b></Row>
-          <Talk ref={talk} aria-live="polite">
-            {view.messages.map((m, i) => <Say key={i} $kid={m.from === "kid"}>{m.text}</Say>)}
-            {busy && <Typing aria-label="Ibis denkt nach"><span>●</span> <span>●</span> <span>●</span></Typing>}
-          </Talk>
-          {view.status !== "done" && view.status !== "failed" && (
-            <form onSubmit={(e) => { e.preventDefault(); if (question.trim()) { act({ type: "message", text: question }); setQuestion(""); } }}>
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Frag Ibis etwas …" aria-label="Frage an Ibis" />
-              <Button $small type="submit">Senden</Button>
-            </form>
-          )}
-        </Coach>
-
-        <Stack>
-          {view.status === "failed" && (
-            <Notice $tone="warm">
-              {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
-              <Row style={{ marginTop: 8 }}>
-                {view.subject && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>}
-                <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id)}>Nochmals versuchen</Button>
-              </Row>
-            </Notice>
-          )}
-          {view.status === "done" ? <End view={view} /> : view.task ? <TaskCard key={view.task.shownId} view={view} act={act} busy={busy} /> : (
-            view.status !== "failed" && <Sheet><Muted>Ibis sucht die passende Aufgabe für dich aus …</Muted></Sheet>
-          )}
-        </Stack>
-      </TutorLayout>
+      {view.status === "failed" && (
+        <Notice $tone="warm">
+          {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
+          <Row style={{ marginTop: 8 }}>
+            {view.subject && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>}
+            <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id)}>Nochmals versuchen</Button>
+          </Row>
+        </Notice>
+      )}
+      {view.status === "done" ? <End view={view} /> : view.task ? <TaskCard key={view.task.shownId} view={view} act={act} busy={busy} /> : (
+        view.status !== "failed" && <Sheet><Muted>Ibis sucht die passende Aufgabe für dich aus …</Muted></Sheet>
+      )}
     </Stack>
   );
 }

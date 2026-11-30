@@ -47,7 +47,14 @@ export async function readJournal(kidId: string, last = 10): Promise<JournalEntr
 }
 
 // ---------- Events ----------
+// If Ibis is talking right now, the host takes the event at once (it returns true).
+// Otherwise the event is written to events.jsonl and the next conversation reads it.
+type EventSink = (kidId: string, text: string) => boolean;
+let sink: EventSink | null = null;
+export function setEventSink(fn: EventSink | null): void { sink = fn; }
+
 export async function pushEvent(kidId: string, text: string): Promise<void> {
+  if (sink?.(kidId, String(text).slice(0, 300))) return;
   await appendLine(path.join(kidFolder(kidId), "events.jsonl"), { at: new Date().toISOString(), text: String(text).slice(0, 300) });
 }
 

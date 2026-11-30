@@ -8,8 +8,7 @@
 import { useState } from "react";
 import type { Session, SessionTask, Subject, Task } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
-import { goTo, ibis, useKid } from "../store.tsx";
-import { askIbisAbout } from "../components/ChatPanel.tsx";
+import { goTo, ibis, ibisPageName, useKid } from "../store.tsx";
 import { Ibis, Graphic } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Grid, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
@@ -184,7 +183,7 @@ function Round({ subject, mode, onEnd }: { subject: Subject; mode: "mixed" | "fl
       <Row>
         {locked && <Button autoFocus onClick={next}>{index + 1 >= list.length ? "Fertig" : "Weiter"}</Button>}
         {!locked && !showHint && task.hint && <Button $variant="ghost" onClick={() => setShowHint(true)}>💡 Tipp</Button>}
-        <Button $variant="ghost" onClick={() => askIbisAbout(`Ich verstehe diese Aufgabe nicht: «${task.question.map((p) => (typeof p === "string" ? p : p.big)).join("")}». Erklär sie mir anders, ohne die Lösung zu verraten.`)}>
+        <Button $variant="ghost" onClick={() => ibis.ibisSay(profile.id, `Ich verstehe diese Aufgabe nicht: «${task.question.map((p) => (typeof p === "string" ? p : p.big)).join("")}». Erklär sie mir anders, ohne die Lösung zu verraten.`, ibisPageName("practice"))}>
           🤔 Ich verstehe es nicht
         </Button>
       </Row>

@@ -8,15 +8,19 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { registerTools } from "./tools.ts";
-import type { TutorSession } from "./session.ts";
+import { registerPracticeTools } from "./practiceTools.ts";
+import { registerTalkTools } from "./talkTools.ts";
+import type { PracticeEpisode } from "./practice.ts";
+import type { TalkEpisode } from "./talk.ts";
+
+type AnyEpisode = TalkEpisode | PracticeEpisode;
 
 const MAX_BODY = 1_000_000;
 
-export class TutorServer {
+export class IbisServer {
   private http: http.Server | null = null;
   private port = 0;
-  private sessions = new Map<string, TutorSession>(); // token → session
+  private sessions = new Map<string, AnyEpisode>(); // token → episode
 
   async start(): Promise<void> {
     if (this.http) return;
@@ -28,11 +32,11 @@ export class TutorServer {
 
   stop(): void { this.http?.close(); this.http = null; }
 
-  add(session: TutorSession): void { this.sessions.set(session.token, session); }
-  remove(session: TutorSession): void { this.sessions.delete(session.token); }
+  add(episode: AnyEpisode): void { this.sessions.set(episode.token, episode); }
+  remove(episode: AnyEpisode): void { this.sessions.delete(episode.token); }
 
   // What Claude Code gets with --mcp-config: only this one server.
-  mcpConfig(session: TutorSession): object {
+  mcpConfig(session: AnyEpisode): object {
     return { mcpServers: { ibis: { type: "http", url: `http://127.0.0.1:${this.port}/mcp`, headers: { Authorization: "Bearer " + session.token } } } };
   }
 
@@ -43,9 +47,9 @@ export class TutorServer {
     if (req.method !== "POST") { res.writeHead(405).end(); return; } // no server-sent event stream needed
     const body = await readBody(req);
     if (body === null) { res.writeHead(413).end(); return; }
-    // Stateless: a fresh MCP server for each request. All state lives in the TutorSession.
+    // Stateless: a fresh MCP server for each request. All state lives in the episode.
     const mcp = new McpServer({ name: "ibis", version: "1.0.0" });
-    registerTools(mcp, session);
+    if (session.kind === "talk") registerTalkTools(mcp, session); else registerPracticeTools(mcp, session);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { transport.close(); mcp.close(); });
     await mcp.connect(transport);

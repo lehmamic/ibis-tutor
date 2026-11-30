@@ -12,8 +12,8 @@ import type { Task, TutorView } from "../src/shared/types.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-tutor-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
-const { TutorSession } = await import("../src/main/tutor/session.ts");
-const { TutorServer } = await import("../src/main/tutor/server.ts");
+const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+const { IbisServer } = await import("../src/main/ibis/server.ts");
 
 const KID = "kim-test";
 const task = (id: string, over: Partial<Task>): Task => ({ id, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Was heisst ", { big: "Bruder" }, "?"], solutions: ["le frère"], explain: "le frère", hint: "le …", ...over });
@@ -28,7 +28,7 @@ async function setUp() {
   await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Schwester", answer: "la sœur" }]);
 }
 
-async function connect(server: InstanceType<typeof TutorServer>, session: InstanceType<typeof TutorSession>) {
+async function connect(server: InstanceType<typeof IbisServer>, session: InstanceType<typeof PracticeEpisode>) {
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string; headers: Record<string, string> } } };
   const { url, headers } = config.mcpServers.ibis;
   const client = new Client({ name: "test", version: "1.0.0" });
@@ -44,9 +44,11 @@ test("Claude leads a session through the ibis tools", async () => {
   await setUp();
   const views: TutorView[] = [];
   const toClaude: string[] = [];
-  const session = new TutorSession(KID, "fr", (v) => views.push(v));
+  const said: string[] = [];
+  let finished = "";
+  const session = new PracticeEpisode(KID, "fr", { onView: (v) => views.push(v), onSay: (t) => said.push(t), onFinished: (s, right, total) => { finished = `${s} ${right}/${total}`; } });
   session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
-  const server = new TutorServer();
+  const server = new IbisServer();
   await server.start();
   server.add(session);
   const { client, call } = await connect(server, session);
@@ -70,7 +72,7 @@ test("Claude leads a session through the ibis tools", async () => {
   assert.ok(!JSON.stringify(view).includes("le frère"));
 
   await call("say", { text: "Los geht's!" });
-  assert.equal((await last()).messages.at(-1)?.text, "Los geht's!");
+  assert.equal(said.at(-1), "Los geht's!");
 
   // the kid answers: the app checks it and tells Claude
   session.turnEnded(true);
@@ -105,6 +107,7 @@ test("Claude leads a session through the ibis tools", async () => {
   assert.equal(done.error, false);
   view = await last();
   assert.equal(view.status, "done");
+  assert.equal(finished, "Gut geübt. 1/2");
 
   // saved like a normal session, the level moves at most one step
   const [saved] = await storage.recentSessions(KID);
@@ -119,9 +122,9 @@ test("Claude leads a session through the ibis tools", async () => {
 });
 
 test("the MCP server only answers with the right token", async () => {
-  const server = new TutorServer();
+  const server = new IbisServer();
   await server.start();
-  const session = new TutorSession(KID, "fr", () => {});
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onSay: () => {}, onFinished: () => {} });
   server.add(session);
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };
   const res = await fetch(config.mcpServers.ibis.url, { method: "POST", headers: { Authorization: "Bearer wrong", "Content-Type": "application/json" }, body: "{}" });
@@ -131,7 +134,7 @@ test("the MCP server only answers with the right token", async () => {
 
 test("without Claude, stopping still saves what was done", async () => {
   await setUp();
-  const session = new TutorSession(KID, "fr", () => {});
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onSay: () => {}, onFinished: () => {} });
   await session.showTask({ taskId: "t-1" });
   await session.act({ type: "answer", text: "le frère" });
   session.exited("Claude Code ist nicht installiert.");

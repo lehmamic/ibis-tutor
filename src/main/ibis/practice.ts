@@ -1,4 +1,4 @@
-// session.ts – One practice session that Ibis (Claude) leads.
+// practice.ts – One practice session that Ibis (Claude) leads (a "practice" episode).
 //
 // Who does what:
 //  • Claude decides what happens: it calls the MCP tools (tools.ts), and each tool calls a method here
@@ -8,19 +8,17 @@
 //  • This class keeps the state and sends a "view" of it to the user interface after every change.
 //    The view never contains the solution of an open task.
 
-import { randomBytes, randomUUID } from "node:crypto";
 import * as storage from "../storage.ts";
 import { cleanTask } from "../clean.ts";
 import { checkNumber, checkWord, type CheckResult } from "../../shared/check.ts";
 import { wordTask } from "../../shared/content.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
 import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress.ts";
-import type { Conversation } from "../claude.ts";
+import { Episode } from "./episode.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown
 const MAX_TASKS = 40;            // a session never gets longer than this
-const TURN_LIMIT_MS = 120_000;   // Claude must answer within 2 minutes
 
 type Attempt = CheckResult & { answer: string };
 type Run = { shownId: string; task: Task; variantOf?: string; attempts: Attempt[]; revealed: boolean };
@@ -31,84 +29,29 @@ const starsOf = (r: Run) => { const i = r.attempts.findIndex((a) => a.ok); retur
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
-export class TutorSession {
-  readonly id = randomUUID();
-  readonly token = randomBytes(24).toString("hex"); // the MCP server only answers with this token
-  status: TutorStatus = "starting";
+export type PracticeHooks = {
+  onView: (view: TutorView) => void;           // the task area changed
+  onSay: (text: string) => void;               // Ibis says something (shown in the Ibis panel)
+  onFinished: (summary: string, right: number, total: number) => void; // the session is saved
+};
+
+export class PracticeEpisode extends Episode {
+  readonly kind = "practice";
   subjectId: string | null;
-  private messages: TutorView["messages"] = [];
   private current: Run | null = null;
   private finished: Run[] = [];
   private shownCount = 0;
   private summary?: string;
-  private error?: string;
-  private conversation: Conversation | null = null;
-  private busy = false;
-  private queue: string[] = [];
-  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private hooks: PracticeHooks;
 
-  readonly kidId: string;
-  private onChange: (view: TutorView) => void;
-
-  constructor(kidId: string, subjectId: string | null, onChange: (view: TutorView) => void) {
-    this.kidId = kidId;
+  constructor(kidId: string, subjectId: string | null, hooks: PracticeHooks) {
+    super(kidId);
     this.subjectId = subjectId;
-    this.onChange = onChange;
+    this.hooks = hooks;
   }
 
-  // ---------- Talking to Claude ----------
-  connect(conversation: Conversation): void { this.conversation = conversation; }
-
-  // Send a message to Claude. If Claude is still busy, it waits and goes with the next one.
-  tell(text: string): void {
-    if (!this.conversation || this.status === "done" || this.status === "failed") return;
-    this.queue.push(text);
-    if (!this.busy) this.sendQueue();
-    this.changed();
-  }
-
-  private sendQueue(): void {
-    if (!this.queue.length || !this.conversation) return;
-    const text = this.queue.join("\n");
-    this.queue = [];
-    this.busy = true;
-    if (this.status !== "starting") this.status = "thinking";
-    this.conversation.send(text);
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.turnTimer = setTimeout(() => this.fail("Ibis antwortet gerade nicht."), TURN_LIMIT_MS);
-  }
-
-  // Claude finished one message.
-  turnEnded(ok: boolean, error?: string): void {
-    this.busy = false;
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    if (!ok) return this.fail(error || "Ibis hatte ein Problem.");
-    if (this.status === "done" || this.status === "failed") return;
-    this.status = "waiting";
-    if (this.queue.length) this.sendQueue();
-    this.changed();
-  }
-
-  // Claude stopped (or never started).
-  exited(error?: string): void {
-    if (this.status !== "done") this.fail(error || "Ibis hat die Übung verlassen.");
-  }
-
-  private fail(error: string): void {
-    if (this.status === "done") return;
-    this.status = "failed";
-    this.error = error;
-    this.busy = false;
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.conversation?.stop();
-    this.changed();
-  }
-
-  close(): void {
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.conversation?.stop();
-    if (this.status !== "done") this.status = "failed";
-  }
+  // When Claude is gone, the kid can still stop and keep what was done.
+  close(): void { this.stop(); }
 
   // ---------- What the kid does ----------
   async act(action: TutorAction): Promise<void> {
@@ -121,14 +64,13 @@ export class TutorSession {
     if (action.type === "message") {
       const text = short(action.text, 300);
       if (!text) return;
-      this.messages.push({ from: "kid", text });
       this.tell("[kid] " + text);
       return;
     }
     if (action.type === "stop") {
       if (this.status === "done") return;
       // Without Claude we save what is there ourselves.
-      if (!this.conversation || this.status === "failed") { await this.finish({ summary: "" }); return; }
+      if (!this.isOpen) { await this.finish({ summary: "" }); return; }
       this.tell("[app] The kid wants to stop now. Say goodbye in one sentence and call finish_session.");
     }
   }
@@ -264,9 +206,7 @@ export class TutorSession {
   say(text: string): string {
     const t = short(text, 500);
     if (!t) throw new Error("Empty message.");
-    this.messages.push({ from: "ibis", text: t });
-    if (this.messages.length > 60) this.messages.splice(0, this.messages.length - 60);
-    this.changed();
+    this.hooks.onSay(t);
     return "Shown.";
   }
 
@@ -310,10 +250,9 @@ export class TutorSession {
       }
     }
     this.summary = short(input.summary, 600) || undefined;
-    this.status = "done";
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    setTimeout(() => this.conversation?.stop(), 500); // let Claude finish its last tool call
+    this.markDone();
     this.changed();
+    this.hooks.onFinished(this.summary || "", runs.filter(rightFirstTry).length, runs.length);
     return "Saved. The kid sees the end screen. Stop now.";
   }
 
@@ -336,12 +275,12 @@ export class TutorSession {
     }
     return {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
-      messages: this.messages.slice(-30), task, results: runs.map(rightFirstTry),
+      task, results: runs.map(rightFirstTry),
       stars: runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
     };
   }
 
-  private changed(): void {
-    this.view().then(this.onChange, () => {});
+  protected changed(): void {
+    this.view().then(this.hooks.onView, () => {});
   }
 }
