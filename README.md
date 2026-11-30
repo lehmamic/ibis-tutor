@@ -12,23 +12,25 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 ## Installieren
 
-Aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases):
+Vorher selbst installieren (Voraussetzung):
+
+- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit. Ohne Claude Code startet die App zwar, aber sie kann keine Fotos lesen und keine Übungen vorschlagen. Weil alle Inhalte so hereinkommen, bleibt sie dann leer.
+
+Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Gibt es dort noch keines, liegt das `.dmg` im neusten Lauf des Workflows «Build» unter «Artifacts» (Actions → Build), oder man baut es mit `npm run dist` selbst.
 
 **macOS** (Apple Silicon und Intel): `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert, deshalb blockiert macOS sie beim ersten Start. Im Terminal freigeben und starten:
+Die App ist noch nicht mit einem Apple-Zertifikat signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app" && open "/Applications/Ibis Tutor.app"
 ```
 
-Oder: Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen».
+Liegt die App an einem anderen Ort (zum Beispiel `~/Applications`), den Pfad anpassen: am einfachsten die App aus dem Finder ins Terminal ziehen, das setzt den richtigen Pfad ein.
+
+Oder ohne Terminal: die App einmal öffnen und die Meldung schliessen, dann Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen».
 
 Für Windows und Linux gibt es noch keine Version.
-
-Selbst installieren:
-
-- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit. Ohne Claude Code geht alles andere weiterhin, nur Ibis nicht.
 
 Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand.
 
@@ -46,7 +48,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, kann aber kein Material lesen und keine Übungen vorschlagen.
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
