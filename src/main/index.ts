@@ -290,6 +290,10 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 // ---------- Start ----------
 app.whenReady().then(async () => {
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
+  // The About window shows our name and version (semver from package.json), not Electron's.
+  // On macOS the icon there is the one from app.dock.setIcon; on Windows and Linux it comes from iconPath.
+  app.setAboutPanelOptions({ applicationName: "Ibis Tutor", applicationVersion: app.getVersion(), version: "", iconPath: ICON });
+  if (process.env.IBIS_ABOUT) setTimeout(() => app.showAboutPanel(), 1500); // for checking the About window by hand
   // Bring the data folder up to date before anything reads it. A failed migration never stops the app.
   await migrate({ home: storage.HOME, legacyHome: storage.LEGACY_HOME, appVersion: app.getVersion(), migrations: MIGRATIONS })
     .catch((err) => console.error("[migrations]", err));
