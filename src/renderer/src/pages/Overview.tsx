@@ -62,7 +62,7 @@ export function Overview() {
                   <h3><Dot $color={color(item.subject)} />{item.title}</h3>
                   <Muted $small>{name(item.subject)} · {item.minutes} Min.</Muted>
                 </div>
-                {item.kind !== "homework" && <Button $small onClick={async () => { if (await startTutor(profile.id, item.subject)) goTo("practice/" + item.subject); }}>Los</Button>}
+                {item.kind !== "homework" && <Button $small onClick={async () => { if (await startTutor(profile.id, item.subject, item.id)) goTo("practice/" + item.subject); }}>Los</Button>}
               </ListRow>
             );
           })}

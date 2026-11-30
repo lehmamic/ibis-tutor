@@ -50,3 +50,10 @@ test("homework is done the day before, and daySummary adds up the minutes", () =
   assert.equal(days.length, 7);
   assert.equal(days.find((d) => d.date === "2026-12-03")?.minutes, 30);
 });
+
+test("fallbackSteps shrinks steps to a small daily limit instead of planning nothing", () => {
+  const steps = fallbackSteps({ ...base, maxMinutes: 10, goal: exam("2026-12-10"), otherSteps: [] });
+  assert.equal(steps.length, 5);
+  assert.ok(steps.every((s) => s.minutes <= 10));
+  assert.deepEqual(validatePlan({ ...base, maxMinutes: 10, steps, otherSteps: [], deadline: "2026-12-10" }), []);
+});

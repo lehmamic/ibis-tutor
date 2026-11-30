@@ -51,7 +51,8 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
   const fits = (date: string, minutes: number) => date >= today && !isFree(date, freeDays) && used(date) + minutes <= maxMinutes;
 
   // Wanted day first, then earlier days, then later days (but before the last allowed day).
-  function place(wanted: string, last: string, kind: StepKind, title: string, minutes: number): void {
+  function place(wanted: string, last: string, kind: StepKind, title: string, wish: number): void {
+    const minutes = Math.max(STEP_MINUTES.min, Math.min(wish, maxMinutes)); // a small daily limit makes steps shorter
     const order = [wanted];
     for (let d = addDays(wanted, -1); d >= today; d = addDays(d, -1)) order.push(d);
     for (let d = addDays(wanted, 1); d <= last; d = addDays(d, 1)) order.push(d);
