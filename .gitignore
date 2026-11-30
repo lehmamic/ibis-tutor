@@ -8,6 +8,8 @@ build/
 .env*
 *.pem
 *.key
+*.p12
+*.p8
 *.local.json
 .claude/settings.local.json
 
