@@ -52,6 +52,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      - name: No signing on this system yet
+        if: ${{ inputs.sign && runner.os != 'macOS' }}
+        run: echo "::warning::Signing is set up for macOS only. The ${{ matrix.name }} installer is not signed."
+
       - name: Pack the app (ad hoc signed)
         if: ${{ !inputs.sign || runner.os != 'macOS' }}
         env:
@@ -85,9 +89,18 @@ jobs:
         run: |
           app=$(ls -d release/mac*/*.app | head -n 1)
           codesign --verify --deep --strict --verbose=2 "$app"
-          # spctl also says "accepted" when Gatekeeper is off, so look for the notarized source
-          spctl --assess --type execute --verbose=2 "$app" 2>&1 | tee /dev/stderr | grep -q "source=Notarized Developer ID"
-          xcrun stapler validate "$app"
+          signer=$(codesign -dvv "$app" 2>&1)
+          echo "$signer"
+          grep -q "Authority=Developer ID Application" <<<"$signer"
+          xcrun stapler validate "$app"   # the notarization ticket is attached
+          # Gatekeeper may be off on the runner; then spctl accepts anything, so only ask it when it is on
+          if spctl --status | grep -q "assessments enabled"; then
+            verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1)
+            echo "$verdict"
+            grep -q "source=Notarized Developer ID" <<<"$verdict"
+          else
+            echo "::notice::Gatekeeper is off on this runner, skipped spctl (codesign and stapler checked above)."
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
