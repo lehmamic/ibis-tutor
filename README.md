@@ -4,10 +4,10 @@ Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfung
 
 Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
-1. Die Eltern legen beim ersten Start ein Passwort und das erste Kind an.
+1. Beim ersten Start fragt die App, ob Kinder oder Erwachsene mit ihr lernen. Für Kinder legen die Eltern ein Passwort und das erste Kind an, Erwachsene nur ihr Profil.
 2. Das Kind lädt Fotos aus dem Heft hoch.
 3. Claude liest sie und schlägt Wörter und Übungen vor.
-4. Die Eltern geben die Vorschläge frei.
+4. Die Eltern geben die Vorschläge frei (Erwachsene brauchen keine Freigabe).
 5. Das Kind übt.
 
 ## Installieren
@@ -56,7 +56,21 @@ Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) in
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
-Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
+Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Die Eltern können in den Einstellungen einen anderen Ordner wählen. Die Wahl steht in `location.json` im Konfigurationsordner der App (macOS: `~/Library/Application Support/Ibis Tutor/`), siehe `src/main/location.ts`. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev` (geht allem anderen vor).
+
+## Eltern-Profil und Einstellungen
+
+Die Eltern haben ein eigenes Profil. Man wählt es im Profil-Menü unten links wie ein Kind, dann fragt die App nach dem Passwort. Es hat eigene Tabs: **Kinder** (anlegen, bearbeiten, löschen), **Freigaben** (für alle Kinder), **Material**, **Fortschritt** und **Einstellungen**. Nach 15 Minuten ohne Eltern-Aktion schliesst es sich wieder.
+
+In den Einstellungen:
+
+- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene brauchen kein Passwort und keine Freigaben: Material ist sofort zum Üben bereit, und das Profil heisst «Einstellungen».
+- **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
+- **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
+- **Darstellung**: hell, dunkel oder nach der Systemeinstellung.
+- **Eltern-Passwort** ändern und die Version der App.
+
+Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile kommen nach `deleted/` im Datenordner.
 
 ## App bauen und veröffentlichen
 
@@ -75,7 +89,7 @@ Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Dami
 
 ## Version und Migrationen
 
-Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://semver.org) (zurzeit `1.0.0-alpha.4`). Die Eltern sehen sie im Elternbereich unter «Daten». Hochzählen: `npm version prerelease --preid alpha --no-git-tag-version` (oder `patch`, `minor`, `major`).
+Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://semver.org) (zurzeit `1.0.0-alpha.4`). Die Eltern sehen sie im Eltern-Profil unter «Einstellungen». Hochzählen: `npm version prerelease --preid alpha --no-git-tag-version` (oder `patch`, `minor`, `major`).
 
 Ändert sich der Aufbau des Datenordners, bringt eine Migration ältere Ordner beim Start auf den neuen Stand (`src/main/migrations/`):
 
@@ -87,12 +101,13 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 | Format | Migration | seit |
 |---|---|---|
 | v1 | Datenordner von `~/.ibis-studio` nach `~/.ibis-tutor` verschieben | 1.0.0-alpha.3 |
+| v2 | `settings.json` mit Modus «Kinder» für Ordner, die schon Kinder oder ein Passwort haben | 1.0.0-alpha.4 |
 
 ## Aufbau
 
 | Ordner | Was drin ist |
 |---|---|
-| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Claude Code starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
+| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Einstellungen und Datenordner, Claude Code starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
 | `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
 | `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |

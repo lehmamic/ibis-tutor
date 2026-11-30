@@ -146,6 +146,11 @@ export const Eyebrow = styled.p`
   color: var(--orange);
 `;
 
+// An error message under a form (always with role="alert", so screen readers say it at once)
+export const ErrorText = styled.p`
+  color: var(--bad);
+`;
+
 export const Muted = styled.p<{ $small?: boolean }>`
   color: var(--muted);
   font-size: ${({ $small }) => ($small ? "var(--text-sm)" : "1rem")};

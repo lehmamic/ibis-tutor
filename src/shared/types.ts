@@ -266,6 +266,35 @@ export type TutorAction =
 export type NewKid = { nickname: string; avatar: string; age: number; grade: string; goal: string; maxMinutes: number; subjects: SubjectId[] };
 export type KidChanges = Partial<Pick<Profile, "nickname" | "avatar" | "age" | "grade" | "goal" | "maxMinutes" | "freeDays">>;
 
+// ---------- App settings (settings.json in the data folder) ----------
+// "kids": kids learn, the parents' area (a profile of its own) is locked with a password.
+// "adults": everyone may do everything, without a password.
+export type AppMode = "kids" | "adults";
+// The colours: like the computer ("system"), always light, or always dark.
+export type AppTheme = "system" | "light" | "dark";
+export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme };
+
+// The Claude models the parents can choose from (names Claude Code understands).
+export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
+  { id: "sonnet", label: "Sonnet", hint: "empfohlen: schnell und gut" },
+  { id: "opus", label: "Opus", hint: "gründlicher, aber langsamer und teurer" },
+  { id: "haiku", label: "Haiku", hint: "am schnellsten, für einfache Aufgaben" },
+];
+export const DEFAULT_MODEL = "sonnet";
+
+// What the settings page shows.
+export type SettingsView = {
+  mode: AppMode | null;    // null: the very first start, nobody chose yet
+  model: string;
+  modelFixed: boolean;     // IBIS_TUTOR_MODEL is set: the model cannot be changed in the app
+  dataFolder: string;
+  dataFolderFixed: boolean; // IBIS_HOME is set: the folder cannot be changed in the app
+  dataFolderMissing: boolean; // the chosen folder is not there: the app shows only a message
+  hasPassword: boolean;
+  theme: AppTheme;
+  version: string;
+};
+
 export type ClaudeAnswer = { ok: true; text: string } | { ok: false; error: string };
 export type AvatarAnswer = { ok: true; svg: string } | { ok: false; error: string };
 
@@ -298,6 +327,16 @@ export type IbisApi = {
   write: <N extends KidFileName>(id: string, name: N, content: KidFiles[N]) => Promise<Maybe<void>>;
   saveSession: (id: string, session: Session) => Promise<Maybe<Profile>>;
   recentSessions: (id: string) => Promise<Session[]>;
+  deleteKid: (id: string) => Promise<Maybe<true>>;
+  settings: () => Promise<SettingsView>;
+  setMode: (mode: AppMode) => Promise<Maybe<SettingsView>>;
+  setModel: (model: string) => Promise<Maybe<SettingsView>>;
+  setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
+  pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
+  moveDataFolder: (folder: string, mode: "copy" | "use") => Promise<Maybe<true>>;
+  retryDataFolder: () => Promise<Maybe<true>>;
+  useDefaultDataFolder: (parentsPassword?: string) => Promise<Maybe<true>>;
+  parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
   setParentPassword: (password: string) => Promise<Maybe<true>>;
   parentLogin: (password: string) => Promise<boolean>;

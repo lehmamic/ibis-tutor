@@ -15,6 +15,7 @@ import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
 import { Actions, Body, Card, Chip, Meta, Tick, Tile } from "./StepCard.styled.tsx";
 import { Sparkles, AlarmClock, Check, ClipboardCheck, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
+import { DatePicker } from "./DatePicker.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practice: { icon: PencilLine, label: "Üben" },
@@ -97,7 +98,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
                 <Button $small $variant="quiet" onClick={update({ status: "skipped" })}>Überspringen</Button>
                 <label>
                   <Muted $small>Verschieben</Muted>
-                  <input type="date" aria-label="Neues Datum" defaultValue={step.date} min={today()} onChange={(e) => e.target.value && update({ date: e.target.value })()} style={{ width: "auto" }} />
+                  <DatePicker aria-label="Neues Datum" value={step.date} min={today()} onChange={(date) => update({ date })()} small auto />
                 </label>
               </>
             )}
