@@ -9,6 +9,10 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Jeder Claude-Aufruf läuft mit `--setting-sources project` und `--strict-mcp-config`: keine Skills, Plugins, Hooks, MCP-Server oder `CLAUDE.md` vom Rechner.
   - Claude bestimmt den Ablauf, aber der Hauptprozess prüft die Antworten (`src/shared/check.ts`), zeigt Lösungen erst nach der Aufgabe und nimmt nur freigegebene Aufgaben oder geprüfte Varianten davon (`cleanTask`).
   - Neue MCP-Tools gehören in `src/main/tutor/tools.ts`, mit einem Test in `test/tutor.test.ts`.
+- Datenordner `~/.ibis-studio`: Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
+  - Der Ordner trägt eine Formatversion (z.B. `~/.ibis-studio/version.json`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
+  - Eine Migration macht vorher eine Sicherung und lässt sich gefahrlos zweimal ausführen. Jede bekommt einen Test mit einem Ordner im alten Format.
+  - Neue Felder sind optional oder bekommen beim Lesen einen Standardwert. Unbekannte oder kaputte Dateien führen zu einem leeren Standardwert, nie zu einem Absturz.
 - Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css`.
 - Kein vorbefüllter Inhalt und keine Lehrmittel im Code (keine Wörter, Aufgaben, Buchnamen oder Figuren). Inhalte kommen nur über Material-Upload → Claude → Freigabe durch die Eltern.
 - Sicherheit:
