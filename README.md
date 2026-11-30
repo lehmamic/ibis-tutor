@@ -37,7 +37,7 @@ In den Einstellungen:
 - **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene brauchen kein Passwort und keine Freigaben: Material ist sofort zum Üben bereit, und das Profil heisst «Einstellungen».
 - **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
 - **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
-- **Darstellung**: hell, dunkel oder wie der Computer.
+- **Darstellung**: hell, dunkel oder nach der Systemeinstellung.
 - **Eltern-Passwort** ändern und die Version der App.
 
 Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile kommen nach `deleted/` im Datenordner.

@@ -112,7 +112,7 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
 }
 
 // ---------- Light or dark ----------
-const THEMES: [AppTheme, string][] = [["system", "Wie der Computer"], ["light", "Hell"], ["dark", "Dunkel"]];
+const THEMES: [AppTheme, string][] = [["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]];
 
 function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => Promise<void> }) {
   const [error, setError] = useState("");
