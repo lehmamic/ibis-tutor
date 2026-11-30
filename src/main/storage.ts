@@ -13,10 +13,17 @@
 //      ├─ flashcards.json        which box of the flashcard system each word is in
 //      ├─ words.json             words from uploaded material (after parents approved)
 //      ├─ tasks.json             exercises Claude made (after parents approved)
+//      ├─ goals.json             learning goals (exams and topics)
+//      ├─ plan.json              the steps of the plan, with status and results
+//      ├─ material.json          list of all material (photos, PDFs, texts) and what became of it
+//      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
+//      ├─ events.jsonl           things that happened that Ibis has not heard about yet
+//      ├─ ibis-chat.json         the last messages in the Ibis panel
 //      ├─ sessions/              every practice session as its own file
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
-//      └─ worksheets/            generated worksheets (PDF)
+//      ├─ tutor/current.json     a practice session that is running right now
+//      └─ worksheets/            worksheets: <id>.json (tasks), <id>.pdf, and the scan when it came back
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -27,7 +34,7 @@ import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts
 export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-studio");
 
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
-const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json"];
+const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json"];
 
 // A kid id only contains lowercase letters, digits and dashes.
 export function checkId(id: unknown): string {

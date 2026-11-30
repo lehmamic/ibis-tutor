@@ -43,7 +43,7 @@ export type Appointment = {
   minutes?: number;
 };
 
-export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string };
+export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string; topic?: string; materialId?: string };
 
 // ---------- Exercises ----------
 // The question is a list of parts: plain text, or { big: "…" } for the important part (shown big and blue).
@@ -67,6 +67,7 @@ export type Task = {
   graphic?: Graphic;        // a picture from the workbook
   wordId?: string;          // for flashcards
   source?: string;          // which material it came from
+  materialId?: string;      // the entry in material.json it came from
 };
 
 // Flashcards: for each word id, which box it is in and when it was practised last.
@@ -76,13 +77,87 @@ export type SessionTask = { topic: string; level: number; correct: boolean; atte
 
 export type Session = {
   subject: SubjectId;
-  mode: "mixed" | "flashcards" | "practiceTest" | "tutor";
+  mode: "mixed" | "flashcards" | "practiceTest" | "tutor" | "worksheet";
   date: string;
   total: number;
   correct: number;
   stars: number;
   tasks: SessionTask[];
   summary?: string; // written by Ibis (Claude) for the parents, only in "tutor" sessions
+  goalId?: string;      // the learning goal this session belongs to
+  stepId?: string;      // the plan step it ticked off
+  worksheetId?: string; // for a checked worksheet
+};
+
+// ---------- Learning goals and the plan ----------
+// A goal is an exam (with a date) or a topic. The plan has steps for all goals; Ibis writes them,
+// the engine room checks them (src/shared/plan.ts). Done steps stay, so you can see how far you are.
+export type Goal = {
+  id: string;
+  title: string;
+  subject: SubjectId;
+  kind: "exam" | "topic";
+  appointmentId?: string; // for an exam: its entry in appointments.json
+  targetDate?: string;    // the exam date, or a date the kid wants to be ready by
+  topics: string[];
+  status: "active" | "done" | "dropped";
+  created: string;
+};
+
+export type StepKind = "practice" | "flashcards" | "worksheet" | "practiceTest" | "review" | "homework";
+
+export type PlanStep = {
+  id: string;
+  goalId?: string;          // homework steps have no goal
+  subject: SubjectId;
+  date: string;
+  minutes: number;
+  kind: StepKind;
+  title: string;
+  focus: string[];          // topics or stumbling blocks to work on
+  status: "open" | "done" | "skipped";
+  medium?: "paper" | "screen"; // for a practice test: what the kid chose
+  result?: { right: number; total: number; sessionFile?: string; worksheetId?: string };
+  doneAt?: string;
+};
+
+// ---------- Worksheets ----------
+// A printed sheet is saved, so a photo of the filled-in sheet can be checked against exactly these tasks.
+export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string }; // null = not sure
+
+export type WorksheetRecord = {
+  id: string;
+  code: string;             // short code printed on the sheet, e.g. "A7K"
+  subject: SubjectId;
+  goalId?: string;
+  stepId?: string;
+  title: string;
+  test: boolean;            // a practice test (no hints)
+  tasks: Task[];
+  created: string;
+  status: "created" | "returned" | "checked";
+  scan?: string;            // file name of the photo of the filled-in sheet
+  check?: WorksheetItemResult[];
+};
+
+// ---------- Ibis' memory between conversations ----------
+export type JournalEntry = { at: string; kind: "talk" | "practice" | "worksheet" | "app"; text: string };
+export type IbisEvent = { at: string; text: string };
+
+// ---------- Material ----------
+export type MaterialEntry = {
+  id: string;
+  source: "file" | "text";
+  file?: string;
+  text?: string;
+  subject: SubjectId | null; // null while nobody knows (Claude did not find a fitting subject)
+  topics: string[];
+  goalId?: string;
+  jobId: string;
+  status: JobStatus;
+  words: number;
+  tasks: number;
+  created: string;
 };
 
 export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
@@ -99,6 +174,11 @@ export type MaterialResult = {
 
 export type Job = {
   id: string;
+  materialId?: string;
+  text?: string;                    // material typed as text instead of a file
+  topics?: string[];
+  goalId?: string;
+  suggestedSubject?: string;        // a name, when none of the kid's subjects fits
   kind?: "material" | "exercises"; // missing in jobs from older versions: then "file" decides
   attempts?: number;                // how often it was started (a job is started again after a crash)
   file: string;
@@ -169,6 +249,9 @@ export type KidFiles = {
   "flashcards.json": Cards;
   "words.json": Word[];
   "tasks.json": Task[];
+  "goals.json": Goal[];
+  "plan.json": PlanStep[];
+  "material.json": MaterialEntry[];
 };
 export type KidFileName = keyof KidFiles;
 
