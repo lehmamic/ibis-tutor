@@ -1,5 +1,5 @@
 // Sidebar.tsx – The menu on the left: pages, and the button for the profile.
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
@@ -32,11 +32,11 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const menuId = useId();
 
   // Close the menu. If the keyboard focus was in it, give the focus back to the profile button so it is not lost.
-  const closeMenu = () => {
+  const closeMenu = useCallback(() => {
     const hadFocus = areaRef.current?.contains(document.activeElement) ?? false;
     setMenuOpen(false);
     if (hadFocus) buttonRef.current?.focus();
-  };
+  }, []);
   const choose = (action: () => void) => () => { closeMenu(); action(); };
 
   // While the menu is open, it closes on a click somewhere else, when the keyboard focus leaves it, or on Escape.
@@ -45,14 +45,16 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
     const onPointer = (e: PointerEvent) => {
       if (!areaRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
-    // Only focus that moves from inside the menu to somewhere else counts, not focus that other parts of the app set.
+    // Only focus that leaves the profile area (the button or the menu) counts. Focus that moves elsewhere without starting here does not.
     const onFocusOut = (e: FocusEvent) => {
       const area = areaRef.current;
       const to = e.relatedTarget as Node | null;
       if (area?.contains(e.target as Node) && to && !area.contains(to)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented) closeMenu();
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      closeMenu();
+      e.preventDefault(); // This Escape is used up, other handlers should not act on it too.
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("focusout", onFocusOut);
@@ -62,7 +64,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
 
   return (
     <Side>
