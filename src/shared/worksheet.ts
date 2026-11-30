@@ -1,7 +1,9 @@
 // worksheet.ts – Builds a printable worksheet (A4) from exercises, in the design of the Lernstation sheets:
 // ink-blue text, copper lines, round blue task numbers, "Wie sicher? ○○○", and a separate solution page.
-// The engine room prints this HTML to a PDF (see "worksheet:create" in src/main/index.ts).
-import type { Task } from "../../../shared/types.ts";
+// The engine room prints this HTML to a PDF (see src/main/worksheets.ts).
+// The sheet has a short code (e.g. "A7K"). When the kid sends a photo of the filled-in sheet, Ibis
+// knows which tasks it was. There is no name on the sheet, only an empty line to write it.
+import type { Task } from "./types.ts";
 
 // Texts go into HTML, so we must escape < > & " ' (otherwise a word like "<b>" would become bold).
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -29,29 +31,36 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .box ol { margin: 4px 0 0; padding-left: 18px; }
 .sol li { margin: 2px 0; }
 .foot { margin-top: 14px; font-size: 8pt; color: #5a647e; }
+.code { font: 800 14pt "Avenir Next", Arial, sans-serif; letter-spacing: .15em; border: 2px solid #1b2747; border-radius: 6px; padding: 1px 8px; align-self: flex-end; }
 `;
 
-export function worksheetHtml({ title, subject, nickname, tasks }: { title: string; subject: string; nickname: string; tasks: Task[] }): string {
-  const sure = '<span class="sure">Wie sicher? ○○○</span>';
+export function worksheetHtml({ title, subject, code, tasks, test = false, minutes }: { title: string; subject: string; code: string; tasks: Task[]; test?: boolean; minutes?: number }): string {
+  const sure = test ? "" : '<span class="sure">Wie sicher? ○○○</span>';
   const items = tasks.map((t, i) => {
     const answer = t.kind === "choice" ? `<div class="choices">${(t.choices || []).map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : '<div class="line"></div>';
     const graphic = t.graphic ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">` : "";
     return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
   }).join("");
-  const solutions = tasks.map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solutions[0])} – ${esc(t.explain)}</li>`).join("");
+  const solutions = tasks.map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solutions[0])}${t.explain ? " – " + esc(t.explain) : ""}</li>`).join("");
+  const eyebrow = (test ? "Probeprüfung" : "Arbeitsblatt") + " · " + esc(subject) + " · Blatt " + esc(code);
+  const time = test ? `Zeit ____ Min. (Ziel: ${Number(minutes) || 20} Min.)` : "Zeit ____ Min.";
+  const tips = test
+    ? `<li>Löse alles ohne Hilfe, wie in einer echten Prüfung. Schau erst am Schluss aufs Lösungsblatt.</li>
+    <li>Fotografiere das Blatt und gib es in Ibis Studio zurück («Blatt zurückgeben», Blatt ${esc(code)}).</li>`
+    : `<li>Kontrolliere erst jetzt mit dem Lösungsblatt. Korrigiere Fehler mit Farbe.</li>
+    <li>Schau dir bei jedem Fehler an: Was habe ich falsch gedacht?</li>
+    <li>Fotografiere das Blatt und gib es in Ibis Studio zurück («Blatt zurückgeben», Blatt ${esc(code)}). Dann weiss Ibis, was du noch üben musst.</li>`;
   return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <section class="page">
-  <header><div><p class="eyebrow">Arbeitsblatt · ${esc(subject)}</p><h1>${esc(title)}</h1></div>
-  <div class="meta"><span>Name ${esc(nickname)}</span><span>Datum ________</span><span>Zeit ____ Min.</span></div></header>
+  <header><div><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1></div>
+  <div class="meta"><span>Name ____________</span><span>Datum ________</span><span>${time}</span><span class="code">${esc(code)}</span></div></header>
   ${items}
   <div class="box"><b>Fertig? So lernst du am meisten:</b><ol>
-    <li>Kontrolliere erst jetzt mit dem Lösungsblatt. Korrigiere Fehler mit Farbe.</li>
-    <li>Schau dir bei jedem Fehler an: Was habe ich falsch gedacht?</li>
-    <li>Fotografiere das Blatt und lade es in Ibis Studio hoch. Dann weiss Ibis, was du noch üben musst.</li></ol></div>
+    ${tips}</ol></div>
 </section>
 <section class="page sol">
   <header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>
   <ol style="list-style:none;padding:0">${solutions}</ol>
-  <p class="foot">${esc(title)} · erstellt am ${new Date().toLocaleDateString("de-CH")} mit Ibis Studio</p>
+  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString("de-CH")} mit Ibis Studio</p>
 </section></body></html>`;
 }

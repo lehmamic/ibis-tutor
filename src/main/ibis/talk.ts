@@ -8,6 +8,7 @@ import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { Episode } from "./episode.ts";
+import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
 import { IBIS_PAGES, type IbisPage } from "../../shared/types.ts";
 
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
@@ -18,6 +19,9 @@ export type TalkHooks = {
   onOpenPage: (page: IbisPage, focus?: string) => void;
   page: () => string;                                           // the page the kid has open
   startPractice: (input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<string>;
+  print: (html: string) => Promise<Buffer>;
+  openFile: (file: string) => void;
+  news: () => void;
 };
 
 export class TalkEpisode extends Episode {
@@ -80,5 +84,24 @@ export class TalkEpisode extends Episode {
 
   startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
     return this.hooks.startPractice(input);
+  }
+
+  // A worksheet for a plan step (or a subject). The PDF opens, so the kid can print it.
+  async createWorksheet(input: Omit<NewWorksheet, "subject" | "title"> & { subject?: string; title?: string }): Promise<object> {
+    const step = input.stepId ? (await storage.readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
+    if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
+    const subject = step?.subject ?? input.subject;
+    if (!subject) throw new Error("Give a stepId or a subject.");
+    const sheet = await createWorksheet(this.kidId, {
+      ...input, subject, title: input.title || step?.title || "Arbeitsblatt", goalId: step?.goalId, minutes: input.minutes ?? step?.minutes,
+      test: input.test ?? step?.kind === "practiceTest",
+    }, this.hooks.print);
+    this.hooks.openFile(worksheetPdf(this.kidId, sheet.id));
+    this.hooks.news();
+    return { id: sheet.id, code: sheet.code, tasks: sheet.tasks.length, test: sheet.test, opened: true };
+  }
+
+  async worksheets(): Promise<object> {
+    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, test: w.test }));
   }
 }

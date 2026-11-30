@@ -46,6 +46,16 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   tool("list_due_words", "Flashcard words of a subject that are due today (spaced repetition).",
     { subjectId: z.string(), limit: z.number().int().min(1).max(30).optional() }, async (a) => listDueWords(id, (await findSubject(id, a.subjectId)).id, a.limit));
 
+  const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
+  tool("create_worksheet", "Make a worksheet to print, best for a plan step (stepId). taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+    {
+      stepId: z.string().optional(), subject: z.string().optional(), title: z.string().optional(), test: z.boolean().optional(), minutes: z.number().optional(),
+      taskIds: z.array(z.string()).max(20),
+      variants: z.array(z.object({ baseTaskId: z.string(), question: z.array(part).min(1).max(6), choices: z.array(z.string()).max(5).optional(), solutions: z.array(z.string()).min(1).max(6), hint: z.string(), explain: z.string(), level: z.number().int().min(1).max(5).optional() })).max(20).optional(),
+    }, (a) => talk.createWorksheet(a));
+
+  tool("list_worksheets", "The last worksheets: id, code, title, status (created, returned, checked), step.", {}, () => talk.worksheets());
+
   tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best), or a subjectId. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     { stepId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional() }, (a) => talk.startPractice(a));
 }

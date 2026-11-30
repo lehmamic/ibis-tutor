@@ -41,3 +41,14 @@ function cleanGraphic(g: any): Graphic | undefined {
   const svg = g?.type === "svg" ? safeSvg(String(g.svg || "")) : null;
   return svg ? { type: "svg", svg, alt: String(g.alt || "Grafik").slice(0, 120) } : undefined;
 }
+
+// A variant of an approved task: same kind and topic, at most one level easier or harder, no picture.
+// Throws an error Claude can read when something does not fit.
+export type VariantInput = { question: unknown; choices?: string[]; solutions: string[]; hint: string; explain: string; level?: number };
+export function makeVariant(base: Task, input: VariantInput): Omit<Task, "id" | "subject"> {
+  const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
+  if (Math.abs(level - base.level) > 1) throw new Error("A variant may be at most one level easier or harder than its base.");
+  const clean = cleanTask({ ...input, kind: base.kind, topic: base.topic, level, graphic: undefined });
+  if (!clean) throw new Error(base.kind === "choice" ? "Invalid variant: the right answer (solutions[0]) must be one of the choices." : "Invalid variant: it needs a question and at least one solution.");
+  return clean;
+}

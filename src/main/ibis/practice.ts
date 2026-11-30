@@ -13,7 +13,7 @@ import path from "node:path";
 import * as storage from "../storage.ts";
 import { updateStep } from "../goals.ts";
 import { pushEvent } from "../learning.ts";
-import { cleanTask } from "../clean.ts";
+import { makeVariant } from "../clean.ts";
 import { checkNumber, checkWord, type CheckResult } from "../../shared/check.ts";
 import { wordTask } from "../../shared/content.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
@@ -192,11 +192,7 @@ export class PracticeEpisode extends Episode {
     const subject = await this.subject();
     const base = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === input.baseTaskId && t.subject === subject.id);
     if (!base) throw new Error("A variant needs an approved task as its base. Use an id from list_tasks.");
-    const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
-    if (Math.abs(level - base.level) > 1) throw new Error("A variant may be at most one level easier or harder than its base.");
-    const clean = cleanTask({ ...input, kind: base.kind, topic: base.topic, level, graphic: undefined });
-    if (!clean) throw new Error(base.kind === "choice" ? "Invalid variant: the right answer (solutions[0]) must be one of the choices." : "Invalid variant: it needs a question and at least one solution.");
-    return this.put({ ...clean, id: base.id + "~v" + (this.shownCount + 1), subject: subject.id }, base.id);
+    return this.put({ ...makeVariant(base, input), id: base.id + "~v" + (this.shownCount + 1), subject: subject.id }, base.id);
   }
 
   private put(task: Task, variantOf?: string): object {

@@ -15,6 +15,8 @@ import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
+import * as worksheets from "./worksheets.ts";
+import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
@@ -194,6 +196,9 @@ handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.d
 ibisHosts.connectScreen({
   push: (kidId, view) => win?.webContents.send("ibis", kidId, view),
   openPage: (kidId, page, focus) => win?.webContents.send("ibis-page", kidId, page, focus),
+  print: (html) => printPdf(html),
+  openFile: (file) => openFile(file),
+  news: () => win?.webContents.send("news", "plan"),
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
@@ -213,17 +218,28 @@ handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
   return true;
 });
 
-// Worksheet: print the HTML in an invisible window to PDF, save it and open it.
-handle("worksheet:create", async (id: string, html: string, title: string) => {
+// Worksheets: print HTML in an invisible window to a PDF (no scripts run in it).
+async function printPdf(html: string): Promise<Buffer> {
   const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
-  await printer.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(String(html)));
-  const pdf = await printer.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-  printer.destroy();
-  const file = path.join(storage.kidFolder(id), "worksheets", new Date().toISOString().slice(0, 10) + "-" + text(title, 40).replace(/[^\p{L}\p{N}-]+/gu, "-") + ".pdf");
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, pdf);
-  if (!process.env.IBIS_SMOKE) shell.openPath(file);
-  return file;
+  try {
+    await printer.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(String(html)));
+    return await printer.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  } finally { printer.destroy(); }
+}
+const openFile = (file: string) => { if (!process.env.IBIS_SMOKE) shell.openPath(file); };
+
+// A sheet by the fixed rule (for a plan step, or a subject). Ibis makes sheets with its tool create_worksheet.
+handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string }) => {
+  const kid = storage.checkId(id);
+  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: input?.stepId ? text(input.stepId, 60) : undefined, subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined }, printPdf);
+  openFile(worksheets.worksheetPdf(kid, sheet.id));
+  return sheet;
+});
+handle("worksheets:list", (id: string) => listWorksheets(storage.checkId(id)));
+handle("worksheets:open", (id: string, sheetId: string) => {
+  if (!/^ws-[a-z0-9-]+$/.test(String(sheetId))) throw new Error("Invalid worksheet");
+  openFile(worksheets.worksheetPdf(storage.checkId(id), String(sheetId)));
+  return true;
 });
 
 // ---------- Start ----------

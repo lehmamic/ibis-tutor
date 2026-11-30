@@ -32,6 +32,9 @@ export type HostDeps = {
   openPage: (page: IbisPage, focus?: string) => void;
   server: ServerLike;
   model?: string;
+  print?: (html: string) => Promise<Buffer>;
+  openFile?: (file: string) => void;
+  news?: () => void;                              // plan or worksheets changed: reload the screen
 };
 
 export class IbisHost {
@@ -86,6 +89,9 @@ export class IbisHost {
       onOpenPage: (page, focus) => { this.page = page; this.deps.openPage(page, focus); },
       page: () => this.page,
       startPractice: (input) => this.startPractice(input),
+      print: (html) => (this.deps.print ? this.deps.print(html) : Promise.resolve(Buffer.from(""))),
+      openFile: (file) => this.deps.openFile?.(file),
+      news: () => this.deps.news?.(),
     });
     this.deps.server.add(ep);
     const conversation = this.deps.start({

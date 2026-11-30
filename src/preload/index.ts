@@ -33,7 +33,9 @@ const api = {
   decide: ask("inbox:decide"),              // parents only
   retryJob: ask("inbox:retry"),
   // worksheet as PDF
-  createWorksheet: ask("worksheet:create"),
+  createWorksheet: ask("worksheets:create"),
+  listWorksheets: ask("worksheets:list"),
+  openWorksheet: ask("worksheets:open"),
   // learning goals and the plan
   addGoal: ask("goals:add"),
   updateStep: ask("goals:updateStep"),

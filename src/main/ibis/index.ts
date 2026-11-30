@@ -15,8 +15,14 @@ import type { IbisPage, IbisView } from "../../shared/types.ts";
 const server = new IbisServer();
 const hosts = new Map<string, IbisHost>(); // kid id → host
 
-type Screen = { push: (kidId: string, view: IbisView) => void; openPage: (kidId: string, page: IbisPage, focus?: string) => void };
-let screen: Screen = { push: () => {}, openPage: () => {} };
+type Screen = {
+  push: (kidId: string, view: IbisView) => void;
+  openPage: (kidId: string, page: IbisPage, focus?: string) => void;
+  print: (html: string) => Promise<Buffer>;   // HTML → PDF (an invisible window in the engine room)
+  openFile: (file: string) => void;
+  news: () => void;                            // data changed: the screen loads again
+};
+let screen: Screen = { push: () => {}, openPage: () => {}, print: async () => Buffer.from(""), openFile: () => {}, news: () => {} };
 export function connectScreen(s: Screen): void { screen = s; }
 
 // Events from goals.ts & co. go straight to Ibis when it is talking (else into events.jsonl).
@@ -30,6 +36,9 @@ export async function host(kidId: string): Promise<IbisHost> {
     start: startConversation,
     push: (view) => screen.push(kidId, view),
     openPage: (page, focus) => screen.openPage(kidId, page, focus),
+    print: (html) => screen.print(html),
+    openFile: (file) => screen.openFile(file),
+    news: () => screen.news(),
     server,
     model: process.env.IBIS_TUTOR_MODEL || "sonnet",
   });

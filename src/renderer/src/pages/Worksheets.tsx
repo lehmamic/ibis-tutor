@@ -1,30 +1,26 @@
-// Worksheets.tsx – Make a worksheet to print, and send a filled-in sheet back (as a photo) to be checked.
-import { useState } from "react";
-import { failed } from "../../../shared/types.ts";
-import { goTo, ibis, useKid } from "../store.tsx";
-import { Button, Field, Grid, Muted, Notice, Sheet, Stack } from "../components/ui.styled.tsx";
-import { pickTasks } from "../../../shared/content.ts";
-import { worksheetHtml } from "../lib/worksheet.ts";
+// Worksheets.tsx – Worksheets to print. Ibis usually makes them for a step of the plan;
+// here you can also make one yourself (by the fixed rule) and open the sheets you already have.
+import { useEffect, useState } from "react";
+import { failed, type WorksheetRecord } from "../../../shared/types.ts";
+import { ibis, useKid } from "../store.tsx";
+import { Button, Field, Grid, Muted, Notice, Pill, Sheet, Stack } from "../components/ui.styled.tsx";
+import { ListRow } from "./pages.styled.tsx";
+
+const STATUS: Record<WorksheetRecord["status"], string> = { created: "zum Lösen", returned: "wird geprüft", checked: "geprüft" };
 
 export function Worksheets() {
   const { profile, subjects, tasks } = useKid();
-  const withTasks = subjects.filter((s) => tasks.some((t) => t.subject === s.id));
+  const withTasks = subjects.filter((s) => tasks.filter((t) => t.subject === s.id).length >= 4);
   const [subjectId, setSubjectId] = useState(withTasks[0]?.id ?? "");
-  const [focus, setFocus] = useState<"mixed" | "weak">("mixed");
   const [message, setMessage] = useState("");
+  const [sheets, setSheets] = useState<WorksheetRecord[]>([]);
+  const load = () => ibis.listWorksheets(profile.id).then(setSheets);
+  useEffect(() => { load(); }, [profile.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function create() {
-    const subject = subjects.find((s) => s.id === subjectId);
-    if (!subject) return;
-    let pool = tasks.filter((t) => t.subject === subject.id);
-    if (focus === "weak" && subject.stumblingBlocks.length) {
-      const weak = pool.filter((t) => subject.stumblingBlocks.some((b) => b.toLowerCase().includes(t.topic.toLowerCase())));
-      if (weak.length >= 4) pool = weak;
-    }
-    const chosen = pickTasks(pool, subject.level, 12);
-    const title = subject.name + " · " + new Date().toLocaleDateString("de-CH");
-    const file = await ibis.createWorksheet(profile.id, worksheetHtml({ title, subject: subject.name, nickname: profile.nickname, tasks: chosen }), title);
-    setMessage(failed(file) ? "Das hat nicht geklappt: " + file.error : "Fertig! Das PDF ist gespeichert und geöffnet: " + file);
+    const r = await ibis.createWorksheet(profile.id, { subjectId });
+    setMessage(failed(r) ? "Das hat nicht geklappt: " + r.error : `Fertig! Blatt ${r.code} ist offen zum Drucken.`);
+    load();
   }
 
   return (
@@ -33,22 +29,27 @@ export function Worksheets() {
       <Grid>
         <Sheet>
           <h2>Neues Blatt</h2>
-          <Muted $small>Im Design der Lernstation, mit Lösungsblatt zum Selbstkontrollieren.</Muted>
+          <Muted $small>Tipp: Bitte Ibis um ein Blatt, dann passt es zu deinem Lernplan.</Muted>
           {!withTasks.length ? (
-            <Notice $tone="warm">Noch keine Übungen. <a href="#material">Lade zuerst Material hoch</a>.</Notice>
+            <Notice $tone="warm">Noch zu wenig Übungen. <a href="#material">Lade zuerst Material hoch</a>.</Notice>
           ) : (
             <>
               <Field>Fach<select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>{withTasks.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-              <Field>Schwerpunkt<select value={focus} onChange={(e) => setFocus(e.target.value as "mixed" | "weak")}><option value="mixed">Gemischt</option><option value="weak">Meine Stolpersteine</option></select></Field>
               <div><Button onClick={create}>🖨️ Blatt erstellen</Button></div>
             </>
           )}
           {message && <Notice>{message}</Notice>}
         </Sheet>
         <Sheet>
-          <h2>Ausgefülltes Blatt zurück</h2>
-          <Muted $small>Fotografiere oder scanne das Blatt. Claude wertet es aus und findet deine Stolpersteine.</Muted>
-          <div><Button onClick={() => goTo("material")}>📷 Scan hochladen</Button></div>
+          <h2>Meine Blätter</h2>
+          {!sheets.length && <Muted>Noch keine.</Muted>}
+          {sheets.map((w) => (
+            <ListRow key={w.id} $columns="1fr auto auto" data-focus={w.id}>
+              <div><h3>{w.test ? "📝 " : ""}{w.title}</h3><Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}</Muted></div>
+              <Pill $tone={w.status === "checked" ? "good" : undefined}>{STATUS[w.status]}</Pill>
+              <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>Öffnen</Button>
+            </ListRow>
+          ))}
         </Sheet>
       </Grid>
     </Stack>
