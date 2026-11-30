@@ -21,14 +21,15 @@ import { startTutor } from "./Tutor.tsx";
 
 const ROUND = 8;
 
-export function Practice({ subjectId }: { subjectId?: string }) {
+// stepId: practising alone for a step of the plan (#practice/<subject>/<step>) ticks the step off.
+export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: string }) {
   const { profile, subjects, tasks, words } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
   const withIbis = async (id?: string) => setError((await startTutor(profile.id, id)) || "");
   const subject = subjects.find((s) => s.id === subjectId);
 
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} onEnd={() => setMode(null)} />;
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={stepId} onEnd={() => setMode(null)} />;
 
   const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
@@ -64,7 +65,7 @@ export function Practice({ subjectId }: { subjectId?: string }) {
   );
 }
 
-function Round({ subject, mode, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; onEnd: () => void }) {
+function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; onEnd: () => void }) {
   const { profile, setProfile, tasks, words, cards, saveCards, subjects, saveSubjects, reload } = useKid();
   // The list of tasks is chosen once, when the round starts.
   const [list, setList] = useState<Task[]>(() => mode === "flashcards"
@@ -87,8 +88,9 @@ function Round({ subject, mode, onEnd }: { subject: Subject; mode: "mixed" | "fl
 
   async function finish() {
     const session: Session = { subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
-      total: results.length, correct: results.filter((r) => r.correct).length, stars, tasks: results };
+      total: results.length, correct: results.filter((r) => r.correct).length, stars, tasks: results, ...(stepId ? { stepId } : {}) };
     const p = await ibis.saveSession(profile.id, session);
+    if (stepId) await ibis.updateStep(profile.id, stepId, { status: "done" });
     if (!failed(p)) setProfile(p);
     if (level !== subject.level) await saveSubjects(subjects.map((s) => (s.id === subject.id ? { ...s, level } : s)));
     await reload();

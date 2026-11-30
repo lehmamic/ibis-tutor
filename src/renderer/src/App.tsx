@@ -76,7 +76,7 @@ type ShellProps = {
 };
 
 function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellProps) {
-  const [page, detail] = useHashRoute();
+  const [page, detail, extra] = useHashRoute();
   const { profile } = useKid();
   const ibisView = useIbis(profile.id, page); // Ibis next to you on every page
   const pages: Record<string, React.ReactNode> = {
@@ -84,7 +84,7 @@ function Shell({ kids, onSwitchKid, dialog, setDialog, onKidsChanged }: ShellPro
     plan: <Plan />,
     appointments: <Appointments />,
     subjects: <Subjects subjectId={detail} />,
-    practice: <Practice subjectId={detail} />,
+    practice: <Practice subjectId={detail} stepId={extra} />,
     tutor: <Tutor />,
     material: <Material />,
     worksheets: <Worksheets />,

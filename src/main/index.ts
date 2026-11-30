@@ -14,6 +14,7 @@ import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
 import * as ibisHosts from "./ibis/index.ts";
+import { recoverPractice } from "./ibis/practice.ts";
 import * as goals from "./goals.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
@@ -230,7 +231,10 @@ app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
-  for (const kid of await storage.listKids()) await goals.syncAppointments(kid.id).catch(() => 0);
+  for (const kid of await storage.listKids()) {
+    await goals.syncAppointments(kid.id).catch(() => 0);
+    await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+  }
   openWindow();
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});

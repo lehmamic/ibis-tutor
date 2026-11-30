@@ -120,7 +120,7 @@ export function useIbis(kidId: string, page: string): IbisView | null {
 }
 
 // A tiny hook for the current page (#overview, #plan …). Changing the hash switches the page.
-export function useHashRoute(): [string, string | undefined] {
+export function useHashRoute(): [string, string | undefined, string | undefined] {
   const read = () => location.hash.slice(1).split("/");
   const [parts, setParts] = useState(read);
   useEffect(() => {
@@ -128,6 +128,6 @@ export function useHashRoute(): [string, string | undefined] {
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  return [parts[0] || "overview", parts[1]];
+  return [parts[0] || "overview", parts[1], parts[2]];
 }
 export const goTo = (page: string) => { location.hash = page; };

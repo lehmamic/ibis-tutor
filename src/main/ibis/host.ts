@@ -175,11 +175,10 @@ export class IbisHost {
   // ---------- Practice ----------
   async startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
     let subjectId = input.subjectId;
-    if (input.stepId) {
-      const step = (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId);
-      if (!step) throw new Error("Unknown step: " + input.stepId);
-      subjectId = step.subject;
-    }
+    const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
+    if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
+    if (step) subjectId = step.subject;
+    const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
     if (subjectId && !subject) throw new Error("Unknown subject: " + subjectId);
@@ -189,7 +188,7 @@ export class IbisHost {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onSay: (text) => { if (ep === this.practice) this.add({ from: "ibis", text }); },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    });
+    }, { stepId: step?.id, goalId: step?.goalId, mode });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);
@@ -200,9 +199,11 @@ export class IbisHost {
       onExit: (error) => { ep.exited(error); this.deps.server.remove(ep); this.changed(); },
     });
     ep.connect(conversation);
-    ep.tell(subject
-      ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}). Load the skill ibis:practice-session and begin.`
-      : "[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject. Load the skill ibis:practice-session and begin.");
+    const about = step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).` : "";
+    const test = mode === "test" ? " This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session." : "";
+    ep.tell((subject
+      ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
+      : "[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.") + about + test + " Load the skill ibis:practice-session and begin.");
     this.practiceView = await ep.view();
 
     // The talk episode ends (with its note), and a fresh one gets ready in the background.

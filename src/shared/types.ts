@@ -206,7 +206,7 @@ export type TutorTaskView = {
   choices?: string[];
   graphic?: Graphic;
   attempts: number;
-  state: "ask" | "retry" | "right" | "shown";
+  state: "ask" | "retry" | "right" | "shown" | "answered"; // answered = in a test (no right or wrong yet)
   appHint?: string;   // what the answer check found, e.g. "Nur die Akzente stimmen noch nicht"
   solution?: string;  // only once the task is over
   explain?: string;   // only once the task is over
@@ -221,6 +221,10 @@ export type TutorView = {
   stars: number;
   summary?: string;
   error?: string;
+  mode?: "learn" | "test";
+  stepId?: string;
+  startedAt?: string;
+  review?: { question: string; given: string; solution: string; correct: boolean }[]; // after a test
 };
 
 // The Ibis panel on every page. One conversation ("episode") owns it at a time.

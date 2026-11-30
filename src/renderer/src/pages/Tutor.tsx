@@ -50,9 +50,10 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
   return (
     <Stack>
       <Spread>
-        <h1>{view.subject && <Dot $color={view.subject.color} />}{view.subject ? view.subject.name : "Üben"} mit Ibis</h1>
+        <h1>{view.subject && <Dot $color={view.subject.color} />}{view.mode === "test" ? "Probeprüfung " : ""}{view.subject ? view.subject.name : "Üben"}{view.mode === "test" ? "" : " mit Ibis"}</h1>
         <Row>
-          <strong style={{ color: "var(--orange)" }}>⭐ {view.stars}</strong>
+          {view.mode === "test" && view.status !== "done" && view.startedAt && <Clock since={view.startedAt} />}
+          {view.mode !== "test" && <strong style={{ color: "var(--orange)" }}>⭐ {view.stars}</strong>}
           {view.status !== "done" && <Button $small $variant="ghost" onClick={() => act({ type: "stop" })}>Fertig für heute</Button>}
         </Row>
       </Spread>
@@ -81,7 +82,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
 function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) => void; busy: boolean }) {
   const task = view.task!;
   const [answer, setAnswer] = useState("");
-  const over = task.state === "right" || task.state === "shown";
+  const over = task.state === "right" || task.state === "shown" || task.state === "answered";
   const send = (text: string) => { if (!over && text.trim()) { act({ type: "answer", text }); setAnswer(""); } };
 
   return (
@@ -117,9 +118,10 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       {task.state === "retry" && <Feedback $ok={false}><strong>Noch nicht ganz.</strong>{task.appHint && <span>{task.appHint}</span>}</Feedback>}
       {task.state === "right" && <Feedback $ok><strong>Richtig!</strong>{task.explain && <span>{task.explain}</span>}</Feedback>}
       {task.state === "shown" && <Feedback $ok={false}><strong>Lösung: {task.solution}</strong>{task.explain && <span>{task.explain}</span>}</Feedback>}
+      {task.state === "answered" && <Muted>✓ Gespeichert. Die Auflösung kommt am Schluss.</Muted>}
 
       <Row>
-        {!over && <Button $variant="ghost" disabled={busy} onClick={() => act({ type: "help" })}>💡 Hilfe</Button>}
+        {!over && view.mode !== "test" && <Button $variant="ghost" disabled={busy} onClick={() => act({ type: "help" })}>💡 Hilfe</Button>}
         {over && <Muted $small>{busy ? "Ibis überlegt, was als Nächstes kommt …" : ""}</Muted>}
       </Row>
     </Sheet>
@@ -133,10 +135,29 @@ function End({ view }: { view: TutorView }) {
       <Row><Ibis size={56} /><div><Eyebrow>Geschafft</Eyebrow><h2>{right} von {view.results.length} beim ersten Versuch</h2></div></Row>
       <p style={{ color: "var(--orange)", fontWeight: 700 }}>+{view.stars} Sterne ⭐</p>
       {view.summary && <Muted>{view.summary}</Muted>}
+      {view.review && (
+        <Stack $gap="6px">
+          <h3>Deine Antworten</h3>
+          {view.review.map((r, i) => (
+            <Feedback key={i} $ok={r.correct}>
+              <strong>{i + 1}. {r.question}</strong>
+              <span>Deine Antwort: {r.given || "–"}{r.correct ? " ✓" : ` · richtig: ${r.solution}`}</span>
+            </Feedback>
+          ))}
+        </Stack>
+      )}
       <Row>
         <Button onClick={() => goTo("overview")}>Zur Übersicht</Button>
         <Button $variant="ghost" onClick={() => goTo("practice")}>Weiter üben</Button>
       </Row>
     </Sheet>
   );
+}
+
+// How long the practice test has been running (like the clock in a real exam).
+function Clock({ since }: { since: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  return <strong aria-label="Zeit">⏱ {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</strong>;
 }

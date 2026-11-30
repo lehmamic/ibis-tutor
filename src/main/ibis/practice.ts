@@ -8,7 +8,11 @@
 //  • This class keeps the state and sends a "view" of it to the user interface after every change.
 //    The view never contains the solution of an open task.
 
+import fs from "node:fs/promises";
+import path from "node:path";
 import * as storage from "../storage.ts";
+import { updateStep } from "../goals.ts";
+import { pushEvent } from "../learning.ts";
 import { cleanTask } from "../clean.ts";
 import { checkNumber, checkWord, type CheckResult } from "../../shared/check.ts";
 import { wordTask } from "../../shared/content.ts";
@@ -18,13 +22,13 @@ import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
-export const MAX_TRIES = 3;      // after the third wrong try the solution is shown
+export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
 const MAX_TASKS = 40;            // a session never gets longer than this
 
 type Attempt = CheckResult & { answer: string };
 type Run = { shownId: string; task: Task; variantOf?: string; attempts: Attempt[]; revealed: boolean };
 
-const isOver = (r: Run) => r.revealed || r.attempts.some((a) => a.ok) || r.attempts.length >= MAX_TRIES;
+const isOver = (r: Run, tries = MAX_TRIES) => r.revealed || r.attempts.some((a) => a.ok) || r.attempts.length >= tries;
 const rightFirstTry = (r: Run) => r.attempts[0]?.ok === true;
 const starsOf = (r: Run) => { const i = r.attempts.findIndex((a) => a.ok); return i < 0 ? 0 : starsFor(i + 1); };
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
@@ -36,19 +40,33 @@ export type PracticeHooks = {
   onFinished: (summary: string, right: number, total: number) => void; // the session is saved
 };
 
+export type PracticeOptions = { stepId?: string; goalId?: string; mode?: "learn" | "test" };
+type Saved = PracticeOptions & { subjectId: string | null; startedAt: string; finished: Run[]; current: Run | null };
+const currentFile = (kidId: string) => path.join(storage.kidFolder(kidId), "tutor", "current.json");
+
 export class PracticeEpisode extends Episode {
   readonly kind = "practice";
   subjectId: string | null;
+  readonly stepId?: string;
+  readonly goalId?: string;
+  readonly mode: "learn" | "test";
+  private readonly tries: number;
+  private readonly startedAt = new Date().toISOString();
+  private saving: Promise<void> = Promise.resolve();
   private current: Run | null = null;
   private finished: Run[] = [];
   private shownCount = 0;
   private summary?: string;
   private hooks: PracticeHooks;
 
-  constructor(kidId: string, subjectId: string | null, hooks: PracticeHooks) {
+  constructor(kidId: string, subjectId: string | null, hooks: PracticeHooks, options: PracticeOptions = {}) {
     super(kidId);
     this.subjectId = subjectId;
     this.hooks = hooks;
+    this.stepId = options.stepId;
+    this.goalId = options.goalId;
+    this.mode = options.mode === "test" ? "test" : "learn";
+    this.tries = this.mode === "test" ? 1 : MAX_TRIES;
   }
 
   // When Claude is gone, the kid can still stop and keep what was done.
@@ -58,7 +76,8 @@ export class PracticeEpisode extends Episode {
   async act(action: TutorAction): Promise<void> {
     if (action.type === "answer") return this.answer(short(action.text, 200));
     if (action.type === "help") {
-      if (this.current && !isOver(this.current)) this.tell(`[app] The kid pressed «Hilfe» on task ${this.current.shownId}.`);
+      if (this.mode === "test") return; // no help in a test
+      if (this.current && !isOver(this.current, this.tries)) this.tell(`[app] The kid pressed «Hilfe» on task ${this.current.shownId}.`);
       else this.tell("[app] The kid pressed «Hilfe».");
       return;
     }
@@ -78,19 +97,24 @@ export class PracticeEpisode extends Episode {
 
   private answer(text: string): void {
     const run = this.current;
-    if (!run || isOver(run) || !text) return;
+    if (!run || isOver(run, this.tries) || !text) return;
     const { task } = run;
     const result: CheckResult = task.kind === "choice" ? { ok: text === task.solutions[0] }
       : task.kind === "number" ? checkNumber(text, task.solutions[0]) : checkWord(text, task.solutions);
     run.attempts.push({ ...result, answer: text });
     const n = run.attempts.length;
+    if (this.mode === "test") {
+      this.tell(`[app] Answer to task ${run.shownId} recorded (${result.ok ? "right" : "wrong"}; test mode: no feedback to the kid, show the next task or finish).`);
+      this.changed();
+      return;
+    }
     let note: string;
     if (result.ok) note = "right";
     else {
       const parts = [result.tag && `mistake: ${result.tag}`, result.hint && `the app showed: "${result.hint}"`].filter(Boolean).join("; ");
-      note = "wrong" + (parts ? ` (${parts})` : "") + (isOver(run) ? ". No tries left: the screen shows the solution now." : ". The task stays open for another try.");
+      note = "wrong" + (parts ? ` (${parts})` : "") + (isOver(run, this.tries) ? ". No tries left: the screen shows the solution now." : ". The task stays open for another try.");
     }
-    this.tell(`[app] Answer to task ${run.shownId} (try ${n} of ${MAX_TRIES}): "${text}" → ${note}`);
+    this.tell(`[app] Answer to task ${run.shownId} (try ${n} of ${this.tries}): "${text}" → ${note}`);
     this.changed(); // the kid sees right or wrong at once, before Claude says anything
   }
 
@@ -200,69 +224,108 @@ export class PracticeEpisode extends Episode {
   }
 
   // Saves the session like the normal practice mode does: stars, streak, flashcard boxes, level.
+  // A session for a plan step ticks the step off.
   async finish(input: { summary: string; level?: number }): Promise<string> {
     if (this.status === "done") return "Already finished.";
     if (this.current?.attempts.length) this.finished.push(this.current);
     this.current = null;
     const runs = this.finished;
-    if (runs.length && this.subjectId) {
-      const tasks: SessionTask[] = runs.map((r) => {
-        const correct = rightFirstTry(r);
-        return {
-          topic: r.task.topic, level: r.task.level, correct, attempts: r.attempts.length,
-          tag: correct ? undefined : r.attempts.find((a) => !a.ok && a.tag)?.tag || r.task.topic,
-          wordId: r.task.wordId, taskId: r.task.wordId ? undefined : r.variantOf ?? r.task.id,
-        };
-      });
-      const session: Session = {
-        subject: this.subjectId, mode: "tutor", date: new Date().toISOString(), total: tasks.length,
-        correct: tasks.filter((t) => t.correct).length, stars: runs.reduce((n, r) => n + starsOf(r), 0), tasks, summary: short(input.summary, 600) || undefined,
-      };
-      await storage.recordSession(this.kidId, session);
-      let cards = await storage.readKidFile(this.kidId, "flashcards.json", {});
-      for (const t of tasks) if (t.wordId) cards = updateCard(cards, t.wordId, t.correct, today());
-      await storage.writeKidFile(this.kidId, "flashcards.json", cards);
-      if (input.level !== undefined) {
-        const subjects = await storage.readKidFile(this.kidId, "subjects.json", []);
-        const s = subjects.find((x) => x.id === this.subjectId);
-        if (s) {
-          s.level = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(input.level))));
-          await storage.writeKidFile(this.kidId, "subjects.json", subjects);
-        }
-      }
-    }
     this.summary = short(input.summary, 600) || undefined;
+    const { right, total } = await saveRuns(this.kidId, { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, mode: this.mode }, runs, this.summary, input.level);
+    if (this.stepId) await updateStep(this.kidId, this.stepId, { status: "done", result: { right, total } }, "app").catch(() => {});
     this.markDone();
     this.changed();
-    this.hooks.onFinished(this.summary || "", runs.filter(rightFirstTry).length, runs.length);
+    this.hooks.onFinished(this.summary || "", right, total);
     return "Saved. The kid sees the end screen. Stop now.";
+  }
+
+  // Resolves when the state is on disk (for tests).
+  persisted(): Promise<void> { return this.saving; }
+
+  // After every change the state goes to tutor/current.json. If the app crashes, recoverPractice saves it.
+  private persist(): void {
+    const file = currentFile(this.kidId);
+    const done = this.status === "done";
+    const state: Saved = { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, mode: this.mode, startedAt: this.startedAt, finished: this.finished, current: this.current };
+    this.saving = this.saving.then(() => (done ? fs.rm(file, { force: true }) : storage.writeJson(file, state))).catch(() => {});
   }
 
   // ---------- The view for the user interface ----------
   async view(): Promise<TutorView> {
     const subjects = await storage.readKidFile(this.kidId, "subjects.json", []);
     const s = subjects.find((x) => x.id === this.subjectId);
-    const runs = [...this.finished, ...(this.current && isOver(this.current) ? [this.current] : [])];
+    const runs = [...this.finished, ...(this.current && isOver(this.current, this.tries) ? [this.current] : [])];
     const r = this.current;
+    const test = this.mode === "test";
     let task: TutorView["task"];
     if (r) {
-      const over = isOver(r), last = r.attempts[r.attempts.length - 1];
+      const over = isOver(r, this.tries), last = r.attempts[r.attempts.length - 1];
       task = {
         shownId: r.shownId, topic: r.task.topic, level: r.task.level, kind: r.task.kind, question: r.task.question,
         choices: r.task.choices, graphic: r.task.graphic, attempts: r.attempts.length,
-        state: !over ? (r.attempts.length ? "retry" : "ask") : last?.ok ? "right" : "shown",
-        appHint: last && !last.ok ? last.hint : undefined,
-        ...(over ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
+        state: !over ? (r.attempts.length ? "retry" : "ask") : test ? "answered" : last?.ok ? "right" : "shown",
+        appHint: last && !last.ok && !test ? last.hint : undefined,
+        ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
       };
     }
     return {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
-      task, results: runs.map(rightFirstTry),
-      stars: runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
+      task, results: test && this.status !== "done" ? runs.map(() => true) : runs.map(rightFirstTry),
+      stars: test && this.status !== "done" ? 0 : runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
+      mode: this.mode, stepId: this.stepId, startedAt: this.startedAt,
+      // after a test: every task with your answer and the solution
+      review: test && this.status === "done" ? this.finished.map((x) => ({ question: plain(x.task.question), given: x.attempts.at(-1)?.answer ?? "", solution: x.task.solutions[0], correct: rightFirstTry(x) })) : undefined,
     };
   }
 
   protected changed(): void {
+    this.persist();
     this.view().then(this.hooks.onView, () => {});
   }
+}
+
+// Saves answered tasks as a session (stars, streak, flashcards, level). Used by finish and after a crash.
+async function saveRuns(kidId: string, info: PracticeOptions & { subjectId: string | null }, runs: Run[], summary?: string, level?: number): Promise<{ right: number; total: number }> {
+  const right = runs.filter(rightFirstTry).length;
+  if (!runs.length || !info.subjectId) return { right, total: runs.length };
+  const tasks: SessionTask[] = runs.map((r) => {
+    const correct = rightFirstTry(r);
+    return {
+      topic: r.task.topic, level: r.task.level, correct, attempts: r.attempts.length,
+      tag: correct ? undefined : r.attempts.find((a) => !a.ok && a.tag)?.tag || r.task.topic,
+      wordId: r.task.wordId, taskId: r.task.wordId ? undefined : r.variantOf ?? r.task.id,
+    };
+  });
+  const session: Session = {
+    subject: info.subjectId, mode: info.mode === "test" ? "practiceTest" : "tutor", date: new Date().toISOString(), total: tasks.length,
+    correct: right, stars: runs.reduce((n, r) => n + starsOf(r), 0), tasks, summary,
+    ...(info.goalId ? { goalId: info.goalId } : {}), ...(info.stepId ? { stepId: info.stepId } : {}),
+  };
+  await storage.recordSession(kidId, session);
+  let cards = await storage.readKidFile(kidId, "flashcards.json", {});
+  for (const t of tasks) if (t.wordId) cards = updateCard(cards, t.wordId, t.correct, today());
+  await storage.writeKidFile(kidId, "flashcards.json", cards);
+  if (level !== undefined) {
+    const subjects = await storage.readKidFile(kidId, "subjects.json", []);
+    const s = subjects.find((x) => x.id === info.subjectId);
+    if (s) {
+      s.level = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(level))));
+      await storage.writeKidFile(kidId, "subjects.json", subjects);
+    }
+  }
+  return { right, total: runs.length };
+}
+
+// At start: a practice that was still running when the app stopped (crash, closed) is saved now,
+// and Ibis hears about it, so it can offer to go on. Returns true when something was saved.
+export async function recoverPractice(kidId: string): Promise<boolean> {
+  const file = currentFile(kidId);
+  const saved = await storage.readJson<Saved | null>(file, null);
+  if (!saved) return false;
+  await fs.rm(file, { force: true });
+  const runs = [...(saved.finished || []), ...(saved.current?.attempts?.length ? [saved.current] : [])];
+  if (!runs.length) return false;
+  const { right, total } = await saveRuns(kidId, saved, runs, undefined);
+  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}.`);
+  return true;
 }

@@ -142,3 +142,70 @@ test("without Claude, stopping still saves what was done", async () => {
   await session.act({ type: "stop" });
   assert.equal((await session.view()).status, "done");
 });
+
+const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {}) => ({ onView: () => {}, onSay: () => {}, onFinished });
+
+test("a practice for a plan step ticks the step off with its result", async () => {
+  await setUp();
+  const goals = await import("../src/main/goals.ts");
+  const { addDays, today } = await import("../src/shared/dates.ts");
+  await storage.writeKidFile(KID, "goals.json", []);
+  await storage.writeKidFile(KID, "plan.json", []);
+  const { steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(today(), 10) }, "ibis");
+  const session = new PracticeEpisode(KID, "fr", noHooks(), { stepId: steps[0].id, goalId: steps[0].goalId });
+  await session.showTask({ taskId: "t-1" });
+  await session.act({ type: "answer", text: "le frère" });
+  await session.finish({ summary: "gut" });
+  const step = (await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === steps[0].id)!;
+  assert.equal(step.status, "done");
+  assert.deepEqual([step.result?.right, step.result?.total], [1, 1]);
+  const [saved] = await storage.recentSessions(KID);
+  assert.equal(saved.stepId, steps[0].id);
+  assert.equal(saved.goalId, steps[0].goalId);
+});
+
+test("test mode: one try, no feedback until the end, saved as practice test", async () => {
+  await setUp();
+  const toClaude: string[] = [];
+  const session = new PracticeEpisode(KID, "fr", noHooks(), { mode: "test" });
+  session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
+  await session.showTask({ taskId: "t-1" });
+  session.turnEnded(true);
+  await session.act({ type: "help" });
+  assert.equal(toClaude.length, 0); // no help in a test
+  await session.act({ type: "answer", text: "le frére" });
+  let view = await session.view();
+  assert.equal(view.mode, "test");
+  assert.equal(view.task?.state, "answered"); // no right or wrong on the screen
+  assert.equal(view.task?.solution, undefined);
+  assert.ok(!JSON.stringify(view).includes("le frère"));
+  assert.match(toClaude.at(-1)!, /test mode/);
+  await session.act({ type: "answer", text: "le frère" }); // no second try
+  await session.finish({ summary: "" });
+  view = await session.view();
+  assert.equal(view.review?.[0].given, "le frére");
+  assert.equal(view.review?.[0].solution, "le frère");
+  assert.equal(view.review?.[0].correct, false);
+  const [saved] = await storage.recentSessions(KID);
+  assert.equal(saved.mode, "practiceTest");
+  assert.equal(saved.total, 1);
+});
+
+test("an interrupted practice is saved at the next start", async () => {
+  await setUp();
+  const learning = await import("../src/main/learning.ts");
+  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  await learning.takeEvents(KID);
+  const session = new PracticeEpisode(KID, "fr", noHooks());
+  await session.showTask({ taskId: "t-1" });
+  await session.act({ type: "answer", text: "le frère" });
+  await session.showTask({ taskId: "t-2" });
+  await session.act({ type: "answer", text: "ma" });
+  await session.persisted(); // the state is on disk after every change
+  // … the app crashes here …
+  const before = (await storage.recentSessions(KID, 99)).length;
+  assert.equal(await recoverPractice(KID), true);
+  assert.equal((await storage.recentSessions(KID, 99)).length, before + 1);
+  assert.match((await learning.takeEvents(KID))[0].text, /interrupted after 2 tasks/);
+  assert.equal(await recoverPractice(KID), false); // only once
+});
