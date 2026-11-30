@@ -9,6 +9,8 @@ import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spr
 import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
+import { Select } from "../components/Select.tsx";
+import { DatePicker } from "../components/DatePicker.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -123,10 +125,8 @@ function NewSheet({ goal }: { goal: Goal }) {
     <Stack $gap="6px">
       <Row>
         {goal.topics.length > 0 && (
-          <select aria-label="Thema des Arbeitsblatts" value={topic} onChange={(e) => setTopic(e.target.value)} style={{ width: "auto" }}>
-            <option value="">Gemischt</option>
-            {goal.topics.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <Select aria-label="Thema des Arbeitsblatts" value={topic} onChange={setTopic} small auto
+            options={[{ value: "", label: "Gemischt" }, ...goal.topics.map((t) => ({ value: t, label: t }))]} />
         )}
         <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Arbeitsblatt erstellen"}</Button>
       </Row>
@@ -191,8 +191,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       <Stack $gap="10px">
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
-          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<input type="date" required={goal.kind === "exam"} min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-          <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
+          <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         </Grid>
         <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />
         <Row>
@@ -274,8 +274,8 @@ function NewGoal() {
             <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}><Icon of={Target} size={16} /> Thema üben</Button>
           </Row>
           <Grid $min="160px">
-            <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-            <Field>{kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<input type="date" required={kind === "exam"} min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+            <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
+            <Field>{kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={kind === "exam"} min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
           </Grid>
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "exam" ? "z.B. Test Unité 2" : "z.B. Dezimalzahlen"} /></Field>
           <TopicsField kind={kind} value={topics} onChange={setTopics} />
@@ -302,8 +302,8 @@ function NewHomework() {
       reload();
     }}>
       <Grid $min="140px">
-        <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Field>Abgabe<input type="date" required min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
+        <Field>Abgabe<DatePicker required min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
         <Field style={{ gridColumn: "1 / -1" }}>Was?<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="z.B. S. 31, Nr. 1–4" /></Field>
         <div><Button type="submit" $small disabled={!subject}>Eintragen</Button></div>
         {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}

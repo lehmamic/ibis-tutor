@@ -1,0 +1,114 @@
+// Select.tsx – Our dropdown, instead of the browser's <select>.
+//
+//   <Select value={subject} onChange={setSubject} options={[{ value: "m", label: "Mathe" }]} />
+//
+// Keyboard (like a normal select): arrow keys open the list and move, Enter or Space choose,
+// Escape closes, typing a letter jumps to the next entry that starts with it.
+// The focus stays on the field; the list shows the active entry (aria-activedescendant).
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { styled } from "next-yak";
+import { FieldButton, PopoverPanel, usePopover } from "./Popover.styled.tsx";
+import { Check, ChevronDown, Icon } from "./Icon.tsx";
+
+export type SelectOption = { value: string; label: string };
+
+const List = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-1) / 2);
+`;
+
+const Item = styled.li<{ $active: boolean; $selected: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--option-pad);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  font-weight: ${({ $selected }) => ($selected ? 600 : 400)};
+  color: ${({ $selected }) => ($selected ? "var(--blue)" : "var(--ink)")};
+  background: ${({ $active }) => ($active ? "var(--blue-soft)" : "transparent")};
+  > span { flex: 1; }
+`;
+
+type Props = {
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;       // shown while no entry is chosen
+  disabled?: boolean;
+  small?: boolean;
+  auto?: boolean;             // as wide as its text instead of the full width
+  "aria-label"?: string;
+  style?: CSSProperties;
+};
+
+export function Select({ value, options, onChange, placeholder = "Wählen …", disabled, small, auto, style, ...rest }: Props) {
+  const pop = usePopover();
+  const button = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+  const selected = options.findIndex((o) => o.value === value);
+  const [active, setActive] = useState(0);
+  const optionId = (i: number) => listId + "-" + i;
+
+  useEffect(() => { if (pop.open) setActive(Math.max(selected, 0)); }, [pop.open]);
+  useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
+
+  const choose = (i: number) => {
+    const option = options[i];
+    if (option && option.value !== value) onChange(option.value);
+    pop.hide();
+    button.current?.focus();
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const last = options.length - 1;
+    if (!pop.open) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pop.show(); }
+      return;
+    }
+    const move = (i: number) => { e.preventDefault(); setActive(Math.min(Math.max(i, 0), last)); };
+    if (e.key === "ArrowDown") move(active + 1);
+    else if (e.key === "ArrowUp") move(active - 1);
+    else if (e.key === "Home" || e.key === "PageUp") move(0);
+    else if (e.key === "End" || e.key === "PageDown") move(last);
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(active); }
+    else if (e.key === "Tab") pop.hide();
+    else if (e.key.length === 1) {
+      // Jump to the next entry that starts with this letter
+      const letter = e.key.toLowerCase();
+      for (let step = 1; step <= options.length; step++) {
+        const i = (active + step) % options.length;
+        if (options[i].label.toLowerCase().startsWith(letter)) return move(i);
+      }
+    }
+  };
+
+  const shown = options[selected];
+  return (
+    <>
+      <FieldButton ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={pop.open} aria-controls={pop.panel.id}
+        aria-activedescendant={pop.open ? optionId(active) : undefined} aria-label={rest["aria-label"]}
+        disabled={disabled} $small={small} $auto={auto} $empty={!shown} onKeyDown={onKeyDown}
+        {...pop.field} style={{ ...style, ...pop.field.style }}>
+        <span>{shown ? shown.label : placeholder}</span>
+        <Icon of={ChevronDown} size={small ? 16 : 18} />
+      </FieldButton>
+      <PopoverPanel {...pop.panel}>
+        <List role="listbox" aria-label={rest["aria-label"]}>
+          {options.map((o, i) => (
+            <Item key={o.value} id={optionId(i)} role="option" aria-selected={i === selected} $active={i === active} $selected={i === selected}
+              onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(i)}>
+              <span>{o.label}</span>
+              {i === selected && <Icon of={Check} size={16} />}
+            </Item>
+          ))}
+        </List>
+      </PopoverPanel>
+    </>
+  );
+}

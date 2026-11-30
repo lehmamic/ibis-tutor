@@ -6,6 +6,7 @@ import { failed, type MaterialTree } from "../../../shared/types.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button, Muted, Pill, Row, Stack } from "../components/ui.styled.tsx";
 import { Camera, Icon, PencilLine, TriangleAlert } from "../components/Icon.tsx";
+import { Select } from "../components/Select.tsx";
 
 const Topic = styled.section`
   border: 1.5px solid var(--line);
@@ -53,10 +54,8 @@ export function MaterialOverview() {
                     <Pill $tone={e.status === "approved" ? "good" : e.status === "rejected" ? "past" : undefined}>{STATUS[e.status] ?? e.status}</Pill>
                     {e.status === "approved" && (
                       <>
-                        <select aria-label="Anderes Fach" value="" onChange={(ev) => ev.target.value && act(ibis.correctMaterial(profile.id, e.id, { subject: ev.target.value }))}>
-                          <option value="">Fach ändern …</option>
-                          {subjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                        </select>
+                        <Select aria-label="Anderes Fach" value="" onChange={(subject) => act(ibis.correctMaterial(profile.id, e.id, { subject }))} placeholder="Fach ändern …" small auto
+                          options={subjects.map((x) => ({ value: x.id, label: x.name }))} />
                         <Button $small $variant="quiet" onClick={() => act(ibis.withdrawMaterial(profile.id, e.id))}>Zurückziehen</Button>
                       </>
                     )}

@@ -1,0 +1,85 @@
+// Popover.styled.tsx – The parts our own form fields share: the field you click (FieldButton) and the
+// little window that opens below it (PopoverPanel). Used by Select (a dropdown) and DatePicker (a calendar).
+// We do not use the browser's own <select> or date field: they look different on every system and
+// cannot be styled with our tokens.
+//
+// The panel uses the browser's popover feature: it lies above everything (also above a <dialog>),
+// closes with Escape or a click outside, and sits next to its field with CSS anchor positioning.
+// If there is no room below the field, it opens above it (position-try-fallbacks: flip-block).
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { styled, css } from "next-yak";
+
+export const FieldButton = styled.button<{ $small?: boolean; $auto?: boolean; $empty?: boolean }>`
+  font: 400 var(--text-md) var(--font-body);
+  color: ${({ $empty }) => ($empty ? "var(--muted)" : "var(--ink)")};
+  background: var(--input-bg);
+  border: var(--input-border);
+  border-radius: var(--radius-md);
+  padding: var(--input-pad);
+  min-height: var(--control-h);
+  width: ${({ $auto }) => ($auto ? "auto" : "100%")};
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--input-chevron-gap);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  > svg { color: var(--muted); transition: transform var(--dur-fast) var(--ease-out); }
+  &[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+  &:hover:not(:disabled), &[aria-expanded="true"] { border-color: var(--blue); }
+  &:focus-visible { border-color: var(--blue); border-radius: var(--radius-md); }
+  &:disabled { opacity: 0.6; cursor: default; }
+  ${({ $small }) => $small && css`
+    font-size: var(--text-sm);
+    padding: var(--input-pad-small);
+    min-height: var(--control-h-small);
+  `}
+`;
+
+export const PopoverPanel = styled.div`
+  inset: auto;
+  margin: 0;
+  margin-top: var(--popover-offset);
+  top: anchor(bottom);
+  left: anchor(left);
+  min-width: anchor-size(width);
+  position-try-fallbacks: flip-block, flip-inline;
+  padding: var(--popover-pad);
+  background: var(--popover-bg);
+  color: var(--ink);
+  border: var(--popover-border);
+  border-radius: var(--popover-radius);
+  box-shadow: var(--popover-shadow);
+  font: 400 var(--text-md) var(--font-body);
+  overflow: auto;
+  max-height: var(--popover-max-h);
+`;
+
+// Wires a field and its popover together. Put {...field} on the button and {...panel} on the PopoverPanel.
+export function usePopover() {
+  const id = useId();
+  const anchor = "--pop-" + id.replace(/[^a-zA-Z0-9]/g, "");
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onToggle = (e: Event) => setOpen((e as ToggleEvent).newState === "open");
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
+  const isOpen = () => !!ref.current?.matches(":popover-open");
+  return {
+    open,
+    show: () => { if (!isOpen()) ref.current?.showPopover(); },
+    hide: () => { if (isOpen()) ref.current?.hidePopover(); },
+    field: { popoverTarget: id, style: { anchorName: anchor } as CSSProperties },
+    panel: {
+      id, ref, popover: "auto" as const, style: { positionAnchor: anchor } as CSSProperties,
+      // Our fields often sit inside a <label>. A click inside the panel would otherwise "click the label"
+      // again, and that would toggle the popover.
+      onClick: (e: MouseEvent) => e.preventDefault(),
+    },
+  };
+}
