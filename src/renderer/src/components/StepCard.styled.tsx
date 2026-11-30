@@ -13,7 +13,7 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
   opacity: ${({ $done }) => ($done ? 0.7 : 1)};
   transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
   &:hover { transform: translateY(-1px); }
-  h3 { font-size: 1.1rem; }
+  h3 { font-size: var(--text-lg); }
   &[data-done="true"] h3 { text-decoration: line-through; text-decoration-thickness: 2px; }
 `;
 
@@ -21,8 +21,8 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
 export const Tile = styled.span<{ $color: string }>`
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--tile-size);
+  height: var(--tile-size);
   border-radius: var(--radius-md);
   color: ${({ $color }) => $color};
   background: color-mix(in srgb, ${({ $color }) => $color} 14%, var(--sheet));
@@ -47,12 +47,12 @@ export const Meta = styled.div`
 `;
 
 export const Chip = styled.span`
-  padding: 3px 10px;
+  padding: 3px var(--space-2-5);
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
   background: var(--sheet-raised);
   color: var(--ink);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
 `;
 
 export const Actions = styled.div`
@@ -70,6 +70,6 @@ export const Tick = styled.label`
   min-height: var(--hit);
   padding: 0 var(--space-2);
   color: var(--muted);
-  font-size: 0.9rem;
-  input { width: 22px; height: 22px; accent-color: var(--good); }
+  font-size: var(--text-sm);
+  input { width: var(--check-size); height: var(--check-size); accent-color: var(--good); }
 `;

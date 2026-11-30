@@ -1,5 +1,6 @@
 // IbisPanel.styled.tsx – How the Ibis panel looks: a column on the right of every page.
 import { keyframes, styled } from "next-yak";
+import { NARROW } from "../theme/breakpoints.ts";
 
 // The three dots while Ibis thinks. (@keyframes must not be inside a styled block: CSS ignores them there.)
 const hop = keyframes`
@@ -21,7 +22,7 @@ export const PanelColumn = styled.aside<{ $open: boolean }>`
   background: var(--panel-bg);
   backdrop-filter: var(--panel-blur);
   min-width: 0;
-  @media (max-width: 1100px) {
+  @media (max-width: ${NARROW}px) {
     position: fixed;
     right: 0;
     top: 0;
@@ -40,7 +41,7 @@ export const PanelHead = styled.header`
   gap: var(--space-3);
   padding: var(--space-4);
   border-bottom: 1px solid var(--line);
-  h2 { font-size: 1.1rem; margin: 0; }
+  h2 { font-size: var(--text-lg); margin: 0; }
   small { color: var(--muted); }
 `;
 
@@ -55,7 +56,7 @@ export const Talk = styled.div`
 
 export const Bubble = styled.div<{ $from: "ibis" | "kid" | "app" }>`
   max-width: 92%;
-  padding: 10px 14px;
+  padding: var(--space-2-5) var(--space-3-5);
   border-radius: ${({ $from }) => ($from === "kid" ? "var(--radius-lg) var(--radius-lg) 4px var(--radius-lg)" : "var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px")};
   box-shadow: ${({ $from }) => ($from === "app" ? "none" : "var(--shadow-1)")};
   white-space: pre-wrap;
@@ -95,8 +96,8 @@ export const Composer = styled.form`
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) var(--space-4);
   border-top: 1px solid var(--line);
-  input { flex: 1; min-width: 0; border-radius: var(--radius-full); padding-left: 16px; }
-  button { border-radius: var(--radius-full); min-width: 40px; }
+  input { flex: 1; min-width: 0; border-radius: var(--radius-full); padding-left: var(--space-4); }
+  button { border-radius: var(--radius-full); min-width: var(--control-h); }
 `;
 
 export const PanelToggle = styled.button`
@@ -108,12 +109,12 @@ export const PanelToggle = styled.button`
   align-items: center;
   gap: var(--space-2);
   border-radius: var(--radius-full);
-  padding: 10px 16px 10px 10px;
+  padding: var(--space-2-5) var(--space-4) var(--space-2-5) var(--space-2-5);
   border: 0;
   background: var(--gradient);
   color: var(--on-blue);
   font: 600 1rem var(--font-body);
   box-shadow: var(--btn-shadow);
   cursor: pointer;
-  @media (max-width: 1100px) { display: flex; }
+  @media (max-width: ${NARROW}px) { display: flex; }
 `;

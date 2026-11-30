@@ -8,9 +8,9 @@ import { ibis } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";
 
 const Center = styled.div`
-  max-width: 620px;
-  margin: 40px auto;
-  padding: 0 16px;
+  max-width: var(--dialog-narrow);
+  margin: var(--space-7) auto;
+  padding: 0 var(--space-4);
 `;
 
 export function Welcome({ onDone }: { onDone: () => void }) {

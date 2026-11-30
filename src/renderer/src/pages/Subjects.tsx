@@ -8,6 +8,7 @@ import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { stumblingBlocks } from "../../../shared/progress.ts";
 import { Icon, Sparkles, TriangleAlert, Upload } from "../components/Icon.tsx";
+import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 
 const AddCard = styled(SubjectCard)`
   border-style: dashed;
@@ -46,7 +47,7 @@ export function Subjects({ subjectId }: { subjectId?: string }) {
 function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: Subject) => void }) {
   const [name, setName] = useState("");
   const [book, setBook] = useState("");
-  const [color, setColor] = useState("#c23b6b");
+  const [color, setColor] = useState<string>(SUBJECT_COLORS.rose);
   return (
     <Modal title="Neues Fach" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); onSave({ id: "s-" + Date.now().toString(36), name: name.trim() || "Neues Fach", book: book.trim(), color, level: 1, stumblingBlocks: [], material: 0 }); }}>

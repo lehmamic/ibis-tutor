@@ -20,13 +20,13 @@ export const Sheet = styled.section`
 export const Stack = styled.div<{ $gap?: string }>`
   display: flex;
   flex-direction: column;
-  gap: ${({ $gap }) => $gap || "16px"};
+  gap: ${({ $gap }) => $gap || "var(--space-4)"};
 `;
 
 export const Row = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-2-5);
   align-items: center;
 `;
 
@@ -34,7 +34,7 @@ export const Spread = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
 `;
 
@@ -53,7 +53,7 @@ const buttonLook = css<{ $variant?: "ghost" | "quiet"; $small?: boolean }>`
   cursor: pointer;
   border-radius: var(--btn-radius);
   padding: var(--btn-pad);
-  min-height: 40px;
+  min-height: var(--control-h);
   border: 1px solid transparent;
   background: var(--btn-bg);
   color: var(--on-blue);
@@ -81,7 +81,7 @@ const buttonLook = css<{ $variant?: "ghost" | "quiet"; $small?: boolean }>`
   `}
   ${({ $small }) => $small && css`
     padding: var(--btn-pad-small);
-    min-height: 34px;
+    min-height: var(--control-h-small);
     font-size: var(--text-sm);
   `}
   &:disabled {
@@ -105,7 +105,7 @@ export const Pill = styled.span<{ $tone?: "warn" | "good" | "bad" | "past" }>`
   gap: 4px;
   font-size: var(--text-xs);
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 3px var(--space-2-5);
   border-radius: var(--radius-full);
   white-space: nowrap;
   background: var(--blue-soft);
@@ -117,7 +117,7 @@ export const Pill = styled.span<{ $tone?: "warn" | "good" | "bad" | "past" }>`
 `;
 
 const BarTrack = styled.div`
-  height: 10px;
+  height: var(--bar-h);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--line) 70%, transparent);
   overflow: hidden;
@@ -139,7 +139,7 @@ export function Bar({ percent, color }: { percent: number; color?: string }) {
 }
 
 export const Eyebrow = styled.p`
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 600;
@@ -148,7 +148,7 @@ export const Eyebrow = styled.p`
 
 export const Muted = styled.p<{ $small?: boolean }>`
   color: var(--muted);
-  font-size: ${({ $small }) => ($small ? "0.86rem" : "1rem")};
+  font-size: ${({ $small }) => ($small ? "var(--text-sm)" : "1rem")};
 `;
 
 export const Field = styled.label`
@@ -156,7 +156,7 @@ export const Field = styled.label`
   flex-direction: column;
   gap: 4px;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 `;
 
 // Like Field, but for a group of several inputs (a label may only contain one).
@@ -165,7 +165,7 @@ export const FieldGroup = styled.div`
   flex-direction: column;
   gap: 4px;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   border: 0;
   padding: 0;
   margin: 0;
@@ -185,8 +185,8 @@ export const Notice = styled.div<{ $tone?: "warm" }>`
 
 export const Dot = styled.span<{ $color: string }>`
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: var(--dot-size);
+  height: var(--dot-size);
   border-radius: 50%;
   margin-right: 6px;
   vertical-align: middle;

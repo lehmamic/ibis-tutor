@@ -10,18 +10,18 @@ export const Progress = styled.div`
   i[data-state="now"] { background: var(--blue); }
 `;
 export const QuestionText = styled.p`
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
   font-weight: 500;
-  .big { font: 800 1.35rem var(--font-display); color: var(--blue); }
+  .big { font: 800 var(--text-xl) var(--font-display); color: var(--blue); }
 `;
 export const Choices = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
-  button { font: 800 1.15rem var(--font-display); padding: 16px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
+  grid-template-columns: repeat(auto-fit, minmax(var(--choice-min), 1fr));
+  gap: var(--space-2-5);
+  button { font: 800 var(--text-lg) var(--font-display); padding: var(--space-4); background: var(--paper); color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
 `;
 export const Feedback = styled.div<{ $ok: boolean }>`
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3-5);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -31,8 +31,8 @@ export const Feedback = styled.div<{ $ok: boolean }>`
 export const Accents = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  button { min-width: 40px; padding: 6px 8px; font-size: 1.05rem; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+  gap: var(--space-1-5);
+  button { min-width: var(--control-h); padding: var(--space-1-5) 8px; font-size: var(--text-lg); border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
 `;
 
 export const ACCENTS = ["é", "è", "ê", "à", "ç", "œ", "ë", "ï", "ô", "ü", "ä", "ö", "'"];

@@ -16,17 +16,18 @@ import { Subjects } from "./pages/Subjects.tsx";
 import { Practice } from "./pages/Practice.tsx";
 import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
+import { NARROW } from "./theme/breakpoints.ts";
 
 const Layout = styled.div`
   display: grid;
   /* menu · page · Ibis. Page and Ibis grow with the window. */
-  grid-template-columns: 236px minmax(0, 1fr) clamp(320px, 24vw, 440px);
-  @media (max-width: 1100px) { grid-template-columns: 236px minmax(0, 1fr); }
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--panel-width);
+  @media (max-width: ${NARROW}px) { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   min-height: 100vh;
 `;
 const Main = styled.main`
-  padding: 22px clamp(16px, 3vw, 36px) 90px;
-  max-width: 1700px; /* cards and columns limit the line length, not the page */
+  padding: var(--space-5) clamp(var(--space-4), 3vw, 36px) 90px;
+  max-width: var(--content-max);
   width: 100%;
   min-width: 0;
 `;

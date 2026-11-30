@@ -5,10 +5,10 @@ export const Side = styled.aside`
   position: sticky;
   top: 0;
   height: 100vh;
-  padding: var(--space-5) 14px;
+  padding: var(--space-5) var(--space-3-5);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   border-right: 1px solid var(--line);
   background: var(--panel-bg);
   backdrop-filter: var(--panel-blur);
@@ -17,18 +17,18 @@ export const Side = styled.aside`
 export const Brand = styled.div`
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px 14px;
-  b { font: 800 1.3rem var(--font-display); }
+  gap: var(--space-2-5);
+  padding: 0 8px var(--space-3-5);
+  b { font: 800 var(--text-xl) var(--font-display); }
 `;
 
 export const NavLink = styled.a`
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: var(--hit);
-  padding: 0 14px;
+  padding: 0 var(--space-3-5);
   border-radius: var(--radius-md);
   color: var(--muted);
   text-decoration: none;
@@ -44,9 +44,9 @@ export const NavLink = styled.a`
     content: "";
     position: absolute;
     left: 0;
-    top: 10px;
-    bottom: 10px;
-    width: 4px;
+    top: var(--space-2-5);
+    bottom: var(--space-2-5);
+    width: var(--accent-bar);
     border-radius: var(--radius-full);
     background: var(--gradient);
   }
@@ -72,7 +72,7 @@ export const ProfileArea = styled.div`
 export const MeButton = styled.button`
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   padding: 8px;
   border-radius: var(--radius-lg);
   border: var(--card-border);
@@ -91,7 +91,7 @@ export const Menu = styled.div`
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px;
+  padding: var(--space-1-5);
   border: var(--card-border);
   border-radius: var(--radius-lg);
   background: var(--sheet);
@@ -107,8 +107,8 @@ export const Menu = styled.div`
     color: var(--ink);
     border: 0;
     border-radius: var(--radius-sm);
-    padding: 8px 10px;
-    font: 500 0.9rem var(--font-body);
+    padding: 8px var(--space-2-5);
+    font: 500 var(--text-sm) var(--font-body);
     cursor: pointer;
   }
   button:hover { background: var(--blue-soft); }

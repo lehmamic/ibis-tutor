@@ -12,9 +12,9 @@ import { Camera, Icon, Sparkles } from "../components/Icon.tsx";
 const AvatarGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: 6px;
+  gap: var(--space-1-5);
   button {
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     padding: 4px;
     border-radius: var(--radius-md);
     border: 1.5px solid var(--line);

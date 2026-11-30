@@ -12,9 +12,9 @@ import { MaterialOverview } from "./MaterialOverview.tsx";
 import { Icon, Plus } from "../components/Icon.tsx";
 
 const KidList = styled.div`
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; }
+  border: var(--card-border);
+  border-radius: var(--radius-md);
+  > div { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2-5); padding: 8px var(--space-2-5); }
   > div + div { border-top: 1px dashed var(--line); }
 `;
 

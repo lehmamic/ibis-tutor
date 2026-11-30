@@ -8,12 +8,13 @@ import { ibis, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Field, FieldGroup, Grid, Muted, Notice, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { DropZone, ListRow } from "./pages.styled.tsx";
 import { Icon, Lock, TriangleAlert, Upload } from "../components/Icon.tsx";
+import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 
 const Steps = styled.ul`
   list-style: none;
   padding: 0;
   margin: 4px 0 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   li::before { content: "○ "; color: var(--muted); }
   li[data-state="done"]::before { content: "● "; color: var(--good); }
   li[data-state="running"]::before { content: "◔ "; color: var(--orange); }
@@ -55,7 +56,7 @@ export function Material() {
 
   async function decide(job: Job, approve: boolean) {
     const name = newSubject[job.id] ?? job.suggestedSubject;
-    const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: "#0f8a8a" } : undefined);
+    const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: SUBJECT_COLORS.teal } : undefined);
     if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
     setError("");
     reload();

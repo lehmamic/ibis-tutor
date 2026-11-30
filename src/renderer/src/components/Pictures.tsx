@@ -54,7 +54,7 @@ export function Avatar({ profile, size = 40 }: { profile?: Pick<Profile, "avatar
 
 const GraphicImage = styled.img`
   width: 100%;
-  max-width: 640px;
+  max-width: var(--graphic-max);
   height: auto;
   border-radius: var(--radius-md);
   background: #fff;

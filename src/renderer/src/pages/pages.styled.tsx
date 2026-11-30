@@ -1,16 +1,17 @@
 // pages.styled.tsx – How the pages look (lists, the week, stats …). The pages themselves are in the other files here.
 import { styled } from "next-yak";
+import { PLAN_ONE_COLUMN, WIDE } from "../theme/breakpoints.ts";
 
 export const Hello = styled.div`
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 18px;
+  gap: var(--space-5);
   align-items: center;
 `;
 
 export const Stats = styled.div`
   display: flex;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
 `;
 
@@ -18,10 +19,10 @@ export const Stat = styled.div`
   background: var(--sheet-raised);
   border: var(--card-border);
   border-radius: var(--radius-lg);
-  padding: 10px 14px;
+  padding: var(--space-2-5) var(--space-3-5);
   text-align: center;
-  min-width: 96px;
-  b { font: 800 1.35rem var(--font-display); display: inline-flex; align-items: center; gap: 6px; line-height: 1.1; }
+  min-width: var(--stat-min);
+  b { font: 800 var(--text-xl) var(--font-display); display: inline-flex; align-items: center; gap: var(--space-1-5); line-height: 1.1; }
   b svg { color: var(--orange); }
   span { display: block; font-size: var(--text-xs); color: var(--muted); }
 `;
@@ -30,11 +31,11 @@ export const Stat = styled.div`
 export const ListRow = styled.div<{ $columns?: string }>`
   display: grid;
   grid-template-columns: ${({ $columns }) => $columns || "26px 1fr auto"};
-  gap: 10px;
+  gap: var(--space-2-5);
   align-items: center;
-  padding: 10px 0;
+  padding: var(--space-2-5) 0;
   & + & { border-top: 1px solid var(--line); }
-  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--good); }
+  input[type="checkbox"] { width: var(--check-size); height: var(--check-size); accent-color: var(--good); }
   &[data-done="true"] h3 { text-decoration: line-through; color: var(--muted); }
 `;
 
@@ -43,8 +44,8 @@ export const DateBadge = styled.div`
   border-right: 1.5px dashed var(--line);
   padding-right: 8px;
   line-height: 1.05;
-  b { font: 800 1.35rem var(--font-display); display: block; }
-  span { font-size: 0.7rem; color: var(--muted); }
+  b { font: 800 var(--text-xl) var(--font-display); display: block; }
+  span { font-size: var(--text-xs); color: var(--muted); }
 `;
 
 export const Week = styled.div`
@@ -58,7 +59,7 @@ export const WeekHead = styled.div`
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   text-align: center;
-  font: 700 0.8rem var(--font-body);
+  font: 700 var(--text-sm) var(--font-body);
   color: var(--muted);
 `;
 
@@ -71,10 +72,10 @@ export const Day = styled.div<{ $today?: boolean; $free?: boolean; $past?: boole
   padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 118px;
+  gap: var(--space-1-5);
+  min-height: var(--calendar-day-min);
   min-width: 0;
-  h3 { font-size: 0.9rem; }
+  h3 { font-size: var(--text-sm); }
 `;
 
 export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
@@ -82,8 +83,8 @@ export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
   box-sizing: border-box;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  font-size: 0.78rem;
+  padding: var(--space-1-5) 8px;
+  font-size: var(--text-sm);
   line-height: 1.3;
   border-left: 3px solid ${({ $color }) => $color};
   background: ${({ $exam, $color }) => ($exam ? "var(--orange-soft)" : `color-mix(in srgb, ${$color} 10%, var(--sheet))`)};
@@ -109,7 +110,7 @@ export const LoadChart = styled.div`
   grid-template-columns: repeat(7, 1fr);
   gap: 8px;
   align-items: end;
-  height: 130px;
+  height: var(--chart-h);
 `;
 
 export const LoadColumn = styled.div<{ $today?: boolean }>`
@@ -119,12 +120,12 @@ export const LoadColumn = styled.div<{ $today?: boolean }>`
   justify-content: flex-end;
   gap: 4px;
   height: 100%;
-  small { font-size: 0.72rem; color: ${({ $today }) => ($today ? "var(--orange)" : "var(--muted)")}; font-weight: ${({ $today }) => ($today ? 700 : 400)}; }
+  small { font-size: var(--text-xs); color: ${({ $today }) => ($today ? "var(--orange)" : "var(--muted)")}; font-weight: ${({ $today }) => ($today ? 700 : 400)}; }
 `;
 
 export const LoadStack = styled.div`
   width: 100%;
-  max-width: 38px;
+  max-width: var(--chart-bar-max);
   display: flex;
   flex-direction: column-reverse;
   border-radius: 6px;
@@ -135,7 +136,7 @@ export const LoadStack = styled.div`
 export const SubjectCard = styled.button`
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
   text-align: left;
   color: var(--ink);
   font: inherit;
@@ -165,11 +166,11 @@ export const DropZone = styled.label<{ $over?: boolean }>`
   border-radius: var(--card-radius);
   color: var(--muted);
   > svg { color: var(--blue); }
-  padding: 26px;
+  padding: var(--space-6);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
   align-items: center;
   cursor: pointer;
 `;
@@ -206,7 +207,7 @@ export const Columns = styled.div`
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-5);
   align-items: start;
-  @media (max-width: 1250px) { grid-template-columns: 1fr; }
+  @media (max-width: ${PLAN_ONE_COLUMN}px) { grid-template-columns: 1fr; }
 `;
 
 // What comes in an exam: a short list in the goal card.
@@ -214,7 +215,7 @@ export const TopicList = styled.ul`
   margin: 0;
   padding-left: var(--space-5);
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   li + li { margin-top: 2px; }
 `;
 
@@ -224,5 +225,5 @@ export const TodayColumns = styled.div`
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
-  @media (min-width: 1500px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  @media (min-width: ${WIDE}px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 `;

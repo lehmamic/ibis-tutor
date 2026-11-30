@@ -19,6 +19,7 @@ import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
+import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -88,12 +89,12 @@ const text = (s: unknown, n: number): string => String(s ?? "").trim().slice(0, 
 
 // Subjects the parents can tick when adding a kid. Only name and colour: the content comes from uploaded material.
 const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
-  fr: { name: "Französisch", color: "#1f4fd1" },
-  ma: { name: "Mathe", color: "#b86d22" },
-  en: { name: "Englisch", color: "#1b7f45" },
-  nmg: { name: "NMG", color: "#8a4fd1" },
-  de: { name: "Deutsch", color: "#c23b6b" },
-  gy: { name: "Gymi-Vorbereitung", color: "#0f8a8a" },
+  fr: { name: "Französisch", color: SUBJECT_COLORS.blue },
+  ma: { name: "Mathe", color: SUBJECT_COLORS.copper },
+  en: { name: "Englisch", color: SUBJECT_COLORS.green },
+  nmg: { name: "NMG", color: SUBJECT_COLORS.violet },
+  de: { name: "Deutsch", color: SUBJECT_COLORS.rose },
+  gy: { name: "Gymi-Vorbereitung", color: SUBJECT_COLORS.teal },
 };
 
 // ---------- Messages from the user interface ----------
