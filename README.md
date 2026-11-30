@@ -20,10 +20,11 @@ Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/r
 
 **macOS** ab Version 12 (Monterey), Apple Silicon und Intel: `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
 
-Die App ist noch nicht mit einem Apple-Zertifikat signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten:
+Die App ist noch nicht mit einem Apple-Zertifikat signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app" && open "/Applications/Ibis Tutor.app"
+xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
+open -a "Ibis Tutor"
 ```
 
 Liegt die App an einem anderen Ort (zum Beispiel `~/Applications`), stattdessen `xattr -dr com.apple.quarantine ` tippen (mit Leerschlag am Ende), die App aus dem Finder ins Terminal ziehen (das setzt den richtigen Pfad ein), Enter drücken und die App danach mit Doppelklick starten.
