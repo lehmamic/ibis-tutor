@@ -54,6 +54,8 @@ jobs:
 
       - name: Pack the app (ad hoc signed)
         if: ${{ !inputs.sign || runner.os != 'macOS' }}
+        env:
+          CSC_FOR_PULL_REQUEST: "true"   # electron-builder skips all signing in pull requests otherwise; ad hoc needs no secrets
         run: npm run dist:unsigned -- --publish never
 
       # Signing and the check below are for macOS only. Windows signing comes with the Windows build.

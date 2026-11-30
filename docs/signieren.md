@@ -6,7 +6,7 @@ Die übrigen Build-Läufe (Push auf `main`, Pull Requests) signieren nur ad hoc.
 
 ## Wie es läuft
 
-- `electron-builder.yml`: Hardened Runtime an, Berechtigungen aus `signing/entitlements.mac.plist` (was Electron braucht: JIT und eigene Frameworks laden).
+- `electron-builder.yml`: Hardened Runtime an, die zwei Berechtigungen aus `signing/entitlements.mac.plist` (was Electron braucht: JIT und eigene Frameworks laden).
 - electron-builder findet das Zertifikat selbst: auf GitHub über `CSC_LINK`, auf dem Mac im Schlüsselbund.
 - Notarisiert wird, sobald `APPLE_API_KEY`, `APPLE_API_KEY_ID` und `APPLE_API_ISSUER` gesetzt sind. electron-builder schickt die App an Apple, wartet auf das Ergebnis und heftet das Ticket an die App (Stapling).
 - `.github/workflows/release.yml` ruft `build.yml` mit `sign: true` auf. Fehlt ein Secret, bricht der Lauf ab, statt eine unsignierte App zu veröffentlichen. Danach prüft der Lauf Signatur, Gatekeeper und Ticket (`codesign`, `spctl`, `stapler`).
