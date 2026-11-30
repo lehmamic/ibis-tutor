@@ -6,7 +6,7 @@ import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pen
 import type { Profile } from "../../../shared/types.ts";
 import { useAdults, useKid } from "../store.tsx";
 import { AppIcon, Avatar } from "./Pictures.tsx";
-import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
+import { Badge, Brand, MeButton, Menu, MenuPicture, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
 export const PAGES: [id: string, icon: LucideIcon, label: string][] = [
   ["overview", Sun, "Heute"],
@@ -58,7 +58,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
               </button>
             ))}
             <button type="button" role="menuitem" onClick={choose(onParents)}>
-              <Icon of={adults ? Settings : Lock} size={18} /> {adults ? "Einstellungen" : "Eltern"}
+              <MenuPicture><Icon of={adults ? Settings : Lock} size={16} /></MenuPicture> {adults ? "Einstellungen" : "Eltern"}
             </button>
             <hr />
             <button type="button" role="menuitem" onClick={choose(onEditProfile)}><Icon of={Pencil} size={18} /> Profil bearbeiten</button>

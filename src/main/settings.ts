@@ -5,12 +5,13 @@
 // mode:  "kids" (a parents' profile with a password) or "adults" (no password, everyone may do everything).
 //        Missing means: the very first start, the app asks.
 // model: the Claude model for everything Claude does (Ibis, reading material, checking worksheets).
+// theme: "system" (like the computer), "light" or "dark".
 //
 // The settings are kept in memory too, because the parents' lock asks for the mode on every message.
 
 import path from "node:path";
 import { HOME, readJson, writeJson } from "./storage.ts";
-import { DEFAULT_MODEL, type AppMode, type AppSettings } from "../shared/types.ts";
+import { DEFAULT_MODEL, type AppMode, type AppSettings, type AppTheme } from "../shared/types.ts";
 
 const FILE = () => path.join(HOME, "settings.json");
 let current: AppSettings = {};
@@ -24,6 +25,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   const out: AppSettings = {};
   if (r.mode === "kids" || r.mode === "adults") out.mode = r.mode;
   if (validModel(r.model)) out.model = r.model;
+  if (r.theme === "system" || r.theme === "light" || r.theme === "dark") out.theme = r.theme;
   return out;
 }
 
@@ -35,6 +37,7 @@ export async function loadSettings(): Promise<AppSettings> {
 export const getSettings = (): AppSettings => current;
 export const mode = (): AppMode | null => current.mode ?? null;
 export const isAdults = (): boolean => current.mode === "adults";
+export const theme = (): AppTheme => current.theme ?? "system";
 
 // The model for every Claude call. IBIS_TUTOR_MODEL (for trying things out) wins.
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;

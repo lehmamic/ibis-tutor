@@ -25,6 +25,7 @@ const api = {
   settings: ask("settings:get"),
   setMode: ask("settings:setMode"),         // parents only (except the very first start)
   setModel: ask("settings:setModel"),       // parents only
+  setTheme: ask("settings:setTheme"),       // parents only
   pickDataFolder: ask("settings:pickFolder"), // parents only
   moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
   // parents

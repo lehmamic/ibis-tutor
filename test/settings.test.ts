@@ -20,12 +20,14 @@ const write = async (file: string, content: unknown) => {
 
 test("settings: broken or unknown values are left out, never a crash", async () => {
   assert.deepEqual(settings.cleanSettings(null), {});
-  assert.deepEqual(settings.cleanSettings({ mode: "admin", model: "rm -rf /" }), {});
+  assert.deepEqual(settings.cleanSettings({ mode: "admin", model: "rm -rf /", theme: "pink" }), {});
+  assert.deepEqual(settings.cleanSettings({ theme: "light" }), { theme: "light" });
   assert.deepEqual(settings.cleanSettings({ mode: "adults", model: "claude-sonnet-5-5" }), { mode: "adults", model: "claude-sonnet-5-5" });
   await write(path.join(home, "settings.json"), "{ broken");
   assert.deepEqual(await settings.loadSettings(), {});
   assert.equal(settings.mode(), null);
   assert.equal(settings.claudeModel(), "sonnet"); // the default
+  assert.equal(settings.theme(), "system");
 });
 
 test("settings: saving keeps fields a newer version wrote, the model counts for every Claude call", async () => {

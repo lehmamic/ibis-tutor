@@ -270,7 +270,9 @@ export type KidChanges = Partial<Pick<Profile, "nickname" | "avatar" | "age" | "
 // "kids": kids learn, the parents' area (a profile of its own) is locked with a password.
 // "adults": everyone may do everything, without a password.
 export type AppMode = "kids" | "adults";
-export type AppSettings = { mode?: AppMode; model?: string };
+// The colours: like the computer ("system"), always light, or always dark.
+export type AppTheme = "system" | "light" | "dark";
+export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme };
 
 // The Claude models the parents can choose from (names Claude Code understands).
 export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
@@ -288,6 +290,7 @@ export type SettingsView = {
   dataFolder: string;
   dataFolderFixed: boolean; // IBIS_HOME is set: the folder cannot be changed in the app
   hasPassword: boolean;
+  theme: AppTheme;
   version: string;
 };
 
@@ -327,6 +330,7 @@ export type IbisApi = {
   settings: () => Promise<SettingsView>;
   setMode: (mode: AppMode) => Promise<Maybe<SettingsView>>;
   setModel: (model: string) => Promise<Maybe<SettingsView>>;
+  setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: "copy" | "use") => Promise<Maybe<true>>;
   parentsOpen: () => Promise<boolean>;

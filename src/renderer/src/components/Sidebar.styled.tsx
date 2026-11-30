@@ -87,6 +87,18 @@ export const MeButton = styled.button`
   small { color: var(--muted); }
 `;
 
+// An icon in a round picture as big as the kids' pictures in the menu, so the names line up.
+export const MenuPicture = styled.span`
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+`;
+
 export const Menu = styled.div`
   display: flex;
   flex-direction: column;

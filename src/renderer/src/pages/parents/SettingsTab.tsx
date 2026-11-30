@@ -1,6 +1,6 @@
 // SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, the data folder and the password.
 import { useState } from "react";
-import { MODEL_CHOICES, failed, type AppMode } from "../../../../shared/types.ts";
+import { MODEL_CHOICES, failed, type AppMode, type AppTheme } from "../../../../shared/types.ts";
 import { ibis, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Sheet, Stack } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, KeyRound, TriangleAlert } from "../../components/Icon.tsx";
@@ -14,6 +14,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <h1>Einstellungen</h1>
       <ModeSetting mode={settings.mode ?? "kids"} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
       <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
+      <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
       <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
       {(settings.mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       <Sheet>
@@ -105,6 +106,29 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
           </form>
         )}
       </Row>
+      {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
+    </Sheet>
+  );
+}
+
+// ---------- Light or dark ----------
+const THEMES: [AppTheme, string][] = [["system", "Wie der Computer"], ["light", "Hell"], ["dark", "Dunkel"]];
+
+function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState("");
+  return (
+    <Sheet>
+      <h2>Darstellung</h2>
+      <Field>Farben
+        <select value={theme} onChange={async (e) => {
+          const r = await ibis.setTheme(e.target.value as AppTheme);
+          if (failed(r)) return setError(r.error);
+          setError("");
+          await onChanged();
+        }}>
+          {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </Field>
       {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
     </Sheet>
   );

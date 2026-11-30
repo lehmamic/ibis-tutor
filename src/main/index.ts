@@ -199,6 +199,7 @@ async function settingsView(): Promise<SettingsView> {
     dataFolder: storage.HOME,
     dataFolderFixed: storage.HOME_CHOICE.source === "env",
     hasPassword: await password.hasPassword(),
+    theme: settings.theme(),
     version: app.getVersion(),
   };
 }
@@ -219,6 +220,14 @@ handle("settings:setModel", async (model: string) => {
   parentsOnly();
   if (!settings.validModel(model)) throw new Error("Diesen Modellnamen kennt Claude Code nicht.");
   await settings.saveSettings({ model });
+  return settingsView();
+});
+// Light, dark or like the computer. Electron passes it to the page as prefers-color-scheme (see theme/tokens.css).
+handle("settings:setTheme", async (t: string) => {
+  parentsOnly();
+  if (t !== "system" && t !== "light" && t !== "dark") throw new Error("Unknown theme");
+  await settings.saveSettings({ theme: t });
+  nativeTheme.themeSource = t;
   return settingsView();
 });
 // The data folder: pick one in the system's dialog, then copy the data there (or use it as it is) and restart.
@@ -374,7 +383,8 @@ app.whenReady().then(async () => {
   await migrate({ home: storage.HOME, legacyHome: storage.LEGACY_HOME, appVersion: app.getVersion(), migrations: MIGRATIONS })
     .catch((err) => console.error("[migrations]", err));
   await fs.mkdir(storage.HOME, { recursive: true });
-  await settings.loadSettings(); // for kids or adults, and the Claude model
+  await settings.loadSettings(); // for kids or adults, the Claude model and the colours
+  nativeTheme.themeSource = settings.theme();
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await storage.listKids()) {
