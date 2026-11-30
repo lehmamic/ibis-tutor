@@ -173,3 +173,15 @@ test("data folder: an empty start is marked, the confirmed folder gets no second
   await location.refreshLock({ salt: "s", hash: "h" }, path.join(dir, "none.json")); // no chosen folder: nothing to do
   assert.equal(await exists(path.join(dir, "none.json")), false);
 });
+
+test("data folder: a copy never overwrites a file that is already there, and a failed copy keeps it", async () => {
+  const dir = await tempDir("nooverwrite");
+  const from = path.join(dir, "data");
+  await write(path.join(from, "version.json"), { format: 2 });
+  await write(path.join(from, "settings.json"), { mode: "kids" });
+  const target = path.join(dir, "mine", "Ibis Tutor"); // confirmed by the parents, already has their own settings.json
+  await write(path.join(target, "settings.json"), "their own");
+  await assert.rejects(location.changeHome(from, target, "copy", path.join(dir, "location.json")));
+  assert.equal(await fs.readFile(path.join(target, "settings.json"), "utf8"), "their own");
+  assert.equal(await exists(path.join(target, "version.json")), false, "what the copy added is removed again");
+});

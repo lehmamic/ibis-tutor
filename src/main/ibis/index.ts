@@ -8,6 +8,7 @@
 
 import { startConversation } from "../claude.ts";
 import { claudeModel } from "../settings.ts";
+import { kidExists } from "../storage.ts";
 import { setEventSink } from "../learning.ts";
 import { IbisServer } from "./server.ts";
 import { IbisHost } from "./host.ts";
@@ -39,6 +40,7 @@ export function host(kidId: string): Promise<IbisHost> {
 }
 
 async function makeHost(kidId: string): Promise<IbisHost> {
+  if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
   await server.start();
   const h = new IbisHost(kidId, {
     start: startConversation,

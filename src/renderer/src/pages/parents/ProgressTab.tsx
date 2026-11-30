@@ -35,7 +35,7 @@ export function ProgressTab() {
           const steps = plan.filter((p) => p.goalId === g.id && p.status !== "skipped");
           const done = steps.filter((p) => p.status === "done").length;
           return (
-            <Stack key={g.id} $gap="6px">
+            <Stack key={g.id} $gap="var(--space-1-5)">
               <Spread>
                 <b>{g.title}</b>
                 <Muted $small>{subjectName(g.subject)}{g.targetDate ? " · bis " + day(g.targetDate) : ""} · {done} von {steps.length} Schritten</Muted>
@@ -51,7 +51,7 @@ export function ProgressTab() {
         {!last.length && <Muted>Noch nichts geübt.</Muted>}
         {last.map((s, i) => (
           <ListRow key={s.date + i} $columns="1fr auto">
-            <Stack $gap="2px">
+            <Stack $gap="var(--space-1)">
               <b>{subjectName(s.subject)} · {MODES[s.mode] ?? s.mode}</b>
               <Muted $small>{day(s.date)}{s.summary ? " · " + s.summary : ""}</Muted>
             </Stack>

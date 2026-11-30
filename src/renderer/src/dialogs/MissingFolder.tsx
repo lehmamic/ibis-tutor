@@ -23,7 +23,7 @@ export function MissingFolder({ folder, hasPassword }: { folder: string; hasPass
     <Center>
       <Sheet>
         <Row><AppIcon size={64} /><h1>Datenordner nicht gefunden</h1></Row>
-        <Stack $gap="10px">
+        <Stack $gap="var(--space-2-5)">
           <Muted>Ibis Tutor findet den Ordner mit den Daten nicht:</Muted>
           <FolderPath>{folder}</FolderPath>
           <Muted $small>Liegt er auf einem externen Laufwerk oder im Netz? Dann schliess es an und versuch es nochmals.

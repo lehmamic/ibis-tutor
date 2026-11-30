@@ -27,7 +27,7 @@ export function ParentsLogin({ onOpen, onClose }: { onOpen: () => void; onClose:
   return (
     <Modal title="Eltern" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Stack $gap="10px">
+        <Stack $gap="var(--space-2-5)">
           <Muted $small>{first ? "Lege ein Passwort für die Eltern fest. Nur damit kann man Kinder hinzufügen, Material freigeben und Einstellungen ändern." : "Das Eltern-Profil ist mit einem Passwort geschützt."}</Muted>
           <Field>{first ? "Neues Passwort" : "Passwort"}<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={first ? "new-password" : "current-password"} /></Field>
           {first && <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>}

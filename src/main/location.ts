@@ -121,9 +121,15 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
     if (ibisData) throw new Error("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
     const before = await fileList(current);
     const existed = (await entries(target)) !== null; // e.g. an empty folder, or one with only .git in it
+    const already = new Set((await entries(target)) ?? []); // what was in the folder before: never touched
     await fs.mkdir(target, { recursive: true });
     try {
-      await fs.cp(current, target, { recursive: true, filter: (src) => !src.endsWith(".tmp") });
+      // force: false + errorOnExist: a file that is already there is never overwritten, the copy stops instead.
+      // Entry by entry, because the target folder itself may already exist (e.g. with .git in it).
+      for (const name of await fs.readdir(current)) {
+        if (name.endsWith(".tmp")) continue;
+        await fs.cp(path.join(current, name), path.join(target, name), { recursive: true, force: false, errorOnExist: true, filter: (src) => !src.endsWith(".tmp") });
+      }
       const after = await fileList(target);
       for (const [file, size] of before) {
         if (file.endsWith(".tmp")) continue;
@@ -132,7 +138,7 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
     } catch (e) {
       // No half copy left behind, but never touch what was in the folder before: remove only what we copied.
       if (!existed) await fs.rm(target, { recursive: true, force: true }).catch(() => {});
-      else for (const name of await fs.readdir(current)) await fs.rm(path.join(target, name), { recursive: true, force: true }).catch(() => {});
+      else for (const name of await fs.readdir(current)) if (!already.has(name)) await fs.rm(path.join(target, name), { recursive: true, force: true }).catch(() => {});
       throw e;
     }
   } else {

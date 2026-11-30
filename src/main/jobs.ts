@@ -115,6 +115,21 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   notify();
 }
 
+// Adults approve their own material. Material that still waits (the mode was "kids" before, or the app
+// stopped between saving and approving) is approved now, when Claude found its subject.
+export async function approveWaiting(notify: () => void): Promise<number> {
+  if (!isAdults()) return 0;
+  let approved = 0;
+  for (const kid of await listKids()) {
+    for (const job of await inbox(kid.id)) {
+      if (job.status !== "waiting" || job.kind === "worksheet-check" || !job.subjectId) continue;
+      await decide(kid.id, job.id, true).then(() => approved++, (e) => console.error("[jobs] auto approve failed", e));
+    }
+  }
+  if (approved) notify();
+  return approved;
+}
+
 // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
 export const busyJobs = (): number => busy.size;
 
@@ -154,6 +169,7 @@ export async function returnWorksheet(kidId: string, sheetId: string, file: { na
 async function runCheck(kidId: string, job: Job): Promise<void> {
   const sheet = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
   if (!sheet) throw new Error("Das Arbeitsblatt gibt es nicht mehr.");
+  const gone = () => kidExists(kidId).then((there) => !there);
   if (sheet.status === "checked") { job.status = "approved"; return; } // already done (e.g. checked before a crash)
   let items;
   try {
@@ -162,9 +178,10 @@ async function runCheck(kidId: string, job: Job): Promise<void> {
     if (!data) throw new Error(result.ok ? "Claude konnte das Foto nicht lesen." : result.error);
     items = mergeCheck(sheet, data);
   } catch (e) {
-    await checkFailed(kidId, sheet.id, e instanceof Error ? e.message : String(e)); // the kid can give the sheet back again
+    if (!(await gone())) await checkFailed(kidId, sheet.id, e instanceof Error ? e.message : String(e)); // the kid can give the sheet back again
     throw e;
   }
+  if (await gone()) throw new Error("Das Profil wurde gelöscht."); // a deleted profile stays deleted
   const { right, total, unsure } = await applyCheck(kidId, sheet, items);
   Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
 }

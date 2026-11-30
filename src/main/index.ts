@@ -34,12 +34,16 @@ let win: BrowserWindow | null = null;
 // ---------- Parents' lock ----------
 // After the right password, the parents' area stays open for 15 minutes; every parents' action makes it 15 minutes again.
 // For adults (settings mode "adults") there is no lock: everyone may do everything.
+// It never stays open longer than one hour after the password, so a kid cannot keep it open by clicking.
 const UNLOCKED_MS = 15 * 60_000;
+const UNLOCKED_MAX_MS = 60 * 60_000;
 let parentsUntil = 0;
+let parentsLoginAt = 0;
 const parentsOpen = () => settings.isAdults() || Date.now() < parentsUntil;
+function unlockParents(): void { parentsLoginAt = Date.now(); parentsUntil = parentsLoginAt + UNLOCKED_MS; }
 function parentsOnly(): void {
   if (!parentsOpen()) throw new Error("Dafür braucht es das Eltern-Passwort.");
-  if (!settings.isAdults()) parentsUntil = Date.now() + UNLOCKED_MS;
+  if (!settings.isAdults()) parentsUntil = Math.min(Date.now() + UNLOCKED_MS, parentsLoginAt + UNLOCKED_MAX_MS);
 }
 
 // ---------- Window ----------
@@ -187,12 +191,12 @@ handle("parents:setPassword", async (pw: string) => {
   if (await password.hasPassword()) parentsOnly(); // only a logged-in parent may change an existing password
   await password.setPassword(pw);
   if (!settings.isAdults()) await refreshLock(await password.readFingerprint()); // the copy that guards «Standardordner verwenden»
-  parentsUntil = Date.now() + UNLOCKED_MS;
+  unlockParents();
   return true;
 });
 handle("parents:login", async (pw: string) => {
   const ok = await password.checkPassword(pw);
-  if (ok) parentsUntil = Date.now() + UNLOCKED_MS;
+  if (ok) unlockParents();
   return ok;
 });
 handle("parents:logout", () => { parentsUntil = 0; return true; });
@@ -226,7 +230,8 @@ handle("settings:setMode", async (m: AppMode) => {
   const wasAdults = settings.isAdults();
   await settings.saveSettings({ mode: m });
   await refreshLock(m === "kids" ? await password.readFingerprint() : null);
-  if (wasAdults && m === "kids") parentsUntil = Date.now() + UNLOCKED_MS; // the parents are still in their area
+  if (wasAdults && m === "kids") unlockParents(); // the parents are still in their area
+  if (m === "adults") jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals
   return settingsView();
 });
 handle("settings:setModel", async (model: string) => {
@@ -244,6 +249,12 @@ handle("settings:setTheme", async (t: string) => {
   return settingsView();
 });
 // The data folder: pick one in the system's dialog, then copy the data there (or use it as it is) and restart.
+// The password of another data folder (none when it is used by adults).
+async function folderLock(folder: string): Promise<unknown> {
+  const other = settings.cleanSettings(await storage.readJson(path.join(folder, "settings.json"), null));
+  if (other.mode === "adults") return null;
+  return storage.readJson(path.join(folder, "parents.json"), null);
+}
 function folderChangeable(): void {
   parentsOnly();
   if (storage.HOME_CHOICE.source === "env") throw new Error("Der Datenordner ist mit IBIS_HOME fest eingestellt.");
@@ -274,7 +285,10 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   ibisHosts.stopAll();
   try {
     // The fingerprint of the password goes along: it guards «Standardordner verwenden» if the new folder goes missing.
-    await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use", LOCATION_FILE, await password.readFingerprint());
+    // It is the password of the folder the app will use: this one when copying, the other one when using its data.
+    const target = await checkTarget(storage.HOME, folder, true);
+    const lock = how === "use" && target.ibisData ? await folderLock(target.path) : settings.isAdults() ? null : await password.readFingerprint();
+    await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use", LOCATION_FILE, lock);
   } catch (e) {
     moving = false;
     throw e;
@@ -432,6 +446,8 @@ app.whenReady().then(async () => {
   openWindow();
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
+  // Adults: material that was left waiting (switched from kids, or the app stopped before approving) is approved now.
+  jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => ibisHosts.stopAll());

@@ -49,7 +49,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
         <Row><AppIcon size={64} /><div><h1>Willkommen bei Ibis Tutor</h1><Muted>Lernen planen, üben und dabei Lerntricks lernen.</Muted></div></Row>
         {step === "mode" && (
           <form onSubmit={(e) => { e.preventDefault(); saveMode(); }}>
-            <Stack $gap="10px">
+            <Stack $gap="var(--space-2-5)">
               <h2>Wer lernt mit Ibis Tutor?</h2>
               <ChoiceCard>
                 <input type="radio" name="mode" checked={chosen === "kids"} onChange={() => setChosen("kids")} />
@@ -69,7 +69,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
         )}
         {step === "password" && (
           <form onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
-            <Stack $gap="10px">
+            <Stack $gap="var(--space-2-5)">
               <h2>Eltern-Passwort</h2>
               <Muted $small>Kinder werden von den Eltern angelegt. Mit diesem Passwort öffnest du später das Eltern-Profil.</Muted>
               <Field>Passwort<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
@@ -80,7 +80,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
           </form>
         )}
         {step === "kid" && (
-          <Stack $gap="10px">
+          <Stack $gap="var(--space-2-5)">
             <h2>{adults ? "Dein Profil" : "Erstes Kind"}</h2>
             <KidForm parents adults={adults} submitLabel="Los geht's" onSubmit={async (d) => {
               const r = await ibis.createKid(d);

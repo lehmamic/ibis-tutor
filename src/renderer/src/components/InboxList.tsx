@@ -13,7 +13,7 @@ import { Icon, Lock, TriangleAlert } from "./Icon.tsx";
 const Steps = styled.ul`
   list-style: none;
   padding: 0;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--text-sm);
   li::before { content: "○ "; color: var(--muted); }
   li[data-state="done"]::before { content: "● "; color: var(--good); }
@@ -55,7 +55,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
       {!jobs.length && <Muted>{empty}</Muted>}
       {jobs.map((job) => (
         <ListRow key={job.id} $columns="1fr auto">
-          <Stack $gap="4px">
+          <Stack $gap="var(--space-1)">
             <h3>{job.title}</h3>
             <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
             {job.status === "waiting" && job.materialId && (
@@ -91,7 +91,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
             )}
             {job.error && <Muted $small><Icon of={TriangleAlert} size={14} /> {job.error}</Muted>}
           </Stack>
-          <Stack $gap="6px">
+          <Stack $gap="var(--space-1-5)">
             <Pill $tone={STATUS[job.status].tone}>{STATUS[job.status].label}</Pill>
             {job.status === "waiting" && (
               <Row>

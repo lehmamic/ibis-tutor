@@ -45,7 +45,7 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
   return (
     <Sheet>
       <h2>Wer benutzt Ibis Tutor?</h2>
-      <Stack $gap="8px">
+      <Stack $gap="var(--space-2)">
         <ChoiceCard>
           <input type="radio" name="mode" checked={wanted === "kids"} onChange={() => setWanted("kids")} />
           <b>Kinder</b>
@@ -163,7 +163,7 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
       {!fixed && !picked && <Row><Button $variant="ghost" onClick={pick}><Icon of={FolderOpen} size={18} /> Anderen Ordner wählen …</Button></Row>}
       {picked && (
         <Notice $tone="warm">
-          <Stack $gap="8px">
+          <Stack $gap="var(--space-2)">
             <span>Neuer Ordner:</span>
             <FolderPath>{picked.path}</FolderPath>
             {restarting ? <Muted $small>Ibis Tutor startet neu …</Muted> : picked.ibisData ? (
@@ -219,7 +219,7 @@ function NewPasswordForm({ label, submit, onSubmit }: { label: string; submit: s
   const [error, setError] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (pw !== repeat) return setError("Die beiden Passwörter sind nicht gleich."); setError(""); onSubmit(pw); }}>
-      <Stack $gap="10px">
+      <Stack $gap="var(--space-2-5)">
         <Muted $small>{label}</Muted>
         <Row>
           <Field>Passwort<input type="password" required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>

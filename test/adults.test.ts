@@ -66,3 +66,15 @@ test("a profile deleted while Claude works stays deleted", async () => {
   assert.equal(jobs.busyJobs(), 0);
   assert.equal(await fs.access(storage.kidFolder(KID)).then(() => true, () => false), false);
 });
+
+test("adults: material that still waits (from kids mode, or after a crash) is approved at the start", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+  assert.equal(await jobs.approveWaiting(() => {}), 0, "kids: nothing happens");
+  await settings.saveSettings({ mode: "adults" });
+  assert.equal(await jobs.approveWaiting(() => {}), 1);
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "approved");
+  assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 1);
+});
