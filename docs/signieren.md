@@ -66,7 +66,7 @@ spctl --assess --type execute -vv "/Applications/Ibis Tutor.app"
 
 ## Lokal signieren
 
-Mit dem Zertifikat im Schlüsselbund signiert `npm run dist` die App lokal. Notarisiert wird nur, wenn die drei `APPLE_API_*`-Variablen gesetzt sind (`APPLE_API_KEY` ist der Pfad zur `.p8`-Datei). Ohne Zertifikat packt `npm run dist:unsigned` die App ad hoc signiert.
+Mit dem Zertifikat im Schlüsselbund signiert `npm run dist` die App lokal. Ohne Zertifikat bricht es mit einer Fehlermeldung ab, statt eine unsignierte App zu packen. Notarisiert wird nur, wenn die drei `APPLE_API_*`-Variablen gesetzt sind (`APPLE_API_KEY` ist der Pfad zur `.p8`-Datei). Ohne Zertifikat packt `npm run dist:unsigned` die App ad hoc signiert.
 
 ## Wenn es klemmt
 

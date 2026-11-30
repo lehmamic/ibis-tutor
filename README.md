@@ -45,7 +45,7 @@ Was sich geändert hat: die Release Notes bei jedem Release.
 npm install        # einmal: alle Bausteine herunterladen
 npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speichern)
 npm start          # fertige App bauen und starten
-npm run dist       # App packen und signieren: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac, Zertifikat im Schlüsselbund)
+npm run dist       # App packen und signieren: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac, bricht ohne Zertifikat im Schlüsselbund ab)
 npm run dist:unsigned  # dasselbe ohne Apple-Zertifikat (nur ad hoc signiert)
 npm test           # automatische Tests der Logik
 npm run typecheck  # TypeScript prüft alle Dateien

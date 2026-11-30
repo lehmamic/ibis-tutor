@@ -21,7 +21,8 @@ mac:
   icon: resources/icon.icns
   category: public.app-category.education
   # Signing: electron-builder finds the "Developer ID Application" certificate by itself
-  # (in the keychain, or in CSC_LINK on GitHub). Without one: npm run dist:unsigned (ad hoc).
+  # (in the keychain, or in CSC_LINK on GitHub). npm run dist stops if there is none;
+  # without a certificate use npm run dist:unsigned (ad hoc).
   # Notarizing runs when APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are set.
   # How to set it up: docs/signieren.md
   hardenedRuntime: true  # Apple notarizes only apps with the hardened runtime
