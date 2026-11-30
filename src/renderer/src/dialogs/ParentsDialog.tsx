@@ -25,6 +25,7 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
   const [step, setStep] = useState<"login" | "area" | "new" | { edit: Profile }>("login");
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [error, setError] = useState("");
+  const [drawing, setDrawing] = useState(false); // Ibis draws a picture: the window stays open
   useEffect(() => { ibis.hasParentPassword().then(setHasPassword); }, []);
 
   // When the dialog closes, lock the parents' area again.
@@ -49,8 +50,8 @@ export function ParentsDialog({ kids, onSwitchKid, onClose }: Props) {
   if (step === "new" || typeof step === "object") {
     const editing = typeof step === "object" ? step.edit : undefined;
     return (
-      <Modal title={editing ? "Profil von " + editing.nickname : "Kind hinzufügen"} onClose={close}>
-        <KidForm start={editing} parents submitLabel={editing ? "Speichern" : "Kind hinzufügen"} onSubmit={async (d) => {
+      <Modal title={editing ? "Profil von " + editing.nickname : "Kind hinzufügen"} onClose={close} locked={drawing}>
+        <KidForm start={editing} parents onBusyChange={setDrawing} submitLabel={editing ? "Speichern" : "Kind hinzufügen"} onSubmit={async (d) => {
           const r = editing ? await ibis.updateKid(editing.id, d) : await ibis.createKid(d);
           if (failed(r)) return setError(r.error);
           if (editing?.id === profile.id) await reload();

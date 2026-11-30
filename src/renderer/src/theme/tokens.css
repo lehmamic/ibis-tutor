@@ -105,6 +105,11 @@
   --accent-bar: 4px;                /* the bar next to the active page */
   --choice-min: 120px;              /* answer buttons of a choice task */
   --stat-min: 96px;                 /* the small number tiles on «Heute» */
+  /* profile picture */
+  --avatar-hero: 112px;             /* the big picture at the top of the profile form */
+  --avatar-tile: 76px;              /* one picture in the gallery */
+  --avatar-ring: 4px;               /* the coloured ring around a picture */
+  --drawing-stage: 168px;           /* the paper Ibis draws on while Claude works */
   /* calendar and week chart */
   --calendar-day-min: 118px;
   --chart-h: 130px;

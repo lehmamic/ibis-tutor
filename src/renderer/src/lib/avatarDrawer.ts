@@ -4,6 +4,8 @@
 // like building with Lego. If Claude Code is available, Claude draws a real picture as well.
 // The kid's text itself never goes into the picture, only the recognised building blocks.
 
+import { avatarUrl as svgToUrl } from "../../../shared/avatars.ts";
+
 type Rule = [RegExp, string];
 const RULES: Record<"figure" | "colours" | "extras" | "scene", Rule[]> = {
   figure: [[/eule/, "🦉"], [/fuchs/, "🦊"], [/panda/, "🐼"], [/delfin/, "🐬"], [/dino|t-?rex/, "🦖"], [/tiger/, "🐯"], [/löwe|loewe/, "🦁"], [/wolf/, "🐺"],
@@ -43,7 +45,6 @@ export function drawAvatar(description: string, variant: number): { url: string;
   return { url: svgToUrl(svg), found };
 }
 
-export const svgToUrl = (svg: string): string => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 
 // Make a photo square and small (160×160), so the profile file stays small.
 export function shrinkPhoto(file: File, size = 160): Promise<string> {
@@ -61,10 +62,3 @@ export function shrinkPhoto(file: File, size = 160): Promise<string> {
     img.src = url;
   });
 }
-
-export const AVATAR_GROUPS: [string, string[]][] = [
-  ["Tiere", ["🦉", "🦊", "🐼", "🐬", "🦖", "🐯", "🦁", "🐺", "🐻", "🐨", "🐸", "🐵", "🐧", "🦅", "🐢", "🐙", "🦈", "🐳", "🦒", "🐘", "🦓", "🦄", "🐉", "🐱", "🐶", "🐰", "🦔", "🦦", "🦩", "🐝", "🦋", "🦥"]],
-  ["Ninja", ["🥷", "🍥", "🍜", "🌀", "⚡", "🍃", "🔥", "💨", "🗡️", "📜", "⛩️", "🌙"]],
-  ["Piraten", ["🏴‍☠️", "👒", "⚓", "🍖", "🦜", "🗺️", "⛵", "⚔️", "💰", "🍊", "🧭", "🌊"]],
-  ["Sonstiges", ["🚀", "⚽", "🏀", "🎸", "🎮", "🎨", "🧩", "🤖", "🏔️", "🌈"]],
-];

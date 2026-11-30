@@ -11,7 +11,7 @@ Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit we
 | **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
 
 Regeln:
-- Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen.
+- Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
 - Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
 - Die Fachfarben (`subject.color`) sind Daten, die Palette steht in `src/shared/subjectColors.ts`. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
 - **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `PLAN_ONE_COLUMN` 1250, `WIDE` 1500), weil CSS-Variablen in `@media` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
@@ -24,7 +24,7 @@ Regeln:
   - `<Icon of={X} label="Schliessen" />` allein: Screenreader lesen das Label.
 - Grösse 20 px als Standard, 14–18 px in kleinen Knöpfen und Listen, Strichstärke 2.
 - Neue Icons in `Icon.tsx` aufnehmen (der Export dort ist die Liste aller Icons der App).
-- Emojis bleiben nur als Inhalt erlaubt, zum Beispiel als Profilbild, das Levin selbst auswählt.
+- Emojis bleiben nur als Inhalt erlaubt. Die Profilbilder sind gezeichnete SVG-Tiere (`src/shared/avatars.ts`); alte Emoji-Profilbilder werden weiter angezeigt.
 
 ## App-Icon und Ibis
 
@@ -42,6 +42,7 @@ Regeln:
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
 | `StepCard` | Schritt des Plans: Icon-Kachel in der Fachfarbe, Start-Knopf, abhaken |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
+| `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
 
 ## Bewegung und Zugänglichkeit
@@ -55,4 +56,4 @@ Regeln:
 ## Prüfen
 
 - Bildschirmfotos im Selbsttest: `IBIS_SMOKE=bild.png IBIS_THEME=light|dark IBIS_SMOKE_SIZE=1600x1000 IBIS_VIEW=plan npx electron .`
-- Fest eingetragene Werte finden: `node <skill ui-ux-pro-max>/design-system/scripts/validate-tokens.cjs --dir src/renderer/src`. Erwartet: keine px- oder rem-Werte; Hex-Farben nur in `avatarDrawer.ts` (Bildinhalt).
+- Fest eingetragene Werte finden: `node <skill ui-ux-pro-max>/design-system/scripts/validate-tokens.cjs --dir src/renderer/src`. Erwartet: keine px- oder rem-Werte; Hex-Farben nur in `avatars.ts` und `avatarDrawer.ts` (Bildinhalt).
