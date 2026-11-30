@@ -23,6 +23,8 @@ node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert
 
 Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
 
+Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
+
 Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
 
 ## Version und Migrationen
