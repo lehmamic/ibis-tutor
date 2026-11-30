@@ -70,6 +70,9 @@ function DaysForm({ form, active }: { form: Extract<IbisForm, { kind: "days" }>;
   const [minutes, setMinutes] = useState<Record<string, number>>(() =>
     Object.fromEntries(form.days.filter((d) => !d.free).map((d) => [d.date, form.answered?.[d.date] ?? d.minutes ?? form.max])));
   const [busy, setBusy] = useState(false);
+  // A value from Ibis that is not in the list (e.g. 25) is still shown and can be kept
+  for (const m of Object.values(minutes)) if (!choices.includes(m)) choices.push(m);
+  choices.sort((a, b) => a - b);
   return (
     <FormBox aria-label="Zeit pro Tag" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ibis.ibisForm(profile.id, { kind: "days", days: minutes }); setBusy(false); }}>
       {form.days.map((d) => (

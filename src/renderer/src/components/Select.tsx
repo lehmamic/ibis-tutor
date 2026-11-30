@@ -65,10 +65,25 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
     button.current?.focus();
   };
 
+  // The next entry after `from` that starts with this letter, or -1
+  const byLetter = (key: string, from: number) => {
+    const letter = key.toLowerCase();
+    for (let step = 1; step <= options.length; step++) {
+      const i = (from + step) % options.length;
+      if (options[i].label.toLowerCase().startsWith(letter)) return i;
+    }
+    return -1;
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     const last = options.length - 1;
     if (!pop.open) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pop.show(); }
+      else if (e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Like a normal select: typing a letter chooses the next matching entry without opening the list
+        const i = byLetter(e.key, selected < 0 ? -1 : selected);
+        if (i >= 0 && options[i].value !== value) onChange(options[i].value);
+      }
       return;
     }
     const move = (i: number) => { e.preventDefault(); setActive(Math.min(Math.max(i, 0), last)); };
@@ -78,13 +93,9 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
     else if (e.key === "End" || e.key === "PageDown") move(last);
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(active); }
     else if (e.key === "Tab") pop.hide();
-    else if (e.key.length === 1) {
-      // Jump to the next entry that starts with this letter
-      const letter = e.key.toLowerCase();
-      for (let step = 1; step <= options.length; step++) {
-        const i = (active + step) % options.length;
-        if (options[i].label.toLowerCase().startsWith(letter)) return move(i);
-      }
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const i = byLetter(e.key, active);
+      if (i >= 0) move(i);
     }
   };
 

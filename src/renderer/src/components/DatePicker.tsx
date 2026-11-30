@@ -2,7 +2,7 @@
 //
 //   <DatePicker value={date} onChange={setDate} min={addDays(today(), 1)} required />
 //
-// The value is a date as text ("2026-12-04"), "" means no date. Days before `min` cannot be chosen.
+// The value is a date as text ("2026-12-04"), "" means no date (only with `clearable` can it be removed again). Days before `min` cannot be chosen.
 // Keyboard in the calendar: arrow keys move by a day or a week, Page Up/Down by a month,
 // Home/End to the start or end of the week, Enter chooses, Escape closes.
 // For `required` and `min`, a hidden input takes part in the form check, so the form shows the
@@ -79,6 +79,7 @@ const Day = styled.button<{ $outside: boolean; $today: boolean; $selected: boole
 const Foot = styled.div`
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-1);
   padding-top: var(--space-1-5);
 `;
 
@@ -100,6 +101,7 @@ type Props = {
   onChange: (date: string) => void;
   min?: string;
   required?: boolean;
+  clearable?: boolean;        // shows «Kein Datum», for an optional date
   small?: boolean;
   auto?: boolean;             // as wide as its text instead of the full width
   placeholder?: string;
@@ -107,7 +109,7 @@ type Props = {
   style?: CSSProperties;
 };
 
-export function DatePicker({ value, onChange, min, required, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
+export function DatePicker({ value, onChange, min, required, clearable, small, auto, placeholder = "Datum wählen", style, ...rest }: Props) {
   const pop = usePopover();
   const button = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -138,6 +140,13 @@ export function DatePicker({ value, onChange, min, required, small, auto, placeh
     button.current?.focus();
   };
 
+  // An optional date can be removed again
+  const clear = () => {
+    onChange("");
+    pop.hide();
+    button.current?.focus();
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     const go: Record<string, () => string> = {
       ArrowLeft: () => addDays(focus, -1),
@@ -157,7 +166,6 @@ export function DatePicker({ value, onChange, min, required, small, auto, placeh
 
   return (
     <Wrap $auto={auto} style={style}>
-      <Check ref={check} tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => {}} />
       <FieldButton ref={button} type="button" aria-haspopup="dialog" aria-expanded={pop.open} aria-controls={pop.panel.id} aria-label={rest["aria-label"]}
         $small={small} $auto={auto} $empty={!value}
         onKeyDown={(e) => { if (e.key === "ArrowDown" && !pop.open) { e.preventDefault(); pop.show(); } }}
@@ -165,6 +173,9 @@ export function DatePicker({ value, onChange, min, required, small, auto, placeh
         <Icon of={CalendarDays} size={small ? 16 : 18} />
         <span>{value ? shortDate(value) : placeholder}</span>
       </FieldButton>
+      {/* After the button, so a wrapping <label> belongs to the button. A failed check opens the calendar instead. */}
+      <Check ref={check} tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => {}}
+        onInvalid={(e) => { e.preventDefault(); button.current?.focus(); pop.show(); }} />
       <PopoverPanel {...pop.panel} role="dialog" aria-label={rest["aria-label"] ?? "Datum wählen"}>
         <Head>
           <Button type="button" $small $variant="quiet" aria-label="Voriger Monat" disabled={!!min && month <= monthStart(min)}
@@ -181,8 +192,11 @@ export function DatePicker({ value, onChange, min, required, small, auto, placeh
               onClick={() => pick(d)}>{toDate(d).getDate()}</Day>
           ))}
         </Days>
-        {allowed(today()) && (
-          <Foot><Button type="button" $small $variant="quiet" onClick={() => pick(today())}>Heute</Button></Foot>
+        {(allowed(today()) || (clearable && value)) && (
+          <Foot>
+            {clearable && value && <Button type="button" $small $variant="quiet" onClick={clear}>Kein Datum</Button>}
+            {allowed(today()) && <Button type="button" $small $variant="quiet" onClick={() => pick(today())}>Heute</Button>}
+          </Foot>
         )}
       </PopoverPanel>
     </Wrap>
