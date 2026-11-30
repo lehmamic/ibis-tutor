@@ -19,13 +19,14 @@ Heute hängen die Teile in der Luft:
 4. **Alles zählt im Plan.** Übungen mit Ibis, Lernkartei, Arbeitsblätter und Probeprüfungen sind Schritte. Jeder Schritt hat einen Status und ein Ergebnis.
 5. **Arbeitsblätter auf Wunsch und aus dem Plan.** Ibis stellt sie passend zum Plan zusammen und speichert sie. Das zurückgegebene Blatt (Foto oder Scan) wird mit genau diesem Blatt verglichen. Das Ergebnis zählt wie eine Übung.
 6. **Beim Öffnen der App** begrüsst Ibis Levin und sagt, was heute dran ist.
+7. **Material einfacher erfassen:** Neben Fotos und PDFs kann man Themen und Beispiele auch als Text eingeben. Fach und Thema erkennt Ibis selbst, man korrigiert nur bei Bedarf.
+8. **Übersicht für die Eltern:** Das Arbeitsmaterial ist nach Fach, Thema und Prüfung geordnet.
 
 ## Nicht-Ziele
 
 - Keine neuen Lerninhalte ohne Freigabe der Eltern. Wie bisher sind nur freigegebene Aufgaben und Wörter erlaubt, oder Varianten freigegebener Aufgaben.
 - Ibis löst keine Hausaufgaben.
 - Kein Konto, keine Cloud, keine Synchronisation zwischen Geräten.
-- Kein Umbau von Material-Upload und Eltern-Freigabe. Sie bleiben, wie sie sind.
 
 ## Was es nicht sein darf (Anti-Ziele)
 
@@ -145,6 +146,7 @@ Es gibt zwei Arten von Episoden und dazu einmalige Jobs:
 - **Ziele und Plan:** `add_goal`, `plan_goal`, `update_step` (abhaken, verschieben, überspringen)
 - **Übung:** `start_practice(stepId?)` übergibt an eine practice-Episode.
 - **Arbeitsblätter:** `create_worksheet`, `list_worksheets`
+- **Material:** `add_material_text`
 - **Seite und Gespräch:** `open_page(page)`, `say`, `note`
 
 Die practice-Episode behält ihre Tools und bekommt `stepId` und `goalId`. `finish_session` hakt den Schritt ab.
@@ -161,6 +163,27 @@ Die practice-Episode behält ihre Tools und bekommt `stepId` und `goalId`. `fini
 - Die Ibis-Spalte zeigt «Ibis macht gerade Pause».
 - Alles von Hand funktioniert weiter: Lernziel anlegen (Plan nach fester Regel), Schritte abhaken, allein üben, Arbeitsblatt nach fester Regel.
 - Ein zurückgegebenes Blatt wartet, bis Ibis wieder da ist.
+
+### Material und Eltern-Freigabe *(von Michael)*
+
+- **Eingabe:** Auf der Seite Material, oder in der Ibis-Spalte (Foto hineinziehen oder Text schreiben). Man kann
+  - Fotos oder PDFs hochladen, wie bisher,
+  - oder **Text** eingeben: Themen und Beispiele, zum Beispiel «Dezimalzahlen, Stellenwerte bis Tausendstel, z.B. 3.456 = 3 E + 4 z + 5 h + 6 t». Ein Text geht durch denselben Job wie ein Foto.
+- **Kein Fach im Voraus:** Der Material-Job erkennt Fach (aus den Fächern des Kindes), Thema oder Themen und das passende Lernziel oder die Prüfung, falls eines passt.
+  - Das Ergebnis zeigt die Erkennung an («Mathe · Dezimalzahlen · Prüfung 12.12.»).
+  - Levin und die Eltern können sie vor der Freigabe korrigieren.
+  - Passt kein Fach, schlägt der Job eines vor. Ein neues Fach legen die Eltern bei der Freigabe an.
+- **Freigabe:** Neuer Inhalt kommt weiterhin nur nach dem Eltern-Passwort in die Übungen. Das gilt auch für Text, den Levin eingibt.
+- **Übersicht für die Eltern** (im Eltern-Bereich): das Arbeitsmaterial nach Fach → Thema → Prüfung bzw. Lernziel. Pro Eintrag sieht man
+  - Quelle (Foto, PDF oder Text) und Datum,
+  - was daraus wurde (Anzahl Wörter und Aufgaben),
+  - den Freigabe-Status und wie gut Levin die Aufgaben daraus löst.
+  - Die Eltern können dort Fach, Thema und Zuordnung ändern, Material zurückziehen und Ausstehendes freigeben.
+- **Daten:**
+  - neues Verzeichnis `material.json`: eine Zeile pro Material mit `id`, Quelle (`file` oder `text`), `subject`, `topics`, optional `goalId`, `status`, Zählern und `created`
+  - Aufgaben und Wörter bekommen die optionalen Felder `materialId` und `topic` (Wörter)
+  - Beim Start legt die App für bestehende Einträge im Eingang einmalig Verzeichnis-Zeilen an. Das lässt sich gefahrlos wiederholen.
+- **Ibis:** Die talk-Episode bekommt das Tool `add_material_text`, das einen Material-Job aus Text startet. Ist ein Job fertig, ist das ein Ereignis für Ibis («Dein Blatt ist gelesen, Mama oder Papa muss es noch freigeben»).
 
 ### Termine, Ziele und Hausaufgaben *(Entscheid des Entwurfs)*
 
