@@ -15,6 +15,7 @@ import { wordTask } from "../../shared/content.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
 import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
+import { listDueWords, listTasks } from "./library.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown
@@ -144,30 +145,11 @@ export class PracticeEpisode extends Episode {
   }
 
   async listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object> {
-    const subject = await this.subject();
-    const [tasks, sessions] = await Promise.all([storage.readKidFile(this.kidId, "tasks.json", []), storage.recentSessions(this.kidId, 30)]);
-    const record: Record<string, { right: number; wrong: number }> = {};
-    for (const s of sessions) for (const t of s.tasks) if (t.taskId) {
-      const r = (record[t.taskId] ??= { right: 0, wrong: 0 });
-      if (t.correct) r.right++; else r.wrong++;
-    }
-    const own = tasks.filter((t) => t.subject === subject.id);
-    const list = own.filter((t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level));
-    return {
-      subjectLevel: subject.level,
-      topics: [...new Set(own.map((t) => t.topic))],
-      tasks: list.slice(0, Math.min(60, filter.limit || 30)).map((t) => ({
-        id: t.id, topic: t.topic, level: t.level, kind: t.kind, question: plain(t.question), hasPicture: !!t.graphic, ...record[t.id],
-      })),
-      total: list.length,
-    };
+    return listTasks(this.kidId, await this.subject(), filter);
   }
 
   async dueWords(limit = 10): Promise<object> {
-    const subject = await this.subject();
-    const [words, cards] = await Promise.all([storage.readKidFile(this.kidId, "words.json", []), storage.readKidFile(this.kidId, "flashcards.json", {})]);
-    const due = dueWords(words.filter((w) => w.subject === subject.id), cards, today(), Math.min(30, limit), daysBetween);
-    return due.map((w) => ({ id: w.id, german: w.question, box: cards[w.id]?.box ?? null, last: cards[w.id]?.last ?? null }));
+    return listDueWords(this.kidId, (await this.subject()).id, limit);
   }
 
   async showTask(ref: { taskId?: string; wordId?: string }): Promise<object> {

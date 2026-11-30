@@ -1,0 +1,41 @@
+// library.ts – What there is to practise: approved tasks and due flashcard words of a subject.
+// Used by both kinds of conversations (talk and practice).
+
+import * as storage from "../storage.ts";
+import { daysBetween, today } from "../../shared/dates.ts";
+import { dueWords } from "../../shared/progress.ts";
+import type { QuestionPart, Subject } from "../../shared/types.ts";
+
+const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
+
+// Approved tasks, with how often each was answered right or wrong in the last sessions.
+export async function listTasks(kidId: string, subject: Subject, filter: { topic?: string; level?: number; limit?: number }): Promise<object> {
+  const [tasks, sessions] = await Promise.all([storage.readKidFile(kidId, "tasks.json", []), storage.recentSessions(kidId, 30)]);
+  const record: Record<string, { right: number; wrong: number }> = {};
+  for (const s of sessions) for (const t of s.tasks) if (t.taskId) {
+    const r = (record[t.taskId] ??= { right: 0, wrong: 0 });
+    if (t.correct) r.right++; else r.wrong++;
+  }
+  const own = tasks.filter((t) => t.subject === subject.id);
+  const list = own.filter((t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level));
+  return {
+    subjectLevel: subject.level,
+    topics: [...new Set(own.map((t) => t.topic))],
+    tasks: list.slice(0, Math.min(60, filter.limit || 30)).map((t) => ({
+      id: t.id, topic: t.topic, level: t.level, kind: t.kind, question: plain(t.question), hasPicture: !!t.graphic, ...record[t.id],
+    })),
+    total: list.length,
+  };
+}
+
+export async function listDueWords(kidId: string, subjectId: string, limit = 10): Promise<object> {
+  const [words, cards] = await Promise.all([storage.readKidFile(kidId, "words.json", []), storage.readKidFile(kidId, "flashcards.json", {})]);
+  const due = dueWords(words.filter((w) => w.subject === subjectId), cards, today(), Math.min(30, limit), daysBetween);
+  return due.map((w) => ({ id: w.id, german: w.question, box: cards[w.id]?.box ?? null, last: cards[w.id]?.last ?? null }));
+}
+
+export async function findSubject(kidId: string, subjectId: string): Promise<Subject> {
+  const s = (await storage.readKidFile(kidId, "subjects.json", [])).find((x) => x.id === subjectId);
+  if (!s) throw new Error("Unknown subject: " + subjectId);
+  return s;
+}
