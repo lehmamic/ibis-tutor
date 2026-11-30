@@ -1,4 +1,4 @@
-# Ibis Studio
+# Ibis Tutor
 
 Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code (Ibis) begleitet alles wie ein Nachhilfelehrer: Lernziele, Lernplan, Übungen, Arbeitsblätter. Es sitzt in einer Spalte auf jeder Seite und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/ibis/`). Die Arbeit ist in kurze Gespräche geschnitten (talk, practice, Jobs); das Gedächtnis liegt in Dateien (Plan, Lernjournal, Ereignisse). Siehe `README.md` und `docs/architektur.md`.
 

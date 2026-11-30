@@ -1,8 +1,8 @@
-# Wie Ibis Studio gebaut ist
+# Wie Ibis Tutor gebaut ist
 
 ## Das Bild im Kopf
 
-Ibis Studio ist wie ein Restaurant:
+Ibis Tutor ist wie ein Restaurant:
 
 - **Die Oberfläche** (`src/renderer`) ist der Gastraum. Dort sitzt du, siehst die Karte und bestellst.
 - **Die Brücke** (`src/preload`) ist die Durchreiche zur Küche. Nur was dort durchpasst, kommt in die Küche.
@@ -111,7 +111,7 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 | **electron-vite** | Vite für alle drei Teile | Ein Werkzeug baut Maschinenraum, Brücke und Oberfläche gleichzeitig und startet Electron. |
 | **next-yak** | Styling | Man schreibt normales CSS direkt neben die Komponente: ``styled.button`…` ``. Beim Bauen macht next-yak daraus eine echte CSS-Datei, darum ist es schnell. Farben kommen aus den **Design-Tokens** (`theme/tokens.css`), genau wie im DM-Tool. |
 | **Claude Code** | das «Gehirn» von Ibis | Die App startet `claude -p` mit einem festen Auftrag und eng begrenzten Werkzeugen. Beim Üben bleibt Claude offen und führt durch die ganze Übung. Daneben liest es Fotos, macht Übungen, zeichnet Avatare und beantwortet Fragen. |
-| **MCP** | Werkzeuge für Claude | Das Model Context Protocol ist eine gemeinsame Sprache, mit der Claude die Werkzeuge anderer Programme benutzt. Ibis Studio bietet eigene Werkzeuge an (`show_task`, `say` …), gebaut mit `@modelcontextprotocol/sdk` und `zod`, wie in Magpie. |
+| **MCP** | Werkzeuge für Claude | Das Model Context Protocol ist eine gemeinsame Sprache, mit der Claude die Werkzeuge anderer Programme benutzt. Ibis Tutor bietet eigene Werkzeuge an (`show_task`, `say` …), gebaut mit `@modelcontextprotocol/sdk` und `zod`, wie in Magpie. |
 | **Skills** | Anleitungen für Claude | Ein Skill ist eine Anleitung in Markdown (`claude-plugin/skills/…/SKILL.md`). Claude liest sie, bevor es loslegt, so wie man vor dem Kochen ein Rezept liest. |
 | **Node Test Runner** | automatische Tests | `npm test` prüft die Logik, zum Beispiel ob «la soeur» als richtig gilt oder ob der Lernplan das Tageslimit einhält. |
 

@@ -1,6 +1,6 @@
 // storage.ts – The memory of the app.
 //
-// Everything Ibis Studio remembers is stored as plain files in ~/.ibis-studio.
+// Everything Ibis Tutor remembers is stored as plain files in ~/.ibis-studio.
 // You can open, back up or track them with git at any time (just like Magpie does).
 //
 //   ~/.ibis-studio/

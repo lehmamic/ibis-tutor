@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Sun } from "./Icon.tsx";
 import type { Profile } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
-import { Avatar, Ibis } from "./Pictures.tsx";
+import { AppIcon, Avatar } from "./Pictures.tsx";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
 export const PAGES: [id: string, icon: LucideIcon, label: string][] = [
@@ -31,7 +31,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
 
   return (
     <Side>
-      <Brand><Ibis size={40} /><b>Ibis Studio</b></Brand>
+      <Brand><AppIcon size={40} /><b>Ibis Tutor</b></Brand>
       <nav aria-label="Hauptnavigation">
         {PAGES.map(([id, icon, label]) => (
           <NavLink key={id} href={"#" + id} aria-current={page === id ? "page" : undefined}>

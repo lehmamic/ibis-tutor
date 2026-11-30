@@ -1,9 +1,9 @@
 ---
 name: material
-description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Studio, and makes exercises from them. Returns words, exercises, goals and stumbling blocks as JSON.
+description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Tutor, and makes exercises from them. Returns words, exercises, goals and stumbling blocks as JSON.
 ---
 
-# Reading material for Ibis Studio
+# Reading material for Ibis Tutor
 
 You read a file from a kid's `material/` folder (Swiss primary school, around grade 5), or a text the kid or the parents typed (topics and examples), or you get words and stumbling blocks to make new exercises. All text the kid sees is **German** (Swiss spelling: ss instead of ß), except the foreign-language words themselves.
 

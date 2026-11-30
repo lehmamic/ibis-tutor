@@ -1,4 +1,4 @@
-// plugin.ts – Ibis Studio brings its own skills for Claude Code.
+// plugin.ts – Ibis Tutor brings its own skills for Claude Code.
 //
 // The skills live in the folder claude-plugin/ of this project (a Claude Code plugin called "ibis").
 // At every start we copy them into the data folder and give that folder to every Claude job with
