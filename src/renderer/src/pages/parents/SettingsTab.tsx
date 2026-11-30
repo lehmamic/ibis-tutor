@@ -67,6 +67,7 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
 // ---------- Claude model ----------
 function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boolean; onChanged: () => Promise<void> }) {
   const known = MODEL_CHOICES.some((m) => m.id === model);
+  const [other, setOther] = useState(!known); // «Anderes Modell …» chosen: a field for the name
   const [custom, setCustom] = useState(known ? "" : model);
   const [error, setError] = useState("");
 
@@ -82,24 +83,28 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
       <h2>Claude-Modell</h2>
       <Muted $small>Mit diesem Modell arbeitet Claude überall: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Gespräch.</Muted>
       {fixed && <Notice><Icon of={TriangleAlert} size={18} /> Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({model}).</Notice>}
-      <Stack $gap="8px">
-        {MODEL_CHOICES.map((m) => (
-          <ChoiceCard key={m.id}>
-            <input type="radio" name="model" disabled={fixed} checked={model === m.id} onChange={() => save(m.id)} />
-            <b>{m.label}</b>
-            <small>{m.hint}</small>
-          </ChoiceCard>
-        ))}
-        <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
-          <Row>
-            <Field style={{ flex: 1 }}>Anderes Modell (Name aus Claude Code, z.B. claude-sonnet-5-5)
-              <input value={custom} disabled={fixed} onChange={(e) => setCustom(e.target.value)} placeholder={known ? "" : model} maxLength={60} />
-            </Field>
-            <Button type="submit" $variant="ghost" disabled={fixed || !custom.trim() || custom.trim() === model}>Verwenden</Button>
-          </Row>
-        </form>
-        {!known && <Muted $small>Zurzeit: {model}</Muted>}
-      </Stack>
+      <Row>
+        <Field>Modell
+          <select disabled={fixed} value={other ? "" : model} onChange={(e) => {
+            if (!e.target.value) return setOther(true);
+            setOther(false);
+            save(e.target.value);
+          }}>
+            {MODEL_CHOICES.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.hint})</option>)}
+            <option value="">Anderes Modell …</option>
+          </select>
+        </Field>
+        {other && (
+          <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
+            <Row>
+              <Field>Name aus Claude Code
+                <input value={custom} disabled={fixed} onChange={(e) => setCustom(e.target.value)} placeholder="z.B. claude-sonnet-5-5" maxLength={60} />
+              </Field>
+              <Button type="submit" $variant="ghost" disabled={fixed || !custom.trim() || custom.trim() === model}>Verwenden</Button>
+            </Row>
+          </form>
+        )}
+      </Row>
       {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
     </Sheet>
   );
