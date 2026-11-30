@@ -6,7 +6,7 @@ import { goTo, ibis, useHashRoute, useKid } from "../store.tsx";
 import { STEP, StepCard } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, Week, WeekHead } from "./pages.styled.tsx";
+import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 
 export function Plan() {
@@ -82,7 +82,9 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
       {editing && <EditGoal goal={goal} onDone={(msg) => { setEditing(false); setSaved(msg); }} />}
       {saved && <Muted $small role="status">✓ {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
-      {goal.topics.length > 0 && <Muted $small>Themen: {goal.topics.join(", ")}</Muted>}
+      {goal.topics.length > 0 && (
+        <TopicList aria-label={goal.kind === "exam" ? "Was kommt dran" : "Themen"}>{goal.topics.map((t) => <li key={t}>{t}</li>)}</TopicList>
+      )}
       {withSteps && (
         <>
           <Timeline aria-label={"Schritte für " + goal.title}>
@@ -122,30 +124,44 @@ function WorksheetRow({ id }: { id: string }) {
   );
 }
 
+// What comes in the exam (or what to practise): one line each.
+const lines = (value: string) => value.split("\n").map((t) => t.trim()).filter(Boolean);
+
+function TopicsField({ kind, value, onChange }: { kind: "exam" | "topic"; value: string; onChange: (v: string) => void }) {
+  return (
+    <Field>
+      {kind === "exam" ? "Was kommt dran?" : "Was willst du üben?"}
+      <textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)}
+        placeholder={kind === "exam" ? "Seiten 74–90\nWörter zur Familie\nmon, ma, mes" : "Stellenwerte bis Tausendstel\nRunden auf Zehntel"} />
+      <Muted $small>Ein Thema pro Zeile. Ibis plant danach.</Muted>
+    </Field>
+  );
+}
+
 // ---------- Change or delete a goal ----------
 function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => void }) {
   const { profile, subjects, reload } = useKid();
   const [title, setTitle] = useState(goal.title);
   const [date, setDate] = useState(goal.targetDate ?? "");
   const [subject, setSubject] = useState(goal.subject);
-  const [topics, setTopics] = useState(goal.topics.join(", "));
+  const [topics, setTopics] = useState(goal.topics.join("\n"));
   const [confirm, setConfirm] = useState(false); // deleting needs a second click
   const [error, setError] = useState("");
   return (
     <form onSubmit={async (e) => {
       e.preventDefault();
-      const r = await ibis.updateGoal(profile.id, goal.id, { title, date, subject, topics: topics.split(",").map((t) => t.trim()).filter(Boolean) });
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, date, subject, topics: lines(topics) });
       if (failed(r)) return setError(r.error);
       await reload();
       onDone(date !== (goal.targetDate ?? "") ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
     }}>
       <Stack $gap="10px">
         <Grid $min="160px">
-          <Field>{goal.kind === "exam" ? "Prüfung" : "Thema"}<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
+          <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
           <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<input type="date" required={goal.kind === "exam"} min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-          <Field>Themen (mit Komma getrennt)<input value={topics} onChange={(e) => setTopics(e.target.value)} /></Field>
         </Grid>
+        <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />
         <Row>
           <Button type="submit" $small>Speichern</Button>
           <Button type="button" $small $variant="ghost" onClick={() => onDone("")}>Abbrechen</Button>
@@ -214,7 +230,7 @@ function NewGoal() {
       <Muted $small>Ibis macht einen ersten Plan und fragt dich dann, ob ihr ihn zusammen anpasst.</Muted>
       <form onSubmit={async (e) => {
         e.preventDefault();
-        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: topics.split(",").map((t) => t.trim()).filter(Boolean) });
+        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics) });
         if (failed(r)) return setError(r.error);
         setError(""); setTitle(""); setTopics("");
         reload();
@@ -228,8 +244,8 @@ function NewGoal() {
             <Field>Fach<select value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
             <Field>{kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<input type="date" required={kind === "exam"} min={addDays(today(), 1)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           </Grid>
-          <Field>{kind === "exam" ? "Was kommt dran?" : "Was willst du üben?"}<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "exam" ? "z.B. Test Unité 2" : "z.B. Dezimalzahlen"} /></Field>
-          <Field>Themen (mit Komma getrennt)<input value={topics} onChange={(e) => setTopics(e.target.value)} placeholder="z.B. Stellenwerte, Runden" /></Field>
+          <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "exam" ? "z.B. Test Unité 2" : "z.B. Dezimalzahlen"} /></Field>
+          <TopicsField kind={kind} value={topics} onChange={setTopics} />
           <div><Button type="submit" disabled={!subject}>Eintragen</Button></div>
           {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
         </Stack>

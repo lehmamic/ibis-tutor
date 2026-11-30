@@ -194,3 +194,12 @@ export const Columns = styled.div`
   align-items: start;
   @media (max-width: 1250px) { grid-template-columns: 1fr; }
 `;
+
+// What comes in an exam: a short list in the goal card.
+export const TopicList = styled.ul`
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--muted);
+  font-size: 0.9rem;
+  li + li { margin-top: 2px; }
+`;

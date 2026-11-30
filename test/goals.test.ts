@@ -116,3 +116,13 @@ test("a goal can be deleted: its open steps and its exam appointment go away", a
   assert.equal((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.status === "open").length, 0);
   assert.match((await learning.takeEvents(KID)).at(-1)!.text, /deleted goal/);
 });
+
+test("what comes in an exam can be several longer lines", async () => {
+  await setUp();
+  const long = "Seiten 74–90: Wörter zur Familie, mon/ma/mes, Verben être und avoir im Präsens";
+  const { goal } = await goals.addGoal(KID, { title: "Test Unité 2", subject: "fr", kind: "exam", date: addDays(now, 10), topics: [long, ...Array.from({ length: 20 }, (_, i) => "Thema " + i)] }, "kid");
+  assert.equal(goal.topics[0], long);
+  assert.equal(goal.topics.length, 15);
+  const changed = await goals.updateGoal(KID, goal.id, { topics: [long + " und noch mehr"] }, "kid");
+  assert.equal(changed.topics[0], long + " und noch mehr");
+});

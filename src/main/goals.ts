@@ -18,6 +18,9 @@ export type NewStep = { date: string; minutes: number; kind: StepKind; title: st
 
 const KINDS: StepKind[] = ["practice", "flashcards", "worksheet", "practiceTest", "review", "homework"];
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+// What comes in an exam: one line each (e.g. "Seiten 74–90", "Wörter zur Familie").
+export const TOPIC_LENGTH = 120, MAX_TOPICS = 15;
+const cleanTopics = (list: unknown[]) => list.map((t) => text(t, TOPIC_LENGTH)).filter(Boolean).slice(0, MAX_TOPICS);
 
 // One change at a time per kid: two changes at once would read the same old file and lose one.
 const locks = new Map<string, Promise<unknown>>();
@@ -44,7 +47,7 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     const date = input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : undefined;
     if (kind === "exam" && (!date || date <= today())) throw new Error("An exam needs a date in the future.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
-    const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: (input.topics || []).map((t) => text(t, 60)).filter(Boolean).slice(0, 10), status: "active", created: new Date().toISOString() };
+    const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
     if (kind === "exam") {
       const appointments = await readKidFile(kidId, "appointments.json", []);
       let a = appointments.find((x) => x.type === "exam" && x.subject === goal.subject && x.date === date);
@@ -72,7 +75,7 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     }
     const before = { title: goal.title, date: goal.targetDate };
     if (change.title !== undefined) goal.title = text(change.title, 80) || goal.title;
-    if (change.topics) goal.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 10);
+    if (change.topics) goal.topics = cleanTopics(change.topics);
     if (change.subject) goal.subject = change.subject;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
     await writeKidFile(kidId, "goals.json", goals);
