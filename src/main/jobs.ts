@@ -111,7 +111,7 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   // Adults approve their own material: it goes straight into practising (when Claude found the subject).
   const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && !!job.subjectId;
   const approved = auto && (await decide(kidId, job.id, true).then(() => true, (e) => { console.error("[jobs] auto approve failed", e); return false; }));
-  if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). It waits for the parents' approval.`).catch(() => {});
+  if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It needs a subject before it can be practised." : "It waits for the parents' approval."}`).catch(() => {});
   notify();
 }
 

@@ -56,6 +56,8 @@ test("data folder: IBIS_HOME wins, then the chosen folder, then ~/.ibis-tutor", 
   assert.equal(location.resolveHome({}, file).source, "default");
   await fs.mkdir(path.join(dir, "data"));
   await write(file, { home: path.join(dir, "data") });
+  assert.equal(location.resolveHome({}, file).missing, true, "an empty folder (e.g. an unmounted drive) counts as missing");
+  await write(path.join(dir, "data", "version.json"), { format: 2 });
   assert.deepEqual(location.resolveHome({}, file), { home: path.join(dir, "data"), source: "chosen" });
   assert.match(location.configDir("darwin", {}, "/Users/kim"), /Library\/Application Support\/Ibis Tutor$/);
 });
@@ -147,4 +149,27 @@ test("data folder: a sub folder whose name starts with .. is inside", async () =
   const from = path.join(dir, "data");
   await write(path.join(from, "version.json"), { format: 2 });
   await assert.rejects(location.checkTarget(from, path.join(from, "..backup")), /nicht im alten/);
+});
+
+test("data folder: an empty start is marked, the confirmed folder gets no second sub folder, and the password copy follows", async () => {
+  const dir = await tempDir("round3");
+  const from = path.join(dir, "data");
+  await write(path.join(from, "version.json"), { format: 2 });
+  const file = path.join(dir, "location.json");
+
+  const empty = await location.changeHome(from, path.join(dir, "empty"), "use", file);
+  assert.equal(location.resolveHome({}, file).missing, undefined, "kids/ marks it as an Ibis folder");
+  assert.ok(await exists(path.join(empty, "kids")));
+
+  // the parents confirmed X/Ibis Tutor (which already has a file of its own): the data goes exactly there
+  const confirmed = path.join(dir, "docs", "Ibis Tutor");
+  await write(path.join(confirmed, "note.txt"), "mine");
+  assert.equal(await location.changeHome(from, confirmed, "copy", file), confirmed);
+
+  await location.refreshLock({ salt: "s", hash: "h" }, file);
+  assert.deepEqual(location.chosenLock(file), { salt: "s", hash: "h" });
+  await location.refreshLock(null, file);
+  assert.equal(location.chosenLock(file), null);
+  await location.refreshLock({ salt: "s", hash: "h" }, path.join(dir, "none.json")); // no chosen folder: nothing to do
+  assert.equal(await exists(path.join(dir, "none.json")), false);
 });

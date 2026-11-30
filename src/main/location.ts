@@ -41,7 +41,9 @@ export function resolveHome(env: NodeJS.ProcessEnv = process.env, locationFile: 
     const saved = JSON.parse(fsSync.readFileSync(locationFile, "utf8"));
     if (typeof saved?.home === "string" && path.isAbsolute(saved.home)) {
       const home = path.normalize(saved.home);
-      return fsSync.existsSync(home) ? { home, source: "chosen" } : { home, source: "chosen", missing: true };
+      // A drive that is not mounted often leaves an empty folder behind: without Ibis data it counts as missing.
+      const there = fsSync.existsSync(path.join(home, "version.json")) || fsSync.existsSync(path.join(home, "kids"));
+      return there ? { home, source: "chosen" } : { home, source: "chosen", missing: true };
     }
   } catch { /* no file or a broken one: use the default */ }
   return { home: DEFAULT_HOME, source: "default" };
@@ -51,6 +53,15 @@ export function resolveHome(env: NodeJS.ProcessEnv = process.env, locationFile: 
 // The copy of the parents' password fingerprint (null: there was no password, e.g. for adults).
 export function chosenLock(locationFile: string = LOCATION_FILE): unknown {
   try { return JSON.parse(fsSync.readFileSync(locationFile, "utf8"))?.parents ?? null; } catch { return null; }
+}
+
+// The parents changed the password or the mode: the copy in location.json must follow (null: no password).
+export async function refreshLock(lock: unknown, locationFile: string = LOCATION_FILE): Promise<void> {
+  let saved: Record<string, unknown>;
+  try { saved = JSON.parse(await fs.readFile(locationFile, "utf8")); } catch { return; } // the default folder: nothing to do
+  if (!saved || typeof saved !== "object") return;
+  if (lock) saved.parents = lock; else delete saved.parents;
+  await fs.writeFile(locationFile, JSON.stringify(saved, null, 2));
 }
 
 export async function forgetChosenHome(locationFile: string = LOCATION_FILE): Promise<void> {
@@ -78,11 +89,12 @@ export type FolderCheck = { path: string; ibisData: boolean };
 
 // Checks a folder the parents picked. A folder with other things in it (e.g. "Documents")
 // gets a sub folder "Ibis Tutor", so our files never mix with other files.
-export async function checkTarget(current: string, picked: unknown): Promise<FolderCheck> {
+// confirmed: the path checkTarget gave before (shown to the parents): no second sub folder is added.
+export async function checkTarget(current: string, picked: unknown, confirmed = false): Promise<FolderCheck> {
   if (typeof picked !== "string" || !path.isAbsolute(picked)) throw new Error("Bitte wähle einen Ordner.");
   let target = path.normalize(picked);
   const names = await entries(target);
-  if (names && names.filter((n) => !n.startsWith(".")).length > 0 && !(await hasIbisData(target))) target = path.join(target, "Ibis Tutor");
+  if (!confirmed && names && names.filter((n) => !n.startsWith(".")).length > 0 && !(await hasIbisData(target))) target = path.join(target, "Ibis Tutor");
   const from = path.normalize(current);
   if (target === from) throw new Error("Das ist schon der Datenordner.");
   if (inside(target, from) || inside(from, target)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
@@ -104,7 +116,7 @@ async function fileList(folder: string, prefix = ""): Promise<Map<string, number
 // "use":  the app starts with the new folder as it is (empty, or Ibis data from before).
 // Writes location.json only when everything worked. Returns the new folder.
 export async function changeHome(current: string, picked: unknown, mode: "copy" | "use", locationFile: string = LOCATION_FILE, lock: unknown = null): Promise<string> {
-  const { path: target, ibisData } = await checkTarget(current, picked);
+  const { path: target, ibisData } = await checkTarget(current, picked, true);
   if (mode === "copy") {
     if (ibisData) throw new Error("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
     const before = await fileList(current);
@@ -124,7 +136,8 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
       throw e;
     }
   } else {
-    await fs.mkdir(target, { recursive: true });
+    // kids/ marks the folder as an Ibis data folder, so an empty start is not taken for a missing drive later.
+    await fs.mkdir(path.join(target, "kids"), { recursive: true });
   }
   // Can we write there? (A read-only drive would make every save fail later.)
   const probe = path.join(target, ".ibis-write-test");

@@ -12,7 +12,7 @@ import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
-import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome } from "./location.ts";
+import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
@@ -149,7 +149,10 @@ handle("kids:update", async (id: string, d: KidChanges) => {
   if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || p.nickname;
   if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
   if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
-  if (parentsOpen()) { // only parents may change age, grade, goal and daily time
+  // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
+  const parentsFields = d.age !== undefined || d.grade !== undefined || d.goal !== undefined || d.maxMinutes !== undefined;
+  if (parentsFields) {
+    parentsOnly();
     if (d.age) p.age = Number(d.age) || p.age;
     if (d.grade !== undefined) p.grade = text(d.grade, 30);
     if (d.goal !== undefined) p.goal = text(d.goal, 60);
@@ -183,6 +186,7 @@ handle("parents:isOpen", () => parentsOpen());
 handle("parents:setPassword", async (pw: string) => {
   if (await password.hasPassword()) parentsOnly(); // only a logged-in parent may change an existing password
   await password.setPassword(pw);
+  if (!settings.isAdults()) await refreshLock(await password.readFingerprint()); // the copy that guards «Standardordner verwenden»
   parentsUntil = Date.now() + UNLOCKED_MS;
   return true;
 });
@@ -221,6 +225,7 @@ handle("settings:setMode", async (m: AppMode) => {
   }
   const wasAdults = settings.isAdults();
   await settings.saveSettings({ mode: m });
+  await refreshLock(m === "kids" ? await password.readFingerprint() : null);
   if (wasAdults && m === "kids") parentsUntil = Date.now() + UNLOCKED_MS; // the parents are still in their area
   return settingsView();
 });
