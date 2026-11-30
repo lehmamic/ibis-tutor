@@ -16,6 +16,7 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 npm install        # einmal: alle Bausteine herunterladen
 npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speichern)
 npm start          # fertige App bauen und starten
+npm run dist       # App packen: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac)
 npm test           # automatische Tests der Logik
 npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
@@ -26,6 +27,21 @@ Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) in
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
 Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev`.
+
+## App bauen und veröffentlichen
+
+`npm run dist` packt die App mit [electron-builder](https://www.electron.build) (Einstellungen in `electron-builder.yml`). Auf dem Mac entsteht ein `.dmg` für Apple Silicon und Intel: öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
+
+Auf GitHub laufen zwei Workflows (`.github/workflows/`):
+
+- **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App. Das `.dmg` hängt am Lauf unter «Artifacts».
+- **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg`. Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
+
+Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
+
+Die App ist noch nicht mit einem Apple-Zertifikat signiert, nur ad hoc. Beim ersten Öffnen sagt macOS deshalb, die App könne nicht überprüft werden. Dann: Systemeinstellungen → Datenschutz & Sicherheit → «Dennoch öffnen». Oder im Terminal: `xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"`.
+
+Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 
 ## Version und Migrationen
 

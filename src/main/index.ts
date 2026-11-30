@@ -14,6 +14,7 @@ import * as password from "./password.ts";
 import * as jobs from "./jobs.ts";
 import { safeSvg } from "./claude.ts";
 import { installPlugin } from "./plugin.ts";
+import { fixPath } from "./shellPath.ts";
 import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
@@ -291,6 +292,7 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 
 // ---------- Start ----------
 app.whenReady().then(async () => {
+  if (app.isPackaged) fixPath(); // started from the Finder: find "claude" in ~/.local/bin and the like
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
   // The About window shows our name and version (semver from package.json), not Electron's.
   // On macOS the icon there is the one from app.dock.setIcon; on Windows and Linux it comes from iconPath.
