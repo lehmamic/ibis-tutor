@@ -1,0 +1,55 @@
+# build.yml – Checks and packs the app on every push to main and every pull request.
+# The finished installer is attached to the run as an artifact (Actions tab → run → Artifacts).
+# release.yml calls this workflow too, so both build the app the same way.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            os: macos-latest
+            files: release/*.dmg
+          # Windows later: electron-builder.yml already has a "win" section (nsis installer).
+          # - name: windows
+          #   os: windows-latest
+          #   files: release/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Pack the app
+        run: npm run dist -- --publish never
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ibis-tutor-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14

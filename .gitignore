@@ -22,3 +22,6 @@ out/
 
 # build caches
 .swc/
+
+# packed app (npm run dist)
+release/

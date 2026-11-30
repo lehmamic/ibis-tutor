@@ -1,0 +1,36 @@
+# electron-builder.yml – How the finished app is packed (npm run dist).
+#   macOS:   a .dmg; open it and drag «Ibis Tutor» onto the Applications folder.
+#   Windows: an installer (.exe), ready for later.
+# The GitHub workflows in .github/workflows use this file too.
+appId: app.ibis.tutor
+productName: Ibis Tutor
+artifactName: Ibis-Tutor-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+files:
+  - out/**/*
+  - claude-plugin/**/*   # the skills, copied into the data folder at every start (src/main/plugin.ts)
+  - resources/**/*       # app icon for the Dock and the About window
+  - package.json
+asarUnpack:
+  - claude-plugin/**/*   # plain files, so the copy at start works like in development
+mac:
+  target:
+    - target: dmg
+      arch: universal    # one file for Apple Silicon and Intel Macs
+  icon: resources/icon.icns
+  category: public.app-category.education
+  identity: "-"          # no Apple certificate yet: sign ad hoc, so Apple Silicon Macs start it
+  hardenedRuntime: false # hardened runtime only makes sense with a real certificate
+dmg:
+  title: ${productName} ${version}
+  contents:
+    - { x: 140, y: 200 }
+    - { x: 400, y: 200, type: link, path: /Applications }
+win:
+  target: nsis
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+publish: null
