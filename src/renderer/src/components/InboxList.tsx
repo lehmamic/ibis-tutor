@@ -9,6 +9,7 @@ import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
 import { Icon, Lock, TriangleAlert } from "./Icon.tsx";
+import { Select } from "./Select.tsx";
 
 const Steps = styled.ul`
   list-style: none;
@@ -60,10 +61,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
             <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
             {job.status === "waiting" && job.materialId && (
               <Row>
-                <select aria-label="Fach korrigieren" value={job.subjectId} onChange={(e) => correct(job, { subject: e.target.value })}>
-                  {!job.subjectId && <option value="">– Fach wählen –</option>}
-                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <Select aria-label="Fach korrigieren" value={job.subjectId ?? ""} onChange={(subject) => correct(job, { subject })} placeholder="Fach wählen …" small auto
+                  options={subjects.map((s) => ({ value: s.id, label: s.name }))} />
                 <input aria-label="Themen korrigieren" defaultValue={(job.topics || []).join(", ")} placeholder="Themen, mit Komma getrennt"
                   onBlur={(e) => { const topics = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); if (topics.join() !== (job.topics || []).join()) correct(job, { topics }); }} />
               </Row>

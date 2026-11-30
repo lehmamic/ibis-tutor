@@ -13,7 +13,8 @@ export function Icon({ of: Of, size, label, className }: { of: LucideIcon; size?
 }
 
 export {
-  AlarmClock, ArrowRight, FolderOpen, KeyRound, Settings, TrendingUp, Users, Award, BookOpen, CalendarDays, Camera, Check, ChevronDown, ChevronUp, ClipboardCheck, FileText, Flame, Hand, ImageUp,
+  AlarmClock, ArrowRight, Award, BookOpen, CalendarDays, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardCheck, FileText, Flame, FolderOpen, Hand, ImageUp,
+  KeyRound, Settings, TrendingUp, Users,
   Images, Inbox, Layers, Library, Lightbulb, Lock, MessageCircleQuestion, Monitor, NotebookPen, Paperclip, PartyPopper, Pencil,
   PencilLine, Plus, Printer, RotateCcw, Send, Smile, Sparkles, Star, Sun, Target, Timer, Trash2, TriangleAlert, Upload, WandSparkles, X,
 } from "lucide-react";

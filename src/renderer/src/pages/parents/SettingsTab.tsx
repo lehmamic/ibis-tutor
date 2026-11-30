@@ -5,6 +5,7 @@ import { ibis, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, KeyRound, TriangleAlert } from "../../components/Icon.tsx";
 import { ChoiceCard, FolderPath } from "./parents.styled.tsx";
+import { Select } from "../../components/Select.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
@@ -66,6 +67,7 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
 }
 
 // ---------- Claude model ----------
+const OTHER = "__other__"; // the entry «Anderes Modell …» (no Claude model has this name)
 function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boolean; onChanged: () => Promise<void> }) {
   const known = MODEL_CHOICES.some((m) => m.id === model);
   const [other, setOther] = useState(!known); // «Anderes Modell …» chosen: a field for the name
@@ -86,14 +88,11 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
       {fixed && <Notice><Icon of={TriangleAlert} size={18} /> Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({model}).</Notice>}
       <Row>
         <Field>Modell
-          <select disabled={fixed} value={other ? "" : model} onChange={(e) => {
-            if (!e.target.value) return setOther(true);
+          <Select disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
+            if (v === OTHER) return setOther(true);
             setOther(false);
-            save(e.target.value);
-          }}>
-            {MODEL_CHOICES.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.hint})</option>)}
-            <option value="">Anderes Modell …</option>
-          </select>
+            save(v);
+          }} options={[...MODEL_CHOICES.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })), { value: OTHER, label: "Anderes Modell …" }]} />
         </Field>
         {other && (
           <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
@@ -119,16 +118,14 @@ function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => 
   return (
     <Sheet>
       <h2>Darstellung</h2>
-      <Field>Farben
-        <select value={theme} onChange={async (e) => {
-          const r = await ibis.setTheme(e.target.value as AppTheme);
+      <Row><Field>Farben
+        <Select value={theme} auto onChange={async (v) => {
+          const r = await ibis.setTheme(v as AppTheme);
           if (failed(r)) return setError(r.error);
           setError("");
           await onChanged();
-        }}>
-          {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </Field>
+        }} options={THEMES.map(([value, label]) => ({ value, label }))} />
+      </Field></Row>
       {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );
