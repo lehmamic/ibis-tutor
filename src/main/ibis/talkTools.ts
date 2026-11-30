@@ -7,6 +7,7 @@ import { z } from "zod";
 import { toolMaker } from "./toolMaker.ts";
 import { addGoal, planGoal, updateStep } from "../goals.ts";
 import { findSubject, listDueWords, listTasks } from "./library.ts";
+import { clarifyItem } from "../worksheetCheck.ts";
 import type { TalkEpisode } from "./talk.ts";
 
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
@@ -55,6 +56,9 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     }, (a) => talk.createWorksheet(a));
 
   tool("list_worksheets", "The last worksheets: id, code, title, status (created, returned, checked), step.", {}, () => talk.worksheets());
+
+  tool("resolve_unsure", "After a worksheet check with unsure items: you asked the kid what was written at task n, and you know whether it is right. Then this item counts.",
+    { worksheetId: z.string(), n: z.number().int().min(1), correct: z.boolean() }, (a) => clarifyItem(id, a.worksheetId, a.n, a.correct));
 
   tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best), or a subjectId. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     { stepId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional() }, (a) => talk.startPractice(a));

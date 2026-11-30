@@ -1,0 +1,104 @@
+// worksheetCheck.ts – A filled-in worksheet comes back as a photo. Was it right?
+//
+//  1. Claude reads the photo (skill ibis:worksheet-check) and only writes down what the kid wrote
+//     for each task number. It does not judge.
+//  2. mergeCheck compares that with the solutions saved with the sheet (check.ts, like in a practice).
+//     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
+//  3. applyCheck saves the result like a practice session and ticks off the plan step.
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import * as storage from "./storage.ts";
+import { askClaude } from "./claude.ts";
+import { updateStep } from "./goals.ts";
+import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
+import { checkNumber, checkWord, simplify } from "../shared/check.ts";
+import { starsFor } from "../shared/progress.ts";
+import type { ClaudeAnswer, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+
+const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");
+const baseId = (t: Task) => t.id.replace(/~w\d+$/, ""); // a variant counts for the task it was made from
+
+function judge(t: Task, read: string): { ok: boolean; tag?: string } {
+  if (t.kind === "choice") return { ok: simplify(read) === simplify(t.solutions[0]) };
+  if (t.kind === "number") return checkNumber(read, t.solutions[0]);
+  return checkWord(read, t.solutions);
+}
+
+// Claude's answer + the saved sheet → one result per task. Never trusts the answer blindly.
+export function mergeCheck(sheet: WorksheetRecord, answer: unknown): WorksheetItemResult[] {
+  const a = (answer && typeof answer === "object" ? answer : {}) as { code?: unknown; items?: unknown };
+  if (a.code && String(a.code).trim().toUpperCase() !== sheet.code) throw new Error(`Das Foto passt nicht zu Blatt ${sheet.code}.`);
+  const out = new Map<number, WorksheetItemResult>();
+  for (const raw of Array.isArray(a.items) ? a.items : []) {
+    const n = Number((raw as { n?: unknown })?.n);
+    if (!Number.isInteger(n) || n < 1 || n > sheet.tasks.length || out.has(n)) continue;
+    const read = String((raw as { read?: unknown }).read ?? "").trim().slice(0, 120);
+    const unsure = (raw as { unsure?: unknown }).unsure === true;
+    if (unsure) { out.set(n, { n, read, correct: null }); continue; }
+    if (!read) { out.set(n, { n, read, correct: false, tag: "leer" }); continue; } // left empty = not right
+    const r = judge(sheet.tasks[n - 1], read);
+    out.set(n, { n, read, correct: r.ok, ...(r.ok || !r.tag ? {} : { tag: r.tag }) });
+  }
+  return [...out.values()].sort((x, y) => x.n - y.n);
+}
+
+function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): SessionTask[] {
+  return items.filter((i) => i.correct !== null).map((i) => {
+    const t = sheet.tasks[i.n - 1];
+    return { topic: t.topic, level: t.level, correct: !!i.correct, attempts: 1, tag: i.correct ? undefined : i.tag || t.topic, taskId: baseId(t) };
+  });
+}
+
+// Saves the result: the sheet, a session (stars, stumbling blocks), and the plan step.
+export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
+  const tasks = sessionTasks(sheet, items);
+  const right = tasks.filter((t) => t.correct).length;
+  const session: Session = {
+    subject: sheet.subject, mode: sheet.test ? "practiceTest" : "worksheet", date: new Date().toISOString(), total: tasks.length, correct: right,
+    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
+  };
+  const { file } = await storage.recordSessionFile(kidId, session);
+  Object.assign(sheet, { status: "checked", check: items, sessionFile: file });
+  await writeWorksheet(kidId, sheet);
+  if (sheet.stepId) await updateStep(kidId, sheet.stepId, { status: "done", result: { right, total: tasks.length, worksheetId: sheet.id } }, "app").catch(() => {});
+  const unsure = items.filter((i) => i.correct === null);
+  await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) checked: ${right} of ${tasks.length} right` +
+    (unsure.length ? `, ${unsure.length} unsure (task ${unsure.map((u) => u.n).join(", ")}: ask the kid, then resolve_unsure)` : "") + ".");
+  return { right, total: tasks.length, unsure: unsure.length };
+}
+
+// The kid told Ibis what was written where the photo was unclear. The item now counts.
+export async function clarifyItem(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
+  const sheet = await readWorksheet(kidId, sheetId) as (WorksheetRecord & { sessionFile?: string }) | null;
+  if (!sheet || sheet.status !== "checked") throw new Error("Unknown or unchecked worksheet: " + sheetId);
+  const item = sheet.check?.find((i) => i.n === n);
+  if (!item || item.correct !== null) throw new Error(`Task ${n} is not unsure.`);
+  item.correct = correct;
+  await writeWorksheet(kidId, sheet);
+  if (sheet.sessionFile) {
+    const file = storage.sessionPath(kidId, sheet.sessionFile);
+    const session = await storage.readJson<Session | null>(file, null);
+    if (session) {
+      const t = sheet.tasks[n - 1];
+      session.tasks.push({ topic: t.topic, level: t.level, correct, attempts: 1, tag: correct ? undefined : t.topic, taskId: baseId(t) });
+      session.total++;
+      if (correct) { session.correct++; session.stars += starsFor(1); await storage.addStars(kidId, { stars: starsFor(1), total: 0, correct: 0 }); }
+      await storage.writeJson(file, session);
+    }
+  }
+  return `Task ${n} counts as ${correct ? "right" : "wrong"} now.`;
+}
+
+// ---------- The Claude part (run as a resumable job, see jobs.ts) ----------
+export async function readScan(kidId: string, sheet: WorksheetRecord): Promise<ClaudeAnswer> {
+  if (!sheet.scan) throw new Error("Zu diesem Blatt gibt es noch kein Foto.");
+  const scan = path.join(storage.kidFolder(kidId), "worksheets", path.basename(sheet.scan));
+  try { await fs.access(scan); } catch { throw new Error("Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück."); }
+  const instructions = "You check a filled-in worksheet of a Swiss primary school kid for the app Ibis Studio. Use the skill «ibis:worksheet-check». " +
+    "Read the photo and write down, for each task number, exactly what the kid wrote. Do not judge and do not correct. " +
+    "Never copy names or other private details. Answer with JSON only, in the format of the skill.";
+  const tasks = sheet.tasks.map((t, i) => ({ n: i + 1, question: plain(t), kind: t.kind, ...(t.choices ? { choices: t.choices } : {}) }));
+  const prompt = JSON.stringify({ sheetCode: sheet.code, title: sheet.title, file: "worksheets/" + path.basename(scan), tasks });
+  return askClaude({ instructions, prompt, folder: storage.kidFolder(kidId), tools: ["Read", "Skill"] });
+}

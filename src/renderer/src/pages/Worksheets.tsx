@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { failed, type WorksheetRecord } from "../../../shared/types.ts";
 import { ibis, useKid } from "../store.tsx";
-import { Button, Field, Grid, Muted, Notice, Pill, Sheet, Stack } from "../components/ui.styled.tsx";
+import { Button, ButtonLabel, Field, Grid, Muted, Notice, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
 import { ListRow } from "./pages.styled.tsx";
 
 const STATUS: Record<WorksheetRecord["status"], string> = { created: "zum Lösen", returned: "wird geprüft", checked: "geprüft" };
@@ -47,11 +47,36 @@ export function Worksheets() {
             <ListRow key={w.id} $columns="1fr auto auto" data-focus={w.id}>
               <div><h3>{w.test ? "📝 " : ""}{w.title}</h3><Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}</Muted></div>
               <Pill $tone={w.status === "checked" ? "good" : undefined}>{STATUS[w.status]}</Pill>
-              <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>Öffnen</Button>
+              <Row>
+                <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>Öffnen</Button>
+                {w.status === "created" && <ReturnButton sheetId={w.id} onDone={load} />}
+              </Row>
             </ListRow>
           ))}
         </Sheet>
       </Grid>
     </Stack>
+  );
+}
+
+// «Blatt zurückgeben»: choose the photo of the filled-in sheet. Ibis checks it and tells you in the panel.
+export function ReturnButton({ sheetId, onDone }: { sheetId: string; onDone?: () => void }) {
+  const { profile, reload } = useKid();
+  const [error, setError] = useState("");
+  return (
+    <>
+      <label>
+        <ButtonLabel $small>📷 Blatt zurückgeben</ButtonLabel>
+        <input type="file" accept="image/*,.pdf,.heic" hidden onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const r = await ibis.returnWorksheet(profile.id, sheetId, { name: file.name, bytes: await file.arrayBuffer() });
+          setError(failed(r) ? r.error : "");
+          onDone?.();
+          reload();
+        }} />
+      </label>
+      {error && <Muted $small>⚠️ {error}</Muted>}
+    </>
   );
 }

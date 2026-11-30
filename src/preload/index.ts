@@ -36,6 +36,7 @@ const api = {
   createWorksheet: ask("worksheets:create"),
   listWorksheets: ask("worksheets:list"),
   openWorksheet: ask("worksheets:open"),
+  returnWorksheet: ask("worksheets:return"),
   // learning goals and the plan
   addGoal: ask("goals:add"),
   updateStep: ask("goals:updateStep"),

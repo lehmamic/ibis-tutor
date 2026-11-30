@@ -26,7 +26,8 @@ const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "b
 };
 
 export function Material() {
-  const { profile, subjects, inbox, reload } = useKid();
+  const { profile, subjects, inbox: allJobs, reload } = useKid();
+  const inbox = allJobs.filter((j) => j.kind !== "worksheet-check"); // returned worksheets are shown with the plan
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? "");
   const [over, setOver] = useState(false);
   const [error, setError] = useState("");

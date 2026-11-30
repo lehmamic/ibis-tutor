@@ -236,6 +236,13 @@ handle("worksheets:create", async (id: string, input: { stepId?: string; subject
   return sheet;
 });
 handle("worksheets:list", (id: string) => listWorksheets(storage.checkId(id)));
+// The filled-in sheet comes back as a photo. Claude checks it in the background (a resumable job).
+handle("worksheets:return", async (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => {
+  if (!/^ws-[a-z0-9-]+$/.test(String(sheetId))) throw new Error("Invalid worksheet");
+  if (!(file?.bytes instanceof ArrayBuffer) || file.bytes.byteLength > 25_000_000) throw new Error("Das Foto ist zu gross.");
+  await jobs.returnWorksheet(storage.checkId(id), String(sheetId), { name: text(file.name, 80), bytes: file.bytes }, () => win?.webContents.send("news", "worksheets"));
+  return true;
+});
 handle("worksheets:open", (id: string, sheetId: string) => {
   if (!/^ws-[a-z0-9-]+$/.test(String(sheetId))) throw new Error("Invalid worksheet");
   openFile(worksheets.worksheetPdf(storage.checkId(id), String(sheetId)));

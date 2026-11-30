@@ -62,3 +62,64 @@ test("without Ibis, a sheet for a plan step is picked by the fixed rule", async 
   assert.ok(sheet.tasks.length >= 4);
   assert.ok(sheet.tasks.every((t) => t.topic === "Stellenwerte"));
 });
+
+// ---------- Giving a sheet back ----------
+const check = await import("../src/main/worksheetCheck.ts");
+const jobs = await import("../src/main/jobs.ts");
+
+async function sheetWithTasks() {
+  await storage.writeKidFile(KID, "tasks.json", [
+    ...Array.from({ length: 12 }, (_, i) => task(i + 1)),
+    { id: "w-1", subject: "ma", topic: "Wörter", level: 1, kind: "word", question: ["Schwester"], solutions: ["la sœur"], explain: "", hint: "" },
+    { id: "c-1", subject: "ma", topic: "Wahl", level: 1, kind: "choice", question: ["Welche?"], choices: ["mon", "ma", "mes"], solutions: ["mes"], explain: "", hint: "" },
+  ]);
+  return sheets.createWorksheet(KID, { subject: "ma", title: "Zurück", taskIds: ["t-1", "t-2", "w-1", "c-1"] }, print);
+}
+
+test("mergeCheck uses the stored solutions and ignores numbers that do not exist", async () => {
+  const sheet = await sheetWithTasks();
+  const items = check.mergeCheck(sheet, { code: sheet.code.toLowerCase(), items: [
+    { n: 0, read: "x" }, { n: 1, read: "100" }, { n: 2, read: "2,00" }, { n: 3, read: "la soeur" }, { n: 4, read: "ma", unsure: true }, { n: 9, read: "1" },
+  ] });
+  assert.deepEqual(items.map((i) => i.n), [1, 2, 3, 4]);
+  assert.deepEqual(items.map((i) => i.correct), [true, false, true, null]);
+  assert.throws(() => check.mergeCheck(sheet, { code: "ZZZ", items: [] }), /passt nicht zu Blatt/);
+  // a task the kid left empty is wrong, not unsure
+  assert.equal(check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: "" }] })[0].correct, false);
+});
+
+test("a checked sheet counts like a practice, without the unsure items, and ticks off its step", async () => {
+  const sheet = await sheetWithTasks();
+  await storage.writeKidFile(KID, "plan.json", [{ id: "s-ws", subject: "ma", date: "2026-12-01", minutes: 15, kind: "worksheet", title: "Blatt", focus: [], status: "open" }]);
+  sheet.stepId = "s-ws";
+  const items = check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: "100" }, { n: 2, read: "7" }, { n: 3, read: "?", unsure: true }, { n: 4, read: "mes" }] });
+  await check.applyCheck(KID, sheet, items);
+  const [saved] = await storage.recentSessions(KID);
+  assert.equal(saved.mode, "worksheet");
+  assert.equal(saved.worksheetId, sheet.id);
+  assert.equal(saved.total, 3);
+  assert.equal(saved.correct, 2);
+  const step = (await storage.readKidFile(KID, "plan.json", []))[0];
+  assert.equal(step.status, "done");
+  assert.deepEqual([step.result?.right, step.result?.total], [2, 3]);
+  // later the kid tells Ibis what was written at task 3
+  await check.clarifyItem(KID, sheet.id, 3, true);
+  const [after] = await storage.recentSessions(KID);
+  assert.equal(after.total, 4);
+  assert.equal(after.correct, 3);
+  await assert.rejects(check.clarifyItem(KID, sheet.id, 1, false), /not unsure/);
+});
+
+test("a check that was interrupted is started again at the next start", async () => {
+  const sheet = await sheetWithTasks();
+  sheet.status = "returned";
+  sheet.scan = sheet.id + "-scan.jpg"; // the photo is missing: the job ends with a clear error instead of hanging
+  const { writeWorksheet } = await import("../src/main/learning.ts");
+  await writeWorksheet(KID, sheet);
+  await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-77.json"), { id: "job-77", kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: "ma", subject: "Mathe", title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() });
+  assert.ok((await jobs.resumeJobs(() => {})) >= 1);
+  await new Promise((r) => setTimeout(r, 50));
+  const job = (await jobs.inbox(KID)).find((j) => j.id === "job-77")!;
+  assert.equal(job.status, "failed");
+  assert.match(job.error!, /Foto/);
+});

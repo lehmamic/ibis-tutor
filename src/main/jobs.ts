@@ -8,6 +8,8 @@ import path from "node:path";
 import { kidFolder, listKids, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
+import { readWorksheet, writeWorksheet } from "./learning.ts";
+import { applyCheck, mergeCheck, readScan } from "./worksheetCheck.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
 // ---------- 2. Draw an avatar ----------
@@ -66,7 +68,9 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     job.status = "running";
     delete job.error;
     await writeJson(jobFile(kidId, job.id), job); // remember the attempt before Claude starts
-    const result = (job.kind ?? (job.file ? "material" : "exercises")) === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
+    const kind = job.kind ?? (job.file ? "material" : "exercises");
+    if (kind === "worksheet-check") return await runCheck(kidId, job);
+    const result = kind === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
     const data = result.ok ? jsonFromText(result.text) : null;
     if (data) Object.assign(job, { status: "waiting", title: job.file ? String(data.title || job.file).slice(0, 120) : job.title, result: clean(data) });
     else Object.assign(job, { status: "failed", error: result.ok ? "Claude hat kein lesbares Ergebnis geliefert." : result.error });
@@ -74,9 +78,39 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     Object.assign(job, { status: "failed", error: e instanceof Error ? e.message : String(e) });
   } finally {
     busy.delete(kidId + "/" + job.id);
+    await writeJson(jobFile(kidId, job.id), job);
+    notify();
   }
+}
+
+// ---------- 5. Check a worksheet that came back as a photo ----------
+const SCAN = /\.(jpe?g|png|heic|pdf)$/i;
+
+export async function returnWorksheet(kidId: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }, notify: () => void): Promise<Job> {
+  const sheet = await readWorksheet(kidId, sheetId);
+  if (!sheet) throw new Error("Unbekanntes Arbeitsblatt");
+  const ext = (SCAN.exec(String(file.name))?.[1] || "").toLowerCase();
+  if (!ext) throw new Error("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
+  sheet.scan = sheet.id + "-scan." + ext;
+  sheet.status = "returned";
+  await fs.writeFile(path.join(kidFolder(kidId), "worksheets", sheet.scan), Buffer.from(file.bytes));
+  await writeWorksheet(kidId, sheet);
+  const job: Job = { id: newJobId(), kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: sheet.subject, subject: sheet.subject, title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() };
   await writeJson(jobFile(kidId, job.id), job);
   notify();
+  runJob(kidId, job, notify).catch(() => {});
+  return job;
+}
+
+async function runCheck(kidId: string, job: Job): Promise<void> {
+  const sheet = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
+  if (!sheet) throw new Error("Das Arbeitsblatt gibt es nicht mehr.");
+  if (sheet.status === "checked") { job.status = "approved"; return; } // already done (e.g. checked before a crash)
+  const result = await readScan(kidId, sheet);
+  const data = result.ok ? jsonFromText(result.text) : null;
+  if (!data) throw new Error(result.ok ? "Claude konnte das Foto nicht lesen." : result.error);
+  const { right, total, unsure } = await applyCheck(kidId, sheet, mergeCheck(sheet, data));
+  Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
 }
 
 async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {

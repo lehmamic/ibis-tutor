@@ -138,6 +138,7 @@ export type WorksheetRecord = {
   status: "created" | "returned" | "checked";
   scan?: string;            // file name of the photo of the filled-in sheet
   check?: WorksheetItemResult[];
+  sessionFile?: string;     // the session the check was saved as
 };
 
 // ---------- Ibis' memory between conversations ----------
@@ -179,7 +180,8 @@ export type Job = {
   topics?: string[];
   goalId?: string;
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
-  kind?: "material" | "exercises"; // missing in jobs from older versions: then "file" decides
+  kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
+  worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)
   file: string;
   subjectId: SubjectId;
@@ -291,6 +293,7 @@ export type IbisApi = {
   createWorksheet: (id: string, input: { stepId?: string; subjectId?: string }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
+  returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;

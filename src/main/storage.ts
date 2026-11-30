@@ -83,14 +83,33 @@ export async function listKids(): Promise<Profile[]> {
 }
 
 // One file per practice session, named after the time it was saved.
-export async function saveSession(id: string, session: Session): Promise<void> {
-  const name = new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+// Returns the file name, e.g. "2026-12-01T16-30-00-000Z.json".
+let lastName = "";
+export async function saveSession(id: string, session: Session): Promise<string> {
+  let name = new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+  if (name <= lastName) name = lastName.replace(/\.json$/, "") + "-1.json"; // two sessions in the same millisecond
+  lastName = name;
   await writeJson(path.join(kidFolder(id), "sessions", name), session);
+  return name;
 }
+
+export const sessionPath = (id: string, name: string) => {
+  if (!/^[\w.-]+\.json$/.test(name)) throw new Error("Invalid session file");
+  return path.join(kidFolder(id), "sessions", name);
+};
 
 // Save a session and update stars, the streak (days in a row) and badges. Returns the new profile.
 export async function recordSession(id: string, session: Session): Promise<Profile> {
-  await saveSession(id, session);
+  return (await recordSessionFile(id, session)).profile;
+}
+
+export async function recordSessionFile(id: string, session: Session): Promise<{ profile: Profile; file: string }> {
+  const file = await saveSession(id, session);
+  return { profile: await addStars(id, session), file };
+}
+
+// Stars, the streak (days in a row) and badges for a saved session.
+export async function addStars(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
   const p = await readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new Error("Kind nicht gefunden");
   const today = new Date().toISOString().slice(0, 10);
