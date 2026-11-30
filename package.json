@@ -1,5 +1,5 @@
 {
-  "name": "ibis-studio",
+  "name": "ibis-tutor",
   "productName": "Ibis Tutor",
   "version": "0.1.0",
   "description": "Ibis Tutor: a learning app for kids. Plan exams, practise, learn study techniques. Claude Code helps in the background.",
@@ -8,7 +8,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "prebuild": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "node --test test/*.test.ts"
