@@ -217,6 +217,13 @@ Fotos von Heftseiten gehen schon heute zum Material-Job. Neu gilt:
 
 Das Bild wird nicht beschnitten.
 
+### Unterbrechungen *(von Michael)*
+
+Nichts darf nach einem Absturz oder beim Schliessen der App in der Luft hängen bleiben.
+- **Hintergrund-Jobs** (Material lesen, Text-Material, Arbeitsblatt-Scan prüfen) werden als Datei gespeichert, bevor Claude startet. Beim nächsten Start laufen alle unterbrochenen Jobs automatisch weiter, wie `resumeJobs` es heute schon für Material macht. Nach 3 Versuchen gilt ein Job als fehlgeschlagen und bekommt den Knopf «Nochmals versuchen».
+- **Episoden:** Eine unterbrochene Übung wird beim Start als Ereignis gemeldet. Schon beantwortete Aufgaben werden als Session gespeichert, und Ibis bietet an, weiterzumachen. Eine unterbrochene talk-Episode braucht nichts, weil ihr Gedächtnis in den Dateien liegt.
+- **Test:** Für jede Job-Art gibt es einen Test, der einen unterbrochenen Job beim Start wieder aufnimmt.
+
 ### Migration
 
 Es kommen nur neue Dateien und optionale Felder dazu. Bestehende Dateien ändern ihr Format nicht, darum braucht es keinen Migrationsschritt. Jeder neue Leser gibt einen Standardwert zurück, wenn eine Datei fehlt oder kaputt ist. *(Entscheid des Entwurfs. Der versionierte Migrationsmechanismus bleibt die eigene Aufgabe «Ibis Studio: versionierte Migrationen für den Datenordner einbauen» (^tiab).)*
