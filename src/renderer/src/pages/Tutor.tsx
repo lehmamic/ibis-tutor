@@ -1,6 +1,6 @@
 // Tutor.tsx – "Mit Ibis üben": Ibis (Claude) leads the whole session.
 //
-// This page decides nothing by itself. It shows what Ibis puts on the screen (src/main/tutor/)
+// This page decides nothing by itself. It shows what Ibis puts on the screen (src/main/ibis/)
 // and sends what you do back: your answer, «Hilfe» or «Fertig für heute». Questions go to the Ibis panel.
 // Whether an answer is right is checked by the engine room, not by Claude.
 import { useEffect, useState } from "react";

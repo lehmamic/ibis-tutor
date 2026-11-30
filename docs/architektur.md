@@ -7,7 +7,7 @@ Ibis Studio ist wie ein Restaurant:
 - **Die Oberfläche** (`src/renderer`) ist der Gastraum. Dort sitzt du, siehst die Karte und bestellst.
 - **Die Brücke** (`src/preload`) ist die Durchreiche zur Küche. Nur was dort durchpasst, kommt in die Küche.
 - **Der Maschinenraum** (`src/main`) ist die Küche. Dort wird gespeichert, geprüft und gekocht.
-- **Claude Code** ist die Gastgeberin. Beim Üben («Mit Ibis üben») begleitet sie dich durch das ganze Essen: Sie entscheidet, was als Nächstes auf den Tisch kommt, und fragt nach, wie es geschmeckt hat. Dafür hat sie ein Bestell-Tablet, mit dem sie direkt in den Gastraum zeigen kann, was kommt: den **MCP-Server** `ibis`. Für besondere Aufträge geht sie auch in die Küche, zum Beispiel «Lies dieses Foto und mach Übungen daraus».
+- **Claude Code** ist die Gastgeberin (Ibis). Sie sitzt bei dir am Tisch (die Ibis-Spalte rechts) und begleitet dich durch das ganze Essen: Sie plant mit dir, was es wann gibt (Lernziele und Lernplan), entscheidet beim Üben, was als Nächstes kommt, und fragt nach, wie es geschmeckt hat. Dafür hat sie ein Bestell-Tablet, mit dem sie direkt in den Gastraum zeigen kann, was kommt: den **MCP-Server** `ibis`. Für besondere Aufträge geht sie auch in die Küche, zum Beispiel «Lies dieses Foto und mach Übungen daraus».
 - **Der Ordner `~/.ibis-studio`** ist die Vorratskammer. Dort liegt alles als Dateien.
 
 ```
@@ -20,25 +20,54 @@ Ibis Studio ist wie ein Restaurant:
                                                       ~/.ibis-studio/kids/<id>/*.json
 ```
 
-## Ein Foto wird zur Übung
+## Ibis begleitet alles: Ziele, Plan, Üben, Arbeitsblätter
 
-1. Auf der Seite **Material** ziehst du ein Foto hinein (`pages/Material.tsx`).
+Ibis sitzt rechts auf jeder Seite (`components/IbisPanel.tsx`). Du kannst alles auch selbst machen; Ibis merkt es und reagiert.
+
+```
+ Anlass                    Lernziel (goals.json)          Plan (plan.json)                   Ergebnis
+ «Prüfung am 4.12.» ──▶   Prüfung oder Thema      ──▶   Schritte mit Datum:          ──▶  abgehakt, mit «7 von 9»
+  (von Hand oder           erster Plan nach fester        Üben · Lernkartei · Blatt ·       ──▶ Ibis passt den Plan an
+   im Gespräch)            Regel, dann fragt Ibis:        Probeprüfung · Wiederholen
+                           «zusammen oder mach du?»
+```
+
+**Gespräche schneiden («Episoden»).** Ibis führt kein endloses Gespräch. Jede Tätigkeit ist ein kurzes, eigenes Claude-Gespräch (`src/main/ibis/`):
+
+| Episode | Wann | Ende |
+|---|---|---|
+| **talk** (`talk.ts`, Skill `ibis:companion`) | beim Öffnen der App, wenn du Ibis schreibst | nach 15 Minuten Ruhe oder 30 Runden |
+| **practice** (`practice.ts`, Skill `ibis:practice-session`) | eine Übung oder Probeprüfung am Bildschirm | `finish_session` |
+| **Jobs** (`jobs.ts`) | Material lesen, Text-Material, Scan eines Blatts prüfen | eine Antwort |
+
+- Das **Gedächtnis** liegt in Dateien, nicht im Gespräch. Am Ende einer talk-Episode schreibt Ibis eine Notiz ins Lernjournal (`journal.jsonl`). Jede neue Episode holt sich mit `get_overview` Ziele, Plan, Ergebnisse, Journal und die neuen Ereignisse.
+- **Ereignisse** (`events.jsonl`): Was du von Hand tust (Prüfung eintragen, Schritt abhaken …), geht sofort an Ibis, wenn Ibis gerade da ist. Sonst kommt es mit der nächsten Zusammenfassung (`learning.ts`, `goals.ts`).
+- Während einer Übung gehört die Spalte der Übung. Gleichzeitig startet im Hintergrund schon das nächste talk-Gespräch («vorgewärmt»). Nach der Übung ist Ibis also sofort da, hört das Ergebnis und passt den Plan an (`host.ts`).
+- **Ibis plant, die App prüft**: `plan_goal` wird mit festen Regeln geprüft (`shared/plan.ts`): kein Datum in der Vergangenheit oder nach der Prüfung, freie Tage bleiben frei, höchstens so viele Minuten pro Tag, wie die Eltern erlauben.
+- **Arbeitsblätter** (`worksheets.ts`): Ibis stellt sie aus freigegebenen Aufgaben zusammen. Jedes Blatt wird gespeichert und hat einen Code (z.B. `A7K`). Kommt es als Foto zurück, liest Claude nur ab, was du geschrieben hast (Skill `ibis:worksheet-check`). Ob es stimmt, prüft die App selbst (`worksheetCheck.ts`). Das Ergebnis zählt wie eine Übung und hakt den Schritt ab.
+- **Probeprüfung**: Du wählst «Auf Papier» (Blatt im Prüfungsstil) oder «Am Bildschirm» (Übung im Prüfungsmodus: ein Versuch, keine Tipps, Auflösung am Schluss).
+- **Nichts hängt in der Luft**: Jobs stehen als Datei im Eingang, bevor Claude startet, und laufen nach einem Absturz beim nächsten Start weiter (`resumeJobs`). Eine laufende Übung liegt in `tutor/current.json` und wird nach einem Absturz gespeichert (`recoverPractice`).
+- **Ohne Claude** zeigt die Spalte «Ibis macht gerade Pause». Alles geht trotzdem von Hand: der Plan nach fester Regel, Arbeitsblätter nach fester Regel, allein üben.
+
+## Ein Foto (oder ein Text) wird zur Übung
+
+1. Auf der Seite **Material** ziehst du ein Foto hinein oder schreibst auf, was du lernen musst (`pages/Material.tsx`). Ein Fach musst du nicht wählen.
 2. Die Oberfläche ruft `window.ibis.uploadMaterial(…)` auf. Die Brücke gibt das an den Maschinenraum weiter.
 3. Der Maschinenraum prüft den Dateinamen, speichert das Foto in `material/` und startet `readMaterial` (`main/jobs.ts`).
-4. `readMaterial` startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen.
+4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Themen und das passende Lernziel; du kannst das vor der Freigabe korrigieren.
 5. Claude antwortet mit JSON. `clean()` und `cleanTask()` werfen alles weg, was nicht passt, zum Beispiel eine Auswahlaufgabe, bei der die richtige Antwort fehlt.
 6. Das Ergebnis landet im **Eingang** (`inbox/`). Die Oberfläche bekommt die Nachricht «news» und lädt neu.
-7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`.
+7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Bereich gibt es eine Übersicht nach Fach und Thema (`material.ts`).
 8. Auf der Seite **Üben** führt Ibis (Claude) durch die Übung, siehe unten. Ohne Claude wählt `pickTasks` passende Übungen aus, und `nextDifficulty` passt die Stufe an.
 
-## Üben mit Ibis: Claude führt, die Oberfläche zeigt
+## Eine Übung mit Ibis im Detail
 
 Beim Üben ist Claude Code die ganze Zeit dabei. Die Oberfläche entscheidet nichts selbst, sie ist nur das Gesicht von Ibis.
 
 ```
- Oberfläche (Tutor.tsx)                Maschinenraum (src/main/tutor/)                     Claude Code
+ Oberfläche (Tutor.tsx)                Maschinenraum (src/main/ibis/)                      Claude Code
  ┌─────────────────────┐  Antwort,    ┌──────────────────────────────┐  «[app] Antwort    ┌──────────────────┐
- │ Ibis-Sprechblasen   │  Hilfe,      │ TutorSession                 │   falsch, Akzent»  │ Skill            │
+ │ Ibis-Sprechblasen   │  Hilfe,      │ PracticeEpisode              │   falsch, Akzent»  │ Skill            │
  │ Aufgabe, Eingabe    │ ───────────▶ │  • prüft die Antwort selbst  │ ─────────────────▶ │ ibis:practice-   │
  │ Fortschritt, Sterne │  Frage       │  • merkt sich alles          │                    │ session          │
  │                     │ ◀─────────── │  • schickt die Ansicht       │ ◀───────────────── │ (+ teach, Mathe) │
@@ -46,9 +75,9 @@ Beim Üben ist Claude Code die ganze Zeit dabei. Die Oberfläche entscheidet nic
                                       └──────────────────────────────┘  finish_session …
 ```
 
-1. «Mit Ibis üben» ruft `window.ibis.tutorStart(…)`. Der Maschinenraum startet Claude Code und lässt es offen, solange die Übung dauert (`startConversation` in `claude.ts`, Format «stream-json»).
-2. Claude bekommt den Skill `ibis:practice-session` und nur die Werkzeuge des MCP-Servers `ibis`. Der Server läuft im Maschinenraum (`tutor/server.ts`), nur auf diesem Computer und nur mit einem geheimen Schlüssel pro Übung.
-3. Claude ruft die Werkzeuge auf (`tutor/tools.ts`): `get_learner` (Profil, Fächer, Prüfungen, letzte Übungen), `list_tasks`, `list_due_words`, `show_task`, `show_variant`, `say`, `show_solution` und `finish_session`. Jeder Aufruf ändert sofort, was du siehst.
+1. «Mit Ibis» an einem Schritt ruft `window.ibis.practiceStart(…)`. Der Maschinenraum startet Claude Code und lässt es offen, solange die Übung dauert (`startConversation` in `claude.ts`, Format «stream-json»).
+2. Claude bekommt den Skill `ibis:practice-session` und nur die Werkzeuge des MCP-Servers `ibis`. Der Server läuft im Maschinenraum (`ibis/server.ts`), nur auf diesem Computer und nur mit einem geheimen Schlüssel pro Gespräch.
+3. Claude ruft die Werkzeuge auf (`ibis/practiceTools.ts`): `get_learner` (Profil, Fächer, Prüfungen, letzte Übungen), `list_tasks`, `list_due_words`, `show_task`, `show_variant`, `say`, `show_solution` und `finish_session`. Jeder Aufruf ändert sofort, was du siehst.
 4. Du antwortest. Der Maschinenraum prüft die Antwort selbst (`checkWord`, `checkNumber`) und zeigt sofort «Richtig» oder «Noch nicht ganz». Dann sagt er Claude, was passiert ist. Claude antwortet mit einem Tipp oder der nächsten Aufgabe.
 5. Claude darf nur freigegebene Aufgaben zeigen, oder **Varianten** davon (gleiche Art, neue Zahlen). Varianten prüft `cleanTask`, genau wie Übungen aus dem Material.
 6. Am Schluss speichert `finish_session` die Übung wie jede andere (Sterne, Lernkartei, Stufe höchstens eine Stufe anders) und eine kurze Zusammenfassung für die Eltern.
@@ -60,8 +89,10 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 
 | Skill | Wofür |
 |---|---|
-| `ibis:material` | Fotos und PDFs lesen, Übungen daraus machen |
-| `ibis:practice-session` | eine Übung führen: Ablauf, Werkzeuge, Regeln |
+| `ibis:material` | Fotos, PDFs und Texte lesen, Fach und Thema erkennen, Übungen daraus machen |
+| `ibis:companion` | der Nachhilfelehrer nebenan: begrüssen, Ziele planen, auf Ergebnisse reagieren |
+| `ibis:practice-session` | eine Übung führen: Ablauf, Werkzeuge, Regeln, Prüfungsmodus |
+| `ibis:worksheet-check` | ein ausgefülltes Blatt vom Foto ablesen (ohne zu bewerten) |
 | `ibis:teach` | wie man gut lernt: abrufen statt nachlesen, verteilt üben, gerade genug schwierig |
 | `ibis:solve-math-rigorously` | Mathe lösen und prüfen, kindgerecht erklären, den ersten Fehler finden |
 

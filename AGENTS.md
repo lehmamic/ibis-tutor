@@ -1,14 +1,17 @@
 # Ibis Studio
 
-Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code steht hinter dem Üben: In «Mit Ibis üben» führt Claude die ganze Übung und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/tutor/`). Daneben erledigt es Jobs mit festem Auftrag (Material lesen, Avatar). Siehe `README.md` und `docs/architektur.md`.
+Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-studio` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code (Ibis) begleitet alles wie ein Nachhilfelehrer: Lernziele, Lernplan, Übungen, Arbeitsblätter. Es sitzt in einer Spalte auf jeder Seite und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/ibis/`). Die Arbeit ist in kurze Gespräche geschnitten (talk, practice, Jobs); das Gedächtnis liegt in Dateien (Plan, Lernjournal, Ereignisse). Siehe `README.md` und `docs/architektur.md`.
 
 - Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak. Den Aufbau gleich halten wie im DM-Tool (`~/Data/Repositories/DM-Tool/src/studio`).
 - Code, Bezeichner, Kommentare, MCP-Tools (Namen, Beschreibungen, Parameter) und Anweisungen an Claude (System-Prompts, Skills) auf Englisch, einfach formuliert (Levin liest mit). Texte in der App und alles, was das Kind von Claude liest, auf Deutsch (Schweizer Schreibweise, ss).
 - Claude-Integration:
-  - Die Skills liegen im Plugin `claude-plugin/` (`ibis:material`, `ibis:practice-session`, `ibis:teach`, `ibis:solve-math-rigorously`) und gehen mit `--plugin-dir` an jeden Claude-Aufruf. `teach` und `solve-math-rigorously` sind Kopien, Herkunft und Änderungen in `claude-plugin/VENDORED.md`.
+  - Die Skills liegen im Plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:teach`, `ibis:solve-math-rigorously`) und gehen mit `--plugin-dir` an jeden Claude-Aufruf. `teach` und `solve-math-rigorously` sind Kopien, Herkunft und Änderungen in `claude-plugin/VENDORED.md`.
   - Jeder Claude-Aufruf läuft mit `--setting-sources project` und `--strict-mcp-config`: keine Skills, Plugins, Hooks, MCP-Server oder `CLAUDE.md` vom Rechner.
   - Claude bestimmt den Ablauf, aber der Hauptprozess prüft die Antworten (`src/shared/check.ts`), zeigt Lösungen erst nach der Aufgabe und nimmt nur freigegebene Aufgaben oder geprüfte Varianten davon (`cleanTask`).
-  - Neue MCP-Tools gehören in `src/main/tutor/tools.ts`, mit einem Test in `test/tutor.test.ts`.
+  - Neue MCP-Tools gehören in `src/main/ibis/talkTools.ts` oder `practiceTools.ts`, mit einem Test in `test/talk.test.ts` oder `test/practice.test.ts`.
+  - Was das Kind von Hand tut, wird ein Ereignis (`pushEvent`), damit Ibis es erfährt. Pläne von Ibis prüft `src/shared/plan.ts`.
+  - Hintergrund-Jobs und laufende Übungen müssen einen Absturz überstehen (Job-Datei vor dem Start, `tutor/current.json`).
+  - Live-Test gegen das echte Claude Code: `node scripts/live-ibis.ts` (nicht Teil von `npm test`).
 - Datenordner `~/.ibis-studio`: Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
   - Der Ordner trägt eine Formatversion (z.B. `~/.ibis-studio/version.json`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
   - Eine Migration macht vorher eine Sicherung und lässt sich gefahrlos zweimal ausführen. Jede bekommt einen Test mit einem Ordner im alten Format.

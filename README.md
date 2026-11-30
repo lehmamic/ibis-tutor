@@ -1,6 +1,6 @@
 # Ibis Studio
 
-Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfungen und Hausaufgaben, beim Üben in kurzen Einheiten und beim Lernen von Lerntechniken. Claude Code steckt hinter allem: In «Mit Ibis üben» führt es durch die ganze Übung, wählt die Aufgaben, gibt Tipps und passt die Stufe an. Daneben liest es fotografierte Heftseiten, macht daraus Übungen und beantwortet Fragen im Mini-Chat «Frag Ibis».
+Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfungen und Hausaufgaben, beim Üben in kurzen Einheiten und beim Lernen von Lerntechniken. Claude Code steckt hinter allem: Ibis sitzt rechts auf jeder Seite wie ein Nachhilfelehrer. Es plant mit dir Prüfungen und Themen, führt durch Übungen, macht Arbeitsblätter, prüft sie vom Foto und passt den Plan nach jedem Ergebnis an. Daneben liest es fotografierte Heftseiten oder getippte Themen und macht daraus Übungen.
 
 Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
@@ -18,6 +18,7 @@ npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speich
 npm start          # fertige App bauen und starten
 npm test           # automatische Tests der Logik
 npm run typecheck  # TypeScript prüft alle Dateien
+node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
 Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code funktioniert alles andere weiterhin.
@@ -28,7 +29,7 @@ Die Daten liegen in `~/.ibis-studio`, pro Kind ein Ordner. Zum Ausprobieren mit 
 
 | Ordner | Was drin ist |
 |---|---|
-| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Claude Code starten, MCP-Server für «Mit Ibis üben» (`tutor/`) |
+| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Claude Code starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
 | `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
 | `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |
