@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ibis Tutor app icon ("Sprechblase"). The source for icon.png and icon.icns: run scripts/make-icon.sh after a change. -->
+  <defs>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <pattern id="dots" width="52" height="52" patternUnits="userSpaceOnUse"><circle cx="26" cy="26" r="5" fill="#fff" opacity=".14"/></pattern>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4452e6"/><stop offset="1" stop-color="#3540c4"/></linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cf6"/><stop offset="1" stop-color="#7a5cf5"/></linearGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4bd7c"/><stop offset="1" stop-color="#eca055"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0c1020" flood-opacity=".3"/></filter>
+  </defs>
+  <g filter="url(#shadow)"><rect x="100" y="100" width="824" height="824" rx="185" fill="#3540c4"/></g>
+  <g clip-path="url(#sq)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#dots)"/>
+    <rect x="190" y="230" width="570" height="470" rx="150" fill="#fff"/>
+    <path d="M300 650 L 250 810 L 440 690 Z" fill="#fff"/>
+    <path d="M330 395 q-55 -30 -70 -85 q75 18 110 55z" fill="#7a5cf5"/>
+    <path d="M535 425 C 640 425 735 500 760 640 C 764 660 740 666 735 646 C 708 540 630 488 540 488 Z" fill="url(#beak)"/>
+    <circle cx="440" cy="455" r="115" fill="url(#head)"/>
+    <circle cx="478" cy="430" r="25" fill="#fff"/>
+    <circle cx="485" cy="426" r="12" fill="#141a2e"/>
+    <rect width="1024" height="1024" fill="url(#shine)"/>
+  </g>
+</svg>

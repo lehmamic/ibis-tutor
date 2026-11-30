@@ -1,29 +1,66 @@
 // Pictures.tsx – The Ibis mascot, profile pictures and the graphics from the workbooks.
+import { useId } from "react";
 import { styled } from "next-yak";
 import type { Profile } from "../../../shared/types.ts";
 import type { Graphic as GraphicData } from "../../../shared/types.ts";
 
 const IbisSvg = styled.svg`
   flex: none;
-  .body { fill: var(--sheet); stroke: var(--ink); stroke-width: 2.4; }
-  .wing { fill: var(--blue-soft); stroke: var(--ink); stroke-width: 2; }
-  .beak { fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: round; }
-  .leg { stroke: var(--orange); stroke-width: 2.4; stroke-linecap: round; }
-  .eye { fill: var(--ink); }
+  .head-a { stop-color: var(--ibis-head); }
+  .head-b { stop-color: var(--ibis-head-end); }
+  .beak-a { stop-color: var(--ibis-beak); }
+  .beak-b { stop-color: var(--ibis-beak-end); }
+  .bg-a { stop-color: var(--app-icon-bg); }
+  .bg-b { stop-color: var(--app-icon-bg-end); }
+  .crest { fill: var(--ibis-crest); }
+  .eye { fill: var(--ibis-eye); }
+  .pupil { fill: var(--ibis-pupil); }
+  .bubble { fill: var(--app-icon-bubble); }
 `;
 
-// Our mascot: an ibis with its curved beak.
-export function Ibis({ size = 40 }: { size?: number }) {
+// The head of Ibis: round head, a crest and the long curved beak. The same drawing as the app icon
+// (resources/icon.svg), so the coordinates are in its 1024 grid. useId keeps gradient ids unique on a page.
+function IbisHead({ id }: { id: string }) {
   return (
-    <IbisSvg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-      <ellipse cx="30" cy="38" rx="15" ry="11" className="body" />
-      <path d="M22 36 q8 -7 18 -2 q-6 8 -18 2z" className="wing" />
-      <path d="M40 31 q4 -12 10 -14" className="body" fill="none" />
-      <circle cx="50" cy="16" r="5.5" className="body" />
-      <circle cx="51.5" cy="15" r="1.3" className="eye" />
-      <path d="M55 17 q7 3 6 14" className="beak" />
-      <line x1="27" y1="48" x2="25" y2="60" className="leg" />
-      <line x1="33" y1="48" x2="35" y2="60" className="leg" />
+    <>
+      <defs>
+        <linearGradient id={id + "h"} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="head-a" /><stop offset="1" className="head-b" /></linearGradient>
+        <linearGradient id={id + "b"} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="beak-a" /><stop offset="1" className="beak-b" /></linearGradient>
+      </defs>
+      <path d="M330 395 q-55 -30 -70 -85 q75 18 110 55z" className="crest" />
+      <path d="M535 425 C 640 425 735 500 760 640 C 764 660 740 666 735 646 C 708 540 630 488 540 488 Z" fill={`url(#${id}b)`} />
+      <circle cx="440" cy="455" r="115" fill={`url(#${id}h)`} />
+      <circle cx="478" cy="430" r="25" className="eye" />
+      <circle cx="485" cy="426" r="12" className="pupil" />
+    </>
+  );
+}
+
+// Our mascot: the head of an ibis with its curved beak.
+export function Ibis({ size = 40 }: { size?: number }) {
+  const id = useId();
+  return (
+    <IbisSvg viewBox="247 223 530 530" width={size} height={size} aria-hidden="true">
+      <IbisHead id={id} />
+    </IbisSvg>
+  );
+}
+
+// The app icon: Ibis in a speech bubble (the tutor you talk to). The file version is resources/icon.svg.
+export function AppIcon({ size = 40 }: { size?: number }) {
+  const id = useId();
+  return (
+    <IbisSvg viewBox="100 100 824 824" width={size} height={size} aria-hidden="true">
+      <defs>
+        <clipPath id={id + "c"}><rect x="100" y="100" width="824" height="824" rx="185" /></clipPath>
+        <linearGradient id={id + "g"} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="bg-a" /><stop offset="1" className="bg-b" /></linearGradient>
+      </defs>
+      <g clipPath={`url(#${id}c)`}>
+        <rect x="100" y="100" width="824" height="824" fill={`url(#${id}g)`} />
+        <rect x="190" y="230" width="570" height="470" rx="150" className="bubble" />
+        <path d="M300 650 L 250 810 L 440 690 Z" className="bubble" />
+        <IbisHead id={id} />
+      </g>
     </IbisSvg>
   );
 }

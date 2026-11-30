@@ -23,6 +23,7 @@ import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import type { KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, Subject, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
+const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon.svg by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
 
 // ---------- Parents' lock ----------
@@ -36,6 +37,7 @@ function openWindow(): void {
   const w = new BrowserWindow({
     width: 1280, height: 860, minWidth: 900, minHeight: 600,
     title: "Ibis Tutor",
+    icon: ICON, // Windows and Linux show it in the title bar and task bar
     backgroundColor: "#11141c",
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
@@ -277,6 +279,7 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 
 // ---------- Start ----------
 app.whenReady().then(async () => {
+  app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
   await fs.mkdir(storage.HOME, { recursive: true });
   await installPlugin(ROOT, storage.HOME).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.

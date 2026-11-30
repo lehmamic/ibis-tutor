@@ -26,6 +26,12 @@ Regeln:
 - Neue Icons in `Icon.tsx` aufnehmen (der Export dort ist die Liste aller Icons der App).
 - Emojis bleiben nur als Inhalt erlaubt, zum Beispiel als Profilbild, das Levin selbst auswählt.
 
+## App-Icon und Ibis
+
+- Das App-Icon ist Ibis in einer Sprechblase (der Nachhilfelehrer, mit dem man redet). Die Quelle ist `resources/icon.svg`; `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock) und `icon.icns` (für eine verpackte App).
+- In der App zeichnet `AppIcon` (Seitenleiste, Willkommen) dasselbe Bild, `Ibis` nur den Kopf. Beide in `components/Pictures.tsx`, Farben über die Tokens `--ibis-*` und `--app-icon-*`.
+- Wer das Icon ändert, ändert `icon.svg` und `Pictures.tsx` gemeinsam.
+
 ## Bausteine (`components/ui.styled.tsx` und Nachbarn)
 
 | Baustein | Aussehen |
