@@ -49,7 +49,6 @@ export class IbisHost {
   private offSince = 0;          // when Claude was found missing (0 = Claude is there)
   private page = "today";
   private sentPage = "";
-  private pending: string[] = []; // events that happened during a practice
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(kidId: string, deps: HostDeps) {
@@ -80,7 +79,8 @@ export class IbisHost {
   // ---------- Talk episodes ----------
   private startTalk(first: string): TalkEpisode {
     const ep: TalkEpisode = new TalkEpisode(this.kidId, {
-      onChange: () => this.changed(),
+      // A failed episode (Claude not logged in, no answer in time …) is gone: claude.ts does not report the end after stop().
+      onChange: () => { if (ep.status === "failed") this.talkGone(ep); this.changed(); },
       onSay: (text, options) => {
         if (ep !== this.talk || this.owner === "practice") return false;
         this.add({ from: "ibis", text, options });
@@ -113,6 +113,7 @@ export class IbisHost {
   }
 
   private talkGone(ep: TalkEpisode): void {
+    if (ep.status !== "failed" && ep.status !== "done") ep.exited(); // make sure it counts as ended
     this.deps.server.remove(ep);
     if (ep.okTurns === 0 && ep.error) this.offSince = Date.now(); // Claude did not even answer once
     if (ep === this.talk) this.talk = null;
@@ -173,7 +174,7 @@ export class IbisHost {
 
   // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
   appEvent(text: string): boolean {
-    if (this.owner === "practice") { this.pending.push(text); return true; }
+    if (this.owner === "practice") return false; // into events.jsonl: the next overview reads it, nothing is lost on a crash
     if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.tell("[app] " + text); this.touch(); return true; }
     return false;
   }
@@ -188,7 +189,11 @@ export class IbisHost {
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
     if (subjectId && !subject) throw new Error("Unknown subject: " + subjectId);
-    if (this.practice?.isOpen) this.practice.stop();
+    // The practice before is saved first (it may have failed with answered tasks only in memory).
+    const before = this.practice;
+    this.practice = null;
+    if (before && before.status !== "done") { before.stop(); await before.finish({ summary: "" }).catch(() => {}); this.deps.server.remove(before); }
+    if (this.warm) { this.warm.stop(); this.deps.server.remove(this.warm); this.warm = null; } // never two prewarmed episodes
 
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
@@ -229,9 +234,9 @@ export class IbisHost {
     this.owner = "talk";
     const ep = this.warm && this.warm.isOpen ? this.warm : null;
     this.warm = null;
-    const events = this.pending.splice(0);
     const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
-      (events.length ? " Meanwhile: " + events.join(" ") : "") + " Adapt the plan if needed, tell the kid in one sentence and offer the next step.";
+      " Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.";
+    if (this.practice) this.deps.server.remove(this.practice);
     if (this.claudeMissing()) { this.changed(); return; }
     this.talk = ep ?? this.startTalk(freshPrompt);
     this.talk.tell(message);

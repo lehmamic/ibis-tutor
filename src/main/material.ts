@@ -67,7 +67,8 @@ export async function correctMaterial(kidId: string, materialId: string, change:
   const list = await readKidFile(kidId, "material.json", []);
   const entry = list.find((e) => e.id === materialId);
   if (!entry) throw new Error("Unknown material");
-  if (!parents && !["running", "waiting", "failed"].includes(entry.status)) throw new Error("Only the parents can change approved material.");
+  if (entry.status === "running") throw new Error("Ibis is still reading this material. Try again in a moment.");
+  if (!parents && !["waiting", "failed"].includes(entry.status)) throw new Error("Only the parents can change approved material.");
   const subjects = await readKidFile(kidId, "subjects.json", []);
   const subject = change.subject !== undefined ? subjects.find((s) => s.id === change.subject) : undefined;
   if (change.subject !== undefined && !subject) throw new Error("Unknown subject");

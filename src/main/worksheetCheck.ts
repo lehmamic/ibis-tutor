@@ -40,7 +40,20 @@ export function mergeCheck(sheet: WorksheetRecord, answer: unknown): WorksheetIt
     const r = judge(sheet.tasks[n - 1], read);
     out.set(n, { n, read, correct: r.ok, ...(r.ok || !r.tag ? {} : { tag: r.tag }) });
   }
+  if (!out.size) throw new Error("Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.");
+  // A task number Claude did not report is unsure (not dropped): Ibis asks the kid about it.
+  for (let n = 1; n <= sheet.tasks.length; n++) if (!out.has(n)) out.set(n, { n, read: "", correct: null });
   return [...out.values()].sort((x, y) => x.n - y.n);
+}
+
+// The check did not work (wrong sheet, unreadable photo, no Claude): the kid may give the sheet back again.
+export async function checkFailed(kidId: string, sheetId: string, error: string): Promise<void> {
+  const sheet = await readWorksheet(kidId, sheetId);
+  if (!sheet || sheet.status === "checked") return;
+  sheet.status = "created";
+  delete sheet.scan;
+  await writeWorksheet(kidId, sheet);
+  await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) could not be checked: ${error} Tell the kid kindly and ask for a new photo («Blatt zurückgeben»).`);
 }
 
 function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): SessionTask[] {
@@ -69,7 +82,11 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
 }
 
 // The kid told Ibis what was written where the photo was unclear. The item now counts.
-export async function clarifyItem(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
+export function clarifyItem(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
+  return storage.locked(kidId + "/sheet/" + sheetId, () => clarify(kidId, sheetId, n, correct)); // Claude may call this twice at once
+}
+
+async function clarify(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
   const sheet = await readWorksheet(kidId, sheetId) as (WorksheetRecord & { sessionFile?: string }) | null;
   if (!sheet || sheet.status !== "checked") throw new Error("Unknown or unchecked worksheet: " + sheetId);
   const item = sheet.check?.find((i) => i.n === n);

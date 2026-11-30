@@ -19,18 +19,23 @@ const MAX_BODY = 1_000_000;
 
 export class IbisServer {
   private http: http.Server | null = null;
+  private starting: Promise<void> | null = null;
   private port = 0;
   private sessions = new Map<string, AnyEpisode>(); // token → episode
 
-  async start(): Promise<void> {
-    if (this.http) return;
+  start(): Promise<void> {
+    this.starting ??= this.listen(); // started once, even when two callers ask at the same time
+    return this.starting;
+  }
+
+  private async listen(): Promise<void> {
     const server = http.createServer((req, res) => { this.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     this.port = (server.address() as AddressInfo).port;
     this.http = server;
   }
 
-  stop(): void { this.http?.close(); this.http = null; }
+  stop(): void { this.http?.close(); this.http = null; this.starting = null; }
 
   add(episode: AnyEpisode): void { this.sessions.set(episode.token, episode); }
   remove(episode: AnyEpisode): void { this.sessions.delete(episode.token); }

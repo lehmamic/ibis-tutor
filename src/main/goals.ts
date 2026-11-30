@@ -177,7 +177,10 @@ export function syncAppointments(kidId: string): Promise<number> {
       }
       if (a.type === "homework" && !plan.some((s) => s.id === "hw-" + a.id)) { plan = [...plan, homeworkStep(a)]; made++; }
     }
-    if (made) { await writeKidFile(kidId, "goals.json", goals); await writeKidFile(kidId, "plan.json", plan); }
+    // Exams that are over are finished goals (their open steps stay, but Ibis does not plan for them any more).
+    let closed = 0;
+    for (const g of goals) if (g.status === "active" && g.kind === "exam" && g.targetDate && g.targetDate < now) { g.status = "done"; closed++; }
+    if (made || closed) { await writeKidFile(kidId, "goals.json", goals); await writeKidFile(kidId, "plan.json", plan); }
     return made;
   });
 }

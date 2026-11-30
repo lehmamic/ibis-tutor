@@ -36,6 +36,19 @@ export const HOME = process.env.IBIS_HOME || path.join(os.homedir(), ".ibis-stud
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
 const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json"];
 
+// The user interface may only write these. Everything else changes through checked functions in the engine room.
+export const UI_WRITABLE: readonly KidFileName[] = ["subjects.json", "flashcards.json"];
+
+// One change at a time for the same key: two changes at once would read the same old file and lose one.
+const locks = new Map<string, Promise<unknown>>();
+export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = (locks.get(key) ?? Promise.resolve()).then(work, work);
+  const tail = run.catch(() => {});
+  locks.set(key, tail);
+  tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
+  return run;
+}
+
 // A kid id only contains lowercase letters, digits and dashes.
 export function checkId(id: unknown): string {
   if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) throw new Error("Invalid id: " + id);
@@ -109,7 +122,11 @@ export async function recordSessionFile(id: string, session: Session): Promise<{
 }
 
 // Stars, the streak (days in a row) and badges for a saved session.
-export async function addStars(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
+export function addStars(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
+  return locked(id + "/profile", () => addStarsNow(id, session));
+}
+
+async function addStarsNow(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
   const p = await readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new Error("Kind nicht gefunden");
   const today = new Date().toISOString().slice(0, 10);

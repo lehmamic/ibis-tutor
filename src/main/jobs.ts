@@ -10,7 +10,7 @@ import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntry, updateFromJob } from "./material.ts";
-import { applyCheck, mergeCheck, readScan } from "./worksheetCheck.ts";
+import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
 // ---------- 2. Draw an avatar ----------
@@ -124,6 +124,7 @@ const SCAN = /\.(jpe?g|png|heic|pdf)$/i;
 export async function returnWorksheet(kidId: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }, notify: () => void): Promise<Job> {
   const sheet = await readWorksheet(kidId, sheetId);
   if (!sheet) throw new Error("Unbekanntes Arbeitsblatt");
+  if (sheet.status !== "created") throw new Error(sheet.status === "checked" ? "Dieses Blatt ist schon geprüft." : "Ibis prüft dieses Blatt gerade.");
   const ext = (SCAN.exec(String(file.name))?.[1] || "").toLowerCase();
   if (!ext) throw new Error("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
   sheet.scan = sheet.id + "-scan." + ext;
@@ -141,10 +142,17 @@ async function runCheck(kidId: string, job: Job): Promise<void> {
   const sheet = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
   if (!sheet) throw new Error("Das Arbeitsblatt gibt es nicht mehr.");
   if (sheet.status === "checked") { job.status = "approved"; return; } // already done (e.g. checked before a crash)
-  const result = await readScan(kidId, sheet);
-  const data = result.ok ? jsonFromText(result.text) : null;
-  if (!data) throw new Error(result.ok ? "Claude konnte das Foto nicht lesen." : result.error);
-  const { right, total, unsure } = await applyCheck(kidId, sheet, mergeCheck(sheet, data));
+  let items;
+  try {
+    const result = await readScan(kidId, sheet);
+    const data = result.ok ? jsonFromText(result.text) : null;
+    if (!data) throw new Error(result.ok ? "Claude konnte das Foto nicht lesen." : result.error);
+    items = mergeCheck(sheet, data);
+  } catch (e) {
+    await checkFailed(kidId, sheet.id, e instanceof Error ? e.message : String(e)); // the kid can give the sheet back again
+    throw e;
+  }
+  const { right, total, unsure } = await applyCheck(kidId, sheet, items);
   Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
 }
 

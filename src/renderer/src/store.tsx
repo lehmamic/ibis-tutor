@@ -29,7 +29,6 @@ type KidStore = KidData & {
   reload: () => Promise<void>;
   setProfile: (p: Profile) => void;
   saveSubjects: (s: Subject[]) => Promise<void>;
-  saveAppointments: (a: Appointment[]) => Promise<void>;
   saveCards: (c: Cards) => Promise<void>;
 };
 
@@ -69,7 +68,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
 
   const store = useMemo<KidStore | null>(() => {
     if (!data) return null;
-    const save = <K extends "subjects" | "appointments" | "cards">(key: K, file: "subjects.json" | "appointments.json" | "flashcards.json") =>
+    const save = <K extends "subjects" | "cards">(key: K, file: "subjects.json" | "flashcards.json") =>
       async (value: KidData[K]) => {
         setData((d) => (d ? { ...d, [key]: value } : d));
         await ibis.write(kidId, file, value as never);
@@ -79,7 +78,6 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       reload,
       setProfile: (profile) => setData((d) => (d ? { ...d, profile } : d)),
       saveSubjects: save("subjects", "subjects.json"),
-      saveAppointments: save("appointments", "appointments.json"),
       saveCards: save("cards", "flashcards.json"),
     };
   }, [data, kidId, reload]);

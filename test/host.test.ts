@@ -75,14 +75,14 @@ test("a practice owns the panel, a talk episode is prewarmed, and hears the resu
   const practice = fakes.find((f) => f.sent[0]?.includes("ibis:practice-session"))!;
   const warm = fakes.find((f) => f.sent[0]?.includes("wait without saying anything"))!;
   assert.ok(practice && warm);
-  assert.equal(host.appEvent("Kid added homework"), true); // kept until the practice is over
+  assert.equal(host.appEvent("Kid added homework"), false); // written to events.jsonl, read by the next overview
   // the practice ends (without Claude: the kid stops)
   practice.job.onExit("gone");
   await host.practiceAct({ type: "stop" });
   assert.equal(last().owner, "talk");
   warm.job.onTurnEnd(true); // the prewarmed episode finishes its first turn, then gets the news
   assert.match(warm.sent.at(-1)!, /Practice finished: 0 of 0/);
-  assert.match(warm.sent.at(-1)!, /Kid added homework/);
+  assert.match(warm.sent.at(-1)!, /get_overview again/);
   host.close();
 });
 

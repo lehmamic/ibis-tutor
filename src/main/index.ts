@@ -138,7 +138,7 @@ handle("kids:update", async (id: string, d: KidChanges) => {
 
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
 handle("data:write", (id: string, name: KidFileName, content: KidFiles[KidFileName]) => {
-  if (name === "profile.json") throw new Error("Use kids:update for the profile.");
+  if (!storage.UI_WRITABLE.includes(name)) throw new Error("This file is changed through the app, not directly: " + name);
   return storage.writeKidFile(id, name, content as never);
 });
 

@@ -14,6 +14,7 @@ import type { IbisPage, IbisView } from "../../shared/types.ts";
 
 const server = new IbisServer();
 const hosts = new Map<string, IbisHost>(); // kid id → host
+const starting = new Map<string, Promise<IbisHost>>(); // a host being made (two calls at once must get the same one)
 
 type Screen = {
   push: (kidId: string, view: IbisView) => void;
@@ -28,11 +29,17 @@ export function connectScreen(s: Screen): void { screen = s; }
 // Events from goals.ts & co. go straight to Ibis when it is talking (else into events.jsonl).
 setEventSink((kidId, text) => hosts.get(kidId)?.appEvent(text) ?? false);
 
-export async function host(kidId: string): Promise<IbisHost> {
-  let h = hosts.get(kidId);
-  if (h) return h;
+export function host(kidId: string): Promise<IbisHost> {
+  const ready = hosts.get(kidId);
+  if (ready) return Promise.resolve(ready);
+  let p = starting.get(kidId);
+  if (!p) { p = makeHost(kidId).finally(() => starting.delete(kidId)); starting.set(kidId, p); }
+  return p;
+}
+
+async function makeHost(kidId: string): Promise<IbisHost> {
   await server.start();
-  h = new IbisHost(kidId, {
+  const h = new IbisHost(kidId, {
     start: startConversation,
     push: (view) => screen.push(kidId, view),
     openPage: (page, focus) => screen.openPage(kidId, page, focus),
@@ -50,5 +57,6 @@ export async function host(kidId: string): Promise<IbisHost> {
 export function stopAll(): void {
   for (const h of hosts.values()) h.close();
   hosts.clear();
+  starting.clear();
   server.stop();
 }
