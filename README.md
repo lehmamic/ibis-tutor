@@ -14,9 +14,9 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 Vorher selbst installieren (Voraussetzung):
 
-- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit. Ohne Claude Code startet die App zwar, aber sie kann kein Material (Fotos oder getippte Themen) lesen und keine Übungen vorschlagen. Weil alle Inhalte so hereinkommen, bleibt sie dann leer.
+- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
 
-Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases).
+Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
 
 **macOS** ab Version 12 (Monterey), Apple Silicon und Intel: `Ibis-Tutor-<version>-mac-universal.dmg` herunterladen, öffnen und «Ibis Tutor» auf den Ordner «Programme» ziehen.
 
@@ -33,7 +33,7 @@ Oder ohne Terminal: die App einmal öffnen und die Meldung schliessen, dann Syst
 
 Für Windows und Linux gibt es noch keine Version.
 
-Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Auch die neue Version blockiert macOS beim ersten Start, also die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand. Bis 1.0.0-alpha.2 lagen sie in `~/.ibis-studio`; die neue Version verschiebt den Ordner beim ersten Start.
+Die App meldet neue Versionen nicht selbst. Eine neue Version installieren: Ibis Tutor beenden, wie oben das neue `.dmg` herunterladen und die App in «Programme» ersetzen. Auch die neue Version blockiert macOS beim ersten Start, also die App nochmals wie oben freigeben. Die Daten in `~/.ibis-tutor` bleiben, die App bringt sie beim Start auf den neuen Stand. Bis 1.0.0-alpha.2 lagen sie in `~/.ibis-studio`; die neue Version verschiebt den Ordner beim ersten Start, aber nur, wenn `~/.ibis-tutor` noch leer ist. Sonst bleiben die alten Daten unverändert in `~/.ibis-studio`.
 
 Was sich geändert hat: die Release Notes bei jedem Release.
 
@@ -49,7 +49,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, kann aber kein Material (Fotos oder getippte Themen) lesen und keine Übungen vorschlagen.
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
