@@ -14,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Profile } from "../../../../shared/types.ts";
 import { KidProvider, ibis, useAdults } from "../../store.tsx";
 import { AppIcon, Avatar } from "../../components/Pictures.tsx";
+import { useDropdown } from "../../lib/useDropdown.ts";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "../../components/Sidebar.styled.tsx";
 import { Muted, Stack } from "../../components/ui.styled.tsx";
 import { ChevronDown, ChevronUp, Icon, Inbox, Library, Lock, Settings, TrendingUp, Users } from "../../components/Icon.tsx";
@@ -39,7 +40,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
   const adults = useAdults();
   const [tab, setTab] = useState<Tab>("kids");
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : kids[0]?.id ?? null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useDropdown();
   const [waiting, setWaiting] = useState(0);
   const kid = kids.find((k) => k.id === shownKid) ?? kids[0] ?? null;
 
@@ -98,16 +99,16 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
             </NavLink>
           ))}
         </nav>
-        <ProfileArea>
-          <MeButton type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <ProfileArea ref={menu.areaRef}>
+          <MeButton ref={menu.buttonRef} type="button" {...menu.buttonProps}>
             <ParentPicture><Icon of={adults ? Settings : Lock} size={22} /></ParentPicture>
             <ParentName><b>{adults ? "Einstellungen" : "Eltern"}</b><small>{adults ? "für alle offen" : "mit Passwort"}</small></ParentName>
-            <Icon of={menuOpen ? ChevronUp : ChevronDown} size={18} />
+            <Icon of={menu.open ? ChevronUp : ChevronDown} size={18} />
           </MeButton>
-          {menuOpen && (
-            <Menu role="menu">
+          {menu.open && (
+            <Menu id={menu.menuId}>
               {kids.map((k) => (
-                <button key={k.id} type="button" role="menuitem" onClick={() => { setMenuOpen(false); onLearnAs(k.id); }}>
+                <button key={k.id} type="button" onClick={() => { menu.close(); onLearnAs(k.id); }}>
                   <Avatar profile={k} size={28} /> {k.nickname}{k.grade ? " · " + k.grade : ""}
                 </button>
               ))}
