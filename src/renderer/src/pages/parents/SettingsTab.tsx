@@ -3,7 +3,7 @@
 //
 // Laid out like a settings window: groups with a title and a short line, each a card with rows.
 // A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView, type WeekStart } from "../../../../shared/types.ts";
 import { ago } from "../../../../shared/dates.ts";
@@ -75,14 +75,16 @@ function Setting({ name, hint, control, detail }: { name: string; hint?: ReactNo
 }
 
 // A few choices side by side (a radio group that looks like one control)
-function Choices<T extends string | number>({ value, options, onChange, disabled, ids }: {
+// `arrowsChoose={false}`: arrow keys only move the focus, Space or Enter chooses (for choices that start work, like the update channel).
+function Choices<T extends string | number>({ value, options, onChange, disabled, ids, arrowsChoose = true }: {
   value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (value: T) => void; disabled?: boolean; ids: { name: string; hint?: string };
+  arrowsChoose?: boolean;
 }) {
   // Arrow keys move the choice, like a radio group. They start from the focused button, not from `value`:
   // `value` changes only after the main process answered, and a second key press can come before that.
   const move = (from: number, step: number) => {
     const next = (from + step + options.length) % options.length;
-    onChange(options[next].value);
+    if (arrowsChoose) onChange(options[next].value);
     return next;
   };
   return (
@@ -154,7 +156,7 @@ function PasswordSetting({ onChanged }: { onChanged: () => Promise<void> }) {
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   return (
-    <Setting name="Eltern-Passwort" hint="Öffnet das Eltern-Profil. Nach 15 Minuten ohne Eltern-Aktion schliesst es sich wieder."
+    <Setting name="Eltern-Passwort" hint="Öffnet das Eltern-Profil. Es schliesst sich nach 15 Minuten ohne Eltern-Aktion wieder, spätestens nach einer Stunde."
       control={() => (
         <>
           {done && <Muted $small role="status">Das neue Passwort gilt ab jetzt.</Muted>}
@@ -359,6 +361,9 @@ function UpdateSettings({ version }: { version: string }) {
   const [view, setView] = useUpdates();
   const [error, setError] = useState<{ row: UpdateRow; text: string } | null>(null);
   const [installing, setInstalling] = useState(false);
+  // The new version found last. If an error comes right after it (no new check in between), the download failed:
+  // that error belongs to the row of the new version, not to «Zuletzt geprüft».
+  const lastFound = useRef<{ version: string; state: "available" | "ready" } | null>(null);
   // «vor 4 Min.» gets older while the page stays open: draw it again every minute.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -389,6 +394,10 @@ function UpdateSettings({ version }: { version: string }) {
     : ago(view.lastCheck) + (status.state === "none" ? ": aktuell" : "");
 
   const found = status.state === "available" || status.state === "downloading" || status.state === "ready" ? status : null;
+  if (found) lastFound.current = { version: found.version, state: found.state === "ready" ? "ready" : "available" };
+  else if (status.state !== "error") lastFound.current = null;
+  const downloadError = status.state === "error" && lastFound.current ? status.message : null;
+  const shown = found ?? (downloadError ? lastFound.current : null); // the version the row «Neue Version» is about
 
   return (
     <Group title="Updates" about={about}>
@@ -397,33 +406,38 @@ function UpdateSettings({ version }: { version: string }) {
       <Setting name="Zuletzt geprüft"
         control={() => (
           <>
-            <RowValue role="status">{lastCheck}</RowValue>
+            <RowValue>{lastCheck}</RowValue>
             <Button $variant="ghost" data-end disabled={!view.available || checking} onClick={() => run("check", () => ibis.checkUpdates())}>
               <Icon of={RefreshCw} size={18} /> Nach Updates suchen
             </Button>
           </>
         )}
-        detail={(status.state === "error" || error?.row === "check") && (
+        detail={((status.state === "error" && !downloadError) || error?.row === "check") && (
           <>
-            {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}
+            {status.state === "error" && !downloadError && <ErrorText role="alert">{status.message}</ErrorText>}
             {errorIn("check")}
           </>
         )} />
 
-      {found && (
+      {shown && (
         <Setting name="Neue Version"
           hint={<span role="status">
-            {found.state === "available" && `Version ${found.version} ist da.`}
-            {found.state === "downloading" && `Version ${found.version} wird geladen.`}
-            {found.state === "ready" && `Version ${found.version} ist bereit. Ein Neustart installiert sie.`}
-            {found.state === "ready" && found.version.includes("-") && view.channel === "stable" && " (Eine Vorabversion von vorher: sie wird trotzdem installiert.)"}
+            {shown.state === "available" && `Version ${shown.version} ist da.`}
+            {shown.state === "downloading" && `Version ${shown.version} wird geladen.`}
+            {shown.state === "ready" && `Version ${shown.version} ist bereit. Ein Neustart installiert sie.`}
+            {shown.state === "ready" && shown.version.includes("-") && view.channel === "stable" && " (Eine Vorabversion von vorher: sie wird trotzdem installiert.)"}
           </span>}
-          control={() => found.state === "downloading"
+          control={() => found?.state === "downloading"
             ? <RowValue data-end>{found.percent} %</RowValue>
             : <Button data-end disabled={installing} onClick={async () => { setInstalling(true); await run("install", () => ibis.installUpdate()); setInstalling(false); }}>
-                {installing ? "Bitte warten …" : found.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
+                {installing ? "Bitte warten …" : shown.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
               </Button>}
-          detail={errorIn("install")} />
+          detail={(downloadError || error?.row === "install") && (
+            <>
+              {downloadError && <ErrorText role="alert">{downloadError}</ErrorText>}
+              {errorIn("install")}
+            </>
+          )} />
       )}
 
       <Setting name="Automatische Updates" hint="Sucht alle paar Stunden nach einer neuen Version und lädt sie im Hintergrund. Aus: nur «Nach Updates suchen» sucht."
@@ -441,7 +455,7 @@ function UpdateSettings({ version }: { version: string }) {
         )} />
 
       <Setting name="Kanal" hint={view.channel === "stable" ? "Nur fertige Versionen." : "Auch Vorabversionen, zum Ausprobieren."}
-        control={(ids) => <Choices ids={ids} value={view.channel} options={CHANNELS} disabled={view.channelFixed} onChange={(v) => run("channel", () => ibis.setUpdateChannel(v))} />}
+        control={(ids) => <Choices ids={ids} value={view.channel} options={CHANNELS} arrowsChoose={false} disabled={view.channelFixed} onChange={(v) => run("channel", () => ibis.setUpdateChannel(v))} />}
         detail={(view.channelFixed || error?.row === "channel") && (
           <>
             {view.channelFixed && <Fixed>Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Fixed>}
