@@ -16,7 +16,7 @@ import { kidFolder, readKidFile } from "../storage.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { PracticeEpisode } from "./practice.ts";
-import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
+import { CLOSING_TEXT, PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
 import { pushEvent } from "../learning.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
@@ -97,7 +97,10 @@ export class IbisHost {
         return true;
       },
       page: () => this.page,
-      startPractice: (input) => this.startPractice(input),
+      startPractice: (input) => {
+        if (ep !== this.talk) return Promise.reject(new Error("This conversation has ended. Do not start a practice."));
+        return this.startPractice(input);
+      },
       print: (html) => (this.deps.print ? this.deps.print(html) : Promise.resolve(Buffer.from(""))),
       openFile: (file) => this.deps.openFile?.(file),
       news: () => this.deps.news?.(),
@@ -141,7 +144,8 @@ export class IbisHost {
     return done;
   }
 
-  private static wantsNote(ep: TalkEpisode): boolean { return ep.isOpen && !ep.noted && ep.okTurns > 0 && ep.heard; }
+  // Also a talk whose first turn still runs: the note request waits behind it.
+  private static wantsNote(ep: TalkEpisode): boolean { return ep.isOpen && !ep.noted && ep.heard; }
 
   private async writeNoteAndStop(ep: TalkEpisode, wait: number): Promise<void> {
     if (IbisHost.wantsNote(ep)) {
@@ -150,6 +154,8 @@ export class IbisHost {
       const deadline = Date.now() + wait;
       ep.tell(notePrompt);
       while (ep.isOpen && !ep.noted && ep.isBusy && Date.now() < deadline) await ep.waitForTurn(deadline - Date.now());
+      // No note after all (Claude too slow or gone): what the kid wrote reaches the next talk as an event.
+      if (!ep.noted && ep.kidTexts.length) await pushEvent(this.kidId, "A talk ended without a note. The kid wrote: " + ep.kidTexts.join(" / ")).catch(() => {});
     }
     ep.stop();
     this.deps.server.remove(ep);
@@ -184,7 +190,8 @@ export class IbisHost {
     const t = String(text).trim().slice(0, 500);
     if (!t) return;
     if (this.closingDown) { // Ibis is ending (quit, folder change): it reads this with the next overview
-      this.add({ from: "app", text: PAUSE_TEXT });
+      this.add({ from: "kid", text: t });
+      this.add({ from: "app", text: CLOSING_TEXT });
       pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + t).catch(() => {});
       return;
     }
@@ -198,6 +205,7 @@ export class IbisHost {
     this.owner = "talk";
     if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
     this.talk.heard = true;
+    this.talk.kidTexts.push(t.slice(0, 200));
     this.talk.tell(`[kid]${pageNote} ${t}`);
     this.touch();
   }
@@ -227,6 +235,7 @@ export class IbisHost {
     } else throw new Error("Wrong form.");
     if (this.closingDown) { // the app began to close while saving: saved, and Ibis reads it with the next overview
       await pushEvent(this.kidId, "Kid answered a planning form while Ibis was away: " + text).catch(() => {});
+      this.changed(); // the form shows as answered
       return;
     }
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
@@ -337,9 +346,11 @@ export class IbisHost {
     if (this.talk) this.retire(this.talk, ms);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
-    await Promise.race([Promise.all(this.closing.values()), limit]);
+    const ending = [...this.closing.values()];
+    await Promise.race([Promise.all(ending), limit]);
     clearTimeout(timer);
     this.close();
+    await Promise.all(ending); // stopped now, so this is quick: a talk without a note still saves what the kid wrote
   }
 
   close(): void {

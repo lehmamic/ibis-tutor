@@ -55,7 +55,7 @@ export type UpdaterOptions = {
   canSave?: () => boolean;           // false: do not write settings.json now (e.g. while the data folder moves)
   canInstall?: () => string | null;  // right before the restart: a reason not to restart now (e.g. Claude is busy), or null
   beforeInstall?: () => void | Promise<void>; // right before the engine quits the app (e.g. stop Ibis, after its last note)
-  installFailed?: () => void;        // the engine could not quit and install: the app goes on
+  installFailed?: (why: "busy" | "error") => void; // busy: the app got busy during beforeInstall; error: the engine failed
 };
 
 // A version like 1.0.0-alpha.4 is a test version (prerelease).
@@ -190,9 +190,9 @@ export function createUpdater(o: UpdaterOptions) {
     if (o.engine.restarts !== false) {
       await o.beforeInstall?.();
       const late = o.canInstall?.(); // a job of Claude may have started while Ibis wrote its note
-      if (late) { o.installFailed?.(); throw new Error(late); }
+      if (late) { o.installFailed?.("busy"); throw new Error(late); }
     }
-    try { o.engine.install(); } catch (err) { o.installFailed?.(); throw err; }
+    try { o.engine.install(); } catch (err) { o.installFailed?.("error"); throw err; }
   }
 
   return {

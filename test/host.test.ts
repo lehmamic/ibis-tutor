@@ -109,9 +109,9 @@ test("quitting while Claude is still answering: the note gets the time that is l
   f.job.onTurnEnd(true); // the answer ends …
   await new Promise((r) => setTimeout(r, 10));
   assert.match(f.sent.at(-1)!, /Write your note/); // … then the note is asked for
-  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk, only the pause note
+  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk, the kid sees the app closes
   host.open("today");
-  assert.match(last().messages.at(-1)!.text, /Pause/);
+  assert.match(last().messages.at(-1)!.text, /beendet/);
   assert.equal(fakes.length, 1);
   f.job.onTurnEnd(true);
   await closed;
@@ -135,14 +135,15 @@ test("quitting with a kid message still waiting: the note goes with it and is no
   assert.equal(f.stopped, true);
 });
 
-test("while the app closes, no practice starts and the kid hears that Ibis has a break", async () => {
+test("while the app closes, no practice starts and the kid hears that the app closes", async () => {
   const { host, fakes, last } = setUp();
   host.open("today");
   fakes[0].job.onTurnEnd(true);
   const closed = host.closeWithNote(100);
   await assert.rejects(host.startPractice({ subjectId: "fr" }), /beendet/);
   host.kidSays("Hallo?", "today");
-  assert.match(last().messages.at(-1)!.text, /Pause/);
+  assert.equal(last().messages.at(-2)!.text, "Hallo?");
+  assert.match(last().messages.at(-1)!.text, /beendet/);
   await closed;
   assert.equal(fakes.length, 1);
   await new Promise((r) => setTimeout(r, 10));
@@ -166,6 +167,17 @@ test("a closed host lets go at once and never shows anything again", async () =>
   assert.equal(fakes.every((f) => f.stopped), true);
 });
 
+test("a message during the greeting is not lost: the note waits, and without a note it becomes an event", async () => {
+  const { host, fakes } = setUp();
+  host.open("today");
+  host.kidSays("Morgen ist Prüfung", "today"); // the greeting turn still runs
+  assert.equal(host.needsNote, true);
+  await host.closeWithNote(50); // Claude never answers
+  assert.equal(fakes[0].stopped, true);
+  const events = (await learning.takeEvents(KID)).map((e) => e.text);
+  assert.ok(events.includes("A talk ended without a note. The kid wrote: Morgen ist Prüfung"));
+});
+
 test("quitting does not wait for ever when Claude does not write the note", async () => {
   const { host, fakes } = setUp();
   host.open("today");
@@ -176,6 +188,8 @@ test("quitting does not wait for ever when Claude does not write the note", asyn
   await host.closeWithNote(100);
   assert.ok(Date.now() - started < 1000);
   assert.equal(fakes[0].stopped, true);
+  const events = (await learning.takeEvents(KID)).map((e) => e.text);
+  assert.ok(events.includes("A talk ended without a note. The kid wrote: Hallo")); // not lost
 });
 
 test("events while Ibis is thinking wait for the end of the turn", () => {

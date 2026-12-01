@@ -30,6 +30,7 @@ export class TalkEpisode extends Episode {
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
   heard = false; // got something from the kid or the app (only then there is something to note)
+  kidTexts: string[] = []; // what the kid wrote in this talk: kept as an event if the talk ends without a note
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);

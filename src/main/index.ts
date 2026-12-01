@@ -80,6 +80,7 @@ function openWindow(): void {
     },
   });
   win = w;
+  w.on("session-end", () => { systemEnds = true; }); // Windows: logout or shutdown (macOS: powerMonitor below)
   // Open links to the internet in the normal browser, never inside the app.
   w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
   const devUrl = process.env.ELECTRON_RENDERER_URL; // set by electron-vite while developing
@@ -361,16 +362,25 @@ handle("updates:install", async () => {
   return true;
 });
 
-// The update did not quit the app. Ibis was already stopped (a practice only in tutor/current.json), so the
-// app starts again: like after a crash, the practice is saved and jobs go on (recoverPractice, resumeJobs).
+// The update did not happen. Ibis was already stopped (a practice only in tutor/current.json).
+//  • busy: a job of Claude started meanwhile. The app goes on: practices are saved, Ibis starts again when asked.
+//  • error (or no quit in time): the app starts again, like after a crash (recoverPractice, resumeJobs).
 const INSTALL_QUIT_MS = 2 * 60_000; // a slow install still quits in time; once the quit begins, the timer stops
 let installTimer: ReturnType<typeof setTimeout> | null = null;
-function installFailed(): void {
+function installFailed(why: "busy" | "error" = "error"): void {
   if (installTimer) clearTimeout(installTimer);
   installTimer = null;
   if (!quitting || waitingForNotes) return; // a real quit is running
-  app.relaunch();
-  app.exit(0);
+  if (why === "error") { app.relaunch(); app.exit(0); return; }
+  quitting = false;
+  startAgain = false;
+  (async () => { for (const kid of await storage.listKids()) await recoverPractice(kid.id).catch(() => false); })()
+    .catch(() => {})
+    .finally(() => {
+      if (!win || win.isDestroyed()) return;
+      win.show();
+      win.webContents.send("news", "plan"); // the screen loads again (a stopped practice is saved now)
+    });
 }
 
 function startUpdates(): void {
@@ -387,7 +397,7 @@ function startUpdates(): void {
       hideWindows();
       await ibisHosts.stopAllWithNotes();
       // The engine quits the app now. It can also fail without telling us: then the app comes back.
-      installTimer = setTimeout(installFailed, INSTALL_QUIT_MS);
+      installTimer = setTimeout(() => installFailed("error"), INSTALL_QUIT_MS);
     },
     installFailed,
   });
