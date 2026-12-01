@@ -22,12 +22,14 @@ Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/r
 
 Neue Versionen sind mit einem Apple-Zertifikat signiert und von Apple geprüft (notarisiert): Sie starten mit einem Doppelklick, macOS fragt höchstens einmal, ob man die aus dem Internet geladene App öffnen will.
 
-Versionen bis 1.0.0-alpha.3 und die `.dmg` aus den Build-Läufen (Pull Requests, `main`) sind nicht signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
+Versionen bis 1.0.0-alpha.3 und selbst gepackte Apps (`npm run dist:unsigned`) sind nur ad hoc signiert. Beim ersten Start meldet macOS deshalb, Apple könne die App nicht auf Schadsoftware überprüfen, und öffnet sie nicht. Im Terminal freigeben und starten (die beiden Zeilen einzeln kopieren):
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
 open -a "Ibis Tutor"
 ```
+
+Die `.dmg` aus den Build-Läufen der Pull Requests sind gar nicht signiert und zum Installieren nicht gedacht: Auf Apple Silicon startet die App auch nach `xattr` nicht.
 
 Liegt die App an einem anderen Ort (zum Beispiel `~/Applications`), stattdessen `xattr -dr com.apple.quarantine ` tippen (mit Leerschlag am Ende), die App aus dem Finder ins Terminal ziehen (das setzt den richtigen Pfad ein), Enter drücken und die App danach mit Doppelklick starten.
 
@@ -47,6 +49,7 @@ npm run dev        # App zum Entwickeln starten (ändert sich sofort beim Speich
 npm start          # fertige App bauen und starten
 npm run dist       # App packen und signieren: release/Ibis-Tutor-<version>-mac-universal.dmg (auf dem Mac, bricht ohne Zertifikat im Schlüsselbund ab)
 npm run dist:unsigned  # dasselbe ohne Apple-Zertifikat (nur ad hoc signiert)
+npm run dist:nosign    # ganz ohne Signatur, so packt der Build der Pull Requests (startet nicht auf Apple Silicon)
 npm test           # automatische Tests der Logik
 npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
@@ -79,7 +82,7 @@ Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile k
 
 Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
-- **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App, nur ad hoc signiert. Das `.dmg` hängt am Lauf unter «Artifacts».
+- **Build**: bei jedem Pull Request (auf `main` nicht noch einmal, dort kommt nur an, was der Pull Request schon geprüft hat). Prüft (`typecheck`, `test`) und packt die App, ohne sie zu signieren. Das `.dmg` hängt am Lauf unter «Artifacts» (`ibis-tutor-mac-unsigned`); es zeigt nur, dass das Packen klappt, und startet nicht auf Apple Silicon. Zum Ausprobieren auf dem Mac `npm run dist:unsigned` nehmen.
 - **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, signiert und notarisiert sie, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg` und den Dateien für die Updates in der App (siehe «Updates»). Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
