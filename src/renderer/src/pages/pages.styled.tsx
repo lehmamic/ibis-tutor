@@ -225,6 +225,41 @@ export const Columns = styled.div`
   @media (max-width: ${PLAN_ONE_COLUMN}px) { grid-template-columns: 1fr; }
 `;
 
+// The top of «Lernplan»: title on the left, «+ Lernziel», «Hausaufgabe», «Freie Tage» on the right.
+export const PlanHead = styled.header`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+`;
+
+// The goals: one column, or two side by side when the window is very wide.
+export const GoalGrid = styled.div`
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--goal-min), 100%), 1fr));
+`;
+
+// «Arbeitsblätter» and the button for a new sheet on one line.
+export const SheetsHead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+`;
+
+// «Was kommt dran (5)»: folded, so the steps stay near the top.
+export const Topics = styled.details`
+  font-size: var(--text-sm);
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; width: fit-content; }
+  summary:hover { color: var(--ink); }
+  &[open] summary { margin-bottom: var(--space-1-5); }
+`;
+
 // What comes in an exam: a short list in the goal card.
 export const TopicList = styled.ul`
   margin: 0;

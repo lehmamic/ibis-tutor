@@ -42,7 +42,8 @@ Regeln:
 | `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
 | `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
-| `StepCard` | Schritt des Plans: Kopf mit Icon-Kachel, Titel und Fakten-Zeile; Themen als ruhige Liste (keine Pillen); Start-Knöpfe in gleich breitem Raster; Fusszeile mit «erledigt», «Überspringen», «Verschieben» |
+| `StepCard` | Schritt des Plans als kompakte Zeile: Icon-Kachel, Titel, Fakten-Zeile, zugeklappte Themen; rechts Start-Knöpfe, runder Haken «erledigt» und «…»-Menü (Auf Papier, Verschieben, Überspringen). Wird die Karte schmal, rutschen die Knöpfe unter den Text (Container-Query) |
+| `Menu` | «…»-Menü für seltene Aktionen einer Karte, auf dem Popover von Select und DatePicker, mit Pfeiltasten bedienbar |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
