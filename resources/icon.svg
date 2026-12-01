@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
-  <!-- Ibis Tutor app icon (Ibis reading a book). The picture is icon-source.png; this file puts it on the
+  <!-- Ibis Tutor app icon (Ibis reading a book). The drawing is ibis.svg; this file puts it on the
        macOS icon grid: an 824 px tile with round corners and a soft shadow on a 1024 canvas.
        Run scripts/make-icon.sh after a change. -->
   <defs>
@@ -7,5 +7,5 @@
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="14"/></filter>
   </defs>
   <rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity=".28" filter="url(#shadow)"/>
-  <image href="icon-source.png" xlink:href="icon-source.png" x="100" y="100" width="824" height="824" clip-path="url(#tile)"/>
+  <image href="ibis.svg" xlink:href="ibis.svg" x="100" y="100" width="824" height="824" clip-path="url(#tile)"/>
 </svg>

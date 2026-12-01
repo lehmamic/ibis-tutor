@@ -28,9 +28,9 @@ Regeln:
 
 ## App-Icon und Ibis
 
-- Das App-Icon ist Ibis mit Doktorhut, der ein Buch liest. Das Bild ist `resources/icon-source.png` (1024 px, generiert). `resources/icon.svg` setzt es aufs macOS-Raster (Kachel 824 px mit runden Ecken und Schatten), und `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock), `icon.icns` (verpackte App) und `src/renderer/src/assets/app-icon.png` (die Kachel ohne Rand).
-- In der App zeigt `AppIcon` (Seitenleiste, Willkommen) dieses Bild, `Ibis` zeichnet nur den Maskottchen-Kopf als SVG (Farben über die Tokens `--ibis-*`). Beide in `components/Pictures.tsx`.
-- Wer das Icon ändert, ersetzt `icon-source.png` und lässt `make-icon.sh` laufen.
+- Das App-Icon ist Ibis mit Doktorhut, der ein Buch liest. Die Zeichnung ist `resources/ibis.svg` (Vektor, 1024 px). `resources/icon.svg` setzt sie aufs macOS-Raster (Kachel 824 px mit runden Ecken und Schatten), und `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock), `icon.icns` (verpackte App) und `src/renderer/src/assets/app-icon.png` (die Kachel ohne Rand).
+- In der App zeigt `AppIcon` (Seitenleiste, Willkommen) dieses Bild. `Ibis` ist der Kopf mit Hut aus derselben Zeichnung, ohne Buch, als SVG mit den Farben `--ibis-*` (im dunklen Modus hellere Linien). Die Pfade dafür stehen in `components/ibisArt.ts`.
+- Wer das Icon ändert, ersetzt `ibis.svg`, kopiert die Linien- und Kupfer-Pfade nach `ibisArt.ts` und lässt `make-icon.sh` laufen.
 
 ## Bausteine (`components/ui.styled.tsx` und Nachbarn)
 

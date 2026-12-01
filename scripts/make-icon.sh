@@ -1,5 +1,5 @@
 #!/bin/zsh
-# make-icon.sh – Makes the app icon files from resources/icon.svg (which frames resources/icon-source.png).
+# make-icon.sh – Makes the app icon files from resources/icon.svg (which frames the drawing resources/ibis.svg).
 #   icon.png  (1024 px) – Electron uses it for the window and the Dock.
 #   icon.icns           – the macOS icon format, for the packaged app.
 #   src/renderer/src/assets/app-icon.png – the tile without margin and shadow, for AppIcon inside the app.

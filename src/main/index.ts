@@ -30,7 +30,7 @@ import { updateEngine } from "./updateEngine.ts";
 import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
-const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
+const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/ibis.svg by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
 
 // ---------- Parents' lock ----------
