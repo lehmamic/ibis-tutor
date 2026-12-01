@@ -34,7 +34,7 @@ const until = async (check: () => Promise<boolean>) => { for (let i = 0; i < 100
 
 test("adults: material is approved by itself, with the model from the settings", async () => {
   await setUp();
-  await settings.saveSettings({ mode: "adults", model: "opus" });
+  await settings.saveSettings({ mode: "adults", model: "opus", adultProfile: KID });
   const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "approved");
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "approved");
@@ -169,4 +169,14 @@ test("a new subject is named after Claude's suggestion, else the first topic, el
   assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: " Physik ", topics: ["Kraft"] }), "Physik");
   assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: "  ", topics: [" Kraft "] }), "Kraft");
   assert.equal(jobs.newSubjectName({ ...job, topics: [] }), "Allgemein");
+});
+
+test("adults: a kid's material that finishes after the switch still waits for the parents", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "adults", adultProfile: adult.ADULT_ID });
+  await adult.adultProfileId();
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status !== "running");
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "waiting");
+  assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 0);
 });

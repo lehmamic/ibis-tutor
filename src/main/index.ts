@@ -24,7 +24,7 @@ import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
-import { adultProfileId, isAdultProfile } from "./adultProfile.ts";
+import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
@@ -131,8 +131,9 @@ function handle(channel: string, fn: (...args: any[]) => unknown): void {
   });
 }
 
-// The adults' own profile is not a kid: the list leaves it out.
-handle("kids:list", async () => (await storage.listKids()).filter((k) => !isAdultProfile(k.id)));
+// The adults' own profile is not a kid: the list leaves it out. In the kids mode only kids/default is left out:
+// an older profile the adults used (migration v3) may be a real kid's.
+handle("kids:list", async () => (await storage.listKids()).filter((k) => (settings.isAdults() ? !isAdultProfile(k.id) : k.id !== ADULT_ID)));
 
 handle("kids:create", async (d: NewKid) => {
   parentsOnly();
@@ -230,7 +231,8 @@ async function settingsView(): Promise<SettingsView> {
     weekStart: settings.weekStart(),
     version: app.getVersion(),
     // Adults learn with a profile of their own. A missing data folder gets no new files.
-    adultProfile: settings.isAdults() && !storage.HOME_CHOICE.missing ? await adultProfileId() : null,
+    // While the folder moves only reading is allowed: then no profile is made.
+    adultProfile: !settings.isAdults() || storage.HOME_CHOICE.missing ? null : moving ? settings.getSettings().adultProfile ?? null : await adultProfileId(),
   };
 }
 handle("settings:get", () => settingsView());

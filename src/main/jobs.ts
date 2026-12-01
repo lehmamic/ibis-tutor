@@ -111,7 +111,7 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   await writeJson(jobFile(kidId, job.id), job);
   if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
   // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).
-  const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults();
+  const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && isAdultProfile(kidId); // a kid's material still waits for the parents
   const approved = auto && (await approveByItself(kidId, job));
   if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`).catch(() => {});
   notify();

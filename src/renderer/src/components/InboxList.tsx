@@ -63,7 +63,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
           <Stack $gap="var(--space-1)">
             <h3>{job.title}</h3>
             <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
-            {job.status === "waiting" && !adults && job.materialId && (
+            {/* Adults correct the subject after it was taken over (their material does not wait). */}
+            {job.materialId && (adults ? job.status === "approved" : job.status === "waiting") && (
               <Row>
                 <Select aria-label="Fach korrigieren" value={job.subjectId ?? ""} onChange={(subject) => correct(job, { subject })} placeholder="Fach wählen …" small auto
                   options={subjects.map((s) => ({ value: s.id, label: s.name }))} />

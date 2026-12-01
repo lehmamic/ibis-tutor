@@ -1,7 +1,7 @@
 // adultProfile.ts – For adults (settings mode "adults") the app has one profile of its own.
 // Nobody adds, chooses or deletes it. settings.json → adultProfile names it; new folders get kids/default,
 // older ones keep the profile migration v3 chose. The settings page changes its name and learning time,
-// and the kids' list leaves it out, also in the kids mode.
+// and the kids' list leaves it out (in the kids mode only kids/default, see kids:list).
 import { kidExists, locked, writeKidFile } from "./storage.ts";
 import { getSettings, saveSettings } from "./settings.ts";
 import { DEFAULT_AVATAR } from "../shared/avatars.ts";
