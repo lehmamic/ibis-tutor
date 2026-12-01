@@ -262,7 +262,7 @@ export class IbisHost {
     const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
-    if (subjectId && !subject) throw new Error("Unknown subject: " + subjectId);
+    if (subjectId && !subject) throw new Error(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     // The practice before is saved first (it may have failed with answered tasks only in memory).
     const before = this.practice;
     this.practice = null;

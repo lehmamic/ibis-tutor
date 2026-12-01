@@ -76,7 +76,9 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
     // A broken topic entry (e.g. after a hand edit) is left out instead of crashing a page.
     const okTopics = (Array.isArray(topics) ? topics : []).filter((t) => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string")
       .map((t) => ({ ...t, status: t.status === "done" ? "done" as const : "active" as const, created: typeof t.created === "string" ? t.created : "" })); // like readTopics in main
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(okTopics), allTopics: okTopics, material });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(okTopics), allTopics: okTopics,
+      // A broken material.json (e.g. after a hand edit) gives an empty list, never a crash.
+      material: (Array.isArray(material) ? material : []).filter((m) => !!m && typeof m.id === "string" && typeof m.created === "string") });
   }, [kidId]);
 
   useEffect(() => {

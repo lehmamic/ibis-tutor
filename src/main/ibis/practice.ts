@@ -173,8 +173,8 @@ export class PracticeEpisode extends Episode {
     if (!subjects.some((s) => s.id === id)) throw new Error("Unknown subject. Use an id from get_learner.");
     if (this.finished.length || this.current) throw new Error("The subject is fixed once a task was shown.");
     if (this.topicId && id !== this.subjectId) throw new Error("This practice is about one topic: the subject is fixed.");
+    if (id !== this.subjectId) this.listed.clear(); // what was listed belongs to the subject before
     this.subjectId = id;
-    this.listed.clear(); // what was listed belongs to the subject before
     this.changed();
     return "Subject set: " + id;
   }

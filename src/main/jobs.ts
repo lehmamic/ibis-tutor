@@ -162,7 +162,8 @@ export async function approveWaiting(notify: () => void): Promise<number> {
 // else its first topic. Returns false when that did not work (the job keeps waiting, the next start tries again).
 async function approveByItself(kidId: string, job: Job): Promise<boolean> {
   // No colour: decide picks the next one, under its lock.
-  const newSubject = job.subjectId ? undefined : { name: newSubjectName(job), color: "" };
+  const subjectGone = !!job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId); // deleted meanwhile: like no subject
+  const newSubject = job.subjectId && !subjectGone ? undefined : { name: newSubjectName(job), color: "" };
   return decide(kidId, job.id, true, newSubject).then((changed) => changed, (e) => { console.error("[jobs] auto approve failed", e); return false; });
 }
 
@@ -338,7 +339,13 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   const job = await readJson<Job | null>(file, null);
   if (!job || job.status !== "waiting") return false;
   // A subject deleted meanwhile counts as no subject: the parents (or the adults' approval) give a new one.
-  if (approve && job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId)) { job.subjectId = ""; job.subject = ""; delete job.topicId; }
+  // The cleared subject is saved, so the inbox shows the field for a new subject.
+  if (approve && job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId)) {
+    job.subjectId = ""; job.subject = ""; delete job.topicId;
+    await writeJson(file, job);
+    if (job.materialId) await updateFromJobNow(kidId, job);
+    if (!newSubject?.name?.trim()) throw new Error("Das Fach dieses Materials gibt es nicht mehr. Gib ein neues Fach an und gib es nochmals frei.");
+  }
   if (approve && !job.subjectId) {
     if (!newSubject?.name?.trim()) throw new Error("This material needs a new subject: give it a name.");
     const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);

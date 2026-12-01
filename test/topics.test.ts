@@ -359,6 +359,9 @@ test("an exercises job half approved by an older version is not added twice; no 
   assert.equal((await read("words.json")).length, 1);
 
   await waitingJob("job-2", { subjectId: "xx", subject: "Weg", suggestedTopic: "A" });
-  await assert.rejects(jobs.decide(KID, "job-2", true), /new subject/); // a deleted subject counts as none: a new one is needed
+  await assert.rejects(jobs.decide(KID, "job-2", true), /neues Fach/); // a deleted subject counts as none: a new one is needed
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-2")!.subjectId, ""); // saved, so the inbox asks for a new subject
+  await jobs.decide(KID, "job-2", true, { name: "NMG", color: "" });
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-2")!.status, "approved");
   assert.ok(!(await topics.readTopics(KID)).some((x) => x.subject === "xx"));
 });
