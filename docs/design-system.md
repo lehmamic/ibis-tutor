@@ -8,13 +8,13 @@ Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit we
 |---|---|---|
 | **1. Primitive**: rohe Werte | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | selten |
 | **2. Semantik**: wofür ein Wert da ist | `--paper` (Hintergrund), `--sheet` (Karte), `--sheet-raised`, `--glass`, `--ink` (Text), `--muted`, `--line`, `--blue` (Hauptaktion), `--orange` (Akzent), `--good`, `--bad`, `--gradient`, `--ring` (Fokus), `--shadow-1/2/pop` | Hell und dunkel tauschen nur diese Schicht |
-| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
+| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
 
 Regeln:
 - Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
 - Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
 - Die Fachfarben (`subject.color`) sind Daten, die Palette steht in `src/shared/subjectColors.ts`. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
-- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `PLAN_ONE_COLUMN` 1250, `WIDE` 1500), weil CSS-Variablen in `@media` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
+- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 für die Container-Query der Schritt-Karte), weil CSS-Variablen in `@media` und `@container` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
 - Abstände gehen in 4er-Schritten mit Zwischenstufen (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
 
 ## Icons
@@ -42,7 +42,9 @@ Regeln:
 | `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
 | `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
-| `StepCard` | Schritt des Plans: Icon-Kachel in der Fachfarbe, Start-Knopf, abhaken |
+| `StepCard` | Schritt des Plans als kompakte Zeile: Icon-Kachel, Titel, Fakten-Zeile, Themen in einem `Fold` («Darum geht es (n)»); rechts Start-Knöpfe, runder Haken «erledigt» und «…»-Menü (Auf Papier, Verschieben, Überspringen). Wird die Karte schmal, rutschen die Knöpfe unter den Text (Container-Query) |
+| `Fold` | Aufklappbare Liste mit fester Überschrift und Anzahl («Was kommt dran (5)»), für die Themen von Lernziel und Schritt |
+| `Menu` | «…»-Menü für seltene Aktionen einer Karte, auf dem Popover von Select und DatePicker, mit Pfeiltasten bedienbar |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |

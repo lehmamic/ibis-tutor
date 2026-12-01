@@ -1,6 +1,6 @@
 // pages.styled.tsx – How the pages look (lists, the week, stats …). The pages themselves are in the other files here.
 import { styled } from "next-yak";
-import { PLAN_ONE_COLUMN, WIDE } from "../theme/breakpoints.ts";
+import { WIDE } from "../theme/breakpoints.ts";
 
 export const Hello = styled.div`
   display: grid;
@@ -37,6 +37,21 @@ export const ListRow = styled.div<{ $columns?: string }>`
   & + & { border-top: 1px solid var(--line); }
   input[type="checkbox"] { width: var(--check-size); height: var(--check-size); accent-color: var(--good); }
   &[data-done="true"] h3 { text-decoration: line-through; color: var(--muted); }
+`;
+
+// One printed worksheet: icon, title with its facts, and the buttons. In a narrow column the buttons
+// move below the text instead of squeezing the title into a thin strip.
+export const SheetRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-2-5);
+  padding: var(--space-3) 0;
+  & + & { border-top: 1px solid var(--line); }
+  > svg { align-self: flex-start; margin-top: var(--space-0-5); color: var(--muted); }
+  > div:nth-child(2) { flex: 1 1 var(--sheet-row-text-min); min-width: 0; }
+  > div:last-child { margin-left: auto; }
+  b { display: block; line-height: 1.3; }
 `;
 
 export const DateBadge = styled.div`
@@ -180,6 +195,7 @@ export const GoalCardBox = styled.article<{ $color: string }>`
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  h2 { display: flex; align-items: center; gap: var(--space-2-5); }
   padding: var(--space-5) var(--space-6);
   border-radius: var(--card-radius);
   background:
@@ -202,21 +218,31 @@ export const Timeline = styled.ol`
   gap: var(--space-3);
 `;
 
-export const Columns = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-5);
-  align-items: start;
-  @media (max-width: ${PLAN_ONE_COLUMN}px) { grid-template-columns: 1fr; }
+// The top of «Lernplan»: title on the left, «+ Lernziel», «Hausaufgabe», «Freie Tage» on the right.
+export const PlanHead = styled.header`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
 `;
 
-// What comes in an exam: a short list in the goal card.
-export const TopicList = styled.ul`
-  margin: 0;
-  padding-left: var(--space-5);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  li + li { margin-top: 2px; }
+// The goals: one column, or two side by side when the window is very wide.
+export const GoalGrid = styled.div`
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--goal-min), 100%), 1fr));
+`;
+
+// «Arbeitsblätter» and the button for a new sheet on one line.
+export const SheetsHead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 `;
 
 // «Heute» on a wide window: steps on the left, goals and the week on the right.

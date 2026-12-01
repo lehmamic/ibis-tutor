@@ -25,7 +25,7 @@
   --font-body: "Lexend", "Avenir Next", system-ui, sans-serif;
   --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.15rem; --text-xl: 1.4rem; --text-2xl: 1.5rem;
 
-  --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-2-5: 10px; --space-3: 12px; --space-3-5: 14px;
+  --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-2-5: 10px; --space-3: 12px; --space-3-5: 14px;
   --space-4: 16px; --space-5: 20px; --space-6: 28px; --space-7: 40px; --space-8: 90px;
   --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 22px; --radius-full: 999px;
 
@@ -42,6 +42,7 @@
   --ink: var(--slate-900);               /* text */
   --muted: var(--slate-600);             /* quiet text (still 4.5:1 on cards) */
   --line: var(--slate-200);              /* borders */
+  --line-strong: var(--slate-300);       /* borders of things you can click, like the round tick */
   --blue: var(--indigo-600);             /* main action, links */
   --blue-soft: var(--indigo-50);
   --orange: var(--copper-600);           /* warm accent: exams, streaks, stars */
@@ -110,7 +111,18 @@
   /* controls */
   --control-h: 40px;
   --control-h-small: 34px;
-  --tile-size: 48px;                /* the icon tile of a plan step */
+  --tile-size: 40px;                /* the icon tile of a plan step */
+  /* a step of the plan (StepCard) */
+  --step-pad: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--step-accent));
+  --step-radius: var(--radius-lg);
+  --step-accent: 4px;               /* the bar in the subject's colour on the left */
+  --step-bullet: 6px;               /* the dots in the list of what a step practises */
+  --step-done-opacity: 0.72;        /* a done or skipped step steps back */
+  --step-tick-border: 2px;          /* the ring of the round «erledigt» tick */
+  --step-tick-press: 0.92;          /* the tick shrinks a little while it is pressed */
+  --menu-min: 200px;                /* the … menu of a card */
+  --goal-min: 760px;                /* two goals side by side only when each gets this much */
+  --sheet-row-text-min: 220px;      /* a worksheet row puts its buttons below the text when narrower */
   --check-size: 22px;               /* checkboxes */
   --dot-size: 10px;                 /* the coloured subject dot */
   --bar-h: 10px;                    /* progress bars */
@@ -140,6 +152,7 @@
     --ink: #e9ecf7;
     --muted: #a3abc4;
     --line: var(--slate-700);
+    --line-strong: var(--slate-500);
     --blue: var(--indigo-300);
     --blue-soft: var(--indigo-900);
     --orange: var(--copper-300);

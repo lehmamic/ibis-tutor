@@ -6,13 +6,13 @@ import { ButtonLabel, Muted } from "./ui.styled.tsx";
 import { Camera, Icon, TriangleAlert } from "./Icon.tsx";
 
 // «Blatt zurückgeben»: choose the photo of the filled-in sheet. Ibis checks it and tells you in the panel.
-export function ReturnButton({ sheetId, onDone }: { sheetId: string; onDone?: () => void }) {
+export function ReturnButton({ sheetId, onDone, label = "Blatt zurückgeben", small = true }: { sheetId: string; onDone?: () => void; label?: string; small?: boolean }) {
   const { profile, reload } = useKid();
   const [error, setError] = useState("");
   return (
     <>
       <label>
-        <ButtonLabel $small><Icon of={Camera} size={16} /> Blatt zurückgeben</ButtonLabel>
+        <ButtonLabel $small={small}><Icon of={Camera} size={small ? 16 : 18} /> {label}</ButtonLabel>
         <input type="file" accept="image/*,.pdf,.heic" hidden onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;

@@ -3,56 +3,62 @@
 import { useState } from "react";
 import { failed, type Appointment, type Goal } from "../../../shared/types.ts";
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from "../store.tsx";
-import { STEP, StepCard } from "../components/StepCard.tsx";
+import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
+import { DateBadge, Day, GoalCardBox, GoalGrid, ListRow, PlanHead, SheetRow, SheetsHead, Slot, Timeline, Week, WeekHead } from "./pages.styled.tsx";
+import { Modal } from "../components/Modal.tsx";
+import { Fold } from "../components/Fold.tsx";
+import { FocusList } from "../components/StepCard.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, weekOrder, weekStartOf } from "../../../shared/dates.ts";
-import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
+import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
   const [, focus] = useHashRoute(); // #plan/<step or goal id>: Ibis points at something
+  const [dialog, setDialog] = useState<"" | "goal" | "homework" | "free">("");
   const active = goals.filter((g) => g.status === "active").sort((a, b) => (a.targetDate || "9").localeCompare(b.targetDate || "9"));
   const finished = goals.filter((g) => g.status !== "active");
   const homework = appointments.filter((a) => a.type === "homework" && a.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+  const homeworkSteps = plan.filter((s) => !s.goalId && s.status === "open");
+  const close = () => setDialog("");
 
   return (
     <Stack>
-      <Spread>
-        <h1>Lernplan</h1>
-        <Muted $small>Lieber oft und kurz als einmal lang. Höchstens {profile.maxMinutes} Min. pro Tag.</Muted>
-      </Spread>
+      <PlanHead>
+        <div>
+          <h1>Lernplan</h1>
+          <Muted $small>Lieber oft und kurz als einmal lang. Höchstens {profile.maxMinutes} Min. pro Tag.</Muted>
+        </div>
+        <Row>
+          <Button onClick={() => setDialog("goal")}><Icon of={Plus} size={18} /> Lernziel</Button>
+          <Button $variant="ghost" onClick={() => setDialog("homework")}><Icon of={Paperclip} size={18} /> Hausaufgabe</Button>
+          <Button $variant="ghost" onClick={() => setDialog("free")}><Icon of={CalendarOff} size={18} /> Freie Tage</Button>
+        </Row>
+      </PlanHead>
       <Calendar />
-      <Columns>
-        <Stack>
-          {!active.length && <Sheet><Muted>Noch kein Lernziel. Trag rechts eine Prüfung oder ein Thema ein, oder sag es Ibis.</Muted></Sheet>}
-          {active.map((g) => <GoalCard key={g.id} goal={g} withSteps focus={focus} />)}
-          {plan.some((s) => !s.goalId && s.status === "open") && (
-            <Stack $gap="12px">
-              <h2>Hausaufgaben</h2>
-              {plan.filter((s) => !s.goalId && s.status === "open").map((s) => <StepCard key={s.id} step={s} showDate editable focus={focus === s.id} />)}
-            </Stack>
-          )}
-          {finished.length > 0 && (
-            <details>
-              <summary>Abgeschlossene Ziele ({finished.length})</summary>
-              <Stack $gap="12px">{finished.map((g) => <GoalCard key={g.id} goal={g} />)}</Stack>
-            </details>
-          )}
-        </Stack>
-        <Stack>
-          <NewGoal />
+      {!active.length && <Sheet><Muted>Noch kein Lernziel. Trag oben mit «Lernziel» eine Prüfung oder ein Thema ein, oder sag es Ibis.</Muted></Sheet>}
+      <GoalGrid>
+        {active.map((g) => <GoalCard key={g.id} goal={g} withSteps focus={focus} />)}
+        {(homeworkSteps.length > 0 || homework.length > 0) && (
           <Sheet>
-            <h2>Hausaufgabe eintragen</h2>
-            <NewHomework />
+            <h2>Hausaufgaben</h2>
+            {homeworkSteps.map((s) => <StepCard key={s.id} step={s} showDate editable focus={focus === s.id} />)}
             {homework.map((a) => <AppointmentRow key={a.id} a={a} />)}
           </Sheet>
-          <FreeDays />
-        </Stack>
-      </Columns>
+        )}
+      </GoalGrid>
+      {finished.length > 0 && (
+        <details>
+          <summary>Abgeschlossene Ziele ({finished.length})</summary>
+          <Stack $gap="var(--space-3)">{finished.map((g) => <GoalCard key={g.id} goal={g} />)}</Stack>
+        </details>
+      )}
+      {dialog === "goal" && <Modal title="Neues Lernziel" onClose={close}><NewGoal onDone={close} /></Modal>}
+      {dialog === "homework" && <Modal title="Hausaufgabe eintragen" onClose={close}><NewHomework onDone={close} /></Modal>}
+      {dialog === "free" && <Modal title="Freie Tage" onClose={close}><FreeDays /></Modal>}
     </Stack>
   );
 }
@@ -69,12 +75,16 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   const done = counted.filter((s) => s.status === "done").length;
   const sheets = worksheets.filter((w) => w.goalId === goal.id);
   const shown = steps.filter((s) => showDone || s.status === "open");
+  const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
+  const [allSheets, setAllSheets] = useState(false);
+  // The sheet Ibis points at stays visible, even when it is checked
+  const shownSheets = allSheets ? sheets : sheets.filter((w) => w.status !== "checked" || w.id === focus);
 
   return (
     <GoalCardBox $color={subject?.color || "var(--line)"} data-focus={goal.id}>
       <Spread>
         <div>
-          <h2 style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
+          <h2><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
           <Muted $small>{subject && <><Dot $color={subject.color} />{subject.name} · </>}{goal.targetDate ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})` : "ohne Termin"}</Muted>
         </div>
         <Row>
@@ -85,8 +95,10 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
       {editing && <EditGoal goal={goal} onDone={(msg) => { setEditing(false); setSaved(msg); }} />}
       {saved && <Muted $small role="status"><Icon of={Check} size={14} /> {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
-      {goal.topics.length > 0 && (
-        <TopicList aria-label={goal.kind === "exam" ? "Was kommt dran" : "Themen"}>{goal.topics.map((t) => <li key={t}>{t}</li>)}</TopicList>
+      {topics.length > 0 && (
+        <Fold label={goal.kind === "exam" ? "Was kommt dran" : "Themen"} count={topics.length}>
+          <FocusList $color={subject?.color || "var(--blue)"}>{topics.map((t) => <li key={t}>{t}</li>)}</FocusList>
+        </Fold>
       )}
       {withSteps && (
         <>
@@ -96,10 +108,15 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
           </Timeline>
           {steps.some((s) => s.status !== "open") && <div><Button $small $variant="quiet" onClick={() => setShowDone(!showDone)}>{showDone ? "Erledigte ausblenden" : "Erledigte zeigen"}</Button></div>}
           {(sheets.length > 0 || goal.status === "active") && (
-            <Stack $gap="6px">
-              <h3>Arbeitsblätter</h3>
-              {goal.status === "active" && <NewSheet goal={goal} />}
-              {sheets.map((w) => <WorksheetRow key={w.id} id={w.id} />)}
+            <Stack $gap="var(--space-1)">
+              <SheetsHead>
+                <h3>Arbeitsblätter</h3>
+                {goal.status === "active" && <NewSheet goal={goal} />}
+              </SheetsHead>
+              {shownSheets.map((w) => <WorksheetRow key={w.id} id={w.id} compact />)}
+              {(allSheets || sheets.length > shownSheets.length) && (
+                <div><Button $small $variant="quiet" onClick={() => setAllSheets(!allSheets)}>{allSheets ? "Nur offene Blätter" : `Geprüfte Blätter zeigen (${sheets.length - shownSheets.length})`}</Button></div>
+              )}
             </Stack>
           )}
         </>
@@ -122,13 +139,13 @@ function NewSheet({ goal }: { goal: Goal }) {
     reload();
   };
   return (
-    <Stack $gap="6px">
+    <Stack $gap="var(--space-1-5)">
       <Row>
         {goal.topics.length > 0 && (
           <Select aria-label="Thema des Arbeitsblatts" value={topic} onChange={setTopic} small auto
-            options={[{ value: "", label: "Gemischt" }, ...goal.topics.map((t) => ({ value: t, label: t }))]} />
+            options={[{ value: "", label: "Gemischt" }, ...goal.topics.filter((t, i, all) => tidy(t) && all.findIndex((u) => tidy(u) === tidy(t)) === i).map((t) => ({ value: t, label: tidy(t) }))]} />
         )}
-        <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Arbeitsblatt erstellen"}</Button>
+        <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Neues Blatt"}</Button>
       </Row>
       {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
     </Stack>
@@ -136,24 +153,25 @@ function NewSheet({ goal }: { goal: Goal }) {
 }
 
 // One printed sheet: open it again any time, give it back as a photo, see the result.
-export function WorksheetRow({ id }: { id: string }) {
+export function WorksheetRow({ id, compact = false }: { id: string; compact?: boolean }) {
   const { profile, worksheets, plan } = useKid();
   const w = worksheets.find((x) => x.id === id)!;
   const step = w.stepId ? plan.find((s) => s.id === w.stepId) : undefined;
   const right = w.check?.filter((i) => i.correct).length ?? 0;
   const unsure = w.check?.filter((i) => i.correct === null).length ?? 0;
   return (
-    <ListRow $columns="1fr auto" data-focus={w.id}>
+    <SheetRow data-focus={w.id}>
+      <Icon of={w.test ? ClipboardCheck : FileText} size={20} />
       <div>
-        <b style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={w.test ? ClipboardCheck : FileText} size={18} />{w.title}</b>
-        <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}{step ? ` · für «${step.title}»` : ""}
+        <b>{w.title}</b>
+        <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}{step && !compact ? ` · für «${step.title}»` : ""}
           {w.status === "checked" ? ` · ${right} von ${w.tasks.length - unsure} richtig${unsure ? `, ${unsure} unklar` : ""}` : w.status === "returned" ? " · Ibis prüft …" : ""}</Muted>
       </div>
       <Row>
         <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>Öffnen</Button>
-        {w.status === "created" && <ReturnButton sheetId={w.id} />}
+        {w.status === "created" && <ReturnButton sheetId={w.id} label={compact ? "Zurückgeben" : undefined} />}
       </Row>
-    </ListRow>
+    </SheetRow>
   );
 }
 
@@ -190,7 +208,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       await reload();
       onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
     }}>
-      <Stack $gap="10px">
+      <Stack $gap="var(--space-2-5)">
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
           <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} keep={goal.targetDate} value={date} onChange={setDate} /></Field>
@@ -252,7 +270,7 @@ function Calendar() {
 }
 
 // ---------- New goal (exam or topic) ----------
-function NewGoal() {
+function NewGoal({ onDone }: { onDone: () => void }) {
   const { profile, subjects, reload } = useKid();
   const [kind, setKind] = useState<"exam" | "topic">("exam");
   const [subject, setSubject] = useState(subjects[0]?.id ?? "");
@@ -261,8 +279,7 @@ function NewGoal() {
   const [topics, setTopics] = useState("");
   const [error, setError] = useState("");
   return (
-    <Sheet>
-      <h2>Neues Lernziel</h2>
+    <Stack $gap="var(--space-2-5)">
       <Muted $small>Ibis macht einen ersten Plan und fragt dich dann, ob ihr ihn zusammen anpasst.</Muted>
       <form onSubmit={async (e) => {
         e.preventDefault();
@@ -270,8 +287,9 @@ function NewGoal() {
         if (failed(r)) return setError(r.error);
         setError(""); setTitle(""); setTopics("");
         reload();
+        onDone();
       }}>
-        <Stack $gap="10px">
+        <Stack $gap="var(--space-2-5)">
           <Row role="radiogroup" aria-label="Art">
             <Button type="button" $small $variant={kind === "exam" ? undefined : "ghost"} aria-pressed={kind === "exam"} onClick={() => setKind("exam")}><Icon of={ClipboardCheck} size={16} /> Prüfung</Button>
             <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}><Icon of={Target} size={16} /> Thema üben</Button>
@@ -286,11 +304,11 @@ function NewGoal() {
           {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
         </Stack>
       </form>
-    </Sheet>
+    </Stack>
   );
 }
 
-function NewHomework() {
+function NewHomework({ onDone }: { onDone: () => void }) {
   const { profile, subjects, reload } = useKid();
   const [subject, setSubject] = useState(subjects[0]?.id ?? "");
   const [title, setTitle] = useState("");
@@ -303,6 +321,7 @@ function NewHomework() {
       if (failed(r)) return setError(r.error);
       setError(""); setTitle("");
       reload();
+      onDone();
     }}>
       <Grid $min="140px">
         <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
@@ -337,16 +356,13 @@ function FreeDays() {
     if (!failed(updated)) setProfile(updated);
   }
   return (
-    <Sheet>
-      <FieldGroup>
-        <h2>Freie Tage</h2>
+    <FieldGroup>
         <Muted $small>An diesen Tagen plant Ibis nichts. Die Minuten pro Tag stellen deine Eltern ein.</Muted>
         <Row>
           {weekOrder(first).map((d) => (
             <Button key={d} $small $variant={profile.freeDays.includes(d) ? undefined : "ghost"} aria-pressed={profile.freeDays.includes(d)} onClick={() => toggle(d)}>{WEEKDAYS[d]}</Button>
           ))}
         </Row>
-      </FieldGroup>
-    </Sheet>
+    </FieldGroup>
   );
 }
