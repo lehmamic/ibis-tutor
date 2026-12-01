@@ -31,7 +31,6 @@ import { CardGrid, CardLink, PartRow, TitleDot, TopicRow } from "./subjects.styl
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
 
-// How often each task was right on the first try in the recent sessions.
 // How often each task or word was right on the first try in the recent sessions (by task or word id).
 function taskRecord(sessions: Session[]): Map<string, { right: number; all: number }> {
   const record = new Map<string, { right: number; all: number }>();

@@ -10,7 +10,7 @@ import { locked as lockedKey, practiceLock, readKidFile, recentSessions, writeKi
 // (approving, correcting, moving, merging topics): so no two writers ever lose a change.
 import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
-import { DEFAULT_TOPIC, findOrMakeTopic, findTopic, readTopics } from "./topics.ts";
+import { DEFAULT_TOPIC, dropIfEmpty, findOrMakeTopic, findTopic, readTopics } from "./topics.ts";
 import { canonicalTopic } from "../shared/topics.ts";
 import type { Job, MaterialEntry } from "../shared/types.ts";
 
@@ -128,6 +128,7 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
     await writeKidFile(kidId, "words.json", words);
     if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.id ?? "", job?.result?.stumblingBlocks ?? [], words, tasks);
   }
+  if (moving) await dropIfEmpty(kidId, oldTopic?.id); // a topic Ibis made for it in the wrong subject goes away
   return (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId)!;
 }
 
@@ -166,12 +167,13 @@ export function withdrawMaterial(kidId: string, materialId: string): Promise<voi
 async function withdrawNow(kidId: string, materialId: string): Promise<void> {
   const list = await readKidFile(kidId, "material.json", []);
   const entry = list.find((e) => e.id === materialId);
-  if (!entry) throw new Error("Unknown material");
+  if (!entry) throw new Error("Dieses Material gibt es nicht mehr.");
   await writeKidFile(kidId, "tasks.json", (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.materialId !== materialId));
   await writeKidFile(kidId, "words.json", (await readKidFile(kidId, "words.json", [])).filter((w) => w.materialId !== materialId));
   const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
   if (job) { job.status = "rejected"; await saveJob(kidId, job); await updateFromJobNow(kidId, job); }
   else { entry.status = "rejected"; await writeKidFile(kidId, "material.json", list); } // under the practice lock: nobody wrote it meanwhile
+  await dropIfEmpty(kidId, entry.topicId);
 }
 
 // For the parents: subject → topic → entries, each with how well the kid solves its tasks.

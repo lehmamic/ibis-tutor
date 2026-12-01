@@ -12,7 +12,7 @@
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
 import { locked, practiceLock, readKidFile, writeKidFile } from "./storage.ts";
-import { newId } from "./learning.ts";
+import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
@@ -127,11 +127,30 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
     const jobs = await inbox(kidId);
     const job = entry.jobId ? jobs.find((j) => j.id === entry.jobId) : undefined;
     const unique = !!job?.title && jobs.filter((j) => j.title === job.title && j.subjectId === entry.subject).length === 1;
+    const before = entry.topicId;
     await retag(kidId, { material: entry.id, job: job?.id, title: unique ? { title: job!.title, subject: entry.subject! } : undefined }, topic.id);
     const now = await readTopics(kidId);
     const target = canonicalTopic(now, topic.id);
     if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
+    await dropIfEmpty(kidId, before);
   });
+}
+
+// A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved
+// away, corrected to another subject, or withdrawn. Topics the kid made or decided about stay.
+// Callers hold the practice lock.
+export async function dropIfEmpty(kidId: string, topicId: string | undefined): Promise<void> {
+  const topics = await readTopics(kidId);
+  const topic = canonicalTopic(topics, topicId);
+  if (!topic?.fromMaterial || topics.some((t) => t.mergedInto === topic.id)) return;
+  const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
+  const [material, words, tasks, jobs, sheets] = await Promise.all([
+    readKidFile(kidId, "material.json", []), readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
+  ]);
+  const used = material.some((m) => here(m.topicId) && m.status !== "rejected" && m.status !== "failed")
+    || words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
+    || jobs.some((j) => here(j.topicId) && (j.status === "running" || j.status === "waiting")) || sheets.some((w) => here(w.topicId));
+  if (!used) await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
 }
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).

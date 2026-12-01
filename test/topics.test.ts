@@ -87,6 +87,7 @@ test("moving material moves its words and tasks; merging moves everything and ke
   const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 1" });
   await jobs.decide(KID, "job-1", true);
   const [u1] = await read("topics.json");
+  await topics.updateTopic(KID, u1.id, { status: "active" }); // the kid decided about it: it stays even when empty
   const u2 = await topics.addTopic(KID, "fr", "Unité 2");
   const math = await topics.addTopic(KID, "ma", "Brüche");
 
@@ -332,4 +333,31 @@ test("merging a current topic into a closed one, or moving material into it, mak
   await topics.updateTopic(KID, other.id, { status: "done" });
   await topics.moveMaterial(KID, m1, other.id);
   assert.equal((await topics.findTopic(KID, other.id))!.status, "active");
+});
+
+test("a topic Ibis made for material goes away when it is left empty; one the kid made stays", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 3" });
+  await jobs.decide(KID, "job-1", true);
+  const kids = await topics.addTopic(KID, "fr", "Eigenes Thema");
+  await material.correctMaterial(KID, m1, { subject: "ma" }, true); // wrong subject corrected
+  const left = (await topics.readTopics(KID)).filter((t) => t.subject === "fr").map((t) => t.name);
+  assert.deepEqual(left, ["Eigenes Thema"]); // the empty «Unité 3» in Französisch is gone, the kid's topic stays
+  await material.withdrawMaterial(KID, m1);
+  assert.ok(!(await topics.readTopics(KID)).some((t) => t.subject === "ma")); // withdrawn: its topic in Mathe is empty too
+  assert.ok(await topics.findTopic(KID, kids.id));
+});
+
+test("an exercises job half approved by an older version is not added twice; no approval for a deleted subject", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Unité 2");
+  // words of the old version, known by the job title
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-old", subject: "fr", question: "die Mutter", answer: "la mère", source: "Neue Übungen: Französisch" }]);
+  await storage.writeJson(inboxFile("job-1"), { id: "job-1", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: t.id, title: "Neue Übungen: Französisch", status: "waiting", created: new Date().toISOString(), result });
+  await jobs.decide(KID, "job-1", true);
+  assert.equal((await read("words.json")).length, 1);
+
+  await waitingJob("job-2", { subjectId: "xx", subject: "Weg", suggestedTopic: "A" });
+  await assert.rejects(jobs.decide(KID, "job-2", true), /gibt es nicht mehr/);
+  assert.ok(!(await topics.readTopics(KID)).some((x) => x.subject === "xx"));
 });

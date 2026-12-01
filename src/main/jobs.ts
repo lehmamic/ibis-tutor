@@ -370,6 +370,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 // the subject has none with that name), else DEFAULT_TOPIC (like everything from
 // before topics existed: older material, and exercises for a whole subject that still wait).
 async function resolveTopic(kidId: string, job: Job): Promise<void> {
+  if (!(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId)) throw new Error("Das Fach dieses Materials gibt es nicht mehr. Wähl ein anderes Fach.");
   const topics = await readTopics(kidId);
   const found = canonicalTopic(topics, job.topicId); // a merged topic leads to the one that took over
   if (found && found.subject === job.subjectId) {
@@ -391,7 +392,8 @@ async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["r
   // Exercises are known by their job id (titles of two batches for a topic can be the same), material by its
   // id, older material by its title.
   const source = job.kind === "exercises" ? job.id : job.title;
-  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || (job.kind !== "exercises" && x.source === job.title));
+  // (Exercises approved before this change used the title: it still counts, so a half saved one is not added twice.)
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || x.source === job.title);
   const words: Word[] = await readKidFile(kidId, "words.json", []);
   const addWords = !words.some(fromThis);
   if (addWords && result.words.length) {
