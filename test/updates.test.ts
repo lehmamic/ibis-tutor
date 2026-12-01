@@ -359,3 +359,44 @@ test("updates: «Installieren» during a check waits for the check instead of fa
   assert.equal(engine.calls.at(-1), "install");
   u.stop();
 });
+
+test("updates: when saving fails, the old setting stays (view and engine agree)", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({});
+  const { u, timer } = make(engine, { version: "1.0.0" });
+  await u.start();
+  const file = path.join(home, "settings.json");
+  await fs.rm(file);
+  await fs.mkdir(file); // a folder where the file should be: writing fails
+  try {
+    await assert.rejects(u.setChannel("prerelease"));
+    await assert.rejects(u.setAuto(true));
+  } finally { await fs.rm(file, { recursive: true }); }
+  assert.equal(u.view().channel, "stable");
+  assert.equal(u.view().auto, false);
+  assert.equal(timer.ms, null);
+  assert.ok(!engine.calls.includes("configure prerelease"));
+  u.stop();
+});
+
+test("updates: an engine that does not restart (IBIS_UPDATE_FAKE) never stops Ibis", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  let stopped = 0;
+  const timer = fakeTimer();
+  const u = updates.createUpdater({ engine: updates.fakeEngine("9.9.0")!, appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true, beforeInstall: () => { stopped++; } });
+  await u.start();
+  await u.checkNow();
+  await u.install();
+  assert.equal(stopped, 0);
+  u.stop();
+});
+
+test("updates: IBIS_UPDATE_INTERVAL is at least one minute", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  const { u, timer } = make(fakeEngine(), { env: { IBIS_UPDATE_INTERVAL: "0.001" } });
+  await u.start();
+  await timer.fire();
+  await u.idle();
+  assert.equal(timer.ms, 60_000);
+  u.stop();
+});

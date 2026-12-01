@@ -22,7 +22,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <UpdateSetting />
       <Sheet>
         <h2>Über Ibis Tutor</h2>
-        <Muted $small>Alle Daten liegen als Dateien im Datenordner (pro Profil ein Ordner unter «kids»).</Muted>
+        <Muted $small>Version {settings.version}. Alle Daten liegen als Dateien im Datenordner (pro Profil ein Ordner unter «kids»).</Muted>
       </Sheet>
     </Stack>
   );

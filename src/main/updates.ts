@@ -31,6 +31,7 @@ export interface UpdateEngine {
   check(): Promise<string | null>;
   download(onProgress?: (percent: number) => void): Promise<void>;
   install(): void; // quits the app and starts the new version
+  restarts?: boolean; // false: install() does not really quit (the fake engine), so the app must not get ready for it
 }
 
 // Errors of electron-updater that only mean "there is nothing to update to": no release yet, no finished version yet
@@ -99,7 +100,7 @@ export function createUpdater(o: UpdaterOptions) {
   const envAuto = envSwitch(env.IBIS_AUTO_UPDATE);
   const envChannel = env.IBIS_UPDATE_CHANNEL === "stable" || env.IBIS_UPDATE_CHANNEL === "prerelease" ? env.IBIS_UPDATE_CHANNEL : undefined;
   const minutes = Number(env.IBIS_UPDATE_INTERVAL);
-  const every = Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes * 60_000, MAX_TIMER_MS) : CHECK_EVERY_MS;
+  const every = Number.isFinite(minutes) && minutes > 0 ? Math.min(Math.max(minutes, 1) * 60_000, MAX_TIMER_MS) : CHECK_EVERY_MS;
 
   let saved: Required<Pick<UpdateSettings, "auto" | "channel">> & { lastCheck?: string } = { auto: true, channel: defaultChannel(o.appVersion) };
   let status: UpdateStatus = { state: "idle" };
@@ -117,6 +118,12 @@ export function createUpdater(o: UpdaterOptions) {
   });
   const set = (next: UpdateStatus) => { status = next; o.onChange?.(view()); };
   const save = async () => { if (o.canSave?.() ?? true) await settings.saveSettings({ updates: { ...saved } }); };
+  // Change a setting only when it could be saved: otherwise the window would show a setting the app does not use.
+  async function change(next: Partial<typeof saved>): Promise<void> {
+    const before = saved;
+    saved = { ...saved, ...next };
+    try { await save(); } catch (err) { saved = before; throw err; }
+  }
 
   function plan(first: boolean): void {
     cancel?.();
@@ -128,7 +135,7 @@ export function createUpdater(o: UpdaterOptions) {
     }, first ? FIRST_CHECK_MS : every);
   }
 
-  const DOWNLOAD_FAILED = "Das Herunterladen hat nicht geklappt. Ist der Computer mit dem Internet verbunden?";
+  const DOWNLOAD_FAILED = "Das Update hat nicht geklappt. Bitte später nochmals versuchen."; // the reason is in the log
   let downloading: Promise<void> | null = null;
   // One download at a time (a double click waits for the running one). A failed download becomes an error,
   // so the next check runs again (a status stuck at «downloading» would block all checks).
@@ -187,8 +194,7 @@ export function createUpdater(o: UpdaterOptions) {
     checkNow: check,
     async setAuto(on: boolean): Promise<UpdateView> {
       if (envAuto !== undefined) throw new Error("Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.");
-      saved.auto = Boolean(on);
-      await save();
+      await change({ auto: Boolean(on) });
       plan(true);
       o.onChange?.(view());
       return view();
@@ -196,8 +202,7 @@ export function createUpdater(o: UpdaterOptions) {
     async setChannel(next: UpdateChannel): Promise<UpdateView> {
       if (next !== "stable" && next !== "prerelease") throw new Error("Unbekannter Kanal.");
       if (envChannel !== undefined) throw new Error("Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.");
-      saved.channel = next;
-      await save();
+      await change({ channel: next });
       if (!o.available) return view();
       await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
       await downloading?.catch(() => {});
@@ -215,7 +220,7 @@ export function createUpdater(o: UpdaterOptions) {
       if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
       const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
       if (reason) throw new Error(reason);
-      o.beforeInstall?.();
+      if (o.engine.restarts !== false) o.beforeInstall?.();
       o.engine.install();
     },
   };
@@ -229,6 +234,7 @@ export type Updater = ReturnType<typeof createUpdater>;
 export function fakeEngine(value: string | undefined): UpdateEngine | null {
   if (!value) return null;
   return {
+    restarts: false,
     configure() {},
     async check() {
       if (value === "error") throw new Error("IBIS_UPDATE_FAKE=error");

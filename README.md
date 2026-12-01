@@ -94,7 +94,7 @@ Die App aktualisiert sich selbst aus den [GitHub-Releases](https://github.com/le
 
 - **Automatische Updates** (Standard: an): Kurz nach dem Start und dann alle 4 Stunden sucht die App nach einer neueren Version und lädt sie im Hintergrund. Unten links erscheint «Update bereit», ein Klick auf «Jetzt installieren» startet die App mit der neuen Version neu. Wer nicht klickt, bekommt sie beim nächsten Beenden.
 - Ausgeschaltet sucht die App nur, wenn die Eltern «Nach Updates suchen» drücken; gefundene Versionen lädt sie erst nach «Herunterladen und installieren».
-- **Kanal** «Stabil» nimmt nur fertige Versionen, «Vorabversionen» auch Pre-Releases (`1.2.0-beta.1`). Wird die App zum ersten Mal mit einer Vorabversion geöffnet, ist «Vorabversionen» eingestellt, sonst «Stabil».
+- **Kanal** «Stabil» nimmt nur fertige Versionen, «Vorabversionen» auch Pre-Releases (`1.2.0-beta.1`). Test-Versionen heissen immer `alpha.N` oder `beta.N` (der Release-Workflow prüft das): andere Wörter wie `rc` findet electron-updater nicht, und von `beta` geht es nicht mehr zurück zu `alpha`. Wird die App zum ersten Mal mit einer Vorabversion geöffnet, ist «Vorabversionen» eingestellt, sonst «Stabil».
 - Die Einstellungen stehen in `settings.json` unter `updates` (`auto`, `channel`, `lastCheck`). Nur die Eltern ändern sie; «Jetzt installieren» darf jeder (eine laufende Übung geht nach dem Neustart weiter).
 - Dafür hat jedes Release neben dem `.dmg` ein `.zip` der App, `latest-mac.yml` und `.blockmap`-Dateien. Ein Mac installiert nur Updates, die mit demselben Zertifikat signiert sind (der Release-Workflow macht das). Ältere Releases ohne diese Dateien zählen nicht als Update.
 

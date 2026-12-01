@@ -122,7 +122,7 @@ export const Switch = styled.label`
     margin: 0;
     border-radius: var(--radius-full);
     background: var(--line);
-    border: 1px solid var(--input-border);
+    border: var(--input-border);
     cursor: pointer;
     transition: background-color var(--dur) var(--ease-out);
   }
@@ -140,7 +140,7 @@ export const Switch = styled.label`
   }
   input:checked { background: var(--blue); border-color: var(--blue); }
   input:checked::after { transform: translateX(18px); }
-  input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  input:focus-visible { box-shadow: var(--ring); }
   input:disabled { opacity: 0.6; cursor: default; }
   b { display: block; font: 700 1rem var(--font-display); }
   small { color: var(--muted); font-size: var(--text-sm); }
