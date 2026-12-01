@@ -6,7 +6,7 @@
 //
 // Practising, worksheets and new exercises started on a topic page stay inside that topic.
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { failed, type Goal, type Session, type Subject, type Topic } from "../../../shared/types.ts";
 import { addDays, daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { stumblingBlocks } from "../../../shared/progress.ts";
@@ -60,9 +60,11 @@ function nextExam(goals: Goal[], subjectId: string, fits: (g: Goal) => boolean =
 const examLabel = (g: Goal) => `${g.title} · ${inDays(daysBetween(today(), g.targetDate!))}`;
 
 export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
-  const { subjects, topics } = useKid();
+  const { subjects, allTopics } = useKid();
   const subject = subjects.find((s) => s.id === subjectId);
-  const topic = topics.find((t) => t.id === topicId && t.subject === subject?.id);
+  const found = canonicalTopic(allTopics, topicId); // a link to a merged topic opens the one that took over
+  const topic = found?.subject === subject?.id ? found : undefined;
+  useEffect(() => { if (subject && topic && topic.id !== topicId) goTo(`subjects/${subject.id}/${topic.id}`); }, [subject, topic, topicId]);
   if (subject && topic) return <TopicPage key={topic.id} subject={subject} topic={topic} />;
   if (subject) return <SubjectPage key={subject.id} subject={subject} />;
   return <Overview />;
@@ -367,7 +369,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const practise = async () => { const e = await startTutor(profile.id, subject.id, undefined, "learn", topic.id); if (e) setError(e); };
   const sheet = () => run(() => ibis.createWorksheet(profile.id, { topicId: topic.id }));
   const exercises = async () => { if (await run(() => ibis.makeExercises(profile.id, subject.id, topic.id), `Ibis macht neue Übungen zu «${topic.name}». Sie kommen in den Eingang.`)) setAsked(true); };
-  const making = asked || inbox.some((j) => j.kind === "exercises" && j.status === "running" && j.topicId === topic.id);
+  const making = asked || inbox.some((j) => j.kind === "exercises" && j.status === "running" && canonicalTopic(allTopics, j.topicId)?.id === topic.id);
   const setStatus = (status: "active" | "done") => run(() => ibis.updateTopic(profile.id, topic.id, { status }), status === "done" ? "Abgeschlossen: Ibis nimmt das Thema nur noch zum Wiederholen." : "Das Thema ist wieder aktuell.");
   const move = (materialId: string, to: string) => run(() => ibis.moveMaterial(profile.id, materialId, to), `Verschoben nach «${others.find((t) => t.id === to)?.name}», mit den Übungen und Wörtern.`);
 

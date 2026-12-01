@@ -254,7 +254,7 @@ export class IbisHost {
     // A practice on one topic: only its tasks and words (the topic page).
     const topic = input.topicId ? await findTopic(this.kidId, input.topicId) : undefined;
     if (input.topicId && !topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
-    if (topic && subjectId && topic.subject !== subjectId) throw new Error("The topic belongs to another subject.");
+    if (topic && subjectId && topic.subject !== subjectId) throw new Error("Dieses Thema gehört zu einem anderen Fach.");
     if (topic) subjectId = topic.subject;
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);

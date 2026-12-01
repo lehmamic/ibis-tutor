@@ -73,7 +73,7 @@ test("the kid adds, renames and closes topics; names stay unique per subject", a
   assert.equal(a.name, "Dezimal zahlen");
   await assert.rejects(topics.addTopic(KID, "ma", "dezimal zahlen"), /gibt es schon/);
   await assert.rejects(topics.addTopic(KID, "ma", "  "), /Namen/);
-  await assert.rejects(topics.addTopic(KID, "xx", "Brüche"), /Unknown subject/);
+  await assert.rejects(topics.addTopic(KID, "xx", "Brüche"), /Fach gibt es nicht/);
   await topics.addTopic(KID, "fr", "Dezimal zahlen"); // another subject may have the same name
   const b = await topics.addTopic(KID, "ma", "Brüche");
   await assert.rejects(topics.updateTopic(KID, b.id, { name: "Dezimal Zahlen" }), /gibt es schon/);
@@ -316,4 +316,20 @@ test("correcting the subject of older material moves its title-linked words and 
   await storage.writeJson(inboxFile("job-9"), { id: "job-9", kind: "material", file: "9.jpg", subjectId: "gone", subject: "Weg", title: "Alt", status: "approved", created: "2026-11-01", result });
   await material.syncMaterialIndex(KID);
   assert.ok(!(await read("topics.json")).some((t) => t.subject === "gone"));
+});
+
+test("merging a current topic into a closed one, or moving material into it, makes it current again", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Brüche 2" });
+  await jobs.decide(KID, "job-1", true);
+  const [current] = await read("topics.json");
+  const closed = await topics.addTopic(KID, "fr", "Brüche");
+  await topics.updateTopic(KID, closed.id, { status: "done" });
+  await topics.mergeTopic(KID, current.id, closed.id);
+  assert.equal((await topics.findTopic(KID, closed.id))!.status, "active");
+
+  const other = await topics.addTopic(KID, "fr", "Alt");
+  await topics.updateTopic(KID, other.id, { status: "done" });
+  await topics.moveMaterial(KID, m1, other.id);
+  assert.equal((await topics.findTopic(KID, other.id))!.status, "active");
 });

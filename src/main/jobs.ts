@@ -5,7 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, recentSessions, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
@@ -262,11 +262,27 @@ async function exercisesAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const fits = (x: { subject: string; topicId?: string }) => x.subject === subject.id && (!topic || sameTopic(all, x.topicId, topic.id));
   const words = (await readKidFile(kidId, "words.json", [])).filter(fits).slice(0, 60);
   const tasks = (await readKidFile(kidId, "tasks.json", [])).filter(fits).slice(0, 20);
+  const blocks = topic ? await topicBlocks(kidId, subject, topic.id, all) : subject.stumblingBlocks;
   const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis:material» für das JSON-Format. " +
     `Das Kind ist ${profile.age || 11} Jahre alt. Erstelle 15 neue, abwechslungsreiche Übungen mit Stufen 1 bis 5, ` +
-    "vor allem zu den Stolpersteinen. Bleib beim Stoff aus den Wörtern und bisherigen Aufgaben. Antworte NUR mit JSON (kind = \"exercises\").";
-  const prompt = JSON.stringify({ fach: subject.name, ...(topic ? { thema: topic.name } : {}), stolpersteine: subject.stumblingBlocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });
+    "vor allem zu den Stolpersteinen. Bleib beim Stoff aus den Wörtern und bisherigen Aufgaben" + (topic ? ` und nur beim Thema «${topic.name}»` : "") + ". Antworte NUR mit JSON (kind = \"exercises\").";
+  const prompt = JSON.stringify({ fach: subject.name, ...(topic ? { thema: topic.name } : {}), stolpersteine: blocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });
   return askClaude({ instructions, prompt, folder: kidFolder(kidId), tools: ["Skill"] });
+}
+
+// The stumbling blocks of one topic: from its approved material (still current in the subject) and the
+// mistakes in recent sessions on its tasks and words. New exercises for a topic aim only at these.
+async function topicBlocks(kidId: string, subject: Subject, topicId: string, topics: Topic[]): Promise<string[]> {
+  const [material, tasks, words, sessions] = await Promise.all([
+    readKidFile(kidId, "material.json", []), readKidFile(kidId, "tasks.json", []), readKidFile(kidId, "words.json", []), recentSessions(kidId, 30),
+  ]);
+  const inTopic = (id?: string) => sameTopic(topics, id, topicId);
+  const own = material.filter((m) => inTopic(m.topicId));
+  const fromMaterial = (await inbox(kidId)).filter((j) => j.status === "approved" && (inTopic(j.topicId) || own.some((m) => m.id === j.materialId || m.jobId === j.id)))
+    .flatMap((j) => j.result?.stumblingBlocks ?? []).filter((b) => subject.stumblingBlocks.includes(b));
+  const ids = new Set([...tasks, ...words].filter((x) => inTopic(x.topicId)).map((x) => x.id));
+  const fromPractice = sessions.flatMap((s) => s.tasks).filter((x) => !x.correct && x.tag && ids.has(x.taskId ?? x.wordId ?? "")).map((x) => x.tag!);
+  return [...new Set([...fromMaterial, ...fromPractice])].slice(0, 6);
 }
 
 // At start: every job that was still "running" was interrupted (crash, app closed). Start it again.

@@ -106,7 +106,7 @@ async function topicWorksheet(kidId: string, topicId: string, print: Print): Pro
   const topic = canonicalTopic(topics, topicId); // a merged topic leads to the one that took over
   if (!topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
-  if (!subject) throw new Error("Unknown subject");
+  if (!subject) throw new Error("Das Fach dieses Themas gibt es nicht mehr.");
   const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));
   if (pool.length < MIN_TASKS) throw new Error(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   const chosen = pickTasks(pool, subject.level, 10);

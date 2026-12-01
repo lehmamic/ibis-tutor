@@ -66,7 +66,7 @@ export function addTopic(kidId: string, subjectId: string, name: string): Promis
     const clean = cleanTopicName(name);
     if (!clean) throw new Error("Gib dem Thema einen Namen.");
     const subjects = await readKidFile(kidId, "subjects.json", []);
-    if (!subjects.some((s) => s.id === subjectId)) throw new Error("Unknown subject");
+    if (!subjects.some((s) => s.id === subjectId)) throw new Error("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     if (liveTopics(await readTopics(kidId)).some((t) => t.subject === subjectId && same(t.name, clean))) throw new Error(`Das Thema «${clean}» gibt es schon.`);
     return findOrMakeTopic(kidId, subjectId, clean);
   });
@@ -85,7 +85,7 @@ export function updateTopic(kidId: string, topicId: string, change: { name?: str
       topic.name = clean;
     }
     if (change.status !== undefined) {
-      if (change.status !== "active" && change.status !== "done") throw new Error("Unknown status");
+      if (change.status !== "active" && change.status !== "done") throw new Error("Ein Thema ist «aktuell» oder «abgeschlossen».");
       topic.status = change.status;
     }
     delete topic.fromMaterial; // the kid decided about it now
@@ -106,6 +106,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (from === into) throw new Error("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new Error("Nur Themen im gleichen Fach lassen sich zusammenführen.");
     from.mergedInto = into.id;
+    if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
     await retag(kidId, { topics: new Set([from.id]) }, into.id);
   });
@@ -127,6 +128,9 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
     const job = entry.jobId ? jobs.find((j) => j.id === entry.jobId) : undefined;
     const unique = !!job?.title && jobs.filter((j) => j.title === job.title && j.subjectId === entry.subject).length === 1;
     await retag(kidId, { material: entry.id, job: job?.id, title: unique ? { title: job!.title, subject: entry.subject! } : undefined }, topic.id);
+    const now = await readTopics(kidId);
+    const target = canonicalTopic(now, topic.id);
+    if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
   });
 }
 
