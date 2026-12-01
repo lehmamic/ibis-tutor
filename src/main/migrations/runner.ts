@@ -3,8 +3,12 @@
 // The data folder remembers its format in version.json:
 //   { "format": 2, "app": "1.0.0-alpha.3", "migrations": [{ "version": 1, "name": "…", "at": "…" }, …] }
 //
+// A new folder starts in the newest format: { "format": <latest>, "app": "…", "since": "…", "migrations": [] }.
+// So a new install only ever runs the migrations of the versions that come after it.
+//
 // Every migration lifts the format by exactly one (v0 → v1, v1 → v2 …). At the start we look which
 // migrations have not run yet and run them one after the other, before the window opens.
+// migrate() never throws: a problem is logged and returned in the report, and the app opens anyway.
 // Rules for a migration (see AGENTS.md):
 //  - Once it is shipped, it never changes. A fix is a new migration.
 //  - Running it twice must do no harm (the app can stop in the middle).
@@ -29,7 +33,8 @@ export interface Migration {
 
 export interface VersionFile {
   format: number;
-  app: string;
+  app: string; // the app that used the folder last
+  since?: string; // the app that made the folder (only for folders made with versioning)
   migrations: { version: number; name: string; at: string }[];
 }
 
@@ -59,6 +64,7 @@ export async function readVersion(home: string): Promise<VersionFile> {
   return {
     format: Number.isInteger(v?.format) && v!.format! >= 0 ? v!.format! : 0,
     app: typeof v?.app === "string" ? v.app : "",
+    ...(typeof v?.since === "string" ? { since: v.since } : {}),
     migrations: Array.isArray(v?.migrations) ? v.migrations : [],
   };
 }
@@ -70,42 +76,73 @@ export function checkMigrations(migrations: Migration[]): void {
   });
 }
 
+// Never throws: whatever goes wrong ends up in report.failed, and the app opens anyway.
 export async function migrate(options: MigrateOptions): Promise<MigrationReport> {
-  const { home, appVersion, migrations } = options;
   const log = options.log ?? ((m: string) => console.log("[migrations] " + m));
+  const report: MigrationReport = { from: 0, to: 0, ran: [], backup: null };
+  try {
+    return await run(options, log, report);
+  } catch (err) {
+    const error = message(err);
+    log(`failed: ${error}`);
+    return { ...report, failed: report.failed ?? { version: report.to + 1, error } };
+  }
+}
+
+async function run(options: MigrateOptions, log: (m: string) => void, report: MigrationReport): Promise<MigrationReport> {
+  const { home, appVersion, migrations } = options;
+  const legacyHome = options.legacyHome ?? null;
   checkMigrations(migrations);
   const latest = migrations.length;
   const version = await readVersion(home);
-  const report: MigrationReport = { from: version.format, to: version.format, ran: [], backup: null };
+  report.from = report.to = version.format;
 
   if (version.format > latest) {
     log(`data folder has format ${version.format}, this app knows ${latest}: nothing to do`);
     return { ...report, newer: true };
   }
 
+  // A new folder (first start, or the app was installed again without old data) is already in the newest
+  // format. Only the migrations that come with later versions will ever run on it.
+  if (version.format === 0 && (await isNew(home)) && (legacyHome === null || legacyHome === home || (await isNew(legacyHome)))) {
+    const fresh: VersionFile = { format: latest, app: appVersion, since: appVersion, migrations: [] };
+    await writeJson(versionFile(home), fresh);
+    log(`new data folder: format ${latest} (app ${appVersion}), no migrations needed`);
+    report.to = latest;
+    return report;
+  }
+
   const pending = migrations.filter((m) => m.version > version.format);
   if (pending.length > 0) {
-    report.backup = await backup(home, version.format, options.keepBackups ?? 5);
+    try {
+      report.backup = await backup(home, version.format, options.keepBackups ?? 5);
+    } catch (err) {
+      // Without a backup we do not touch the data. The next start tries again.
+      const error = "backup failed: " + message(err);
+      log(error);
+      report.failed = { version: pending[0].version, error };
+      return report;
+    }
     if (report.backup) log(`backup in ${report.backup}`);
   }
-  const ctx: MigrationContext = { home, legacyHome: options.legacyHome ?? null, log };
+  const ctx: MigrationContext = { home, legacyHome, log };
   for (const m of pending) {
     log(`v${m.version - 1} → v${m.version}: ${m.name}`);
     try {
       await m.run(ctx);
+      // A migration may have moved the whole folder in (v1), so we read the file again before each write.
+      const now = await readVersion(home);
+      now.format = m.version;
+      now.app = appVersion;
+      now.migrations.push({ version: m.version, name: m.name, at: new Date().toISOString() });
+      await writeJson(versionFile(home), now);
     } catch (err) {
       // Stop here. The next start tries again (migrations may run twice). The app still opens.
-      const error = err instanceof Error ? err.message : String(err);
+      const error = message(err);
       log(`failed: ${error}`);
       report.failed = { version: m.version, error };
       break;
     }
-    // A migration may have moved the whole folder in (v1), so we read the file again before each write.
-    const now = await readVersion(home);
-    now.format = m.version;
-    now.app = appVersion;
-    now.migrations.push({ version: m.version, name: m.name, at: new Date().toISOString() });
-    await writeJson(versionFile(home), now);
     report.to = m.version;
     report.ran.push(m.name);
   }
@@ -114,6 +151,21 @@ export async function migrate(options: MigrateOptions): Promise<MigrationReport>
     await writeJson(versionFile(home), { ...version, app: appVersion }); // remember which app used the folder last
   }
   return report;
+}
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+// Files that do not count as data: the version file itself, copies, the skills (copied in at every start),
+// half-written files and what the Finder leaves behind.
+const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
+
+// True when the folder is missing or holds no data yet.
+async function isNew(folder: string): Promise<boolean> {
+  try {
+    return (await fs.readdir(folder)).every((n) => NOT_DATA.has(n) || n.endsWith(".tmp"));
+  } catch {
+    return true;
+  }
 }
 
 // Copies the data folder to backups/<time>-v<format>/ (without older backups and the copied skills).
