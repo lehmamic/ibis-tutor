@@ -109,14 +109,42 @@ test("quitting while Claude is still answering: the note gets the time that is l
   f.job.onTurnEnd(true); // the answer ends …
   await new Promise((r) => setTimeout(r, 10));
   assert.match(f.sent.at(-1)!, /Write your note/); // … then the note is asked for
-  const before = last().messages.length;
-  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk
+  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk, only the pause note
   host.open("today");
-  assert.equal(last().messages.length, before);
+  assert.match(last().messages.at(-1)!.text, /Pause/);
   assert.equal(fakes.length, 1);
   f.job.onTurnEnd(true);
   await closed;
   assert.equal(f.stopped, true);
+});
+
+test("quitting with a kid message still waiting: the note goes with it and is not cut off", async () => {
+  const { host, fakes } = setUp();
+  host.open("today");
+  const f = fakes[0];
+  f.job.onTurnEnd(true);
+  host.kidSays("Erste Frage", "today");  // turn A runs
+  host.kidSays("Zweite Frage", "today"); // B waits behind it
+  const closed = host.closeWithNote(1000);
+  f.job.onTurnEnd(true);                 // A ends: B and the note request go together
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(f.sent.at(-1)!, /Zweite Frage[\s\S]*Write your note/);
+  assert.equal(f.stopped, false);        // still waiting for that turn
+  f.job.onTurnEnd(true);
+  await closed;
+  assert.equal(f.stopped, true);
+});
+
+test("while the app closes, no practice starts and the kid hears that Ibis has a break", async () => {
+  const { host, fakes, last } = setUp();
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  const closed = host.closeWithNote(100);
+  await assert.rejects(host.startPractice({ subjectId: "fr" }), /beendet/);
+  host.kidSays("Hallo?", "today");
+  assert.match(last().messages.at(-1)!.text, /Pause/);
+  await closed;
+  assert.equal(fakes.length, 1);
 });
 
 test("quitting does not wait for ever when Claude does not write the note", async () => {

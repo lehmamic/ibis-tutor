@@ -33,7 +33,8 @@ const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
 let quitting = false;   // the app is closing (Ibis may still write its last note)
-let startAgain = false; // opened again while closing: start again once the note is written
+let waitingForNotes = false; // the quit waits for Ibis' last note (the windows are hidden)
+let startAgain = false;       // opened again during that wait: start again once the note is written
 function hideWindows(): void { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide(); }
 
 // Only one Ibis Tutor at a time, so two apps never write the same folder. A second start brings this
@@ -42,7 +43,8 @@ function hideWindows(): void { for (const w of BrowserWindow.getAllWindows()) if
 const ownFolder = !!(process.env.IBIS_SMOKE || process.env.IBIS_HOME || process.env.IBIS_CONFIG_DIR);
 if (!ownFolder && !app.requestSingleInstanceLock()) app.exit(0);
 app.on("second-instance", () => {
-  if (quitting) { startAgain = true; return; }
+  if (waitingForNotes) { startAgain = true; return; }
+  if (quitting) return;
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
 
@@ -338,6 +340,15 @@ handle("updates:install", async () => {
   return true;
 });
 
+// The update did not quit the app: everything goes on (Ibis starts again with the next ibis:open).
+const INSTALL_QUIT_MS = 30_000;
+function installFailed(): void {
+  if (!quitting || waitingForNotes) return; // a real quit is running
+  quitting = false;
+  startAgain = false;
+  if (win && !win.isDestroyed()) win.show();
+}
+
 function startUpdates(): void {
   const { engine, available } = updateEngine();
   updater = createUpdater({
@@ -347,8 +358,14 @@ function startUpdates(): void {
     // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
     canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
     // Ibis writes its last note first; a running practice is saved and goes on after the restart (see recoverPractice).
-    beforeInstall: async () => { quitting = true; hideWindows(); await ibisHosts.stopAllWithNotes(); },
-    installFailed: () => { quitting = false; if (win && !win.isDestroyed()) win.show(); }, // Ibis starts again with the next ibis:open
+    beforeInstall: async () => {
+      quitting = true;
+      hideWindows();
+      await ibisHosts.stopAllWithNotes();
+      // The engine quits the app now. It can also fail without telling us: then the app comes back.
+      setTimeout(installFailed, INSTALL_QUIT_MS);
+    },
+    installFailed,
   });
   updater.start().catch((err) => console.error("[updates]", err));
 }
@@ -519,6 +536,7 @@ app.on("before-quit", (event) => {
   if (notesWritten || systemEnds || !ibisHosts.needNotes()) { ibisHosts.stopAll(); return; }
   event.preventDefault();
   notesWritten = true;
+  waitingForNotes = true;
   hideWindows();
   ibisHosts.stopAllWithNotes().finally(() => { if (startAgain) app.relaunch(); app.quit(); });
 });

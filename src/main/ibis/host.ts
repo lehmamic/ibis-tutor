@@ -143,12 +143,11 @@ export class IbisHost {
 
   private async writeNoteAndStop(ep: TalkEpisode, wait: number): Promise<void> {
     if (IbisHost.wantsNote(ep)) {
+      // The note request waits behind a running turn and goes together with queued messages.
+      // We wait until the note is written or Claude has nothing left to do, at most until the deadline.
       const deadline = Date.now() + wait;
-      await ep.waitForTurn(wait); // a turn that still runs ends first; the note gets the time that is left
-      if (ep.isOpen && !ep.noted && Date.now() < deadline) {
-        ep.tell(notePrompt);
-        await ep.waitForTurn(deadline - Date.now());
-      }
+      ep.tell(notePrompt);
+      while (ep.isOpen && !ep.noted && ep.isBusy && Date.now() < deadline) await ep.waitForTurn(deadline - Date.now());
     }
     ep.stop();
     this.deps.server.remove(ep);
@@ -181,7 +180,8 @@ export class IbisHost {
 
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);
-    if (!t || this.closingDown) return;
+    if (!t) return;
+    if (this.closingDown) { this.add({ from: "app", text: PAUSE_TEXT }); return; } // Ibis is ending (quit, folder change)
     this.page = page;
     // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
@@ -237,6 +237,7 @@ export class IbisHost {
 
   // ---------- Practice ----------
   async startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
+    if (this.closingDown) throw new Error("Ibis Tutor wird gerade beendet.");
     let subjectId = input.subjectId;
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
@@ -245,6 +246,7 @@ export class IbisHost {
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
     if (subjectId && !subject) throw new Error("Unknown subject: " + subjectId);
+    if (this.closingDown) throw new Error("Ibis Tutor wird gerade beendet."); // the app began to close while we read the files
     // The practice before is saved first (it may have failed with answered tasks only in memory).
     const before = this.practice;
     this.practice = null;

@@ -39,9 +39,13 @@ export function host(kidId: string): Promise<IbisHost> {
   return p;
 }
 
+let generation = 0; // goes up with stopAll: a host that was still being made then is not kept
+
 async function makeHost(kidId: string): Promise<IbisHost> {
+  const born = generation;
   if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
   await server.start();
+  if (born !== generation) throw new Error("Ibis macht gerade Pause."); // stopAll ran in the meantime
   const h = new IbisHost(kidId, {
     start: startConversation,
     push: (view) => screen.push(kidId, view),
@@ -73,6 +77,7 @@ export async function stopAllWithNotes(): Promise<void> {
 }
 
 export function stopAll(): void {
+  generation++;
   for (const h of hosts.values()) h.close();
   hosts.clear();
   starting.clear();
