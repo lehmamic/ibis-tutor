@@ -3,10 +3,12 @@
 // The panel starts empty at every app start. Ibis remembers a talk through its journal note (`note`).
 // But a talk can end without a note: the app is closed, crashes, updates, or Claude does not answer.
 // So the app writes every message of a talk into this file right away. Then:
-//   note written            → the lines of that talk go away (the note covers them)
+//   note written            → the lines Claude had seen go away (the note covers them)
 //   talk ended without note → the app puts the last messages into the journal itself, word for word
 //   app start               → lines left from the last run (closed, crashed) go into the journal too
-// Nothing has to wait for Claude when the app quits.
+// Only talks in which the kid said something count: a greeting alone is not worth a journal entry.
+// Nothing has to wait for Claude when the app quits. The journal is written before the lines go away,
+// so a crash in between can write an entry twice, but never loses one.
 //
 // One line per message: { "at": "…", "talk": "<episode id>", "from": "kid" | "ibis", "text": "…" }.
 // A missing or broken file counts as empty; a broken line is skipped.
@@ -54,6 +56,14 @@ async function keepLines(kidId: string, lines: TranscriptLine[]): Promise<void> 
   await fs.rename(temp, file);
 }
 
+// The end of a text, at most `max` long (JavaScript length), never cutting an emoji in half.
+function tail(text: string, max: number): string {
+  const chars = Array.from(text);
+  let out = "";
+  for (let i = chars.length - 1; i >= 0 && out.length + chars[i].length <= max; i--) out = chars[i] + out;
+  return out;
+}
+
 // The newest messages that fit into one journal entry, oldest first.
 export function journalText(lines: TranscriptLine[]): string {
   const head = "Talk ended without a note. Last messages: ";
@@ -64,7 +74,7 @@ export function journalText(lines: TranscriptLine[]): string {
     if (head.length + joined.length <= JOURNAL_MAX) { body = joined; continue; }
     // The oldest message that does not fit any more: only its end, if there is room for some words.
     const room = JOURNAL_MAX - head.length - (body ? body.length + 3 : 0);
-    if (room > 20) body = "…" + part.slice(part.length - room + 1) + (body ? " | " + body : "");
+    if (room > 20) body = "…" + tail(part, room - 1) + (body ? " | " + body : "");
     break;
   }
   return head + body;
@@ -79,12 +89,18 @@ export function record(kidId: string, talk: string, from: "kid" | "ibis", text: 
   });
 }
 
-// Ibis wrote its note for this talk: its lines are not needed any more.
-export function forget(kidId: string, talk: string): Promise<void> {
+// Ibis wrote its note for this talk: the lines up to `seenUntil` (ISO time, default: all) are not needed any more.
+export function forget(kidId: string, talk: string, seenUntil?: string): Promise<void> {
+  const covered = (l: TranscriptLine) => l.talk === talk && (!seenUntil || l.at <= seenUntil);
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
-    if (lines.some((l) => l.talk === talk)) await keepLines(kidId, lines.filter((l) => l.talk !== talk));
+    if (lines.some(covered)) await keepLines(kidId, lines.filter((l) => !covered(l)));
   });
+}
+
+// Resolves when every change asked for so far is written (for tests, and for code that must read after a write).
+export function settled(kidId: string): Promise<void> {
+  return inTurn(kidId, async () => {});
 }
 
 // A talk ended without a note (or, without `talk`, every talk left from the last run):
@@ -94,7 +110,7 @@ export function toJournal(kidId: string, talk?: string): Promise<number> {
     const lines = await readLines(kidId);
     const mine = talk ? lines.filter((l) => l.talk === talk) : lines;
     if (!mine.length) return 0;
-    const talks = [...new Set(mine.map((l) => l.talk))];
+    const talks = [...new Set(mine.map((l) => l.talk))].filter((t) => mine.some((l) => l.talk === t && l.from === "kid"));
     for (const t of talks) await appendJournal(kidId, { kind: "talk", text: journalText(mine.filter((l) => l.talk === t)) });
     await keepLines(kidId, talk ? lines.filter((l) => l.talk !== talk) : []);
     return talks.length;

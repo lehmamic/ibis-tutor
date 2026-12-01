@@ -23,6 +23,7 @@ export abstract class Episode {
   okTurns = 0;        // turns that worked (0 after a failed start means: Claude is not there)
   error?: string;
   lastActivity = Date.now();
+  turnSentAt = "";  // when the running turn was sent to Claude (ISO time): what came later, Claude has not seen yet
   private conversation: Conversation | null = null;
   private busy = false;
   private queue: string[] = [];
@@ -53,6 +54,7 @@ export abstract class Episode {
     const text = this.queue.join("\n");
     this.queue = [];
     this.busy = true;
+    this.turnSentAt = new Date().toISOString();
     if (this.status !== "starting") this.status = "thinking";
     this.conversation.send(text);
     if (this.turnTimer) clearTimeout(this.turnTimer);

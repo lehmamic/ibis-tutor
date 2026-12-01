@@ -67,7 +67,7 @@ const talkOf = (host: object) => (host as { talk: TalkLike | null }).talk!;
 const transcriptLines = async () => {
   try { return (await fs.readFile(transcript.transcriptFile(KID), "utf8")).trim().split("\n").map((l) => JSON.parse(l)); } catch { return []; }
 };
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => transcript.settled(KID); // every transcript write asked for so far is done
 
 test("what is said in a talk is written down at once; closing the app keeps it for the next start", async () => {
   await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
@@ -98,6 +98,20 @@ test("a note covers the talk so far: its lines go away, and the end adds nothing
   fakes[0].job.onExit("gone"); // the talk ends
   await settle();
   assert.equal((await learning.readJournal(KID, 100)).length, journalBefore + 1); // only the note
+});
+
+test("a message typed while Ibis writes its note is not covered by it, so it stays", async () => {
+  const { host, fakes } = setUp();
+  await transcript.toJournal(KID); // lines left by earlier tests
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  host.kidSays("Erste Frage", "today");        // this turn writes the note
+  await new Promise((r) => setTimeout(r, 5));
+  host.kidSays("Noch etwas", "today");         // typed during that turn: Claude has not seen it
+  await talkOf(host).note("Erste Frage beantwortet.");
+  await settle();
+  assert.deepEqual((await transcriptLines()).map((l) => l.text), ["Noch etwas"]);
+  host.close();
 });
 
 test("a talk that ends without a note (Claude gone) still reaches the journal", async () => {

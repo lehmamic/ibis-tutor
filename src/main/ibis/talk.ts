@@ -103,7 +103,8 @@ export class TalkEpisode extends Episode {
     if (!t) throw new Error("Empty note.");
     await appendJournal(this.kidId, { kind: "talk", text: t });
     this.noted = true;
-    await forget(this.kidId, this.id).catch(() => {}); // the note covers what was said so far
+    // The note covers what Claude had seen when this turn started; a message typed since then stays.
+    await forget(this.kidId, this.id, this.turnSentAt).catch(() => {});
     return "Saved in the journal.";
   }
 

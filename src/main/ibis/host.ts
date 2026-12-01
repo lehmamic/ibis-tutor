@@ -141,7 +141,9 @@ export class IbisHost {
     this.changed();
   }
 
-  // Ends a talk episode: first Ibis writes its note into the journal.
+  // Ends a talk episode: first Ibis writes its note into the journal. If Claude is slower than NOTE_WAIT_MS,
+  // the app keeps the messages itself (keepInJournal), and a note that still comes adds a second entry:
+  // twice is fine, lost is not.
   private async retire(ep: TalkEpisode): Promise<void> {
     if (ep === this.talk) this.talk = null;
     if (ep.isOpen && !ep.noted && ep.okTurns > 0) {
@@ -290,7 +292,11 @@ export class IbisHost {
     const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
       " Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.";
     if (this.practice) this.deps.server.remove(this.practice);
-    if (this.claudeMissing()) { this.changed(); return; }
+    if (this.claudeMissing()) {
+      if (ep) { ep.stop(); this.deps.server.remove(ep); this.keepInJournal(ep); } // the prewarmed talk is not needed
+      this.changed();
+      return;
+    }
     this.talk = ep ?? this.startTalk(freshPrompt);
     this.talk.tell(message);
     this.touch();

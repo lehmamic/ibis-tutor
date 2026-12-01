@@ -38,14 +38,26 @@ test("a talk without a note goes into the journal, word for word, one entry per 
   await transcript.record(kid, "t1", "ibis", "Was ist dran?");
   await transcript.record(kid, "t1", "kid", "Franz Wörter");
   await transcript.record(kid, "t2", "kid", "Noch da?");
+  await transcript.record(kid, "t3", "ibis", "Hallo Kim!"); // only the greeting: not worth an entry
   assert.equal(await transcript.toJournal(kid, "t1"), 1);
-  assert.deepEqual((await linesOf(kid)).map((l) => l.talk), ["t2"]); // only that talk
+  assert.deepEqual((await linesOf(kid)).map((l) => l.talk), ["t2", "t3"]); // only that talk
   assert.equal(await transcript.toJournal(kid), 1);                  // app start: all that is left
   const journal = await learning.readJournal(kid);
   assert.deepEqual(journal.map((j) => j.kind), ["talk", "talk"]);
   assert.equal(journal[0].text, "Talk ended without a note. Last messages: Ibis: Was ist dran? | Kind: Franz Wörter");
   assert.match(journal[1].text, /Kind: Noch da\?$/);
   assert.equal(await transcript.toJournal(kid), 0); // twice is fine
+  await assert.rejects(fs.access(transcript.transcriptFile(kid))); // the greeting-only talk is gone too
+});
+
+test("a note covers only what Claude had seen when its turn started", async () => {
+  const kid = newKid();
+  await transcript.record(kid, "t1", "kid", "gesehen");
+  const turnSent = new Date(Date.now() + 1).toISOString();
+  await new Promise((r) => setTimeout(r, 5));
+  await transcript.record(kid, "t1", "kid", "später getippt");
+  await transcript.forget(kid, "t1", turnSent);
+  assert.deepEqual((await linesOf(kid)).map((l) => l.text), ["später getippt"]);
 });
 
 test("a long talk keeps its newest messages, within one journal entry", () => {
@@ -54,6 +66,9 @@ test("a long talk keeps its newest messages, within one journal entry", () => {
   assert.ok(text.length <= 500);
   assert.match(text, /Nachricht 39 mit etwas mehr Text$/);
   assert.doesNotMatch(text, /Nachricht 0 /);
+  const emoji = transcript.journalText([{ at: "", talk: "t", from: "kid", text: "🦉".repeat(400) }]);
+  assert.ok(emoji.length <= 500);
+  assert.doesNotMatch(emoji, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/); // no emoji cut in half
 });
 
 test("a broken file or broken lines never crash", async () => {
