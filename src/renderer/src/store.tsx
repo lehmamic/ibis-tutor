@@ -6,7 +6,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, PlanStep, Profile, Session, SettingsView, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
-import { failed } from "../../shared/types.ts";
+import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -16,6 +16,8 @@ export const ibis = window.ibis;
 export const SettingsContext = createContext<SettingsView | null>(null);
 export const useSettings = () => useContext(SettingsContext);
 export const useAdults = () => useContext(SettingsContext)?.mode === "adults";
+// The first day of the week in calendars (0 = Sunday, 1 = Monday …), Monday until the settings are loaded.
+export const useWeekStart = () => useContext(SettingsContext)?.weekStart ?? DEFAULT_WEEK_START;
 
 type KidData = {
   profile: Profile;

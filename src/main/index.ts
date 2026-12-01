@@ -216,6 +216,7 @@ async function settingsView(): Promise<SettingsView> {
     dataFolderMissing: Boolean(storage.HOME_CHOICE.missing),
     hasPassword: storage.HOME_CHOICE.missing ? Boolean(chosenLock()) : await password.hasPassword(),
     theme: settings.theme(),
+    weekStart: settings.weekStart(),
     version: app.getVersion(),
   };
 }
@@ -246,6 +247,13 @@ handle("settings:setTheme", async (t: string) => {
   if (t !== "system" && t !== "light" && t !== "dark") throw new Error("Unknown theme");
   await settings.saveSettings({ theme: t });
   nativeTheme.themeSource = t;
+  return settingsView();
+});
+// The first day of the week in the calendars (0 = Sunday, 1 = Monday … 6 = Saturday).
+handle("settings:setWeekStart", async (d: unknown) => {
+  parentsOnly();
+  if (!settings.validWeekStart(d)) throw new Error("Unknown week day");
+  await settings.saveSettings({ weekStart: d });
   return settingsView();
 });
 // The data folder: pick one in the system's dialog, then copy the data there (or use it as it is) and restart.

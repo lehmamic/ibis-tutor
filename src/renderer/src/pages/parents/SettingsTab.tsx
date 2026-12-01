@@ -1,6 +1,6 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, the data folder and the password.
+// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, colours, the first day of the week, the data folder and the password.
 import { useState } from "react";
-import { MODEL_CHOICES, failed, type AppMode, type AppTheme } from "../../../../shared/types.ts";
+import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type WeekStart } from "../../../../shared/types.ts";
 import { ibis, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, KeyRound, TriangleAlert } from "../../components/Icon.tsx";
@@ -16,6 +16,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <ModeSetting mode={settings.mode ?? "kids"} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
       <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
       <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
+      <WeekStartSetting day={settings.weekStart} onChanged={onSettingsChanged} />
       <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
       {(settings.mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       <Sheet>
@@ -125,6 +126,29 @@ function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => 
           setError("");
           await onChanged();
         }} options={THEMES.map(([value, label]) => ({ value, label }))} />
+      </Field></Row>
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+    </Sheet>
+  );
+}
+
+// ---------- First day of the week ----------
+// Day numbers like Date.getDay(): 1 = Monday … 0 = Sunday. Listed Monday first.
+const WEEK_DAYS: [WeekStart, string][] = [[1, "Montag"], [2, "Dienstag"], [3, "Mittwoch"], [4, "Donnerstag"], [5, "Freitag"], [6, "Samstag"], [0, "Sonntag"]];
+
+function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState("");
+  return (
+    <Sheet>
+      <h2>Kalender</h2>
+      <Muted $small>Mit diesem Tag beginnt die Woche im Lernplan und in allen Kalendern.</Muted>
+      <Row><Field>Woche beginnt am
+        <Select value={String(day)} auto onChange={async (v) => {
+          const r = await ibis.setWeekStart(Number(v) as WeekStart);
+          if (failed(r)) return setError(r.error);
+          setError("");
+          await onChanged();
+        }} options={WEEK_DAYS.map(([value, label]) => ({ value: String(value), label }))} />
       </Field></Row>
       {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>

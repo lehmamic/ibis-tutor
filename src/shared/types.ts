@@ -272,7 +272,10 @@ export type KidChanges = Partial<Pick<Profile, "nickname" | "avatar" | "age" | "
 export type AppMode = "kids" | "adults";
 // The colours: like the computer ("system"), always light, or always dark.
 export type AppTheme = "system" | "light" | "dark";
-export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme };
+// The first day of the week in calendars, as a day number like Date.getDay(): 0 = Sunday, 1 = Monday … 6 = Saturday.
+export type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const DEFAULT_WEEK_START: WeekStart = 1; // Monday, like Swiss calendars
+export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme; weekStart?: WeekStart };
 
 // The Claude models the parents can choose from (names Claude Code understands).
 export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
@@ -292,6 +295,7 @@ export type SettingsView = {
   dataFolderMissing: boolean; // the chosen folder is not there: the app shows only a message
   hasPassword: boolean;
   theme: AppTheme;
+  weekStart: WeekStart;
   version: string;
 };
 
@@ -332,6 +336,7 @@ export type IbisApi = {
   setMode: (mode: AppMode) => Promise<Maybe<SettingsView>>;
   setModel: (model: string) => Promise<Maybe<SettingsView>>;
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
+  setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: "copy" | "use") => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;

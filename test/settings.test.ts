@@ -22,12 +22,26 @@ test("settings: broken or unknown values are left out, never a crash", async () 
   assert.deepEqual(settings.cleanSettings(null), {});
   assert.deepEqual(settings.cleanSettings({ mode: "admin", model: "rm -rf /", theme: "pink" }), {});
   assert.deepEqual(settings.cleanSettings({ theme: "light" }), { theme: "light" });
+  assert.deepEqual(settings.cleanSettings({ weekStart: 7 }), {});
+  assert.deepEqual(settings.cleanSettings({ weekStart: "1" }), {});
+  assert.deepEqual(settings.cleanSettings({ weekStart: 1.5 }), {});
+  assert.deepEqual(settings.cleanSettings({ weekStart: 0 }), { weekStart: 0 });
   assert.deepEqual(settings.cleanSettings({ mode: "adults", model: "claude-sonnet-5-5" }), { mode: "adults", model: "claude-sonnet-5-5" });
   await write(path.join(home, "settings.json"), "{ broken");
   assert.deepEqual(await settings.loadSettings(), {});
   assert.equal(settings.mode(), null);
   assert.equal(settings.claudeModel(), "sonnet"); // the default
   assert.equal(settings.theme(), "system");
+  assert.equal(settings.weekStart(), 1); // Monday by default
+});
+
+test("settings: the week can start on another day", async () => {
+  await write(path.join(home, "settings.json"), {});
+  await settings.loadSettings();
+  assert.equal(settings.weekStart(), 1);
+  await settings.saveSettings({ weekStart: 0 });
+  assert.equal(settings.weekStart(), 0);
+  assert.equal(JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8")).weekStart, 0);
 });
 
 test("settings: saving keeps fields a newer version wrote, the model counts for every Claude call", async () => {
