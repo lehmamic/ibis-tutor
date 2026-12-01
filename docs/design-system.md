@@ -14,7 +14,7 @@ Regeln:
 - Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
 - Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
 - Die Fachfarben (`subject.color`) sind Daten, die Palette steht in `src/shared/subjectColors.ts`. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
-- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 für die Container-Query der Schritt-Karte), weil CSS-Variablen in `@media` und `@container` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
+- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 für die Container-Query der Schritt-Karte, `SETTING_ROW` 560 für die Zeilen der Einstellungen), weil CSS-Variablen in `@media` und `@container` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
 - Abstände gehen in 4er-Schritten mit Zwischenstufen (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
 
 ## Icons
@@ -47,6 +47,7 @@ Regeln:
 | `Menu` | «…»-Menü für seltene Aktionen einer Karte, auf dem Popover von Select und DatePicker, mit Pfeiltasten bedienbar |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
+| `SettingsGroup` · `SettingRow` | Einstellungen wie in einem Einstellungsfenster: Gruppe mit Titel und kurzer Zeile daneben, darunter eine Karte mit Zeilen (links Name und Hinweis, rechts das Bedienelement, Trennlinie dazwischen). Schmaler als `SETTING_ROW` (560 px, Container-Query): das Bedienelement rutscht unter den Namen. `Segmented` wählt eines von wenigen (Kinder/Erwachsene, System/Hell/Dunkel) als Radiogruppe mit Pfeiltasten. In `pages/parents/parents.styled.tsx`. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
 
 - Keine Bedienelemente vom Browser für Auswahl und Datum: immer `Select` und `DatePicker` (`components/Popover.styled.tsx` teilt Feld und Popover, Werte über `--popover-*`, `--option-pad`, `--calendar-cell`).

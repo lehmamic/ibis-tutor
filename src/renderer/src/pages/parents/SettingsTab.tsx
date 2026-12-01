@@ -1,35 +1,118 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, colours, the first day of the week, the data folder, the password and updates.
-import { useState } from "react";
+// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, the Claude model, colours,
+// the first day of the week, the data folder and updates.
+//
+// Laid out like a settings window: groups with a title and a short line, each a card with rows.
+// A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
+import { useId, useState, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView, type WeekStart } from "../../../../shared/types.ts";
+import { ago } from "../../../../shared/dates.ts";
 import { ibis, useSettings } from "../../store.tsx";
-import { Button, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../../components/ui.styled.tsx";
-import { FolderOpen, Icon, KeyRound, RefreshCw, TriangleAlert } from "../../components/Icon.tsx";
-import { ChoiceCard, FolderPath, Facts, Switch } from "./parents.styled.tsx";
-import { checkedAt, useUpdates } from "../../lib/useUpdates.ts";
+import { Button, Field, Muted, Notice, Row, Stack, ErrorText } from "../../components/ui.styled.tsx";
+import { FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from "../../components/Icon.tsx";
+import {
+  FolderPath, GroupHead, RowControl, RowDetail, RowLabel, RowValue, Segmented, SettingRow, SettingsCard, SettingsGroup, SettingsPage, Switch,
+} from "./parents.styled.tsx";
+import { useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
   if (!settings) return null;
+  const mode = settings.mode ?? "kids";
   return (
-    <Stack>
+    <SettingsPage>
       <h1>Einstellungen</h1>
-      <ModeSetting mode={settings.mode ?? "kids"} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
-      <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
-      <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
-      <WeekStartSetting day={settings.weekStart} onChanged={onSettingsChanged} />
-      <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
-      {(settings.mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
-      <UpdateSetting />
-      <Sheet>
-        <h2>Über Ibis Tutor</h2>
-        <Muted $small>Version {settings.version}. Alle Daten liegen als Dateien im Datenordner (pro Profil ein Ordner unter «kids»).</Muted>
-      </Sheet>
-    </Stack>
+
+      <Group title="Zugang" about="Wer Ibis Tutor benutzt und wer etwas ändern darf.">
+        <ModeSetting mode={mode} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
+        {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
+      </Group>
+
+      <Group title="Claude" about="Ein Wechsel gilt ab dem nächsten Gespräch.">
+        <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
+      </Group>
+
+      <Group title="Darstellung" about="Gilt für alle Profile auf diesem Computer.">
+        <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
+        <WeekStartSetting day={settings.weekStart} onChanged={onSettingsChanged} />
+      </Group>
+
+      <Group title="Daten" about="Alles liegt als Dateien in einem Ordner, pro Profil ein Ordner unter «kids».">
+        <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
+      </Group>
+
+      <UpdateSettings />
+    </SettingsPage>
   );
 }
 
+// ---------- Building blocks of the page ----------
+function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <SettingsGroup aria-labelledby={id}>
+      <GroupHead><h2 id={id}>{title}</h2><p>{about}</p></GroupHead>
+      <SettingsCard>{children}</SettingsCard>
+    </SettingsGroup>
+  );
+}
+
+// One row. `name` and `hint` label the control: pass the ids to it with aria-labelledby / aria-describedby.
+function Setting({ name, hint, control, detail }: { name: string; hint?: ReactNode; control: (ids: { name: string; hint?: string }) => ReactNode; detail?: ReactNode }) {
+  const id = useId();
+  const ids = { name: id + "-name", hint: hint ? id + "-hint" : undefined };
+  return (
+    <SettingRow>
+      <RowLabel>
+        <b id={ids.name}>{name}</b>
+        {hint && <small id={ids.hint}>{hint}</small>}
+      </RowLabel>
+      <RowControl>{control(ids)}</RowControl>
+      {detail && <RowDetail>{detail}</RowDetail>}
+    </SettingRow>
+  );
+}
+
+// A few choices side by side (a radio group that looks like one control)
+function Choices<T extends string | number>({ value, options, onChange, disabled, ids }: {
+  value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (value: T) => void; disabled?: boolean; ids: { name: string; hint?: string };
+}) {
+  // Arrow keys move the choice, like a radio group.
+  const move = (step: number) => {
+    const i = options.findIndex((o) => o.value === value);
+    const next = options[(i + step + options.length) % options.length];
+    onChange(next.value);
+    return next;
+  };
+  return (
+    <Segmented role="radiogroup" aria-labelledby={ids.name} aria-describedby={ids.hint}>
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} disabled={disabled}
+          onClick={() => onChange(o.value)}
+          onKeyDown={(e) => {
+            const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            e.preventDefault();
+            const next = move(step);
+            const group = e.currentTarget.parentElement;
+            requestAnimationFrame(() => (group?.children[options.indexOf(next)] as HTMLElement | undefined)?.focus());
+          }}>
+          {o.icon && <Icon of={o.icon} size={16} />} {o.label}
+        </button>
+      ))}
+    </Segmented>
+  );
+}
+
+const Fixed = ({ children }: { children: ReactNode }) => <Notice><Icon of={TriangleAlert} size={18} /> {children}</Notice>;
+
 // ---------- For kids or for adults ----------
+const MODE_HINT: Record<AppMode, string> = {
+  kids: "Kinder lernen, die Eltern haben ein eigenes Profil mit Passwort. Nur dort lassen sich Kinder anlegen, Material freigeben und Einstellungen ändern.",
+  adults: "Kein Passwort und keine Freigaben: Wer lernt, darf alles. Material ist sofort zum Üben bereit.",
+};
+
 function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassword: boolean; onChanged: () => Promise<void> }) {
   const [wanted, setWanted] = useState<AppMode>(mode);
   const [error, setError] = useState("");
@@ -46,26 +129,73 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
     await onChanged();
   }
 
+  const changing = wanted !== mode;
   return (
-    <Sheet>
-      <h2>Wer benutzt Ibis Tutor?</h2>
-      <Stack $gap="var(--space-2)">
-        <ChoiceCard>
-          <input type="radio" name="mode" checked={wanted === "kids"} onChange={() => setWanted("kids")} />
-          <b>Kinder</b>
-          <small>Kinder lernen, die Eltern haben ein eigenes Profil mit Passwort. Nur dort lassen sich Kinder anlegen, Material freigeben und Einstellungen ändern.</small>
-        </ChoiceCard>
-        <ChoiceCard>
-          <input type="radio" name="mode" checked={wanted === "adults"} onChange={() => setWanted("adults")} />
-          <b>Erwachsene</b>
-          <small>Kein Passwort und keine Freigaben: Wer lernt, darf alles. Material ist sofort zum Üben bereit.</small>
-        </ChoiceCard>
+    <Setting name="Wer benutzt Ibis Tutor?" hint={MODE_HINT[wanted]}
+      control={(ids) => <Choices ids={ids} value={wanted} onChange={(v) => { setWanted(v); setError(""); }}
+        options={[{ value: "kids", label: "Kinder" }, { value: "adults", label: "Erwachsene" }]} />}
+      detail={(changing || error) && (
+        <>
+          {changing && (needsPassword
+            ? <NewPasswordForm label="Für den Kinder-Modus braucht es ein Eltern-Passwort." submit="Passwort festlegen und wechseln" onSubmit={save} onCancel={() => setWanted(mode)} />
+            : <Row>
+                <Button onClick={() => save()}>Wechseln zu «{wanted === "kids" ? "Kinder" : "Erwachsene"}»</Button>
+                <Button $variant="quiet" onClick={() => setWanted(mode)}>Abbrechen</Button>
+              </Row>)}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+        </>
+      )} />
+  );
+}
+
+// ---------- Parents' password ----------
+function PasswordSetting({ onChanged }: { onChanged: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Setting name="Eltern-Passwort" hint="Öffnet das Eltern-Profil. Nach 15 Minuten ohne Eltern-Aktion schliesst es sich wieder."
+      control={() => (
+        <>
+          {done && <Muted $small role="status">Das neue Passwort gilt ab jetzt.</Muted>}
+          {!open && <Button $variant="ghost" data-end onClick={() => { setOpen(true); setDone(false); }}>Passwort ändern</Button>}
+        </>
+      )}
+      detail={open && (
+        <>
+          <NewPasswordForm label="Neues Passwort für das Eltern-Profil." submit="Passwort ändern" onCancel={() => { setOpen(false); setError(""); }} onSubmit={async (pw) => {
+            const r = await ibis.setParentPassword(pw);
+            if (failed(r)) return setError(r.error);
+            setError("");
+            setOpen(false);
+            setDone(true);
+            await onChanged();
+          }} />
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+        </>
+      )} />
+  );
+}
+
+function NewPasswordForm({ label, submit, onSubmit, onCancel }: { label: string; submit: string; onSubmit: (pw: string) => void; onCancel: () => void }) {
+  const [pw, setPw] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (pw !== repeat) return setError("Die beiden Passwörter sind nicht gleich."); setError(""); onSubmit(pw); }}>
+      <Stack $gap="var(--space-2-5)">
+        <Muted $small>{label}</Muted>
+        <Row>
+          <Field>Passwort<input type="password" required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" autoFocus /></Field>
+          <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
+        </Row>
+        {error && <ErrorText role="alert">{error}</ErrorText>}
+        <Row>
+          <Button type="submit">{submit}</Button>
+          <Button type="button" $variant="quiet" onClick={onCancel}>Abbrechen</Button>
+        </Row>
       </Stack>
-      {wanted !== mode && (needsPassword
-        ? <NewPasswordForm label="Für den Kinder-Modus braucht es ein Eltern-Passwort." submit="Passwort festlegen und wechseln" onSubmit={save} />
-        : <Row><Button onClick={() => save()}>Wechseln zu «{wanted === "kids" ? "Kinder" : "Erwachsene"}»</Button></Row>)}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
+    </form>
   );
 }
 
@@ -85,52 +215,51 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
   }
 
   return (
-    <Sheet>
-      <h2>Claude-Modell</h2>
-      <Muted $small>Mit diesem Modell arbeitet Claude überall: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Gespräch.</Muted>
-      {fixed && <Notice><Icon of={TriangleAlert} size={18} /> Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({model}).</Notice>}
-      <Row>
-        <Field>Modell
-          <Select disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
-            if (v === OTHER) return setOther(true);
-            setOther(false);
-            save(v);
-          }} options={[...MODEL_CHOICES.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })), { value: OTHER, label: "Anderes Modell …" }]} />
-        </Field>
-        {other && (
-          <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
-            <Row>
-              <Field>Name aus Claude Code
-                <input value={custom} disabled={fixed} onChange={(e) => setCustom(e.target.value)} placeholder="z.B. claude-sonnet-5-5" maxLength={60} />
-              </Field>
-              <Button type="submit" $variant="ghost" disabled={fixed || !custom.trim() || custom.trim() === model}>Verwenden</Button>
-            </Row>
-          </form>
-        )}
-      </Row>
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
+    <Setting name="Modell" hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen."
+      control={() => (
+        <Select aria-label="Modell" disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
+          if (v === OTHER) return setOther(true);
+          setOther(false);
+          save(v);
+        }} options={[...MODEL_CHOICES.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })), { value: OTHER, label: "Anderes Modell …" }]} />
+      )}
+      detail={(other || fixed || error) && (
+        <>
+          {other && (
+            <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
+              <Row>
+                <Field>Name aus Claude Code
+                  <input value={custom} disabled={fixed} onChange={(e) => setCustom(e.target.value)} placeholder="z.B. claude-sonnet-5-5" maxLength={60} />
+                </Field>
+                <Button type="submit" $variant="ghost" disabled={fixed || !custom.trim() || custom.trim() === model}>Verwenden</Button>
+              </Row>
+            </form>
+          )}
+          {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({model}).</Fixed>}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+        </>
+      )} />
   );
 }
 
 // ---------- Light or dark ----------
-const THEMES: [AppTheme, string][] = [["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]];
+const THEMES: { value: AppTheme; label: string; icon: LucideIcon }[] = [
+  { value: "system", label: "System", icon: Monitor },
+  { value: "light", label: "Hell", icon: Sun },
+  { value: "dark", label: "Dunkel", icon: Moon },
+];
 
 function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => Promise<void> }) {
   const [error, setError] = useState("");
   return (
-    <Sheet>
-      <h2>Darstellung</h2>
-      <Row><Field>Farben
-        <Select value={theme} auto onChange={async (v) => {
-          const r = await ibis.setTheme(v as AppTheme);
-          if (failed(r)) return setError(r.error);
-          setError("");
-          await onChanged();
-        }} options={THEMES.map(([value, label]) => ({ value, label }))} />
-      </Field></Row>
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
+    <Setting name="Farben" hint="«System» folgt der Einstellung des Computers."
+      control={(ids) => <Choices ids={ids} value={theme} options={THEMES} onChange={async (v) => {
+        const r = await ibis.setTheme(v);
+        if (failed(r)) return setError(r.error);
+        setError("");
+        await onChanged();
+      }} />}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>} />
   );
 }
 
@@ -141,19 +270,16 @@ const WEEK_DAYS: [WeekStart, string][] = [[1, "Montag"], [2, "Dienstag"], [3, "M
 function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () => Promise<void> }) {
   const [error, setError] = useState("");
   return (
-    <Sheet>
-      <h2>Kalender</h2>
-      <Muted $small>Mit diesem Tag beginnt die Woche im Kalender des Lernplans und in der Datumsauswahl.</Muted>
-      <Row><Field>Woche beginnt am
-        <Select value={String(day)} auto onChange={async (v) => {
+    <Setting name="Woche beginnt am" hint="Im Kalender des Lernplans und in der Datumsauswahl."
+      control={() => (
+        <Select aria-label="Woche beginnt am" value={String(day)} auto onChange={async (v) => {
           const r = await ibis.setWeekStart(Number(v) as WeekStart);
           if (failed(r)) return setError(r.error);
           setError("");
           await onChanged();
         }} options={WEEK_DAYS.map(([value, label]) => ({ value: String(value), label }))} />
-      </Field></Row>
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
+      )}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>} />
   );
 }
 
@@ -178,50 +304,55 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
   }
 
   return (
-    <Sheet>
-      <h2>Datenordner</h2>
-      <Muted $small>Hier liegen alle Profile, Pläne, Übungen und das Material als Dateien.</Muted>
-      <FolderPath>{folder}</FolderPath>
-      {fixed && <Notice><Icon of={TriangleAlert} size={18} /> Der Ordner ist mit IBIS_HOME fest eingestellt.</Notice>}
-      {!fixed && !picked && <Row><Button $variant="ghost" onClick={pick}><Icon of={FolderOpen} size={18} /> Anderen Ordner wählen …</Button></Row>}
-      {picked && (
-        <Notice $tone="warm">
-          <Stack $gap="var(--space-2)">
-            <span>Neuer Ordner:</span>
-            <FolderPath>{picked.path}</FolderPath>
-            {restarting ? <Muted $small>Ibis Tutor startet neu …</Muted> : picked.ibisData ? (
-              <>
-                <span>Dort liegen schon Daten von Ibis Tutor. Die App verwendet dann diese Daten. Die jetzigen bleiben im alten Ordner.</span>
-                <Row>
-                  <Button onClick={() => move("use")}>Diesen Ordner verwenden</Button>
-                  <Button $variant="quiet" onClick={() => setPicked(null)}>Abbrechen</Button>
-                </Row>
-              </>
-            ) : (
-              <>
-                <span>Ibis Tutor kopiert die Daten dorthin, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.</span>
-                <Row>
-                  <Button onClick={() => move("copy")}>Daten mitnehmen</Button>
-                  <Button $variant="ghost" onClick={() => move("use")}>Leer beginnen</Button>
-                  <Button $variant="quiet" onClick={() => setPicked(null)}>Abbrechen</Button>
-                </Row>
-              </>
-            )}
-          </Stack>
-        </Notice>
+    <Setting name="Datenordner" hint="Profile, Pläne, Übungen und Material."
+      control={() => (
+        <>
+          <FolderPath style={{ flex: "1 1 100%" }}>{folder}</FolderPath>
+          {!fixed && !picked && <Button $variant="ghost" data-end onClick={pick}><Icon of={FolderOpen} size={18} /> Anderen Ordner wählen …</Button>}
+        </>
       )}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
+      detail={(fixed || picked || error) && (
+        <>
+          {fixed && <Fixed>Der Ordner ist mit IBIS_HOME fest eingestellt.</Fixed>}
+          {picked && (
+            <Notice $tone="warm">
+              <Stack $gap="var(--space-2)">
+                <span>Neuer Ordner:</span>
+                <FolderPath>{picked.path}</FolderPath>
+                {restarting ? <Muted $small>Ibis Tutor startet neu …</Muted> : picked.ibisData ? (
+                  <>
+                    <span>Dort liegen schon Daten von Ibis Tutor. Die App verwendet dann diese Daten. Die jetzigen bleiben im alten Ordner.</span>
+                    <Row>
+                      <Button onClick={() => move("use")}>Diesen Ordner verwenden</Button>
+                      <Button $variant="quiet" onClick={() => setPicked(null)}>Abbrechen</Button>
+                    </Row>
+                  </>
+                ) : (
+                  <>
+                    <span>Ibis Tutor kopiert die Daten dorthin, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.</span>
+                    <Row>
+                      <Button onClick={() => move("copy")}>Daten mitnehmen</Button>
+                      <Button $variant="ghost" onClick={() => move("use")}>Leer beginnen</Button>
+                      <Button $variant="quiet" onClick={() => setPicked(null)}>Abbrechen</Button>
+                    </Row>
+                  </>
+                )}
+              </Stack>
+            </Notice>
+          )}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+        </>
+      )} />
   );
 }
 
 // ---------- Updates (see src/main/updates.ts) ----------
 const CHANNELS: { value: UpdateChannel; label: string }[] = [
-  { value: "stable", label: "Stabil (nur fertige Versionen)" },
-  { value: "prerelease", label: "Vorabversionen (zum Ausprobieren)" },
+  { value: "stable", label: "Stabil" },
+  { value: "prerelease", label: "Vorabversionen" },
 ];
 
-function UpdateSetting() {
+function UpdateSettings() {
   const [view, setView] = useUpdates();
   const [error, setError] = useState("");
   const [installing, setInstalling] = useState(false);
@@ -236,82 +367,57 @@ function UpdateSetting() {
     if (r && typeof r === "object" && "status" in r) setView(r as UpdateView);
   }
 
-  return (
-    <Sheet aria-labelledby="updates-title">
-      <h2 id="updates-title">Updates</h2>
-      <Facts>
-        <dt>Version</dt><dd>{view.version}</dd>
-        <dt>Zuletzt geprüft</dt><dd>{checkedAt(view.lastCheck)}</dd>
-      </Facts>
-      {!view.available && <Notice><Icon of={TriangleAlert} size={18} /> Diese Version kann sich nicht selbst aktualisieren (Entwicklungsversion).</Notice>}
-      <Row>
-        <Button $variant="ghost" disabled={!view.available || checking} onClick={() => run(() => ibis.checkUpdates())}>
-          <Icon of={RefreshCw} size={18} /> {checking ? "Sucht …" : "Nach Updates suchen"}
-        </Button>
-        <Muted $small role="status">
-          {status.state === "none" && "Ibis Tutor ist auf dem neusten Stand."}
-          {status.state === "available" && `Version ${status.version} ist da.`}
-          {status.state === "downloading" && `Version ${status.version} wird geladen (${status.percent} %).`}
-          {status.state === "ready" && `Version ${status.version} ist bereit. Ein Neustart installiert sie.`}
-          {status.state === "ready" && status.version.includes("-") && view.channel === "stable" && " (Eine Vorabversion von vorher: sie wird trotzdem installiert.)"}
-        </Muted>
-      </Row>
-      {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}
-      {(status.state === "available" || status.state === "ready") && (
-        <Row><Button disabled={installing} onClick={async () => { setInstalling(true); await run(() => ibis.installUpdate()); setInstalling(false); }}>
-          {installing ? "Bitte warten …" : status.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
-        </Button></Row>
-      )}
-      <Switch>
-        <input type="checkbox" role="switch" checked={view.auto} disabled={view.autoFixed} onChange={(e) => run(() => ibis.setAutoUpdate(e.target.checked))} />
-        <span><b>Automatische Updates</b><small>Sucht alle paar Stunden nach einer neuen Version und lädt sie im Hintergrund. Installiert wird beim nächsten Start oder per Klick.</small></span>
-      </Switch>
-      {view.autoFixed && <Notice><Icon of={TriangleAlert} size={18} /> Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.</Notice>}
-      <Row><Field>Kanal
-        <Select value={view.channel} disabled={view.channelFixed} auto onChange={(v) => run(() => ibis.setUpdateChannel(v as UpdateChannel))} options={CHANNELS} />
-      </Field></Row>
-      {view.channelFixed && <Notice><Icon of={TriangleAlert} size={18} /> Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Notice>}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
-  );
-}
+  // «vor 4 Min.: aktuell»
+  const lastCheck = checking ? "Sucht …"
+    : !view.lastCheck ? "Noch nie"
+    : ago(view.lastCheck) + (status.state === "none" ? ": aktuell" : "");
 
-// ---------- Parents' password ----------
-function PasswordSetting({ onChanged }: { onChanged: () => Promise<void> }) {
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <Sheet>
-      <h2><Icon of={KeyRound} size={20} /> Eltern-Passwort</h2>
-      {done ? <Muted>Das neue Passwort gilt ab jetzt.</Muted> : (
-        <NewPasswordForm label="Neues Passwort für das Eltern-Profil." submit="Passwort ändern" onSubmit={async (pw) => {
-          const r = await ibis.setParentPassword(pw);
-          if (failed(r)) return setError(r.error);
-          setError("");
-          setDone(true);
-          await onChanged();
-        }} />
-      )}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Sheet>
-  );
-}
+  const found = status.state === "available" || status.state === "downloading" || status.state === "ready" ? status : null;
 
-function NewPasswordForm({ label, submit, onSubmit }: { label: string; submit: string; onSubmit: (pw: string) => void }) {
-  const [pw, setPw] = useState("");
-  const [repeat, setRepeat] = useState("");
-  const [error, setError] = useState("");
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (pw !== repeat) return setError("Die beiden Passwörter sind nicht gleich."); setError(""); onSubmit(pw); }}>
-      <Stack $gap="var(--space-2-5)">
-        <Muted $small>{label}</Muted>
-        <Row>
-          <Field>Passwort<input type="password" required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
-          <Field>Nochmals<input type="password" required minLength={4} value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" /></Field>
-        </Row>
-        {error && <ErrorText role="alert">{error}</ErrorText>}
-        <Row><Button type="submit">{submit}</Button></Row>
-      </Stack>
-    </form>
+    <Group title="Updates" about="Neue Versionen kommen von GitHub. Ibis Tutor lädt sie und installiert sie beim nächsten Start.">
+      <Setting name="Version" hint="Die Version, die läuft."
+        control={() => <RowValue>Ibis Tutor {view.version}</RowValue>}
+        detail={!view.available && <Fixed>Diese Version kann sich nicht selbst aktualisieren (Entwicklungsversion).</Fixed>} />
+
+      <Setting name="Zuletzt geprüft"
+        control={() => (
+          <>
+            <RowValue role="status">{lastCheck}</RowValue>
+            <Button $variant="ghost" data-end disabled={!view.available || checking} onClick={() => run(() => ibis.checkUpdates())}>
+              <Icon of={RefreshCw} size={18} /> Nach Updates suchen
+            </Button>
+          </>
+        )}
+        detail={(status.state === "error" || error) && <ErrorText role="alert">{status.state === "error" ? status.message : error}</ErrorText>} />
+
+      {found && (
+        <Setting name="Neue Version"
+          hint={<span role="status">
+            {found.state === "available" && `Version ${found.version} ist da.`}
+            {found.state === "downloading" && `Version ${found.version} wird geladen.`}
+            {found.state === "ready" && `Version ${found.version} ist bereit. Ein Neustart installiert sie.`}
+            {found.state === "ready" && found.version.includes("-") && view.channel === "stable" && " (Eine Vorabversion von vorher: sie wird trotzdem installiert.)"}
+          </span>}
+          control={() => found.state === "downloading"
+            ? <RowValue data-end>{found.percent} %</RowValue>
+            : <Button data-end disabled={installing} onClick={async () => { setInstalling(true); await run(() => ibis.installUpdate()); setInstalling(false); }}>
+                {installing ? "Bitte warten …" : found.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
+              </Button>} />
+      )}
+
+      <Setting name="Automatische Updates" hint="Sucht alle paar Stunden nach einer neuen Version und lädt sie im Hintergrund. Aus: nur «Nach Updates suchen» sucht."
+        control={(ids) => (
+          <Switch>
+            <input type="checkbox" role="switch" aria-labelledby={ids.name} aria-describedby={ids.hint} checked={view.auto} disabled={view.autoFixed}
+              onChange={(e) => run(() => ibis.setAutoUpdate(e.target.checked))} />
+          </Switch>
+        )}
+        detail={view.autoFixed && <Fixed>Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.</Fixed>} />
+
+      <Setting name="Kanal" hint={view.channel === "stable" ? "Nur fertige Versionen." : "Auch Vorabversionen, zum Ausprobieren."}
+        control={(ids) => <Choices ids={ids} value={view.channel} options={CHANNELS} disabled={view.channelFixed} onChange={(v) => run(() => ibis.setUpdateChannel(v))} />}
+        detail={view.channelFixed && <Fixed>Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Fixed>} />
+    </Group>
   );
 }
