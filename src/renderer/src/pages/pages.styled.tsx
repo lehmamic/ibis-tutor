@@ -195,6 +195,7 @@ export const GoalCardBox = styled.article<{ $color: string }>`
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  h2 { display: flex; align-items: center; gap: var(--space-2-5); }
   padding: var(--space-5) var(--space-6);
   border-radius: var(--card-radius);
   background:

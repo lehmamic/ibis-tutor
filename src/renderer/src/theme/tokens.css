@@ -117,6 +117,9 @@
   --step-radius: var(--radius-lg);
   --step-accent: 4px;               /* the bar in the subject's colour on the left */
   --step-bullet: 6px;               /* the dots in the list of what a step practises */
+  --step-done-opacity: 0.72;        /* a done or skipped step steps back */
+  --step-tick-border: 2px;          /* the ring of the round «erledigt» tick */
+  --step-tick-press: 0.92;          /* the tick shrinks a little while it is pressed */
   --menu-min: 200px;                /* the … menu of a card */
   --goal-min: 760px;                /* two goals side by side only when each gets this much */
   --sheet-row-text-min: 220px;      /* a worksheet row puts its buttons below the text when narrower */

@@ -44,10 +44,15 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   // Run an action, show its error, and load the data again.
   const run = (work: () => Promise<unknown>) => async () => {
     setBusy(true);
-    const r = await work();
-    setBusy(false);
-    setError(r && failed(r) ? r.error : typeof r === "string" ? r : "");
-    reload();
+    try {
+      const r = await work();
+      setError(r && failed(r) ? r.error : typeof r === "string" ? r : "");
+    } catch {
+      setError("Das hat nicht geklappt. Versuch es nochmals.");
+    } finally {
+      setBusy(false);
+      reload();
+    }
   };
   const update = (change: Parameters<typeof ibis.updateStep>[2]) => run(() => ibis.updateStep(profile.id, step.id, change));
   const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode).then((e) => e || ""));
@@ -56,10 +61,12 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
   const toPaper = run(async () => {
     setMaking(true);
-    const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
-    const r = failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
-    setMaking(false);
-    return r;
+    try {
+      const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
+      return failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
+    } finally {
+      setMaking(false);
+    }
   });
   const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   const open = !done && step.status !== "skipped";
@@ -89,7 +96,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           : sheet.status === "created" ? (
             <>
               <Button $variant="ghost" aria-label={`Blatt ${sheet.code} öffnen`} onClick={() => ibis.openWorksheet(profile.id, sheet.id)}><Icon of={FileText} size={18} /> {sheet.code}</Button>
-              <ReturnButton sheetId={sheet.id} label="Zurückgeben" small={false} />
+              <ReturnButton sheetId={sheet.id} small={false} />
             </>
           ) : <Pill>{sheet.status === "returned" ? "Ibis prüft dein Blatt …" : "geprüft"}</Pill>
       )}

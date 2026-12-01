@@ -77,7 +77,6 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   const shown = steps.filter((s) => showDone || s.status === "open");
   const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
   const [allSheets, setAllSheets] = useState(false);
-  const openSheets = sheets.filter((w) => w.status !== "checked");
   // The sheet Ibis points at stays visible, even when it is checked
   const shownSheets = allSheets ? sheets : sheets.filter((w) => w.status !== "checked" || w.id === focus);
 
@@ -85,7 +84,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
     <GoalCardBox $color={subject?.color || "var(--line)"} data-focus={goal.id}>
       <Spread>
         <div>
-          <h2 style={{ display: "flex", gap: "var(--space-2-5)", alignItems: "center" }}><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
+          <h2><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
           <Muted $small>{subject && <><Dot $color={subject.color} />{subject.name} · </>}{goal.targetDate ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})` : "ohne Termin"}</Muted>
         </div>
         <Row>
@@ -115,8 +114,8 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
                 {goal.status === "active" && <NewSheet goal={goal} />}
               </SheetsHead>
               {shownSheets.map((w) => <WorksheetRow key={w.id} id={w.id} compact />)}
-              {sheets.length > openSheets.length && (
-                <div><Button $small $variant="quiet" onClick={() => setAllSheets(!allSheets)}>{allSheets ? "Nur offene Blätter" : `Geprüfte Blätter zeigen (${sheets.length - openSheets.length})`}</Button></div>
+              {(allSheets || sheets.length > shownSheets.length) && (
+                <div><Button $small $variant="quiet" onClick={() => setAllSheets(!allSheets)}>{allSheets ? "Nur offene Blätter" : `Geprüfte Blätter zeigen (${sheets.length - shownSheets.length})`}</Button></div>
               )}
             </Stack>
           )}
@@ -144,7 +143,7 @@ function NewSheet({ goal }: { goal: Goal }) {
       <Row>
         {goal.topics.length > 0 && (
           <Select aria-label="Thema des Arbeitsblatts" value={topic} onChange={setTopic} small auto
-            options={[{ value: "", label: "Gemischt" }, ...goal.topics.filter((t) => tidy(t)).map((t) => ({ value: t, label: tidy(t) }))]} />
+            options={[{ value: "", label: "Gemischt" }, ...goal.topics.filter((t, i, all) => tidy(t) && all.findIndex((u) => tidy(u) === tidy(t)) === i).map((t) => ({ value: t, label: tidy(t) }))]} />
         )}
         <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Neues Blatt"}</Button>
       </Row>

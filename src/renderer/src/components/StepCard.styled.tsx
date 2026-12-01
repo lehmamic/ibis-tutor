@@ -16,7 +16,7 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
   background: var(--sheet);
   border: 1px solid ${({ $focus }) => ($focus ? "var(--orange)" : "var(--line)")};
   box-shadow: ${({ $focus }) => ($focus ? "0 0 0 3px var(--orange-soft), var(--shadow-1)" : "var(--shadow-1)")};
-  opacity: ${({ $done }) => ($done ? 0.72 : 1)};
+  opacity: ${({ $done }) => ($done ? "var(--step-done-opacity)" : 1)};
   overflow: hidden;
   transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
   &:hover { border-color: color-mix(in srgb, ${({ $color }) => $color} 45%, var(--line)); box-shadow: var(--card-shadow); }
@@ -110,6 +110,7 @@ export const Side = styled.div`
   gap: var(--space-2);
   align-self: center;
   > label { display: inline-flex; }
+  button, label > span { min-height: var(--hit); }
   @container (width < ${STEP_ROW}px) {
     justify-content: flex-start;
     padding-left: calc(var(--tile-size) + var(--space-3));
@@ -134,12 +135,12 @@ export const Done = styled.button`
   width: var(--hit);
   height: var(--hit);
   border-radius: var(--radius-full);
-  border: 2px solid var(--line-strong);
+  border: var(--step-tick-border) solid var(--line-strong);
   background: var(--sheet);
   color: var(--line-strong);
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
   &:hover:not(:disabled) { border-color: var(--good); color: var(--good); background: var(--good-soft); }
-  &:active:not(:disabled) { transform: scale(0.92); }
+  &:active:not(:disabled) { transform: scale(var(--step-tick-press)); }
   &:disabled { opacity: 0.5; cursor: default; }
   &[aria-pressed="true"] { border-color: var(--good); background: var(--good); color: var(--on-blue); }
 `;
