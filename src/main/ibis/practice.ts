@@ -72,6 +72,7 @@ export class PracticeEpisode extends Episode {
     this.topicId = options.topicId;
     this.mode = options.mode === "test" ? "test" : "learn";
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
+    if (this.topicId) this.persist(); // at once: the topic must not be merged away while the practice is open
   }
 
   // When Claude is gone, the kid can still stop and keep what was done.

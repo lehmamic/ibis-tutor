@@ -71,7 +71,9 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.read(kidId, "topics.json", []),
       ibis.read(kidId, "material.json", []),
     ]);
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material });
+    // A broken topic entry (e.g. after a hand edit) is left out instead of crashing a page.
+    const okTopics = (Array.isArray(topics) ? topics : []).filter((t) => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string");
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: okTopics, material });
   }, [kidId]);
 
   useEffect(() => {

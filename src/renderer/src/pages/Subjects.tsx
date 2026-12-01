@@ -25,7 +25,7 @@ import {
   Archive, ArchiveRestore, ArrowRightLeft, BookOpen, ClipboardCheck, FileText, Icon, Layers, Library, Merge, Pencil,
   PencilLine, Plus, Printer, Sparkles, TriangleAlert, Type, Upload, WandSparkles,
 } from "../components/Icon.tsx";
-import { CardGrid, CardLink, PartRow, TopicRow } from "./subjects.styled.tsx";
+import { CardGrid, CardLink, PartRow, TitleDot, TopicRow } from "./subjects.styled.tsx";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
@@ -181,7 +181,7 @@ function useTopicStats() {
     const touch = (id: string | undefined, day: string) => { if (id && day > (last.get(id) ?? "")) last.set(id, day); };
     for (const m of material) touch(m.topicId, m.created.slice(0, 10));
     for (const s of sessions) for (const x of s.tasks) touch(x.taskId ? topicOfTask.get(x.taskId) : undefined, s.date.slice(0, 10));
-    const lastActive = (t: Topic) => [last.get(t.id) ?? "", t.created.slice(0, 10)].sort().at(-1)!;
+    const lastActive = (t: Topic) => [last.get(t.id) ?? "", (t.created ?? "").slice(0, 10)].sort().at(-1)!;
     // On a card: an active topic worked on in the last weeks, or with an exam ahead. The others rest in the list below.
     const isCurrent = (t: Topic) => t.status === "active" &&
       (lastActive(t) >= addDays(today(), -RECENT_DAYS) || goalsOf(t).some((g) => !!g.targetDate && g.targetDate >= today()));
@@ -218,7 +218,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
       <a href="#subjects">← Alle Fächer</a>
       <PlanHead>
         <div>
-          <h1><Dot $color={subject.color} style={{ width: "var(--dot-lg)", height: "var(--dot-lg)" }} />{subject.name}</h1>
+          <h1><TitleDot $color={subject.color} />{subject.name}</h1>
           <Muted $small>{subject.book ? subject.book + " · " : ""}{plural(own.length, "Thema", "Themen")} · {plural(n.tasks, "Übung", "Übungen")}{n.words ? " · " + plural(n.words, "Wort", "Wörter") : ""} · Stufe {subject.level} von 5</Muted>
         </div>
         <Row>

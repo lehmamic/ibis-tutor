@@ -24,13 +24,22 @@ const checkTopicId = (id: unknown): string => {
   return id;
 };
 
-export const readTopics = (kidId: string): Promise<Topic[]> => readKidFile(kidId, "topics.json", []);
+// Broken entries (e.g. after a hand edit) are left out instead of crashing a page.
+export const readTopics = async (kidId: string): Promise<Topic[]> => {
+  const list: unknown = await readKidFile(kidId, "topics.json", []);
+  return Array.isArray(list) ? list.filter((t): t is Topic => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string")
+    .map((t) => ({ ...t, status: t.status === "done" ? "done" : "active", created: typeof t.created === "string" ? t.created : "" })) : [];
+};
 
 // The topic with this name in the subject, or a new one. Callers hold the practice lock.
 export async function findOrMakeTopic(kidId: string, subjectId: string, name: string, fromMaterial = false): Promise<Topic> {
   const clean = cleanTopicName(name) || DEFAULT_TOPIC;
   const topics = await readTopics(kidId);
   const found = topics.find((t) => t.subject === subjectId && same(t.name, clean));
+  if (found && fromMaterial && found.status === "done") { // new material for a closed topic: it is current again
+    found.status = "active";
+    await writeKidFile(kidId, "topics.json", topics);
+  }
   if (found) return found;
   const topic: Topic = { id: newId("tp"), subject: subjectId, name: clean, status: "active", created: new Date().toISOString(), ...(fromMaterial ? { fromMaterial: true } : {}) };
   await writeKidFile(kidId, "topics.json", [...topics, topic]);
@@ -80,7 +89,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (!from || !into) throw new Error("Unknown topic");
     if (from === into) throw new Error("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new Error("Nur Themen im gleichen Fach lassen sich zusammenführen.");
-    await notInUse(kidId, from.id);
+    await notInUse(kidId, from);
     await retag(kidId, (x) => x.topicId === from.id, into.id);
     await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== from));
   });
@@ -104,10 +113,13 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
 }
 
 // A topic that a running job or an open practice uses cannot be merged away: they would keep its old id.
-async function notInUse(kidId: string, topicId: string): Promise<void> {
-  if ((await inbox(kidId)).some((j) => j.status === "running" && j.topicId === topicId)) throw new Error("Ibis arbeitet gerade an diesem Thema. Versuch es nochmals, wenn es fertig ist.");
+// A job that reads material only knows its topic at the end, so any running job of the subject (or of
+// a subject not found yet) counts.
+async function notInUse(kidId: string, topic: Topic): Promise<void> {
+  const busy = (await inbox(kidId)).some((j) => j.status === "running" && j.kind !== "worksheet-check" && (j.topicId === topic.id || !j.subjectId || j.subjectId === topic.subject));
+  if (busy) throw new Error("Ibis arbeitet gerade an Material oder Übungen in diesem Fach. Versuch es nochmals, wenn es fertig ist.");
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
-  if (practice?.topicId === topicId) throw new Error("Gerade läuft eine Übung zu diesem Thema. Beende sie zuerst.");
+  if (practice?.topicId === topic.id) throw new Error("Gerade läuft eine Übung zu diesem Thema. Beende sie zuerst.");
 }
 
 type Item = { id?: string; topicId?: string; materialId?: string; jobId?: string; source?: string; subject?: string | null };

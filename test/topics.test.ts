@@ -163,3 +163,33 @@ test("new exercises need a topic that still exists", async () => {
   await assert.rejects(jobs.checkExercises(KID, "fr", "tp-gone"), /gibt es nicht mehr/);
   await assert.rejects(jobs.checkExercises(KID, "ma", t.id), /gibt es nicht mehr/);
 });
+
+test("no merge while Ibis reads material of the subject, or right after a topic practice started", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const b = await topics.addTopic(KID, "fr", "Unité 2");
+  // material being read: its subject and topic are not known yet
+  await storage.writeJson(inboxFile("job-8"), { id: "job-8", kind: "material", file: "x.jpg", subjectId: "", subject: "", title: "x", status: "running", created: new Date().toISOString() });
+  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /arbeitet gerade/);
+  await fs.rm(inboxFile("job-8"));
+  // a practice on the topic saves itself at once, before the first task
+  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: a.id });
+  for (let i = 0; i < 50 && !(await fs.access(path.join(storage.kidFolder(KID), "tutor", "current.json")).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 10));
+  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /Übung/);
+  ep.stop();
+  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
+});
+
+test("new material for a closed topic makes it current again; broken topic entries are left out", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Unité 1");
+  await topics.updateTopic(KID, t.id, { status: "done" });
+  await waitingJob("job-1", { suggestedTopic: "Unité 1" });
+  await jobs.decide(KID, "job-1", true);
+  assert.equal((await topics.readTopics(KID)).find((x) => x.id === t.id)!.status, "active");
+
+  await storage.writeKidFile(KID, "topics.json", [...(await read("topics.json")), { id: "tp-x", subject: "fr" } as never, null as never]);
+  const list = await topics.readTopics(KID);
+  assert.deepEqual(list.map((x) => x.id), [t.id]);
+});

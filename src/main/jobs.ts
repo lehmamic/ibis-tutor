@@ -121,7 +121,9 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   if (!(await kidExists(kidId))) return notify();
   // The kid may have moved the material to another topic while Claude worked: keep that topic.
   const saved = await readJson<Job | null>(jobFile(kidId, job.id), null);
-  if (saved?.topicId && saved.topicId !== job.topicId && (await readTopics(kidId)).some((t) => t.id === saved.topicId)) job.topicId = saved.topicId;
+  const topics = await readTopics(kidId);
+  if (saved?.topicId && saved.topicId !== job.topicId && topics.some((t) => t.id === saved.topicId)) job.topicId = saved.topicId;
+  if (job.topicId && !topics.some((t) => t.id === job.topicId)) delete job.topicId; // gone meanwhile: decided again on approval
   await writeJson(jobFile(kidId, job.id), job);
   if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
   // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).

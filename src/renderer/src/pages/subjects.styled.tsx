@@ -8,6 +8,7 @@
 //   Dezimalzahlen  Brüche
 //   ✎ 51 Übungen · 2 Material      [Prüfung morgen]
 import { styled } from "next-yak";
+import { Dot } from "../components/ui.styled.tsx";
 
 // A goal card you can click: it opens the subject or the topic.
 export const CardLink = styled.a<{ $color: string; $done?: boolean }>`
@@ -67,4 +68,10 @@ export const TopicRow = styled.a`
   > svg { color: var(--muted); }
   b { display: block; line-height: 1.3; }
   &:hover { background: var(--blue-soft); }
+`;
+
+// The subject dot in a page title, bigger than in a line of text.
+export const TitleDot = styled(Dot)`
+  width: var(--dot-lg);
+  height: var(--dot-lg);
 `;
