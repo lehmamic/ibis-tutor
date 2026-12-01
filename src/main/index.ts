@@ -5,7 +5,7 @@
 //  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
 // The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
 
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_AVATAR } from "../shared/avatars.ts";
@@ -20,6 +20,7 @@ import { fixPath } from "./shellPath.ts";
 import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
+import { toJournal } from "./ibis/transcript.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
@@ -33,22 +34,6 @@ import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, K
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
-let quitting = false;   // the app is closing (Ibis may still write its last note)
-let waitingForNotes = false; // the quit waits for Ibis' last note (the windows are hidden)
-let startAgain = false;       // opened again during that wait: start again once the note is written
-function hideWindows(): void { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide(); }
-
-// Only one Ibis Tutor at a time, so two apps never write the same folder. A second start brings this
-// window to the front; during the quit it makes the app start again when it is done.
-// The lock belongs to the app, not to the data folder: test starts with their own folder (IBIS_HOME …) skip it.
-const ownFolder = !!(process.env.IBIS_SMOKE || process.env.IBIS_HOME || process.env.IBIS_CONFIG_DIR);
-const firstInstance = ownFolder || app.requestSingleInstanceLock();
-if (!firstInstance) app.exit(0); // the start below does nothing either, in case ready comes first
-app.on("second-instance", () => {
-  if (waitingForNotes) { startAgain = true; return; }
-  if (quitting) return;
-  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-});
 
 // ---------- Parents' lock ----------
 // After the right password, the parents' area stays open for 15 minutes; every parents' action makes it 15 minutes again.
@@ -80,7 +65,6 @@ function openWindow(): void {
     },
   });
   win = w;
-  w.on("session-end", () => { systemEnds = true; }); // Windows: logout or shutdown (macOS: powerMonitor below)
   // Open links to the internet in the normal browser, never inside the app.
   w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
   const devUrl = process.env.ELECTRON_RENDERER_URL; // set by electron-vite while developing
@@ -314,7 +298,7 @@ handle("settings:pickFolder", async () => {
   return checkTarget(storage.HOME, r.filePaths[0]);
 });
 // The chosen folder is missing: try again (e.g. after plugging in the drive), or go back to ~/.ibis-tutor.
-function restart(): void { setTimeout(() => { ibisHosts.stopAllWithNotes().finally(() => { app.relaunch(); app.exit(0); }); }, 200); }
+function restart(): void { setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 200); }
 handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da."); restart(); return true; });
 handle("settings:defaultFolder", async (pw: string) => {
   if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da.");
@@ -329,7 +313,7 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
   if (how === "copy" && jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
   moving = true;
-  await ibisHosts.stopAllWithNotes(); // Ibis writes its last note into the old folder first, then the copy starts
+  ibisHosts.stopAll();
   try {
     // The fingerprint of the password goes along: it guards «Standardordner verwenden» if the new folder goes missing.
     // It is the password of the folder the app will use: this one when copying, the other one when using its data.
@@ -362,27 +346,6 @@ handle("updates:install", async () => {
   return true;
 });
 
-// The update did not happen. Ibis was already stopped (a practice only in tutor/current.json).
-//  • busy: a job of Claude started meanwhile. The app goes on: practices are saved, Ibis starts again when asked.
-//  • error (or no quit in time): the app starts again, like after a crash (recoverPractice, resumeJobs).
-const INSTALL_QUIT_MS = 2 * 60_000; // a slow install still quits in time; once the quit begins, the timer stops
-let installTimer: ReturnType<typeof setTimeout> | null = null;
-function installFailed(why: "busy" | "error" = "error"): void {
-  if (installTimer) clearTimeout(installTimer);
-  installTimer = null;
-  if (!quitting || waitingForNotes) return; // a real quit is running
-  if (why === "error") { app.relaunch(); app.exit(0); return; }
-  quitting = false;
-  startAgain = false;
-  (async () => { for (const kid of await storage.listKids()) await recoverPractice(kid.id).catch(() => false); })()
-    .catch(() => {})
-    .finally(() => {
-      if (!win || win.isDestroyed()) return;
-      win.show();
-      win.webContents.send("news", "plan"); // the screen loads again (a stopped practice is saved now)
-    });
-}
-
 function startUpdates(): void {
   const { engine, available } = updateEngine();
   updater = createUpdater({
@@ -391,15 +354,7 @@ function startUpdates(): void {
     canSave: () => !moving, // the old folder is being copied: lastCheck may wait
     // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
     canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
-    // Ibis writes its last note first; a running practice is saved and goes on after the restart (see recoverPractice).
-    beforeInstall: async () => {
-      quitting = true;
-      hideWindows();
-      await ibisHosts.stopAllWithNotes();
-      // The engine quits the app now. It can also fail without telling us: then the app comes back.
-      installTimer = setTimeout(() => installFailed("error"), INSTALL_QUIT_MS);
-    },
-    installFailed,
+    beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
   });
   updater.start().catch((err) => console.error("[updates]", err));
 }
@@ -461,12 +416,11 @@ handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.d
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({
-  // Ibis may still work while the app quits (its last note): the window can be gone by then.
-  push: (kidId, view) => { if (win && !win.isDestroyed()) win.webContents.send("ibis", kidId, view); },
-  openPage: (kidId, page, focus) => { if (win && !win.isDestroyed()) win.webContents.send("ibis-page", kidId, page, focus); },
+  push: (kidId, view) => win?.webContents.send("ibis", kidId, view),
+  openPage: (kidId, page, focus) => win?.webContents.send("ibis-page", kidId, page, focus),
   print: (html) => printPdf(html),
-  openFile: (file) => { if (!quitting) openFile(file); },
-  news: () => { if (win && !win.isDestroyed()) win.webContents.send("news", "plan"); },
+  openFile: (file) => openFile(file),
+  news: () => win?.webContents.send("news", "plan"),
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
@@ -529,7 +483,6 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 
 // ---------- Start ----------
 app.whenReady().then(async () => {
-  if (!firstInstance) return;
   if (app.isPackaged) fixPath(); // started from the Finder: find "claude" in ~/.local/bin and the like
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
   // The About window shows our name and version (semver from package.json), not Electron's.
@@ -549,6 +502,7 @@ app.whenReady().then(async () => {
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+    await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
     await material.syncMaterialIndex(kid.id).catch(() => 0); // material from older versions gets its entry
   }
   openWindow();
@@ -559,20 +513,4 @@ app.whenReady().then(async () => {
   jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-// Quitting during a talk: Ibis first writes its journal note (a few seconds at most), so the next start
-// knows what was said. The panel itself starts empty at every start.
-// A logout or shutdown is never held up: cancelling the quit there would cancel the shutdown on macOS.
-let notesWritten = false;
-let systemEnds = false;
-app.whenReady().then(() => powerMonitor.on("shutdown", () => { systemEnds = true; }));
-app.on("before-quit", (event) => {
-  updater?.stop();
-  if (installTimer) { clearTimeout(installTimer); installTimer = null; } // the install does quit
-  quitting = true;
-  if (notesWritten || systemEnds || !ibisHosts.needNotes()) { ibisHosts.stopAll(); return; }
-  event.preventDefault();
-  notesWritten = true;
-  waitingForNotes = true;
-  hideWindows();
-  ibisHosts.stopAllWithNotes().finally(() => { if (startAgain) app.relaunch(); app.quit(); });
-});
+app.on("before-quit", () => { updater?.stop(); ibisHosts.stopAll(); });

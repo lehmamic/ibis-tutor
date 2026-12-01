@@ -31,5 +31,4 @@ export const freshPrompt =
   "[app] A new conversation starts (the last one ended). Load the skill ibis:companion and call get_overview, then answer the next message.";
 export const notePrompt =
   "[app] This conversation ends now. Write your note with the note tool (what happened, what was decided, what is next). Do not say anything to the kid.";
-export const CLOSING_TEXT = "Ibis Tutor wird gerade beendet. Ibis liest deine Nachricht beim nächsten Mal.";
 export const PAUSE_TEXT = "Ibis macht gerade Pause. Du kannst trotzdem alles selbst machen.";

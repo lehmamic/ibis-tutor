@@ -12,6 +12,7 @@ process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
 const learning = await import("../src/main/learning.ts");
 const { IbisHost } = await import("../src/main/ibis/host.ts");
+const transcript = await import("../src/main/ibis/transcript.ts");
 
 const KID = "kim-host";
 await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
@@ -61,135 +62,64 @@ test("a new app start begins with an empty panel, even when the last start had m
   second.host.close();
 });
 
-test("when the app quits during a talk, Ibis writes its note first", async () => {
+type TalkLike = { note: (t: string) => Promise<string>; say: (t: string) => string };
+const talkOf = (host: object) => (host as { talk: TalkLike | null }).talk!;
+const transcriptLines = async () => {
+  try { return (await fs.readFile(transcript.transcriptFile(KID), "utf8")).trim().split("\n").map((l) => JSON.parse(l)); } catch { return []; }
+};
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+test("what is said in a talk is written down at once; closing the app keeps it for the next start", async () => {
+  await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
   const { host, fakes } = setUp();
   host.open("today");
-  const f = fakes[0];
-  f.job.onTurnEnd(true);
-  assert.equal(host.needsNote, false); // only the greeting: nothing to note
+  fakes[0].job.onTurnEnd(true);
+  talkOf(host).say("Heute ist Franz dran.");
+  host.kidSays("Morgen ist Prüfung", "today");
+  await settle();
+  assert.deepEqual((await transcriptLines()).map((l) => [l.from, l.text]), [["ibis", "Heute ist Franz dran."], ["kid", "Morgen ist Prüfung"]]);
+  host.close(); // the app quits: nothing waits for Claude, the file stays
+  await settle();
+  assert.equal((await transcriptLines()).length, 2);
+  assert.equal(await transcript.toJournal(KID), 1); // what the next app start does
+  assert.match((await learning.readJournal(KID)).at(-1)!.text, /Ibis: Heute ist Franz dran\. \| Kind: Morgen ist Prüfung$/);
+});
+
+test("a note covers the talk so far: its lines go away, and the end adds nothing more", async () => {
+  await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
+  const { host, fakes } = setUp();
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
   host.kidSays("Was ist heute dran?", "today");
-  f.job.onTurnEnd(true);
-  assert.equal(host.needsNote, true);
-  const closed = host.closeWithNote(1000);
-  await new Promise((r) => setTimeout(r, 10));
-  assert.match(f.sent.at(-1)!, /Write your note/);
-  assert.equal(f.stopped, false);
-  f.job.onTurnEnd(true);
-  await closed;
-  assert.equal(f.stopped, true);
+  await settle();
+  const journalBefore = (await learning.readJournal(KID, 100)).length;
+  await talkOf(host).note("Levin fragt nach heute.");
+  assert.deepEqual(await transcriptLines(), []);
+  fakes[0].job.onExit("gone"); // the talk ends
+  await settle();
+  assert.equal((await learning.readJournal(KID, 100)).length, journalBefore + 1); // only the note
 });
 
-test("quitting while a talk is still ending (a practice started) waits for its note too", async () => {
+test("a talk that ends without a note (Claude gone) still reaches the journal", async () => {
+  await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
   const { host, fakes } = setUp();
   host.open("today");
-  const talk = fakes[0];
-  talk.job.onTurnEnd(true);
-  host.kidSays("Ich will üben", "today");
-  talk.job.onTurnEnd(true);
-  await host.startPractice({ subjectId: "fr" }); // the talk ends in the background
-  await new Promise((r) => setTimeout(r, 10));
-  assert.match(talk.sent.at(-1)!, /Write your note/);
-  assert.equal(host.needsNote, true);
-  const closed = host.closeWithNote(1000);
-  talk.job.onTurnEnd(true);
-  await closed;
-  assert.equal(talk.stopped, true);
-  assert.equal(fakes.every((f) => f.stopped), true); // practice and prewarmed talk stop as well
+  fakes[0].job.onTurnEnd(true);
+  host.kidSays("Hilfst du mir mit Mathe?", "today");
+  fakes[0].job.onExit("Claude stopped");
+  await settle();
+  assert.deepEqual(await transcriptLines(), []);
+  assert.match((await learning.readJournal(KID)).at(-1)!.text, /^Talk ended without a note\..*Kind: Hilfst du mir mit Mathe\?$/);
 });
 
-test("quitting while Claude is still answering: the note gets the time that is left, and nothing new starts", async () => {
-  const { host, fakes, last } = setUp();
-  host.open("today");
-  const f = fakes[0];
-  f.job.onTurnEnd(true);
-  host.kidSays("Erklär mir das", "today"); // Claude is busy with this turn when the app quits
-  const closed = host.closeWithNote(1000);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.doesNotMatch(f.sent.at(-1)!, /Write your note/);
-  f.job.onTurnEnd(true); // the answer ends …
-  await new Promise((r) => setTimeout(r, 10));
-  assert.match(f.sent.at(-1)!, /Write your note/); // … then the note is asked for
-  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk, the kid sees the app closes
-  host.open("today");
-  assert.match(last().messages.at(-1)!.text, /beendet/);
-  assert.equal(fakes.length, 1);
-  f.job.onTurnEnd(true);
-  await closed;
-  assert.equal(f.stopped, true);
-});
-
-test("quitting with a kid message still waiting: the note goes with it and is not cut off", async () => {
+test("a talk that is ending may not start a practice any more", async () => {
   const { host, fakes } = setUp();
   host.open("today");
-  const f = fakes[0];
-  f.job.onTurnEnd(true);
-  host.kidSays("Erste Frage", "today");  // turn A runs
-  host.kidSays("Zweite Frage", "today"); // B waits behind it
-  const closed = host.closeWithNote(1000);
-  f.job.onTurnEnd(true);                 // A ends: B and the note request go together
-  await new Promise((r) => setTimeout(r, 10));
-  assert.match(f.sent.at(-1)!, /Zweite Frage[\s\S]*Write your note/);
-  assert.equal(f.stopped, false);        // still waiting for that turn
-  f.job.onTurnEnd(true);
-  await closed;
-  assert.equal(f.stopped, true);
-});
-
-test("while the app closes, no practice starts and the kid hears that the app closes", async () => {
-  const { host, fakes, last } = setUp();
-  host.open("today");
   fakes[0].job.onTurnEnd(true);
-  const closed = host.closeWithNote(100);
-  await assert.rejects(host.startPractice({ subjectId: "fr" }), /beendet/);
-  host.kidSays("Hallo?", "today");
-  assert.equal(last().messages.at(-2)!.text, "Hallo?");
-  assert.match(last().messages.at(-1)!.text, /beendet/);
-  await closed;
-  assert.equal(fakes.length, 1);
-  await new Promise((r) => setTimeout(r, 10));
-  const events = (await learning.takeEvents(KID)).map((e) => e.text); // what the next talk hears
-  assert.ok(events.includes("While Ibis was away, the kid wrote: Hallo?"));
-});
-
-test("a closed host lets go at once and never shows anything again", async () => {
-  const { host, fakes, views } = setUp();
-  host.open("today");
-  fakes[0].job.onTurnEnd(true);
-  host.kidSays("Ich will üben", "today");
-  fakes[0].job.onTurnEnd(true);
-  await host.startPractice({ subjectId: "fr" }); // the talk writes its note in the background (up to 40 s)
-  const seen = views.length;
-  const started = Date.now();
+  const old = talkOf(host) as unknown as { startPractice: (i: object) => Promise<string> };
+  await host.startPractice({ subjectId: "fr" }); // the talk is retired, a practice runs
+  await assert.rejects(old.startPractice({ subjectId: "fr" }), /ended/);
   host.close();
-  await new Promise((r) => setTimeout(r, 20));
-  assert.ok(Date.now() - started < 1000);
-  assert.equal(views.length, seen);
-  assert.equal(fakes.every((f) => f.stopped), true);
-});
-
-test("a message during the greeting is not lost: the note waits, and without a note it becomes an event", async () => {
-  const { host, fakes } = setUp();
-  host.open("today");
-  host.kidSays("Morgen ist Prüfung", "today"); // the greeting turn still runs
-  assert.equal(host.needsNote, true);
-  await host.closeWithNote(50); // Claude never answers
-  assert.equal(fakes[0].stopped, true);
-  const events = (await learning.takeEvents(KID)).map((e) => e.text);
-  assert.ok(events.includes("A talk ended without a note. The kid wrote: Morgen ist Prüfung"));
-});
-
-test("quitting does not wait for ever when Claude does not write the note", async () => {
-  const { host, fakes } = setUp();
-  host.open("today");
-  fakes[0].job.onTurnEnd(true);
-  host.kidSays("Hallo", "today");
-  fakes[0].job.onTurnEnd(true);
-  const started = Date.now();
-  await host.closeWithNote(100);
-  assert.ok(Date.now() - started < 1000);
-  assert.equal(fakes[0].stopped, true);
-  const events = (await learning.takeEvents(KID)).map((e) => e.text);
-  assert.ok(events.includes("A talk ended without a note. The kid wrote: Hallo")); // not lost
 });
 
 test("events while Ibis is thinking wait for the end of the turn", () => {

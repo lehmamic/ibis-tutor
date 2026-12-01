@@ -3,10 +3,12 @@
 // Each talk episode starts from a short overview (get_overview): goals and plan, the journal
 // (Ibis' notes from earlier conversations), the last sessions and what happened in between.
 // Before it ends, Ibis writes a note into the journal. So the next episode knows what happened.
+// Every message is also written down at once (transcript.ts), in case the talk ends without a note.
 
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
+import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
 import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
 import { IBIS_PAGES, type IbisForm, type IbisPage } from "../../shared/types.ts";
@@ -29,8 +31,6 @@ export class TalkEpisode extends Episode {
   readonly kind = "talk";
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
-  heard = false; // got something from the kid or the app (only then there is something to note)
-  kidTexts: string[] = []; // what the kid wrote in this talk: kept as an event if the talk ends without a note
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);
@@ -103,6 +103,7 @@ export class TalkEpisode extends Episode {
     if (!t) throw new Error("Empty note.");
     await appendJournal(this.kidId, { kind: "talk", text: t });
     this.noted = true;
+    await forget(this.kidId, this.id).catch(() => {}); // the note covers what was said so far
     return "Saved in the journal.";
   }
 

@@ -27,6 +27,7 @@
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
 //      ├─ tutor/current.json     a practice session that is running right now
+//      ├─ tutor/talk.jsonl       what was said in a talk since Ibis' last note (see ibis/transcript.ts)
 //      └─ worksheets/            worksheets: <id>.json (tasks), <id>.pdf, and the scan when it came back
 
 import fs from "node:fs/promises";

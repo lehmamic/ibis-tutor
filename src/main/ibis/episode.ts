@@ -99,7 +99,6 @@ export abstract class Episode {
   // End the conversation. Nothing is sent to the screen any more.
   stop(): void {
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    for (const w of this.turnWaiters.splice(0)) w(); // nobody waits for a turn that will never end
     this.conversation?.stop();
     if (this.status !== "done") this.status = "failed";
   }
