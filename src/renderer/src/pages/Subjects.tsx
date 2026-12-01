@@ -154,8 +154,9 @@ const RECENT_DAYS = 21;
 const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
 const SUBJECT_PILLS = 3;    // topics named on a subject card
 function useTopicStats() {
-  const { tasks, words, sessions, goals, material, inbox, subjects } = useKid();
+  const { tasks, words, sessions, goals, material: all, inbox, subjects } = useKid();
   return useMemo(() => {
+    const material = all.filter((m) => m.status !== "rejected" && m.status !== "failed"); // rejected or withdrawn material is not part of a topic
     const record = taskRecord(sessions);
     const ofTopic = (t: Topic) => tasks.filter((x) => x.topicId === t.id);
     // Stumbling blocks of a topic: mistakes while practising its tasks, and blocks from its material (still current in the subject).
@@ -192,7 +193,7 @@ function useTopicStats() {
       rate: (t: Topic) => solveRate(ofTopic(t), record),
       materialOf: (t: Topic) => material.filter((m) => m.topicId === t.id || (!m.topicId && m.status !== "approved" && inbox.some((j) => j.id === m.jobId && j.topicId === t.id))),
     };
-  }, [tasks, words, sessions, goals, material, inbox, subjects]);
+  }, [tasks, words, sessions, goals, all, inbox, subjects]);
 }
 
 function SubjectPage({ subject }: { subject: Subject }) {
@@ -206,6 +207,9 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const earlier = own.filter((t) => !stats.isCurrent(t)).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
   const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.topicId); // the others are with their goal or topic
   const n = { tasks: tasks.filter((t) => t.subject === subject.id).length, words: words.filter((w) => w.subject === subject.id).length };
+  // Stumbling blocks of the subject that no topic shows (e.g. from material whose job file is gone): shown here, so none gets lost.
+  const shownAtTopics = new Set(own.flatMap((t) => stats.blocks(t).fromSheets));
+  const loose = subject.stumblingBlocks.filter((b) => !shownAtTopics.has(b));
   const makeSheet = async () => {
     setMaking(true);
     const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });
@@ -234,6 +238,14 @@ function SubjectPage({ subject }: { subject: Subject }) {
         <Notice><Icon of={Layers} /><span>{earlier.length ? "Gerade ist kein Thema dran. Neues Material legt ein neues Thema an, frühere findest du unten." : "Noch kein Thema. Lade Material hoch: Ibis erkennt das Thema und legt es an. Oder leg selbst eines an."}</span></Notice>
       )}
       {earlier.length > 0 && <EarlierTopics topics={earlier} stats={stats} open={!current.length} />}
+
+      {loose.length > 0 && (
+        <Sheet>
+          <h2>Stolpersteine im Fach</h2>
+          <Muted $small>Aus Material, das zu keinem Thema gehört.</Muted>
+          {loose.map((b) => <Row key={b}><Pill $tone="warn">vom Blatt</Pill><span>{b}</span></Row>)}
+        </Sheet>
+      )}
 
       <Sheet>
         <Spread>
@@ -323,6 +335,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false); // new exercises asked for once on this visit
   const tasks = stats.ofTopic(topic), words = stats.wordsOf(topic), material = stats.materialOf(topic);
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
@@ -348,7 +361,8 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   };
   const practise = async () => { const e = await startTutor(profile.id, subject.id, undefined, "learn", topic.id); if (e) setError(e); };
   const sheet = () => run(() => ibis.createWorksheet(profile.id, { topicId: topic.id }));
-  const exercises = () => run(() => ibis.makeExercises(profile.id, subject.id, topic.id), `Ibis macht neue Übungen zu «${topic.name}». Sie kommen in den Eingang.`);
+  const exercises = async () => { if (await run(() => ibis.makeExercises(profile.id, subject.id, topic.id), `Ibis macht neue Übungen zu «${topic.name}». Sie kommen in den Eingang.`)) setAsked(true); };
+  const making = asked || inbox.some((j) => j.kind === "exercises" && j.status === "running" && j.topicId === topic.id);
   const setStatus = (status: "active" | "done") => run(() => ibis.updateTopic(profile.id, topic.id, { status }), status === "done" ? "Abgeschlossen: Ibis nimmt das Thema nur noch zum Wiederholen." : "Das Thema ist wieder aktuell.");
   const move = (materialId: string, to: string) => run(() => ibis.moveMaterial(profile.id, materialId, to), `Verschoben nach «${others.find((t) => t.id === to)?.name}», mit den Übungen und Wörtern.`);
 
@@ -364,7 +378,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           <Button onClick={practise} disabled={!tasks.length && !words.length}><Icon of={Sparkles} size={18} /> Mit Ibis üben</Button>
           <Button $variant="ghost" onClick={sheet} disabled={busy || tasks.length < 4}><Icon of={Printer} size={18} /> Arbeitsblatt</Button>
           <Menu label={`Mehr zu ${topic.name}`} items={[
-            { label: "Neue Übungen machen", icon: WandSparkles, onSelect: exercises, disabled: !tasks.length && !words.length },
+            { label: making ? "Ibis macht schon neue Übungen" : "Neue Übungen machen", icon: WandSparkles, onSelect: exercises, disabled: busy || making || (!tasks.length && !words.length) },
             { label: "Umbenennen", icon: Pencil, onSelect: () => setDialog("rename") },
             topic.status === "done"
               ? { label: "Wieder aktuell", icon: ArchiveRestore, onSelect: () => setStatus("active") }

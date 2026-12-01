@@ -8,7 +8,7 @@
 import { locked as lockedKey, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
-import { DEFAULT_TOPIC, findOrMakeTopic, readTopics } from "./topics.ts";
+import { DEFAULT_TOPIC, findOrMakeTopic, noPracticeOn, readTopics } from "./topics.ts";
 import type { Job, MaterialEntry } from "../shared/types.ts";
 
 // Every write to material.json goes through this lock (also topics.ts), so two writers never lose a change.
@@ -83,7 +83,11 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
   const moving = !!subject && !!before && before !== subject.id;
   const oldTopic = (await readTopics(kidId)).find((t) => t.id === (job?.topicId || entry.topicId));
   let topicId: string | undefined;
-  if (moving && entry.status === "approved") topicId = (await findOrMakeTopic(kidId, subject!.id, oldTopic?.name || DEFAULT_TOPIC, true)).id;
+  if (moving && entry.status === "approved") {
+    await noPracticeOn(kidId, [oldTopic?.id]); // an open practice would lose tasks it already listed
+    topicId = (await findOrMakeTopic(kidId, subject!.id, oldTopic?.name || DEFAULT_TOPIC, true)).id;
+    await noPracticeOn(kidId, [topicId]);
+  }
   if (job) {
     if (subject) { job.subjectId = subject.id; job.subject = subject.name; }
     if (topicId) job.topicId = topicId;

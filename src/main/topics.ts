@@ -14,7 +14,7 @@ import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 
-// The topic for everything from before topics existed (migration v4) and for material without a topic name.
+// The topic for everything from before topics existed (migration v5) and for material without a topic name.
 export const DEFAULT_TOPIC = "Bisheriger Stoff";
 
 export const cleanTopicName = (name: unknown): string => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -127,7 +127,7 @@ async function notInUse(kidId: string, topic: Topic): Promise<void> {
 }
 
 // An open practice saves itself in tutor/current.json until it ends (also «Fertig für heute» without Ibis).
-async function noPracticeOn(kidId: string, topicIds: (string | undefined)[]): Promise<void> {
+export async function noPracticeOn(kidId: string, topicIds: (string | undefined)[]): Promise<void> {
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
   if (practice?.topicId && topicIds.includes(practice.topicId)) throw new Error("Gerade ist eine Übung zu diesem Thema offen. Beende sie zuerst mit «Fertig für heute».");
 }

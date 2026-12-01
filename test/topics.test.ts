@@ -232,3 +232,14 @@ test("a topic practice works with a broken topics.json", async () => {
   await ep.flushed();
   await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
 });
+
+test("the subject of approved material is not changed while a practice on its topic is open", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Zahlen" });
+  await jobs.decide(KID, "job-1", true);
+  const [t] = await read("topics.json");
+  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: t.id, finished: [], current: null });
+  await assert.rejects(material.correctMaterial(KID, m1, { subject: "ma" }, true), /Fertig für heute/);
+  assert.equal((await read("tasks.json"))[0].subject, "fr");
+  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
+});

@@ -77,7 +77,9 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
 
 export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<void> {
   const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
-  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + topic.name,
+  // The title is the source of the new tasks (addToPractice knows them by it): with the time it stays unique per topic.
+  const at = new Date().toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: `Neue Übungen: ${topic.name} (${at})`,
     topicId: topic.id, status: "running", created: new Date().toISOString() };
   await writeJson(jobFile(kidId, job.id), job);
   notify();
