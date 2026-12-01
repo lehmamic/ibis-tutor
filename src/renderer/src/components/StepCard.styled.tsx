@@ -132,8 +132,17 @@ export const Side = styled.div`
   @container (max-width: 599.98px) {
     justify-content: flex-start;
     padding-left: calc(var(--tile-size) + var(--space-3));
-    > button[aria-pressed] { margin-left: auto; }
+    > div:last-child { margin-left: auto; }
   }
+`;
+
+// The round tick and the … menu always stay together.
+export const Round = styled.div`
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  &:empty { display: none; }
 `;
 
 // The round tick: «erledigt».

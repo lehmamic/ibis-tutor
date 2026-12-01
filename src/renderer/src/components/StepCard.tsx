@@ -13,7 +13,7 @@ import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
 import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
-import { Card, Done, FocusList, FocusToggle, Layout, Main, Meta, Move, Side, Tile } from "./StepCard.styled.tsx";
+import { Card, Done, FocusList, FocusToggle, Layout, Main, Meta, Move, Round, Side, Tile } from "./StepCard.styled.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
 import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
@@ -133,13 +133,15 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       </Main>
       <Side>
         {start}
-        {(open || (done && editable)) && (
-          <Done type="button" aria-pressed={done} aria-label={done ? "Wieder öffnen" : "Erledigt"} title={done ? "Wieder öffnen" : "Erledigt"}
-            onClick={update({ status: done ? "open" : "done" })}>
-            <Icon of={Check} size={18} />
-          </Done>
-        )}
-        {more.length > 0 && <Menu label={"Mehr zu " + step.title} items={more} />}
+        <Round>
+          {(open || (done && editable)) && (
+            <Done type="button" aria-pressed={done} aria-label={done ? "Wieder öffnen" : "Erledigt"} title={done ? "Wieder öffnen" : "Erledigt"}
+              onClick={update({ status: done ? "open" : "done" })}>
+              <Icon of={Check} size={18} />
+            </Done>
+          )}
+          {more.length > 0 && <Menu label={"Mehr zu " + step.title} items={more} />}
+        </Round>
       </Side>
       </Layout>
     </Card>
