@@ -12,8 +12,8 @@ import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
 import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
-import { Actions, Body, Card, Chip, Meta, Tick, Tile } from "./StepCard.styled.tsx";
-import { Sparkles, AlarmClock, Check, ClipboardCheck, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
+import { Actions, Card, FocusList, Footer, Head, Meta, Tick, Tile, Title, Tools } from "./StepCard.styled.tsx";
+import { Sparkles, AlarmClock, Check, CalendarDays, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
 
@@ -25,6 +25,9 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practiceTest: { icon: ClipboardCheck, label: "Probeprüfung" },
   homework: { icon: Paperclip, label: "Hausaufgabe" },
 };
+
+// Plan steps and topics often come from a pasted list: «- Schritte», «• Runden». Drop the bullet, we draw our own.
+export const tidy = (text: string) => text.replace(/^\s*(?:[-–•*]\s+)+/, "").trim();
 
 export function StepCard({ step, showDate = false, editable = false, focus = false }: { step: PlanStep; showDate?: boolean; editable?: boolean; focus?: boolean }) {
   const { profile, subjects, worksheets, reload } = useKid();
@@ -54,64 +57,84 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   });
   const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
 
+  const open = !done && step.status !== "skipped";
+  const focusItems = step.focus.map(tidy).filter(Boolean);
+  const startButtons = open && (
+    <>
+      {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
+        <>
+          <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
+          <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
+          {step.kind !== "flashcards" && <Button disabled={busy} $variant="ghost" onClick={toPaper}><Icon of={Printer} size={18} /> {busy ? "Wird erstellt …" : "Auf Papier"}</Button>}
+        </>
+      )}
+      {onPaper && (
+        !sheet ? <Button disabled={busy} onClick={makeSheet}>{busy ? "Wird erstellt …" : <><Icon of={Printer} size={18} /> Blatt erstellen</>}</Button>
+          : sheet.status === "created" ? (
+            <>
+              <Button $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}><Icon of={FileText} size={18} /> Blatt {sheet.code} öffnen</Button>
+              <ReturnButton sheetId={sheet.id} />
+            </>
+          ) : null
+      )}
+      {step.kind === "practiceTest" && !step.medium && (
+        <>
+          <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
+          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
+        </>
+      )}
+      {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
+    </>
+  );
+
   return (
     <Card $color={subject?.color || "var(--line)"} $done={done} $focus={focus} data-done={done} data-focus={step.id}>
-      <Tile $color={subject?.color || "var(--blue)"}><Icon of={done ? Check : STEP[step.kind].icon} size={22} /></Tile>
-      <Body>
-        <h3>{step.title}</h3>
-        <Meta>
-          {subject && <span><Dot $color={subject.color} />{subject.name}</span>}
-          <span>{STEP[step.kind].label} · {step.minutes} Min.</span>
-          {(showDate || late) && <span>{late ? <><Icon of={AlarmClock} size={14} /> nachholen · </> : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
-          {step.result && <Pill $tone="good">{step.result.right} von {step.result.total} richtig</Pill>}
-          {step.status === "skipped" && <Pill $tone="past">übersprungen</Pill>}
-        </Meta>
-        {step.focus.length > 0 && <Meta>{step.focus.map((f) => <Chip key={f}>{f}</Chip>)}</Meta>}
-        {!done && step.status !== "skipped" && (
-          <Actions>
-            {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
-              <>
-                <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
-                <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
-                {step.kind !== "flashcards" && <Button disabled={busy} $variant="ghost" onClick={toPaper}><Icon of={Printer} size={18} /> {busy ? "Wird erstellt …" : "Auf Papier"}</Button>}
-              </>
-            )}
-            {onPaper && (
-              !sheet ? <Button disabled={busy} onClick={makeSheet}>{busy ? "Wird erstellt …" : <><Icon of={Printer} size={18} /> Blatt erstellen</>}</Button>
-                : sheet.status === "created" ? (
-                  <>
-                    <Button $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}>Blatt {sheet.code} öffnen</Button>
-                    <ReturnButton sheetId={sheet.id} />
-                  </>
-                ) : <Pill>{sheet.status === "returned" ? "Ibis prüft dein Blatt …" : "geprüft"}</Pill>
-            )}
-            {step.kind === "practiceTest" && !step.medium && (
-              <>
-                <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
-                <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
-              </>
-            )}
-            {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
+      <Head>
+        <Tile $color={subject?.color || "var(--blue)"}><Icon of={done ? Check : STEP[step.kind].icon} size={22} /></Tile>
+        <Title>
+          <h3>{step.title}</h3>
+          <Meta>
+            {subject && <span><Dot $color={subject.color} />{subject.name}</span>}
+            <span><Icon of={STEP[step.kind].icon} size={14} />{STEP[step.kind].label}</span>
+            <span><Icon of={Clock} size={14} />{step.minutes} Min.</span>
+            {(showDate || late) && <span data-late={late}><Icon of={late ? AlarmClock : CalendarDays} size={14} />{late ? "nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
+          </Meta>
+          {(step.result || step.status === "skipped" || (onPaper && sheet && sheet.status !== "created")) && (
+            <Meta>
+              {step.result && <Pill $tone="good">{step.result.right} von {step.result.total} richtig</Pill>}
+              {step.status === "skipped" && <Pill $tone="past">übersprungen</Pill>}
+              {open && onPaper && sheet && sheet.status !== "created" && <Pill>{sheet.status === "returned" ? "Ibis prüft dein Blatt …" : "geprüft"}</Pill>}
+            </Meta>
+          )}
+        </Title>
+      </Head>
+      {focusItems.length > 0 && (
+        <FocusList $color={subject?.color || "var(--blue)"} aria-label="Darum geht es">{focusItems.map((f) => <li key={f}>{f}</li>)}</FocusList>
+      )}
+      {open && (
+        <>
+          <Actions>{startButtons}</Actions>
+          <Footer>
             <Tick><input type="checkbox" checked={false} onChange={update({ status: "done" })} /> erledigt</Tick>
             {editable && (
-              <>
-                <Button $small $variant="quiet" onClick={update({ status: "skipped" })}>Überspringen</Button>
+              <Tools>
+                <Button $small $variant="quiet" onClick={update({ status: "skipped" })}><Icon of={SkipForward} size={16} /> Überspringen</Button>
                 <label>
                   <Muted $small>Verschieben</Muted>
-                  <DatePicker aria-label="Neues Datum" value={step.date} min={today()} onChange={(date) => update({ date })()} small auto />
+                  <DatePicker aria-label="Verschieben auf" value={step.date} min={today()} onChange={(date) => update({ date })()} small auto />
                 </label>
-              </>
+              </Tools>
             )}
-          </Actions>
-        )}
-        {(done || step.status === "skipped") && (sheet || editable) && (
-          <Actions>
-            {sheet && <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}><Icon of={FileText} size={16} /> Blatt {sheet.code} öffnen</Button>}
-            {editable && <Button $small $variant="quiet" onClick={update({ status: "open" })}>Wieder öffnen</Button>}
-          </Actions>
-        )}
-        {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
-      </Body>
+          </Footer>
+        </>
+      )}
+      {!open && (sheet || editable) && (
+        <Footer>
+          {sheet && <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, sheet.id)}><Icon of={FileText} size={16} /> Blatt {sheet.code} öffnen</Button>}
+          {editable && <Tools><Button $small $variant="quiet" onClick={update({ status: "open" })}><Icon of={RotateCcw} size={16} /> Wieder öffnen</Button></Tools>}
+        </Footer>
+      )}
+      {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
     </Card>
   );
 }

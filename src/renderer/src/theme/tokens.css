@@ -110,7 +110,13 @@
   /* controls */
   --control-h: 40px;
   --control-h-small: 34px;
-  --tile-size: 48px;                /* the icon tile of a plan step */
+  --tile-size: 44px;                /* the icon tile of a plan step */
+  /* a step of the plan (StepCard) */
+  --step-pad: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  --step-accent: 4px;               /* the bar in the subject's colour on the left */
+  --step-action-min: 128px;         /* start buttons share a row while each gets at least this */
+  --step-bullet: 6px;               /* the dots in the list of what a step practises */
+  --sheet-row-text-min: 220px;      /* a worksheet row puts its buttons below the text when narrower */
   --check-size: 22px;               /* checkboxes */
   --dot-size: 10px;                 /* the coloured subject dot */
   --bar-h: 10px;                    /* progress bars */

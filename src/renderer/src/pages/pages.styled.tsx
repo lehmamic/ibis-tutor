@@ -39,6 +39,21 @@ export const ListRow = styled.div<{ $columns?: string }>`
   &[data-done="true"] h3 { text-decoration: line-through; color: var(--muted); }
 `;
 
+// One printed worksheet: icon, title with its facts, and the buttons. In a narrow column the buttons
+// move below the text instead of squeezing the title into a thin strip.
+export const SheetRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-2-5);
+  padding: var(--space-3) 0;
+  & + & { border-top: 1px solid var(--line); }
+  > svg { align-self: flex-start; margin-top: 2px; color: var(--muted); }
+  > div:nth-child(2) { flex: 1 1 var(--sheet-row-text-min); min-width: 0; }
+  > div:last-child { margin-left: auto; }
+  b { display: block; line-height: 1.3; }
+`;
+
 export const DateBadge = styled.div`
   text-align: center;
   border-right: 1.5px dashed var(--line);

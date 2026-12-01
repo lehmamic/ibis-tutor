@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { failed, type Appointment, type Goal } from "../../../shared/types.ts";
 import { goTo, ibis, useHashRoute, useKid } from "../store.tsx";
-import { STEP, StepCard } from "../components/StepCard.tsx";
+import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { Columns, DateBadge, Day, GoalCardBox, ListRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
+import { Columns, DateBadge, Day, GoalCardBox, ListRow, SheetRow, Slot, Timeline, TopicList, Week, WeekHead } from "./pages.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 import { Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
@@ -86,7 +86,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
       {saved && <Muted $small role="status"><Icon of={Check} size={14} /> {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
       {goal.topics.length > 0 && (
-        <TopicList aria-label={goal.kind === "exam" ? "Was kommt dran" : "Themen"}>{goal.topics.map((t) => <li key={t}>{t}</li>)}</TopicList>
+        <TopicList aria-label={goal.kind === "exam" ? "Was kommt dran" : "Themen"}>{goal.topics.map(tidy).filter(Boolean).map((t) => <li key={t}>{t}</li>)}</TopicList>
       )}
       {withSteps && (
         <>
@@ -143,9 +143,10 @@ export function WorksheetRow({ id }: { id: string }) {
   const right = w.check?.filter((i) => i.correct).length ?? 0;
   const unsure = w.check?.filter((i) => i.correct === null).length ?? 0;
   return (
-    <ListRow $columns="1fr auto" data-focus={w.id}>
+    <SheetRow data-focus={w.id}>
+      <Icon of={w.test ? ClipboardCheck : FileText} size={20} />
       <div>
-        <b style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon of={w.test ? ClipboardCheck : FileText} size={18} />{w.title}</b>
+        <b>{w.title}</b>
         <Muted $small>Blatt {w.code} · {new Date(w.created).toLocaleDateString("de-CH")}{step ? ` · für «${step.title}»` : ""}
           {w.status === "checked" ? ` · ${right} von ${w.tasks.length - unsure} richtig${unsure ? `, ${unsure} unklar` : ""}` : w.status === "returned" ? " · Ibis prüft …" : ""}</Muted>
       </div>
@@ -153,7 +154,7 @@ export function WorksheetRow({ id }: { id: string }) {
         <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>Öffnen</Button>
         {w.status === "created" && <ReturnButton sheetId={w.id} />}
       </Row>
-    </ListRow>
+    </SheetRow>
   );
 }
 
