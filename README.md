@@ -79,7 +79,7 @@ Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile k
 
 Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
-- **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App, nur ad hoc signiert. Das `.dmg` hängt am Lauf unter «Artifacts».
+- **Build**: bei jedem Pull Request (auf `main` nicht noch einmal, dort kommt nur an, was der Pull Request schon geprüft hat). Prüft (`typecheck`, `test`) und packt die App, ohne sie zu signieren. Das `.dmg` hängt am Lauf unter «Artifacts»; es zeigt, dass das Packen klappt. Zum Ausprobieren auf dem Mac `npm run dist:unsigned` nehmen.
 - **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, signiert und notarisiert sie, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg` und den Dateien für die Updates in der App (siehe «Updates»). Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
