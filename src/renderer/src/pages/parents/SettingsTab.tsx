@@ -143,7 +143,7 @@ function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () =>
   return (
     <Sheet>
       <h2>Kalender</h2>
-      <Muted $small>Mit diesem Tag beginnt die Woche im Lernplan und in allen Kalendern.</Muted>
+      <Muted $small>Mit diesem Tag beginnt die Woche im Kalender des Lernplans und in der Datumsauswahl.</Muted>
       <Row><Field>Woche beginnt am
         <Select value={String(day)} auto onChange={async (v) => {
           const r = await ibis.setWeekStart(Number(v) as WeekStart);

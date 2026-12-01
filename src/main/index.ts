@@ -254,7 +254,7 @@ handle("settings:setTheme", async (t: string) => {
 // The first day of the week in the calendars (0 = Sunday, 1 = Monday … 6 = Saturday).
 handle("settings:setWeekStart", async (d: unknown) => {
   parentsOnly();
-  if (!settings.validWeekStart(d)) throw new Error("Unknown week day");
+  if (!settings.validWeekStart(d)) throw new Error("Diesen Wochentag kennt Ibis nicht.");
   await settings.saveSettings({ weekStart: d });
   return settingsView();
 });
