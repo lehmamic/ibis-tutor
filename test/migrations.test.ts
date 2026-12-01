@@ -119,11 +119,42 @@ test("a folder with data but without version.json, or old data in the legacy fol
   assert.deepEqual(ran, [1, 2]);
 });
 
+test("an old folder that cannot be read right now is not new: the migrations still run", async (t) => {
+  if (process.getuid?.() === 0) return t.skip("root can read every folder");
+  const root = await tempDir("locked");
+  const legacyHome = path.join(root, ".ibis-studio");
+  const home = path.join(root, ".ibis-tutor");
+  await write(path.join(legacyHome, "parents.json"), { hash: "x" });
+  await fs.chmod(legacyHome, 0o000);
+  t.after(() => fs.chmod(legacyHome, 0o755));
+  const ran: number[] = [];
+  const list: Migration[] = [1, 2].map((v) => ({ version: v, name: "step " + v, run: async () => { ran.push(v); } }));
+  await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: list, log: quiet });
+  assert.deepEqual(ran, [1, 2]); // not stamped as a new folder: the migrations get their chance
+  assert.equal((await readVersion(home)).since, undefined);
+});
+
+test("an old backup that cannot be deleted does not stop the migrations", async (t) => {
+  if (process.getuid?.() === 0) return t.skip("root can delete everything");
+  const home = await tempDir("oldbackup");
+  await write(path.join(home, "parents.json"), { hash: "x" });
+  const old = path.join(home, "backups", "0000-old-v0");
+  await write(path.join(old, "parents.json"), { hash: "x" });
+  await fs.chmod(old, 0o555); // its files cannot be deleted
+  t.after(() => fs.chmod(old, 0o755));
+  let ran = false;
+  const report = await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => { ran = true; } }], keepBackups: 1, log: quiet });
+  assert.equal(ran, true);
+  assert.equal(report.failed, undefined);
+  assert.ok(report.backup);
+});
+
 test("migrate never throws", async () => {
   // a wrong list of migrations (a bug in the app)
   const home = await tempDir("nothrow");
   const wrong = await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 2, name: "x", run: async () => {} }], log: quiet });
   assert.match(wrong.failed!.error, /expected 1/);
+  assert.equal(wrong.failed!.version, undefined); // no migration ran, so none is blamed
 
   // the data folder is a file: nothing can be written
   const file = path.join(home, "a-file");

@@ -43,7 +43,7 @@ export interface MigrationReport {
   to: number;
   ran: string[];
   backup: string | null;
-  failed?: { version: number; error: string };
+  failed?: { version?: number; error: string }; // version: the migration that failed (none when the problem was elsewhere)
   newer?: boolean; // the folder comes from a newer app version: we leave it alone
 }
 
@@ -85,7 +85,7 @@ export async function migrate(options: MigrateOptions): Promise<MigrationReport>
   } catch (err) {
     const error = message(err);
     log(`failed: ${error}`);
-    return { ...report, failed: report.failed ?? { version: report.to + 1, error } };
+    return { ...report, failed: report.failed ?? { error } };
   }
 }
 
@@ -115,12 +115,12 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
   const pending = migrations.filter((m) => m.version > version.format);
   if (pending.length > 0) {
     try {
-      report.backup = await backup(home, version.format, options.keepBackups ?? 5);
+      report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
     } catch (err) {
       // Without a backup we do not touch the data. The next start tries again.
       const error = "backup failed: " + message(err);
       log(error);
-      report.failed = { version: pending[0].version, error };
+      report.failed = { error };
       return report;
     }
     if (report.backup) log(`backup in ${report.backup}`);
@@ -159,18 +159,19 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // half-written files and what the Finder leaves behind.
 const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
 
-// True when the folder is missing or holds no data yet.
+// True when the folder is missing or holds no data yet. A folder we cannot read right now (no permission,
+// a disk that is not there) is not new: it may hold data, so the migrations must still run on it later.
 async function isNew(folder: string): Promise<boolean> {
   try {
     return (await fs.readdir(folder)).every((n) => NOT_DATA.has(n) || n.endsWith(".tmp"));
-  } catch {
-    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException)?.code === "ENOENT";
   }
 }
 
 // Copies the data folder to backups/<time>-v<format>/ (without older backups and the copied skills).
 // Returns the backup folder, or null when there is nothing to back up yet.
-async function backup(home: string, format: number, keep: number): Promise<string | null> {
+async function backup(home: string, format: number, keep: number, log: (m: string) => void): Promise<string | null> {
   let names: string[];
   try { names = await fs.readdir(home); } catch { return null; }
   const skip = new Set(["backups", "claude-plugin"]);
@@ -179,10 +180,15 @@ async function backup(home: string, format: number, keep: number): Promise<strin
   const folder = path.join(home, "backups", new Date().toISOString().replace(/[:.]/g, "-") + "-v" + format);
   await fs.mkdir(folder, { recursive: true });
   for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true });
-  // Keep only the newest backups, so the folder does not grow forever.
-  const all = (await fs.readdir(path.join(home, "backups"))).sort();
-  for (const old of all.slice(0, Math.max(0, all.length - keep))) {
-    await fs.rm(path.join(home, "backups", old), { recursive: true, force: true });
+  // Keep only the newest backups, so the folder does not grow forever. The new backup is there already,
+  // so a problem while deleting old ones must not stop the migrations.
+  try {
+    const all = (await fs.readdir(path.join(home, "backups"))).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - keep))) {
+      await fs.rm(path.join(home, "backups", old), { recursive: true, force: true });
+    }
+  } catch (err) {
+    log(`could not delete old backups: ${message(err)}`);
   }
   return folder;
 }

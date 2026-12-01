@@ -122,7 +122,7 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 - `version.json` im Datenordner merkt sich das Format (`format`), die letzte App-Version (`app`), die App-Version, die den Ordner angelegt hat (`since`), und welche Migrationen gelaufen sind.
 - Ein neuer Ordner (erster Start oder neu installiert ohne alte Daten) bekommt gleich das neuste Format. Auf ihm laufen nur die Migrationen späterer Versionen.
 - Beim Start laufen alle Migrationen, deren Nummer grösser ist als `format`, der Reihe nach, bevor das Fenster aufgeht. Vorher kommt eine Kopie des Ordners nach `backups/` (die fünf neusten bleiben).
-- Die Migrationen werfen nie eine Exception: Schlägt eine fehl (oder die Sicherung), hört die Reihe dort auf, die App startet trotzdem, und beim nächsten Start versucht sie es nochmals. Ohne Sicherung läuft keine Migration.
+- Die Migrationen werfen nie eine Exception: Schlägt eine fehl (oder die Sicherung), hört die Reihe dort auf, die App startet trotzdem, und beim nächsten Start versucht sie es nochmals. Schlägt die Sicherung fehl, läuft keine Migration.
 - Neue Migration: Datei `NNN-was-sie-macht.ts` mit der nächsten Nummer, hinten in `MIGRATIONS` eintragen, Test mit einem Ordner im alten Format in `test/migrations.test.ts`. Ausgelieferte Migrationen ändert man nie.
 
 | Format | Migration | seit |
