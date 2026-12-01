@@ -64,11 +64,9 @@ jobs:
 
       - name: Pack the app (not signed)
         if: ${{ !inputs.sign || runner.os != 'macOS' }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"   # never look for a certificate, signing is the release's job
-        # identity null: no signature at all, not even ad hoc. The installer only shows that packing works.
-        # To try a change on a Mac, pack it there with npm run dist:unsigned.
-        run: npm run build && npx electron-builder -c.mac.identity=null -c.mac.notarize=false --publish never
+        # No signature at all, not even ad hoc: signing is the release's job. The installer only shows that
+        # packing works, it does not start on Apple Silicon. To try a change on a Mac: npm run dist:unsigned there.
+        run: npm run dist:nosign -- --publish never
 
       # Signing and the check below are for macOS only. Windows signing comes with the Windows build.
       - name: Pack the app (signed and notarized)
@@ -112,7 +110,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ibis-tutor-${{ matrix.name }}
+          # "-unsigned" on pull requests, so nobody takes it for an installable app; release.yml takes ibis-tutor-*
+          name: ibis-tutor-${{ matrix.name }}${{ !inputs.sign && '-unsigned' || '' }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
