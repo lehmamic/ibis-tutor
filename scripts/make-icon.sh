@@ -8,19 +8,25 @@
 set -e
 cd "$(dirname "$0")/../resources"
 rsvg-convert -w 1024 -h 1024 icon.svg -o icon.png
-set=$(mktemp -d)/icon.iconset
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+set="$tmp/icon.iconset"
 mkdir -p "$set"
 for s in 16 32 128 256 512; do
   rsvg-convert -w $s -h $s icon.svg -o "$set/icon_${s}x${s}.png"
   rsvg-convert -w $((s * 2)) -h $((s * 2)) icon.svg -o "$set/icon_${s}x${s}@2x.png"
 done
 iconutil -c icns "$set" -o icon.icns
-rm -r "$(dirname "$set")"
-# The tile alone: crop the 824 px square out of the SVG and render it at 256 px (sharp up to 128 px on Retina).
+# The tile alone (no margin, no shadow) at 256 px, sharp up to 128 px on Retina. Same corners as in icon.svg.
 mkdir -p ../src/renderer/src/assets
-sed 's/viewBox="0 0 1024 1024"/viewBox="100 100 824 824"/; /filter="url(#shadow)"/d' icon.svg > tile.svg
-rsvg-convert -w 256 -h 256 tile.svg -o ../src/renderer/src/assets/app-icon.png
-rm tile.svg
+cp icon-source.png "$tmp/"
+cat > "$tmp/tile.svg" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824 824">
+  <clipPath id="tile"><rect width="824" height="824" rx="185"/></clipPath>
+  <image href="icon-source.png" width="824" height="824" clip-path="url(#tile)"/>
+</svg>
+SVG
+rsvg-convert -w 256 -h 256 "$tmp/tile.svg" -o ../src/renderer/src/assets/app-icon.png
 # The mascot head: 2x the biggest size in the app, so it stays sharp on Retina.
-rsvg-convert -w 280 ibis-head.svg -o ../src/renderer/src/assets/ibis-head.png
+rsvg-convert -w 280 -h 280 ibis-head.svg -o ../src/renderer/src/assets/ibis-head.png
 echo "resources/icon.png, resources/icon.icns and the pictures in src/renderer/src/assets are ready"
