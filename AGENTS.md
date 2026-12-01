@@ -14,6 +14,7 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Live-Test gegen das echte Claude Code: `node scripts/live-ibis.ts` (nicht Teil von `npm test`).
 - Datenordner `~/.ibis-tutor` (bis 1.0.0-alpha.2 `~/.ibis-studio`): Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
   - Der Ordner trägt eine Formatversion in `~/.ibis-tutor/version.json`. Die Migrationen liegen in `src/main/migrations/` (Liste `MIGRATIONS`). Jede Migration hebt genau eine Version an (v1 → v2, v2 → v3 …), läuft der Reihe nach vor dem Öffnen des Fensters und darf nie verändert werden, sobald sie ausgeliefert ist.
+  - `migrate` wirft nie, Fehler landen im Bericht. Ein neuer Ordner startet im neusten Format (keine Migrationen).
   - Eine Migration macht vorher eine Sicherung und lässt sich gefahrlos zweimal ausführen. Jede bekommt einen Test mit einem Ordner im alten Format.
   - Neue Felder sind optional oder bekommen beim Lesen einen Standardwert. Unbekannte oder kaputte Dateien führen zu einem leeren Standardwert, nie zu einem Absturz.
 - Styles stehen in `*.styled.tsx` oder in `styled`-Blöcken, Farben und Abstände nur über die Tokens in `src/renderer/src/theme/tokens.css` (drei Schichten: Primitive, Semantik, Komponenten; siehe `docs/design-system.md`).
