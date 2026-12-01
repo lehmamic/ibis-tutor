@@ -255,6 +255,7 @@ export type TutorView = {
   error?: string;
   mode?: "learn" | "test";
   stepId?: string;
+  topicId?: string;   // a practice on one topic (started on its page)
   startedAt?: string;
   review?: { question: string; given: string; solution: string; correct: boolean }[]; // after a test
   coach?: { id: number; text: string };   // Ibis' latest message, shown right next to the task

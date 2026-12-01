@@ -174,6 +174,7 @@ export class PracticeEpisode extends Episode {
     if (this.finished.length || this.current) throw new Error("The subject is fixed once a task was shown.");
     if (this.topicId && id !== this.subjectId) throw new Error("This practice is about one topic: the subject is fixed.");
     this.subjectId = id;
+    this.listed.clear(); // what was listed belongs to the subject before
     this.changed();
     return "Subject set: " + id;
   }
@@ -200,7 +201,8 @@ export class PracticeEpisode extends Episode {
   // May this task or word be shown? Listed before, or of the subject and (a merged topic counts as the one it went into) the topic.
   private async allowed(subjectId: string): Promise<(x: { id: string; subject: string; topicId?: string }) => boolean> {
     const topics = this.topicId ? await readTopics(this.kidId) : [];
-    return (x) => this.listed.has(x.id) || (x.subject === subjectId && (!this.topicId || sameTopic(topics, x.topicId, this.topicId)));
+    // The subject always has to fit; what was listed only skips the topic check.
+    return (x) => x.subject === subjectId && (this.listed.has(x.id) || !this.topicId || sameTopic(topics, x.topicId, this.topicId));
   }
 
   async showTask(ref: { taskId?: string; wordId?: string }): Promise<object> {
@@ -298,7 +300,7 @@ export class PracticeEpisode extends Episode {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
       task, results: test && this.status !== "done" ? runs.map(() => true) : runs.map(rightFirstTry),
       stars: test && this.status !== "done" ? 0 : runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
-      mode: this.mode, stepId: this.stepId, startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
+      mode: this.mode, stepId: this.stepId, ...(this.topicId ? { topicId: this.topicId } : {}), startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
       // after a test: every task with your answer and the solution
       review: test && this.status === "done" ? this.finished.map((x) => ({ question: plain(x.task.question), given: x.attempts.at(-1)?.answer ?? "", solution: x.task.solutions[0], correct: rightFirstTry(x) })) : undefined,
     };

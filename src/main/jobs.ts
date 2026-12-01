@@ -81,9 +81,7 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
 export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<Job> {
   const job = await locked(practiceLock(kidId), async () => {
     const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
-    // The title is the source of the new tasks (addToPractice knows them by it): with the time it stays unique per topic.
-    const at = new Date().toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const made: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: `Neue Übungen: ${topic.name} (${at})`,
+    const made: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + topic.name,
       topicId: topic.id, status: "running", created: new Date().toISOString() };
     await writeJson(jobFile(kidId, made.id), made);
     return made;
@@ -183,7 +181,7 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   // The topic: one of the subject's topics (by id, or by the name Claude suggested), or the name of a new
   // one (made when the material is approved).
   const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
-  const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : job.topics[0]);
+  const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : ""); // never a tag: tags are smaller than a topic
   const topic = canonicalTopic(await readTopics(kidId), typeof data.topic === "string" ? data.topic : undefined)
     ?? topics.find((t) => name && t.name.localeCompare(name, "de", { sensitivity: "base" }) === 0);
   if (topic && topic.subject === subject?.id) { job.topicId = topic.id; delete job.suggestedTopic; }
@@ -373,18 +371,21 @@ async function resolveTopic(kidId: string, job: Job): Promise<void> {
 // waits) a second one adds only what is missing. Material is known by its id, older material by its title.
 async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>): Promise<void> {
   const stamp = Date.now().toString(36);
-  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === job.title);
+  // Exercises are known by their job id (titles of two batches for a topic can be the same), material by its
+  // id, older material by its title.
+  const source = job.kind === "exercises" ? job.id : job.title;
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || (job.kind !== "exercises" && x.source === job.title));
   const words: Word[] = await readKidFile(kidId, "words.json", []);
   const addWords = !words.some(fromThis);
   if (addWords && result.words.length) {
-    result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
+    result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source,
       ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}), ...(job.topicId ? { topicId: job.topicId } : {}) }));
     await writeKidFile(kidId, "words.json", words);
   }
   const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
   const addTasks = !tasks.some(fromThis);
   if (addTasks && result.tasks.length) {
-    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}), ...(job.topicId ? { topicId: job.topicId } : {}) }));
+    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source, ...(job.materialId ? { materialId: job.materialId } : {}), ...(job.topicId ? { topicId: job.topicId } : {}) }));
     await writeKidFile(kidId, "tasks.json", tasks);
   }
   // The subject counts the material once: when some of its words or tasks came in just now (a half saved

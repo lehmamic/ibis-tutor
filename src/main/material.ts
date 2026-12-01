@@ -52,12 +52,15 @@ export async function updateFromJobNow(kidId: string, job: Job): Promise<void> {
 export function syncMaterialIndex(kidId: string): Promise<number> {
   return locked(kidId, async () => {
     const list = await readKidFile(kidId, "material.json", []);
+    const [tasks, words] = await Promise.all([readKidFile(kidId, "tasks.json", []), readKidFile(kidId, "words.json", [])]);
     let made = 0;
     for (const job of await inbox(kidId)) {
       if ((job.kind ?? (job.file ? "material" : "exercises")) !== "material" || list.some((e) => e.jobId === job.id)) continue;
-      // Approved older material gets a topic like everything from before topics (its words and tasks are there already).
+      // Approved older material goes where its words and tasks already are (migration v5 tagged them),
+      // else to the subject's «Bisheriger Stoff».
+      const ownItem = job.status === "approved" && job.subjectId ? [...tasks, ...words].find((x) => x.subject === job.subjectId && x.source === job.title && x.topicId) : undefined;
       const topic = job.status === "approved" && job.subjectId
-        ? (await findTopic(kidId, job.topicId)) ?? (await findOrMakeTopic(kidId, job.subjectId, DEFAULT_TOPIC)) : undefined;
+        ? (await findTopic(kidId, job.topicId)) ?? (await findTopic(kidId, ownItem?.topicId)) ?? (await findOrMakeTopic(kidId, job.subjectId, DEFAULT_TOPIC)) : undefined;
       list.push({
         id: newId("m"), source: job.text ? "text" : "file", ...(job.file ? { file: job.file } : {}), ...(job.text ? { text: job.text } : {}),
         subject: job.subjectId || null, ...(topic ? { topicId: topic.id } : {}), topics: job.topics || [], ...(job.goalId ? { goalId: job.goalId } : {}), jobId: job.id, status: job.status,

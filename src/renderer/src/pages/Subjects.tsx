@@ -334,7 +334,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 
 // ---------- One topic ----------
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
-  const { profile, topics, cards, worksheets, inbox, reload } = useKid();
+  const { profile, topics, allTopics, cards, worksheets, inbox, reload } = useKid();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<"" | "rename" | "merge">("");
   const [note, setNote] = useState("");
@@ -345,7 +345,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
-  const sheets = worksheets.filter((w) => w.topicId === topic.id);
+  const sheets = worksheets.filter((w) => canonicalTopic(allTopics, w.topicId)?.id === topic.id); // a sheet of a merged topic belongs here too
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))].map((tag) => {

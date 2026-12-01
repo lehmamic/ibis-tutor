@@ -266,3 +266,27 @@ test("material migrated to a topic keeps it when its old job is saved again, and
   await topics.moveMaterial(KID, m2, u.id);
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-2")!.topicId, u.id);
 });
+
+test("a practice never shows a task of another subject, even one it listed before switching", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "tasks.json", [{ id: "t-fr", subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["x"], solutions: ["y"], explain: "", hint: "" }]);
+  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const ep = new PracticeEpisode(KID, null, { onView: () => {}, onFinished: () => {} });
+  await ep.chooseSubject("fr");
+  await ep.listTasks({});
+  await ep.chooseSubject("ma");
+  await assert.rejects(ep.showTask({ taskId: "t-fr" }), /Not found/);
+  ep.stop();
+});
+
+test("two batches of new exercises for the same topic are both added on approval", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Unité 2");
+  const exercises = (id: string) => storage.writeJson(inboxFile(id), { id, kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: t.id, title: "Neue Übungen: Unité 2", status: "waiting", created: new Date().toISOString(), result });
+  await exercises("job-1");
+  await exercises("job-2");
+  await jobs.decide(KID, "job-1", true);
+  await jobs.decide(KID, "job-2", true);
+  assert.equal((await read("tasks.json")).length, 2);
+  assert.ok((await read("tasks.json")).every((x) => x.topicId === t.id));
+});
