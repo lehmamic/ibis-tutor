@@ -165,27 +165,37 @@ test("v2: folders with kids or a password are for kids, a new folder asks at the
   assert.equal(await exists(path.join(fresh, "settings.json")), false);
 });
 
-test("v3: a folder for adults names its oldest profile, kids and new folders stay as they are", async () => {
+test("v3: a folder for adults names the profile used last, kids and new folders stay as they are", async () => {
   const run = (home: string) => MIGRATIONS[2].run({ home, legacyHome: null, log: quiet });
   const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
 
-  // adults from alpha.4 with two profiles (format v2): the oldest keeps its data
+  // adults from alpha.4 with profiles (format v2): the one practised last keeps its data
   const adults = await tempDir("v3a");
   await write(path.join(adults, "version.json"), { format: 2, app: "1.0.0-alpha.4", migrations: [] });
   await write(path.join(adults, "settings.json"), { mode: "adults", model: "opus" });
-  await write(path.join(adults, "kids/zoe-2/profile.json"), { id: "zoe-2", created: "2026-03-01" });
-  await write(path.join(adults, "kids/sam-1/profile.json"), { id: "sam-1", created: "2026-02-01" });
+  await write(path.join(adults, "kids/zoe-2/profile.json"), { id: "zoe-2", created: "2026-03-01", lastDay: "2026-11-30" });
+  await write(path.join(adults, "kids/sam-1/profile.json"), { id: "sam-1", created: "2026-02-01", lastDay: "2026-10-01" });
+  await write(path.join(adults, "kids/no-dates/profile.json"), { id: "no-dates" });
   await write(path.join(adults, "kids/broken/profile.json"), "{ not json");
   const report = await migrate({ home: adults, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS, log: quiet });
   assert.equal(report.to, 3);
   assert.equal(report.failed, undefined);
   assert.ok(report.backup);
-  assert.deepEqual(await settingsOf(adults), { mode: "adults", model: "opus", adultProfile: "sam-1" });
+  assert.deepEqual(await settingsOf(adults), { mode: "adults", model: "opus", adultProfile: "zoe-2" });
 
   // running twice changes nothing, also when a profile is added
-  await write(path.join(adults, "kids/aaa/profile.json"), { id: "aaa", created: "2026-01-01" });
+  await write(path.join(adults, "kids/aaa/profile.json"), { id: "aaa", created: "2026-01-01", lastDay: "2026-12-01" });
   await run(adults);
-  assert.equal((await settingsOf(adults)).adultProfile, "sam-1");
+  assert.equal((await settingsOf(adults)).adultProfile, "zoe-2");
+
+  // nobody practised yet: the oldest, and a profile without dates is never first
+  const unused = await tempDir("v3e");
+  await write(path.join(unused, "settings.json"), { mode: "adults" });
+  await write(path.join(unused, "kids/a/profile.json"), { id: "a" });
+  await write(path.join(unused, "kids/b/profile.json"), { id: "b", created: "2026-05-01" });
+  await write(path.join(unused, "kids/c/profile.json"), { id: "c", created: "2026-01-01" });
+  await run(unused);
+  assert.equal((await settingsOf(unused)).adultProfile, "c");
 
   // kids, adults without a profile, and a broken settings.json are left alone
   const kids = await tempDir("v3b");

@@ -76,7 +76,7 @@ test("adults: material that still waits (from kids mode, or after a crash) is ap
   const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
   assert.equal(await jobs.approveWaiting(() => {}), 0, "kids: nothing happens");
-  await settings.saveSettings({ mode: "adults" });
+  await settings.saveSettings({ mode: "adults", adultProfile: KID });
   assert.equal(await jobs.approveWaiting(() => {}), 1);
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "approved");
   assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 1);
@@ -140,8 +140,33 @@ test("adults learn with the profile in the settings: kids/default for a new fold
   await settings.saveSettings({ mode: "adults" });
   assert.equal(await adult.adultProfileId(), KID, "no new, empty profile");
 
-  // the named profile was deleted by hand: a new kids/default
+  // the named profile was deleted by hand: one new kids/default, also when asked several times at once
   await storage.deleteKid(KID);
-  assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
+  await fs.rm(storage.kidFolder(adult.ADULT_ID), { recursive: true, force: true });
+  const [first] = await Promise.all([adult.adultProfileId(), (async () => {
+    await until(async () => storage.kidExists(adult.ADULT_ID));
+    await storage.writeKidFile(adult.ADULT_ID, "subjects.json", [{ id: "ma", name: "Mathe", color: "#b86d22", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
+    return adult.adultProfileId();
+  })()]);
+  assert.equal(first, adult.ADULT_ID);
   assert.equal(settings.getSettings().adultProfile, adult.ADULT_ID);
+  assert.equal((await storage.readKidFile(adult.ADULT_ID, "subjects.json", [])).length, 1, "the second call does not empty the subjects");
+});
+
+test("adults: material that waits in another, older profile is left alone", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+  await settings.saveSettings({ mode: "adults", adultProfile: adult.ADULT_ID });
+  await adult.adultProfileId();
+  await jobs.approveWaiting(() => {});
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "waiting");
+});
+
+test("a new subject is named after Claude's suggestion, else the first topic, else «Allgemein»", async () => {
+  const job = { id: "job-1", kind: "material", status: "waiting", title: "x", created: "" } as unknown as Parameters<typeof jobs.newSubjectName>[0];
+  assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: " Physik ", topics: ["Kraft"] }), "Physik");
+  assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: "  ", topics: [" Kraft "] }), "Kraft");
+  assert.equal(jobs.newSubjectName({ ...job, topics: [] }), "Allgemein");
 });

@@ -2,7 +2,7 @@
 // Nobody adds, chooses or deletes it. settings.json → adultProfile names it; new folders get kids/default,
 // older ones keep the profile migration v3 chose. The settings page changes its name and learning time,
 // and the kids' list leaves it out, also in the kids mode.
-import { kidExists, writeKidFile } from "./storage.ts";
+import { kidExists, locked, writeKidFile } from "./storage.ts";
 import { getSettings, saveSettings } from "./settings.ts";
 import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import type { Profile } from "../shared/types.ts";
@@ -12,7 +12,11 @@ export const ADULT_ID = "default";
 export const isAdultProfile = (id: string): boolean => id === (getSettings().adultProfile ?? ADULT_ID);
 
 // The profile adults learn with. Made (and saved in the settings) when there is none yet.
-export async function adultProfileId(): Promise<string> {
+// One call at a time: two at once could both make kids/default and the second would empty its subjects.
+export function adultProfileId(): Promise<string> {
+  return locked("adult-profile", findOrMake);
+}
+async function findOrMake(): Promise<string> {
   const chosen = getSettings().adultProfile;
   if (chosen && (await kidExists(chosen))) return chosen;
   if (!(await kidExists(ADULT_ID))) {

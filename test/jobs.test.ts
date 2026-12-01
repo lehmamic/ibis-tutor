@@ -28,7 +28,7 @@ test("interrupted jobs are started again at the next start, and never hang", asy
   const news: string[] = [];
   const resumed = await jobs.resumeJobs((kid) => news.push(kid));
   assert.equal(resumed, 2);
-  await new Promise((r) => setTimeout(r, 50)); // the resumed jobs run in the background
+  for (let i = 0; i < 100 && jobs.busyJobs() > 0; i++) await new Promise((r) => setTimeout(r, 20)); // the resumed jobs run in the background
 
   const one = await load("job-1");
   assert.equal(one.status, "failed");

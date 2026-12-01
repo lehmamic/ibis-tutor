@@ -154,6 +154,7 @@ handle("kids:create", async (d: NewKid) => {
 handle("kids:update", async (id: string, d: KidChanges) => {
   const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new Error("Kind nicht gefunden");
+  const old = { ...p };
   if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
   if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
   if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
@@ -167,6 +168,12 @@ handle("kids:update", async (id: string, d: KidChanges) => {
     if (d.maxMinutes) p.maxMinutes = Math.min(120, Math.max(10, Number(d.maxMinutes)));
   }
   await storage.writeKidFile(id, "profile.json", p);
+  // Ibis plans with these: it hears about a change.
+  const changed = [
+    old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
+    old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
+  ].filter(Boolean);
+  if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".").catch(() => {});
   return p;
 });
 

@@ -12,6 +12,7 @@ import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntry, updateFromJob } from "./material.ts";
 import { isAdults } from "./settings.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
+import { isAdultProfile } from "./adultProfile.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
@@ -122,6 +123,7 @@ export async function approveWaiting(notify: () => void): Promise<number> {
   if (!isAdults()) return 0;
   let approved = 0;
   for (const kid of await listKids()) {
+    if (!isAdultProfile(kid.id)) continue; // older profiles of the folder are not used in this mode
     for (const job of await inbox(kid.id)) {
       if (job.status !== "waiting" || job.kind === "worksheet-check") continue;
       if (await approveByItself(kid.id, job)) approved++;
@@ -134,14 +136,13 @@ export async function approveWaiting(notify: () => void): Promise<number> {
 // Approves material for adults. Without a fitting subject it gets a new one: the name Claude suggested,
 // else its first topic. Returns false when that did not work (the job keeps waiting, the next start tries again).
 async function approveByItself(kidId: string, job: Job): Promise<boolean> {
-  let newSubject: { name: string; color: string } | undefined;
-  if (!job.subjectId) {
-    const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
-    const colors = Object.values(SUBJECT_COLORS);
-    newSubject = { name: job.suggestedSubject?.trim() || job.topics?.[0]?.trim() || "Allgemein", color: colors[subjects.length % colors.length] };
-  }
+  // No colour: decide picks the next one, under its lock.
+  const newSubject = job.subjectId ? undefined : { name: newSubjectName(job), color: "" };
   return decide(kidId, job.id, true, newSubject).then(() => true, (e) => { console.error("[jobs] auto approve failed", e); return false; });
 }
+
+// The name of a new subject for material without a fitting one: Claude's suggestion, else its first topic.
+export const newSubjectName = (job: Job): string => job.suggestedSubject?.trim() || job.topics?.[0]?.trim() || "Allgemein";
 
 // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
 export const busyJobs = (): number => busy.size;
@@ -153,7 +154,7 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   job.subjectId = subject?.id ?? "";
   job.subject = subject?.name ?? "";
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
-  const suggested = String(data.suggestedSubject ?? "").trim().slice(0, 30);
+  const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
   if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
   const goals = await readKidFile(kidId, "goals.json", []);
   const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
@@ -286,7 +287,8 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     if (!subject) {
       let id = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
       while (subjects.some((s) => s.id === id)) id += "-2";
-      const color = /^#[0-9a-f]{6}$/i.test(newSubject.color) ? newSubject.color : "#5a647e";
+      const colors = Object.values(SUBJECT_COLORS);
+      const color = /^#[0-9a-f]{6}$/i.test(newSubject.color) ? newSubject.color : colors[subjects.length % colors.length]; // none given: the next colour
       subject = { id, name, color, book: "", level: 1, stumblingBlocks: [], material: 0 };
       subjects.push(subject);
       await writeKidFile(kidId, "subjects.json", subjects);
