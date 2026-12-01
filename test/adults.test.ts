@@ -1,10 +1,12 @@
 // adults.test.ts – For adults (settings mode "adults") there are no approvals: material Claude read
-// goes straight into practising. And deleting a profile keeps its folder in deleted/.
+// goes straight into practising, also without a fitting subject. Adults learn with a profile of their own
+// (kids/default). And deleting a profile keeps its folder in deleted/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { Profile, Subject } from "../src/shared/types.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-adults-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -20,6 +22,7 @@ process.env.PATH = bin + path.delimiter + process.env.PATH;
 const storage = await import("../src/main/storage.ts");
 const settings = await import("../src/main/settings.ts");
 const jobs = await import("../src/main/jobs.ts");
+const adult = await import("../src/main/adultProfile.ts");
 
 const KID = "sam-adults";
 async function setUp() {
@@ -77,4 +80,49 @@ test("adults: material that still waits (from kids mode, or after a crash) is ap
   assert.equal(await jobs.approveWaiting(() => {}), 1);
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "approved");
   assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 1);
+});
+
+test("adults: material without a fitting subject goes into a new subject", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "subjects.json", []); // Claude answers "ma", which this profile does not have
+  await settings.saveSettings({ mode: "adults" });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "approved");
+  const done = (await jobs.inbox(KID)).find((j) => j.id === job.id);
+  assert.equal(done?.status, "approved");
+  const subjects = await storage.readKidFile(KID, "subjects.json", []);
+  assert.deepEqual(subjects.map((s) => s.name), ["Dezimalzahlen"], "named after the first topic");
+  assert.equal(done?.subjectId, subjects[0].id);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", []))[0].subject, subjects[0].id);
+});
+
+test("a new subject with the name of an existing one uses that one", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+  await jobs.decide(KID, job.id, true, { name: "französisch", color: "#0f8a8a" });
+  assert.equal((await storage.readKidFile(KID, "subjects.json", [])).length, 1);
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.subjectId, "frz");
+});
+
+test("adults learn with kids/default: made once, kept, and older adult profiles keep their data", async () => {
+  await setUp(); // an adult profile from before (made on the welcome page)
+  await fs.rm(storage.kidFolder(adult.ADULT_ID), { recursive: true, force: true });
+  assert.equal(await adult.adultProfileId(), (await storage.listKids())[0].id, "an older folder keeps using its first profile");
+  assert.equal(await adult.createAdultProfile(), adult.ADULT_ID); // switching from kids to adults makes the own profile
+  assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
+  const profile = await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile);
+  assert.equal(profile?.nickname, "");
+  await storage.writeKidFile(adult.ADULT_ID, "profile.json", { ...profile!, nickname: "Sandra" });
+  await adult.createAdultProfile(); // a second time changes nothing
+  assert.equal((await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile))?.nickname, "Sandra");
+  assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, "subjects.json", null as unknown as Subject[]), []);
+});
+
+test("a new data folder for adults gets kids/default", async () => {
+  for (const kid of await storage.listKids()) await storage.deleteKid(kid.id);
+  assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
+  assert.equal((await storage.listKids()).length, 1);
 });

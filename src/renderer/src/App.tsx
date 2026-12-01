@@ -1,12 +1,14 @@
 // App.tsx – The frame of the whole app: sidebar on the left, the current page on the right.
 //
-// The first time, nobody is there yet: Welcome asks «for kids or adults?» and makes the first profile.
-// Then the app shows a kid (Shell) or the parents' profile (ParentsProfile). For kids the parents'
-// profile needs the password (ParentsLogin); for adults it is called «Einstellungen» and is open.
-import { useCallback, useEffect, useState } from "react";
+// The first time, nobody is there yet: Welcome asks «for kids or adults?».
+// For kids, Welcome makes the first kid. Then the app shows a kid (Shell) or the parents' profile
+// (ParentsProfile), which needs the password (ParentsLogin).
+// For adults there is nothing to choose: one profile of their own (settingsView.adultProfile), one menu
+// with all pages and the settings, no profile switch.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { styled } from "next-yak";
 import type { Profile, SettingsView } from "../../shared/types.ts";
-import { IbisContext, KidProvider, SettingsContext, ibis, useHashRoute, useIbis, useKid } from "./store.tsx";
+import { IbisContext, KidProvider, SettingsContext, ibis, useAdults, useHashRoute, useIbis, useKid } from "./store.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { IbisPanel } from "./components/IbisPanel.tsx";
 import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
@@ -20,6 +22,7 @@ import { Subjects } from "./pages/Subjects.tsx";
 import { Practice } from "./pages/Practice.tsx";
 import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
+import { SettingsTab } from "./pages/parents/SettingsTab.tsx";
 import { NARROW } from "./theme/breakpoints.ts";
 
 const Layout = styled.div<{ $panel: boolean }>`
@@ -60,31 +63,44 @@ export function App() {
   useEffect(() => { loadKids(); loadSettings(); }, [loadKids, loadSettings]);
   useEffect(() => { if (kidId) localStorage.setItem(LAST_KID, kidId); }, [kidId]);
 
-  // Leave the parents' profile and learn as a kid. For kids the parents' lock closes again.
+  // Leave the parents' profile and learn as a kid. The parents' lock closes again.
   const learnAs = useCallback((id: string) => {
-    if (settings?.mode !== "adults") ibis.parentLogout();
+    ibis.parentLogout();
     setParents(false);
     setKidId(id);
     if (location.hash) location.hash = "overview";
-  }, [settings?.mode]);
+  }, []);
   const closeParents = useCallback(() => setParents(false), []);
   // The parents' profile always starts with a fresh list of kids.
-  const showParents = () => { loadKids(); setParents(true); };
-  const openParents = () => { if (settings?.mode === "adults") showParents(); else setDialog("parents-login"); };
+  const showParents = useCallback(() => { loadKids(); setParents(true); }, [loadKids]);
+  const openParents = () => setDialog("parents-login");
+
+  // Switching between kids and adults in the settings: stay in the settings of the new mode.
+  const mode = settings?.mode;
+  const lastMode = useRef(mode);
+  useEffect(() => {
+    const before = lastMode.current;
+    lastMode.current = mode;
+    if (before === "adults" && mode === "kids") showParents(); // the parents' profile is open right after the switch
+    if (before === "kids" && mode === "adults") { setParents(false); location.hash = "settings"; }
+  }, [mode, showParents]);
 
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
 
+  const adults = settings.mode === "adults";
+  const learner = adults ? settings.adultProfile : kidId; // who learns now
   let content: React.ReactNode;
-  if (parents) {
+  if (parents && !adults) {
     content = <ParentsProfile kids={kids} kidId={kidId} onLearnAs={learnAs} onLocked={closeParents} onKidsChanged={loadKids} onSettingsChanged={loadSettings} />;
-  } else if (!settings.mode || !kidId) {
+  } else if (!settings.mode || !learner) {
     content = <Welcome mode={settings.mode} onDone={loadKids} onSettingsChanged={loadSettings} />;
   } else {
     content = (
-      // key={kidId}: when you switch the kid, everything below starts fresh with the other kid's data
-      <KidProvider key={kidId} kidId={kidId}>
-        <Shell kids={kids} onSwitchKid={setKidId} onEditProfile={() => setDialog("profile")} onParents={openParents} onKidsChanged={loadKids} dialog={dialog} setDialog={setDialog} />
+      // key={learner}: when you switch the kid, everything below starts fresh with the other kid's data
+      <KidProvider key={learner} kidId={learner}>
+        <Shell kids={kids} onSwitchKid={setKidId} onEditProfile={() => setDialog("profile")} onParents={openParents} onKidsChanged={loadKids}
+          onSettingsChanged={loadSettings} dialog={dialog} setDialog={setDialog} />
       </KidProvider>
     );
   }
@@ -102,12 +118,15 @@ type ShellProps = {
   onEditProfile: () => void;
   onParents: () => void;
   onKidsChanged: () => void;
+  onSettingsChanged: () => Promise<void>;
   dialog: Dialog;
   setDialog: (d: Dialog) => void;
 };
 
-function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, dialog, setDialog }: ShellProps) {
-  const [page, detail, extra] = useHashRoute();
+function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, onSettingsChanged, dialog, setDialog }: ShellProps) {
+  const [route, detail, extra] = useHashRoute();
+  const adults = useAdults();
+  const page = route === "settings" && !adults ? "overview" : route; // kids find the settings in the parents' profile
   const { profile, reload } = useKid();
   const ibisView = useIbis(profile.id, page, reload); // Ibis next to you on every page
   const practising = page === "tutor" && ibisView?.owner === "practice" && ibisView.practice?.status !== "done";
@@ -120,14 +139,16 @@ function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, dia
     tutor: <Tutor />,
     material: <Material />,
     worksheets: <Plan />,
+    settings: <SettingsTab onSettingsChanged={onSettingsChanged} />, // adults only
   };
+  const panel = !practising && page !== "settings"; // the settings need no Ibis next to them
   return (
     <IbisContext.Provider value={ibisView}>
-    <Layout $panel={!practising}>
+    <Layout $panel={panel}>
       <Sidebar page={page === "tutor" ? "practice" : page} kids={kids} onSwitchKid={onSwitchKid} onEditProfile={onEditProfile} onParents={onParents} />
       <Main>{pages[page] ?? pages.overview}</Main>
       {/* While practising, Ibis talks right next to the task (Tutor.tsx): the chat column steps aside. */}
-      {!practising && <IbisPanel page={page} />}
+      {panel && <IbisPanel page={page} />}
       {dialog === "profile" && <ProfileDialog onClose={() => { setDialog(null); onKidsChanged(); }} />}
     </Layout>
     </IbisContext.Provider>

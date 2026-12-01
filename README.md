@@ -4,7 +4,7 @@ Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfung
 
 Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
-1. Beim ersten Start fragt die App, ob Kinder oder Erwachsene mit ihr lernen. Für Kinder legen die Eltern ein Passwort und das erste Kind an, Erwachsene nur ihr Profil.
+1. Beim ersten Start fragt die App, ob Kinder oder Erwachsene mit ihr lernen. Für Kinder legen die Eltern ein Passwort und das erste Kind an. Erwachsene legen gleich los.
 2. Das Kind lädt Fotos aus dem Heft hoch.
 3. Claude liest sie und schlägt Wörter und Übungen vor.
 4. Die Eltern geben die Vorschläge frei (Erwachsene brauchen keine Freigabe).
@@ -64,7 +64,7 @@ Die Eltern haben ein eigenes Profil. Man wählt es im Profil-Menü unten links w
 
 In den Einstellungen:
 
-- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene brauchen kein Passwort und keine Freigaben: Material ist sofort zum Üben bereit, und das Profil heisst «Einstellungen».
+- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene haben keine Profile, kein Passwort und keine Freigaben: ein Menü mit allen Seiten und «Einstellungen», Material ist sofort zum Üben bereit (ohne passendes Fach in einem neuen). Ihr Profil ist der Ordner `kids/default`; Name, Kurs, Ziel und Lernzeit stehen in den Einstellungen unter «Lernen».
 - **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
 - **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
 - **Darstellung**: hell, dunkel oder nach der Systemeinstellung.

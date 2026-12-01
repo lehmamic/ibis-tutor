@@ -321,6 +321,7 @@ export type SettingsView = {
   theme: AppTheme;
   weekStart: WeekStart;
   version: string;
+  adultProfile: string | null; // mode "adults": the id of the profile adults learn with (kids/default)
 };
 
 export type ClaudeAnswer = { ok: true; text: string } | { ok: false; error: string };

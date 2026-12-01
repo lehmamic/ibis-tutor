@@ -1,8 +1,7 @@
 // ParentsProfile.tsx – The parents' profile: a profile of its own with tabs, chosen like a kid.
 //
-// For kids (mode "kids") it opens only with the parents' password, and it locks itself again after
-// 15 minutes without a parents' action. For adults (mode "adults") it is open to everyone and is
-// simply called «Einstellungen».
+// Only for kids (mode "kids"): it opens only with the parents' password, and it locks itself again after
+// 15 minutes without a parents' action. Adults find the settings in their own menu (App.tsx).
 //
 //   Kinder        add, edit, delete kids · start learning as a kid
 //   Freigaben     what Claude made, waiting for approval (all kids)
@@ -12,7 +11,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { Profile } from "../../../../shared/types.ts";
-import { KidProvider, ibis, useAdults } from "../../store.tsx";
+import { KidProvider, ibis } from "../../store.tsx";
 import { AppIcon, Avatar } from "../../components/Pictures.tsx";
 import { useDropdown } from "../../lib/useDropdown.ts";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "../../components/Sidebar.styled.tsx";
@@ -38,7 +37,6 @@ type Props = {
 };
 
 export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged, onSettingsChanged }: Props) {
-  const adults = useAdults();
   const [tab, setTab] = useState<Tab>("kids");
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : kids[0]?.id ?? null);
   const menu = useDropdown();
@@ -54,18 +52,16 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
 
   // The lock closes after 15 minutes without a parents' action: then the parents' profile closes, too.
   useEffect(() => {
-    if (adults) return;
     const timer = setInterval(async () => {
       if (await ibis.parentsOpen()) return;
       if (kids[0]) onLearnAs(kids.some((k) => k.id === kidId) ? kidId! : kids[0].id);
       else onLocked();
     }, 30_000);
     return () => clearInterval(timer);
-  }, [adults, kids, kidId, onLearnAs, onLocked]);
+  }, [kids, kidId, onLearnAs, onLocked]);
 
-  const who = adults ? "Profile" : "Kinder";
   const tabs: [Tab, LucideIcon, string][] = [
-    ["kids", Users, who],
+    ["kids", Users, "Kinder"],
     ["approvals", Inbox, "Freigaben"],
     ["material", Library, "Material"],
     ["progress", TrendingUp, "Fortschritt"],
@@ -76,7 +72,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
   const perKid = (content: ReactNode) => (
     <Stack>
       {kids.length > 1 && (
-        <KidChips role="tablist" aria-label={adults ? "Profil wählen" : "Kind wählen"}>
+        <KidChips role="tablist" aria-label="Kind wählen">
           {kids.map((k) => (
             <KidChip key={k.id} type="button" role="tab" aria-selected={k.id === kid?.id} onClick={() => setShownKid(k.id)}>
               <Avatar profile={k} size={26} /> {k.nickname}
@@ -84,7 +80,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
           ))}
         </KidChips>
       )}
-      {kid ? <KidProvider key={kid.id} kidId={kid.id}>{content}</KidProvider> : <Muted>{adults ? "Noch kein Profil." : "Noch kein Kind."}</Muted>}
+      {kid ? <KidProvider key={kid.id} kidId={kid.id}>{content}</KidProvider> : <Muted>Noch kein Kind.</Muted>}
     </Stack>
   );
 
@@ -92,7 +88,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
     <AdminLayout>
       <Side>
         <Brand><AppIcon size={40} /><b>Ibis Tutor</b></Brand>
-        <nav aria-label={adults ? "Einstellungen" : "Eltern-Bereich"}>
+        <nav aria-label="Eltern-Bereich">
           {tabs.map(([id, icon, label]) => (
             <NavLink key={id} href={"#parents-" + id} aria-current={tab === id ? "page" : undefined} onClick={(e) => { e.preventDefault(); setTab(id); }}>
               <Icon of={icon} /> {label}
@@ -103,8 +99,8 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
         <UpdateNotice />
         <ProfileArea ref={menu.areaRef}>
           <MeButton ref={menu.buttonRef} type="button" {...menu.buttonProps}>
-            <ParentPicture><Icon of={adults ? Settings : Lock} size={22} /></ParentPicture>
-            <ParentName><b>{adults ? "Einstellungen" : "Eltern"}</b><small>{adults ? "für alle offen" : "mit Passwort"}</small></ParentName>
+            <ParentPicture><Icon of={Lock} size={22} /></ParentPicture>
+            <ParentName><b>Eltern</b><small>mit Passwort</small></ParentName>
             <Icon of={menu.open ? ChevronUp : ChevronDown} size={18} />
           </MeButton>
           {menu.open && (
@@ -114,7 +110,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
                   <Avatar profile={k} size={28} /> {k.nickname}{k.grade ? " · " + k.grade : ""}
                 </button>
               ))}
-              {!kids.length && <Muted $small>{adults ? "Lege zuerst ein Profil an." : "Lege zuerst ein Kind an."}</Muted>}
+              {!kids.length && <Muted $small>Lege zuerst ein Kind an.</Muted>}
             </Menu>
           )}
         </ProfileArea>
