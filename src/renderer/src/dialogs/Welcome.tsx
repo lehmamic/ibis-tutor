@@ -21,7 +21,7 @@ type Step = "mode" | "password" | "kid";
 // mode: what was chosen before (null: nothing yet). onSettingsChanged: the mode was saved.
 export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | null; onDone: () => void; onSettingsChanged: () => Promise<void> }) {
   const [chosen, setChosen] = useState<AppMode>(mode ?? "kids");
-  const [step, setStep] = useState<Step>(mode === null ? "mode" : "password");
+  const [step, setStep] = useState<Step>(mode === "kids" ? "password" : "mode"); // adults only get here when their profile could not be made: choose again
   const [pw, setPw] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");

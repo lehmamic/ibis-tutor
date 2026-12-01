@@ -30,7 +30,8 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const { profile, inbox } = useKid();
   const adults = useAdults();
   const menu = useDropdown();
-  const waiting = adults ? 0 : inbox.filter((j) => j.status === "waiting").length; // adults approve nothing by hand
+  // Kids: what waits for the parents. Adults approve nothing by hand: only what could not be taken over or failed.
+  const waiting = inbox.filter((j) => (adults ? j.kind !== "worksheet-check" && (j.status === "waiting" || j.status === "failed") : j.status === "waiting")).length;
   const choose = (action: () => void) => () => { menu.close(); action(); };
 
   return (

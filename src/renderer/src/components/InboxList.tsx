@@ -6,6 +6,7 @@ import { useState } from "react";
 import { styled } from "next-yak";
 import { failed, type Job } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
+import { newSubjectName } from "../../../shared/newSubject.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
@@ -40,8 +41,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
   const [newSubject, setNewSubject] = useState<Record<string, string>>({}); // job id → name of a new subject
 
   async function decide(job: Job, approve: boolean) {
-    // Adults have no field for a new subject: the same name the app takes by itself (jobs.ts, newSubjectName).
-    const name = newSubject[job.id] ?? (adults ? job.suggestedSubject?.trim() || job.topics?.[0]?.trim() || "Allgemein" : job.suggestedSubject);
+    // Adults have no field for a new subject: the same name the app takes by itself.
+    const name = newSubject[job.id] ?? (adults ? newSubjectName(job) : job.suggestedSubject);
     const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: adults ? "" : SUBJECT_COLORS.teal } : undefined);
     if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
     setError("");

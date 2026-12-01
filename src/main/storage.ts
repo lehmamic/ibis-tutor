@@ -59,6 +59,10 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// The lock for changes to what a kid practises (approving, correcting or taking back material):
+// they all rewrite subjects, words and tasks.
+export const practiceLock = (kidId: string) => kidId + "/decide";
+
 // A kid id only contains lowercase letters, digits and dashes.
 export function checkId(id: unknown): string {
   if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) throw new Error("Invalid id: " + id);

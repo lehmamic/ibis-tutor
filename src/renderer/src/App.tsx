@@ -7,7 +7,7 @@
 // with all pages and the settings, no profile switch.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { styled } from "next-yak";
-import type { Profile, SettingsView } from "../../shared/types.ts";
+import { failed, type Profile, type SettingsView } from "../../shared/types.ts";
 import { IbisContext, KidProvider, SettingsContext, ibis, useAdults, useHashRoute, useIbis, useKid } from "./store.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { IbisPanel } from "./components/IbisPanel.tsx";
@@ -59,7 +59,10 @@ export function App() {
       return list.find((k) => k.id === wanted)?.id || list[0]?.id || null;
     });
   }, []);
-  const loadSettings = useCallback(async () => { setSettings(await ibis.settings()); }, []);
+  const loadSettings = useCallback(async () => {
+    const s = await ibis.settings();
+    if (!failed(s)) setSettings(s); // an error keeps the settings from before
+  }, []);
   useEffect(() => { loadKids(); loadSettings(); }, [loadKids, loadSettings]);
   useEffect(() => { if (kidId) localStorage.setItem(LAST_KID, kidId); }, [kidId]);
 

@@ -30,6 +30,7 @@ export type Subject = {
   level: number; // difficulty 1–5, goes up when you get better
   stumblingBlocks: string[];
   material: number;
+  fromMaterial?: boolean; // made for material without a fitting subject: removed again when it is empty after a correction
 };
 
 export type AppointmentType = "exam" | "homework";

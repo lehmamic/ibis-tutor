@@ -156,7 +156,7 @@ handle("kids:update", async (id: string, d: KidChanges) => {
   const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new Error("Kind nicht gefunden");
   const old = { ...p };
-  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
+  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (settings.isAdults() && isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
   if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
   if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
   // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
@@ -171,7 +171,7 @@ handle("kids:update", async (id: string, d: KidChanges) => {
   await storage.writeKidFile(id, "profile.json", p);
   // Ibis plans with these: it hears about a change.
   const changed = [
-    old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
+    old.nickname !== p.nickname && `name "${p.nickname}"`, old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
     old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
   ].filter(Boolean);
   if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".").catch(() => {});
@@ -232,7 +232,10 @@ async function settingsView(): Promise<SettingsView> {
     version: app.getVersion(),
     // Adults learn with a profile of their own. A missing data folder gets no new files.
     // While the folder moves only reading is allowed: then no profile is made.
-    adultProfile: !settings.isAdults() || storage.HOME_CHOICE.missing ? null : moving ? settings.getSettings().adultProfile ?? null : await adultProfileId(),
+    // A failure here must not break the settings: the app then shows the first step again.
+    adultProfile: !settings.isAdults() || storage.HOME_CHOICE.missing ? null
+      : moving ? settings.getSettings().adultProfile ?? null
+      : await adultProfileId().catch((e) => { console.error("[adults] no profile", e); return null; }),
   };
 }
 handle("settings:get", () => settingsView());

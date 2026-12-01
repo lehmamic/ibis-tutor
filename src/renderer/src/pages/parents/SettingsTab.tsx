@@ -119,9 +119,12 @@ const MINUTES = [10, 15, 20, 30, 45, 60, 90, 120];
 function LearnerSettings() {
   const { profile, setProfile } = useKid(); // the Shell around the page holds the adults' profile
   const [error, setError] = useState("");
+  // Profiles from before (older adults folders, or kids from the kids mode): they are not lost, only not shown here.
+  const [others, setOthers] = useState<string[]>([]);
+  useEffect(() => { ibis.listKids().then((kids) => setOthers(kids.map((k) => k.nickname))); }, []);
 
   // Returns the saved profile (the field shows what was really saved), or null.
-  async function save(change: { nickname?: string; grade?: string; goal?: string; maxMinutes?: number }) {
+  async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {
     const r = await ibis.updateKid(profile.id, change);
     if (failed(r)) { setError(r.error); return null; }
     setError("");
@@ -133,6 +136,8 @@ function LearnerSettings() {
   return (
     <Group title="Lernen" about="Damit Ibis deinen Lernplan passend macht.">
       <TextSetting name="Name" hint="So spricht dich Ibis an." value={profile.nickname} max={20} placeholder="z.B. Sandra" onSave={async (nickname) => (await save({ nickname }))?.nickname} />
+      <Setting name="Alter" hint="Damit Ibis passend erklärt."
+        control={(ids) => <AgeInput ids={ids} age={profile.age} onSave={async (age) => (await save({ age }))?.age} />} />
       <TextSetting name="Kurs oder Ausbildung" hint="Was du gerade lernst." value={profile.grade} max={30} placeholder="z.B. Französisch B1" onSave={async (grade) => (await save({ grade }))?.grade} />
       <TextSetting name="Ziel" hint="Worauf du hinarbeitest." value={profile.goal} max={60} placeholder="z.B. Prüfung im Juni" onSave={async (goal) => (await save({ goal }))?.goal} />
       <Setting name="Lernzeit pro Tag" hint="Höchstens so lange plant Ibis an einem Tag."
@@ -140,9 +145,27 @@ function LearnerSettings() {
           <Select aria-label="Lernzeit pro Tag" value={String(profile.maxMinutes)} auto onChange={(v) => save({ maxMinutes: Number(v) })}
             options={minutes.map((m) => ({ value: String(m), label: m + " Minuten" }))} />
         )}
-        detail={error && <ErrorText role="alert">{error}</ErrorText>} />
+        detail={(error || others.length > 0) && (
+          <>
+            {error && <ErrorText role="alert">{error}</ErrorText>}
+            {others.length > 0 && <Muted $small>Weitere Profile in diesem Ordner: {others.join(", ")}. Im Modus «Kinder» sind sie wieder da.</Muted>}
+          </>
+        )} />
     </Group>
   );
+}
+
+// The age, saved when you leave the field. Empty or out of range keeps the old age.
+function AgeInput({ ids, age, onSave }: { ids: { name: string; hint?: string }; age: number; onSave: (age: number) => Promise<number | undefined> }) {
+  const [text, setText] = useState(String(age));
+  useEffect(() => setText(String(age)), [age]);
+  const save = async () => {
+    const n = Number(text);
+    if (!Number.isInteger(n) || n < 6 || n > 120 || n === age) return setText(String(age));
+    setText(String((await onSave(n)) ?? age));
+  };
+  return <input type="number" min={6} max={120} aria-labelledby={ids.name} aria-describedby={ids.hint} value={text}
+    onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
 }
 
 // A text saved when you leave the field or press Enter. onSave answers with the saved text.

@@ -23,6 +23,7 @@ const storage = await import("../src/main/storage.ts");
 const settings = await import("../src/main/settings.ts");
 const jobs = await import("../src/main/jobs.ts");
 const adult = await import("../src/main/adultProfile.ts");
+const { newSubjectName } = await import("../src/shared/newSubject.ts");
 
 const KID = "sam-adults";
 async function setUp() {
@@ -165,10 +166,10 @@ test("adults: material that waits in another, older profile is left alone", asyn
 });
 
 test("a new subject is named after Claude's suggestion, else the first topic, else «Allgemein»", async () => {
-  const job = { id: "job-1", kind: "material", status: "waiting", title: "x", created: "" } as unknown as Parameters<typeof jobs.newSubjectName>[0];
-  assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: " Physik ", topics: ["Kraft"] }), "Physik");
-  assert.equal(jobs.newSubjectName({ ...job, suggestedSubject: "  ", topics: [" Kraft "] }), "Kraft");
-  assert.equal(jobs.newSubjectName({ ...job, topics: [] }), "Allgemein");
+  const job = { id: "job-1", kind: "material", status: "waiting", title: "x", created: "" } as unknown as Parameters<typeof newSubjectName>[0];
+  assert.equal(newSubjectName({ ...job, suggestedSubject: " Physik ", topics: ["Kraft"] }), "Physik");
+  assert.equal(newSubjectName({ ...job, suggestedSubject: "  ", topics: [" Kraft "] }), "Kraft");
+  assert.equal(newSubjectName({ ...job, topics: [] }), "Allgemein");
 });
 
 test("adults: a kid's material that finishes after the switch still waits for the parents", async () => {
@@ -179,4 +180,20 @@ test("adults: a kid's material that finishes after the switch still waits for th
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status !== "running");
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, "waiting");
   assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 0);
+});
+
+test("adults: correcting the subject after the take-over moves the count and removes the subject made for it", async () => {
+  const material = await import("../src/main/material.ts");
+  await setUp();
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
+  await settings.saveSettings({ mode: "adults", adultProfile: KID });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "approved");
+  const done = (await jobs.inbox(KID)).find((j) => j.id === job.id)!;
+  assert.deepEqual((await storage.readKidFile(KID, "subjects.json", [])).map((s) => [s.name, s.material, !!s.fromMaterial]), [["Französisch", 0, false], ["Dezimalzahlen", 1, true]]);
+  assert.equal(await jobs.decide(KID, job.id, true), false, "nothing to decide any more");
+
+  await material.correctMaterial(KID, done.materialId!, { subject: "frz" }, true);
+  assert.deepEqual((await storage.readKidFile(KID, "subjects.json", [])).map((s) => [s.id, s.material]), [["frz", 1]]);
+  assert.ok((await storage.readKidFile(KID, "tasks.json", [])).every((t) => t.subject === "frz"));
 });
