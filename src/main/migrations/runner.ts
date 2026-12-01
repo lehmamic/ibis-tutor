@@ -59,13 +59,13 @@ export interface MigrateOptions {
 export const versionFile = (home: string) => path.join(home, "version.json");
 
 // A missing or broken version.json means format 0 (a folder from before versioning, or no folder yet).
-// A version.json that cannot be read right now throws: guessing format 0 would run all migrations again.
+// Any other read error throws: guessing format 0 would run all migrations again (also on a newer folder).
 export async function readVersion(home: string): Promise<VersionFile> {
   let v: Partial<VersionFile> | null = null;
   try {
     v = JSON.parse(await fs.readFile(versionFile(home), "utf8"));
   } catch (err) {
-    if (PASSING.has(code(err))) throw err;
+    if (!(err instanceof SyntaxError) && !isMissing(err) && code(err) !== "ENOTDIR") throw err;
   }
   return {
     format: Number.isInteger(v?.format) && v!.format! >= 0 ? v!.format! : 0,
@@ -171,8 +171,6 @@ const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store
 
 const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? "";
 const isMissing = (err: unknown) => code(err) === "ENOENT";
-// Errors that can go away by themselves (permissions fixed, a disk or network share comes back).
-const PASSING = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT", "ENOTCONN", "ESTALE", "ENXIO", "EAGAIN"]);
 const ignored = (n: string) => NOT_DATA.has(n) || n.endsWith(".tmp");
 const ignoredInKids = (n: string) => n === ".DS_Store" || n.endsWith(".tmp"); // a kid may be called "backups"
 
@@ -208,7 +206,9 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
   const folder = path.join(home, "backups", stamp() + "-v" + format);
   try {
     await fs.mkdir(folder, { recursive: true });
-    for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true });
+    // Only files, folders and links: a socket or pipe cannot be copied and would block every backup.
+    const copyable = async (src: string) => { const st = await fs.lstat(src); return st.isFile() || st.isDirectory() || st.isSymbolicLink(); };
+    for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true, filter: copyable });
   } catch (err) {
     await fs.rm(folder, { recursive: true, force: true }).catch(() => {}); // no half copies (e.g. disk full)
     throw err;

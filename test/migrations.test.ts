@@ -173,6 +173,21 @@ test("a version.json that cannot be read right now is not taken for format 0", a
   assert.equal(ran, false);
 });
 
+test("a socket in the data folder does not block the backup", async () => {
+  const net = await import("node:net");
+  const home = await tempDir("socket");
+  await write(path.join(home, "parents.json"), { hash: "x" });
+  const server = net.createServer().listen(path.join(home, "ibis.sock"));
+  await new Promise((r) => server.once("listening", r));
+  try {
+    const report = await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => {} }], log: quiet });
+    assert.equal(report.failed, undefined);
+    assert.ok(report.backup && (await exists(path.join(report.backup, "parents.json"))));
+  } finally {
+    server.close();
+  }
+});
+
 test("a backup that fails halfway leaves no half copy", async (t) => {
   if (process.getuid?.() === 0) return t.skip("root can read every file");
   const home = await tempDir("halfcopy");
