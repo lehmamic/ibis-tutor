@@ -69,7 +69,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <Notice $tone="warm">
           {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
           <Row style={{ marginTop: 8 }}>
-            {view.subject && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>}
+            {view.subject && !view.topicId && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>/* practising without Ibis knows no topics: not offered for a topic practice */}
             <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id, view.stepId, view.mode, view.topicId)}>Nochmals versuchen</Button>
           </Row>
         </Notice>

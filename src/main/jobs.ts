@@ -82,7 +82,7 @@ export async function makeExercises(kidId: string, subjectId: string, notify: ()
   const job = await locked(practiceLock(kidId), async () => {
     const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
     const made: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + topic.name,
-      topicId: topic.id, status: "running", created: new Date().toISOString() };
+      topicId: topic.id, itemsById: true, status: "running", created: new Date().toISOString() };
     await writeJson(jobFile(kidId, made.id), made);
     return made;
   });
@@ -365,11 +365,10 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     job.subjectId = subject.id;
     job.subject = subject.name;
   }
-  const beforeTopics = !job.topicId; // a job from before topics: its older items are known by the title
   if (approve) await resolveTopic(kidId, job);
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
-    await addToPractice(kidId, job, job.result, beforeTopics);
+    await addToPractice(kidId, job, job.result);
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
@@ -398,14 +397,12 @@ async function resolveTopic(kidId: string, job: Job): Promise<void> {
 // Words and tasks go into practising, stumbling blocks into the subject.
 // Each file is checked on its own: after a half saved approval (the app stopped in between, the job still
 // waits) a second one adds only what is missing. Material is known by its id, older material by its title.
-async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>, beforeTopics = false): Promise<void> {
+async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>): Promise<void> {
   const stamp = Date.now().toString(36);
-  // Exercises are known by their job id (titles of two batches for a topic can be the same), material by its
-  // id, older material by its title.
-  const source = job.kind === "exercises" ? job.id : job.title;
-  // (Exercises approved before this change used the title: it still counts, so a half saved one is not added twice.)
-  // Only jobs from before topics (no topicId) may match by title: a topic named like a subject would collide.
-  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || (beforeTopics && x.source === job.title));
+  // Which words and tasks came from this job? Material: by its material id. Exercises made since topics
+  // (itemsById, set when the job is made, never guessed later): by the job id. Older jobs: by their title.
+  const source = job.itemsById ? job.id : job.title;
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source);
   const words: Word[] = await readKidFile(kidId, "words.json", []);
   const addWords = !words.some(fromThis);
   if (addWords && result.words.length) {

@@ -97,7 +97,7 @@ export function updateTopic(kidId: string, topicId: string, change: { name?: str
 // Merge a topic into another one of the same subject. The old topic stays as a pointer (mergedInto), and
 // everything saved with its id is moved over at once, so the files stay tidy. What still holds the old id
 // in memory (a running job, an open practice) finds the new topic through the pointer.
-export function mergeTopic(kidId: string, topicId: string, intoId: string): Promise<void> {
+export function mergeTopic(kidId: string, topicId: string, intoId: string): Promise<{ from: Topic; into: Topic }> {
   return locked(practiceLock(kidId), async () => {
     const topics = await readTopics(kidId);
     const from = canonicalTopic(topics, checkTopicId(topicId));
@@ -109,6 +109,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
     await retag(kidId, { topics: new Set([from.id]) }, into.id);
+    return { from, into }; // the topics the ids led to (an id may have been merged before)
   });
 }
 

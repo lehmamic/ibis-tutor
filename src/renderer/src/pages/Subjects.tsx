@@ -319,7 +319,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
                   <Icon of={t.status === "done" ? Archive : Layers} size={20} />
                   <div>
                     <b>{t.name}</b>
-                    <Muted $small>{t.status === "done" ? "abgeschlossen" : "ruht"} · zuletzt {pretty(stats.lastActive(t))} · {plural(n, "Übung", "Übungen")}</Muted>
+                    <Muted $small>{t.status === "done" ? "abgeschlossen" : "ruht"}{stats.lastActive(t) ? ` · zuletzt ${pretty(stats.lastActive(t))}` : ""} · {plural(n, "Übung", "Übungen")}</Muted>
                   </div>
                   <RatePill rate={stats.rate(t)} />
                 </TopicRow>

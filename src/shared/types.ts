@@ -210,6 +210,7 @@ export type Job = {
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
   topicId?: string;                 // the topic it goes to (an existing one, or made on approval)
   suggestedTopic?: string;          // a name for a new topic, when none of the subject's topics fits
+  itemsById?: boolean;              // exercises made since topics: their words and tasks have source = job id (older ones: the title)
   kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
   worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)

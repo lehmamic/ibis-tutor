@@ -283,7 +283,7 @@ test("a practice never shows a task of another subject, even one it listed befor
 test("two batches of new exercises for the same topic are both added on approval", async () => {
   await setUp();
   const t = await topics.addTopic(KID, "fr", "Unité 2");
-  const exercises = (id: string) => storage.writeJson(inboxFile(id), { id, kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: t.id, title: "Neue Übungen: Unité 2", status: "waiting", created: new Date().toISOString(), result });
+  const exercises = (id: string) => storage.writeJson(inboxFile(id), { id, kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: t.id, itemsById: true, title: "Neue Übungen: Unité 2", status: "waiting", created: new Date().toISOString(), result });
   await exercises("job-1");
   await exercises("job-2");
   await jobs.decide(KID, "job-1", true);
@@ -364,4 +364,14 @@ test("an exercises job half approved by an older version is not added twice; no 
   await jobs.decide(KID, "job-2", true, { name: "NMG", color: "" });
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-2")!.status, "approved");
   assert.ok(!(await topics.readTopics(KID)).some((x) => x.subject === "xx"));
+});
+
+test("new exercises whose subject was deleted are still added under a new subject, even when an older item has the same title", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Französisch");
+  await storage.writeKidFile(KID, "tasks.json", [{ id: "t-old", subject: "fr", topic: "x", level: 1, kind: "word", question: ["x"], solutions: ["y"], explain: "", hint: "", source: "Neue Übungen: Französisch" }]);
+  await storage.writeJson(inboxFile("job-1"), { id: "job-1", kind: "exercises", file: "", subjectId: "gone", subject: "Weg", topicId: t.id, itemsById: true, title: "Neue Übungen: Französisch", status: "waiting", created: new Date().toISOString(), result });
+  await assert.rejects(jobs.decide(KID, "job-1", true), /neues Fach/);
+  await jobs.decide(KID, "job-1", true, { name: "NMG", color: "" });
+  assert.equal((await read("tasks.json")).length, 2); // the new task came in, the older one with the same title did not block it
 });

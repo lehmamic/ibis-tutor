@@ -410,8 +410,8 @@ handle("topics:update", async (id: string, topicId: string, change: { name?: str
 });
 handle("topics:merge", async (id: string, topicId: string, intoId: string) => {
   const kid = storage.checkId(id), from = text(topicId, 60), into = text(intoId, 60);
-  await topics.mergeTopic(kid, from, into);
-  await pushEvent(kid, `Kid merged topic ${from} into ${into} (its material, words and tasks moved along).`);
+  const done = await topics.mergeTopic(kid, from, into);
+  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}); its material, words and tasks moved along.`);
   return true;
 });
 handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => {

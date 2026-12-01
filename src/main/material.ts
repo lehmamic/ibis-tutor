@@ -28,6 +28,7 @@ export function addEntry(kidId: string, source: { source: "file" | "text"; file?
 }
 
 // After a job changed (read, approved, rejected …), its entry shows the same.
+// Takes the practice lock: never call it while holding that lock (it is not re-entrant), use updateFromJobNow there.
 export function updateFromJob(kidId: string, job: Job): Promise<void> {
   return locked(kidId, () => updateFromJobNow(kidId, job));
 }
