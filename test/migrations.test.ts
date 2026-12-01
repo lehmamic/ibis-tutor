@@ -134,7 +134,7 @@ test("v2: folders with kids or a password are for kids, a new folder asks at the
   const withKid = await tempDir("v2a");
   await write(path.join(withKid, "version.json"), { format: 1, app: "1.0.0-alpha.3", migrations: [] });
   await write(path.join(withKid, "kids/kim/profile.json"), { id: "kim" });
-  const report = await migrate({ home: withKid, appVersion: "1.0.0-alpha.4", migrations: MIGRATIONS, log: quiet });
+  const report = await migrate({ home: withKid, appVersion: "1.0.0-alpha.4", migrations: MIGRATIONS.slice(0, 2), log: quiet });
   assert.equal(report.to, 2);
   assert.equal(report.failed, undefined);
   assert.equal((await settingsOf(withKid)).mode, "kids");
@@ -163,4 +163,42 @@ test("v2: folders with kids or a password are for kids, a new folder asks at the
   const fresh = await tempDir("v2e");
   await run(fresh);
   assert.equal(await exists(path.join(fresh, "settings.json")), false);
+});
+
+test("v3: a folder for adults names its oldest profile, kids and new folders stay as they are", async () => {
+  const run = (home: string) => MIGRATIONS[2].run({ home, legacyHome: null, log: quiet });
+  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+
+  // adults from alpha.4 with two profiles (format v2): the oldest keeps its data
+  const adults = await tempDir("v3a");
+  await write(path.join(adults, "version.json"), { format: 2, app: "1.0.0-alpha.4", migrations: [] });
+  await write(path.join(adults, "settings.json"), { mode: "adults", model: "opus" });
+  await write(path.join(adults, "kids/zoe-2/profile.json"), { id: "zoe-2", created: "2026-03-01" });
+  await write(path.join(adults, "kids/sam-1/profile.json"), { id: "sam-1", created: "2026-02-01" });
+  await write(path.join(adults, "kids/broken/profile.json"), "{ not json");
+  const report = await migrate({ home: adults, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS, log: quiet });
+  assert.equal(report.to, 3);
+  assert.equal(report.failed, undefined);
+  assert.ok(report.backup);
+  assert.deepEqual(await settingsOf(adults), { mode: "adults", model: "opus", adultProfile: "sam-1" });
+
+  // running twice changes nothing, also when a profile is added
+  await write(path.join(adults, "kids/aaa/profile.json"), { id: "aaa", created: "2026-01-01" });
+  await run(adults);
+  assert.equal((await settingsOf(adults)).adultProfile, "sam-1");
+
+  // kids, adults without a profile, and a broken settings.json are left alone
+  const kids = await tempDir("v3b");
+  await write(path.join(kids, "settings.json"), { mode: "kids" });
+  await write(path.join(kids, "kids/kim/profile.json"), { id: "kim" });
+  await run(kids);
+  assert.deepEqual(await settingsOf(kids), { mode: "kids" });
+  const empty = await tempDir("v3c");
+  await write(path.join(empty, "settings.json"), { mode: "adults" });
+  await run(empty);
+  assert.deepEqual(await settingsOf(empty), { mode: "adults" });
+  const broken = await tempDir("v3d");
+  await write(path.join(broken, "settings.json"), "{ not json");
+  await run(broken);
+  assert.equal(await fs.readFile(path.join(broken, "settings.json"), "utf8"), "{ not json");
 });

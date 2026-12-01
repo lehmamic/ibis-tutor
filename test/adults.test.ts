@@ -107,22 +107,41 @@ test("a new subject with the name of an existing one uses that one", async () =>
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.subjectId, "frz");
 });
 
-test("adults learn with kids/default: made once, kept, and older adult profiles keep their data", async () => {
-  await setUp(); // an adult profile from before (made on the welcome page)
-  await fs.rm(storage.kidFolder(adult.ADULT_ID), { recursive: true, force: true });
-  assert.equal(await adult.adultProfileId(), (await storage.listKids())[0].id, "an older folder keeps using its first profile");
-  assert.equal(await adult.createAdultProfile(), adult.ADULT_ID); // switching from kids to adults makes the own profile
-  assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
-  const profile = await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile);
-  assert.equal(profile?.nickname, "");
-  await storage.writeKidFile(adult.ADULT_ID, "profile.json", { ...profile!, nickname: "Sandra" });
-  await adult.createAdultProfile(); // a second time changes nothing
-  assert.equal((await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile))?.nickname, "Sandra");
-  assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, "subjects.json", null as unknown as Subject[]), []);
+test("two decisions at the same time keep both new subjects, and the same material is taken over once", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  await storage.writeKidFile(KID, "subjects.json", []);
+  const a = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  const b = await jobs.addMaterialText(KID, "Dezimalzahlen: Tausendstel und Runden", () => {});
+  await until(async () => (await jobs.inbox(KID)).filter((j) => j.status === "waiting").length === 2);
+  await Promise.all([
+    jobs.decide(KID, a.id, true, { name: "Mathe", color: "#1f4fd1" }),
+    jobs.decide(KID, b.id, true, { name: "Physik", color: "#1b7f45" }),
+    jobs.decide(KID, a.id, true, { name: "Mathe", color: "#1f4fd1" }),
+  ]);
+  assert.deepEqual((await storage.readKidFile(KID, "subjects.json", [])).map((s) => s.name).sort(), ["Mathe", "Physik"]);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 2, "one task per material, not three");
 });
 
-test("a new data folder for adults gets kids/default", async () => {
+test("adults learn with the profile in the settings: kids/default for a new folder, kept when switching back", async () => {
   for (const kid of await storage.listKids()) await storage.deleteKid(kid.id);
+  await settings.saveSettings({ mode: "adults" });
   assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
-  assert.equal((await storage.listKids()).length, 1);
+  assert.equal(settings.getSettings().adultProfile, adult.ADULT_ID);
+  assert.equal((await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile)).nickname, "");
+  assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, "subjects.json", null as unknown as Subject[]), []);
+
+  // an older folder: migration v3 named Sam's profile. Switching to kids and back keeps it.
+  await setUp();
+  await settings.saveSettings({ mode: "adults", adultProfile: KID });
+  assert.equal(await adult.adultProfileId(), KID);
+  assert.ok(adult.isAdultProfile(KID));
+  await settings.saveSettings({ mode: "kids" });
+  await settings.saveSettings({ mode: "adults" });
+  assert.equal(await adult.adultProfileId(), KID, "no new, empty profile");
+
+  // the named profile was deleted by hand: a new kids/default
+  await storage.deleteKid(KID);
+  assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
+  assert.equal(settings.getSettings().adultProfile, adult.ADULT_ID);
 });

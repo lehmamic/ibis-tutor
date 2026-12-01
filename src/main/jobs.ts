@@ -5,7 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidExists, kidFolder, listKids, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidExists, kidFolder, listKids, locked, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
@@ -138,7 +138,7 @@ async function approveByItself(kidId: string, job: Job): Promise<boolean> {
   if (!job.subjectId) {
     const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
     const colors = Object.values(SUBJECT_COLORS);
-    newSubject = { name: job.suggestedSubject || job.topics?.[0] || "Allgemein", color: colors[subjects.length % colors.length] };
+    newSubject = { name: job.suggestedSubject?.trim() || job.topics?.[0]?.trim() || "Allgemein", color: colors[subjects.length % colors.length] };
   }
   return decide(kidId, job.id, true, newSubject).then(() => true, (e) => { console.error("[jobs] auto approve failed", e); return false; });
 }
@@ -153,7 +153,8 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   job.subjectId = subject?.id ?? "";
   job.subject = subject?.name ?? "";
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
-  if (!subject && data.suggestedSubject) job.suggestedSubject = String(data.suggestedSubject).slice(0, 30);
+  const suggested = String(data.suggestedSubject ?? "").trim().slice(0, 30);
+  if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
   const goals = await readKidFile(kidId, "goals.json", []);
   const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
   if (goal) job.goalId = goal.id; else delete job.goalId;
@@ -266,7 +267,12 @@ export async function inbox(kidId: string): Promise<Job[]> {
 
 // Parents approve or reject. On approval, words and tasks go into practising, stumbling blocks into the subject.
 // Material without a fitting subject needs a new subject from the parents (newSubject).
-export async function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<void> {
+// One decision at a time per kid: two at once (approving by itself while the app starts) would both read the
+// old subjects, words and tasks and lose one change, or take the same material over twice.
+export function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<void> {
+  return locked(kidId + "/decide", () => decideNow(kidId, jobId, approve, newSubject));
+}
+async function decideNow(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<void> {
   if (!/^job-\d+$/.test(jobId)) throw new Error("Invalid job");
   if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden");
   const file = jobFile(kidId, jobId);

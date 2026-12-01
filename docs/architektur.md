@@ -124,7 +124,7 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
   - Das Passwort wird nur als **Hash** gespeichert (`scrypt`). Das ist ein Fingerabdruck, aus dem man das Passwort nicht zurückrechnen kann.
   - Kinder anlegen, Inhalte freigeben und Einstellungen ändern geht nur nach dem Passwort. Das Eltern-Profil öffnet sich nur damit.
   - Nach dem Entsperren bleibt das Schloss 15 Minuten offen, jede Eltern-Aktion verlängert es.
-  - Im Modus «Erwachsene» (`settings.json`) gibt es kein Schloss und kein Eltern-Profil. Erwachsene lernen mit einem eigenen Profil im Ordner `kids/default` (`adultProfile.ts`), das die Kinderliste auslässt. Ordner von früher behalten ihr erstes Profil. Den Modus wechseln dürfen nur die Eltern, ausser beim allerersten Start (noch keine Profile, kein Passwort).
+  - Im Modus «Erwachsene» (`settings.json`) gibt es kein Schloss und kein Eltern-Profil. Erwachsene lernen mit einem eigenen Profil (`adultProfile.ts`): `settings.json` → `adultProfile` nennt es, neue Ordner bekommen `kids/default`, ältere behalten ihr ältestes Profil (Migration v3). Die Kinderliste lässt es aus. Freigaben laufen pro Profil nacheinander (`decide` mit `locked`). Den Modus wechseln dürfen nur die Eltern, ausser beim allerersten Start (noch keine Profile, kein Passwort).
 - **Claude mit Leine:**
   - Jeder Auftrag hat einen festen System-Prompt, wenige Werkzeuge und den Ordner des Kindes als Arbeitsort. Die Aufträge verbieten, Lösungen zu verraten oder nach privaten Angaben zu fragen.
   - Claude sieht nichts von der Claude-Einrichtung des Computers (`--setting-sources project`, `--strict-mcp-config`): keine fremden Skills, Plugins, Hooks, MCP-Server und keine `CLAUDE.md` der Eltern.

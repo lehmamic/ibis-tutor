@@ -24,7 +24,7 @@ import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
-import { ADULT_ID, adultProfileId, createAdultProfile } from "./adultProfile.ts";
+import { adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
@@ -131,8 +131,8 @@ function handle(channel: string, fn: (...args: any[]) => unknown): void {
   });
 }
 
-// The adults' own profile (kids/default) is not a kid: the list leaves it out.
-handle("kids:list", async () => (await storage.listKids()).filter((k) => k.id !== ADULT_ID));
+// The adults' own profile is not a kid: the list leaves it out.
+handle("kids:list", async () => (await storage.listKids()).filter((k) => !isAdultProfile(k.id)));
 
 handle("kids:create", async (d: NewKid) => {
   parentsOnly();
@@ -154,7 +154,7 @@ handle("kids:create", async (d: NewKid) => {
 handle("kids:update", async (id: string, d: KidChanges) => {
   const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new Error("Kind nicht gefunden");
-  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (p.id === ADULT_ID ? "" : p.nickname); // adults may leave their name empty
+  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
   if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
   if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
   // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
@@ -235,7 +235,7 @@ handle("settings:setMode", async (m: AppMode) => {
     if (m === "kids" && !(await password.hasPassword())) throw new Error("Lege zuerst ein Eltern-Passwort fest.");
   }
   const wasAdults = settings.isAdults();
-  if (m === "adults") await createAdultProfile(); // from now on adults learn with their own profile, not as one of the kids
+  if (m === "adults") await adultProfileId(); // adults learn with their own profile (the same as before, if there was one), not as a kid
   await settings.saveSettings({ mode: m });
   await refreshLock(m === "kids" ? await password.readFingerprint() : null);
   if (wasAdults && m === "kids") unlockParents(); // the parents are still in their area

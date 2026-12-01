@@ -64,7 +64,7 @@ Die Eltern haben ein eigenes Profil. Man wählt es im Profil-Menü unten links w
 
 In den Einstellungen:
 
-- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene haben keine Profile, kein Passwort und keine Freigaben: ein Menü mit allen Seiten und «Einstellungen», Material ist sofort zum Üben bereit (ohne passendes Fach in einem neuen). Ihr Profil ist der Ordner `kids/default`; Name, Kurs, Ziel und Lernzeit stehen in den Einstellungen unter «Lernen».
+- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene haben keine Profile, kein Passwort und keine Freigaben: ein Menü mit allen Seiten und «Einstellungen», Material ist sofort zum Üben bereit (ohne passendes Fach in einem neuen). Ihr Profil steht in `settings.json` (`adultProfile`, neu `kids/default`); Name, Kurs, Ziel und Lernzeit stehen in den Einstellungen unter «Lernen».
 - **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
 - **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
 - **Darstellung**: hell, dunkel oder nach der Systemeinstellung.

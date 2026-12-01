@@ -120,19 +120,21 @@ function LearnerSettings() {
   const { profile, setProfile } = useKid(); // the Shell around the page holds the adults' profile
   const [error, setError] = useState("");
 
+  // Returns the saved profile (the field shows what was really saved), or null.
   async function save(change: { nickname?: string; grade?: string; goal?: string; maxMinutes?: number }) {
     const r = await ibis.updateKid(profile.id, change);
-    if (failed(r)) return setError(r.error);
+    if (failed(r)) { setError(r.error); return null; }
     setError("");
     setProfile(r);
+    return r;
   }
 
   const minutes = MINUTES.includes(profile.maxMinutes) ? MINUTES : [...MINUTES, profile.maxMinutes].sort((a, b) => a - b);
   return (
     <Group title="Lernen" about="Damit Ibis deinen Lernplan passend macht.">
-      <TextSetting name="Name" hint="So spricht dich Ibis an." value={profile.nickname} max={20} placeholder="z.B. Sandra" onSave={(nickname) => save({ nickname })} />
-      <TextSetting name="Kurs oder Ausbildung" hint="Was du gerade lernst." value={profile.grade} max={30} placeholder="z.B. Französisch B1" onSave={(grade) => save({ grade })} />
-      <TextSetting name="Ziel" hint="Worauf du hinarbeitest." value={profile.goal} max={60} placeholder="z.B. Prüfung im Juni" onSave={(goal) => save({ goal })} />
+      <TextSetting name="Name" hint="So spricht dich Ibis an." value={profile.nickname} max={20} placeholder="z.B. Sandra" onSave={async (nickname) => (await save({ nickname }))?.nickname} />
+      <TextSetting name="Kurs oder Ausbildung" hint="Was du gerade lernst." value={profile.grade} max={30} placeholder="z.B. Französisch B1" onSave={async (grade) => (await save({ grade }))?.grade} />
+      <TextSetting name="Ziel" hint="Worauf du hinarbeitest." value={profile.goal} max={60} placeholder="z.B. Prüfung im Juni" onSave={async (goal) => (await save({ goal }))?.goal} />
       <Setting name="Lernzeit pro Tag" hint="Höchstens so lange plant Ibis an einem Tag."
         control={() => (
           <Select aria-label="Lernzeit pro Tag" value={String(profile.maxMinutes)} auto onChange={(v) => save({ maxMinutes: Number(v) })}
@@ -143,11 +145,13 @@ function LearnerSettings() {
   );
 }
 
-// A text saved when you leave the field or press Enter.
-function TextSetting({ name, hint, value, max, placeholder, onSave }: { name: string; hint: string; value: string; max: number; placeholder?: string; onSave: (v: string) => void }) {
+// A text saved when you leave the field or press Enter. onSave answers with the saved text.
+function TextSetting({ name, hint, value, max, placeholder, onSave }: {
+  name: string; hint: string; value: string; max: number; placeholder?: string; onSave: (v: string) => Promise<string | undefined>;
+}) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  const save = () => { if (text.trim() !== value) onSave(text.trim()); };
+  const save = async () => { if (text.trim() !== value) setText((await onSave(text.trim())) ?? value); };
   return (
     <Setting name={name} hint={hint}
       control={(ids) => (

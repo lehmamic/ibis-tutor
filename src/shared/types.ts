@@ -275,7 +275,8 @@ export type AppTheme = "system" | "light" | "dark";
 // The first day of the week in calendars, as a day number like Date.getDay(): 0 = Sunday, 1 = Monday … 6 = Saturday.
 export type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const DEFAULT_WEEK_START: WeekStart = 1; // Monday, like Swiss calendars
-export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme; weekStart?: WeekStart; updates?: UpdateSettings };
+// adultProfile: the id of the profile adults learn with (see src/main/adultProfile.ts).
+export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme; weekStart?: WeekStart; updates?: UpdateSettings; adultProfile?: string };
 
 // ---------- Updates (src/main/updates.ts) ----------
 // stable: only finished versions. prerelease: also test versions (e.g. 1.2.0-beta.1).

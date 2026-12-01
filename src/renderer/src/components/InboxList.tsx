@@ -95,6 +95,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
           </Stack>
           <Stack $gap="var(--space-1-5)">
             {(() => { const s = (adults && ADULTS[job.status]) || STATUS[job.status]; return <Pill $tone={s.tone}>{s.label}</Pill>; })()}
+            {job.status === "waiting" && adults && <Button $small $variant="quiet" onClick={() => decide(job, false)}>Verwerfen</Button>}
             {job.status === "waiting" && !adults && (
               <Row>
                 <Button $small onClick={() => decide(job, true)}>Freigeben</Button>
