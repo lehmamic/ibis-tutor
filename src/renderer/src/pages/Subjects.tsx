@@ -6,30 +6,27 @@
 //
 // Practising, worksheets and new exercises started on a topic page stay inside that topic.
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
-import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { failed, type Goal, type Session, type Subject, type Task, type Topic } from "../../../shared/types.ts";
 import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { stumblingBlocks } from "../../../shared/progress.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
-import { Bar, Button, ErrorText, Eyebrow, Field, Muted, Notice, Pill, Row, Sheet, Stack } from "../components/ui.styled.tsx";
-import { LevelBoxes } from "./pages.styled.tsx";
+import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
+import { LevelBoxes, PlanHead, SheetRow, TodayColumns } from "./pages.styled.tsx";
+import { Meta } from "../components/StepCard.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { Menu } from "../components/Menu.tsx";
 import { Select } from "../components/Select.tsx";
 import { Fold } from "../components/Fold.tsx";
-import { WorksheetRow } from "./Plan.tsx";
+import { GoalCard, WorksheetRow } from "./Plan.tsx";
 import { startTutor } from "./Tutor.tsx";
 import {
-  Archive, ArchiveRestore, ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Icon, Layers, Merge, Pencil,
-  PencilLine, Plus, Printer, Sparkles, Target, TriangleAlert, Type, Upload, WandSparkles,
+  Archive, ArchiveRestore, ArrowRightLeft, BookOpen, ClipboardCheck, FileText, Icon, Layers, Library, Merge, Pencil,
+  PencilLine, Plus, Printer, Sparkles, TriangleAlert, Type, Upload, WandSparkles,
 } from "../components/Icon.tsx";
-import {
-  AddTile, Back, BlockRow, Bento, CardBody, CardTitle, Chip, Chips, Column, Crumbs, Facts, Hero, HeroActions, HeroText, ItemIcon, ItemRow,
-  Medallion, PageHead, PartRow, RingBox, RingLabel, SectionHead, StatRow, StatTile, Tile, TileFoot, TileGrid, TileHead, TopicGrid, TopicHead, TopicTile,
-} from "./subjects.styled.tsx";
+import { CardGrid, CardLink, PartRow } from "./subjects.styled.tsx";
 
-const tint = (color: string) => ({ "--c": color }) as CSSProperties;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
 
@@ -68,77 +65,62 @@ export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?:
   return <Overview />;
 }
 
-// ---------- The mastery ring ----------
-function Ring({ value, label, large = false }: { value: number | null; label: string; large?: boolean }) {
-  const r = 42, around = 2 * Math.PI * r;
-  return (
-    <RingBox $large={large} role="img" aria-label={value === null ? `${label}: noch nicht geübt` : `${label}: ${percent(value)} Prozent`}>
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r={r} />
-        <circle cx="50" cy="50" r={r} strokeDasharray={around} strokeDashoffset={around * (1 - (value ?? 0))} />
-      </svg>
-      <RingLabel $large={large} aria-hidden="true">
-        <b>{value === null ? "–" : percent(value) + "%"}</b>
-        {large && <small>{value === null ? "neu" : "richtig"}</small>}
-      </RingLabel>
-    </RingBox>
-  );
-}
-
 // ---------- All subjects ----------
+const Levels = ({ level }: { level: number }) => (
+  <LevelBoxes title={`Stufe ${level} von 5`} aria-label={`Stufe ${level} von 5`}>{[1, 2, 3, 4, 5].map((k) => <i key={k} data-on={k <= level} />)}</LevelBoxes>
+);
+// «75 % richtig» (beim ersten Versuch), or «noch nicht geübt»
+const RatePill = ({ rate }: { rate: number | null }) =>
+  rate === null ? <Pill $tone="past">noch nicht geübt</Pill> : <Pill $tone={rate >= 0.8 ? "good" : rate < 0.6 ? "bad" : undefined}>{percent(rate)} % richtig</Pill>;
+
 function Overview() {
   const { subjects, topics, tasks, words, goals, saveSubjects } = useKid();
   const [adding, setAdding] = useState(false);
-  const allTasks = tasks.length, allTopics = topics.filter((t) => t.status === "active").length;
+  const active = topics.filter((t) => t.status === "active").length;
 
   return (
     <Stack>
-      <PageHead>
+      <PlanHead>
         <div>
           <h1>Fächer</h1>
-          <Muted>{plural(subjects.length, "Fach", "Fächer")} · {plural(allTopics, "aktuelles Thema", "aktuelle Themen")} · {plural(allTasks, "Übung", "Übungen")}</Muted>
+          <Muted $small>{plural(subjects.length, "Fach", "Fächer")} mit {plural(active, "aktuellen Thema", "aktuellen Themen")}. Üben und Blätter gehen auch nur für ein Thema.</Muted>
         </div>
-      </PageHead>
-      <TileGrid>
+        <Row><Button onClick={() => setAdding(true)}><Icon of={Plus} size={18} /> Fach</Button></Row>
+      </PlanHead>
+      <CardGrid>
         {subjects.map((s) => {
           const own = topics.filter((t) => t.subject === s.id);
           const current = own.filter((t) => t.status === "active");
           const exam = nextExam(goals, s.id);
           const n = { tasks: tasks.filter((t) => t.subject === s.id).length, words: words.filter((w) => w.subject === s.id).length };
           return (
-            <Tile key={s.id} href={"#subjects/" + s.id} style={tint(s.color)} aria-label={`${s.name}, ${plural(current.length, "aktuelles Thema", "aktuelle Themen")}`}>
-              <TileHead>
-                <Medallion aria-hidden="true">{s.name.slice(0, 1)}</Medallion>
+            <CardLink key={s.id} href={"#subjects/" + s.id} $color={s.color}>
+              <Spread>
                 <div>
-                  <h3>{s.name}</h3>
+                  <h2><Icon of={Library} size={24} />{s.name}</h2>
                   {s.book && <Muted $small>{s.book}</Muted>}
                 </div>
-                <LevelBoxes title={`Stufe ${s.level} von 5`}>{[1, 2, 3, 4, 5].map((k) => <i key={k} data-on={k <= s.level} />)}</LevelBoxes>
-              </TileHead>
-              <Chips>
-                {current.slice(0, 4).map((t) => <Chip key={t.id} $tone="subject">{t.name}</Chip>)}
-                {current.length > 4 && <Chip>+{current.length - 4}</Chip>}
-                {!current.length && <Muted $small>Noch keine Themen</Muted>}
-              </Chips>
-              <TileFoot>
-                {n.tasks || n.words || own.length ? (
-                  <Facts>
+                <Levels level={s.level} />
+              </Spread>
+              <Bar percent={s.level * 20} color={s.color} />
+              <Row>
+                {current.map((t) => <Pill key={t.id} $tone="past">{t.name}</Pill>)}
+                {!current.length && <Muted $small>Noch kein Thema. Lade Material hoch, Ibis legt es an.</Muted>}
+              </Row>
+              {(own.length > 0 || exam) && (
+                <Spread>
+                  <Meta>
                     <span><Icon of={Layers} size={15} />{plural(own.length, "Thema", "Themen")}</span>
-                    <span title="Übungen"><Icon of={PencilLine} size={15} />{n.tasks}</span>
-                    {n.words > 0 && <span title="Wörter"><Icon of={BookOpen} size={15} />{n.words}</span>}
-                  </Facts>
-                ) : <Muted $small><Icon of={Upload} size={14} /> Noch kein Material</Muted>}
-                {exam && <Chip $tone="warm"><Icon of={ClipboardCheck} size={14} />{examLabel(exam)}</Chip>}
-              </TileFoot>
-            </Tile>
+                    <span><Icon of={PencilLine} size={15} />{plural(n.tasks, "Übung", "Übungen")}</span>
+                    {n.words > 0 && <span><Icon of={BookOpen} size={15} />{plural(n.words, "Wort", "Wörter")}</span>}
+                  </Meta>
+                  {exam && <Pill $tone="warn"><Icon of={ClipboardCheck} size={13} />{examLabel(exam)}</Pill>}
+                </Spread>
+              )}
+            </CardLink>
           );
         })}
-        <AddTile type="button" onClick={() => setAdding(true)}>
-          <Icon of={Plus} size={26} />
-          <b>Fach hinzufügen</b>
-          <span>z.B. Musik oder ein Instrument</span>
-        </AddTile>
-      </TileGrid>
+      </CardGrid>
       {adding && <NewSubject onClose={() => setAdding(false)} onSave={(s) => { saveSubjects([...subjects, s]); setAdding(false); }} />}
     </Stack>
   );
@@ -196,7 +178,7 @@ function useTopicStats() {
 }
 
 function SubjectPage({ subject }: { subject: Subject }) {
-  const { profile, topics, tasks, words, worksheets, goals, reload } = useKid();
+  const { profile, topics, tasks, words, worksheets, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState("");
@@ -205,7 +187,6 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const current = own.filter((t) => t.status === "active"), done = own.filter((t) => t.status === "done");
   const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.topicId); // the others are with their goal or topic
   const n = { tasks: tasks.filter((t) => t.subject === subject.id).length, words: words.filter((w) => w.subject === subject.id).length };
-  const exam = nextExam(goals, subject.id);
   const makeSheet = async () => {
     setMaking(true);
     const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });
@@ -215,45 +196,35 @@ function SubjectPage({ subject }: { subject: Subject }) {
   };
 
   return (
-    <Stack style={tint(subject.color)}>
-      <Back href="#subjects"><Icon of={ChevronLeft} size={16} />Alle Fächer</Back>
-      <Hero>
-        <Medallion $large aria-hidden="true">{subject.name.slice(0, 1)}</Medallion>
-        <HeroText>
-          <h1>{subject.name}</h1>
-          {subject.book && <Muted>{subject.book}</Muted>}
-          <StatRow>
-            <StatTile><b>{own.length}</b><span>Themen</span></StatTile>
-            <StatTile><b>{n.tasks}</b><span>Übungen</span></StatTile>
-            {n.words > 0 && <StatTile><b>{n.words}</b><span>Wörter</span></StatTile>}
-            <StatTile><b><LevelBoxes title={`Stufe ${subject.level} von 5`}>{[1, 2, 3, 4, 5].map((k) => <i key={k} data-on={k <= subject.level} />)}</LevelBoxes></b><span>Stufe {subject.level} von 5</span></StatTile>
-          </StatRow>
-        </HeroText>
-        <HeroActions>
-          <Button onClick={() => setAdding(true)}><Icon of={Plus} size={18} />Thema</Button>
-          <Button $variant="ghost" onClick={() => goTo("material")}><Icon of={Upload} size={18} />Material</Button>
-        </HeroActions>
-      </Hero>
+    <Stack>
+      <a href="#subjects">← Alle Fächer</a>
+      <PlanHead>
+        <div>
+          <h1><Dot $color={subject.color} style={{ width: "var(--dot-lg)", height: "var(--dot-lg)" }} />{subject.name}</h1>
+          <Muted $small>{subject.book ? subject.book + " · " : ""}{plural(own.length, "Thema", "Themen")} · {plural(n.tasks, "Übung", "Übungen")}{n.words ? " · " + plural(n.words, "Wort", "Wörter") : ""} · Stufe {subject.level} von 5</Muted>
+        </div>
+        <Row>
+          <Button onClick={() => setAdding(true)}><Icon of={Plus} size={18} /> Thema</Button>
+          <Button $variant="ghost" onClick={() => goTo("material")}><Icon of={Upload} size={18} /> Material</Button>
+        </Row>
+      </PlanHead>
 
-      <SectionHead>
-        <h2>Aktuelle Themen</h2>
-        <Muted $small>Üben, Blätter und neue Übungen bleiben im Thema.{exam ? ` Nächste Prüfung: ${exam.title}, ${pretty(exam.targetDate!)}.` : ""}</Muted>
-      </SectionHead>
       {current.length ? (
-        <TopicGrid>{current.map((t) => <TopicCard key={t.id} topic={t} stats={stats} />)}</TopicGrid>
+        <CardGrid>{current.map((t) => <TopicCard key={t.id} topic={t} color={subject.color} stats={stats} />)}</CardGrid>
       ) : (
         <Notice><Icon of={Layers} /><span>Noch kein aktuelles Thema. Lade Material hoch: Ibis erkennt das Thema und legt es an. Oder leg selbst eines an.</span></Notice>
       )}
       {done.length > 0 && (
-        <Fold label="Abgeschlossen, nur noch zum Wiederholen" count={done.length}>
-          <TopicGrid>{done.map((t) => <TopicCard key={t.id} topic={t} stats={stats} />)}</TopicGrid>
+        <Fold label="Abgeschlossene Themen" count={done.length}>
+          <CardGrid>{done.map((t) => <TopicCard key={t.id} topic={t} color={subject.color} stats={stats} />)}</CardGrid>
         </Fold>
       )}
 
       <Sheet>
-        <CardTitle><h2><Icon of={Printer} size={22} />Gemischtes Arbeitsblatt</h2>
-          <Button $variant="ghost" $small disabled={making || n.tasks < 4} onClick={makeSheet}><Icon of={Printer} size={16} />{making ? "Wird erstellt …" : "Blatt erstellen"}</Button>
-        </CardTitle>
+        <Spread>
+          <h2>Gemischtes Arbeitsblatt</h2>
+          <Button $variant="ghost" $small disabled={making || n.tasks < 4} onClick={makeSheet}><Icon of={Printer} size={16} /> {making ? "Wird erstellt …" : "Neues Blatt"}</Button>
+        </Spread>
         <Muted $small>Aufgaben aus dem ganzen Fach. Ein Blatt zu einem Thema machst du auf der Seite des Themas.</Muted>
         {sheetError && <ErrorText role="alert"><Icon of={TriangleAlert} size={14} /> {sheetError}</ErrorText>}
         {sheets.map((w) => <WorksheetRow key={w.id} id={w.id} />)}
@@ -265,33 +236,34 @@ function SubjectPage({ subject }: { subject: Subject }) {
 
 type Stats = ReturnType<typeof useTopicStats>;
 
-function TopicCard({ topic, stats }: { topic: Topic; stats: Stats }) {
+// A topic, like a learning goal: title, how well it sits (bar), what is inside.
+function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats: Stats }) {
   const tasks = stats.ofTopic(topic), words = stats.wordsOf(topic), material = stats.materialOf(topic);
   const tags = [...new Set(tasks.map((t) => t.topic))];
+  const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const block = fromPractice[0]?.tag ?? fromSheets[0];
   const exam = stats.goalsOf(topic).filter((g) => g.targetDate && g.targetDate >= today()).sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0];
   return (
-    <TopicTile href={`#subjects/${topic.subject}/${topic.id}`} $done={topic.status === "done"}>
-      <TopicHead>
-        <Stack $gap="var(--space-1)">
-          <h3>{topic.name}</h3>
-          <Muted $small>{tags.slice(0, 3).join(" · ") || "Noch keine Übungen"}</Muted>
-        </Stack>
-        <Ring value={stats.rate(topic)} label={topic.name} />
-      </TopicHead>
-      <Facts>
-        <span><Icon of={FileText} size={15} />{plural(material.length, "Material", "Material")}</span>
-        <span><Icon of={PencilLine} size={15} />{plural(tasks.length, "Übung", "Übungen")}</span>
-        {words.length > 0 && <span><Icon of={BookOpen} size={15} />{plural(words.length, "Wort", "Wörter")}</span>}
-      </Facts>
-      {(block || exam) && (
-        <Chips>
-          {exam && <Chip $tone="warm"><Icon of={ClipboardCheck} size={14} />{examLabel(exam)}</Chip>}
-          {block && <Chip><Icon of={TriangleAlert} size={14} />{block}</Chip>}
-        </Chips>
-      )}
-    </TopicTile>
+    <CardLink href={`#subjects/${topic.subject}/${topic.id}`} $color={color} $done={topic.status === "done"}>
+      <Spread>
+        <div>
+          <h2><Icon of={Layers} size={24} />{topic.name}</h2>
+          <Muted $small>{tags.slice(0, 4).join(" · ") || "Noch keine Übungen"}</Muted>
+        </div>
+        <RatePill rate={rate} />
+      </Spread>
+      <Bar percent={rate === null ? 0 : percent(rate)} color={color} />
+      <Spread>
+        <Meta>
+          <span><Icon of={FileText} size={15} />{material.length} Material</span>
+          <span><Icon of={PencilLine} size={15} />{plural(tasks.length, "Übung", "Übungen")}</span>
+          {words.length > 0 && <span><Icon of={BookOpen} size={15} />{plural(words.length, "Wort", "Wörter")}</span>}
+        </Meta>
+        {exam && <Pill $tone="warn"><Icon of={ClipboardCheck} size={13} />{examLabel(exam)}</Pill>}
+      </Spread>
+      {block && <Muted $small><Icon of={TriangleAlert} size={14} /> {block}</Muted>}
+    </CardLink>
   );
 }
 
@@ -328,33 +300,21 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   };
   const practise = async () => { const e = await startTutor(profile.id, subject.id, undefined, "learn", topic.id); if (e) setError(e); };
   const sheet = () => run(() => ibis.createWorksheet(profile.id, { topicId: topic.id }));
-  const exercises = () => run(() => ibis.makeExercises(profile.id, subject.id, topic.id), `Ibis macht neue Übungen zu «${topic.name}». Sie kommen in den Eingang${profile ? ", Papa oder Mama gibt sie frei" : ""}.`);
+  const exercises = () => run(() => ibis.makeExercises(profile.id, subject.id, topic.id), `Ibis macht neue Übungen zu «${topic.name}». Sie kommen in den Eingang.`);
   const setStatus = (status: "active" | "done") => run(() => ibis.updateTopic(profile.id, topic.id, { status }), status === "done" ? "Abgeschlossen: Ibis nimmt das Thema nur noch zum Wiederholen." : "Das Thema ist wieder aktuell.");
   const move = (materialId: string, to: string) => run(() => ibis.moveMaterial(profile.id, materialId, to), `Verschoben nach «${others.find((t) => t.id === to)?.name}», mit den Übungen und Wörtern.`);
 
   return (
-    <Stack style={tint(subject.color)}>
-      <Crumbs aria-label="Pfad">
-        <a href="#subjects">Fächer</a><Icon of={ChevronRight} size={14} /><a href={"#subjects/" + subject.id}>{subject.name}</a>
-      </Crumbs>
-      <Hero>
-        <Ring value={rate} label="So sicher sitzt das Thema" large />
-        <HeroText>
-          <Eyebrow>{subject.name}</Eyebrow>
+    <Stack>
+      <a href={"#subjects/" + subject.id}>← {subject.name}</a>
+      <PlanHead>
+        <div>
           <h1>{topic.name}</h1>
-          <Row>
-            {topic.status === "done" ? <Pill $tone="past">abgeschlossen</Pill> : <Pill>aktuell</Pill>}
-            {goals.map((g) => <Pill key={g.id} $tone="warn"><Icon of={g.kind === "exam" ? ClipboardCheck : Target} size={13} />{g.title}{g.targetDate ? " · " + inDays(daysBetween(today(), g.targetDate)) : ""}</Pill>)}
-          </Row>
-          <Facts>
-            <span><Icon of={PencilLine} size={15} />{plural(tasks.length, "Übung", "Übungen")}</span>
-            {words.length > 0 && <span><Icon of={BookOpen} size={15} />{plural(words.length, "Wort", "Wörter")}</span>}
-            <span><Icon of={FileText} size={15} />{plural(material.length, "Material", "Material")}</span>
-          </Facts>
-        </HeroText>
-        <HeroActions>
-          <Button onClick={practise} disabled={!tasks.length && !words.length}><Icon of={Sparkles} size={18} />Mit Ibis üben</Button>
-          <Button $variant="ghost" onClick={sheet} disabled={busy || tasks.length < 4}><Icon of={Printer} size={18} />Arbeitsblatt</Button>
+          <Muted $small><Dot $color={subject.color} />{subject.name} · {topic.status === "done" ? "abgeschlossen" : "aktuell"} · {plural(tasks.length, "Übung", "Übungen")}{words.length ? " · " + plural(words.length, "Wort", "Wörter") : ""} · {material.length} Material</Muted>
+        </div>
+        <Row>
+          <Button onClick={practise} disabled={!tasks.length && !words.length}><Icon of={Sparkles} size={18} /> Mit Ibis üben</Button>
+          <Button $variant="ghost" onClick={sheet} disabled={busy || tasks.length < 4}><Icon of={Printer} size={18} /> Arbeitsblatt</Button>
           <Menu label={`Mehr zu ${topic.name}`} items={[
             { label: "Neue Übungen machen", icon: WandSparkles, onSelect: exercises, disabled: !tasks.length && !words.length },
             { label: "Umbenennen", icon: Pencil, onSelect: () => setDialog("rename") },
@@ -363,77 +323,71 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
               : { label: "Abschliessen", icon: Archive, onSelect: () => setStatus("done") },
             { label: "Mit anderem Thema zusammenführen", icon: Merge, onSelect: () => setDialog("merge"), disabled: !others.length },
           ]} />
-        </HeroActions>
-      </Hero>
+        </Row>
+      </PlanHead>
       {error && <ErrorText role="alert"><Icon of={TriangleAlert} size={14} /> {error}</ErrorText>}
       {note && <Notice><Icon of={Sparkles} /><span>{note}</span></Notice>}
 
-      <Bento>
-        <Sheet data-span="7">
-          <CardTitle><h2><Icon of={Layers} size={22} />Was drin ist</h2><Muted $small>richtig beim 1. Versuch</Muted></CardTitle>
-          {parts.length ? (
-            <>
-              <CardBody>{parts.slice(0, PARTS_SHOWN).map((p) => <Part key={p.tag} {...p} />)}</CardBody>
-              {parts.length > PARTS_SHOWN && <Fold label="Weitere Inhalte" count={parts.length - PARTS_SHOWN}><CardBody>{parts.slice(PARTS_SHOWN).map((p) => <Part key={p.tag} {...p} />)}</CardBody></Fold>}
-            </>
-          ) : <Muted>Noch keine Übungen. Lade Material zu diesem Thema hoch.</Muted>}
-        </Sheet>
-
-        <Column data-span="5">
+      <TodayColumns>
+        <Stack>
           <Sheet>
-            <CardTitle><h2><Icon of={TriangleAlert} size={22} />Stolpersteine</h2></CardTitle>
-            {!fromPractice.length && !fromSheets.length && <Muted>Noch keine. Sobald du übst, erkennt Ibis, wo du stolperst.</Muted>}
-            {fromPractice.map((m) => <BlockRow key={m.tag}><Pill $tone="bad">{m.n}× beim Üben</Pill><span>{m.tag}</span></BlockRow>)}
-            {fromSheets.map((b) => <BlockRow key={b}><Pill $tone="warn">vom Blatt</Pill><span>{b}</span></BlockRow>)}
+            <Spread><h2>Was drin ist</h2><Muted $small>richtig beim 1. Versuch</Muted></Spread>
+            {parts.length ? (
+              <>
+                <div>{parts.slice(0, PARTS_SHOWN).map((p) => <Part key={p.tag} {...p} color={subject.color} />)}</div>
+                {parts.length > PARTS_SHOWN && <Fold label="Weitere Inhalte" count={parts.length - PARTS_SHOWN}><div>{parts.slice(PARTS_SHOWN).map((p) => <Part key={p.tag} {...p} color={subject.color} />)}</div></Fold>}
+              </>
+            ) : <Muted>Noch keine Übungen. Lade Material zu diesem Thema hoch.</Muted>}
           </Sheet>
-          {words.length > 0 && (
-            <Sheet>
-              <CardTitle><h2><Icon of={BookOpen} size={22} />Lernkartei</h2><Muted $small>{known} von {words.length} sitzen</Muted></CardTitle>
-              <Bar percent={(100 * known) / words.length} color="var(--c)" />
-            </Sheet>
-          )}
-        </Column>
 
-        <Sheet data-span="7">
-          <CardTitle><h2><Icon of={FileText} size={22} />Material</h2><Button $variant="ghost" $small onClick={() => goTo("material")}><Icon of={Upload} size={16} />Hochladen</Button></CardTitle>
-          {material.length ? (
-            <CardBody>
-              {material.slice().sort((a, b) => b.created.localeCompare(a.created)).map((m) => (
-                <ItemRow key={m.id}>
-                  <ItemIcon><Icon of={m.source === "text" ? Type : FileText} size={20} /></ItemIcon>
-                  <div>
-                    <b>{title(m.jobId) || m.text?.slice(0, 40) || m.file || "Material"}</b>
-                    <Muted $small>{new Date(m.created).toLocaleDateString("de-CH")} · {plural(m.tasks, "Übung", "Übungen")}{m.words ? " · " + plural(m.words, "Wort", "Wörter") : ""}{m.status === "waiting" ? " · wartet auf Freigabe" : ""}</Muted>
-                  </div>
-                  {others.length > 0 && m.status !== "running" && (
-                    <Select small auto value="" placeholder="Verschieben" aria-label={`«${title(m.jobId) || "Material"}» in ein anderes Thema verschieben`}
-                      options={others.map((t) => ({ value: t.id, label: "→ " + t.name }))} onChange={(to) => move(m.id, to)} />
-                  )}
-                </ItemRow>
-              ))}
-            </CardBody>
-          ) : <Muted>Noch kein Material in diesem Thema.</Muted>}
-          {others.length > 0 && material.length > 0 && <Muted $small><Icon of={ArrowRightLeft} size={13} /> Gehört etwas zu einem anderen Thema? Verschiebe es, die Übungen und Wörter gehen mit.</Muted>}
-        </Sheet>
-
-        <Column data-span="5">
           <Sheet>
-            <CardTitle><h2><Icon of={Printer} size={22} />Arbeitsblätter</h2></CardTitle>
+            <Spread><h2>Material</h2><Button $variant="ghost" $small onClick={() => goTo("material")}><Icon of={Upload} size={16} /> Hochladen</Button></Spread>
+            {material.length ? (
+              <div>
+                {material.slice().sort((a, b) => b.created.localeCompare(a.created)).map((m) => (
+                  <SheetRow key={m.id}>
+                    <Icon of={m.source === "text" ? Type : FileText} size={20} />
+                    <div>
+                      <b>{title(m.jobId) || m.text?.slice(0, 40) || m.file || "Material"}</b>
+                      <Muted $small>{new Date(m.created).toLocaleDateString("de-CH")} · {plural(m.tasks, "Übung", "Übungen")}{m.words ? " · " + plural(m.words, "Wort", "Wörter") : ""}{m.status === "waiting" ? " · wartet auf Freigabe" : ""}</Muted>
+                    </div>
+                    {others.length > 0 && m.status !== "running" && (
+                      <div>
+                        <Select small auto value="" placeholder="Verschieben" aria-label={`«${title(m.jobId) || "Material"}» in ein anderes Thema verschieben`}
+                          options={others.map((t) => ({ value: t.id, label: "→ " + t.name }))} onChange={(to) => move(m.id, to)} />
+                      </div>
+                    )}
+                  </SheetRow>
+                ))}
+              </div>
+            ) : <Muted>Noch kein Material in diesem Thema.</Muted>}
+            {others.length > 0 && material.length > 0 && <Muted $small><Icon of={ArrowRightLeft} size={13} /> Gehört etwas zu einem anderen Thema? Verschiebe es, die Übungen und Wörter gehen mit.</Muted>}
+          </Sheet>
+        </Stack>
+
+        <Stack>
+          <Sheet>
+            <Spread><h2>Mein Stand</h2><RatePill rate={rate} /></Spread>
+            <Bar percent={rate === null ? 0 : percent(rate)} color={subject.color} />
+            <Muted $small>{rate === null ? "Übe das Thema einmal, dann siehst du hier, wie gut es sitzt." : "So oft war deine Antwort beim ersten Versuch richtig."}</Muted>
+            {words.length > 0 && <>
+              <span>Lernkartei: {known} von {words.length} Wörtern sitzen</span>
+              <Bar percent={(100 * known) / words.length} color={subject.color} />
+            </>}
+          </Sheet>
+          <Sheet>
+            <h2>Stolpersteine</h2>
+            {!fromPractice.length && !fromSheets.length && <Muted>Noch keine. Sobald du übst, erkennt Ibis, wo du stolperst.</Muted>}
+            {fromPractice.map((m) => <Row key={m.tag}><Pill $tone="bad">{m.n}× beim Üben</Pill><span>{m.tag}</span></Row>)}
+            {fromSheets.map((b) => <Row key={b}><Pill $tone="warn">vom Blatt</Pill><span>{b}</span></Row>)}
+          </Sheet>
+          {goals.map((g) => <GoalCard key={g.id} goal={g} />)}
+          <Sheet>
+            <h2>Arbeitsblätter</h2>
             {sheets.length ? sheets.map((w) => <WorksheetRow key={w.id} id={w.id} compact />) : <Muted $small>Noch kein Blatt zu diesem Thema. «Arbeitsblatt» oben macht eines nur aus «{topic.name}».</Muted>}
           </Sheet>
-          {goals.length > 0 && (
-            <Sheet>
-              <CardTitle><h2><Icon of={Target} size={22} />Lernziele</h2><a href="#plan">Lernplan</a></CardTitle>
-              {goals.map((g) => (
-                <BlockRow key={g.id}>
-                  <Icon of={g.kind === "exam" ? ClipboardCheck : Target} size={18} />
-                  <span><b>{g.title}</b><Muted $small>{g.targetDate ? `${pretty(g.targetDate)} (${inDays(daysBetween(today(), g.targetDate))})` : "ohne Termin"}</Muted></span>
-                </BlockRow>
-              ))}
-            </Sheet>
-          )}
-        </Column>
-      </Bento>
+        </Stack>
+      </TodayColumns>
 
       {dialog === "rename" && <TopicNameDialog subject={subject} topic={topic} onClose={() => setDialog("")} />}
       {dialog === "merge" && <MergeDialog topic={topic} others={others} onClose={() => setDialog("")} />}
@@ -443,12 +397,12 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
 
 // One line of «Was drin ist». The weakest ones come first, so the kid sees where to work.
 const PARTS_SHOWN = 7;
-function Part({ tag, count, rate }: { tag: string; count: number; rate: number | null }) {
+function Part({ tag, count, rate, color }: { tag: string; count: number; rate: number | null; color: string }) {
   return (
     <PartRow>
       <span>{tag}</span>
-      {rate === null ? <Muted $small>noch nicht geübt</Muted> : <Bar percent={percent(rate)} color={rate < 0.6 ? "var(--bad)" : "var(--c)"} />}
-      <small>{rate === null ? plural(count, "Übung", "Übungen") : `${percent(rate)}% · ${count}`}</small>
+      {rate === null ? <Muted $small>noch nicht geübt</Muted> : <Bar percent={percent(rate)} color={rate < 0.6 ? "var(--bad)" : color} />}
+      <small>{rate === null ? plural(count, "Übung", "Übungen") : `${percent(rate)} % · ${count}`}</small>
     </PartRow>
   );
 }

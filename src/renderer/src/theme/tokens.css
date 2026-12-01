@@ -128,18 +128,8 @@
   --avatar-ring: 4px;               /* the coloured ring around a picture */
   --drawing-stage: 168px;           /* the paper Ibis draws on while Claude works */
   /* subjects and topics (pages/Subjects.tsx) */
-  --medallion: 52px;                /* the round subject letter */
-  --medallion-lg: 72px;
-  --ring-sm: 56px;                  /* the mastery ring on a card */
-  --ring-lg: 116px;                 /* the mastery ring of a topic page */
-  --ring-stroke: 7px;
-  --ring-stroke-lg: 10px;
-  --glow-mix: 20%;                  /* how much of the subject colour shines in the corner of a card */
-  --glow-size: 70%;
-  --tile-min: 300px;                /* a subject card */
-  --topic-min: 280px;               /* a topic card */
-  --hero-pad: var(--space-6) var(--space-6);
-  --lift: -3px;                     /* a card moves up a little when you point at it */
+  --subject-card-min: 300px;        /* a subject or topic card */
+  --dot-lg: 16px;                   /* the subject dot in a page title */
   /* calendar and week chart */
   --calendar-day-min: 118px;
   --chart-h: 130px;
