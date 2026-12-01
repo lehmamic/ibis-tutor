@@ -299,11 +299,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   }
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
-    // Approved once already, but the job was not saved (the app stopped, or a step after failed): add nothing twice.
-    const words: Word[] = await readKidFile(kidId, "words.json", []);
-    const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
-    const already = !!job.materialId && [...words, ...tasks].some((x) => x.materialId === job.materialId);
-    if (!already) await addToPractice(kidId, job, job.result, words, tasks);
+    await addToPractice(kidId, job, job.result);
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
@@ -312,16 +308,30 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 }
 
 // Words and tasks go into practising, stumbling blocks into the subject.
-async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>, words: Word[], tasks: Task[]): Promise<void> {
+// Each file is checked on its own: after a half saved approval (the app stopped in between, the job still
+// waits) a second one adds only what is missing. Material is known by its id, older material by its title.
+async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>): Promise<void> {
   const stamp = Date.now().toString(36);
-  result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
-    ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
-  await writeKidFile(kidId, "words.json", words);
-  result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
-  await writeKidFile(kidId, "tasks.json", tasks);
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === job.title);
+  const words: Word[] = await readKidFile(kidId, "words.json", []);
+  const addWords = !words.some(fromThis);
+  if (addWords && result.words.length) {
+    result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
+      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
+    await writeKidFile(kidId, "words.json", words);
+  }
+  const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
+  const addTasks = !tasks.some(fromThis);
+  if (addTasks && result.tasks.length) {
+    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
+    await writeKidFile(kidId, "tasks.json", tasks);
+  }
+  // The subject counts the material once: when some of its words or tasks came in just now (a half saved
+  // approval stopped before the subject was written), or when it has none at all.
+  const addedNow = (addWords && result.words.length > 0) || (addTasks && result.tasks.length > 0) || (!result.words.length && !result.tasks.length);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const s = subjects.find((x) => x.id === job.subjectId);
-  if (s) {
+  if (s && addedNow) {
     s.material = (s.material || 0) + 1;
     s.stumblingBlocks = [...new Set([...result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
     await writeKidFile(kidId, "subjects.json", subjects);

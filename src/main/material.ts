@@ -95,14 +95,16 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
     const words = await readKidFile(kidId, "words.json", []);
     for (const w of words) if (w.materialId === materialId) { if (subject) w.subject = subject.id; if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
     await writeKidFile(kidId, "words.json", words);
-    if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.result?.stumblingBlocks ?? [], words, tasks);
+    if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.id ?? "", job?.result?.stumblingBlocks ?? [], words, tasks);
   }
   return (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId)!;
 }
 
-// Approved material moved to another subject: the count and stumbling blocks move along. A subject that was
-// made only for this material (fromMaterial) and is empty now is removed.
-async function moveSubjectCount(kidId: string, fromId: string, toId: string, blocks: string[], words: { subject: string }[], tasks: { subject: string }[]): Promise<void> {
+// Approved material moved to another subject: the count and stumbling blocks move along (blocks that other
+// material of the old subject gave too stay there). A subject that was made only for this material
+// (fromMaterial) is removed when nothing uses it any more: no words, tasks, goals, plan steps, appointments,
+// other material, inbox jobs or practice sessions.
+async function moveSubjectCount(kidId: string, fromId: string, toId: string, jobId: string, blocks: string[], words: { subject: string }[], tasks: { subject: string }[]): Promise<void> {
   const subjects = await readKidFile(kidId, "subjects.json", []);
   const from = subjects.find((s) => s.id === fromId);
   const to = subjects.find((s) => s.id === toId);
@@ -113,9 +115,14 @@ async function moveSubjectCount(kidId: string, fromId: string, toId: string, blo
   let keep = subjects;
   if (from) {
     from.material = Math.max(0, (from.material || 0) - 1);
-    from.stumblingBlocks = from.stumblingBlocks.filter((b) => !blocks.includes(b)); // they belong to the new subject now
-    const [goals, plan, appointments] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "appointments.json", [])]);
-    const used = [...words, ...tasks, ...goals, ...plan, ...appointments].some((x) => x.subject === fromId);
+    const [goals, plan, appointments, entries, jobs, sessions] = await Promise.all([
+      readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "appointments.json", []),
+      readKidFile(kidId, "material.json", []), inbox(kidId), recentSessions(kidId, 10_000),
+    ]);
+    const stillGiven = new Set(jobs.filter((j) => j.id !== jobId && j.status === "approved" && j.subjectId === fromId).flatMap((j) => j.result?.stumblingBlocks ?? []));
+    from.stumblingBlocks = from.stumblingBlocks.filter((b) => !blocks.includes(b) || stillGiven.has(b));
+    const used = [...words, ...tasks, ...goals, ...plan, ...appointments, ...entries, ...sessions].some((x) => x.subject === fromId)
+      || jobs.some((j) => j.id !== jobId && j.subjectId === fromId);
     if (from.fromMaterial && from.material === 0 && !used) keep = subjects.filter((s) => s !== from);
   }
   await writeKidFile(kidId, "subjects.json", keep);

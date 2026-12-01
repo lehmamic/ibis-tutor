@@ -164,7 +164,7 @@ handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.chec
     const parentsFields = d.age !== undefined || d.grade !== undefined || d.goal !== undefined || d.maxMinutes !== undefined;
     if (parentsFields) {
       parentsOnly();
-      if (d.age) p.age = Number(d.age) || p.age;
+      if (d.age !== undefined && Number.isInteger(Number(d.age)) && Number(d.age) >= 6 && Number(d.age) <= 120) p.age = Number(d.age);
       if (d.grade !== undefined) p.grade = text(d.grade, 30);
       if (d.goal !== undefined) p.goal = text(d.goal, 60);
       if (d.maxMinutes) p.maxMinutes = Math.min(120, Math.max(10, Number(d.maxMinutes)));
@@ -191,7 +191,8 @@ handle("kids:delete", async (id: string) => {
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
 handle("data:write", (id: string, name: KidFileName, content: KidFiles[KidFileName]) => {
   if (!storage.UI_WRITABLE.includes(name)) throw new Error("This file is changed through the app, not directly: " + name);
-  return storage.writeKidFile(id, name, content as never);
+  const write = () => storage.writeKidFile(id, name, content as never);
+  return name === "subjects.json" ? storage.locked(storage.practiceLock(storage.checkId(id)), write) : write(); // see practiceLock
 });
 
 // Save a practice session and update stars and the streak (days in a row).
@@ -217,7 +218,8 @@ handle("parents:logout", () => { parentsUntil = 0; return true; });
 // ---------- Settings (the parents' profile, tab «Einstellungen») ----------
 // No mode saved, but kids or a password are there (e.g. the migration failed): that is a folder for kids.
 async function isFirstStart(): Promise<boolean> {
-  return settings.mode() === null && (await storage.listKids()).length === 0 && !(await password.hasPassword());
+  // kids/default is not a kid: it may be left from a first start that chose adults and then failed.
+  return settings.mode() === null && (await storage.listKids()).every((k) => k.id === ADULT_ID) && !(await password.hasPassword());
 }
 async function settingsView(): Promise<SettingsView> {
   return {
@@ -235,7 +237,7 @@ async function settingsView(): Promise<SettingsView> {
     // While the folder moves only reading is allowed: then no profile is made.
     // A failure here must not break the settings: the app then shows the first step again.
     adultProfile: !settings.isAdults() || storage.HOME_CHOICE.missing ? null
-      : moving ? settings.getSettings().adultProfile ?? null
+      : moving ? settings.getSettings().adultProfile ?? ((await storage.kidExists(ADULT_ID)) ? ADULT_ID : null)
       : await adultProfileId().catch((e) => { console.error("[adults] no profile", e); return null; }),
   };
 }
@@ -248,8 +250,8 @@ handle("settings:setMode", async (m: AppMode) => {
     if (m === "kids" && !(await password.hasPassword())) throw new Error("Lege zuerst ein Eltern-Passwort fest.");
   }
   const wasAdults = settings.isAdults();
-  if (m === "adults") await adultProfileId(); // adults learn with their own profile (the same as before, if there was one), not as a kid
   await settings.saveSettings({ mode: m });
+  if (m === "adults") await adultProfileId(); // adults learn with their own profile (the same as before, if there was one), not as a kid
   await refreshLock(m === "kids" ? await password.readFingerprint() : null);
   if (wasAdults && m === "kids") unlockParents(); // the parents are still in their area
   if (m === "adults") jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals

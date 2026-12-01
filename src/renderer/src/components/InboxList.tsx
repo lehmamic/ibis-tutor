@@ -49,6 +49,13 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
     reload();
   }
 
+  async function withdraw(materialId: string) {
+    const r = await ibis.withdrawMaterial(profile.id, materialId);
+    if (failed(r)) return setError(r.error);
+    setError("");
+    reload();
+  }
+
   async function correct(job: Job, change: { subject?: string; topics?: string[] }) {
     if (!job.materialId) return;
     const r = await ibis.correctMaterial(profile.id, job.materialId, change);
@@ -110,7 +117,13 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                 <Button $small $variant="quiet" onClick={() => decide(job, false)}>Verwerfen</Button>
               </Row>
             )}
-            {job.status === "failed" && <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>}
+            {job.status === "failed" && (
+              <Row>
+                <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>
+                {/* Adults: away with it, so it does not stay in the Material badge. */}
+                {adults && job.materialId && <Button $small $variant="quiet" onClick={() => withdraw(job.materialId!)}>Verwerfen</Button>}
+              </Row>
+            )}
           </Stack>
         </ListRow>
       ))}

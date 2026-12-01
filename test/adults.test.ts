@@ -228,3 +228,37 @@ test("new subjects with the same long name get short, different ids", async () =
   assert.equal(new Set(ids).size, 4);
   assert.ok(ids.every((id) => id.length <= 20), ids.join());
 });
+
+test("a half saved approval (only the words were written) gets its tasks and subject count on the second try", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+  const waiting = (await jobs.inbox(KID)).find((j) => j.id === job.id)!;
+  await jobs.decide(KID, job.id, true);
+  // the app stopped right after words.json: no tasks, no count, the job still waits
+  await storage.writeKidFile(KID, "tasks.json", []);
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "ma", name: "Mathe", color: "#b86d22", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
+  await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", job.id + ".json"), waiting);
+  await jobs.decide(KID, job.id, true);
+  assert.equal((await storage.readKidFile(KID, "words.json", [])).length, 1);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 1);
+  assert.equal((await storage.readKidFile(KID, "subjects.json", []))[0].material, 1);
+});
+
+test("a subject made for material stays when a waiting job still uses it", async () => {
+  const material = await import("../src/main/material.ts");
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
+  const a = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === a.id)?.status === "waiting");
+  await jobs.decide(KID, a.id, true, { name: "Zahlen", color: "" });
+  const made = (await jobs.inbox(KID)).find((j) => j.id === a.id)!;
+  // a second material waits in the same subject
+  const b = await jobs.addMaterialText(KID, "Dezimalzahlen: Tausendstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === b.id)?.status === "waiting");
+  await material.correctMaterial(KID, (await jobs.inbox(KID)).find((j) => j.id === b.id)!.materialId!, { subject: made.subjectId }, true);
+  await material.correctMaterial(KID, made.materialId!, { subject: "frz" }, true);
+  assert.ok((await storage.readKidFile(KID, "subjects.json", [])).some((s) => s.id === made.subjectId), "the waiting job keeps its subject");
+});
