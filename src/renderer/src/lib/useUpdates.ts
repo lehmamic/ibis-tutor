@@ -16,6 +16,3 @@ export function useUpdates(): [UpdateView | null, (view: UpdateView) => void] {
   return [view, setView];
 }
 
-// «1. Dezember 2026, 10:00»
-export const checkedAt = (iso: string | null): string =>
-  iso ? new Date(iso).toLocaleString("de-CH", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "noch nie";

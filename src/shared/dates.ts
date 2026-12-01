@@ -26,3 +26,16 @@ export const monthGrid = (s: string, first = 1): string[] => {
   const start = weekStartOf(monthStart(s), first);
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 };
+
+// How long ago something happened, short: «gerade eben», «vor 4 Min.», «vor 2 Std.», «gestern», else the date («3. Nov»).
+export const ago = (iso: string, now: Date = new Date()): string => {
+  const then = new Date(iso);
+  const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
+  if (Number.isNaN(minutes)) return "";
+  if (minutes < 1) return "gerade eben";
+  if (minutes < 60) return `vor ${minutes} Min.`;
+  if (minutes < 24 * 60 && then.getDate() === now.getDate()) return `vor ${Math.floor(minutes / 60)} Std.`;
+  const days = daysBetween(toText(then), toText(now));
+  if (days === 1) return "gestern";
+  return then.getDate() + ". " + MONTHS[then.getMonth()] + (then.getFullYear() === now.getFullYear() ? "" : " " + then.getFullYear());
+};
