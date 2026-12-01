@@ -67,6 +67,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const [moving, setMoving] = useState(false);
   // «Verschieben»: the keyboard focus goes to the date field that just appeared (after the menu gave it back)
   const moveBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) setMoving(false); }, [open]); // ticked off or skipped: nothing to move any more
   useEffect(() => {
     if (!moving) return;
     const t = setTimeout(() => moveBox.current?.querySelector<HTMLButtonElement>("button")?.focus());
@@ -98,7 +99,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
         </>
       )}
-      {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Starten</Button>}
+      {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
     </>
   ));
 
@@ -144,7 +145,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
         {start}
         <Round>
           {canTick && (
-            <Done type="button" aria-pressed={done} aria-label="Erledigt" title={done ? "Erledigt (Klick öffnet wieder)" : "Erledigt"}
+            <Done type="button" disabled={busy} aria-pressed={done} aria-label="Erledigt" title={done ? "Erledigt (Klick öffnet wieder)" : "Erledigt"}
               onClick={update({ status: done ? "open" : "done" })}>
               <Icon of={Check} size={18} />
             </Done>

@@ -231,7 +231,7 @@ export const GoalGrid = styled.div`
   display: grid;
   gap: var(--space-5);
   align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--goal-min), 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--goal-min), 100%), 1fr));
 `;
 
 // «Arbeitsblätter» and the button for a new sheet on one line.

@@ -16,8 +16,8 @@ export const IconButton = styled.button`
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--control-h);
-  height: var(--control-h);
+  width: var(--hit);
+  height: var(--hit);
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
   background: var(--sheet);

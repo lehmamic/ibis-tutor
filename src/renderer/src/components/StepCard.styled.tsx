@@ -7,6 +7,7 @@
 // The card measures its own width (container query): when it is narrow, the buttons move into
 // a second row below the text instead of squeezing it.
 import { styled } from "next-yak";
+import { STEP_ROW } from "../theme/breakpoints.ts";
 
 export const Card = styled.article<{ $color: string; $done: boolean; $focus?: boolean }>`
   container-type: inline-size;
@@ -37,7 +38,7 @@ export const Layout = styled.div`
   gap: var(--space-2-5) var(--space-3);
   align-items: start;
   padding: var(--step-pad);
-  @container (min-width: 600px) {
+  @container (width >= ${STEP_ROW}px) {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 `;
@@ -101,7 +102,7 @@ export const FocusList = styled.ul<{ $color: string }>`
 // The buttons on the right (or in a row below the text when the card is narrow).
 export const Side = styled.div`
   grid-column: 1 / -1;
-  @container (min-width: 600px) { grid-row: 1; grid-column: 3; }
+  @container (width >= ${STEP_ROW}px) { grid-row: 1; grid-column: 3; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -109,7 +110,7 @@ export const Side = styled.div`
   gap: var(--space-2);
   align-self: center;
   > label { display: inline-flex; }
-  @container (max-width: 599.98px) {
+  @container (width < ${STEP_ROW}px) {
     justify-content: flex-start;
     padding-left: calc(var(--tile-size) + var(--space-3));
     > div:last-child { margin-left: auto; }
@@ -130,15 +131,16 @@ export const Done = styled.button`
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--control-h);
-  height: var(--control-h);
+  width: var(--hit);
+  height: var(--hit);
   border-radius: var(--radius-full);
   border: 2px solid var(--line-strong);
   background: var(--sheet);
   color: var(--line-strong);
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-  &:hover { border-color: var(--good); color: var(--good); background: var(--good-soft); }
-  &:active { transform: scale(0.92); }
+  &:hover:not(:disabled) { border-color: var(--good); color: var(--good); background: var(--good-soft); }
+  &:active:not(:disabled) { transform: scale(0.92); }
+  &:disabled { opacity: 0.5; cursor: default; }
   &[aria-pressed="true"] { border-color: var(--good); background: var(--good); color: var(--on-blue); }
 `;
 
