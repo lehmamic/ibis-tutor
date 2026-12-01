@@ -9,7 +9,8 @@
 // the calendar opens and says why.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { styled, css } from "next-yak";
-import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today } from "../../../shared/dates.ts";
+import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today, weekOrder, weekStartOf } from "../../../shared/dates.ts";
+import { useWeekStart } from "../store.tsx";
 import { FieldButton, PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { CalendarDays, ChevronLeft, ChevronRight, Icon, TriangleAlert } from "./Icon.tsx";
 import { Button } from "./ui.styled.tsx";
@@ -96,8 +97,6 @@ const Foot = styled.div`
   padding-top: var(--space-1-5);
 `;
 
-// Monday first, like Swiss calendars
-const WEEK = [1, 2, 3, 4, 5, 6, 0].map((d) => WEEKDAYS[d]);
 // The year is only shown when it is not this year
 const shortDate = (s: string) => (s.slice(0, 4) === today().slice(0, 4) ? pretty(s) : prettyLong(s));
 const monthTitle = (s: string) => MONTH_NAMES[toDate(s).getMonth()] + " " + toDate(s).getFullYear();
@@ -133,6 +132,7 @@ export function DatePicker({ value, onChange, min, keep, required, clearable, sm
   const [focus, setFocus] = useState(value || today());
   const allowed = (d: string) => !min || d >= min;
   const month = monthStart(focus);
+  const first = useWeekStart(); // the week starts on this day (settings, Monday by default)
 
   // When it opens: start at the chosen day, or the first day that may be chosen
   useEffect(() => {
@@ -171,8 +171,8 @@ export function DatePicker({ value, onChange, min, keep, required, clearable, sm
       ArrowRight: () => addDays(focus, 1),
       ArrowUp: () => addDays(focus, -7),
       ArrowDown: () => addDays(focus, 7),
-      Home: () => addDays(focus, -((toDate(focus).getDay() + 6) % 7)),
-      End: () => addDays(focus, 6 - ((toDate(focus).getDay() + 6) % 7)),
+      Home: () => weekStartOf(focus, first),
+      End: () => addDays(weekStartOf(focus, first), 6),
       PageUp: () => shiftMonth(focus, -1),
       PageDown: () => shiftMonth(focus, 1),
     };
@@ -209,8 +209,8 @@ export function DatePicker({ value, onChange, min, keep, required, clearable, sm
           <Button type="button" $small $variant="quiet" aria-label="Nächster Monat" onClick={() => setFocus(shiftMonth(focus, 1))}><Icon of={ChevronRight} size={18} /></Button>
         </Head>
         <Days ref={grid} onKeyDown={onKeyDown}>
-          {WEEK.map((w) => <abbr key={w} aria-hidden="true">{w}</abbr>)}
-          {monthGrid(month).map((d) => (
+          {weekOrder(first).map((d) => <abbr key={d} aria-hidden="true">{WEEKDAYS[d]}</abbr>)}
+          {monthGrid(month, first).map((d) => (
             <Day key={d} type="button" data-date={d} tabIndex={d === focus ? 0 : -1} disabled={!allowed(d)}
               aria-label={prettyLong(d)} aria-pressed={d === value} aria-current={d === today() ? "date" : undefined}
               $outside={monthStart(d) !== month} $today={d === today()} $selected={d === value}

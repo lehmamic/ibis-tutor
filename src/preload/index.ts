@@ -26,6 +26,7 @@ const api = {
   setMode: ask("settings:setMode"),         // parents only (except the very first start)
   setModel: ask("settings:setModel"),       // parents only
   setTheme: ask("settings:setTheme"),       // parents only
+  setWeekStart: ask("settings:setWeekStart"), // parents only
   pickDataFolder: ask("settings:pickFolder"), // parents only
   moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
   retryDataFolder: ask("settings:retryFolder"), // only when the data folder is missing: restart

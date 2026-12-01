@@ -16,9 +16,13 @@ export const prettyLong = (s: string): string => { const d = toDate(s); return W
 export const monthStart = (s: string): string => s.slice(0, 8) + "01";
 // The same day one or more months later (or earlier with a negative n), always the 1st: for paging a calendar.
 export const addMonths = (s: string, n: number): string => { const d = toDate(monthStart(s)); d.setMonth(d.getMonth() + n); return toText(d); };
-// The 42 days (6 weeks, Monday first) a calendar shows for the month of a date.
-export const monthGrid = (s: string): string[] => {
-  const first = toDate(monthStart(s));
-  const start = addDays(toText(first), -((first.getDay() + 6) % 7));
+// The seven day numbers (like Date.getDay(), 0 = Sunday) in the order of a week that starts on `first`.
+// weekOrder(1) → [1, 2, 3, 4, 5, 6, 0] (Monday first)
+export const weekOrder = (first: number): number[] => Array.from({ length: 7 }, (_, i) => (first + i) % 7);
+// The first day of the week a date is in, for weeks that start on `first` (1 = Monday).
+export const weekStartOf = (s: string, first: number): string => addDays(s, -((toDate(s).getDay() - first + 7) % 7));
+// The 42 days (6 weeks) a calendar shows for the month of a date, starting on the week day `first` (1 = Monday).
+export const monthGrid = (s: string, first = 1): string[] => {
+  const start = weekStartOf(monthStart(s), first);
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 };

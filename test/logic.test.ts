@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkWord, checkNumber } from "../src/shared/check.ts";
 import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/shared/progress.ts";
-import { addMonths, daysBetween, monthGrid } from "../src/shared/dates.ts";
+import { addMonths, daysBetween, monthGrid, weekOrder, weekStartOf } from "../src/shared/dates.ts";
 import { pickTasks, wordTask } from "../src/shared/content.ts";
 import type { Task } from "../src/shared/types.ts";
 
@@ -65,12 +65,25 @@ test("every gallery avatar is a safe, small SVG with its own id", async () => {
   assert.equal(DEFAULT_AVATAR, avatarUrl(all[0].svg));
 });
 
+test("weekOrder and weekStartOf follow the first day of the week", () => {
+  assert.deepEqual(weekOrder(1), [1, 2, 3, 4, 5, 6, 0]);
+  assert.deepEqual(weekOrder(0), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(weekOrder(6), [6, 0, 1, 2, 3, 4, 5]);
+  assert.equal(weekStartOf("2026-12-01", 1), "2026-11-30"); // Tuesday → Monday before
+  assert.equal(weekStartOf("2026-11-30", 1), "2026-11-30"); // a Monday stays
+  assert.equal(weekStartOf("2026-12-01", 0), "2026-11-29"); // → Sunday before
+  assert.equal(weekStartOf("2026-12-05", 6), "2026-12-05"); // a Saturday stays
+  assert.equal(weekStartOf("2026-12-04", 6), "2026-11-28"); // Friday → Saturday before
+});
+
 test("monthGrid shows six weeks starting on the Monday before the 1st", () => {
   const grid = monthGrid("2026-12-17"); // 1 December 2026 is a Tuesday
   assert.equal(grid.length, 42);
   assert.equal(grid[0], "2026-11-30");
   assert.equal(grid[1], "2026-12-01");
   assert.equal(monthGrid("2026-06-10")[0], "2026-06-01"); // 1 June 2026 is a Monday
+  assert.equal(monthGrid("2026-12-17", 0)[0], "2026-11-29"); // weeks starting on Sunday
+  assert.equal(monthGrid("2026-11-10", 0)[0], "2026-11-01"); // 1 November 2026 is a Sunday
   assert.equal(addMonths("2026-12-17", 1), "2027-01-01");
   assert.equal(addMonths("2026-01-31", -1), "2025-12-01");
 });
