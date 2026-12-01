@@ -1,4 +1,4 @@
-// v3 → v4: Subjects have topics (topics.json). Words, tasks and material belong to one topic (topicId).
+// v4 → v5: Subjects have topics (topics.json). Words, tasks and material belong to one topic (topicId).
 // Before, everything hung directly at the subject. Each subject that has words, tasks or
 // approved material gets one topic «Bisheriger Stoff» with all of it; the kid can rename it, split it by moving
 // material, or merge it later. Material still waiting for approval gets its topic when it is approved.
@@ -52,7 +52,7 @@ async function migrateKid(folder: string, log: (m: string) => void): Promise<voi
 }
 
 export const topics: Migration = {
-  version: 4,
+  version: 5,
   name: "subjects have topics (topics.json), words, tasks and material a topicId",
   async run({ home, log }) {
     let kids: string[] = [];

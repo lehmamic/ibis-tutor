@@ -361,8 +361,8 @@ test("v3: a folder for adults names the profile used last, kids and new folders 
   await write(path.join(adults, "kids/sam-1/profile.json"), { id: "sam-1", created: "2026-02-01", lastDay: "2026-10-01" });
   await write(path.join(adults, "kids/no-dates/profile.json"), { id: "no-dates" });
   await write(path.join(adults, "kids/broken/profile.json"), "{ not json");
-  const report = await migrate({ home: adults, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS, log: quiet });
-  assert.equal(report.to, MIGRATIONS.length);
+  const report = await migrate({ home: adults, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS.slice(0, 3), log: quiet });
+  assert.equal(report.to, 3);
   assert.equal(report.failed, undefined);
   assert.ok(report.backup);
   assert.deepEqual(await settingsOf(adults), { mode: "adults", model: "opus", adultProfile: "zoe-2" });
@@ -397,11 +397,43 @@ test("v3: a folder for adults names the profile used last, kids and new folders 
   assert.equal(await fs.readFile(path.join(broken, "settings.json"), "utf8"), "{ not json");
 });
 
-test("v4: words, tasks and approved material get one topic per subject, safe to run twice", async () => {
+test("v4: ibis-chat.json goes away, everything else in the kid folder stays", async () => {
   const run = (home: string) => MIGRATIONS[3].run({ home, legacyHome: null, log: quiet });
-  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+
   const home = await tempDir("v4a");
   await write(path.join(home, "version.json"), { format: 3, app: "1.0.0-alpha.5", migrations: [] });
+  await write(path.join(home, "kids/kim/ibis-chat.json"), [{ from: "ibis", text: "Hallo" }, { from: "kid", text: "Morgen ist Prüfung" }, { from: "app", text: "Pause" }]);
+  await write(path.join(home, "kids/lou/ibis-chat.json"), [{ from: "ibis", text: "Hallo Lou" }]); // only a greeting
+  await write(path.join(home, "kids/max/ibis-chat.json"), "{ kaputt"); // broken
+  await write(path.join(home, "kids/kim/journal.jsonl"), "{}\n");
+  await write(path.join(home, "kids/sam/profile.json"), { id: "sam" }); // a kid without a chat file
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS.slice(0, 4), log: quiet });
+  assert.equal(report.to, 4);
+  assert.equal(report.failed, undefined);
+  assert.equal(await exists(path.join(home, "kids/kim/ibis-chat.json")), false);
+  assert.equal(await exists(path.join(home, "kids/lou/ibis-chat.json")), false);
+  assert.equal(await exists(path.join(home, "kids/max/ibis-chat.json")), false);
+  // the last chat of kim is kept in the journal (after the line that was there), lou's greeting and max's broken file are not
+  const journal = (await fs.readFile(path.join(home, "kids/kim/journal.jsonl"), "utf8")).trim().split("\n");
+  assert.equal(journal.length, 2);
+  assert.match(JSON.parse(journal[1]).text, /^Last chat before the update .*: Ibis: Hallo \| Kind: Morgen ist Prüfung$/);
+  assert.equal(await exists(path.join(home, "kids/lou/journal.jsonl")), false);
+  assert.equal(await exists(path.join(home, "kids/max/journal.jsonl")), false);
+  assert.ok(await exists(path.join(home, "kids/sam/profile.json")));
+  assert.ok(report.backup && (await exists(path.join(report.backup, "kids/kim/ibis-chat.json")))); // still in the backup
+
+  // twice is fine (also when the app stopped between journal and delete), and so is a folder without kids
+  await write(path.join(home, "kids/kim/ibis-chat.json"), [{ from: "ibis", text: "Hallo" }, { from: "kid", text: "Morgen ist Prüfung" }, { from: "app", text: "Pause" }]);
+  await run(home);
+  assert.equal((await fs.readFile(path.join(home, "kids/kim/journal.jsonl"), "utf8")).trim().split("\n").length, 2);
+  await run(await tempDir("v4b"));
+});
+
+test("v5: words, tasks and approved material get one topic per subject, safe to run twice", async () => {
+  const run = (home: string) => MIGRATIONS[4].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+  const home = await tempDir("v5a");
+  await write(path.join(home, "version.json"), { format: 4, app: "1.0.0-alpha.5", migrations: [] });
   await write(path.join(home, "kids/kim/subjects.json"), [{ id: "ma", name: "Mathe" }, { id: "fr", name: "Französisch" }, { id: "mu", name: "Musik" }]);
   await write(path.join(home, "kids/kim/words.json"), [{ id: "w1", subject: "fr", question: "die Mutter", answer: "la mère" }]);
   await write(path.join(home, "kids/kim/tasks.json"), [{ id: "t1", subject: "ma", topic: "Runden" }, { id: "t2", subject: "fr", topic: "Begleiter" }, { id: "t3", subject: "gone", topic: "x" }]);
@@ -409,7 +441,7 @@ test("v4: words, tasks and approved material get one topic per subject, safe to 
 
   const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS, log: quiet });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 4);
+  assert.equal(report.to, 5);
   const topics = await read(home, "topics.json");
   assert.deepEqual(topics.map((t: { id: string; subject: string; name: string }) => [t.id, t.subject, t.name]).sort(),
     [["tp-fr-bisher", "fr", "Bisheriger Stoff"], ["tp-ma-bisher", "ma", "Bisheriger Stoff"]]); // Musik has nothing: no topic
@@ -428,10 +460,10 @@ test("v4: words, tasks and approved material get one topic per subject, safe to 
   assert.equal(again[0].name, "Dezimalzahlen");
 
   // broken or missing files do not crash
-  const broken = await tempDir("v4b");
+  const broken = await tempDir("v5b");
   await write(path.join(broken, "kids/kim/subjects.json"), "{ not json");
   await write(path.join(broken, "kids/kim/tasks.json"), [{ id: "t1", subject: "ma" }]);
   await run(broken);
   assert.equal(await exists(path.join(broken, "kids/kim/topics.json")), false);
-  await run(await tempDir("v4c")); // no kids folder at all
+  await run(await tempDir("v5c")); // no kids folder at all
 });
