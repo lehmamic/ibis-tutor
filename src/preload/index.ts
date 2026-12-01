@@ -31,6 +31,17 @@ const api = {
   moveDataFolder: ask("settings:moveFolder"), // parents only, restarts the app
   retryDataFolder: ask("settings:retryFolder"), // only when the data folder is missing: restart
   useDefaultDataFolder: ask("settings:defaultFolder"), // only when the data folder is missing: back to ~/.ibis-tutor
+  // updates of the app (see src/main/updates.ts)
+  updates: ask("updates:get"),
+  checkUpdates: ask("updates:check"),
+  setAutoUpdate: ask("updates:setAuto"),     // parents only
+  setUpdateChannel: ask("updates:setChannel"), // parents only
+  installUpdate: ask("updates:install"),     // restarts the app with the new version
+  onUpdate: (fn: (view: unknown) => void) => {
+    const listener = (_e: unknown, view: unknown) => fn(view);
+    ipcRenderer.on("update", listener);
+    return () => { ipcRenderer.removeListener("update", listener); };
+  },
   // parents
   parentsOpen: ask("parents:isOpen"),
   hasParentPassword: ask("parents:hasPassword"),

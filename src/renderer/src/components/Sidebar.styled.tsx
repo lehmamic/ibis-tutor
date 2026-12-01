@@ -64,6 +64,7 @@ export const Badge = styled.span`
 
 export const ProfileArea = styled.div`
   margin-top: auto;
+  section + & { margin-top: 0; } /* right below the update notice, which already sits at the bottom */
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;

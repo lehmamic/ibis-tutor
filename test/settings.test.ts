@@ -199,3 +199,24 @@ test("data folder: a copy never overwrites a file that is already there, and a f
   assert.equal(await fs.readFile(path.join(target, "settings.json"), "utf8"), "their own");
   assert.equal(await exists(path.join(target, "version.json")), false, "what the copy added is removed again");
 });
+
+test("config folder: IBIS_CONFIG_DIR moves location.json (for tests and trying things out)", () => {
+  assert.equal(location.configDir("darwin", { IBIS_CONFIG_DIR: "/tmp/ibis-config" }, "/Users/kim"), "/tmp/ibis-config");
+  assert.equal(location.configDir("linux", { IBIS_CONFIG_DIR: "relative" }, "/home/kim"), "/home/kim/.config/Ibis Tutor", "only an absolute path counts");
+});
+
+test("settings: two saves at the same time both end up in the file", async () => {
+  await write(path.join(home, "settings.json"), { mode: "kids" });
+  await settings.loadSettings();
+  await Promise.all([settings.saveSettings({ theme: "dark" }), settings.saveSettings({ model: "opus" })]);
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual({ theme: file.theme, model: file.model }, { theme: "dark", model: "opus" });
+});
+
+test("settings: saving the update settings keeps unknown fields a newer version wrote inside «updates»", async () => {
+  await write(path.join(home, "settings.json"), { updates: { auto: false, channel: "stable", future: 1 } });
+  await settings.loadSettings();
+  await settings.saveSettings({ updates: { auto: false, channel: "stable", lastCheck: "2026-12-01T10:00:00.000Z" } });
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual(file.updates, { auto: false, channel: "stable", future: 1, lastCheck: "2026-12-01T10:00:00.000Z" });
+});
