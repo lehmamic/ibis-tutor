@@ -263,10 +263,11 @@ async function exercisesAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const words = (await readKidFile(kidId, "words.json", [])).filter(fits).slice(0, 60);
   const tasks = (await readKidFile(kidId, "tasks.json", [])).filter(fits).slice(0, 20);
   const blocks = topic ? await topicBlocks(kidId, subject, topic.id, all) : subject.stumblingBlocks;
-  const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis:material» für das JSON-Format. " +
-    `Das Kind ist ${profile.age || 11} Jahre alt. Erstelle 15 neue, abwechslungsreiche Übungen mit Stufen 1 bis 5, ` +
-    "vor allem zu den Stolpersteinen. Bleib beim Stoff aus den Wörtern und bisherigen Aufgaben" + (topic ? ` und nur beim Thema «${topic.name}»` : "") + ". Antworte NUR mit JSON (kind = \"exercises\").";
-  const prompt = JSON.stringify({ fach: subject.name, ...(topic ? { thema: topic.name } : {}), stolpersteine: blocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });
+  const instructions = "You make exercises for a learning app (Swiss primary school). Use the skill «ibis:material» for the JSON format. " +
+    `The kid is ${profile.age || 11} years old. Make 15 new, varied exercises with levels 1 to 5, ` +
+    "above all on the stumbling blocks. Stay with the content of the words and earlier tasks" + (topic ? ` and only with the topic «${topic.name}»` : "") +
+    ". Everything the kid reads is German (Swiss spelling, ss). Answer with JSON only (kind = \"exercises\").";
+  const prompt = JSON.stringify({ subject: subject.name, ...(topic ? { topic: topic.name } : {}), stumblingBlocks: blocks, words: words.map((w) => [w.question, w.answer]), earlierTasks: tasks.map((t) => t.question) });
   return askClaude({ instructions, prompt, folder: kidFolder(kidId), tools: ["Skill"] });
 }
 
