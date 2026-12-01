@@ -35,7 +35,6 @@ export interface VersionFile {
   format: number;
   app: string; // the app that used the folder last
   since?: string; // the app that made the folder (only for folders made with versioning)
-  waits?: number; // how many starts waited for an old folder that could not be read (see MAX_WAITS)
   migrations: { version: number; name: string; at: string }[];
 }
 
@@ -72,7 +71,6 @@ export async function readVersion(home: string): Promise<VersionFile> {
     format: Number.isInteger(v?.format) && v!.format! >= 0 ? v!.format! : 0,
     app: typeof v?.app === "string" ? v.app : "",
     ...(typeof v?.since === "string" ? { since: v.since } : {}),
-    ...(Number.isInteger(v?.waits) ? { waits: v!.waits } : {}),
     migrations: Array.isArray(v?.migrations) ? v.migrations : [],
   };
 }
@@ -116,33 +114,12 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     return report;
   }
 
-  // A folder we cannot read right now (no permission, a disk that is gone for a moment) may hold data.
-  // Migrations would see it as empty and be marked as done, so we wait: the next start tries again.
-  // The old folder only matters before v1 (the move); after that it is never read again.
-  // A legacy folder with only backups/ or .DS_Store counts as new and stays where it is (nothing to move).
+  // A new folder (first start, or the app was installed again without old data) is already in the newest
+  // format. Only the migrations that come with later versions will ever run on it. The old folder only matters
+  // before v1 (the move). A folder we cannot read right now is not new: it may hold data, so it takes the
+  // normal way below.
   const folders = version.format === 0 && legacyHome && legacyHome !== home ? [home, legacyHome] : [home];
   const states = await Promise.all(folders.map(folderState));
-  // An old folder that stays unreadable (a link to a disk that is gone for good) must not block forever:
-  // after MAX_WAITS starts we go on without it. The count is kept in version.json of the new folder.
-  if (states[1] === "unreadable" && states[0] !== "unreadable") {
-    const waits = (version.waits ?? 0) + 1;
-    if (waits > MAX_WAITS) {
-      log(`cannot read ${legacyHome} for ${MAX_WAITS} starts: going on without it`);
-      states[1] = "new";
-    } else {
-      await writeJson(versionFile(home), { ...version, waits });
-    }
-  }
-  const unreadable = folders.filter((_, i) => states[i] === "unreadable");
-  if (unreadable.length > 0) {
-    const error = `cannot read ${unreadable.join(", ")}: migrations wait for the next start`;
-    log(error);
-    report.failed = { error };
-    return report;
-  }
-
-  // A new folder (first start, or the app was installed again without old data) is already in the newest
-  // format. Only the migrations that come with later versions will ever run on it.
   if (version.format === 0 && states.every((st) => st === "new")) {
     const fresh: VersionFile = { format: latest, app: appVersion, since: appVersion, migrations: [] };
     await writeJson(versionFile(home), fresh);
@@ -151,34 +128,14 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     return report;
   }
 
-  // The old folder has data and the new one has none: v1 moves it. Clear what earlier starts put into the new
-  // folder (the skills are copied in at every start, an empty kids/, the wait count), or v1 would think both have
-  // data and keep the empty one. Backups found there go into the old folder first, so v1 brings them along.
-  // There is nothing to back up in the new folder then; v1 moves the old one in one piece.
-  if (version.format === 0 && states.length === 2 && states[0] === "new" && states[1] === "data") {
-    if (await fs.access(path.join(home, "backups")).then(() => true, () => false)) {
-      try {
-        await fs.rename(path.join(home, "backups"), path.join(legacyHome!, "backups-" + stamp()));
-      } catch (err) {
-        const error = "cannot make room for the old folder: " + message(err);
-        log(error);
-        report.failed = { error };
-        return report;
-      }
-    }
-    for (const n of await fs.readdir(home).catch(() => [] as string[])) {
-      await fs.rm(path.join(home, n), { recursive: true, force: true });
-    }
-  } else {
-    try {
-      report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
-    } catch (err) {
-      // Without a backup we do not touch the data. The next start tries again.
-      const error = "backup failed: " + message(err);
-      log(error);
-      report.failed = { error };
-      return report;
-    }
+  try {
+    report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
+  } catch (err) {
+    // Without a backup we do not touch the data. The next start tries again.
+    const error = "backup failed: " + message(err);
+    log(error);
+    report.failed = { error };
+    return report;
   }
   if (report.backup) log(`backup in ${report.backup}`);
   const ctx: MigrationContext = { home, legacyHome, log };
@@ -205,7 +162,6 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
   return report;
 }
 
-const MAX_WAITS = 5;
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -215,23 +171,21 @@ const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store
 
 const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? "";
 const isMissing = (err: unknown) => code(err) === "ENOENT";
-// Errors that can go away by themselves (permissions fixed, a disk or network share comes back). Others (it is
-// a file, a link loop) never do: such a folder holds no data we could read, and waiting would block for good.
+// Errors that can go away by themselves (permissions fixed, a disk or network share comes back).
 const PASSING = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT", "ENOTCONN", "ESTALE", "ENXIO", "EAGAIN"]);
 const ignored = (n: string) => NOT_DATA.has(n) || n.endsWith(".tmp");
 const ignoredInKids = (n: string) => n === ".DS_Store" || n.endsWith(".tmp"); // a kid may be called "backups"
 
 // "new": missing or no data yet (an empty kids/ from a folder the parents just chose counts as no data).
-// "unreadable": it is there, but we cannot look inside right now, so it may hold data.
+// "unreadable": something is there, but we cannot look inside, so it may hold data (never taken for new).
 async function folderState(folder: string): Promise<"new" | "data" | "unreadable"> {
   let names: string[];
   try {
     names = await fs.readdir(folder);
   } catch (err) {
-    if (PASSING.has(code(err))) return "unreadable";
+    if (!isMissing(err)) return "unreadable";
     // Missing, but a link is there: it points to a disk that is not connected right now.
-    if (isMissing(err) && (await fs.lstat(folder).then(() => true, () => false))) return "unreadable";
-    return "new";
+    return (await fs.lstat(folder).then(() => true, () => false)) ? "unreadable" : "new";
   }
   for (const n of names) {
     if (ignored(n)) continue;
