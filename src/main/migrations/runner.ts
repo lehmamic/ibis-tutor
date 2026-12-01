@@ -17,7 +17,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { readJson, writeJson } from "../storage.ts";
+import { writeJson } from "../storage.ts";
 
 export interface MigrationContext {
   home: string; // the data folder, e.g. ~/.ibis-tutor
@@ -59,8 +59,14 @@ export interface MigrateOptions {
 export const versionFile = (home: string) => path.join(home, "version.json");
 
 // A missing or broken version.json means format 0 (a folder from before versioning, or no folder yet).
+// A version.json that cannot be read right now throws: guessing format 0 would run all migrations again.
 export async function readVersion(home: string): Promise<VersionFile> {
-  const v = await readJson<Partial<VersionFile> | null>(versionFile(home), null);
+  let v: Partial<VersionFile> | null = null;
+  try {
+    v = JSON.parse(await fs.readFile(versionFile(home), "utf8"));
+  } catch (err) {
+    if (PASSING.has(code(err))) throw err;
+  }
   return {
     format: Number.isInteger(v?.format) && v!.format! >= 0 ? v!.format! : 0,
     app: typeof v?.app === "string" ? v.app : "",
@@ -132,14 +138,23 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     return report;
   }
 
-  try {
-    report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
-  } catch (err) {
-    // Without a backup we do not touch the data. The next start tries again.
-    const error = "backup failed: " + message(err);
-    log(error);
-    report.failed = { error };
-    return report;
+  // The old folder has data and the new one has none: v1 moves it. Clear what earlier starts put into the new
+  // folder (the skills are copied in at every start, an empty kids/), or v1 would think both have data and keep
+  // the empty one. There is nothing to back up in the new folder then; v1 moves the old one in one piece.
+  if (version.format === 0 && states.length === 2 && states[0] === "new" && states[1] === "data") {
+    for (const n of await fs.readdir(home).catch(() => [] as string[])) {
+      if (n !== "version.json" && n !== "backups") await fs.rm(path.join(home, n), { recursive: true, force: true });
+    }
+  } else {
+    try {
+      report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
+    } catch (err) {
+      // Without a backup we do not touch the data. The next start tries again.
+      const error = "backup failed: " + message(err);
+      log(error);
+      report.failed = { error };
+      return report;
+    }
   }
   if (report.backup) log(`backup in ${report.backup}`);
   const ctx: MigrationContext = { home, legacyHome, log };
@@ -172,20 +187,29 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // half-written files and what the Finder leaves behind.
 const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
 
-const isMissing = (err: unknown) => (err as NodeJS.ErrnoException)?.code === "ENOENT";
-// Errors that can go away by themselves (permissions fixed, a disk comes back). Others (it is a file, a broken
-// link) never do: such a folder holds no data we could read, so waiting for it would block the migrations for good.
-const PASSING = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT"]);
+const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? "";
+const isMissing = (err: unknown) => code(err) === "ENOENT";
+// Errors that can go away by themselves (permissions fixed, a disk or network share comes back). Others (it is
+// a file, a link loop) never do: such a folder holds no data we could read, and waiting would block for good.
+const PASSING = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT", "ENOTCONN", "ESTALE", "ENXIO", "EAGAIN"]);
+const ignored = (n: string) => NOT_DATA.has(n) || n.endsWith(".tmp");
 
 // "new": missing or no data yet (an empty kids/ from a folder the parents just chose counts as no data).
 // "unreadable": it is there, but we cannot look inside right now, so it may hold data.
 async function folderState(folder: string): Promise<"new" | "data" | "unreadable"> {
   let names: string[];
-  try { names = await fs.readdir(folder); } catch (err) { return PASSING.has((err as NodeJS.ErrnoException)?.code ?? "") ? "unreadable" : "new"; }
+  try {
+    names = await fs.readdir(folder);
+  } catch (err) {
+    if (PASSING.has(code(err))) return "unreadable";
+    // Missing, but a link is there: it points to a disk that is not connected right now.
+    if (isMissing(err) && (await fs.lstat(folder).then(() => true, () => false))) return "unreadable";
+    return "new";
+  }
   for (const n of names) {
-    if (NOT_DATA.has(n) || n.endsWith(".tmp")) continue;
+    if (ignored(n)) continue;
     if (n === "kids") {
-      try { if ((await fs.readdir(path.join(folder, n))).length === 0) continue; } catch { /* a file or unreadable: data */ }
+      try { if ((await fs.readdir(path.join(folder, n))).every(ignored)) continue; } catch { /* a file or unreadable: data */ }
     }
     return "data";
   }
