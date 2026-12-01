@@ -8,7 +8,7 @@ Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit we
 |---|---|---|
 | **1. Primitive**: rohe Werte | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | selten |
 | **2. Semantik**: wofür ein Wert da ist | `--paper` (Hintergrund), `--sheet` (Karte), `--sheet-raised`, `--glass`, `--ink` (Text), `--muted`, `--line`, `--blue` (Hauptaktion), `--orange` (Akzent), `--good`, `--bad`, `--gradient`, `--ring` (Fokus), `--shadow-1/2/pop` | Hell und dunkel tauschen nur diese Schicht |
-| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
+| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
 
 Regeln:
 - Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
@@ -42,7 +42,7 @@ Regeln:
 | `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
 | `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
-| `StepCard` | Schritt des Plans: Icon-Kachel in der Fachfarbe, Start-Knopf, abhaken |
+| `StepCard` | Schritt des Plans: Kopf mit Icon-Kachel, Titel und Fakten-Zeile; Themen als ruhige Liste (keine Pillen); Start-Knöpfe in gleich breitem Raster; Fusszeile mit «erledigt», «Überspringen», «Verschieben» |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
