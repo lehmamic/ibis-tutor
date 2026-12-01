@@ -396,7 +396,7 @@ handle("exercises:make", async (id: string, subjectId: string, topicId: string) 
 handle("topics:add", async (id: string, subjectId: string, name: string) => {
   const kid = storage.checkId(id);
   const t = await topics.addTopic(kid, text(subjectId, 20), text(name, 40));
-  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`);
+  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`).catch(() => {}); // saved already: a failed event is no failed change
   return t;
 });
 handle("topics:update", async (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => {
@@ -405,19 +405,19 @@ handle("topics:update", async (id: string, topicId: string, change: { name?: str
     name: change?.name !== undefined ? text(change.name, 40) : undefined,
     status: change?.status === "done" || change?.status === "active" ? change.status : undefined,
   });
-  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`);
+  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`).catch(() => {}); // saved already: a failed event is no failed change
   return t;
 });
 handle("topics:merge", async (id: string, topicId: string, intoId: string) => {
   const kid = storage.checkId(id), from = text(topicId, 60), into = text(intoId, 60);
   const done = await topics.mergeTopic(kid, from, into);
-  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}); its material, words and tasks moved along.`);
+  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}).catch(() => {}); // saved already: a failed event is no failed change its material, words and tasks moved along.`);
   return true;
 });
 handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => {
   const kid = storage.checkId(id), m = text(materialId, 60), t = text(topicId, 60);
   await topics.moveMaterial(kid, m, t);
-  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`);
+  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`).catch(() => {}); // saved already: a failed event is no failed change
   return true;
 });
 handle("inbox:list", (id: string) => jobs.inbox(id));

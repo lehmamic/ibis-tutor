@@ -355,6 +355,6 @@ export async function recoverPractice(kidId: string): Promise<boolean> {
   const runs = [...(saved.finished || []), ...(saved.current?.attempts?.length ? [saved.current] : [])];
   if (!runs.length) return false;
   const { right, total } = await saveRuns(kidId, saved, runs, undefined);
-  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}.`);
+  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}${saved.topicId ? " on topic " + saved.topicId + " (practice_start with this topicId)" : ""}.`);
   return true;
 }

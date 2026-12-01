@@ -11,7 +11,8 @@
 //  - A merged topic is never deleted. It stays with mergedInto, so an id that a running job, an open
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
-import { locked, practiceLock, readKidFile, writeKidFile } from "./storage.ts";
+import path from "node:path";
+import { kidFolder, locked, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
@@ -144,6 +145,9 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId);
   if (!topic?.fromMaterial || topics.some((t) => t.mergedInto === topic.id)) return;
+  // An open practice on it keeps it (the practice must find its topic); it goes away the next time it is empty.
+  const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
+  if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
   const [material, words, tasks, jobs, sheets] = await Promise.all([
     readKidFile(kidId, "material.json", []), readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),

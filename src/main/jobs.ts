@@ -163,7 +163,7 @@ export async function approveWaiting(notify: () => void): Promise<number> {
 async function approveByItself(kidId: string, job: Job): Promise<boolean> {
   // No colour: decide picks the next one, under its lock.
   const subjectGone = !!job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId); // deleted meanwhile: like no subject
-  const newSubject = job.subjectId && !subjectGone ? undefined : { name: newSubjectName(job), color: "" };
+  const newSubject = job.subjectId && !subjectGone ? undefined : { name: newSubjectName(subjectGone ? { ...job, suggestedSubject: job.subject } : job), color: "" };
   return decide(kidId, job.id, true, newSubject).then((changed) => changed, (e) => { console.error("[jobs] auto approve failed", e); return false; });
 }
 
@@ -341,6 +341,9 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   // A subject deleted meanwhile counts as no subject: the parents (or the adults' approval) give a new one.
   // The cleared subject is saved, so the inbox shows the field for a new subject.
   if (approve && job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId)) {
+    // Like material for which Claude found no subject: the old name becomes the suggestion, so a subject
+    // made again with that name is used, and the inbox offers that name.
+    if (job.subject) job.suggestedSubject = job.subject;
     job.subjectId = ""; job.subject = ""; delete job.topicId;
     await writeJson(file, job);
     if (job.materialId) await updateFromJobNow(kidId, job);

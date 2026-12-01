@@ -375,3 +375,16 @@ test("new exercises whose subject was deleted are still added under a new subjec
   await jobs.decide(KID, "job-1", true, { name: "NMG", color: "" });
   assert.equal((await read("tasks.json")).length, 2); // the new task came in, the older one with the same title did not block it
 });
+
+test("material of a deleted subject keeps the old subject name as suggestion, and a subject made again with it is used", async () => {
+  await setUp();
+  await waitingJob("job-1", { subjectId: "ma-alt", subject: "Mathe", topics: ["Stellenwerte"], suggestedTopic: "Dezimalzahlen" });
+  await assert.rejects(jobs.decide(KID, "job-1", true), /neues Fach/);
+  const job = (await jobs.inbox(KID)).find((j) => j.id === "job-1")!;
+  assert.equal(job.suggestedSubject, "Mathe"); // the inbox offers the old name, not the tag «Stellenwerte»
+  const { newSubjectName } = await import("../src/shared/newSubject.ts");
+  await jobs.decide(KID, "job-1", true, { name: newSubjectName(job), color: "" });
+  const subjects = await storage.readKidFile(KID, "subjects.json", []);
+  assert.equal(subjects.filter((s) => s.name === "Mathe").length, 1); // «Mathe» (made again in setUp as «ma») is used, no second one
+  assert.equal((await read("tasks.json"))[0].subject, "ma");
+});
