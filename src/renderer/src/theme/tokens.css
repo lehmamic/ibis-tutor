@@ -89,7 +89,7 @@
   --panel-blur: saturate(160%) blur(16px);
   --icon-size: 20px;
   --icon-stroke: 2;
-  /* Ibis (the mascot head) and the app icon – the same drawing as resources/icon.svg */
+  /* Ibis (the mascot head) */
   --ibis-head: var(--indigo-500);
   --ibis-head-end: var(--violet-500);    /* the head is a gradient from --ibis-head to this */
   --ibis-crest: var(--violet-500);
@@ -97,9 +97,6 @@
   --ibis-beak-end: var(--copper-400);
   --ibis-eye: var(--slate-0);
   --ibis-pupil: var(--slate-900);
-  --app-icon-bg: var(--indigo-600);
-  --app-icon-bg-end: var(--indigo-700);
-  --app-icon-bubble: var(--slate-0);
 
   /* layout */
   --sidebar-width: 236px;

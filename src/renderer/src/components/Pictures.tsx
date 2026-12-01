@@ -3,6 +3,7 @@ import { useId } from "react";
 import { styled } from "next-yak";
 import type { Profile } from "../../../shared/types.ts";
 import type { Graphic as GraphicData } from "../../../shared/types.ts";
+import appIconUrl from "../assets/app-icon.png"; // made by scripts/make-icon.sh
 
 const IbisSvg = styled.svg`
   flex: none;
@@ -10,16 +11,12 @@ const IbisSvg = styled.svg`
   .head-b { stop-color: var(--ibis-head-end); }
   .beak-a { stop-color: var(--ibis-beak); }
   .beak-b { stop-color: var(--ibis-beak-end); }
-  .bg-a { stop-color: var(--app-icon-bg); }
-  .bg-b { stop-color: var(--app-icon-bg-end); }
   .crest { fill: var(--ibis-crest); }
   .eye { fill: var(--ibis-eye); }
   .pupil { fill: var(--ibis-pupil); }
-  .bubble { fill: var(--app-icon-bubble); }
 `;
 
-// The head of Ibis: round head, a crest and the long curved beak. The same drawing as the app icon
-// (resources/icon.svg), so the coordinates are in its 1024 grid. useId keeps gradient ids unique on a page.
+// The head of Ibis: round head, a crest and the long curved beak. The coordinates are in a 1024 grid. useId keeps gradient ids unique on a page.
 function IbisHead({ id }: { id: string }) {
   return (
     <>
@@ -46,23 +43,15 @@ export function Ibis({ size = 40 }: { size?: number }) {
   );
 }
 
-// The app icon: Ibis in a speech bubble (the tutor you talk to). The file version is resources/icon.svg.
+const AppIconImg = styled.img`
+  flex: none;
+  display: block;
+`;
+
+// The app icon: Ibis reading a book. The same picture as the Dock icon (resources/icon-source.png),
+// as a tile without margin and shadow.
 export function AppIcon({ size = 40 }: { size?: number }) {
-  const id = useId();
-  return (
-    <IbisSvg viewBox="100 100 824 824" width={size} height={size} aria-hidden="true">
-      <defs>
-        <clipPath id={id + "c"}><rect x="100" y="100" width="824" height="824" rx="185" /></clipPath>
-        <linearGradient id={id + "g"} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="bg-a" /><stop offset="1" className="bg-b" /></linearGradient>
-      </defs>
-      <g clipPath={`url(#${id}c)`}>
-        <rect x="100" y="100" width="824" height="824" fill={`url(#${id}g)`} />
-        <rect x="190" y="230" width="570" height="470" rx="150" className="bubble" />
-        <path d="M300 650 L 250 810 L 440 690 Z" className="bubble" />
-        <IbisHead id={id} />
-      </g>
-    </IbisSvg>
-  );
+  return <AppIconImg src={appIconUrl} width={size} height={size} alt="" aria-hidden="true" />;
 }
 
 const Round = styled.span`
