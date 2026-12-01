@@ -24,11 +24,12 @@ import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
+import * as topics from "./topics.ts";
 import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
-import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
+import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
@@ -382,10 +383,19 @@ handle("material:correct", (id: string, materialId: string, change: { subject?: 
 handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
 handle("material:list", (id: string) => storage.readKidFile(storage.checkId(id), "material.json", []));
 handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });
-handle("exercises:make", async (id: string, subjectId: string) => {
-  jobs.makeExercises(id, String(subjectId), () => win?.webContents.send("news", "inbox")).catch(() => {});
+handle("exercises:make", async (id: string, subjectId: string, topicId?: string) => {
+  jobs.makeExercises(storage.checkId(id), text(subjectId, 20), () => win?.webContents.send("news", "inbox"), topicId ? text(topicId, 60) : undefined).catch(() => {});
   return true;
 });
+// Topics of a subject (see topics.ts). The kid may organise them; the engine room checks every id.
+handle("topics:add", (id: string, subjectId: string, name: string) => topics.addTopic(storage.checkId(id), text(subjectId, 20), text(name, 40)));
+handle("topics:update", (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) =>
+  topics.updateTopic(storage.checkId(id), text(topicId, 60), {
+    name: change?.name !== undefined ? text(change.name, 40) : undefined,
+    status: change?.status === "done" || change?.status === "active" ? change.status : undefined,
+  }));
+handle("topics:merge", async (id: string, topicId: string, intoId: string) => { await topics.mergeTopic(storage.checkId(id), text(topicId, 60), text(intoId, 60)); return true; });
+handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => { await topics.moveMaterial(storage.checkId(id), text(materialId, 60), text(topicId, 60)); return true; });
 handle("inbox:list", (id: string) => jobs.inbox(id));
 handle("inbox:retry", async (id: string, jobId: string) => {
   jobs.retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
@@ -434,9 +444,10 @@ handle("ibis:form", async (id: string, a: IbisFormAnswer) => {
   return true;
 });
 handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
-handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) =>
+handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({
-    subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn",
+    subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined,
+    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn",
   }));
 handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
   const h = await ibisHosts.host(storage.checkId(id));
@@ -458,10 +469,10 @@ async function printPdf(html: string): Promise<Buffer> {
 const openFile = (file: string) => { if (!process.env.IBIS_SMOKE) shell.openPath(file); };
 
 // A sheet by the fixed rule (for a plan step, a goal with an optional topic, or a subject). Ibis makes sheets with its tool create_worksheet.
-handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }) => {
+handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => {
   const kid = storage.checkId(id);
   const opt = (value: unknown, max: number) => (value ? text(value, max) : undefined);
-  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topic: opt(input?.topic, 60) }, printPdf);
+  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topic: opt(input?.topic, 60), topicId: opt(input?.topicId, 60) }, printPdf);
   await pushEvent(kid, `Kid made worksheet ${sheet.code} (${sheet.id}) «${sheet.title}» by hand${sheet.stepId ? " for step " + sheet.stepId : ""}.`);
   openFile(worksheets.worksheetPdf(kid, sheet.id));
   return sheet;

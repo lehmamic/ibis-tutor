@@ -227,3 +227,26 @@ test("a question of the kid shows next to the task, and Ibis' answer replaces th
   assert.equal(view.kidQuestion, "Was heisst Bruder nochmal?");
   assert.ok(view.coach!.id > 1);
 });
+
+test("a practice on one topic only lists and shows that topic's tasks and words", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "tasks.json", [task("t-1", { topicId: "tp-a" }), task("t-2", { topicId: "tp-b", topic: "Zahlen" })]);
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Schwester", answer: "la sœur", topicId: "tp-a" }, { id: "w-2", subject: "fr", question: "eins", answer: "un", topicId: "tp-b" }]);
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-01-01" }]);
+  const server = new IbisServer();
+  await server.start();
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: "tp-a" });
+  server.add(session);
+  const { client, call } = await connect(server, session);
+
+  const listed = JSON.parse((await call("list_tasks")).text);
+  assert.deepEqual(listed.tasks.map((t: { id: string }) => t.id), ["t-1"]);
+  assert.deepEqual(JSON.parse((await call("list_due_words")).text).map((w: { id: string }) => w.id), ["w-1"]);
+  assert.equal((await call("show_task", { taskId: "t-2" })).error, true); // another topic
+  assert.equal((await call("show_task", { wordId: "w-2" })).error, true);
+  assert.equal((await call("show_task", { taskId: "t-1" })).error, false);
+  assert.match((await call("get_learner")).text, /"onlyTopic":"Unité 2"/);
+
+  await client.close();
+  await server.stop();
+});

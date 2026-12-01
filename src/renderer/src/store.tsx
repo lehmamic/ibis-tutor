@@ -5,7 +5,7 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, PlanStep, Profile, Session, SettingsView, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
+import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, MaterialEntry, PlanStep, Profile, Session, SettingsView, Subject, Task, Topic, Word, WorksheetRecord } from "../../shared/types.ts";
 import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
@@ -32,6 +32,8 @@ type KidData = {
   plan: PlanStep[];
   worksheets: WorksheetRecord[];
   days: DayTimes; // minutes the kid has on single days
+  topics: Topic[]; // topics of the subjects (changed through ibis.addTopic … in the engine room)
+  material: MaterialEntry[]; // every uploaded material and what became of it
 };
 
 type KidStore = KidData & {
@@ -53,7 +55,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days] = await Promise.all([
+    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material] = await Promise.all([
       ibis.read(kidId, "profile.json", null as unknown as Profile),
       ibis.read(kidId, "subjects.json", []),
       ibis.read(kidId, "appointments.json", []),
@@ -66,8 +68,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.read(kidId, "plan.json", []),
       ibis.listWorksheets(kidId),
       ibis.read(kidId, "days.json", {}),
+      ibis.read(kidId, "topics.json", []),
+      ibis.read(kidId, "material.json", []),
     ]);
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material });
   }, [kidId]);
 
   useEffect(() => {

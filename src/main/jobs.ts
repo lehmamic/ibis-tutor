@@ -15,6 +15,7 @@ import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
+import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, readTopics } from "./topics.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
 // ---------- 2. Draw an avatar ----------
@@ -63,12 +64,15 @@ async function startMaterial(kidId: string, source: { source: "file" | "text"; f
 
 export const saveJob = (kidId: string, job: Job) => writeJson(jobFile(kidId, job.id), job);
 
-// Claude makes new exercises for one subject, aimed at the kid's stumbling blocks. They go to the inbox, too.
-export async function makeExercises(kidId: string, subjectId: string, notify: () => void): Promise<void> {
+// Claude makes new exercises for one subject (or one topic of it), aimed at the kid's stumbling blocks. They go to the inbox, too.
+export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId?: string): Promise<void> {
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const subject = subjects.find((s) => s.id === subjectId);
   if (!subject) throw new Error("Fach nicht gefunden");
-  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + subject.name, status: "running", created: new Date().toISOString() };
+  const topic = topicId ? (await readTopics(kidId)).find((t) => t.id === topicId && t.subject === subject.id) : undefined;
+  if (topicId && !topic) throw new Error("Thema nicht gefunden");
+  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + (topic ? topic.name : subject.name),
+    ...(topic ? { topicId: topic.id } : {}), status: "running", created: new Date().toISOString() };
   await writeJson(jobFile(kidId, job.id), job);
   notify();
   await runJob(kidId, job, notify);
@@ -154,6 +158,14 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
   const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
   if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
+  // The topic: one of the subject's topics, or the name of a new one (made when the material is approved).
+  const topic = subject ? (await readTopics(kidId)).find((t) => t.id === data.topic && t.subject === subject.id) : undefined;
+  if (topic) { job.topicId = topic.id; delete job.suggestedTopic; }
+  else {
+    delete job.topicId;
+    const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : job.topics[0]);
+    if (name) job.suggestedTopic = name; else delete job.suggestedTopic;
+  }
   const goals = await readKidFile(kidId, "goals.json", []);
   const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
   if (goal) job.goalId = goal.id; else delete job.goalId;
@@ -203,9 +215,11 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
-  const context = JSON.stringify({ subjects: subjects.map((s) => ({ id: s.id, name: s.name })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate, topics: g.topics })) });
+  const topics = await readTopics(kidId);
+  const context = JSON.stringify({ subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
+    topics: topics.map((t) => ({ id: t.id, subject: t.subject, name: t.name, ...(t.status === "done" ? { done: true } : {}) })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate, topics: g.topics })) });
   const instructions = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
-    "Find the subject (one of the kid's subjects), the topics and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
+    "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
     "Never copy names, addresses, e-mails or other private details of the kid or the family.";
   if (job.text) return askClaude({ instructions, prompt: `${context}\n\nMaterial as text (typed by the kid or the parents):\n${job.text}`, folder, tools: ["Skill"] });
   const file = path.basename(job.file);
@@ -218,12 +232,15 @@ async function exercisesAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const subject = subjects.find((s) => s.id === job.subjectId);
   if (!subject) throw new Error("Das Fach gibt es nicht mehr.");
   const profile = await readKidFile(kidId, "profile.json", {} as Profile);
-  const words = (await readKidFile(kidId, "words.json", [])).filter((w) => w.subject === subject.id).slice(0, 60);
-  const tasks = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id).slice(0, 20);
+  const topic = job.topicId ? (await readTopics(kidId)).find((t) => t.id === job.topicId) : undefined;
+  if (job.topicId && !topic) throw new Error("Das Thema gibt es nicht mehr.");
+  const fits = (x: { subject: string; topicId?: string }) => x.subject === subject.id && (!topic || x.topicId === topic.id);
+  const words = (await readKidFile(kidId, "words.json", [])).filter(fits).slice(0, 60);
+  const tasks = (await readKidFile(kidId, "tasks.json", [])).filter(fits).slice(0, 20);
   const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis:material» für das JSON-Format. " +
     `Das Kind ist ${profile.age || 11} Jahre alt. Erstelle 15 neue, abwechslungsreiche Übungen mit Stufen 1 bis 5, ` +
     "vor allem zu den Stolpersteinen. Bleib beim Stoff aus den Wörtern und bisherigen Aufgaben. Antworte NUR mit JSON (kind = \"exercises\").";
-  const prompt = JSON.stringify({ fach: subject.name, stolpersteine: subject.stumblingBlocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });
+  const prompt = JSON.stringify({ fach: subject.name, ...(topic ? { thema: topic.name } : {}), stolpersteine: subject.stumblingBlocks, woerter: words.map((w) => [w.question, w.answer]), bisherigeAufgaben: tasks.map((t) => t.question) });
   return askClaude({ instructions, prompt, folder: kidFolder(kidId), tools: ["Skill"] });
 }
 
@@ -297,6 +314,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     job.subjectId = subject.id;
     job.subject = subject.name;
   }
+  if (approve) await resolveTopic(kidId, job);
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
     await addToPractice(kidId, job, job.result);
@@ -305,6 +323,16 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   await writeJson(file, job);
   if (job.materialId) await updateFromJob(kidId, job);
   return true;
+}
+
+// Approved material always has a topic: the one Claude found, else the topic it suggested (made now when
+// the subject has none with that name), else the first tag, else DEFAULT_TOPIC.
+async function resolveTopic(kidId: string, job: Job): Promise<void> {
+  const topics = await readTopics(kidId);
+  if (job.topicId && topics.some((t) => t.id === job.topicId && t.subject === job.subjectId)) { delete job.suggestedTopic; return; }
+  const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || job.topics?.[0] || DEFAULT_TOPIC, true);
+  job.topicId = topic.id;
+  delete job.suggestedTopic;
 }
 
 // Words and tasks go into practising, stumbling blocks into the subject.
@@ -317,13 +345,13 @@ async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["r
   const addWords = !words.some(fromThis);
   if (addWords && result.words.length) {
     result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
-      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
+      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}), ...(job.topicId ? { topicId: job.topicId } : {}) }));
     await writeKidFile(kidId, "words.json", words);
   }
   const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
   const addTasks = !tasks.some(fromThis);
   if (addTasks && result.tasks.length) {
-    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
+    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}), ...(job.topicId ? { topicId: job.topicId } : {}) }));
     await writeKidFile(kidId, "tasks.json", tasks);
   }
   // The subject counts the material once: when some of its words or tasks came in just now (a half saved

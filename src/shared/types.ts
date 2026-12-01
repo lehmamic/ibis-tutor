@@ -33,6 +33,20 @@ export type Subject = {
   fromMaterial?: boolean; // made for material without a fitting subject: removed again when it is empty after a correction
 };
 
+// A topic of a subject, e.g. "Dezimalzahlen" in Mathe or "Unité 2" in Französisch (topics.json).
+// Material, words and exercises belong to one topic (topicId), so Ibis only reads what fits.
+// The short tags inside a topic ("Stellenwerte", "Runden") stay in Task.topic and MaterialEntry.topics.
+// "done": finished in school, only used for repeating.
+export type TopicStatus = "active" | "done";
+export type Topic = {
+  id: string;
+  subject: SubjectId;
+  name: string;
+  status: TopicStatus;
+  created: string;
+  fromMaterial?: boolean; // made when material was approved (Claude suggested the name)
+};
+
 export type AppointmentType = "exam" | "homework";
 
 export type Appointment = {
@@ -44,7 +58,7 @@ export type Appointment = {
   minutes?: number;
 };
 
-export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string; topic?: string; materialId?: string };
+export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string; topic?: string; materialId?: string; topicId?: string };
 
 // ---------- Exercises ----------
 // The question is a list of parts: plain text, or { big: "…" } for the important part (shown big and blue).
@@ -69,6 +83,7 @@ export type Task = {
   wordId?: string;          // for flashcards
   source?: string;          // which material it came from
   materialId?: string;      // the entry in material.json it came from
+  topicId?: string;         // the topic (topics.json) it belongs to
 };
 
 // Flashcards: for each word id, which box it is in and when it was practised last.
@@ -88,6 +103,7 @@ export type Session = {
   goalId?: string;      // the learning goal this session belongs to
   stepId?: string;      // the plan step it ticked off
   worksheetId?: string; // for a checked worksheet
+  topicId?: string;     // practised only this topic
 };
 
 // ---------- Learning goals and the plan ----------
@@ -139,6 +155,7 @@ export type WorksheetRecord = {
   stepId?: string;
   title: string;
   focus?: string[];         // the topics the sheet is about (missing or empty = mixed)
+  topicId?: string;         // a sheet made for one topic (topics.json)
   test: boolean;            // a practice test (no hints)
   tasks: Task[];
   created: string;
@@ -161,7 +178,8 @@ export type MaterialEntry = {
   file?: string;
   text?: string;
   subject: SubjectId | null; // null while nobody knows (Claude did not find a fitting subject)
-  topics: string[];
+  topicId?: string;          // the topic (topics.json), once approved or chosen
+  topics: string[];          // short tags of what is inside, e.g. "Stellenwerte"
   goalId?: string;
   jobId: string;
   status: JobStatus;
@@ -189,6 +207,8 @@ export type Job = {
   topics?: string[];
   goalId?: string;
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
+  topicId?: string;                 // the topic it goes to (an existing one, or made on approval)
+  suggestedTopic?: string;          // a name for a new topic, when none of the subject's topics fits
   kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
   worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)
@@ -346,6 +366,7 @@ export type KidFiles = {
   "plan.json": PlanStep[];
   "material.json": MaterialEntry[];
   "days.json": DayTimes;
+  "topics.json": Topic[];
 };
 export type KidFileName = keyof KidFiles;
 
@@ -380,7 +401,7 @@ export type IbisApi = {
   parentLogin: (password: string) => Promise<boolean>;
   parentLogout: () => Promise<true>;
   drawAvatar: (description: string) => Promise<AvatarAnswer>;
-  makeExercises: (id: string, subjectId: string) => Promise<Maybe<true>>;
+  makeExercises: (id: string, subjectId: string, topicId?: string) => Promise<Maybe<true>>;
   uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   addMaterialText: (id: string, text: string) => Promise<Maybe<true>>;
   correctMaterial: (id: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }) => Promise<Maybe<MaterialEntry>>;
@@ -390,7 +411,7 @@ export type IbisApi = {
   inbox: (id: string) => Promise<Job[]>;
   decide: (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
-  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }) => Promise<Maybe<WorksheetRecord>>;
+  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
@@ -405,7 +426,11 @@ export type IbisApi = {
   ibisView: (id: string) => Promise<Maybe<IbisView>>;
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
-  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
+  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
+  addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
+  updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
+  mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
+  moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;

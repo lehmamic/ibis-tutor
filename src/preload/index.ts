@@ -60,6 +60,11 @@ const api = {
   materialOverview: ask("material:overview"), // parents only
   withdrawMaterial: ask("material:withdraw"), // parents only
   retryJob: ask("inbox:retry"),
+  // topics of a subject
+  addTopic: ask("topics:add"),
+  updateTopic: ask("topics:update"),
+  mergeTopic: ask("topics:merge"),
+  moveMaterial: ask("topics:moveMaterial"),
   // worksheet as PDF
   createWorksheet: ask("worksheets:create"),
   listWorksheets: ask("worksheets:list"),

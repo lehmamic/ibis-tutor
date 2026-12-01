@@ -8,6 +8,7 @@
 import { locked as lockedKey, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
+import { DEFAULT_TOPIC, findOrMakeTopic, readTopics } from "./topics.ts";
 import type { Job, MaterialEntry } from "../shared/types.ts";
 
 const locks = new Map<string, Promise<unknown>>();
@@ -39,6 +40,7 @@ export function updateFromJob(kidId: string, job: Job): Promise<void> {
       words: job.result?.words.length ?? 0, tasks: job.result?.tasks.length ?? 0,
     });
     if (job.goalId) entry.goalId = job.goalId; else delete entry.goalId;
+    if (job.topicId) entry.topicId = job.topicId; else delete entry.topicId;
     await writeKidFile(kidId, "material.json", list);
   });
 }
@@ -80,8 +82,15 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
   if (change.goalId && !goals.some((g) => g.id === change.goalId)) throw new Error("Unknown goal");
   const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
   const before = job?.subjectId || entry.subject; // the subject the material had
+  // Another subject: the topic goes along by its name (the new subject gets a topic with that name).
+  const moving = !!subject && !!before && before !== subject.id;
+  const oldTopic = (await readTopics(kidId)).find((t) => t.id === (job?.topicId || entry.topicId));
+  let topicId: string | undefined;
+  if (moving && entry.status === "approved") topicId = (await findOrMakeTopic(kidId, subject!.id, oldTopic?.name || DEFAULT_TOPIC, true)).id;
   if (job) {
     if (subject) { job.subjectId = subject.id; job.subject = subject.name; }
+    if (topicId) job.topicId = topicId;
+    else if (moving) { delete job.topicId; if (oldTopic) job.suggestedTopic = oldTopic.name; } // waiting: the topic is made on approval
     if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
     if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
     await saveJob(kidId, job);
@@ -90,10 +99,10 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
   // Approved material: its tasks and words move along.
   if (entry.status === "approved" && (subject || change.topics)) {
     const tasks = await readKidFile(kidId, "tasks.json", []);
-    for (const t of tasks) if (t.materialId === materialId && subject) t.subject = subject.id;
+    for (const t of tasks) if (t.materialId === materialId && subject) { t.subject = subject.id; if (topicId) t.topicId = topicId; }
     await writeKidFile(kidId, "tasks.json", tasks);
     const words = await readKidFile(kidId, "words.json", []);
-    for (const w of words) if (w.materialId === materialId) { if (subject) w.subject = subject.id; if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
+    for (const w of words) if (w.materialId === materialId) { if (subject) { w.subject = subject.id; if (topicId) w.topicId = topicId; } if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
     await writeKidFile(kidId, "words.json", words);
     if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.id ?? "", job?.result?.stumblingBlocks ?? [], words, tasks);
   }
@@ -145,16 +154,16 @@ async function withdrawNow(kidId: string, materialId: string): Promise<void> {
 
 // For the parents: subject → topic → entries, each with how well the kid solves its tasks.
 export async function materialOverview(kidId: string): Promise<object> {
-  const [list, subjects, goals, tasks, sessions, jobs] = await Promise.all([
+  const [list, subjects, goals, tasks, sessions, jobs, topicList] = await Promise.all([
     readKidFile(kidId, "material.json", []), readKidFile(kidId, "subjects.json", []), readKidFile(kidId, "goals.json", []),
-    readKidFile(kidId, "tasks.json", []), recentSessions(kidId, 200), inbox(kidId),
+    readKidFile(kidId, "tasks.json", []), recentSessions(kidId, 200), inbox(kidId), readTopics(kidId),
   ]);
   const record: Record<string, { right: number; all: number }> = {};
   for (const s of sessions) for (const t of s.tasks) if (t.taskId) { const r = (record[t.taskId] ??= { right: 0, all: 0 }); r.all++; if (t.correct) r.right++; }
   const bySubject = new Map<string, Map<string, object[]>>();
   for (const e of list.slice().sort((a, b) => b.created.localeCompare(a.created))) {
     const subject = subjects.find((s) => s.id === e.subject)?.name ?? "Ohne Fach";
-    const topic = e.topics[0] || "Allgemein";
+    const topic = topicList.find((t) => t.id === e.topicId)?.name || e.topics[0] || "Allgemein";
     let ids = tasks.filter((t) => t.materialId === e.id).map((t) => t.id);
     if (!ids.length) { const title = jobs.find((j) => j.id === e.jobId)?.title; ids = tasks.filter((t) => title && t.source === title).map((t) => t.id); } // older material
     const done = ids.map((id) => record[id]).filter(Boolean);

@@ -162,7 +162,7 @@ function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, onS
     overview: <Today />,
     plan: <Plan />,
     appointments: <Plan />, // older links: appointments and worksheets are part of the plan now
-    subjects: <Subjects subjectId={detail} />,
+    subjects: <Subjects subjectId={detail} topicId={extra} />,
     practice: <Practice subjectId={detail} stepId={extra} />,
     tutor: <Tutor />,
     material: <Material />,

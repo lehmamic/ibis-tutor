@@ -34,8 +34,13 @@ const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "b
 };
 
 export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
-  const { profile, subjects, reload } = useKid();
+  const { profile, subjects, topics, reload } = useKid();
   const adults = useAdults();
+  // «› Dezimalzahlen», or «› Unité 3 (neues Thema)» when the topic is made on approval
+  const topicLabel = (job: Job) => {
+    const name = topics.find((t) => t.id === job.topicId)?.name;
+    return name ? " › " + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : "";
+  };
   const [error, setError] = useState("");
   const [needPassword, setNeedPassword] = useState<null | { job: Job; approve: boolean }>(null);
   const [newSubject, setNewSubject] = useState<Record<string, string>>({}); // job id → name of a new subject
@@ -70,7 +75,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
         <ListRow key={job.id} $columns="1fr auto">
           <Stack $gap="var(--space-1)">
             <h3>{job.title}</h3>
-            <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
+            <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{topicLabel(job)}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
             {/* Adults correct the subject after it was taken over (their material does not wait). */}
             {job.materialId && (adults ? job.status === "approved" : job.status === "waiting") && (
               <Row>

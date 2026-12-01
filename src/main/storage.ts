@@ -13,6 +13,7 @@
 //   └─ kids/<id>/
 //      ├─ profile.json           nickname, picture, class, stars …
 //      ├─ subjects.json          subjects with level and stumbling blocks
+//      ├─ topics.json            topics of the subjects (e.g. "Dezimalzahlen"); material, words and tasks have a topicId
 //      ├─ appointments.json      exams and homework
 //      ├─ flashcards.json        which box of the flashcard system each word is in
 //      ├─ words.json             words from uploaded material (after parents approved)
@@ -44,7 +45,7 @@ export const HOME = HOME_CHOICE.home;
 export const LEGACY_HOME: string | null = HOME_CHOICE.source === "default" ? path.join(os.homedir(), ".ibis-studio") : null;
 
 // The user interface may only read and write these files. This protects against tricks like "../../secret".
-const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json"];
+const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json", "topics.json"];
 
 // The user interface may only write these. Everything else changes through checked functions in the engine room.
 export const UI_WRITABLE: readonly KidFileName[] = ["subjects.json", "flashcards.json"];

@@ -14,8 +14,9 @@ import { ACCENTS, Accents, AskRow, Choices, CoachBubble, CoachDots, CoachRow, Fe
 import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.tsx";
 
 // Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
-export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn"): Promise<string | null> {
-  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode });
+// With a topic, the session stays inside that topic.
+export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string): Promise<string | null> {
+  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}) });
   if (failed(r)) return r.error;
   goTo("tutor");
   return null;

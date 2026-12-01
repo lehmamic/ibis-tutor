@@ -218,8 +218,13 @@ export class IbisHost {
   }
 
   // ---------- Practice ----------
-  async startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
+  async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
     let subjectId = input.subjectId;
+    // A practice on one topic: only its tasks and words (the topic page).
+    const topic = input.topicId ? (await readKidFile(this.kidId, "topics.json", [])).find((t) => t.id === input.topicId) : undefined;
+    if (input.topicId && !topic) throw new Error("Unknown topic: " + input.topicId);
+    if (topic && subjectId && topic.subject !== subjectId) throw new Error("The topic belongs to another subject.");
+    if (topic) subjectId = topic.subject;
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
     if (step) subjectId = step.subject;
@@ -236,7 +241,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, mode });
+    }, { stepId: step?.id, goalId: step?.goalId, topicId: step ? undefined : topic?.id, mode });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);
@@ -247,7 +252,7 @@ export class IbisHost {
       onExit: (error) => { ep.exited(error); this.deps.server.remove(ep); this.changed(); },
     });
     ep.connect(conversation);
-    const about = step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).` : "";
+    const about = !step && topic ? ` Only the topic "${topic.name}": list_tasks and list_due_words show only its tasks and words.` : step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).` : "";
     const test = mode === "test" ? " This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session." : "";
     ep.tell((subject
       ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`

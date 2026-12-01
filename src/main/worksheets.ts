@@ -14,7 +14,7 @@ import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 
 export type Print = (html: string) => Promise<Buffer>;
-export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
+export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; topicId?: string; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: they look alike in handwriting
 const MIN_TASKS = 4, MAX_TASKS = 20;
@@ -48,7 +48,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   }
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
   const sheet: WorksheetRecord = {
-    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId,
+    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(input.topicId ? { topicId: input.topicId } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
     ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
@@ -68,8 +68,10 @@ export const fitsTopic = (topic: string, focus: string[]): boolean => {
 // Without Ibis: pick tasks by the fixed rule, around the subject's level and the focus.
 //   stepId          → for this plan step (its focus; a practice test gets more tasks)
 //   goalId (+topic) → a free sheet for a goal: one topic, or mixed over all topics of the goal
+//   topicId         → only the tasks of one topic (topics.json), mixed over its tags
 //   subjectId       → mixed over the whole subject
-export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string }, print: Print): Promise<WorksheetRecord> {
+export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }, print: Print): Promise<WorksheetRecord> {
+  if (input.topicId && !input.stepId && !input.goalId) return topicWorksheet(kidId, input.topicId, print);
   const step = input.stepId ? (await readKidFile(kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
   if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
   const goalId = step?.goalId ?? input.goalId;
@@ -90,5 +92,19 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   return createWorksheet(kidId, {
     subject: subject.id, title, stepId: step?.id, goalId: goal?.id ?? step?.goalId, focus: topic ? [topic] : step?.focus,
     test: step?.kind === "practiceTest", minutes: step?.minutes, taskIds: chosen.map((t) => t.id),
+  }, print);
+}
+
+// A sheet from the tasks of one topic, around the subject's level.
+async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
+  const topic = (await readKidFile(kidId, "topics.json", [])).find((t) => t.id === topicId);
+  if (!topic) throw new Error("Unknown topic");
+  const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
+  if (!subject) throw new Error("Unknown subject");
+  const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && t.topicId === topic.id);
+  if (pool.length < MIN_TASKS) throw new Error(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
+  const chosen = pickTasks(pool, subject.level, 10);
+  return createWorksheet(kidId, {
+    subject: subject.id, title: topic.name, topicId: topic.id, focus: [...new Set(chosen.map((t) => t.topic))], taskIds: chosen.map((t) => t.id),
   }, print);
 }

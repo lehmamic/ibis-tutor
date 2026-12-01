@@ -57,11 +57,27 @@ Ibis sitzt rechts auf jeder Seite (`components/IbisPanel.tsx`). Du kannst alles 
 1. Auf der Seite **Material** ziehst du ein Foto hinein oder schreibst auf, was du lernen musst (`pages/Material.tsx`). Ein Fach musst du nicht wählen.
 2. Die Oberfläche ruft `window.ibis.uploadMaterial(…)` auf. Die Brücke gibt das an den Maschinenraum weiter.
 3. Der Maschinenraum prüft den Dateinamen, speichert das Foto in `material/` und startet `readMaterial` (`main/jobs.ts`).
-4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Themen und das passende Lernziel; du kannst das vor der Freigabe korrigieren (Erwachsene nach der Übernahme, auf der Seite Material).
+4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Thema (eines der Themen des Fachs oder den Namen für ein neues), Stichworte und das passende Lernziel; du kannst Fach und Stichworte vor der Freigabe korrigieren (Erwachsene nach der Übernahme, auf der Seite Material).
 5. Claude antwortet mit JSON. `clean()` und `cleanTask()` werfen alles weg, was nicht passt, zum Beispiel eine Auswahlaufgabe, bei der die richtige Antwort fehlt.
 6. Das Ergebnis landet im **Eingang** (`inbox/`). Die Oberfläche bekommt die Nachricht «news» und lädt neu.
-7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Profil gibt es eine Übersicht nach Fach und Thema (`material.ts`). Für Erwachsene (Modus «Erwachsene») gibt der Maschinenraum das Ergebnis gleich selbst frei. Ohne passendes Fach legt er eines an (Vorschlag von Claude, sonst das erste Thema), ein Fach mit gleichem Namen wird wiederverwendet.
+7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`, jedes mit dem Thema (`topicId`). Ein neues Thema wird erst bei der Freigabe angelegt; ein Thema mit gleichem Namen im Fach wird wiederverwendet. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Profil gibt es eine Übersicht nach Fach und Thema (`material.ts`). Für Erwachsene (Modus «Erwachsene») gibt der Maschinenraum das Ergebnis gleich selbst frei. Ohne passendes Fach legt er eines an (Vorschlag von Claude, sonst das erste Thema), ein Fach mit gleichem Namen wird wiederverwendet.
 8. Auf der Seite **Üben** führt Ibis (Claude) durch die Übung, siehe unten. Ohne Claude wählt `pickTasks` passende Übungen aus, und `nextDifficulty` passt die Stufe an.
+
+## Fächer und Themen
+
+Jedes Fach hat Themen (`topics.json`), zum Beispiel «Dezimalzahlen» in Mathe oder «Unité 2» in Französisch. Material, Wörter, Übungen und Arbeitsblätter gehören zu genau einem Thema (`topicId`). Darunter gibt es kleine Stichworte (`Task.topic`, z.B. «Runden»), wie bisher.
+
+```
+ Fach (subjects.json)        Thema (topics.json)              darin (topicId)
+ Mathe              ──▶     Dezimalzahlen   aktuell   ──▶   Material · Wörter · Übungen · Blätter
+                     ──▶     Brüche          aktuell          Stichworte: Stellenwerte, Runden …
+                     ──▶     Winkel          abgeschlossen    (nur noch zum Wiederholen)
+```
+
+- **Warum:** Ibis muss nicht mehr alles eines Fachs lesen und selbst entscheiden, was dazugehört. Eine Übung, ein Blatt oder neue Übungen, die auf der Seite eines Themas starten, bleiben in diesem Thema (`practiceStart` mit `topicId`, `list_tasks` und `list_due_words` zeigen dann nur dieses Thema).
+- **Wer ändert Themen:** Claude schlägt das Thema beim Lesen vor. Das Kind kann auf der Fachseite Themen anlegen, umbenennen, abschliessen, zwei zusammenführen und Material in ein anderes Thema verschieben (`src/main/topics.ts`). Übungen und Wörter gehen dabei immer mit.
+- **Alte Ordner:** Migration v4 legt pro Fach mit Inhalt ein Thema «Bisheriger Stoff» an und hängt alles daran. Man kann es umbenennen oder aufteilen.
+- **Die Seiten:** `#subjects` (alle Fächer), `#subjects/<fach>` (Themen des Fachs), `#subjects/<fach>/<thema>` (ein Thema: wie gut es sitzt, was drin ist, Stolpersteine, Material, Blätter, Lernziele). Heute, Üben und Lernplan zeigen noch keine Themen.
 
 ## Eine Übung mit Ibis im Detail
 
@@ -92,7 +108,7 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 
 | Skill | Wofür |
 |---|---|
-| `ibis:material` | Fotos, PDFs und Texte lesen, Fach und Thema erkennen, Übungen daraus machen |
+| `ibis:material` | Fotos, PDFs und Texte lesen, Fach, Thema und Stichworte erkennen, Übungen daraus machen |
 | `ibis:companion` | der Nachhilfelehrer nebenan: begrüssen, Ziele planen, auf Ergebnisse reagieren |
 | `ibis:practice-session` | eine Übung führen: Ablauf, Werkzeuge, Regeln, Prüfungsmodus |
 | `ibis:worksheet-check` | ein ausgefülltes Blatt vom Foto ablesen (ohne zu bewerten) |

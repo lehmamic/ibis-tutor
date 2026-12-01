@@ -362,7 +362,7 @@ test("v3: a folder for adults names the profile used last, kids and new folders 
   await write(path.join(adults, "kids/no-dates/profile.json"), { id: "no-dates" });
   await write(path.join(adults, "kids/broken/profile.json"), "{ not json");
   const report = await migrate({ home: adults, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS, log: quiet });
-  assert.equal(report.to, 3);
+  assert.equal(report.to, MIGRATIONS.length);
   assert.equal(report.failed, undefined);
   assert.ok(report.backup);
   assert.deepEqual(await settingsOf(adults), { mode: "adults", model: "opus", adultProfile: "zoe-2" });
@@ -395,4 +395,43 @@ test("v3: a folder for adults names the profile used last, kids and new folders 
   await write(path.join(broken, "settings.json"), "{ not json");
   await run(broken);
   assert.equal(await fs.readFile(path.join(broken, "settings.json"), "utf8"), "{ not json");
+});
+
+test("v4: words, tasks and approved material get one topic per subject, safe to run twice", async () => {
+  const run = (home: string) => MIGRATIONS[3].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+  const home = await tempDir("v4a");
+  await write(path.join(home, "version.json"), { format: 3, app: "1.0.0-alpha.5", migrations: [] });
+  await write(path.join(home, "kids/kim/subjects.json"), [{ id: "ma", name: "Mathe" }, { id: "fr", name: "Französisch" }, { id: "mu", name: "Musik" }]);
+  await write(path.join(home, "kids/kim/words.json"), [{ id: "w1", subject: "fr", question: "die Mutter", answer: "la mère" }]);
+  await write(path.join(home, "kids/kim/tasks.json"), [{ id: "t1", subject: "ma", topic: "Runden" }, { id: "t2", subject: "fr", topic: "Begleiter" }, { id: "t3", subject: "gone", topic: "x" }]);
+  await write(path.join(home, "kids/kim/material.json"), [{ id: "m1", subject: "ma", status: "approved", topics: [] }, { id: "m2", subject: "ma", status: "waiting", topics: [] }]);
+
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS, log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 4);
+  const topics = await read(home, "topics.json");
+  assert.deepEqual(topics.map((t: { id: string; subject: string; name: string }) => [t.id, t.subject, t.name]).sort(),
+    [["tp-fr-bisher", "fr", "Bisheriger Stoff"], ["tp-ma-bisher", "ma", "Bisheriger Stoff"]]); // Musik has nothing: no topic
+  assert.deepEqual((await read(home, "tasks.json")).map((t: { topicId?: string }) => t.topicId), ["tp-ma-bisher", "tp-fr-bisher", undefined]);
+  assert.equal((await read(home, "words.json"))[0].topicId, "tp-fr-bisher");
+  const material = await read(home, "material.json");
+  assert.equal(material[0].topicId, "tp-ma-bisher");
+  assert.equal(material[1].topicId, undefined); // waiting: gets its topic on approval
+
+  // a second run (e.g. after a crash) adds nothing twice and keeps a renamed topic
+  topics[0].name = "Dezimalzahlen";
+  await write(path.join(home, "kids/kim/topics.json"), topics);
+  await run(home);
+  const again = await read(home, "topics.json");
+  assert.equal(again.length, 2);
+  assert.equal(again[0].name, "Dezimalzahlen");
+
+  // broken or missing files do not crash
+  const broken = await tempDir("v4b");
+  await write(path.join(broken, "kids/kim/subjects.json"), "{ not json");
+  await write(path.join(broken, "kids/kim/tasks.json"), [{ id: "t1", subject: "ma" }]);
+  await run(broken);
+  assert.equal(await exists(path.join(broken, "kids/kim/topics.json")), false);
+  await run(await tempDir("v4c")); // no kids folder at all
 });
