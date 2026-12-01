@@ -6,12 +6,13 @@
 //        Missing means: the very first start, the app asks.
 // model: the Claude model for everything Claude does (Ibis, reading material, checking worksheets).
 // theme: "system" (like the computer), "light" or "dark".
+// updates: { auto, channel, lastCheck } for updating the app (see updates.ts).
 //
 // The settings are kept in memory too, because the parents' lock asks for the mode on every message.
 
 import path from "node:path";
 import { HOME, readJson, writeJson } from "./storage.ts";
-import { DEFAULT_MODEL, type AppMode, type AppSettings, type AppTheme } from "../shared/types.ts";
+import { DEFAULT_MODEL, type AppMode, type AppSettings, type AppTheme, type UpdateSettings } from "../shared/types.ts";
 
 const FILE = () => path.join(HOME, "settings.json");
 let current: AppSettings = {};
@@ -26,6 +27,15 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (r.mode === "kids" || r.mode === "adults") out.mode = r.mode;
   if (validModel(r.model)) out.model = r.model;
   if (r.theme === "system" || r.theme === "light" || r.theme === "dark") out.theme = r.theme;
+  if (r.updates && typeof r.updates === "object" && !Array.isArray(r.updates)) out.updates = cleanUpdates(r.updates as Record<string, unknown>);
+  return out;
+}
+
+function cleanUpdates(u: Record<string, unknown>): UpdateSettings {
+  const out: UpdateSettings = {};
+  if (typeof u.auto === "boolean") out.auto = u.auto;
+  if (u.channel === "stable" || u.channel === "prerelease") out.channel = u.channel;
+  if (typeof u.lastCheck === "string" && !Number.isNaN(Date.parse(u.lastCheck))) out.lastCheck = u.lastCheck;
   return out;
 }
 
@@ -42,11 +52,22 @@ export const theme = (): AppTheme => current.theme ?? "system";
 // The model for every Claude call. IBIS_TUTOR_MODEL (for trying things out) wins.
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;
 
-export async function saveSettings(change: AppSettings): Promise<AppSettings> {
-  // Read the file again first: it may hold fields a newer version wrote; we keep them.
-  const raw = await readJson<Record<string, unknown>>(FILE(), {});
-  const next = { ...(raw && typeof raw === "object" ? raw : {}), ...cleanSettings(change) };
-  await writeJson(FILE(), next);
-  current = cleanSettings(next);
-  return current;
+// Saves run one after the other: two at the same time (e.g. the update check and a theme change) would
+// both read the old file, and the second write would drop the first change.
+let queue: Promise<unknown> = Promise.resolve();
+export function saveSettings(change: AppSettings): Promise<AppSettings> {
+  const run = queue.then(async () => {
+    // Read the file again first: it may hold fields a newer version wrote; we keep them.
+    const raw = await readJson<Record<string, unknown>>(FILE(), {});
+    const old: Record<string, unknown> = raw && typeof raw === "object" ? raw : {};
+    const clean = cleanSettings(change);
+    const next: Record<string, unknown> = { ...old, ...clean };
+    // «updates» is merged one level deeper, so its fields from a newer version stay too.
+    if (clean.updates && old.updates && typeof old.updates === "object" && !Array.isArray(old.updates)) next.updates = { ...old.updates, ...clean.updates };
+    await writeJson(FILE(), next);
+    current = cleanSettings(next);
+    return current;
+  });
+  queue = run.catch(() => {});
+  return run;
 }

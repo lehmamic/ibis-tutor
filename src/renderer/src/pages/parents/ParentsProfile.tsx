@@ -18,6 +18,7 @@ import { useDropdown } from "../../lib/useDropdown.ts";
 import { Badge, Brand, MeButton, Menu, NavLink, ProfileArea, Side } from "../../components/Sidebar.styled.tsx";
 import { Muted, Stack } from "../../components/ui.styled.tsx";
 import { ChevronDown, ChevronUp, Icon, Inbox, Library, Lock, Settings, TrendingUp, Users } from "../../components/Icon.tsx";
+import { UpdateNotice } from "../../components/UpdateNotice.tsx";
 import { MaterialOverview } from "../../dialogs/MaterialOverview.tsx";
 import { AdminLayout, AdminMain, KidChip, KidChips, ParentName, ParentPicture } from "./parents.styled.tsx";
 import { KidsTab } from "./KidsTab.tsx";
@@ -99,6 +100,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
             </NavLink>
           ))}
         </nav>
+        <UpdateNotice />
         <ProfileArea ref={menu.areaRef}>
           <MeButton ref={menu.buttonRef} type="button" {...menu.buttonProps}>
             <ParentPicture><Icon of={adults ? Settings : Lock} size={22} /></ParentPicture>

@@ -56,7 +56,7 @@ Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) in
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
-Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Die Eltern können in den Einstellungen einen anderen Ordner wählen. Die Wahl steht in `location.json` im Konfigurationsordner der App (macOS: `~/Library/Application Support/Ibis Tutor/`), siehe `src/main/location.ts`. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev` (geht allem anderen vor).
+Die Daten liegen in `~/.ibis-tutor`, pro Kind ein Ordner. Die Eltern können in den Einstellungen einen anderen Ordner wählen. Die Wahl steht in `location.json` im Konfigurationsordner der App (macOS: `~/Library/Application Support/Ibis Tutor/`), siehe `src/main/location.ts`. Zum Ausprobieren mit einem anderen Ordner: `IBIS_HOME=/tmp/ibis-test npm run dev` (geht allem anderen vor; weitere Variablen unter «Updates»).
 
 ## Eltern-Profil und Einstellungen
 
@@ -68,7 +68,8 @@ In den Einstellungen:
 - **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
 - **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
 - **Darstellung**: hell, dunkel oder nach der Systemeinstellung.
-- **Eltern-Passwort** ändern und die Version der App.
+- **Eltern-Passwort** ändern.
+- **Updates**: Version, wann zuletzt geprüft wurde (mit «Nach Updates suchen»), automatische Updates ein/aus und der Kanal (siehe «Updates»).
 
 Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile kommen nach `deleted/` im Datenordner.
 
@@ -79,13 +80,38 @@ Die Einstellungen stehen in `settings.json` im Datenordner. Gelöschte Profile k
 Auf GitHub laufen zwei Workflows (`.github/workflows/`):
 
 - **Build**: bei jedem Push auf `main` und bei jedem Pull Request. Prüft (`typecheck`, `test`) und packt die App, nur ad hoc signiert. Das `.dmg` hängt am Lauf unter «Artifacts».
-- **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, signiert und notarisiert sie, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg`. Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
+- **Release**: von Hand starten (Actions → Release → Run workflow). Nimmt die Version aus `package.json`, baut die App, signiert und notarisiert sie, setzt das Tag `v<version>` auf den Commit und veröffentlicht ein GitHub-Release mit dem `.dmg` und den Dateien für die Updates in der App (siehe «Updates»). Versionen mit `-` (z.B. `1.0.0-alpha.4`) werden als Pre-Release markiert. Vorher die Version hochzählen, sonst bricht der Workflow ab, weil das Tag schon existiert.
 
 Windows kommt später dazu: `electron-builder.yml` hat schon einen `win`-Teil, im Build-Workflow muss nur der Windows-Eintrag in der Matrix aktiviert werden.
 
 Der Release signiert die App mit dem Apple-Zertifikat «Developer ID Application» und lässt sie von Apple notarisieren. Zertifikat und Schlüssel liegen als Secrets auf GitHub; wie man sie einrichtet und erneuert, steht in [docs/signieren.md](docs/signieren.md).
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
+
+## Updates
+
+Die App aktualisiert sich selbst aus den [GitHub-Releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/updates.ts` für die Regeln, `src/main/updateEngine.ts` mit [electron-updater](https://www.electron.build/auto-update) für Download und Installation):
+
+- **Automatische Updates** (Standard: an): Kurz nach dem Start und dann alle 4 Stunden sucht die App nach einer neueren Version und lädt sie im Hintergrund. Unten links erscheint «Update bereit», ein Klick auf «Jetzt installieren» startet die App mit der neuen Version neu. Wer nicht klickt, bekommt sie beim nächsten Beenden.
+- Ausgeschaltet sucht die App nur, wenn die Eltern «Nach Updates suchen» drücken; gefundene Versionen lädt sie erst nach «Herunterladen und installieren».
+- **Kanal** «Stabil» nimmt nur fertige Versionen, «Vorabversionen» auch Pre-Releases (`1.2.0-beta.1`). Test-Versionen heissen immer `alpha.N` oder `beta.N` (der Release-Workflow prüft das): andere Wörter wie `rc` findet electron-updater nicht, und von `beta` geht es nicht mehr zurück zu `alpha`. Wird die App zum ersten Mal mit einer Vorabversion geöffnet, ist «Vorabversionen» eingestellt, sonst «Stabil».
+- Die Einstellungen stehen in `settings.json` unter `updates` (`auto`, `channel`, `lastCheck`). Nur die Eltern ändern sie; «Jetzt installieren» darf jeder (eine laufende Übung geht nach dem Neustart weiter).
+- Dafür hat jedes Release neben dem `.dmg` ein `.zip` der App, `latest-mac.yml` und `.blockmap`-Dateien. Ein Mac installiert nur Updates, die mit demselben Zertifikat signiert sind (der Release-Workflow macht das). Ältere Releases ohne diese Dateien zählen nicht als Update.
+
+Zum Testen und Ausprobieren gehen Umgebungsvariablen den Einstellungen vor:
+
+| Variable | Wirkung |
+|---|---|
+| `IBIS_HOME=<ordner>` | anderer Datenordner |
+| `IBIS_CONFIG_DIR=<ordner>` | anderer Konfigurationsordner (für `location.json`), damit Tests den echten nicht anfassen |
+| `IBIS_TUTOR_MODEL=<modell>` | festes Claude-Modell |
+| `IBIS_AUTO_UPDATE=on\|off` | automatische Updates fest an oder aus |
+| `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fester Kanal |
+| `IBIS_UPDATE_INTERVAL=<minuten>` | wie oft gesucht wird (Standard 240) |
+| `IBIS_UPDATE_URL=<url>` | Updates aus diesem Ordner statt von GitHub (braucht `latest-mac.yml`); geht auch beim Entwickeln |
+| `IBIS_UPDATE_FAKE=<version>\|none\|error` | kein Download, eine vorgetäuschte Release-Seite (für Bildschirmfotos und zum Ausprobieren der Oberfläche) |
+
+Beispiel: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` zeigt nach «Nach Updates suchen» das fertige Update.
 
 ## Version und Migrationen
 

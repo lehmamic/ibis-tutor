@@ -95,3 +95,53 @@ export const FolderPath = styled.code`
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 `;
+
+// A list of facts: name on the left, value on the right (e.g. version and last check in «Updates»).
+export const Facts = styled.dl`
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 600; }
+`;
+
+// An on/off switch: <Switch><input type="checkbox" role="switch" /><span><b>…</b><small>…</small></span></Switch>
+export const Switch = styled.label`
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  cursor: pointer;
+  input {
+    appearance: none;
+    position: relative;
+    width: 44px;
+    height: 26px;
+    margin: 0;
+    border-radius: var(--radius-full);
+    background: var(--line);
+    border: var(--input-border);
+    cursor: pointer;
+    transition: background-color var(--dur) var(--ease-out);
+  }
+  input::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--sheet);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  input:checked { background: var(--blue); border-color: var(--blue); }
+  input:checked::after { transform: translateX(18px); }
+  input:focus-visible { box-shadow: var(--ring); }
+  input:disabled { opacity: 0.6; cursor: default; }
+  b { display: block; font: 700 1rem var(--font-display); }
+  small { color: var(--muted); font-size: var(--text-sm); }
+`;
