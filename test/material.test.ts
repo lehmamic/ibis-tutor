@@ -92,7 +92,7 @@ test("withdrawing material removes exactly its tasks and words", async () => {
 
 test("the parents' overview groups material by subject and topic and shows how well it goes", async () => {
   await setUp();
-  const id = await waitingJob("job-5");
+  const id = await waitingJob("job-5", { suggestedTopic: "Stellenwerte" }); // as Claude suggests it when reading
   await jobs.decide(KID, "job-5", true);
   const [t] = await storage.readKidFile(KID, "tasks.json", []);
   await storage.saveSession(KID, { subject: "fr", mode: "tutor", date: new Date().toISOString(), total: 2, correct: 1, stars: 15, tasks: [

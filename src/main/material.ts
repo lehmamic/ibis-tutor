@@ -37,7 +37,8 @@ export function updateFromJob(kidId: string, job: Job): Promise<void> {
       words: job.result?.words.length ?? 0, tasks: job.result?.tasks.length ?? 0,
     });
     if (job.goalId) entry.goalId = job.goalId; else delete entry.goalId;
-    if (job.topicId) entry.topicId = job.topicId; else delete entry.topicId;
+    // An approved job from before topics has no topicId: its entry keeps the topic migration v5 gave it.
+    if (job.topicId) entry.topicId = job.topicId; else if (job.status !== "approved") delete entry.topicId;
     await writeKidFile(kidId, "material.json", list);
   });
 }

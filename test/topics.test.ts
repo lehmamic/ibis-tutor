@@ -243,3 +243,25 @@ test("the subject of approved material is not changed while a practice on its to
   assert.equal((await read("tasks.json"))[0].subject, "fr");
   await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
 });
+
+test("material migrated to a topic keeps it when its old job is saved again, and moving it updates the old job", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Bisheriger Stoff");
+  const u = await topics.addTopic(KID, "fr", "Unité 2");
+  // an approved job from before topics (no topicId), its entry tagged by the migration
+  const m1 = await waitingJob("job-1");
+  await storage.writeJson(inboxFile("job-1"), { ...(await jobs.inbox(KID)).find((j) => j.id === "job-1")!, status: "approved" });
+  const list = await read("material.json");
+  list[0].status = "approved"; list[0].topicId = t.id;
+  await storage.writeKidFile(KID, "material.json", list);
+  await material.correctMaterial(KID, m1, { topics: ["Familie", "Begleiter"] }, true); // saves the job again
+  assert.equal((await read("material.json"))[0].topicId, t.id);
+
+  // an old waiting job without materialId: moving its entry moves the job too
+  const m2 = await waitingJob("job-2");
+  const job2 = (await jobs.inbox(KID)).find((j) => j.id === "job-2")!;
+  delete job2.materialId;
+  await storage.writeJson(inboxFile("job-2"), job2);
+  await topics.moveMaterial(KID, m2, u.id);
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-2")!.topicId, u.id);
+});

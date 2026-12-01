@@ -75,15 +75,21 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
   return { subject, topic };
 }
 
-export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<void> {
-  const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
-  // The title is the source of the new tasks (addToPractice knows them by it): with the time it stays unique per topic.
-  const at = new Date().toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: `Neue Übungen: ${topic.name} (${at})`,
-    topicId: topic.id, status: "running", created: new Date().toISOString() };
-  await writeJson(jobFile(kidId, job.id), job);
+// Returns once the job file is written (checked and written under the practice lock, so a merge of the
+// topic either comes before and the check fails, or after and sees the running job). Claude then works in the background.
+export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<Job> {
+  const job = await locked(practiceLock(kidId), async () => {
+    const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
+    // The title is the source of the new tasks (addToPractice knows them by it): with the time it stays unique per topic.
+    const at = new Date().toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const made: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: `Neue Übungen: ${topic.name} (${at})`,
+      topicId: topic.id, status: "running", created: new Date().toISOString() };
+    await writeJson(jobFile(kidId, made.id), made);
+    return made;
+  });
   notify();
-  await runJob(kidId, job, notify);
+  runJob(kidId, job, notify).catch(() => {});
+  return job;
 }
 
 // Two jobs started in the same millisecond must not get the same id.
@@ -340,7 +346,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 }
 
 // Approved material always has a topic: the one Claude found, else the topic it suggested (made now when
-// the subject has none with that name), else the first tag, else DEFAULT_TOPIC (like everything from
+// the subject has none with that name), else DEFAULT_TOPIC (like everything from
 // before topics existed: older material, and exercises for a whole subject that still wait).
 async function resolveTopic(kidId: string, job: Job): Promise<void> {
   const topics = await readTopics(kidId);
@@ -350,7 +356,7 @@ async function resolveTopic(kidId: string, job: Job): Promise<void> {
     if (found.status === "done") { found.status = "active"; await writeKidFile(kidId, "topics.json", topics); } // new material: current again
     return;
   }
-  const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || job.topics?.[0] || DEFAULT_TOPIC, true);
+  const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || DEFAULT_TOPIC, true);
   job.topicId = topic.id;
   delete job.suggestedTopic;
 }

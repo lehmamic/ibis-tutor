@@ -136,13 +136,15 @@ type Item = { id?: string; topicId?: string; materialId?: string; jobId?: string
 
 // Sets the topic of everything that matches: material, words, tasks, inbox jobs and worksheets.
 async function retag(kidId: string, match: (x: Item) => boolean, topicId: string): Promise<void> {
-  const ids = await lockMaterial(kidId, async () => {
+  const moved = await lockMaterial(kidId, async () => {
     const material = await readKidFile(kidId, "material.json", []);
-    const moved = material.filter((e) => match(e));
-    for (const e of moved) e.topicId = topicId;
-    if (moved.length) await writeKidFile(kidId, "material.json", material);
-    return new Set(moved.map((e) => e.id)); // material that moves, for the words and tasks made from it
+    const list = material.filter((e) => match(e));
+    for (const e of list) e.topicId = topicId;
+    if (list.length) await writeKidFile(kidId, "material.json", material);
+    return list;
   });
+  const ids = new Set(moved.map((e) => e.id)); // material that moves, for the words and tasks made from it
+  const jobIds = new Set(moved.map((e) => e.jobId)); // its jobs too (older ones have no materialId)
   const moves = (x: Item) => match(x) || (!!x.materialId && ids.has(x.materialId));
   const item = (x: { topicId?: string; materialId?: string; source?: string; subject?: string }): Item => ({ topicId: x.topicId, materialId: x.materialId, source: x.source, subject: x.subject });
   const words = await readKidFile(kidId, "words.json", []);
@@ -156,7 +158,7 @@ async function retag(kidId: string, match: (x: Item) => boolean, topicId: string
     await writeKidFile(kidId, "tasks.json", tasks);
   }
   for (const job of await inbox(kidId)) {
-    if (!moves({ topicId: job.topicId, materialId: job.materialId }) && !(job.materialId && ids.has(job.materialId))) continue;
+    if (!moves({ topicId: job.topicId, materialId: job.materialId }) && !(job.materialId && ids.has(job.materialId)) && !jobIds.has(job.id)) continue;
     job.topicId = topicId;
     delete job.suggestedTopic;
     await saveJob(kidId, job);

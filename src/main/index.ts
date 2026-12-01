@@ -385,9 +385,8 @@ handle("material:overview", (id: string) => { parentsOnly(); return material.mat
 handle("material:list", (id: string) => storage.readKidFile(storage.checkId(id), "material.json", []));
 handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });
 handle("exercises:make", async (id: string, subjectId: string, topicId: string) => {
-  const kid = storage.checkId(id), subject = text(subjectId, 20), topic = text(topicId, 60);
-  await jobs.checkExercises(kid, subject, topic); // a topic that is gone is an error the page shows
-  jobs.makeExercises(kid, subject, () => win?.webContents.send("news", "inbox"), topic).catch(() => {});
+  // Waits until the job is written: a topic that is gone is an error the page shows. Claude works in the background.
+  await jobs.makeExercises(storage.checkId(id), text(subjectId, 20), () => win?.webContents.send("news", "inbox"), text(topicId, 60));
   return true;
 });
 // Topics of a subject (see topics.ts). The kid may organise them; the engine room checks every id.
