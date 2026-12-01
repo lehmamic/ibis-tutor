@@ -1,6 +1,8 @@
 # release.yml – Makes a release by hand: Actions tab → Release → Run workflow.
 # It takes the version from package.json, builds, signs and notarizes the app (build.yml), tags the commit
 # with v<version> and publishes a GitHub release with the installers.
+# The release also carries the files for the updates in the app (zip, latest-mac.yml, blockmaps): a test version
+# (1.2.0-beta.1) becomes a prerelease and reaches only apps on the channel «Vorabversionen».
 # Raise the version first (see README, "Version und Migrationen"), otherwise the tag already exists.
 name: Release
 
@@ -30,6 +32,11 @@ jobs:
             echo "::error::Tag v$version already exists. Raise the version in package.json first."
             exit 1
           fi
+          # The app's updater follows test versions only for the words alpha and beta (electron-updater, GitHub provider):
+          # 1.2.0-rc.1 would be skipped by the apps on «Vorabversionen».
+          case "$version" in
+            *-*) case "$version" in *-alpha.*|*-beta.*) ;; *) echo "::error::Test versions must be alpha.N or beta.N (e.g. 1.2.0-beta.1), otherwise the apps do not find them."; exit 1 ;; esac ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:

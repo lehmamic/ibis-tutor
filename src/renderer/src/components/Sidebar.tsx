@@ -6,6 +6,7 @@ import type { Profile } from "../../../shared/types.ts";
 import { useAdults, useKid } from "../store.tsx";
 import { AppIcon, Avatar } from "./Pictures.tsx";
 import { useDropdown } from "../lib/useDropdown.ts";
+import { UpdateNotice } from "./UpdateNotice.tsx";
 import { Badge, Brand, MeButton, Menu, MenuPicture, NavLink, ProfileArea, Side } from "./Sidebar.styled.tsx";
 
 export const PAGES: [id: string, icon: LucideIcon, label: string][] = [
@@ -42,6 +43,8 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
           </NavLink>
         ))}
       </nav>
+
+      <UpdateNotice />
 
       {/* One button shows who is learning. Clicking opens the menu to switch to another profile (also the parents') or to edit. */}
       <ProfileArea ref={menu.areaRef}>

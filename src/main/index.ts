@@ -25,7 +25,9 @@ import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
-import type { AppMode, IbisFormAnswer, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
+import { createUpdater, type Updater } from "./updates.ts";
+import { updateEngine } from "./updateEngine.ts";
+import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon.svg by scripts/make-icon.sh)
@@ -116,10 +118,10 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 // ---------- Messages from the user interface ----------
 // Every message from the user interface goes through here. Errors become { error: "…" } instead of crashing.
 // The chosen data folder is missing: only these messages work, so nothing makes a new, empty folder there.
-const MISSING_FOLDER_OK = new Set(["settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
+const MISSING_FOLDER_OK = new Set(["updates:get", "settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
 // While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
 let moving = false;
-const MOVING_OK = new Set(["settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
+const MOVING_OK = new Set(["updates:get", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
@@ -216,6 +218,7 @@ async function settingsView(): Promise<SettingsView> {
     dataFolderMissing: Boolean(storage.HOME_CHOICE.missing),
     hasPassword: storage.HOME_CHOICE.missing ? Boolean(chosenLock()) : await password.hasPassword(),
     theme: settings.theme(),
+    weekStart: settings.weekStart(),
     version: app.getVersion(),
   };
 }
@@ -246,6 +249,13 @@ handle("settings:setTheme", async (t: string) => {
   if (t !== "system" && t !== "light" && t !== "dark") throw new Error("Unknown theme");
   await settings.saveSettings({ theme: t });
   nativeTheme.themeSource = t;
+  return settingsView();
+});
+// The first day of the week in the calendars (0 = Sunday, 1 = Monday … 6 = Saturday).
+handle("settings:setWeekStart", async (d: unknown) => {
+  parentsOnly();
+  if (!settings.validWeekStart(d)) throw new Error("Diesen Wochentag kennt Ibis nicht.");
+  await settings.saveSettings({ weekStart: d });
   return settingsView();
 });
 // The data folder: pick one in the system's dialog, then copy the data there (or use it as it is) and restart.
@@ -297,6 +307,36 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   setTimeout(() => { app.relaunch(); app.exit(0); }, 400);
   return true;
 });
+
+// ---------- Updates (see updates.ts) ----------
+// Everyone sees when an update is ready and may restart with it. Only the parents look for updates,
+// download one by hand (auto updates off) and change how updates work.
+let updater: Updater | null = null; // null while the data folder is missing (the settings cannot be saved)
+const updaterOrFail = (): Updater => { if (!updater) throw new Error("Updates sind gerade nicht möglich."); return updater; };
+handle("updates:get", () => updater?.view() ?? null);
+handle("updates:check", () => { parentsOnly(); return updaterOrFail().checkNow(); });
+handle("updates:setAuto", (on: boolean) => { parentsOnly(); return updaterOrFail().setAuto(on === true); });
+handle("updates:setChannel", (channel: UpdateChannel) => { parentsOnly(); return updaterOrFail().setChannel(channel); });
+handle("updates:install", async () => {
+  const u = updaterOrFail();
+  // Found but not downloaded (auto updates off): the parents decide. A downloaded update may be installed by everyone.
+  if (u.view().status.state !== "ready") parentsOnly();
+  await u.install(); // checks canInstall and stops Ibis only right before the restart (see startUpdates)
+  return true;
+});
+
+function startUpdates(): void {
+  const { engine, available } = updateEngine();
+  updater = createUpdater({
+    engine, available, appVersion: app.getVersion(),
+    onChange: (view) => win?.webContents.send("update", view),
+    canSave: () => !moving, // the old folder is being copied: lastCheck may wait
+    // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
+    canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
+    beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
+  });
+  updater.start().catch((err) => console.error("[updates]", err));
+}
 
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
@@ -444,10 +484,11 @@ app.whenReady().then(async () => {
     await material.syncMaterialIndex(kid.id).catch(() => 0); // material from older versions gets its entry
   }
   openWindow();
+  startUpdates(); // looks for a newer version on GitHub soon, then every few hours
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
   jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
   // Adults: material that was left waiting (switched from kids, or the app stopped before approving) is approved now.
   jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => ibisHosts.stopAll());
+app.on("before-quit", () => { updater?.stop(); ibisHosts.stopAll(); });

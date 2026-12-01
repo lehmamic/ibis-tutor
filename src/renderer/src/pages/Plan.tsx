@@ -2,7 +2,7 @@
 // worksheets and your free days. Ibis plans with you; you can change everything by hand, too.
 import { useState } from "react";
 import { failed, type Appointment, type Goal } from "../../../shared/types.ts";
-import { goTo, ibis, useHashRoute, useKid } from "../store.tsx";
+import { goTo, ibis, useHashRoute, useKid, useWeekStart } from "../store.tsx";
 import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
@@ -10,7 +10,7 @@ import { DateBadge, Day, GoalCardBox, GoalGrid, ListRow, PlanHead, SheetRow, She
 import { Modal } from "../components/Modal.tsx";
 import { Fold } from "../components/Fold.tsx";
 import { FocusList } from "../components/StepCard.styled.tsx";
-import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
+import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, weekOrder, weekStartOf } from "../../../shared/dates.ts";
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";
@@ -234,15 +234,16 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
 // Click a slot to jump to its step below.
 function Calendar() {
   const { profile, subjects, plan, goals, appointments, days: dayTimes } = useKid();
+  const first = useWeekStart(); // the week starts on this day (settings, Monday by default)
   const now = today();
-  const monday = addDays(now, -((toDate(now).getDay() + 6) % 7));
-  const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
+  const start = weekStartOf(now, first);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || "var(--muted)";
   const open = (id: string) => { goTo("plan/" + id); setTimeout(() => document.querySelector(`[data-focus="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
   return (
     <Sheet aria-label="Kalender">
       <Spread><h2>Kalender</h2><Muted $small>Diese und nächste Woche · durchgestrichen = erledigt</Muted></Spread>
-      <WeekHead aria-hidden="true">{[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d}>{WEEKDAYS[d]}</span>)}</WeekHead>
+      <WeekHead aria-hidden="true">{weekOrder(first).map((d) => <span key={d}>{WEEKDAYS[d]}</span>)}</WeekHead>
       <Week>
         {days.map((date) => {
           const free = profile.freeDays.includes(toDate(date).getDay());
@@ -348,6 +349,7 @@ export function AppointmentRow({ a }: { a: Appointment }) {
 
 function FreeDays() {
   const { profile, setProfile } = useKid();
+  const first = useWeekStart();
   async function toggle(day: number) {
     const freeDays = profile.freeDays.includes(day) ? profile.freeDays.filter((d) => d !== day) : [...profile.freeDays, day];
     const updated = await ibis.updateKid(profile.id, { freeDays });
@@ -357,7 +359,7 @@ function FreeDays() {
     <FieldGroup>
         <Muted $small>An diesen Tagen plant Ibis nichts. Die Minuten pro Tag stellen deine Eltern ein.</Muted>
         <Row>
-          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+          {weekOrder(first).map((d) => (
             <Button key={d} $small $variant={profile.freeDays.includes(d) ? undefined : "ghost"} aria-pressed={profile.freeDays.includes(d)} onClick={() => toggle(d)}>{WEEKDAYS[d]}</Button>
           ))}
         </Row>
