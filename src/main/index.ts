@@ -313,8 +313,7 @@ handle("updates:install", async () => {
   const u = updaterOrFail();
   // Found but not downloaded (auto updates off): the parents decide. A downloaded update may be installed by everyone.
   if (u.view().status.state !== "ready") parentsOnly();
-  if (jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
-  await u.install(); // stops Ibis only right before the restart (beforeInstall below)
+  await u.install(); // checks canInstall and stops Ibis only right before the restart (see startUpdates)
   return true;
 });
 
@@ -324,6 +323,8 @@ function startUpdates(): void {
     engine, available, appVersion: app.getVersion(),
     onChange: (view) => win?.webContents.send("update", view),
     canSave: () => !moving, // the old folder is being copied: lastCheck may wait
+    // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
+    canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
     beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
   });
   updater.start().catch((err) => console.error("[updates]", err));

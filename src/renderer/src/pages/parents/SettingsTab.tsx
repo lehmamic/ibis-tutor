@@ -229,6 +229,7 @@ function UpdateSetting() {
           {status.state === "available" && `Version ${status.version} ist da.`}
           {status.state === "downloading" && `Version ${status.version} wird geladen (${status.percent} %).`}
           {status.state === "ready" && `Version ${status.version} ist bereit. Ein Neustart installiert sie.`}
+          {status.state === "ready" && status.version.includes("-") && view.channel === "stable" && " (Eine Vorabversion von vorher: sie wird trotzdem installiert.)"}
         </Muted>
       </Row>
       {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}

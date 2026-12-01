@@ -198,3 +198,11 @@ test("settings: two saves at the same time both end up in the file", async () =>
   const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
   assert.deepEqual({ theme: file.theme, model: file.model }, { theme: "dark", model: "opus" });
 });
+
+test("settings: saving the update settings keeps unknown fields a newer version wrote inside «updates»", async () => {
+  await write(path.join(home, "settings.json"), { updates: { auto: false, channel: "stable", future: 1 } });
+  await settings.loadSettings();
+  await settings.saveSettings({ updates: { auto: false, channel: "stable", lastCheck: "2026-12-01T10:00:00.000Z" } });
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual(file.updates, { auto: false, channel: "stable", future: 1, lastCheck: "2026-12-01T10:00:00.000Z" });
+});

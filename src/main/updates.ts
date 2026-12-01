@@ -31,7 +31,6 @@ export interface UpdateEngine {
   check(): Promise<string | null>;
   download(onProgress?: (percent: number) => void): Promise<void>;
   install(): void; // quits the app and starts the new version
-  discard?(): void; // forget a downloaded update (it is not installed when the app quits)
 }
 
 // Errors of electron-updater that only mean "there is nothing to update to": no release yet, no finished version yet
@@ -53,6 +52,7 @@ export type UpdaterOptions = {
   schedule?: (fn: () => void, ms: number) => () => void; // returns a function that cancels
   now?: () => Date;
   canSave?: () => boolean;           // false: do not write settings.json now (e.g. while the data folder moves)
+  canInstall?: () => string | null;  // right before the restart: a reason not to restart now (e.g. Claude is busy), or null
   beforeInstall?: () => void;        // right before the engine quits the app (e.g. stop Ibis)
 };
 
@@ -60,8 +60,9 @@ export type UpdaterOptions = {
 export const defaultChannel = (version: string): UpdateChannel => (version.includes("-") ? "prerelease" : "stable");
 
 // Is version a newer than b? (semver: 1.2.0 > 1.2.0-beta.2 > 1.2.0-beta.1 > 1.1.0)
+// Build metadata (+build.5) does not count, as in semver.
 export function isNewer(a: string, b: string): boolean {
-  const split = (v: string) => { const [core, pre] = v.replace(/^v/, "").split(/-(.*)/s); return { core: core.split(".").map(Number), pre: pre ? pre.split(".") : [] }; };
+  const split = (v: string) => { const [core, pre] = v.replace(/^v/, "").replace(/\+.*$/s, "").split(/-(.*)/s); return { core: core.split(".").map(Number), pre: pre ? pre.split(".") : [] }; };
   const x = split(a), y = split(b);
   for (let i = 0; i < 3; i++) if ((x.core[i] || 0) !== (y.core[i] || 0)) return (x.core[i] || 0) > (y.core[i] || 0);
   if (!x.pre.length || !y.pre.length) return !x.pre.length && y.pre.length > 0; // a finished version beats its test versions
@@ -201,8 +202,8 @@ export function createUpdater(o: UpdaterOptions) {
       await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
       await downloading?.catch(() => {});
       o.engine.configure({ prerelease: next === "prerelease" });
-      // A downloaded test version is dropped on «stable», otherwise quitting the app would still install it.
-      if (next === "stable" && status.state === "ready" && status.version.includes("-")) { o.engine.discard?.(); status = { state: "idle" }; }
+      // A downloaded update stays «ready», also a test version after switching to «stable»: on macOS it is already
+      // handed to the system and installed when the app quits, so hiding it would not be true (check() keeps it).
       if (status.state !== "ready" && status.state !== "downloading") status = { state: "idle" }; // found on the other channel: look again
       return check();
     },
@@ -212,6 +213,8 @@ export function createUpdater(o: UpdaterOptions) {
       if (status.state === "downloading") await downloading;
       else if (status.state === "available") await download(status.version);
       if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
+      const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
+      if (reason) throw new Error(reason);
       o.beforeInstall?.();
       o.engine.install();
     },

@@ -59,7 +59,11 @@ export function saveSettings(change: AppSettings): Promise<AppSettings> {
   const run = queue.then(async () => {
     // Read the file again first: it may hold fields a newer version wrote; we keep them.
     const raw = await readJson<Record<string, unknown>>(FILE(), {});
-    const next = { ...(raw && typeof raw === "object" ? raw : {}), ...cleanSettings(change) };
+    const old: Record<string, unknown> = raw && typeof raw === "object" ? raw : {};
+    const clean = cleanSettings(change);
+    const next: Record<string, unknown> = { ...old, ...clean };
+    // «updates» is merged one level deeper, so its fields from a newer version stay too.
+    if (clean.updates && old.updates && typeof old.updates === "object" && !Array.isArray(old.updates)) next.updates = { ...old.updates, ...clean.updates };
     await writeJson(FILE(), next);
     current = cleanSettings(next);
     return current;

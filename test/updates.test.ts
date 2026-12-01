@@ -212,6 +212,8 @@ test("updates: versions are compared like semver", () => {
   assert.equal(updates.isNewer("1.0.0-alpha.4", "1.0.0"), false);
   assert.equal(updates.isNewer("1.0.0", "1.0.0"), false);
   assert.equal(updates.isNewer("0.9.9", "1.0.0"), false);
+  assert.equal(updates.isNewer("1.2.3+build.5", "1.2.1"), true, "build metadata is ignored");
+  assert.equal(updates.isNewer("1.2.1+b", "1.2.1"), false);
 });
 
 test("updates: IBIS_UPDATE_FAKE gives a pretend release page (for screenshots and trying the window out)", async () => {
@@ -311,17 +313,37 @@ test("updates: only a real «not there» counts as no update; network and server
   assert.equal(updates.nothingThere(new Error("Cannot find latest-mac.yml in the latest release artifacts")), false, "no code: an error");
 });
 
-test("updates: switching to «stable» drops a test version that is already downloaded", async () => {
+test("updates: switching to «stable» keeps a downloaded test version ready (macOS installs it anyway when the app quits)", async () => {
   await setUp({ updates: { auto: true, channel: "prerelease" } });
   const engine = fakeEngine({ prerelease: "1.2.0-beta.1" });
-  let discarded = 0;
-  engine.discard = () => { discarded++; };
   const { u } = make(engine, { version: "1.1.0" });
   await u.start();
   assert.deepEqual((await u.checkNow()).status, { state: "ready", version: "1.2.0-beta.1" });
   const view = await u.setChannel("stable");
-  assert.equal(discarded, 1, "not installed when the app quits");
-  assert.equal(view.status.state, "none");
+  assert.equal(view.channel, "stable");
+  assert.deepEqual(view.status, { state: "ready", version: "1.2.0-beta.1" }, "shown as it is, not hidden");
+  u.stop();
+});
+
+test("updates: installing stops when the app is busy right before the restart (e.g. Claude started a job during the download)", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  let busy = "";
+  let stopped = 0;
+  const timer = fakeTimer();
+  const u = updates.createUpdater({ engine, appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true,
+    canInstall: () => busy || null, beforeInstall: () => { stopped++; } });
+  await u.start();
+  await u.checkNow();
+  const download = engine.download.bind(engine);
+  engine.download = async (p) => { busy = "Claude arbeitet gerade."; return download(p); }; // a job starts while downloading
+  await assert.rejects(u.install(), /Claude arbeitet gerade/);
+  assert.equal(stopped, 0, "Ibis keeps running");
+  assert.ok(!engine.calls.includes("install"));
+  assert.equal(u.view().status.state, "ready", "the download is kept for later");
+  busy = "";
+  await u.install();
+  assert.equal(engine.calls.at(-1), "install");
   u.stop();
 });
 

@@ -23,6 +23,7 @@ export function UpdateNotice() {
     setBusy(true);
     const r = await ibis.installUpdate();
     if (failed(r)) { setBusy(false); setError(r.error); }
+    else setTimeout(() => setBusy(false), 10_000); // normally the app is gone by then; if not, the button works again
   }
 
   return (

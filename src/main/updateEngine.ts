@@ -37,13 +37,11 @@ function realEngine(feedUrl: string | undefined): UpdateEngine {
       }
     },
     async download(onProgress) {
-      autoUpdater.autoInstallOnAppQuit = true;
       const listener = (p: { percent: number }) => onProgress?.(p.percent);
       autoUpdater.on("download-progress", listener);
       try { await autoUpdater.downloadUpdate(); } finally { autoUpdater.off("download-progress", listener); }
     },
     install() { autoUpdater.quitAndInstall(false, true); }, // restart with the new version right away
-    discard() { autoUpdater.autoInstallOnAppQuit = false; }, // the downloaded file stays in the cache, but is not installed
   };
 }
 
