@@ -190,3 +190,11 @@ test("config folder: IBIS_CONFIG_DIR moves location.json (for tests and trying t
   assert.equal(location.configDir("darwin", { IBIS_CONFIG_DIR: "/tmp/ibis-config" }, "/Users/kim"), "/tmp/ibis-config");
   assert.equal(location.configDir("linux", { IBIS_CONFIG_DIR: "relative" }, "/home/kim"), "/home/kim/.config/Ibis Tutor", "only an absolute path counts");
 });
+
+test("settings: two saves at the same time both end up in the file", async () => {
+  await write(path.join(home, "settings.json"), { mode: "kids" });
+  await settings.loadSettings();
+  await Promise.all([settings.saveSettings({ theme: "dark" }), settings.saveSettings({ model: "opus" })]);
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual({ theme: file.theme, model: file.model }, { theme: "dark", model: "opus" });
+});

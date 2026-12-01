@@ -52,11 +52,18 @@ export const theme = (): AppTheme => current.theme ?? "system";
 // The model for every Claude call. IBIS_TUTOR_MODEL (for trying things out) wins.
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;
 
-export async function saveSettings(change: AppSettings): Promise<AppSettings> {
-  // Read the file again first: it may hold fields a newer version wrote; we keep them.
-  const raw = await readJson<Record<string, unknown>>(FILE(), {});
-  const next = { ...(raw && typeof raw === "object" ? raw : {}), ...cleanSettings(change) };
-  await writeJson(FILE(), next);
-  current = cleanSettings(next);
-  return current;
+// Saves run one after the other: two at the same time (e.g. the update check and a theme change) would
+// both read the old file, and the second write would drop the first change.
+let queue: Promise<unknown> = Promise.resolve();
+export function saveSettings(change: AppSettings): Promise<AppSettings> {
+  const run = queue.then(async () => {
+    // Read the file again first: it may hold fields a newer version wrote; we keep them.
+    const raw = await readJson<Record<string, unknown>>(FILE(), {});
+    const next = { ...(raw && typeof raw === "object" ? raw : {}), ...cleanSettings(change) };
+    await writeJson(FILE(), next);
+    current = cleanSettings(next);
+    return current;
+  });
+  queue = run.catch(() => {});
+  return run;
 }

@@ -200,6 +200,7 @@ const CHANNELS: { value: UpdateChannel; label: string }[] = [
 function UpdateSetting() {
   const [view, setView] = useUpdates();
   const [error, setError] = useState("");
+  const [installing, setInstalling] = useState(false);
   if (!view) return null;
   const { status } = view;
   const checking = status.state === "checking";
@@ -232,7 +233,9 @@ function UpdateSetting() {
       </Row>
       {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}
       {(status.state === "available" || status.state === "ready") && (
-        <Row><Button onClick={() => run(() => ibis.installUpdate())}>{status.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}</Button></Row>
+        <Row><Button disabled={installing} onClick={async () => { setInstalling(true); await run(() => ibis.installUpdate()); setInstalling(false); }}>
+          {installing ? "Bitte warten …" : status.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
+        </Button></Row>
       )}
       <Switch>
         <input type="checkbox" role="switch" checked={view.auto} disabled={view.autoFixed} onChange={(e) => run(() => ibis.setAutoUpdate(e.target.checked))} />

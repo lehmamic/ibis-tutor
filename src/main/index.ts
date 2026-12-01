@@ -311,14 +311,18 @@ handle("updates:setChannel", (channel: UpdateChannel) => { parentsOnly(); return
 handle("updates:install", async () => {
   const u = updaterOrFail();
   if (jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
-  ibisHosts.stopAll(); // a running practice is saved and goes on after the restart (see recoverPractice)
-  await u.install();
+  await u.install(); // stops Ibis only right before the restart (beforeInstall below)
   return true;
 });
 
 function startUpdates(): void {
   const { engine, available } = updateEngine();
-  updater = createUpdater({ engine, available, appVersion: app.getVersion(), onChange: (view) => win?.webContents.send("update", view) });
+  updater = createUpdater({
+    engine, available, appVersion: app.getVersion(),
+    onChange: (view) => win?.webContents.send("update", view),
+    canSave: () => !moving, // the old folder is being copied: lastCheck may wait
+    beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
+  });
   updater.start().catch((err) => console.error("[updates]", err));
 }
 

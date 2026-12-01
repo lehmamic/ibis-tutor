@@ -224,3 +224,78 @@ test("updates: IBIS_UPDATE_FAKE gives a pretend release page (for screenshots an
   assert.equal(await updates.fakeEngine("none")!.check(), null);
   await assert.rejects(updates.fakeEngine("error")!.check());
 });
+
+test("updates: a failed download shows an error, and the app looks again later", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  let failDownload = true;
+  const download = engine.download.bind(engine);
+  engine.download = async (p) => { if (failDownload) throw new Error("net::ERR_CONNECTION_RESET"); return download(p); };
+  const { u } = make(engine, { version: "1.0.0" });
+  await u.start();
+  await u.checkNow();
+  await assert.rejects(u.install(), /nicht geklappt/);
+  assert.equal(u.view().status.state, "error", "not stuck in «downloading»");
+  failDownload = false;
+  assert.deepEqual((await u.checkNow()).status, { state: "available", version: "1.1.0" }, "the next check runs");
+  u.stop();
+});
+
+test("updates: the app is only told to get ready (stop Ibis) right before the engine installs", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const order: string[] = [];
+  const install = engine.install.bind(engine);
+  engine.install = () => { order.push("install"); install(); };
+  const timer = fakeTimer();
+  const u = updates.createUpdater({ engine, appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true, beforeInstall: () => { order.push("before"); } });
+  await u.start();
+  await assert.rejects(u.install(), /Kein Update/);
+  assert.deepEqual(order, [], "nothing stopped when there is nothing to install");
+  await u.checkNow();
+  await u.install();
+  assert.deepEqual(order, ["before", "install"]);
+  u.stop();
+});
+
+test("updates: a huge IBIS_UPDATE_INTERVAL is capped, so the timer never fires right away", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  const { u, timer } = make(fakeEngine(), { env: { IBIS_UPDATE_INTERVAL: "100000" } });
+  await u.start();
+  await timer.fire();
+  await u.idle();
+  assert.equal(timer.ms, updates.MAX_TIMER_MS);
+  u.stop();
+});
+
+test("updates: switching the channel during a check waits for it and then looks on the new channel", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.0.0", prerelease: "1.1.0-beta.1" });
+  let release!: () => void;
+  const check = engine.check.bind(engine);
+  let slow = true;
+  engine.check = async () => { if (slow) { slow = false; await new Promise<void>((r) => { release = r; }); } return check(); };
+  const { u } = make(engine, { version: "1.0.0" });
+  await u.start();
+  const first = u.checkNow(); // still running on «stable»
+  await new Promise((r) => setTimeout(r, 0));
+  const switched = u.setChannel("prerelease");
+  release();
+  await first;
+  assert.deepEqual((await switched).status, { state: "available", version: "1.1.0-beta.1" });
+  u.stop();
+});
+
+test("updates: no saving while saving is not allowed (e.g. the data folder is moving)", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  let allowed = false;
+  const timer = fakeTimer();
+  const u = updates.createUpdater({ engine: fakeEngine({}), appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true, canSave: () => allowed, now: () => new Date("2026-12-01T10:00:00Z") });
+  await u.start();
+  await u.checkNow();
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.equal(file.updates.lastCheck, undefined, "nothing written");
+  assert.equal(u.view().lastCheck, "2026-12-01T10:00:00.000Z", "still shown");
+  allowed = true;
+  u.stop();
+});

@@ -23,6 +23,7 @@ import type { UpdateChannel, UpdateSettings, UpdateStatus, UpdateView } from "..
 
 export const FIRST_CHECK_MS = 10_000;          // the first look, soon after the start
 export const CHECK_EVERY_MS = 4 * 60 * 60_000; // then every 4 hours
+export const MAX_TIMER_MS = 2 ** 31 - 1;       // setTimeout cannot wait longer (about 24 days); more would fire at once
 
 // What the engine must do. check() gives the newest version on the release page (or null when there is none).
 export interface UpdateEngine {
@@ -40,6 +41,8 @@ export type UpdaterOptions = {
   onChange?: (view: UpdateView) => void;
   schedule?: (fn: () => void, ms: number) => () => void; // returns a function that cancels
   now?: () => Date;
+  canSave?: () => boolean;           // false: do not write settings.json now (e.g. while the data folder moves)
+  beforeInstall?: () => void;        // right before the engine quits the app (e.g. stop Ibis)
 };
 
 // A version like 1.0.0-alpha.4 is a test version (prerelease).
@@ -84,7 +87,7 @@ export function createUpdater(o: UpdaterOptions) {
   const envAuto = envSwitch(env.IBIS_AUTO_UPDATE);
   const envChannel = env.IBIS_UPDATE_CHANNEL === "stable" || env.IBIS_UPDATE_CHANNEL === "prerelease" ? env.IBIS_UPDATE_CHANNEL : undefined;
   const minutes = Number(env.IBIS_UPDATE_INTERVAL);
-  const every = Number.isFinite(minutes) && minutes > 0 ? minutes * 60_000 : CHECK_EVERY_MS;
+  const every = Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes * 60_000, MAX_TIMER_MS) : CHECK_EVERY_MS;
 
   let saved: Required<Pick<UpdateSettings, "auto" | "channel">> & { lastCheck?: string } = { auto: true, channel: defaultChannel(o.appVersion) };
   let status: UpdateStatus = { state: "idle" };
@@ -101,7 +104,7 @@ export function createUpdater(o: UpdaterOptions) {
     lastCheck: saved.lastCheck ?? null, status,
   });
   const set = (next: UpdateStatus) => { status = next; o.onChange?.(view()); };
-  const save = () => settings.saveSettings({ updates: { ...saved } });
+  const save = async () => { if (o.canSave?.() ?? true) await settings.saveSettings({ updates: { ...saved } }); };
 
   function plan(first: boolean): void {
     cancel?.();
@@ -113,10 +116,23 @@ export function createUpdater(o: UpdaterOptions) {
     }, first ? FIRST_CHECK_MS : every);
   }
 
-  async function download(version: string): Promise<void> {
-    set({ state: "downloading", version, percent: 0 });
-    await o.engine.download((percent) => set({ state: "downloading", version, percent: Math.round(percent) }));
-    set({ state: "ready", version });
+  const DOWNLOAD_FAILED = "Das Herunterladen hat nicht geklappt. Ist der Computer mit dem Internet verbunden?";
+  let downloading: Promise<void> | null = null;
+  // One download at a time (a double click waits for the running one). A failed download becomes an error,
+  // so the next check runs again (a status stuck at «downloading» would block all checks).
+  function download(version: string): Promise<void> {
+    downloading ??= (async () => {
+      set({ state: "downloading", version, percent: 0 });
+      try {
+        await o.engine.download((percent) => set({ state: "downloading", version, percent: Math.round(percent) }));
+        set({ state: "ready", version });
+      } catch (err) {
+        console.error("[updates]", err);
+        set({ state: "error", message: DOWNLOAD_FAILED });
+        throw new Error(DOWNLOAD_FAILED);
+      }
+    })().finally(() => { downloading = null; });
+    return downloading;
   }
 
   function check(): Promise<UpdateView> {
@@ -131,7 +147,7 @@ export function createUpdater(o: UpdaterOptions) {
         saved.lastCheck = now().toISOString();
         await save().catch(() => {});
         if (!latest || !isNewer(latest, o.appVersion)) set({ state: "none" });
-        else if (auto()) await download(latest);
+        else if (auto()) await download(latest).catch(() => {}); // the error is in the status already
         else set({ state: "available", version: latest });
       } catch (err) {
         console.error("[updates]", err);
@@ -171,14 +187,17 @@ export function createUpdater(o: UpdaterOptions) {
       saved.channel = next;
       await save();
       if (!o.available) return view();
+      await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
       o.engine.configure({ prerelease: next === "prerelease" });
       if (status.state !== "ready" && status.state !== "downloading") status = { state: "idle" }; // found on the other channel: look again
       return check();
     },
     // Restart with the new version. Not downloaded yet (auto updates off): download first.
     async install(): Promise<void> {
-      if (status.state === "available") await download(status.version);
+      if (status.state === "downloading") await downloading;
+      else if (status.state === "available") await download(status.version);
       if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
+      o.beforeInstall?.();
       o.engine.install();
     },
   };

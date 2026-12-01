@@ -17,7 +17,8 @@ const { autoUpdater } = electronUpdater;
 
 // Errors that only mean "there is nothing to update to", e.g. no finished version yet on the stable channel,
 // or a release from before auto updates (no latest-mac.yml). They are not shown as a problem.
-const NOTHING_THERE = /404|No published versions|Unable to find latest version|Cannot find latest/i;
+// Only the messages electron-updater's GitHub provider gives for these cases; anything else stays an error.
+const NOTHING_THERE = /No published versions on GitHub|Unable to find latest version on GitHub|Cannot find latest[\w-]*\.yml in the latest release artifacts/i;
 
 function realEngine(feedUrl: string | undefined): UpdateEngine {
   autoUpdater.autoDownload = false;        // updates.ts decides when to download
@@ -35,7 +36,8 @@ function realEngine(feedUrl: string | undefined): UpdateEngine {
         const result = await autoUpdater.checkForUpdates();
         return result?.isUpdateAvailable ? result.updateInfo.version : null;
       } catch (err) {
-        if (NOTHING_THERE.test(String((err as Error)?.message ?? err))) return null;
+        const message = String((err as Error)?.message ?? err);
+        if (NOTHING_THERE.test(message)) { console.warn("[updates] no update file on the release page:", message.split("\n")[0]); return null; }
         throw err;
       }
     },

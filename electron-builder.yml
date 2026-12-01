@@ -44,6 +44,9 @@ nsis:
   allowToChangeInstallationDirectory: true
 # Where the app looks for updates (src/main/updates.ts). electron-builder puts this into the app (app-update.yml)
 # and writes latest-mac.yml next to the installers. Uploading is done by release.yml (--publish never here).
+# detectUpdateChannel false: always latest-mac.yml, also for test versions (1.0.0-alpha.5), so release.yml and
+# the app agree on one file name. Which versions an app takes is decided by its channel setting (allowPrerelease).
+detectUpdateChannel: false
 publish:
   provider: github
   owner: lehmamic
