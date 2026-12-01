@@ -164,7 +164,8 @@ function useTopicStats() {
       const fromPractice = stumblingBlocks(sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => x.taskId && ids.has(x.taskId)) })), t.subject);
       const current = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
       const materialIds = new Set(material.filter((m) => m.topicId === t.id).map((m) => m.id));
-      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && (j.topicId === t.id || (j.materialId && materialIds.has(j.materialId))))
+      const jobIds = new Set(material.filter((m) => m.topicId === t.id).map((m) => m.jobId)); // older jobs know neither topic nor material id
+      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && (j.topicId === t.id || (j.materialId && materialIds.has(j.materialId)) || jobIds.has(j.id)))
         .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
       return { fromPractice, fromSheets };
     };

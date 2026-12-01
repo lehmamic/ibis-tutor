@@ -105,9 +105,14 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
     if (!topic) throw new Error("Unknown topic");
     if (entry.subject !== topic.subject) throw new Error("Das Thema gehört zu einem anderen Fach.");
     if (entry.status === "running") throw new Error("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
-    // Older words and tasks know their material only by the job's title (like addToPractice).
-    const title = (await inbox(kidId)).find((j) => j.id === entry.jobId)?.title;
-    const older = (x: Item) => !x.materialId && !!title && x.source === title && x.subject === entry.subject;
+    // An open practice on either topic would lose (or suddenly get) tasks it already listed.
+    await noPracticeOn(kidId, [entry.topicId, topic.id]);
+    // Older words and tasks know their material only by the job's title (like addToPractice), but only
+    // when no other material of the subject has the same title.
+    const jobs = await inbox(kidId);
+    const title = jobs.find((j) => j.id === entry.jobId)?.title;
+    const unique = !!title && jobs.filter((j) => j.title === title && j.subjectId === entry.subject).length === 1;
+    const older = (x: Item) => unique && !x.materialId && x.source === title && x.subject === entry.subject;
     await retag(kidId, (x) => x.materialId === materialId || x.id === materialId || x.jobId === entry.jobId || older(x), topic.id);
   });
 }
@@ -118,8 +123,13 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
 async function notInUse(kidId: string, topic: Topic): Promise<void> {
   const busy = (await inbox(kidId)).some((j) => j.status === "running" && j.kind !== "worksheet-check" && (j.topicId === topic.id || !j.subjectId || j.subjectId === topic.subject));
   if (busy) throw new Error("Ibis arbeitet gerade an Material oder Übungen in diesem Fach. Versuch es nochmals, wenn es fertig ist.");
+  await noPracticeOn(kidId, [topic.id]);
+}
+
+// An open practice saves itself in tutor/current.json until it ends (also «Fertig für heute» without Ibis).
+async function noPracticeOn(kidId: string, topicIds: (string | undefined)[]): Promise<void> {
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
-  if (practice?.topicId === topic.id) throw new Error("Gerade läuft eine Übung zu diesem Thema. Beende sie zuerst.");
+  if (practice?.topicId && topicIds.includes(practice.topicId)) throw new Error("Gerade ist eine Übung zu diesem Thema offen. Beende sie zuerst mit «Fertig für heute».");
 }
 
 type Item = { id?: string; topicId?: string; materialId?: string; jobId?: string; source?: string; subject?: string | null };

@@ -156,7 +156,11 @@ async function withdrawNow(kidId: string, materialId: string): Promise<void> {
   await writeKidFile(kidId, "words.json", (await readKidFile(kidId, "words.json", [])).filter((w) => w.materialId !== materialId));
   const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
   if (job) { job.status = "rejected"; await saveJob(kidId, job); await updateFromJob(kidId, job); }
-  else { entry.status = "rejected"; await writeKidFile(kidId, "material.json", list); }
+  else await lockMaterial(kidId, async () => { // read again under the lock: another change may have come in meanwhile
+    const now = await readKidFile(kidId, "material.json", []);
+    const e = now.find((x) => x.id === materialId);
+    if (e) { e.status = "rejected"; await writeKidFile(kidId, "material.json", now); }
+  });
 }
 
 // For the parents: subject → topic → entries, each with how well the kid solves its tasks.

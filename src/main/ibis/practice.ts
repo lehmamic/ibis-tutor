@@ -20,6 +20,7 @@ import { daysBetween, today } from "../../shared/dates.ts";
 import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
+import { readTopics } from "../topics.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
@@ -74,6 +75,9 @@ export class PracticeEpisode extends Episode {
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
     if (this.topicId) this.persist(); // at once: the topic must not be merged away while the practice is open
   }
+
+  // Resolves when every save of tutor/current.json so far has landed (also its removal at the end).
+  async flushed(): Promise<void> { await this.saving; }
 
   // When Claude is gone, the kid can still stop and keep what was done.
   close(): void { this.stop(); }
@@ -186,7 +190,7 @@ export class PracticeEpisode extends Episode {
   }
 
   private async topicName(): Promise<string | undefined> {
-    return (await storage.readKidFile(this.kidId, "topics.json", [])).find((t) => t.id === this.topicId)?.name;
+    return (await readTopics(this.kidId)).find((t) => t.id === this.topicId)?.name;
   }
   private inTopic = (x: { topicId?: string }) => !this.topicId || x.topicId === this.topicId;
 

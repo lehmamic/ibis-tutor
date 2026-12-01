@@ -10,6 +10,7 @@ import { kidFolder, readKidFile } from "./storage.ts";
 import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
+import { readTopics } from "./topics.ts";
 import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 
@@ -97,7 +98,7 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
 
 // A sheet from the tasks of one topic, around the subject's level.
 async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
-  const topic = (await readKidFile(kidId, "topics.json", [])).find((t) => t.id === topicId);
+  const topic = (await readTopics(kidId)).find((t) => t.id === topicId);
   if (!topic) throw new Error("Unknown topic");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
   if (!subject) throw new Error("Unknown subject");

@@ -193,3 +193,42 @@ test("new material for a closed topic makes it current again; broken topic entri
   const list = await topics.readTopics(KID);
   assert.deepEqual(list.map((x) => x.id), [t.id]);
 });
+
+test("a closed topic Claude picks by id opens again; moving is refused while a practice on the topic is open", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Unité 1");
+  const u = await topics.addTopic(KID, "fr", "Unité 2");
+  await topics.updateTopic(KID, t.id, { status: "done" });
+  const m1 = await waitingJob("job-1", { topicId: t.id });
+  await jobs.decide(KID, "job-1", true);
+  assert.equal((await topics.readTopics(KID)).find((x) => x.id === t.id)!.status, "active");
+
+  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: u.id, finished: [], current: null });
+  await assert.rejects(topics.moveMaterial(KID, m1, u.id), /Fertig für heute/);
+  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
+  await topics.moveMaterial(KID, m1, u.id);
+});
+
+test("the title fallback for older material is used only when the title is unique", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 1", title: "Arbeitsblatt" });
+  await waitingJob("job-2", { suggestedTopic: "Unité 1", title: "Arbeitsblatt" });
+  await jobs.decide(KID, "job-1", true);
+  await jobs.decide(KID, "job-2", true);
+  const u2 = await topics.addTopic(KID, "fr", "Unité 2");
+  await storage.writeKidFile(KID, "tasks.json", (await read("tasks.json")).map(({ materialId: _, ...t }) => t));
+  await topics.moveMaterial(KID, m1, u2.id);
+  assert.ok((await read("tasks.json")).every((t) => t.topicId !== u2.id)); // two jobs share the title: nothing moves by title
+});
+
+test("a topic practice works with a broken topics.json", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "topics.json", [null, { id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "" }] as never);
+  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: "tp-a" });
+  const learner = (await ep.learner()) as { thisSession: { onlyTopic?: string } };
+  assert.equal(learner.thisSession.onlyTopic, "Unité 2");
+  ep.stop();
+  await ep.flushed();
+  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
+});

@@ -122,8 +122,9 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   // The kid may have moved the material to another topic while Claude worked: keep that topic.
   const saved = await readJson<Job | null>(jobFile(kidId, job.id), null);
   const topics = await readTopics(kidId);
-  if (saved?.topicId && saved.topicId !== job.topicId && topics.some((t) => t.id === saved.topicId)) job.topicId = saved.topicId;
-  if (job.topicId && !topics.some((t) => t.id === job.topicId)) delete job.topicId; // gone meanwhile: decided again on approval
+  const fits = (id?: string) => !!id && topics.some((t) => t.id === id && t.subject === job.subjectId);
+  if (saved?.topicId && saved.topicId !== job.topicId && fits(saved.topicId)) { job.topicId = saved.topicId; delete job.suggestedTopic; }
+  if (job.topicId && !fits(job.topicId)) delete job.topicId; // gone meanwhile, or another subject: decided again on approval
   await writeJson(jobFile(kidId, job.id), job);
   if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
   // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).
@@ -341,7 +342,12 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 // before topics existed: older material, and exercises for a whole subject that still wait).
 async function resolveTopic(kidId: string, job: Job): Promise<void> {
   const topics = await readTopics(kidId);
-  if (job.topicId && topics.some((t) => t.id === job.topicId && t.subject === job.subjectId)) { delete job.suggestedTopic; return; }
+  const found = topics.find((t) => t.id === job.topicId && t.subject === job.subjectId);
+  if (found) {
+    delete job.suggestedTopic;
+    if (found.status === "done") { found.status = "active"; await writeKidFile(kidId, "topics.json", topics); } // new material: current again
+    return;
+  }
   const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || job.topics?.[0] || DEFAULT_TOPIC, true);
   job.topicId = topic.id;
   delete job.suggestedTopic;
