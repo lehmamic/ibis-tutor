@@ -24,6 +24,7 @@ import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAc
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
 const NOTE_WAIT_MS = 20_000;
+export const QUIT_NOTE_MS = 12_000; // the app quits: at most this long for the last note
 const RETRY_AFTER_MS = 2 * 60_000; // when Claude was not there, try again after this time
 const KEEP_MESSAGES = 60; // in memory only, for this app start
 
@@ -125,13 +126,13 @@ export class IbisHost {
     this.changed();
   }
 
-  // Ends a talk episode: first Ibis writes its note into the journal.
-  private async retire(ep: TalkEpisode): Promise<void> {
+  // Ends a talk episode: first Ibis writes its note into the journal (each wait at most `wait` ms).
+  private async retire(ep: TalkEpisode, wait = NOTE_WAIT_MS): Promise<void> {
     if (ep === this.talk) this.talk = null;
     if (ep.isOpen && !ep.noted && ep.okTurns > 0) {
-      await ep.waitForTurn(NOTE_WAIT_MS);
+      await ep.waitForTurn(wait);
       ep.tell(notePrompt);
-      await ep.waitForTurn(NOTE_WAIT_MS);
+      await ep.waitForTurn(wait);
     }
     ep.stop();
     this.deps.server.remove(ep);
@@ -279,6 +280,16 @@ export class IbisHost {
   }
 
   // ---------- End ----------
+  // A talk that would lose its journal note when the app quits now.
+  get needsNote(): boolean { return !!this.talk && this.talk.isOpen && !this.talk.noted && this.talk.okTurns > 0; }
+
+  // The app quits: an open talk writes its note first (at most `ms`), so the next start knows what happened.
+  async closeWithNote(ms = QUIT_NOTE_MS): Promise<void> {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    if (this.talk && this.owner !== "practice") await this.retire(this.talk, ms / 2);
+    this.close();
+  }
+
   close(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     for (const ep of [this.talk, this.warm, this.practice]) if (ep) { ep.stop(); this.deps.server.remove(ep); }

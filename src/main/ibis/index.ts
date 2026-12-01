@@ -63,6 +63,15 @@ export function stop(kidId: string): void {
   starting.get(kidId)?.then((h) => { h.close(); if (hosts.get(kidId) === h) hosts.delete(kidId); }, () => {});
 }
 
+// The app quits: true when a talk is still open and should write its journal note first.
+export function needNotes(): boolean { return [...hosts.values()].some((h) => h.needsNote); }
+
+// Lets every open talk write its note, then stops everything (see IbisHost.closeWithNote).
+export async function stopAllWithNotes(): Promise<void> {
+  await Promise.all([...hosts.values()].map((h) => h.closeWithNote().catch(() => {})));
+  stopAll();
+}
+
 export function stopAll(): void {
   for (const h of hosts.values()) h.close();
   hosts.clear();

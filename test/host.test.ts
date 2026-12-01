@@ -61,6 +61,32 @@ test("a new app start begins with an empty panel, even when the last start had m
   second.host.close();
 });
 
+test("when the app quits during a talk, Ibis writes its note first", async () => {
+  const { host, fakes } = setUp();
+  host.open("today");
+  const f = fakes[0];
+  assert.equal(host.needsNote, false); // no answer from Claude yet: nothing to note
+  f.job.onTurnEnd(true);
+  assert.equal(host.needsNote, true);
+  const closed = host.closeWithNote(1000);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(f.sent.at(-1)!, /Write your note/);
+  assert.equal(f.stopped, false);
+  f.job.onTurnEnd(true);
+  await closed;
+  assert.equal(f.stopped, true);
+});
+
+test("quitting does not wait for ever when Claude does not write the note", async () => {
+  const { host, fakes } = setUp();
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  const started = Date.now();
+  await host.closeWithNote(100);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(fakes[0].stopped, true);
+});
+
 test("events while Ibis is thinking wait for the end of the turn", () => {
   const { host, fakes } = setUp();
   host.open("today");

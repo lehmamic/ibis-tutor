@@ -395,8 +395,8 @@ handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.d
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({
-  push: (kidId, view) => win?.webContents.send("ibis", kidId, view),
-  openPage: (kidId, page, focus) => win?.webContents.send("ibis-page", kidId, page, focus),
+  push: (kidId, view) => { if (win && !win.isDestroyed()) win.webContents.send("ibis", kidId, view); }, // also while the app quits (last note)
+  openPage: (kidId, page, focus) => { if (win && !win.isDestroyed()) win.webContents.send("ibis-page", kidId, page, focus); },
   print: (html) => printPdf(html),
   openFile: (file) => openFile(file),
   news: () => win?.webContents.send("news", "plan"),
@@ -491,4 +491,14 @@ app.whenReady().then(async () => {
   jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => { updater?.stop(); ibisHosts.stopAll(); });
+// Quitting during a talk: Ibis first writes its journal note (a few seconds at most), so the next start
+// knows what was said. The panel itself starts empty at every start.
+let notesWritten = false;
+app.on("before-quit", (event) => {
+  updater?.stop();
+  if (notesWritten || !ibisHosts.needNotes()) { ibisHosts.stopAll(); return; }
+  event.preventDefault();
+  notesWritten = true;
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide();
+  ibisHosts.stopAllWithNotes().finally(() => app.quit());
+});
