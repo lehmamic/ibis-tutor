@@ -50,6 +50,7 @@ export class IbisHost {
   private practice: PracticeEpisode | null = null;
   private closing = new Map<TalkEpisode, Promise<void>>(); // talks that are writing their note before they end
   private closingDown = false; // the app quits: no new talks
+  private closed = false;      // close() ran: nothing starts or shows any more
   private practiceView?: TutorView;
   private owner: "talk" | "practice" | null = null;
   private offSince = 0;          // when Claude was found missing (0 = Claude is there)
@@ -70,7 +71,7 @@ export class IbisHost {
     return { status, owner: this.owner, messages: this.messages.slice(-30), practice: this.practiceView };
   }
 
-  private changed(): void { this.deps.push(this.view()); }
+  private changed(): void { if (!this.closed) this.deps.push(this.view()); } // a closed host never touches the panel again
 
   private add(message: IbisMessage): void {
     this.messages.push(message);
@@ -219,6 +220,7 @@ export class IbisHost {
       text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join("; ");
       shown = Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join(" · ");
     } else throw new Error("Wrong form.");
+    if (this.closingDown) return; // the app began to close while saving: saved, but no new talk
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
     if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
     this.owner = "talk";
@@ -252,6 +254,7 @@ export class IbisHost {
     this.practice = null;
     if (before && before.status !== "done") { before.stop(); await before.finish({ summary: "" }).catch(() => {}); this.deps.server.remove(before); }
     if (this.warm) { this.warm.stop(); this.deps.server.remove(this.warm); this.warm = null; } // never two prewarmed episodes
+    if (this.closingDown) throw new Error("Ibis Tutor wird gerade beendet."); // the app began to close meanwhile
 
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
@@ -277,6 +280,7 @@ export class IbisHost {
     // The talk episode ends (with its note), and a fresh one gets ready in the background.
     if (this.talk) this.retire(this.talk);
     this.talk = null;
+    if (this.closingDown) return "The app is closing."; // close() already stopped this practice
     if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
     this.changed();
     return "Practice started. The panel belongs to the practice now.";
@@ -321,6 +325,7 @@ export class IbisHost {
   }
 
   close(): void {
+    this.closingDown = this.closed = true;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     for (const ep of [this.talk, this.warm, this.practice, ...this.closing.keys()]) if (ep) { ep.stop(); this.deps.server.remove(ep); }
     this.talk = this.warm = this.practice = null;

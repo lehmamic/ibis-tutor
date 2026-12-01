@@ -361,8 +361,11 @@ handle("updates:install", async () => {
 });
 
 // The update did not quit the app: everything goes on (Ibis starts again with the next ibis:open).
-const INSTALL_QUIT_MS = 30_000;
+const INSTALL_QUIT_MS = 2 * 60_000; // a slow install still quits in time; once the quit begins, the timer stops
+let installTimer: ReturnType<typeof setTimeout> | null = null;
 function installFailed(): void {
+  if (installTimer) clearTimeout(installTimer);
+  installTimer = null;
   if (!quitting || waitingForNotes) return; // a real quit is running
   quitting = false;
   startAgain = false;
@@ -383,7 +386,7 @@ function startUpdates(): void {
       hideWindows();
       await ibisHosts.stopAllWithNotes();
       // The engine quits the app now. It can also fail without telling us: then the app comes back.
-      setTimeout(installFailed, INSTALL_QUIT_MS);
+      installTimer = setTimeout(installFailed, INSTALL_QUIT_MS);
     },
     installFailed,
   });
@@ -552,6 +555,7 @@ let systemEnds = false;
 app.whenReady().then(() => powerMonitor.on("shutdown", () => { systemEnds = true; }));
 app.on("before-quit", (event) => {
   updater?.stop();
+  if (installTimer) { clearTimeout(installTimer); installTimer = null; } // the install does quit
   quitting = true;
   if (notesWritten || systemEnds || !ibisHosts.needNotes()) { ibisHosts.stopAll(); return; }
   event.preventDefault();

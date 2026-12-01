@@ -278,6 +278,31 @@ test("updates: the app waits for beforeInstall, and hears when the install fails
   u.stop();
 });
 
+test("updates: two clicks install once, and a job that starts during beforeInstall stops the install", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const order: string[] = [];
+  engine.install = () => { order.push("install"); };
+  let busy: string | null = null;
+  let jobStarts = false; // a job of Claude starts while beforeInstall waits
+  const timer = fakeTimer();
+  const u = updates.createUpdater({
+    engine, appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true,
+    canInstall: () => busy,
+    beforeInstall: async () => { order.push("before"); await new Promise((r) => setTimeout(r, 5)); if (jobStarts) busy = "Claude arbeitet gerade"; },
+    installFailed: () => { order.push("failed"); },
+  });
+  await u.start();
+  await u.checkNow();
+  await Promise.all([u.install(), u.install()]);
+  assert.deepEqual(order, ["before", "install"]);
+  order.length = 0;
+  jobStarts = true;
+  await assert.rejects(u.install(), /Claude arbeitet/);
+  assert.deepEqual(order, ["before", "failed"]);
+  u.stop();
+});
+
 test("updates: a huge IBIS_UPDATE_INTERVAL is capped, so the timer never fires right away", async () => {
   await setUp({ updates: { auto: true, channel: "stable" } });
   const { u, timer } = make(fakeEngine(), { env: { IBIS_UPDATE_INTERVAL: "100000" } });

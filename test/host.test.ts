@@ -147,6 +147,22 @@ test("while the app closes, no practice starts and the kid hears that Ibis has a
   assert.equal(fakes.length, 1);
 });
 
+test("a closed host lets go at once and never shows anything again", async () => {
+  const { host, fakes, views } = setUp();
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  host.kidSays("Ich will üben", "today");
+  fakes[0].job.onTurnEnd(true);
+  await host.startPractice({ subjectId: "fr" }); // the talk writes its note in the background (up to 40 s)
+  const seen = views.length;
+  const started = Date.now();
+  host.close();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(views.length, seen);
+  assert.equal(fakes.every((f) => f.stopped), true);
+});
+
 test("quitting does not wait for ever when Claude does not write the note", async () => {
   const { host, fakes } = setUp();
   host.open("today");

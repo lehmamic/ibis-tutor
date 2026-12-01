@@ -179,6 +179,22 @@ export function createUpdater(o: UpdaterOptions) {
     return running;
   }
 
+  let installing: Promise<void> | null = null;
+  async function installNow(): Promise<void> {
+    await running?.catch(() => {}); // a check is running (e.g. «Nach Updates suchen»): wait for its result
+    if (status.state === "downloading") await downloading;
+    else if (status.state === "available") await download(status.version);
+    if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
+    const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
+    if (reason) throw new Error(reason);
+    if (o.engine.restarts !== false) {
+      await o.beforeInstall?.();
+      const late = o.canInstall?.(); // a job of Claude may have started while Ibis wrote its note
+      if (late) { o.installFailed?.(); throw new Error(late); }
+    }
+    try { o.engine.install(); } catch (err) { o.installFailed?.(); throw err; }
+  }
+
   return {
     view,
     async start(): Promise<void> {
@@ -213,16 +229,10 @@ export function createUpdater(o: UpdaterOptions) {
       if (status.state !== "ready" && status.state !== "downloading") status = { state: "idle" }; // found on the other channel: look again
       return check();
     },
-    // Restart with the new version. Not downloaded yet (auto updates off): download first.
-    async install(): Promise<void> {
-      await running?.catch(() => {}); // a check is running (e.g. «Nach Updates suchen»): wait for its result
-      if (status.state === "downloading") await downloading;
-      else if (status.state === "available") await download(status.version);
-      if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
-      const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
-      if (reason) throw new Error(reason);
-      if (o.engine.restarts !== false) await o.beforeInstall?.();
-      try { o.engine.install(); } catch (err) { o.installFailed?.(); throw err; }
+    // Restart with the new version (installNow). Two clicks at once get the same install.
+    install(): Promise<void> {
+      installing ??= installNow().finally(() => { installing = null; });
+      return installing;
     },
   };
 }
