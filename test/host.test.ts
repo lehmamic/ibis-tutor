@@ -97,6 +97,28 @@ test("quitting while a talk is still ending (a practice started) waits for its n
   assert.equal(fakes.every((f) => f.stopped), true); // practice and prewarmed talk stop as well
 });
 
+test("quitting while Claude is still answering: the note gets the time that is left, and nothing new starts", async () => {
+  const { host, fakes, last } = setUp();
+  host.open("today");
+  const f = fakes[0];
+  f.job.onTurnEnd(true);
+  host.kidSays("Erklär mir das", "today"); // Claude is busy with this turn when the app quits
+  const closed = host.closeWithNote(1000);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.doesNotMatch(f.sent.at(-1)!, /Write your note/);
+  f.job.onTurnEnd(true); // the answer ends …
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(f.sent.at(-1)!, /Write your note/); // … then the note is asked for
+  const before = last().messages.length;
+  host.kidSays("Noch etwas", "today"); // the app is closing: no new talk
+  host.open("today");
+  assert.equal(last().messages.length, before);
+  assert.equal(fakes.length, 1);
+  f.job.onTurnEnd(true);
+  await closed;
+  assert.equal(f.stopped, true);
+});
+
 test("quitting does not wait for ever when Claude does not write the note", async () => {
   const { host, fakes } = setUp();
   host.open("today");

@@ -260,6 +260,24 @@ test("updates: the app is only told to get ready (stop Ibis) right before the en
   u.stop();
 });
 
+test("updates: the app waits for beforeInstall, and hears when the install fails", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const order: string[] = [];
+  engine.install = () => { order.push("install"); throw new Error("kaputt"); };
+  const timer = fakeTimer();
+  const u = updates.createUpdater({
+    engine, appVersion: "1.0.0", env: {}, schedule: timer.schedule, available: true,
+    beforeInstall: async () => { await new Promise((r) => setTimeout(r, 5)); order.push("before"); },
+    installFailed: () => { order.push("failed"); },
+  });
+  await u.start();
+  await u.checkNow();
+  await assert.rejects(u.install(), /kaputt/);
+  assert.deepEqual(order, ["before", "install", "failed"]);
+  u.stop();
+});
+
 test("updates: a huge IBIS_UPDATE_INTERVAL is capped, so the timer never fires right away", async () => {
   await setUp({ updates: { auto: true, channel: "stable" } });
   const { u, timer } = make(fakeEngine(), { env: { IBIS_UPDATE_INTERVAL: "100000" } });

@@ -23,7 +23,7 @@ import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAc
 
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
-const NOTE_WAIT_MS = 20_000;
+const NOTE_WAIT_MS = 40_000; // a talk that ends: at most this long for the turn that runs and the note
 export const QUIT_NOTE_MS = 12_000; // the app quits: at most this long for the last note
 const RETRY_AFTER_MS = 2 * 60_000; // when Claude was not there, try again after this time
 const KEEP_MESSAGES = 60; // in memory only, for this app start
@@ -49,6 +49,7 @@ export class IbisHost {
   private warm: TalkEpisode | null = null;
   private practice: PracticeEpisode | null = null;
   private closing = new Map<TalkEpisode, Promise<void>>(); // talks that are writing their note before they end
+  private closingDown = false; // the app quits: no new talks
   private practiceView?: TutorView;
   private owner: "talk" | "practice" | null = null;
   private offSince = 0;          // when Claude was found missing (0 = Claude is there)
@@ -127,7 +128,7 @@ export class IbisHost {
     this.changed();
   }
 
-  // Ends a talk episode: first Ibis writes its note into the journal (each wait at most `wait` ms).
+  // Ends a talk episode: first Ibis writes its note into the journal (all waiting together at most `wait` ms).
   // The episode stays in `closing` until it is stopped, so quitting the app can still wait for its note.
   private retire(ep: TalkEpisode, wait = NOTE_WAIT_MS): Promise<void> {
     if (ep === this.talk) this.talk = null;
@@ -142,9 +143,12 @@ export class IbisHost {
 
   private async writeNoteAndStop(ep: TalkEpisode, wait: number): Promise<void> {
     if (IbisHost.wantsNote(ep)) {
-      await ep.waitForTurn(wait);
-      ep.tell(notePrompt);
-      await ep.waitForTurn(wait);
+      const deadline = Date.now() + wait;
+      await ep.waitForTurn(wait); // a turn that still runs ends first; the note gets the time that is left
+      if (ep.isOpen && !ep.noted && Date.now() < deadline) {
+        ep.tell(notePrompt);
+        await ep.waitForTurn(deadline - Date.now());
+      }
     }
     ep.stop();
     this.deps.server.remove(ep);
@@ -164,6 +168,7 @@ export class IbisHost {
   // The app opened (or the kid came back): Ibis greets, if no conversation is running.
   open(page: string): void {
     this.page = page;
+    if (this.closingDown) return;
     if (this.owner === "practice" || (this.talk && this.talk.isOpen) || this.claudeMissing()) return this.changed();
     this.owner = "talk";
     this.talk = this.startTalk(greetPrompt(page));
@@ -176,7 +181,7 @@ export class IbisHost {
 
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);
-    if (!t) return;
+    if (!t || this.closingDown) return;
     this.page = page;
     // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
@@ -195,6 +200,7 @@ export class IbisHost {
   async formAnswer(answer: IbisFormAnswer): Promise<void> {
     const message = [...this.messages].reverse().find((m) => m.form?.kind === answer.kind && !m.form.answered);
     if (!message?.form) throw new Error("No open form.");
+    if (this.closingDown) throw new Error("Ibis Tutor wird gerade beendet.");
     let text: string, shown: string;
     if (answer.kind === "days" && message.form.kind === "days") {
       const allowed = new Set(message.form.days.filter((d) => !d.free).map((d) => d.date));
@@ -286,7 +292,7 @@ export class IbisHost {
     const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
       " Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.";
     if (this.practice) this.deps.server.remove(this.practice);
-    if (this.claudeMissing()) { this.changed(); return; }
+    if (this.claudeMissing() || this.closingDown) { this.changed(); return; }
     this.talk = ep ?? this.startTalk(freshPrompt);
     this.talk.heard = true;
     this.talk.tell(message);
@@ -303,7 +309,8 @@ export class IbisHost {
   // The app quits: open talks write their note first (all together at most `ms`), so the next start knows what happened.
   async closeWithNote(ms = QUIT_NOTE_MS): Promise<void> {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    if (this.talk) this.retire(this.talk, ms / 2);
+    this.closingDown = true; // from now on nothing starts a new talk
+    if (this.talk) this.retire(this.talk, ms);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
     await Promise.race([Promise.all(this.closing.values()), limit]);
