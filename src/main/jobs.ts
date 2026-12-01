@@ -185,7 +185,7 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   const byId = canonicalTopic(await readTopics(kidId), typeof data.topic === "string" ? data.topic : undefined);
   const topic = (byId?.subject === subject?.id ? byId : undefined) // an id of another subject does not count
     ?? topics.find((t) => name && t.name.localeCompare(name, "de", { sensitivity: "base" }) === 0);
-  if (topic && topic.subject === subject?.id) { job.topicId = topic.id; delete job.suggestedTopic; }
+  if (topic && topic.subject === subject?.id) { job.topicId = topic.id; job.suggestedTopic = topic.name; } // the name stays: if the topic is gone by the approval, it is made again
   else {
     delete job.topicId;
     if (name) job.suggestedTopic = name; else delete job.suggestedTopic;
@@ -336,6 +336,8 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   const file = jobFile(kidId, jobId);
   const job = await readJson<Job | null>(file, null);
   if (!job || job.status !== "waiting") return false;
+  // A subject deleted meanwhile counts as no subject: the parents (or the adults' approval) give a new one.
+  if (approve && job.subjectId && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === job.subjectId)) { job.subjectId = ""; job.subject = ""; delete job.topicId; }
   if (approve && !job.subjectId) {
     if (!newSubject?.name?.trim()) throw new Error("This material needs a new subject: give it a name.");
     const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
@@ -355,10 +357,11 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     job.subjectId = subject.id;
     job.subject = subject.name;
   }
+  const beforeTopics = !job.topicId; // a job from before topics: its older items are known by the title
   if (approve) await resolveTopic(kidId, job);
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
-    await addToPractice(kidId, job, job.result);
+    await addToPractice(kidId, job, job.result, beforeTopics);
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
@@ -387,13 +390,14 @@ async function resolveTopic(kidId: string, job: Job): Promise<void> {
 // Words and tasks go into practising, stumbling blocks into the subject.
 // Each file is checked on its own: after a half saved approval (the app stopped in between, the job still
 // waits) a second one adds only what is missing. Material is known by its id, older material by its title.
-async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>): Promise<void> {
+async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>, beforeTopics = false): Promise<void> {
   const stamp = Date.now().toString(36);
   // Exercises are known by their job id (titles of two batches for a topic can be the same), material by its
   // id, older material by its title.
   const source = job.kind === "exercises" ? job.id : job.title;
   // (Exercises approved before this change used the title: it still counts, so a half saved one is not added twice.)
-  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || x.source === job.title);
+  // Only jobs from before topics (no topicId) may match by title: a topic named like a subject would collide.
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === source || (beforeTopics && x.source === job.title));
   const words: Word[] = await readKidFile(kidId, "words.json", []);
   const addWords = !words.some(fromThis);
   if (addWords && result.words.length) {

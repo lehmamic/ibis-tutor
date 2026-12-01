@@ -353,11 +353,12 @@ test("an exercises job half approved by an older version is not added twice; no 
   const t = await topics.addTopic(KID, "fr", "Unité 2");
   // words of the old version, known by the job title
   await storage.writeKidFile(KID, "words.json", [{ id: "w-old", subject: "fr", question: "die Mutter", answer: "la mère", source: "Neue Übungen: Französisch" }]);
-  await storage.writeJson(inboxFile("job-1"), { id: "job-1", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: t.id, title: "Neue Übungen: Französisch", status: "waiting", created: new Date().toISOString(), result });
+  assert.ok(t); // an exercises job from before topics: no topicId
+  await storage.writeJson(inboxFile("job-1"), { id: "job-1", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", title: "Neue Übungen: Französisch", status: "waiting", created: new Date().toISOString(), result });
   await jobs.decide(KID, "job-1", true);
   assert.equal((await read("words.json")).length, 1);
 
   await waitingJob("job-2", { subjectId: "xx", subject: "Weg", suggestedTopic: "A" });
-  await assert.rejects(jobs.decide(KID, "job-2", true), /gibt es nicht mehr/);
+  await assert.rejects(jobs.decide(KID, "job-2", true), /new subject/); // a deleted subject counts as none: a new one is needed
   assert.ok(!(await topics.readTopics(KID)).some((x) => x.subject === "xx"));
 });
