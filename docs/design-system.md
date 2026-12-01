@@ -28,9 +28,10 @@ Regeln:
 
 ## App-Icon und Ibis
 
-- Das App-Icon ist Ibis in einer Sprechblase (der Nachhilfelehrer, mit dem man redet). Die Quelle ist `resources/icon.svg`; `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock) und `icon.icns` (für eine verpackte App).
-- In der App zeichnet `AppIcon` (Seitenleiste, Willkommen) dasselbe Bild, `Ibis` nur den Kopf. Beide in `components/Pictures.tsx`, Farben über die Tokens `--ibis-*` und `--app-icon-*`.
-- Wer das Icon ändert, ändert `icon.svg` und `Pictures.tsx` gemeinsam.
+- Das App-Icon ist Ibis mit Doktorhut, der ein Buch liest. Das Bild ist `resources/icon-source.png` (1024 px, generiert). `resources/icon.svg` setzt es aufs macOS-Raster (Kachel 824 px mit runden Ecken und Schatten). `resources/ibis-head.svg` schneidet daraus den Kopf ohne Buch aus (eine nachgezeichnete Maske macht den Hintergrund durchsichtig).
+- `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock), `icon.icns` (verpackte App) sowie in `src/renderer/src/assets/` die Kachel `app-icon.png` und den Kopf `ibis-head.png`.
+- In der App zeigt `AppIcon` (Seitenleiste, Willkommen) die Kachel, `Ibis` den Kopf, beide in `components/Pictures.tsx`. Im dunklen Modus bekommt der Kopf einen feinen hellen Rand (`--ibis-halo`), sonst verschwindet der dunkle Hut.
+- Wer das Icon ändert, ersetzt `icon-source.png`, passt bei einer anderen Zeichnung die Maske in `ibis-head.svg` an und lässt `make-icon.sh` laufen.
 
 ## Bausteine (`components/ui.styled.tsx` und Nachbarn)
 
