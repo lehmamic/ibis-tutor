@@ -49,8 +49,11 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
     tasks.push({ ...makeVariant(base, v), id: base.id + "~w" + (i + 1), subject: subject.id });
   }
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
+  // A topic must be a live topic of this subject (a merged id leads to the one that took over).
+  const topic = input.topicId ? canonicalTopic(await readTopics(kidId), input.topicId) : undefined;
+  if (input.topicId && (!topic || topic.subject !== subject.id)) throw new Error("Dieses Thema gibt es in diesem Fach nicht.");
   const sheet: WorksheetRecord = {
-    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(input.topicId ? { topicId: input.topicId } : {}),
+    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
     ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
@@ -101,7 +104,7 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
 async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId); // a merged topic leads to the one that took over
-  if (!topic) throw new Error("Unknown topic");
+  if (!topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
   if (!subject) throw new Error("Unknown subject");
   const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));

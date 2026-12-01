@@ -52,14 +52,15 @@ export async function updateFromJobNow(kidId: string, job: Job): Promise<void> {
 export function syncMaterialIndex(kidId: string): Promise<number> {
   return locked(kidId, async () => {
     const list = await readKidFile(kidId, "material.json", []);
-    const [tasks, words] = await Promise.all([readKidFile(kidId, "tasks.json", []), readKidFile(kidId, "words.json", [])]);
+    const [tasks, words, subjects] = await Promise.all([readKidFile(kidId, "tasks.json", []), readKidFile(kidId, "words.json", []), readKidFile(kidId, "subjects.json", [])]);
     let made = 0;
     for (const job of await inbox(kidId)) {
       if ((job.kind ?? (job.file ? "material" : "exercises")) !== "material" || list.some((e) => e.jobId === job.id)) continue;
       // Approved older material goes where its words and tasks already are (migration v5 tagged them),
       // else to the subject's «Bisheriger Stoff».
       const ownItem = job.status === "approved" && job.subjectId ? [...tasks, ...words].find((x) => x.subject === job.subjectId && x.source === job.title && x.topicId) : undefined;
-      const topic = job.status === "approved" && job.subjectId
+      const subjectThere = !!job.subjectId && subjects.some((s) => s.id === job.subjectId); // never a topic for a deleted subject
+      const topic = job.status === "approved" && subjectThere
         ? (await findTopic(kidId, job.topicId)) ?? (await findTopic(kidId, ownItem?.topicId)) ?? (await findOrMakeTopic(kidId, job.subjectId, DEFAULT_TOPIC)) : undefined;
       list.push({
         id: newId("m"), source: job.text ? "text" : "file", ...(job.file ? { file: job.file } : {}), ...(job.text ? { text: job.text } : {}),
@@ -114,13 +115,16 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
       await writeKidFile(kidId, "material.json", now);
     }
   }
-  // Approved material: its tasks and words move along.
+  // Approved material: its tasks and words move along (older ones known only by a unique job title, like in moveMaterial).
   if (entry.status === "approved" && (subject || change.topics)) {
+    const jobs = await inbox(kidId);
+    const unique = !!job?.title && jobs.filter((j) => j.title === job.title && (j.id === job.id || j.subjectId === before)).length === 1; // the job itself has the new subject already
+    const own = (x: { materialId?: string; source?: string; subject?: string }) => x.materialId === materialId || (unique && !x.materialId && x.source === job!.title && x.subject === before);
     const tasks = await readKidFile(kidId, "tasks.json", []);
-    for (const t of tasks) if (t.materialId === materialId && subject) { t.subject = subject.id; if (topicId) t.topicId = topicId; }
+    for (const t of tasks) if (own(t) && subject) { t.subject = subject.id; if (topicId) t.topicId = topicId; }
     await writeKidFile(kidId, "tasks.json", tasks);
     const words = await readKidFile(kidId, "words.json", []);
-    for (const w of words) if (w.materialId === materialId) { if (subject) { w.subject = subject.id; if (topicId) w.topicId = topicId; } if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
+    for (const w of words) if (own(w)) { if (subject) { w.subject = subject.id; if (topicId) w.topicId = topicId; } if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
     await writeKidFile(kidId, "words.json", words);
     if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.id ?? "", job?.result?.stumblingBlocks ?? [], words, tasks);
   }

@@ -80,7 +80,7 @@ function Overview() {
   const { subjects, topics, tasks, words, goals, saveSubjects } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
-  const active = topics.filter(stats.isCurrent).length;
+  const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length; // only topics of subjects that still exist
 
   return (
     <Stack>

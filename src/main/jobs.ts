@@ -182,7 +182,8 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   // one (made when the material is approved).
   const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
   const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : ""); // never a tag: tags are smaller than a topic
-  const topic = canonicalTopic(await readTopics(kidId), typeof data.topic === "string" ? data.topic : undefined)
+  const byId = canonicalTopic(await readTopics(kidId), typeof data.topic === "string" ? data.topic : undefined);
+  const topic = (byId?.subject === subject?.id ? byId : undefined) // an id of another subject does not count
     ?? topics.find((t) => name && t.name.localeCompare(name, "de", { sensitivity: "base" }) === 0);
   if (topic && topic.subject === subject?.id) { job.topicId = topic.id; delete job.suggestedTopic; }
   else {

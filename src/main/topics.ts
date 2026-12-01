@@ -12,7 +12,7 @@
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
 import { locked, practiceLock, readKidFile, writeKidFile } from "./storage.ts";
-import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
+import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
@@ -20,10 +20,12 @@ import type { Topic, TopicStatus } from "../shared/types.ts";
 // The topic for everything from before topics existed (migration v5) and for material without a topic name.
 export const DEFAULT_TOPIC = "Bisheriger Stoff";
 
+// The kid reads these messages on the topic page: German.
+export const GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
 export const cleanTopicName = (name: unknown): string => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
 const same = (a: string, b: string) => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
 const checkTopicId = (id: unknown): string => {
-  if (typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) throw new Error("Invalid topic");
+  if (typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) throw new Error("Dieses Thema gibt es nicht.");
   return id;
 };
 
@@ -75,7 +77,7 @@ export function updateTopic(kidId: string, topicId: string, change: { name?: str
   return locked(practiceLock(kidId), async () => {
     const topics = await readTopics(kidId);
     const topic = canonicalTopic(topics, checkTopicId(topicId));
-    if (!topic) throw new Error("Unknown topic");
+    if (!topic) throw new Error(GONE);
     if (change.name !== undefined) {
       const clean = cleanTopicName(change.name);
       if (!clean) throw new Error("Gib dem Thema einen Namen.");
@@ -100,7 +102,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     const topics = await readTopics(kidId);
     const from = canonicalTopic(topics, checkTopicId(topicId));
     const into = canonicalTopic(topics, checkTopicId(intoId));
-    if (!from || !into) throw new Error("Unknown topic");
+    if (!from || !into) throw new Error(GONE);
     if (from === into) throw new Error("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new Error("Nur Themen im gleichen Fach lassen sich zusammenführen.");
     from.mergedInto = into.id;
@@ -114,9 +116,9 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
   return locked(practiceLock(kidId), async () => {
     const list = await readKidFile(kidId, "material.json", []);
     const entry = list.find((e) => e.id === materialId);
-    if (!entry) throw new Error("Unknown material");
+    if (!entry) throw new Error("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
     const topic = await findTopic(kidId, checkTopicId(topicId));
-    if (!topic) throw new Error("Unknown topic");
+    if (!topic) throw new Error(GONE);
     if (entry.subject !== topic.subject) throw new Error("Das Thema gehört zu einem anderen Fach.");
     if (entry.status === "running") throw new Error("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
     // Older words and tasks know their material only by the job's title (like addToPractice), but only
@@ -131,7 +133,7 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).
 type Which = { topics?: Set<string>; material?: string; job?: string; title?: { title: string; subject: string } };
 
-// Sets the topic of everything that matches: material, words, tasks, inbox jobs and worksheets.
+// Sets the topic of everything that matches: material, words, tasks and inbox jobs.
 // Callers hold the practice lock, so nobody else writes these files in between.
 async function retag(kidId: string, which: Which, topicId: string): Promise<void> {
   const byTopic = (id?: string) => !!id && !!which.topics?.has(id);
@@ -155,7 +157,6 @@ async function retag(kidId: string, which: Which, topicId: string): Promise<void
     delete job.suggestedTopic;
     await saveJob(kidId, job);
   }
-  for (const sheet of await listWorksheets(kidId)) {
-    if (byTopic(sheet.topicId)) { sheet.topicId = topicId; await writeWorksheet(kidId, sheet); }
-  }
+  // Worksheets are not rewritten: a sheet with the id of a merged topic leads on through the pointer
+  // (canonicalTopic), and their own writers (checking a returned sheet) never race with a merge.
 }

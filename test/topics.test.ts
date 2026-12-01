@@ -79,7 +79,7 @@ test("the kid adds, renames and closes topics; names stay unique per subject", a
   await assert.rejects(topics.updateTopic(KID, b.id, { name: "Dezimal Zahlen" }), /gibt es schon/);
   const done = await topics.updateTopic(KID, a.id, { name: "Dezimalzahlen", status: "done" });
   assert.deepEqual([done.name, done.status], ["Dezimalzahlen", "done"]);
-  await assert.rejects(topics.updateTopic(KID, "../x", { name: "x" }), /Invalid topic/);
+  await assert.rejects(topics.updateTopic(KID, "../x", { name: "x" }), /gibt es nicht/);
 });
 
 test("moving material moves its words and tasks; merging moves everything and keeps the old topic as a pointer", async () => {
@@ -289,4 +289,31 @@ test("two batches of new exercises for the same topic are both added on approval
   await jobs.decide(KID, "job-2", true);
   assert.equal((await read("tasks.json")).length, 2);
   assert.ok((await read("tasks.json")).every((x) => x.topicId === t.id));
+});
+
+test("merging leaves worksheets alone: their old topic id leads to the new topic", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const b = await topics.addTopic(KID, "fr", "Unité 2");
+  const { writeWorksheet, readWorksheet } = await import("../src/main/learning.ts");
+  await writeWorksheet(KID, { id: "ws-1", code: "A1B", subject: "fr", title: "Unité 1", topicId: a.id, test: false, tasks: [], created: "2026-12-01", status: "returned" });
+  await topics.mergeTopic(KID, a.id, b.id);
+  const sheet = (await readWorksheet(KID, "ws-1"))!;
+  assert.equal(sheet.status, "returned"); // a check running at the same time is never overwritten
+  assert.equal((await topics.findTopic(KID, sheet.topicId))!.id, b.id);
+});
+
+test("correcting the subject of older material moves its title-linked words and tasks too; no topic for a deleted subject", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Zahlen" });
+  await jobs.decide(KID, "job-1", true);
+  await storage.writeKidFile(KID, "tasks.json", (await read("tasks.json")).map(({ materialId: _, ...t }) => t));
+  await storage.writeKidFile(KID, "words.json", (await read("words.json")).map(({ materialId: _, ...w }) => w));
+  await material.correctMaterial(KID, m1, { subject: "ma" }, true);
+  assert.equal((await read("tasks.json"))[0].subject, "ma");
+  assert.equal((await read("words.json"))[0].subject, "ma");
+
+  await storage.writeJson(inboxFile("job-9"), { id: "job-9", kind: "material", file: "9.jpg", subjectId: "gone", subject: "Weg", title: "Alt", status: "approved", created: "2026-11-01", result });
+  await material.syncMaterialIndex(KID);
+  assert.ok(!(await read("topics.json")).some((t) => t.subject === "gone"));
 });
