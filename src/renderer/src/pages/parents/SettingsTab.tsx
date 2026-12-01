@@ -1,10 +1,11 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, the data folder and the password.
+// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the Claude model, the data folder, the password and updates.
 import { useState } from "react";
-import { MODEL_CHOICES, failed, type AppMode, type AppTheme } from "../../../../shared/types.ts";
+import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView } from "../../../../shared/types.ts";
 import { ibis, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../../components/ui.styled.tsx";
-import { FolderOpen, Icon, KeyRound, TriangleAlert } from "../../components/Icon.tsx";
-import { ChoiceCard, FolderPath } from "./parents.styled.tsx";
+import { FolderOpen, Icon, KeyRound, RefreshCw, TriangleAlert } from "../../components/Icon.tsx";
+import { ChoiceCard, FolderPath, Facts, Switch } from "./parents.styled.tsx";
+import { checkedAt, useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
@@ -18,9 +19,10 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
       <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
       {(settings.mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
+      <UpdateSetting />
       <Sheet>
         <h2>Über Ibis Tutor</h2>
-        <Muted $small>Version {settings.version}. Alle Daten liegen als Dateien im Datenordner (pro Profil ein Ordner unter «kids»).</Muted>
+        <Muted $small>Alle Daten liegen als Dateien im Datenordner (pro Profil ein Ordner unter «kids»).</Muted>
       </Sheet>
     </Stack>
   );
@@ -184,6 +186,63 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
           </Stack>
         </Notice>
       )}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+    </Sheet>
+  );
+}
+
+// ---------- Updates (see src/main/updates.ts) ----------
+const CHANNELS: { value: UpdateChannel; label: string }[] = [
+  { value: "stable", label: "Stabil (nur fertige Versionen)" },
+  { value: "prerelease", label: "Vorabversionen (zum Ausprobieren)" },
+];
+
+function UpdateSetting() {
+  const [view, setView] = useUpdates();
+  const [error, setError] = useState("");
+  if (!view) return null;
+  const { status } = view;
+  const checking = status.state === "checking";
+
+  async function run(action: () => Promise<unknown>) {
+    const r = await action();
+    if (r && typeof r === "object" && failed(r)) return setError(r.error);
+    setError("");
+    if (r && typeof r === "object" && "status" in r) setView(r as UpdateView);
+  }
+
+  return (
+    <Sheet aria-labelledby="updates-title">
+      <h2 id="updates-title">Updates</h2>
+      <Facts>
+        <dt>Version</dt><dd>{view.version}</dd>
+        <dt>Zuletzt geprüft</dt><dd>{checkedAt(view.lastCheck)}</dd>
+      </Facts>
+      {!view.available && <Notice><Icon of={TriangleAlert} size={18} /> Diese Version kann sich nicht selbst aktualisieren (Entwicklungsversion).</Notice>}
+      <Row>
+        <Button $variant="ghost" disabled={!view.available || checking} onClick={() => run(() => ibis.checkUpdates())}>
+          <Icon of={RefreshCw} size={18} /> {checking ? "Sucht …" : "Nach Updates suchen"}
+        </Button>
+        <Muted $small role="status">
+          {status.state === "none" && "Ibis Tutor ist auf dem neusten Stand."}
+          {status.state === "available" && `Version ${status.version} ist da.`}
+          {status.state === "downloading" && `Version ${status.version} wird geladen (${status.percent} %).`}
+          {status.state === "ready" && `Version ${status.version} ist bereit. Ein Neustart installiert sie.`}
+        </Muted>
+      </Row>
+      {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}
+      {(status.state === "available" || status.state === "ready") && (
+        <Row><Button onClick={() => run(() => ibis.installUpdate())}>{status.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}</Button></Row>
+      )}
+      <Switch>
+        <input type="checkbox" role="switch" checked={view.auto} disabled={view.autoFixed} onChange={(e) => run(() => ibis.setAutoUpdate(e.target.checked))} />
+        <span><b>Automatische Updates</b><small>Sucht alle paar Stunden nach einer neuen Version und lädt sie im Hintergrund. Installiert wird beim nächsten Start oder per Klick.</small></span>
+      </Switch>
+      {view.autoFixed && <Notice><Icon of={TriangleAlert} size={18} /> Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.</Notice>}
+      <Row><Field>Kanal
+        <Select value={view.channel} disabled={view.channelFixed} auto onChange={(v) => run(() => ibis.setUpdateChannel(v as UpdateChannel))} options={CHANNELS} />
+      </Field></Row>
+      {view.channelFixed && <Notice><Icon of={TriangleAlert} size={18} /> Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Notice>}
       {error && <ErrorText role="alert">{error}</ErrorText>}
     </Sheet>
   );

@@ -185,3 +185,8 @@ test("data folder: a copy never overwrites a file that is already there, and a f
   assert.equal(await fs.readFile(path.join(target, "settings.json"), "utf8"), "their own");
   assert.equal(await exists(path.join(target, "version.json")), false, "what the copy added is removed again");
 });
+
+test("config folder: IBIS_CONFIG_DIR moves location.json (for tests and trying things out)", () => {
+  assert.equal(location.configDir("darwin", { IBIS_CONFIG_DIR: "/tmp/ibis-config" }, "/Users/kim"), "/tmp/ibis-config");
+  assert.equal(location.configDir("linux", { IBIS_CONFIG_DIR: "relative" }, "/home/kim"), "/home/kim/.config/Ibis Tutor", "only an absolute path counts");
+});

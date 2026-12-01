@@ -14,6 +14,7 @@
 // is missing, going back to the default folder needs that password, so a kid cannot get past the lock.
 //
 // The folder is read once when the app starts. Changing it restarts the app.
+// IBIS_CONFIG_DIR puts location.json into another folder (tests).
 
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
@@ -22,7 +23,9 @@ import path from "node:path";
 
 export const DEFAULT_HOME = path.join(os.homedir(), ".ibis-tutor");
 
+// IBIS_CONFIG_DIR (an absolute path) wins: for tests and trying things out, so location.json of the real app stays untouched.
 export function configDir(platform: string = process.platform, env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string {
+  if (env.IBIS_CONFIG_DIR && path.isAbsolute(env.IBIS_CONFIG_DIR)) return env.IBIS_CONFIG_DIR;
   if (platform === "darwin") return path.join(home, "Library", "Application Support", "Ibis Tutor");
   if (platform === "win32") return path.join(env.APPDATA || path.join(home, "AppData", "Roaming"), "Ibis Tutor");
   return path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "Ibis Tutor");

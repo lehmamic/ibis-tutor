@@ -1,0 +1,226 @@
+// updates.test.ts – The app updates itself from the GitHub releases (src/main/updates.ts).
+// The engine (electron-updater) is replaced by a small fake one, so no network and no Electron are needed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-updates-"));
+process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+const updates = await import("../src/main/updates.ts");
+const settings = await import("../src/main/settings.ts");
+type Engine = import("../src/main/updates.ts").UpdateEngine;
+
+// A fake engine: «latest» is what the release page has for each channel.
+function fakeEngine(latest: { stable?: string; prerelease?: string } = {}) {
+  const calls: string[] = [];
+  let prerelease = false;
+  let fail = "";
+  const engine: Engine & { calls: string[]; fail: (m: string) => void; latest: typeof latest } = {
+    calls,
+    latest,
+    fail: (m) => { fail = m; },
+    configure(o) { prerelease = o.prerelease; calls.push(`configure ${o.prerelease ? "prerelease" : "stable"}`); },
+    async check() {
+      calls.push("check");
+      if (fail) throw new Error(fail);
+      return (prerelease ? latest.prerelease ?? latest.stable : latest.stable) ?? null;
+    },
+    async download(onProgress) { calls.push("download"); onProgress?.(50); },
+    install() { calls.push("install"); },
+  };
+  return engine;
+}
+
+// A clock and a timer we move by hand.
+function fakeTimer() {
+  let job: { fn: () => void; ms: number } | null = null;
+  return {
+    schedule: (fn: () => void, ms: number) => { job = { fn, ms }; return () => { job = null; }; },
+    get ms() { return job?.ms ?? null; },
+    fire: () => job?.fn(),
+  };
+}
+
+async function setUp(file: unknown = {}) {
+  await fs.writeFile(path.join(home, "settings.json"), JSON.stringify(file));
+  await settings.loadSettings();
+}
+
+function make(engine: Engine, o: { version?: string; env?: NodeJS.ProcessEnv; timer?: ReturnType<typeof fakeTimer>; packaged?: boolean } = {}) {
+  const timer = o.timer ?? fakeTimer();
+  const seen: unknown[] = [];
+  const u = updates.createUpdater({
+    engine, appVersion: o.version ?? "1.0.0", env: o.env ?? {}, schedule: timer.schedule,
+    now: () => new Date("2026-12-01T10:00:00Z"), onChange: (v) => seen.push(v), available: o.packaged ?? true,
+  });
+  return { u, timer, seen };
+}
+
+test("updates: the channel is prerelease when the app was first opened with a prerelease version, otherwise stable", async () => {
+  assert.equal(updates.defaultChannel("1.0.0-alpha.4"), "prerelease");
+  assert.equal(updates.defaultChannel("1.2.0"), "stable");
+
+  await setUp({ mode: "kids" });
+  const { u } = make(fakeEngine(), { version: "1.0.0-alpha.5" });
+  await u.start();
+  assert.equal(u.view().channel, "prerelease");
+  assert.equal(u.view().auto, true, "auto updates are on by default");
+  // the choice is remembered, so a later stable version keeps the channel
+  const file = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual(file.updates, { auto: true, channel: "prerelease" });
+  assert.equal(file.mode, "kids", "other settings stay");
+  u.stop();
+
+  await settings.loadSettings();
+  const later = make(fakeEngine(), { version: "1.0.0" });
+  await later.u.start();
+  assert.equal(later.u.view().channel, "prerelease");
+  later.u.stop();
+});
+
+test("updates: a fresh stable install uses the stable channel", async () => {
+  await setUp({});
+  const { u } = make(fakeEngine(), { version: "1.1.0" });
+  await u.start();
+  assert.equal(u.view().channel, "stable");
+  u.stop();
+});
+
+test("updates: broken update settings fall back to the defaults, never a crash", async () => {
+  assert.deepEqual(settings.cleanSettings({ updates: { auto: "yes", channel: "beta", lastCheck: 5 } }), { updates: {} });
+  assert.deepEqual(settings.cleanSettings({ updates: "on" }), {});
+  assert.deepEqual(settings.cleanSettings({ updates: { auto: false, channel: "stable", lastCheck: "2026-12-01T10:00:00.000Z" } }),
+    { updates: { auto: false, channel: "stable", lastCheck: "2026-12-01T10:00:00.000Z" } });
+  await setUp({ updates: { auto: "yes", channel: "beta" } });
+  const { u } = make(fakeEngine(), { version: "1.0.0" });
+  await u.start();
+  assert.equal(u.view().auto, true);
+  assert.equal(u.view().channel, "stable");
+  u.stop();
+});
+
+test("updates: with auto updates on, the app checks regularly, downloads a newer version and offers to install it", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const { u, timer, seen } = make(engine, { version: "1.0.0" });
+  await u.start();
+  assert.equal(timer.ms, updates.FIRST_CHECK_MS, "the first check comes soon after the start");
+  await timer.fire();
+  await u.idle();
+  assert.deepEqual(u.view().status, { state: "ready", version: "1.1.0" });
+  assert.deepEqual(engine.calls, ["configure stable", "check", "download"]);
+  assert.equal(u.view().lastCheck, "2026-12-01T10:00:00.000Z");
+  assert.equal(timer.ms, updates.CHECK_EVERY_MS, "then again every few hours");
+  assert.ok(seen.length >= 2, "the window hears about every change");
+  const saved = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.equal(saved.updates.lastCheck, "2026-12-01T10:00:00.000Z", "the last check is remembered");
+
+  await u.install();
+  assert.equal(engine.calls.at(-1), "install");
+  u.stop();
+});
+
+test("updates: nothing newer means no update, and errors are shown without a crash", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  const engine = fakeEngine({});
+  const { u } = make(engine);
+  await u.start();
+  assert.deepEqual((await u.checkNow()).status, { state: "none" });
+  engine.fail("net::ERR_INTERNET_DISCONNECTED");
+  const view = await u.checkNow();
+  assert.equal(view.status.state, "error");
+  assert.match((view.status as { message: string }).message, /nicht geklappt/);
+  await assert.rejects(u.install(), /Kein Update/);
+  u.stop();
+});
+
+test("updates: with auto updates off, the app does not check by itself, but a check by hand finds and installs updates", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const { u, timer } = make(engine, { version: "1.0.0" });
+  await u.start();
+  assert.equal(timer.ms, null, "no timer");
+  assert.deepEqual((await u.checkNow()).status, { state: "available", version: "1.1.0" });
+  assert.ok(!engine.calls.includes("download"), "no download without asking");
+  await u.install(); // downloads first, then installs
+  assert.deepEqual(engine.calls.slice(-2), ["download", "install"]);
+  u.stop();
+});
+
+test("updates: switching auto updates and the channel is saved and checks again", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.0.0", prerelease: "1.1.0-beta.1" });
+  const { u, timer } = make(engine, { version: "1.0.0" });
+  await u.start();
+  await u.setAuto(true);
+  assert.equal(timer.ms, updates.FIRST_CHECK_MS);
+  await u.setAuto(false);
+  assert.equal(timer.ms, null);
+  const view = await u.setChannel("prerelease");
+  assert.equal(view.channel, "prerelease");
+  assert.deepEqual(view.status, { state: "available", version: "1.1.0-beta.1" });
+  assert.ok(engine.calls.includes("configure prerelease"));
+  const saved = JSON.parse(await fs.readFile(path.join(home, "settings.json"), "utf8"));
+  assert.deepEqual({ auto: saved.updates.auto, channel: saved.updates.channel }, { auto: false, channel: "prerelease" });
+  await assert.rejects(u.setChannel("beta" as never), /Unbekannter Kanal/);
+  u.stop();
+});
+
+test("updates: environment variables override the settings (for tests and trying things out)", async () => {
+  await setUp({ updates: { auto: true, channel: "stable" } });
+  const env = { IBIS_AUTO_UPDATE: "off", IBIS_UPDATE_CHANNEL: "prerelease", IBIS_UPDATE_INTERVAL: "5" };
+  const { u, timer } = make(fakeEngine(), { env });
+  await u.start();
+  const view = u.view();
+  assert.equal(view.auto, false);
+  assert.equal(view.channel, "prerelease");
+  assert.equal(view.autoFixed, true);
+  assert.equal(view.channelFixed, true);
+  assert.equal(timer.ms, null);
+  await assert.rejects(u.setAuto(true), /IBIS_AUTO_UPDATE/);
+  await assert.rejects(u.setChannel("stable"), /IBIS_UPDATE_CHANNEL/);
+  u.stop();
+
+  const on = make(fakeEngine(), { env: { IBIS_AUTO_UPDATE: "on", IBIS_UPDATE_INTERVAL: "5" } });
+  await on.u.start();
+  await on.timer.fire();
+  await on.u.idle();
+  assert.equal(on.timer.ms, 5 * 60_000, "IBIS_UPDATE_INTERVAL is in minutes");
+  on.u.stop();
+});
+
+test("updates: an app that cannot update (e.g. while developing) says so and never checks", async () => {
+  await setUp({});
+  const engine = fakeEngine({ stable: "9.0.0" });
+  const { u, timer } = make(engine, { packaged: false });
+  await u.start();
+  assert.equal(u.view().available, false);
+  assert.equal(timer.ms, null);
+  assert.equal((await u.checkNow()).status.state, "idle");
+  assert.ok(!engine.calls.includes("check"));
+  u.stop();
+});
+
+test("updates: versions are compared like semver", () => {
+  assert.equal(updates.isNewer("1.1.0", "1.0.0"), true);
+  assert.equal(updates.isNewer("1.0.0", "1.0.0-alpha.4"), true, "the finished version beats its test versions");
+  assert.equal(updates.isNewer("1.0.0-alpha.10", "1.0.0-alpha.9"), true, "numbers are compared as numbers");
+  assert.equal(updates.isNewer("1.0.0-beta.1", "1.0.0-alpha.9"), true);
+  assert.equal(updates.isNewer("v1.0.1", "1.0.0"), true, "a v in front is fine");
+  assert.equal(updates.isNewer("1.0.0-alpha.4", "1.0.0"), false);
+  assert.equal(updates.isNewer("1.0.0", "1.0.0"), false);
+  assert.equal(updates.isNewer("0.9.9", "1.0.0"), false);
+});
+
+test("updates: IBIS_UPDATE_FAKE gives a pretend release page (for screenshots and trying the window out)", async () => {
+  assert.equal(updates.fakeEngine(undefined), null, "not set: the real engine");
+  const found = updates.fakeEngine("1.2.0")!;
+  assert.equal(await found.check(), "1.2.0");
+  let percent = 0;
+  await found.download((p) => { percent = p; });
+  assert.equal(percent, 100);
+  assert.equal(await updates.fakeEngine("none")!.check(), null);
+  await assert.rejects(updates.fakeEngine("error")!.check());
+});

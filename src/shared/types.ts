@@ -272,7 +272,31 @@ export type KidChanges = Partial<Pick<Profile, "nickname" | "avatar" | "age" | "
 export type AppMode = "kids" | "adults";
 // The colours: like the computer ("system"), always light, or always dark.
 export type AppTheme = "system" | "light" | "dark";
-export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme };
+export type AppSettings = { mode?: AppMode; model?: string; theme?: AppTheme; updates?: UpdateSettings };
+
+// ---------- Updates (src/main/updates.ts) ----------
+// stable: only finished versions. prerelease: also test versions (e.g. 1.2.0-beta.1).
+export type UpdateChannel = "stable" | "prerelease";
+// In settings.json. Missing values get a default when the app starts (auto: on, channel: see defaultChannel).
+export type UpdateSettings = { auto?: boolean; channel?: UpdateChannel; lastCheck?: string };
+export type UpdateStatus =
+  | { state: "idle" }                                  // not checked yet
+  | { state: "checking" }
+  | { state: "none" }                                  // this is the newest version
+  | { state: "available"; version: string }            // found, not downloaded yet (auto updates off)
+  | { state: "downloading"; version: string; percent: number }
+  | { state: "ready"; version: string }                // downloaded: a restart installs it
+  | { state: "error"; message: string };
+export type UpdateView = {
+  version: string;          // the version running now
+  available: boolean;       // false while developing: the app cannot update itself
+  auto: boolean;
+  autoFixed: boolean;       // IBIS_AUTO_UPDATE is set
+  channel: UpdateChannel;
+  channelFixed: boolean;    // IBIS_UPDATE_CHANNEL is set
+  lastCheck: string | null; // ISO time of the last check that worked
+  status: UpdateStatus;
+};
 
 // The Claude models the parents can choose from (names Claude Code understands).
 export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
@@ -336,6 +360,12 @@ export type IbisApi = {
   moveDataFolder: (folder: string, mode: "copy" | "use") => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;
   useDefaultDataFolder: (parentsPassword?: string) => Promise<Maybe<true>>;
+  updates: () => Promise<Maybe<UpdateView | null>>;
+  checkUpdates: () => Promise<Maybe<UpdateView>>;
+  setAutoUpdate: (on: boolean) => Promise<Maybe<UpdateView>>;
+  setUpdateChannel: (channel: UpdateChannel) => Promise<Maybe<UpdateView>>;
+  installUpdate: () => Promise<Maybe<true>>;
+  onUpdate: (fn: (view: UpdateView) => void) => () => void;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
   setParentPassword: (password: string) => Promise<Maybe<true>>;

@@ -25,5 +25,5 @@ Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateie
   - Eltern-Aktionen (Kind anlegen, Freigabe, Einstellungen) laufen nur nach dem Passwort (`parentsOnly`). Ausnahme: Modus «Erwachsene» in `settings.json`, dort ist alles offen.
   - Keine Geheimnisse ins Repository, keine privaten Angaben aus Heften in Code oder Tests.
 - Version: Semver in `package.json` (`app.getVersion()`, in der Oberfläche `__APP_VERSION__`).
-- Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`).
+- Prüfen vor jedem Commit: `npm run typecheck`, `npm test` und `npm run build`. Der UI-Selbsttest mit `IBIS_SMOKE=bild.png IBIS_HOME=/tmp/x npx electron .` macht nach `npm run build` ein Bildschirmfoto (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`, `IBIS_SMOKE_JS=<skript>`, `IBIS_UPDATE_FAKE=9.9.0` für das Update-Fenster, `IBIS_CONFIG_DIR=/tmp/y`). Alle Umgebungsvariablen: README, «Updates».
 - Commit-Nachrichten: ein Satz, klein geschrieben.

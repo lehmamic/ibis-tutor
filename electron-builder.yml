@@ -1,6 +1,7 @@
 # electron-builder.yml – How the finished app is packed (npm run dist).
 #   macOS:   a .dmg; open it and drag «Ibis Tutor» onto the Applications folder.
 #   Windows: an installer (.exe), ready for later.
+#   Updates: a .zip of the app and latest-mac.yml go into every release, the app updates itself from them.
 # The GitHub workflows in .github/workflows use this file too.
 appId: app.ibis.tutor
 productName: Ibis Tutor
@@ -18,6 +19,8 @@ mac:
   target:
     - target: dmg
       arch: universal    # one file for Apple Silicon and Intel Macs
+    - target: zip        # the app updates itself from this file (src/main/updateEngine.ts); the dmg is for new installs
+      arch: universal
   icon: resources/icon.icns
   category: public.app-category.education
   # Signing: electron-builder finds the "Developer ID Application" certificate by itself
@@ -39,4 +42,9 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-publish: null
+# Where the app looks for updates (src/main/updates.ts). electron-builder puts this into the app (app-update.yml)
+# and writes latest-mac.yml next to the installers. Uploading is done by release.yml (--publish never here).
+publish:
+  provider: github
+  owner: lehmamic
+  repo: ibis-tutor
