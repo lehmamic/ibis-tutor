@@ -8,6 +8,7 @@
 // theme: "system" (like the computer), "light" or "dark".
 // weekStart: the first day of the week in calendars (0 = Sunday, 1 = Monday … 6 = Saturday). Missing means Monday.
 // updates: { auto, channel, lastCheck } for updating the app (see updates.ts).
+// adultProfile: the profile adults learn with (see adultProfile.ts).
 //
 // The settings are kept in memory too, because the parents' lock asks for the mode on every message.
 
@@ -30,6 +31,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (validModel(r.model)) out.model = r.model;
   if (r.theme === "system" || r.theme === "light" || r.theme === "dark") out.theme = r.theme;
   if (validWeekStart(r.weekStart)) out.weekStart = r.weekStart;
+  if (typeof r.adultProfile === "string" && /^[a-z0-9-]{1,40}$/.test(r.adultProfile)) out.adultProfile = r.adultProfile;
   if (r.updates && typeof r.updates === "object" && !Array.isArray(r.updates)) out.updates = cleanUpdates(r.updates as Record<string, unknown>);
   return out;
 }

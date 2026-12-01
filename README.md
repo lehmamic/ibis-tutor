@@ -4,7 +4,7 @@ Eine Lern-App für Kinder, die Levin mitbaut. Sie hilft beim Planen von Prüfung
 
 Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
-1. Beim ersten Start fragt die App, ob Kinder oder Erwachsene mit ihr lernen. Für Kinder legen die Eltern ein Passwort und das erste Kind an, Erwachsene nur ihr Profil.
+1. Beim ersten Start fragt die App, ob Kinder oder Erwachsene mit ihr lernen. Für Kinder legen die Eltern ein Passwort und das erste Kind an. Erwachsene legen gleich los.
 2. Das Kind lädt Fotos aus dem Heft hoch.
 3. Claude liest sie und schlägt Wörter und Übungen vor.
 4. Die Eltern geben die Vorschläge frei (Erwachsene brauchen keine Freigabe).
@@ -67,7 +67,7 @@ Die Eltern haben ein eigenes Profil. Man wählt es im Profil-Menü unten links w
 
 In den Einstellungen:
 
-- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene brauchen kein Passwort und keine Freigaben: Material ist sofort zum Üben bereit, und das Profil heisst «Einstellungen».
+- **Wer benutzt Ibis Tutor?** «Kinder» (Eltern-Profil mit Passwort) oder «Erwachsene». Erwachsene haben keine Profile, kein Passwort und keine Freigaben: ein Menü mit allen Seiten und «Einstellungen», Material ist sofort zum Üben bereit (ohne passendes Fach in einem neuen). Ihr Profil steht in `settings.json` (`adultProfile`, neu `kids/default`); Name, Kurs, Ziel und Lernzeit stehen in den Einstellungen unter «Lernen».
 - **Claude-Modell** für alle Claude-Aufrufe (Sonnet, Opus, Haiku oder ein anderer Name). `IBIS_TUTOR_MODEL` geht vor.
 - **Datenordner**: Die App kopiert die Daten in den neuen Ordner, prüft die Kopie und startet neu. Der alte Ordner bleibt als Sicherung liegen.
 - **Darstellung**: hell, dunkel oder nach der Systemeinstellung.
@@ -122,9 +122,10 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 
 Ändert sich der Aufbau des Datenordners, bringt eine Migration ältere Ordner beim Start auf den neuen Stand (`src/main/migrations/`):
 
-- `version.json` im Datenordner merkt sich das Format (`format`), die letzte App-Version (`app`) und welche Migrationen gelaufen sind.
+- `version.json` im Datenordner merkt sich das Format (`format`), die letzte App-Version (`app`), die App-Version, die den Ordner angelegt hat (`since`), und welche Migrationen gelaufen sind.
+- Ein neuer Ordner (erster Start oder neu installiert ohne alte Daten) bekommt gleich das neuste Format. Auf ihm laufen nur die Migrationen späterer Versionen.
 - Beim Start laufen alle Migrationen, deren Nummer grösser ist als `format`, der Reihe nach, bevor das Fenster aufgeht. Vorher kommt eine Kopie des Ordners nach `backups/` (die fünf neusten bleiben).
-- Schlägt eine Migration fehl, hört die Reihe dort auf, die App startet trotzdem, und beim nächsten Start versucht sie es nochmals.
+- Die Migrationen werfen nie eine Exception: Schlägt eine fehl (oder die Sicherung), hört die Reihe dort auf, die App startet trotzdem, und beim nächsten Start versucht sie es nochmals. Schlägt die Sicherung fehl, läuft keine Migration.
 - Neue Migration: Datei `NNN-was-sie-macht.ts` mit der nächsten Nummer, hinten in `MIGRATIONS` eintragen, Test mit einem Ordner im alten Format in `test/migrations.test.ts`. Ausgelieferte Migrationen ändert man nie.
 
 | Format | Migration | seit |

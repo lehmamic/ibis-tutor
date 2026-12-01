@@ -1,7 +1,7 @@
-// KidsTab.tsx – Tab «Kinder» (for adults «Profile»): add, edit and delete, or start learning as one of them.
+// KidsTab.tsx – Tab «Kinder»: add, edit and delete, or start learning as one of them.
 import { useState } from "react";
 import { failed, type Profile } from "../../../../shared/types.ts";
-import { ibis, useAdults } from "../../store.tsx";
+import { ibis } from "../../store.tsx";
 import { Avatar } from "../../components/Pictures.tsx";
 import { Button, Muted, Row, Sheet, Spread, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { Icon, Plus, Trash2 } from "../../components/Icon.tsx";
@@ -11,22 +11,20 @@ import { KidCard } from "./parents.styled.tsx";
 type Props = { kids: Profile[]; onLearnAs: (kidId: string) => void; onKidsChanged: () => Promise<void> };
 
 export function KidsTab({ kids, onLearnAs, onKidsChanged }: Props) {
-  const adults = useAdults();
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null); // asks once more before deleting
   const [error, setError] = useState("");
-  const one = adults ? "Profil" : "Kind";
 
   if (editing) {
     const kid = editing === "new" ? undefined : editing;
     return (
       <Stack>
         <Spread>
-          <h1>{kid ? "Profil von " + kid.nickname : one + " hinzufügen"}</h1>
+          <h1>{kid ? "Profil von " + kid.nickname : "Kind hinzufügen"}</h1>
           <Button $variant="quiet" onClick={() => setEditing(null)}>Zurück</Button>
         </Spread>
         <Sheet>
-          <KidForm start={kid} parents adults={adults} submitLabel={kid ? "Speichern" : one + " hinzufügen"} onSubmit={async (d) => {
+          <KidForm start={kid} parents submitLabel={kid ? "Speichern" : "Kind hinzufügen"} onSubmit={async (d) => {
             const r = kid ? await ibis.updateKid(kid.id, d) : await ibis.createKid(d);
             if (failed(r)) return setError(r.error);
             setError("");
@@ -50,11 +48,11 @@ export function KidsTab({ kids, onLearnAs, onKidsChanged }: Props) {
   return (
     <Stack>
       <Spread>
-        <h1>{adults ? "Profile" : "Kinder"}</h1>
-        <Button onClick={() => setEditing("new")}><Icon of={Plus} size={18} /> {one} hinzufügen</Button>
+        <h1>Kinder</h1>
+        <Button onClick={() => setEditing("new")}><Icon of={Plus} size={18} /> Kind hinzufügen</Button>
       </Spread>
       <Sheet>
-        {!kids.length && <Muted>{adults ? "Noch kein Profil." : "Noch kein Kind."}</Muted>}
+        {!kids.length && <Muted>Noch kein Kind.</Muted>}
         {kids.map((k) => (
           <KidCard key={k.id}>
             <Avatar profile={k} size={48} />

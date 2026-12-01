@@ -5,12 +5,15 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidExists, kidFolder, listKids, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntry, updateFromJob } from "./material.ts";
 import { isAdults } from "./settings.ts";
+import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
+import { isAdultProfile } from "./adultProfile.ts";
+import { newSubjectName } from "../shared/newSubject.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
 
@@ -108,26 +111,35 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   if (!(await kidExists(kidId))) return notify();
   await writeJson(jobFile(kidId, job.id), job);
   if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
-  // Adults approve their own material: it goes straight into practising (when Claude found the subject).
-  const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && !!job.subjectId;
-  const approved = auto && (await decide(kidId, job.id, true).then(() => true, (e) => { console.error("[jobs] auto approve failed", e); return false; }));
-  if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It needs a subject before it can be practised." : "It waits for the parents' approval."}`).catch(() => {});
+  // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).
+  const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && isAdultProfile(kidId); // a kid's material still waits for the parents
+  const approved = auto && (await approveByItself(kidId, job));
+  if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`).catch(() => {});
   notify();
 }
 
 // Adults approve their own material. Material that still waits (the mode was "kids" before, or the app
-// stopped between saving and approving) is approved now, when Claude found its subject.
+// stopped between saving and approving) is approved now.
 export async function approveWaiting(notify: () => void): Promise<number> {
   if (!isAdults()) return 0;
   let approved = 0;
   for (const kid of await listKids()) {
+    if (!isAdultProfile(kid.id)) continue; // older profiles of the folder are not used in this mode
     for (const job of await inbox(kid.id)) {
-      if (job.status !== "waiting" || job.kind === "worksheet-check" || !job.subjectId) continue;
-      await decide(kid.id, job.id, true).then(() => approved++, (e) => console.error("[jobs] auto approve failed", e));
+      if (job.status !== "waiting" || job.kind === "worksheet-check") continue;
+      if (await approveByItself(kid.id, job)) approved++;
     }
   }
   if (approved) notify();
   return approved;
+}
+
+// Approves material for adults. Without a fitting subject it gets a new one: the name Claude suggested,
+// else its first topic. Returns false when that did not work (the job keeps waiting, the next start tries again).
+async function approveByItself(kidId: string, job: Job): Promise<boolean> {
+  // No colour: decide picks the next one, under its lock.
+  const newSubject = job.subjectId ? undefined : { name: newSubjectName(job), color: "" };
+  return decide(kidId, job.id, true, newSubject).then((changed) => changed, (e) => { console.error("[jobs] auto approve failed", e); return false; });
 }
 
 // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
@@ -140,7 +152,8 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   job.subjectId = subject?.id ?? "";
   job.subject = subject?.name ?? "";
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
-  if (!subject && data.suggestedSubject) job.suggestedSubject = String(data.suggestedSubject).slice(0, 30);
+  const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
+  if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
   const goals = await readKidFile(kidId, "goals.json", []);
   const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
   if (goal) job.goalId = goal.id; else delete job.goalId;
@@ -253,43 +266,74 @@ export async function inbox(kidId: string): Promise<Job[]> {
 
 // Parents approve or reject. On approval, words and tasks go into practising, stumbling blocks into the subject.
 // Material without a fitting subject needs a new subject from the parents (newSubject).
-export async function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<void> {
+// One decision at a time per kid: two at once (approving by itself while the app starts) would both read the
+// old subjects, words and tasks and lose one change, or take the same material over twice.
+// Returns false when there was nothing to decide (the job did not wait any more).
+export function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<boolean> {
+  return locked(practiceLock(kidId), () => decideNow(kidId, jobId, approve, newSubject));
+}
+async function decideNow(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<boolean> {
   if (!/^job-\d+$/.test(jobId)) throw new Error("Invalid job");
   if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden");
   const file = jobFile(kidId, jobId);
   const job = await readJson<Job | null>(file, null);
-  if (!job || job.status !== "waiting") return;
+  if (!job || job.status !== "waiting") return false;
   if (approve && !job.subjectId) {
     if (!newSubject?.name?.trim()) throw new Error("This material needs a new subject: give it a name.");
     const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
     const name = newSubject.name.trim().slice(0, 30);
-    let id = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
-    while (subjects.some((s) => s.id === id)) id += "-2";
-    const color = /^#[0-9a-f]{6}$/i.test(newSubject.color) ? newSubject.color : "#5a647e";
-    subjects.push({ id, name, color, book: "", level: 1, stumblingBlocks: [], material: 0 });
-    await writeKidFile(kidId, "subjects.json", subjects);
-    job.subjectId = id;
-    job.subject = name;
+    let subject = subjects.find((s) => s.name.toLowerCase() === name.toLowerCase()); // a subject with this name is there already
+    if (!subject) {
+      // At most 20 characters with the number, like every subject id the app takes (material:correct).
+      const base = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
+      let id = base;
+      for (let n = 2; subjects.some((s) => s.id === id); n++) id = base + "-" + n;
+      const colors = Object.values(SUBJECT_COLORS);
+      const color = /^#[0-9a-f]{6}$/i.test(newSubject.color) ? newSubject.color : colors[subjects.length % colors.length]; // none given: the next colour
+      subject = { id, name, color, book: "", level: 1, stumblingBlocks: [], material: 0, fromMaterial: true };
+      subjects.push(subject);
+      await writeKidFile(kidId, "subjects.json", subjects);
+    }
+    job.subjectId = subject.id;
+    job.subject = subject.name;
   }
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
-    const stamp = Date.now().toString(36);
-    const words: Word[] = await readKidFile(kidId, "words.json", []);
-    job.result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
-      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
-    await writeKidFile(kidId, "words.json", words);
-    const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
-    job.result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
-    await writeKidFile(kidId, "tasks.json", tasks);
-    const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
-    const s = subjects.find((x) => x.id === job.subjectId);
-    if (s) {
-      s.material = (s.material || 0) + 1;
-      s.stumblingBlocks = [...new Set([...job.result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
-      await writeKidFile(kidId, "subjects.json", subjects);
-    }
-    await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
+    await addToPractice(kidId, job, job.result);
+    await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
   if (job.materialId) await updateFromJob(kidId, job);
+  return true;
+}
+
+// Words and tasks go into practising, stumbling blocks into the subject.
+// Each file is checked on its own: after a half saved approval (the app stopped in between, the job still
+// waits) a second one adds only what is missing. Material is known by its id, older material by its title.
+async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>): Promise<void> {
+  const stamp = Date.now().toString(36);
+  const fromThis = (x: { materialId?: string; source?: string }) => (job.materialId ? x.materialId === job.materialId : x.source === job.title);
+  const words: Word[] = await readKidFile(kidId, "words.json", []);
+  const addWords = !words.some(fromThis);
+  if (addWords && result.words.length) {
+    result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
+      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
+    await writeKidFile(kidId, "words.json", words);
+  }
+  const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
+  const addTasks = !tasks.some(fromThis);
+  if (addTasks && result.tasks.length) {
+    result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
+    await writeKidFile(kidId, "tasks.json", tasks);
+  }
+  // The subject counts the material once: when some of its words or tasks came in just now (a half saved
+  // approval stopped before the subject was written), or when it has none at all.
+  const addedNow = (addWords && result.words.length > 0) || (addTasks && result.tasks.length > 0) || (!result.words.length && !result.tasks.length);
+  const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
+  const s = subjects.find((x) => x.id === job.subjectId);
+  if (s && addedNow) {
+    s.material = (s.material || 0) + 1;
+    s.stumblingBlocks = [...new Set([...result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
+    await writeKidFile(kidId, "subjects.json", subjects);
+  }
 }

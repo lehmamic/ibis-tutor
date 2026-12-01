@@ -14,17 +14,16 @@ export const SUBJECT_CHOICES: [string, string][] = [["fr", "Französisch"], ["ma
 type Props = {
   start?: Profile;          // the kid to edit (empty = new kid)
   parents: boolean;         // parents may change everything, the kid only nickname and picture
-  adults?: boolean;         // the app is used by adults: no age limit, «Kurs» instead of «Klasse»
   submitLabel: string;
   onSubmit: (data: NewKid) => Promise<void>;
   onBusyChange?: (busy: boolean) => void; // true while Ibis draws a picture: the window must stay open
 };
 
-export function KidForm({ start, parents, adults = false, submitLabel, onSubmit, onBusyChange }: Props) {
+export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }: Props) {
   const [nickname, setNickname] = useState(start?.nickname ?? "");
   const [avatar, setAvatar] = useState(start?.avatar || DEFAULT_AVATAR);
-  const [age, setAge] = useState(start?.age ?? (adults ? 30 : 11));
-  const [grade, setGrade] = useState(start?.grade ?? (adults ? "" : "5. Klasse"));
+  const [age, setAge] = useState(start?.age ?? 11);
+  const [grade, setGrade] = useState(start?.grade ?? "5. Klasse");
   const [goal, setGoal] = useState(start?.goal ?? "");
   const [maxMinutes, setMaxMinutes] = useState(start?.maxMinutes ?? 30);
   const [subjects, setSubjects] = useState<string[]>(["fr", "ma", "en", "nmg", "de"]);
@@ -36,7 +35,7 @@ export function KidForm({ start, parents, adults = false, submitLabel, onSubmit,
       <Stack>
         <ProfileHead>
           <HeroRing><Avatar profile={{ avatar, nickname: nickname || "?" }} size={112} /></HeroRing>
-          <Field>{adults ? "Name" : "Nickname"}<input value={nickname} onChange={(e) => setNickname(e.target.value)} required maxLength={20} placeholder={adults ? "z.B. Sandra" : "z.B. Levi_11"} disabled={busy} /></Field>
+          <Field>Nickname<input value={nickname} onChange={(e) => setNickname(e.target.value)} required maxLength={20} placeholder="z.B. Levi_11" disabled={busy} /></Field>
         </ProfileHead>
 
         <FieldGroup>
@@ -47,8 +46,8 @@ export function KidForm({ start, parents, adults = false, submitLabel, onSubmit,
         {parents ? (
           <>
             <Grid $min="140px">
-              <Field>Alter<input type="number" min={6} max={adults ? 120 : 20} value={age} onChange={(e) => setAge(Number(e.target.value))} /></Field>
-              <Field>{adults ? "Kurs oder Ausbildung" : "Klasse"}<input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder={adults ? "z.B. Französisch B1" : undefined} /></Field>
+              <Field>Alter<input type="number" min={6} max={20} value={age} onChange={(e) => setAge(Number(e.target.value))} /></Field>
+              <Field>Klasse<input value={grade} onChange={(e) => setGrade(e.target.value)} /></Field>
               <Field>Ziel<input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="z.B. Gymi" /></Field>
               <Field>Höchstens Min. pro Tag<input type="number" min={10} max={120} step={5} value={maxMinutes} onChange={(e) => setMaxMinutes(Number(e.target.value))} /></Field>
             </Grid>

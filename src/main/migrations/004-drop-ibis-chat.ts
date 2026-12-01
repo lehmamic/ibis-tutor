@@ -1,4 +1,4 @@
-// v2 → v3: The Ibis panel no longer keeps its messages across app starts. Every start begins with an
+// v3 → v4: The Ibis panel no longer keeps its messages across app starts. Every start begins with an
 // empty panel and the greeting; what Ibis remembers is in the journal, the plan and the events.
 // So kids/<id>/ibis-chat.json is not used any more and goes away.
 // Shipped with 1.0.0-alpha.5. Never change this file; a fix is a new migration.
@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Migration } from "./runner.ts";
 
 export const dropIbisChat: Migration = {
-  version: 3,
+  version: 4,
   name: "remove ibis-chat.json: the Ibis panel starts empty at every app start",
   async run({ home, log }) {
     let kids: string[];

@@ -1,5 +1,7 @@
 // SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, the Claude model, colours,
 // the first day of the week, the data folder and updates.
+// For kids it is a tab in the parents' profile. Adults open it from their menu (App.tsx): then it starts with
+// «Lernen», the settings of their own profile (name, course, goal, time per day).
 //
 // Laid out like a settings window: groups with a title and a short line, each a card with rows.
 // A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
@@ -7,7 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView, type WeekStart } from "../../../../shared/types.ts";
 import { ago } from "../../../../shared/dates.ts";
-import { ibis, useSettings } from "../../store.tsx";
+import { ibis, useKid, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from "../../components/Icon.tsx";
 import {
@@ -24,6 +26,8 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
     <SettingsPage>
       <h1>Einstellungen</h1>
 
+      {mode === "adults" && <LearnerSettings />}
+
       <Group title="Zugang" about="Wer Ibis Tutor benutzt und wer etwas ändern darf.">
         <ModeSetting mode={mode} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
@@ -33,12 +37,12 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
       </Group>
 
-      <Group title="Darstellung" about="Gilt für alle Profile auf diesem Computer.">
+      <Group title="Darstellung" about={mode === "adults" ? "Gilt auf diesem Computer." : "Gilt für alle Profile auf diesem Computer."}>
         <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
         <WeekStartSetting day={settings.weekStart} onChanged={onSettingsChanged} />
       </Group>
 
-      <Group title="Daten" about="Alles liegt als Dateien in einem Ordner, pro Profil ein Ordner unter «kids».">
+      <Group title="Daten" about={mode === "adults" ? "Alles liegt als Dateien in einem Ordner." : "Alles liegt als Dateien in einem Ordner, pro Kind ein Ordner unter «kids»."}>
         <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
       </Group>
 
@@ -109,10 +113,81 @@ function Choices<T extends string | number>({ value, options, onChange, disabled
 
 const Fixed = ({ children }: { children: ReactNode }) => <Notice><Icon of={TriangleAlert} size={18} /> {children}</Notice>;
 
+// ---------- Learning (adults only: their own profile) ----------
+const MINUTES = [10, 15, 20, 30, 45, 60, 90, 120];
+
+function LearnerSettings() {
+  const { profile, setProfile } = useKid(); // the Shell around the page holds the adults' profile
+  const [error, setError] = useState("");
+  // Profiles from before (older adults folders, or kids from the kids mode): they are not lost, only not shown here.
+  const [others, setOthers] = useState<string[]>([]);
+  useEffect(() => { ibis.listKids().then((kids) => { if (!failed(kids)) setOthers(kids.map((k) => k.nickname)); }); }, []);
+
+  // Returns the saved profile (the field shows what was really saved), or null.
+  async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {
+    const r = await ibis.updateKid(profile.id, change);
+    if (failed(r)) { setError(r.error); return null; }
+    setError("");
+    setProfile(r);
+    return r;
+  }
+
+  const minutes = MINUTES.includes(profile.maxMinutes) ? MINUTES : [...MINUTES, profile.maxMinutes].sort((a, b) => a - b);
+  return (
+    <Group title="Lernen" about="Damit Ibis deinen Lernplan passend macht.">
+      <TextSetting name="Name" hint="So spricht dich Ibis an." value={profile.nickname} max={20} placeholder="z.B. Sandra" onSave={async (nickname) => (await save({ nickname }))?.nickname} />
+      <Setting name="Alter" hint="Damit Ibis passend erklärt."
+        control={(ids) => <AgeInput ids={ids} age={profile.age} onSave={async (age) => (await save({ age }))?.age} />} />
+      <TextSetting name="Kurs oder Ausbildung" hint="Was du gerade lernst." value={profile.grade} max={30} placeholder="z.B. Französisch B1" onSave={async (grade) => (await save({ grade }))?.grade} />
+      <TextSetting name="Ziel" hint="Worauf du hinarbeitest." value={profile.goal} max={60} placeholder="z.B. Prüfung im Juni" onSave={async (goal) => (await save({ goal }))?.goal} />
+      <Setting name="Lernzeit pro Tag" hint="Höchstens so lange plant Ibis an einem Tag."
+        control={() => (
+          <Select aria-label="Lernzeit pro Tag" value={String(profile.maxMinutes)} auto onChange={(v) => save({ maxMinutes: Number(v) })}
+            options={minutes.map((m) => ({ value: String(m), label: m + " Minuten" }))} />
+        )}
+        detail={(error || others.length > 0) && (
+          <>
+            {error && <ErrorText role="alert">{error}</ErrorText>}
+            {others.length > 0 && <Muted $small>Weitere Profile in diesem Ordner: {others.join(", ")}. Im Modus «Kinder» sind sie wieder da.</Muted>}
+          </>
+        )} />
+    </Group>
+  );
+}
+
+// The age, saved when you leave the field. Empty or out of range keeps the old age.
+function AgeInput({ ids, age, onSave }: { ids: { name: string; hint?: string }; age: number; onSave: (age: number) => Promise<number | undefined> }) {
+  const [text, setText] = useState(String(age));
+  useEffect(() => setText(String(age)), [age]);
+  const save = async () => {
+    const n = Number(text);
+    if (!Number.isInteger(n) || n < 6 || n > 120 || n === age) return setText(String(age));
+    setText(String((await onSave(n)) ?? age));
+  };
+  return <input type="number" min={6} max={120} aria-labelledby={ids.name} aria-describedby={ids.hint} value={text}
+    onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
+
+// A text saved when you leave the field or press Enter. onSave answers with the saved text.
+function TextSetting({ name, hint, value, max, placeholder, onSave }: {
+  name: string; hint: string; value: string; max: number; placeholder?: string; onSave: (v: string) => Promise<string | undefined>;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const save = async () => { if (text.trim() !== value) setText((await onSave(text.trim())) ?? value); };
+  return (
+    <Setting name={name} hint={hint}
+      control={(ids) => (
+        <input aria-labelledby={ids.name} aria-describedby={ids.hint} value={text} maxLength={max} placeholder={placeholder}
+          onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      )} />
+  );
+}
+
 // ---------- For kids or for adults ----------
 const MODE_HINT: Record<AppMode, string> = {
   kids: "Kinder lernen, die Eltern haben ein eigenes Profil mit Passwort. Nur dort lassen sich Kinder anlegen, Material freigeben und Einstellungen ändern.",
-  adults: "Kein Passwort und keine Freigaben: Wer lernt, darf alles. Material ist sofort zum Üben bereit.",
+  adults: "Du lernst selbst: ein Menü mit allem, ohne Profile, Passwort und Freigaben. Material ist sofort zum Üben bereit.",
 };
 
 function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassword: boolean; onChanged: () => Promise<void> }) {

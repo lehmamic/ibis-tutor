@@ -62,7 +62,7 @@ export function Material() {
       <Sheet>
         <h2>Eingang</h2>
         <Muted $small>{adults
-          ? "Was Claude erstellt, kommt hierher. Hat Claude das Fach erkannt, kannst du sofort damit üben."
+          ? "Was Claude erstellt, kommt hierher und ist gleich zum Üben bereit."
           : "Was Claude erstellt, kommt zuerst hierher. Erst wenn Papa oder Mama es freigibt, kannst du damit üben."}</Muted>
         <InboxList jobs={inbox} empty="Noch leer." />
       </Sheet>
