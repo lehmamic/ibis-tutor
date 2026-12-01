@@ -104,8 +104,8 @@
   /* layout */
   --sidebar-width: 236px;
   --panel-width: clamp(320px, 24vw, 440px);
-  --content-max: 1700px;
-  --settings-max: 980px;            /* the settings page: rows stay easy to read across */            /* cards and columns limit the line length, not the page */
+  --content-max: 1700px;            /* cards and columns limit the line length, not the page */
+  --settings-max: 980px;            /* the settings page: rows stay easy to read across */
   --page-pad-x: clamp(16px, 3vw, 36px);
   --dialog-narrow: 620px;           /* the welcome screen */
   --graphic-max: 640px;             /* pictures inside a task */

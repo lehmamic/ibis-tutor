@@ -253,3 +253,8 @@ export const Segmented = styled.div`
   button[aria-checked="true"] { background: var(--sheet); color: var(--blue); box-shadow: var(--shadow-1); }
   button:disabled { cursor: default; opacity: 0.5; }
 `;
+
+// The data folder in its settings row: a line of its own above the button
+export const RowFolderPath = styled(FolderPath)`
+  flex: 1 1 100%;
+`;

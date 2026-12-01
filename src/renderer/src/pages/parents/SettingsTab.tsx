@@ -3,7 +3,7 @@
 //
 // Laid out like a settings window: groups with a title and a short line, each a card with rows.
 // A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView, type WeekStart } from "../../../../shared/types.ts";
 import { ago } from "../../../../shared/dates.ts";
@@ -11,7 +11,7 @@ import { ibis, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from "../../components/Icon.tsx";
 import {
-  FolderPath, GroupHead, RowControl, RowDetail, RowLabel, RowValue, Segmented, SettingRow, SettingsCard, SettingsGroup, SettingsPage, Switch,
+  FolderPath, GroupHead, RowFolderPath, RowControl, RowDetail, RowLabel, RowValue, Segmented, SettingRow, SettingsCard, SettingsGroup, SettingsPage, Switch,
 } from "./parents.styled.tsx";
 import { useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
@@ -42,7 +42,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         <FolderSetting folder={settings.dataFolder} fixed={settings.dataFolderFixed} />
       </Group>
 
-      <UpdateSettings />
+      <UpdateSettings version={settings.version} />
     </SettingsPage>
   );
 }
@@ -78,25 +78,25 @@ function Setting({ name, hint, control, detail }: { name: string; hint?: ReactNo
 function Choices<T extends string | number>({ value, options, onChange, disabled, ids }: {
   value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (value: T) => void; disabled?: boolean; ids: { name: string; hint?: string };
 }) {
-  // Arrow keys move the choice, like a radio group.
-  const move = (step: number) => {
-    const i = options.findIndex((o) => o.value === value);
-    const next = options[(i + step + options.length) % options.length];
-    onChange(next.value);
+  // Arrow keys move the choice, like a radio group. They start from the focused button, not from `value`:
+  // `value` changes only after the main process answered, and a second key press can come before that.
+  const move = (from: number, step: number) => {
+    const next = (from + step + options.length) % options.length;
+    onChange(options[next].value);
     return next;
   };
   return (
     <Segmented role="radiogroup" aria-labelledby={ids.name} aria-describedby={ids.hint}>
-      {options.map((o) => (
+      {options.map((o, index) => (
         <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} disabled={disabled}
           onClick={() => onChange(o.value)}
           onKeyDown={(e) => {
             const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
             if (!step) return;
             e.preventDefault();
-            const next = move(step);
+            const next = move(index, step);
             const group = e.currentTarget.parentElement;
-            requestAnimationFrame(() => (group?.children[options.indexOf(next)] as HTMLElement | undefined)?.focus());
+            requestAnimationFrame(() => (group?.children[next] as HTMLElement | undefined)?.focus());
           }}>
           {o.icon && <Icon of={o.icon} size={16} />} {o.label}
         </button>
@@ -137,10 +137,10 @@ function ModeSetting({ mode, hasPassword, onChanged }: { mode: AppMode; hasPassw
       detail={(changing || error) && (
         <>
           {changing && (needsPassword
-            ? <NewPasswordForm label="Für den Kinder-Modus braucht es ein Eltern-Passwort." submit="Passwort festlegen und wechseln" onSubmit={save} onCancel={() => setWanted(mode)} />
+            ? <NewPasswordForm label="Für den Kinder-Modus braucht es ein Eltern-Passwort." submit="Passwort festlegen und wechseln" onSubmit={save} onCancel={() => { setWanted(mode); setError(""); }} />
             : <Row>
                 <Button onClick={() => save()}>Wechseln zu «{wanted === "kids" ? "Kinder" : "Erwachsene"}»</Button>
-                <Button $variant="quiet" onClick={() => setWanted(mode)}>Abbrechen</Button>
+                <Button $variant="quiet" onClick={() => { setWanted(mode); setError(""); }}>Abbrechen</Button>
               </Row>)}
           {error && <ErrorText role="alert">{error}</ErrorText>}
         </>
@@ -307,7 +307,7 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
     <Setting name="Datenordner" hint="Profile, Pläne, Übungen und Material."
       control={() => (
         <>
-          <FolderPath style={{ flex: "1 1 100%" }}>{folder}</FolderPath>
+          <RowFolderPath>{folder}</RowFolderPath>
           {!fixed && !picked && <Button $variant="ghost" data-end onClick={pick}><Icon of={FolderOpen} size={18} /> Anderen Ordner wählen …</Button>}
         </>
       )}
@@ -352,18 +352,34 @@ const CHANNELS: { value: UpdateChannel; label: string }[] = [
   { value: "prerelease", label: "Vorabversionen" },
 ];
 
-function UpdateSettings() {
+// Which row an error belongs to: it shows below the control that failed.
+type UpdateRow = "check" | "install" | "auto" | "channel";
+
+function UpdateSettings({ version }: { version: string }) {
   const [view, setView] = useUpdates();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ row: UpdateRow; text: string } | null>(null);
   const [installing, setInstalling] = useState(false);
-  if (!view) return null;
+  // «vor 4 Min.» gets older while the page stays open: draw it again every minute.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const about = "Neue Versionen kommen von GitHub. Ibis Tutor lädt sie und installiert sie beim nächsten Start.";
+  const versionRow = (detail?: ReactNode) => (
+    <Setting name="Version" hint="Die Version, die läuft." control={() => <RowValue>Ibis Tutor {version}</RowValue>} detail={detail} />
+  );
+  // Without an answer about updates, the version still shows.
+  if (!view) return <Group title="Updates" about={about}>{versionRow()}</Group>;
   const { status } = view;
   const checking = status.state === "checking";
+  const errorIn = (row: UpdateRow) => error?.row === row && <ErrorText role="alert">{error.text}</ErrorText>;
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(row: UpdateRow, action: () => Promise<unknown>) {
     const r = await action();
-    if (r && typeof r === "object" && failed(r)) return setError(r.error);
-    setError("");
+    if (r && typeof r === "object" && failed(r)) return setError({ row, text: r.error });
+    setError(null);
     if (r && typeof r === "object" && "status" in r) setView(r as UpdateView);
   }
 
@@ -375,21 +391,24 @@ function UpdateSettings() {
   const found = status.state === "available" || status.state === "downloading" || status.state === "ready" ? status : null;
 
   return (
-    <Group title="Updates" about="Neue Versionen kommen von GitHub. Ibis Tutor lädt sie und installiert sie beim nächsten Start.">
-      <Setting name="Version" hint="Die Version, die läuft."
-        control={() => <RowValue>Ibis Tutor {view.version}</RowValue>}
-        detail={!view.available && <Fixed>Diese Version kann sich nicht selbst aktualisieren (Entwicklungsversion).</Fixed>} />
+    <Group title="Updates" about={about}>
+      {versionRow(!view.available && <Fixed>Diese Version kann sich nicht selbst aktualisieren (Entwicklungsversion).</Fixed>)}
 
       <Setting name="Zuletzt geprüft"
         control={() => (
           <>
             <RowValue role="status">{lastCheck}</RowValue>
-            <Button $variant="ghost" data-end disabled={!view.available || checking} onClick={() => run(() => ibis.checkUpdates())}>
+            <Button $variant="ghost" data-end disabled={!view.available || checking} onClick={() => run("check", () => ibis.checkUpdates())}>
               <Icon of={RefreshCw} size={18} /> Nach Updates suchen
             </Button>
           </>
         )}
-        detail={(status.state === "error" || error) && <ErrorText role="alert">{status.state === "error" ? status.message : error}</ErrorText>} />
+        detail={(status.state === "error" || error?.row === "check") && (
+          <>
+            {status.state === "error" && <ErrorText role="alert">{status.message}</ErrorText>}
+            {errorIn("check")}
+          </>
+        )} />
 
       {found && (
         <Setting name="Neue Version"
@@ -401,23 +420,34 @@ function UpdateSettings() {
           </span>}
           control={() => found.state === "downloading"
             ? <RowValue data-end>{found.percent} %</RowValue>
-            : <Button data-end disabled={installing} onClick={async () => { setInstalling(true); await run(() => ibis.installUpdate()); setInstalling(false); }}>
+            : <Button data-end disabled={installing} onClick={async () => { setInstalling(true); await run("install", () => ibis.installUpdate()); setInstalling(false); }}>
                 {installing ? "Bitte warten …" : found.state === "ready" ? "Neu starten und installieren" : "Herunterladen und installieren"}
-              </Button>} />
+              </Button>}
+          detail={errorIn("install")} />
       )}
 
       <Setting name="Automatische Updates" hint="Sucht alle paar Stunden nach einer neuen Version und lädt sie im Hintergrund. Aus: nur «Nach Updates suchen» sucht."
         control={(ids) => (
           <Switch>
             <input type="checkbox" role="switch" aria-labelledby={ids.name} aria-describedby={ids.hint} checked={view.auto} disabled={view.autoFixed}
-              onChange={(e) => run(() => ibis.setAutoUpdate(e.target.checked))} />
+              onChange={(e) => run("auto", () => ibis.setAutoUpdate(e.target.checked))} />
           </Switch>
         )}
-        detail={view.autoFixed && <Fixed>Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.</Fixed>} />
+        detail={(view.autoFixed || error?.row === "auto") && (
+          <>
+            {view.autoFixed && <Fixed>Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.</Fixed>}
+            {errorIn("auto")}
+          </>
+        )} />
 
       <Setting name="Kanal" hint={view.channel === "stable" ? "Nur fertige Versionen." : "Auch Vorabversionen, zum Ausprobieren."}
-        control={(ids) => <Choices ids={ids} value={view.channel} options={CHANNELS} disabled={view.channelFixed} onChange={(v) => run(() => ibis.setUpdateChannel(v))} />}
-        detail={view.channelFixed && <Fixed>Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Fixed>} />
+        control={(ids) => <Choices ids={ids} value={view.channel} options={CHANNELS} disabled={view.channelFixed} onChange={(v) => run("channel", () => ibis.setUpdateChannel(v))} />}
+        detail={(view.channelFixed || error?.row === "channel") && (
+          <>
+            {view.channelFixed && <Fixed>Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.</Fixed>}
+            {errorIn("channel")}
+          </>
+        )} />
     </Group>
   );
 }
