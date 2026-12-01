@@ -18,6 +18,7 @@ import { TalkEpisode } from "./talk.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
+import { pushEvent } from "../learning.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
 import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
 
@@ -182,7 +183,11 @@ export class IbisHost {
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);
     if (!t) return;
-    if (this.closingDown) { this.add({ from: "app", text: PAUSE_TEXT }); return; } // Ibis is ending (quit, folder change)
+    if (this.closingDown) { // Ibis is ending (quit, folder change): it reads this with the next overview
+      this.add({ from: "app", text: PAUSE_TEXT });
+      pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + t).catch(() => {});
+      return;
+    }
     this.page = page;
     // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
@@ -220,7 +225,10 @@ export class IbisHost {
       text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join("; ");
       shown = Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join(" · ");
     } else throw new Error("Wrong form.");
-    if (this.closingDown) return; // the app began to close while saving: saved, but no new talk
+    if (this.closingDown) { // the app began to close while saving: saved, and Ibis reads it with the next overview
+      await pushEvent(this.kidId, "Kid answered a planning form while Ibis was away: " + text).catch(() => {});
+      return;
+    }
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
     if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
     this.owner = "talk";
@@ -232,6 +240,7 @@ export class IbisHost {
 
   // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
   appEvent(text: string): boolean {
+    if (this.closingDown) return false; // into events.jsonl: the next talk reads it
     if (this.owner === "practice") return false; // into events.jsonl: the next overview reads it, nothing is lost on a crash
     if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.heard = true; this.talk.tell("[app] " + text); this.touch(); return true; }
     return false;
@@ -280,7 +289,12 @@ export class IbisHost {
     // The talk episode ends (with its note), and a fresh one gets ready in the background.
     if (this.talk) this.retire(this.talk);
     this.talk = null;
-    if (this.closingDown) return "The app is closing."; // close() already stopped this practice
+    if (this.closingDown) { // the app began to close while the practice started: it ends right away
+      ep.stop();
+      this.deps.server.remove(ep);
+      if (this.practice === ep) { this.practice = null; this.practiceView = undefined; this.owner = null; }
+      return "The app is closing.";
+    }
     if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
     this.changed();
     return "Practice started. The panel belongs to the practice now.";
@@ -298,7 +312,11 @@ export class IbisHost {
     const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
       " Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.";
     if (this.practice) this.deps.server.remove(this.practice);
-    if (this.claudeMissing() || this.closingDown) { this.changed(); return; }
+    if (this.claudeMissing() || this.closingDown) {
+      if (ep) { ep.stop(); this.deps.server.remove(ep); } // the prewarmed talk is not needed any more
+      this.changed();
+      return;
+    }
     this.talk = ep ?? this.startTalk(freshPrompt);
     this.talk.heard = true;
     this.talk.tell(message);

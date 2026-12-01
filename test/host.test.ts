@@ -145,6 +145,9 @@ test("while the app closes, no practice starts and the kid hears that Ibis has a
   assert.match(last().messages.at(-1)!.text, /Pause/);
   await closed;
   assert.equal(fakes.length, 1);
+  await new Promise((r) => setTimeout(r, 10));
+  const events = (await learning.takeEvents(KID)).map((e) => e.text); // what the next talk hears
+  assert.ok(events.includes("While Ibis was away, the kid wrote: Hallo?"));
 });
 
 test("a closed host lets go at once and never shows anything again", async () => {

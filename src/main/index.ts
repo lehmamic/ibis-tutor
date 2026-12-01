@@ -42,7 +42,8 @@ function hideWindows(): void { for (const w of BrowserWindow.getAllWindows()) if
 // window to the front; during the quit it makes the app start again when it is done.
 // The lock belongs to the app, not to the data folder: test starts with their own folder (IBIS_HOME …) skip it.
 const ownFolder = !!(process.env.IBIS_SMOKE || process.env.IBIS_HOME || process.env.IBIS_CONFIG_DIR);
-if (!ownFolder && !app.requestSingleInstanceLock()) app.exit(0);
+const firstInstance = ownFolder || app.requestSingleInstanceLock();
+if (!firstInstance) app.exit(0); // the start below does nothing either, in case ready comes first
 app.on("second-instance", () => {
   if (waitingForNotes) { startAgain = true; return; }
   if (quitting) return;
@@ -360,16 +361,16 @@ handle("updates:install", async () => {
   return true;
 });
 
-// The update did not quit the app: everything goes on (Ibis starts again with the next ibis:open).
+// The update did not quit the app. Ibis was already stopped (a practice only in tutor/current.json), so the
+// app starts again: like after a crash, the practice is saved and jobs go on (recoverPractice, resumeJobs).
 const INSTALL_QUIT_MS = 2 * 60_000; // a slow install still quits in time; once the quit begins, the timer stops
 let installTimer: ReturnType<typeof setTimeout> | null = null;
 function installFailed(): void {
   if (installTimer) clearTimeout(installTimer);
   installTimer = null;
   if (!quitting || waitingForNotes) return; // a real quit is running
-  quitting = false;
-  startAgain = false;
-  if (win && !win.isDestroyed()) win.show();
+  app.relaunch();
+  app.exit(0);
 }
 
 function startUpdates(): void {
@@ -518,6 +519,7 @@ handle("worksheets:open", (id: string, sheetId: string) => {
 
 // ---------- Start ----------
 app.whenReady().then(async () => {
+  if (!firstInstance) return;
   if (app.isPackaged) fixPath(); // started from the Finder: find "claude" in ~/.local/bin and the like
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
   // The About window shows our name and version (semver from package.json), not Electron's.
