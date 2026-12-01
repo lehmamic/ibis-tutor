@@ -2,7 +2,7 @@
 //
 //   [tile]  title                                  [start buttons] [✓] [⋯]
 //           Mathe · Üben · 15 Min. · Di, 1. Dez
-//           Schritte · Zahlen ordnen · …  ⌄        (opens the full list)
+//           › Darum geht es (5)                     (opens the full list)
 //
 // The card measures its own width (container query): when it is narrow, the buttons move into
 // a second row below the text instead of squeezing it.
@@ -75,28 +75,6 @@ export const Meta = styled.div`
   font-size: var(--text-sm);
   > span { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
   > span[data-late="true"] { color: var(--orange); font-weight: 600; }
-`;
-
-// What the step practises, folded into one line. A click opens the full list.
-export const FocusToggle = styled.button`
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  width: fit-content;
-  margin-top: var(--space-0-5);
-  padding: var(--space-0-5) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--sheet-raised);
-  color: var(--ink);
-  font: 400 var(--text-sm) var(--font-body);
-  text-align: left;
-  > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  > svg { color: var(--muted); transition: transform var(--dur-fast) var(--ease-out); }
-  &[aria-expanded="true"] { color: var(--muted); font-weight: 600; }
-  &[aria-expanded="true"] > svg { transform: rotate(180deg); }
-  &:hover { background: var(--blue-soft); }
 `;
 
 export const FocusList = styled.ul<{ $color: string }>`

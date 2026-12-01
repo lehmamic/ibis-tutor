@@ -4,7 +4,7 @@
 //   practice test                → choose «Auf Papier» or «Am Bildschirm»
 //   homework                     → just tick it off
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
-// What the step practises is folded into one line and opens with a click.
+// What the step practises is folded («Darum geht es (3)») and opens with a click.
 // Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
 import { useState } from "react";
 import { failed, type PlanStep, type StepKind } from "../../../shared/types.ts";
@@ -13,9 +13,10 @@ import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
 import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
-import { Card, Done, FocusList, FocusToggle, Layout, Main, Meta, Move, Round, Side, Tile } from "./StepCard.styled.tsx";
+import { Card, Done, FocusList, Layout, Main, Meta, Move, Round, Side, Tile } from "./StepCard.styled.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
-import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
+import { Fold } from "./Fold.tsx";
+import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
 
@@ -60,7 +61,6 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   const open = !done && step.status !== "skipped";
   const focusItems = step.focus.map(tidy).filter(Boolean);
-  const [showFocus, setShowFocus] = useState(false);
   const [moving, setMoving] = useState(false);
   const canPrint = open && !onPaper && (step.kind === "practice" || step.kind === "review");
 
@@ -116,12 +116,10 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           {step.status === "skipped" && <Pill $tone="past">übersprungen</Pill>}
         </Meta>
         {focusItems.length > 0 && (
-          <FocusToggle type="button" aria-expanded={showFocus} onClick={() => setShowFocus(!showFocus)}>
-            <span>{showFocus ? "Darum geht es" : focusItems.join(" · ")}</span>
-            <Icon of={ChevronDown} size={16} />
-          </FocusToggle>
+          <Fold label="Darum geht es" count={focusItems.length}>
+            <FocusList $color={subject?.color || "var(--blue)"}>{focusItems.map((f) => <li key={f}>{f}</li>)}</FocusList>
+          </Fold>
         )}
-        {showFocus && <FocusList $color={subject?.color || "var(--blue)"}>{focusItems.map((f) => <li key={f}>{f}</li>)}</FocusList>}
         {moving && (
           <Move>
             <Muted $small>Verschieben auf</Muted>

@@ -6,8 +6,10 @@ import { goTo, ibis, useHashRoute, useKid } from "../store.tsx";
 import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
 import { Bar, Button, Dot, Field, FieldGroup, Grid, Muted, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { DateBadge, Day, GoalCardBox, GoalGrid, ListRow, PlanHead, SheetRow, SheetsHead, Slot, Timeline, TopicList, Topics, Week, WeekHead } from "./pages.styled.tsx";
+import { DateBadge, Day, GoalCardBox, GoalGrid, ListRow, PlanHead, SheetRow, SheetsHead, Slot, Timeline, Week, WeekHead } from "./pages.styled.tsx";
 import { Modal } from "../components/Modal.tsx";
+import { Fold } from "../components/Fold.tsx";
+import { FocusList } from "../components/StepCard.styled.tsx";
 import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today } from "../../../shared/dates.ts";
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
@@ -94,10 +96,9 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
       {saved && <Muted $small role="status"><Icon of={Check} size={14} /> {saved}</Muted>}
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
       {topics.length > 0 && (
-        <Topics>
-          <summary>{goal.kind === "exam" ? "Was kommt dran" : "Themen"} ({topics.length})</summary>
-          <TopicList>{topics.map((t) => <li key={t}>{t}</li>)}</TopicList>
-        </Topics>
+        <Fold label={goal.kind === "exam" ? "Was kommt dran" : "Themen"} count={topics.length}>
+          <FocusList $color={subject?.color || "var(--blue)"}>{topics.map((t) => <li key={t}>{t}</li>)}</FocusList>
+        </Fold>
       )}
       {withSteps && (
         <>

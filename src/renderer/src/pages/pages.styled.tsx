@@ -252,23 +252,6 @@ export const SheetsHead = styled.div`
   margin-top: var(--space-2);
 `;
 
-// «Was kommt dran (5)»: folded, so the steps stay near the top.
-export const Topics = styled.details`
-  font-size: var(--text-sm);
-  summary { cursor: pointer; color: var(--muted); font-weight: 600; width: fit-content; }
-  summary:hover { color: var(--ink); }
-  &[open] summary { margin-bottom: var(--space-1-5); }
-`;
-
-// What comes in an exam: a short list in the goal card.
-export const TopicList = styled.ul`
-  margin: 0;
-  padding-left: var(--space-5);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  li + li { margin-top: 2px; }
-`;
-
 // «Heute» on a wide window: steps on the left, goals and the week on the right.
 export const TodayColumns = styled.div`
   display: grid;

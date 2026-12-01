@@ -42,7 +42,8 @@ Regeln:
 | `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
 | `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
 | `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
-| `StepCard` | Schritt des Plans als kompakte Zeile: Icon-Kachel, Titel, Fakten-Zeile, zugeklappte Themen; rechts Start-Knöpfe, runder Haken «erledigt» und «…»-Menü (Auf Papier, Verschieben, Überspringen). Wird die Karte schmal, rutschen die Knöpfe unter den Text (Container-Query) |
+| `StepCard` | Schritt des Plans als kompakte Zeile: Icon-Kachel, Titel, Fakten-Zeile, Themen in einem `Fold` («Darum geht es (n)»); rechts Start-Knöpfe, runder Haken «erledigt» und «…»-Menü (Auf Papier, Verschieben, Überspringen). Wird die Karte schmal, rutschen die Knöpfe unter den Text (Container-Query) |
+| `Fold` | Aufklappbare Liste mit fester Überschrift und Anzahl («Was kommt dran (5)»), für die Themen von Lernziel und Schritt |
 | `Menu` | «…»-Menü für seltene Aktionen einer Karte, auf dem Popover von Select und DatePicker, mit Pfeiltasten bedienbar |
 | `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
