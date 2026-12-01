@@ -18,7 +18,8 @@
 import { kidFolder, readKidFile } from "../storage.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
-import { record, toJournal } from "./transcript.ts";
+import { currentNumber, record, toJournal } from "./transcript.ts";
+import { pushEvent } from "../learning.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
@@ -116,8 +117,8 @@ export class IbisHost {
   }
 
   private remember(ep: TalkEpisode, from: "kid" | "ibis", text: string): void {
-    if (from === "kid") ep.lastKidAt = new Date().toISOString();
     record(this.kidId, ep.id, from, text).catch(() => {}); // a full disk must not stop the talk
+    if (from === "kid") ep.lastKid = currentNumber(); // record() numbers the line at once
   }
 
   // The talk is over. Whatever was said after its last note goes into the journal (see transcript.ts).
@@ -188,7 +189,7 @@ export class IbisHost {
     // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
     this.add({ from: "kid", text: t });
-    if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
+    if (this.claudeMissing()) { this.pausedMessage(t); return; }
     const pageNote = page !== this.sentPage ? ` (page: ${page})` : "";
     this.sentPage = page;
     this.owner = "talk";
@@ -196,6 +197,12 @@ export class IbisHost {
     this.remember(this.talk, "kid", t);
     this.talk.tell(`[kid]${pageNote} ${t}`);
     this.touch();
+  }
+
+  // Claude is not there: the kid sees the pause, and the next talk hears what the kid wrote (an event).
+  private pausedMessage(text: string): void {
+    this.add({ from: "app", text: PAUSE_TEXT });
+    pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + text).catch(() => {});
   }
 
   // The kid filled in a planning form in the panel. Saved first, then Ibis hears what was chosen.
@@ -221,7 +228,7 @@ export class IbisHost {
       shown = Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join(" · ");
     } else throw new Error("Wrong form.");
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
-    if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
+    if (this.claudeMissing()) { this.pausedMessage("(form) " + text); return; }
     this.owner = "talk";
     if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
     this.remember(this.talk, "kid", shown);

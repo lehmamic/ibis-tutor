@@ -131,6 +131,18 @@ test("after a note in the middle of a talk, new messages get a note again at the
   await transcript.toJournal(KID); // clean up for the next tests
 });
 
+test("while Claude is not there, what the kid writes reaches the next talk as an event", async () => {
+  const { host, fakes } = setUp();
+  await learning.takeEvents(KID); // events left by earlier tests
+  host.open("today");
+  fakes[0].job.onExit("not logged in"); // Claude fails to start: Ibis takes a break
+  host.kidSays("Am Montag ist Prüfung", "today");
+  assert.equal(fakes.length, 1); // no new talk during the break
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual((await learning.takeEvents(KID)).map((e) => e.text), ["While Ibis was away, the kid wrote: Am Montag ist Prüfung"]);
+  host.close();
+});
+
 test("a talk that ends without a note (Claude gone) still reaches the journal", async () => {
   await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
   const { host, fakes } = setUp();

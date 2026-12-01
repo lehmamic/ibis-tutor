@@ -12,7 +12,7 @@
 // Nothing has to wait for Claude when the app quits. The journal is written before the lines go away,
 // so a crash in between can write an entry twice, but never loses one.
 //
-// One line per message: { "at": "…", "talk": "<episode id>", "from": "kid" | "ibis", "text": "…" }.
+// One line per message: { "at": "…", "n": 7, "talk": "<episode id>", "from": "kid" | "ibis", "text": "…" }.
 // A missing or broken file counts as empty; a broken line is skipped.
 
 import fs from "node:fs/promises";
@@ -20,9 +20,16 @@ import path from "node:path";
 import { kidFolder } from "../storage.ts";
 import { appendJournal, pushEvent } from "../learning.ts";
 
-export type TranscriptLine = { at: string; talk: string; from: "kid" | "ibis"; text: string };
+export type TranscriptLine = { at: string; n?: number; talk: string; from: "kid" | "ibis"; text: string };
+
+// Every recorded line gets the next number. Numbers only go up (unlike the clock), so "what had Claude seen
+// when its turn was sent" is exact: lines up to the number at sending time. They count within one app run,
+// which is enough: a note only covers lines of its own talk, and a talk never outlives the app run.
+let lastNumber = 0;
+export const currentNumber = (): number => lastNumber;
 
 const JOURNAL_MAX = 500; // a journal entry is at most this long (see appendJournal)
+const EVENT_MAX = 300;   // an event is at most this long (see pushEvent)
 const LABEL = { kid: "Kind", ibis: "Ibis" };
 
 const fileOf = (kidId: string) => path.join(kidFolder(kidId), "tutor", "talk.jsonl");
@@ -66,25 +73,27 @@ function tail(text: string, max: number): string {
   return out;
 }
 
-// The newest messages that fit into one journal entry, oldest first.
-export function journalText(lines: TranscriptLine[]): string {
-  const head = "Talk ended without a note. Last messages: ";
+// The newest messages that fit into `max` (with `head` in front), oldest first.
+function lastMessages(lines: TranscriptLine[], head: string, max: number): string {
   let body = "";
   for (const l of [...lines].reverse()) {
     const part = `${LABEL[l.from]}: ${l.text.replace(/\s+/g, " ").trim()}`;
     const joined = body ? part + " | " + body : part;
-    if (head.length + joined.length <= JOURNAL_MAX) { body = joined; continue; }
+    if (head.length + joined.length <= max) { body = joined; continue; }
     // The oldest message that does not fit any more: only its end, if there is room for some words.
-    const room = JOURNAL_MAX - head.length - (body ? body.length + 3 : 0);
+    const room = max - head.length - (body ? body.length + 3 : 0);
     if (room > 20) body = "…" + tail(part, room - 1) + (body ? " | " + body : "");
     break;
   }
   return head + body;
 }
 
+export const journalText = (lines: TranscriptLine[]) => lastMessages(lines, "Talk ended without a note. Last messages: ", JOURNAL_MAX);
+export const eventText = (lines: TranscriptLine[]) => lastMessages(lines, "While Ibis was away, the kid wrote: ", EVENT_MAX);
+
 // A message of a talk: kid or Ibis. A deleted profile (no folder any more) gets no new folder.
 export function record(kidId: string, talk: string, from: "kid" | "ibis", text: string): Promise<void> {
-  const line: TranscriptLine = { at: new Date().toISOString(), talk, from, text: String(text).slice(0, 500) };
+  const line: TranscriptLine = { at: new Date().toISOString(), n: ++lastNumber, talk, from, text: String(text).slice(0, 500) };
   return inTurn(kidId, async () => {
     try { await fs.access(kidFolder(kidId)); } catch { return; }
     await fs.mkdir(path.dirname(fileOf(kidId)), { recursive: true });
@@ -92,10 +101,10 @@ export function record(kidId: string, talk: string, from: "kid" | "ibis", text: 
   });
 }
 
-// Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's lines up to `seenUntil`
-// (ISO time when the note's turn was sent; default: all). A message typed after that stays.
-export function forget(kidId: string, talk: string, seenUntil?: string): Promise<void> {
-  const covered = (l: TranscriptLine) => l.talk === talk && (l.from === "ibis" || !seenUntil || l.at <= seenUntil);
+// Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's lines up to number
+// `seenUntil` (currentNumber() when the note's turn was sent; default: all). A message typed after that stays.
+export function forget(kidId: string, talk: string, seenUntil?: number): Promise<void> {
+  const covered = (l: TranscriptLine) => l.talk === talk && (l.from === "ibis" || seenUntil === undefined || (l.n ?? 0) <= seenUntil);
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
     if (lines.some(covered)) await keepLines(kidId, lines.filter((l) => !covered(l)));
@@ -121,7 +130,7 @@ export function toJournal(kidId: string, talk?: string): Promise<number> {
       const kid = of.filter((l) => l.from === "kid");
       if (!kid.length) continue; // only a greeting
       if (of.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(of) });
-      else await pushEvent(kidId, "While Ibis was away, the kid wrote: " + kid.map((l) => l.text).join(" / "));
+      else await pushEvent(kidId, eventText(kid));
       saved++;
     }
     await keepLines(kidId, talk ? lines.filter((l) => l.talk !== talk) : []);

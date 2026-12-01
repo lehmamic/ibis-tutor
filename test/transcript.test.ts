@@ -55,10 +55,10 @@ test("a talk without a note goes into the journal, word for word, one entry per 
 
 test("a note covers Ibis' lines and what Claude had seen of the kid when its turn started", async () => {
   const kid = await makeKid();
-  await transcript.record(kid, "t1", "kid", "gesehen");
-  const turnSent = new Date(Date.now() + 1).toISOString();
-  await new Promise((r) => setTimeout(r, 5));
-  await transcript.record(kid, "t1", "kid", "später getippt");
+  const seen = transcript.record(kid, "t1", "kid", "gesehen");
+  const turnSent = transcript.currentNumber(); // the turn is sent right after the message, in the same millisecond
+  const later = transcript.record(kid, "t1", "kid", "später getippt");
+  await Promise.all([seen, later]);
   await transcript.record(kid, "t1", "ibis", "Antwort in der Notiz-Runde");
   await transcript.forget(kid, "t1", turnSent);
   assert.deepEqual((await linesOf(kid)).map((l) => l.text), ["später getippt"]);
@@ -70,7 +70,14 @@ test("a talk in which Ibis never answered becomes an event, not a journal entry"
   await transcript.record(kid, "t1", "kid", "Bist du da?");
   assert.equal(await transcript.toJournal(kid), 1);
   assert.deepEqual(await learning.readJournal(kid), []);
-  assert.deepEqual((await learning.takeEvents(kid)).map((e) => e.text), ["While Ibis was away, the kid wrote: Hallo? / Bist du da?"]);
+  assert.deepEqual((await learning.takeEvents(kid)).map((e) => e.text), ["While Ibis was away, the kid wrote: Kind: Hallo? | Kind: Bist du da?"]);
+});
+
+test("the event keeps the newest messages within its 300 characters", () => {
+  const lines = ["A", "B", "C"].map((x) => ({ at: "", talk: "t", from: "kid" as const, text: x.repeat(120) }));
+  const text = transcript.eventText(lines);
+  assert.ok(text.length <= 300);
+  assert.match(text, /C{120}$/);
 });
 
 test("a deleted profile gets no new folder", async () => {

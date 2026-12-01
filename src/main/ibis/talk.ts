@@ -31,8 +31,8 @@ export class TalkEpisode extends Episode {
   readonly kind = "talk";
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
-  notedUntil = ""; // the note covers the kid's messages up to this time (ISO)
-  lastKidAt = "";  // when the kid wrote last in this talk (ISO)
+  notedUntil = 0; // the note covers the kid's messages up to this transcript number
+  lastKid = 0;    // transcript number of the kid's last message in this talk
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);
@@ -101,7 +101,7 @@ export class TalkEpisode extends Episode {
   }
 
   // Something the kid wrote is not in a note yet: the talk should end with one.
-  get needsNote(): boolean { return !this.noted || this.lastKidAt > this.notedUntil; }
+  get needsNote(): boolean { return !this.noted || this.lastKid > this.notedUntil; }
 
   async note(text: string): Promise<string> {
     const t = short(text, 500);
@@ -109,8 +109,8 @@ export class TalkEpisode extends Episode {
     await appendJournal(this.kidId, { kind: "talk", text: t });
     this.noted = true;
     // The note covers what Claude had seen when this turn started; a message typed since then stays.
-    this.notedUntil = this.turnSentAt;
-    await forget(this.kidId, this.id, this.turnSentAt).catch(() => {});
+    this.notedUntil = this.turnSentNumber;
+    await forget(this.kidId, this.id, this.turnSentNumber).catch(() => {});
     return "Saved in the journal.";
   }
 
