@@ -30,9 +30,9 @@ const Box = styled.details`
   &[open] > summary svg { transform: rotate(90deg); }
 `;
 
-export function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+export function Fold({ label, count, open, children }: { label: string; count: number; open?: boolean; children: ReactNode }) {
   return (
-    <Box>
+    <Box open={open}>
       <summary><Icon of={ChevronRight} size={16} />{label} ({count})</summary>
       {children}
     </Box>

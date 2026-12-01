@@ -8,7 +8,7 @@
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
 import { useMemo, useState, type FormEvent } from "react";
 import { failed, type Goal, type Session, type Subject, type Task, type Topic } from "../../../shared/types.ts";
-import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
+import { addDays, daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { stumblingBlocks } from "../../../shared/progress.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
@@ -25,7 +25,7 @@ import {
   Archive, ArchiveRestore, ArrowRightLeft, BookOpen, ClipboardCheck, FileText, Icon, Layers, Library, Merge, Pencil,
   PencilLine, Plus, Printer, Sparkles, TriangleAlert, Type, Upload, WandSparkles,
 } from "../components/Icon.tsx";
-import { CardGrid, CardLink, PartRow } from "./subjects.styled.tsx";
+import { CardGrid, CardLink, PartRow, TopicRow } from "./subjects.styled.tsx";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
@@ -75,8 +75,9 @@ const RatePill = ({ rate }: { rate: number | null }) =>
 
 function Overview() {
   const { subjects, topics, tasks, words, goals, saveSubjects } = useKid();
+  const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
-  const active = topics.filter((t) => t.status === "active").length;
+  const active = topics.filter(stats.isCurrent).length;
 
   return (
     <Stack>
@@ -90,7 +91,7 @@ function Overview() {
       <CardGrid>
         {subjects.map((s) => {
           const own = topics.filter((t) => t.subject === s.id);
-          const current = own.filter((t) => t.status === "active");
+          const current = own.filter(stats.isCurrent).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
           const exam = nextExam(goals, s.id);
           const n = { tasks: tasks.filter((t) => t.subject === s.id).length, words: words.filter((w) => w.subject === s.id).length };
           return (
@@ -104,8 +105,9 @@ function Overview() {
               </Spread>
               <Bar percent={s.level * 20} color={s.color} />
               <Row>
-                {current.map((t) => <Pill key={t.id} $tone="past">{t.name}</Pill>)}
-                {!current.length && <Muted $small>Noch kein Thema. Lade Material hoch, Ibis legt es an.</Muted>}
+                {current.slice(0, SUBJECT_PILLS).map((t) => <Pill key={t.id} $tone="past">{t.name}</Pill>)}
+                {current.length > SUBJECT_PILLS && <Pill $tone="past">+{current.length - SUBJECT_PILLS}</Pill>}
+                {!current.length && <Muted $small>{own.length ? "Gerade kein Thema dran." : "Noch kein Thema. Lade Material hoch, Ibis legt es an."}</Muted>}
               </Row>
               {(own.length > 0 || exam) && (
                 <Spread>
@@ -146,6 +148,11 @@ function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: Subj
 }
 
 // ---------- One subject: its topics ----------
+// Levin gets a new topic about every two weeks: a topic nobody touched for three weeks moves from the cards
+// to the list «Frühere Themen». Nothing is saved for that; practising it again brings the card back.
+const RECENT_DAYS = 21;
+const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
+const SUBJECT_PILLS = 3;    // topics named on a subject card
 function useTopicStats() {
   const { tasks, words, sessions, goals, material, inbox, subjects } = useKid();
   return useMemo(() => {
@@ -168,8 +175,18 @@ function useTopicStats() {
       return goals.filter((g) => g.status === "active" && g.subject === t.subject &&
         (viaMaterial.has(g.id) || g.topics.some((line) => tags.some((tag) => tag.length > 2 && line.toLowerCase().includes(tag)))));
     };
+    // When a topic was last worked on: made, new material, or practised (a session with one of its tasks).
+    const topicOfTask = new Map(tasks.filter((x) => x.topicId).map((x) => [x.id, x.topicId!]));
+    const last = new Map<string, string>();
+    const touch = (id: string | undefined, day: string) => { if (id && day > (last.get(id) ?? "")) last.set(id, day); };
+    for (const m of material) touch(m.topicId, m.created.slice(0, 10));
+    for (const s of sessions) for (const x of s.tasks) touch(x.taskId ? topicOfTask.get(x.taskId) : undefined, s.date.slice(0, 10));
+    const lastActive = (t: Topic) => [last.get(t.id) ?? "", t.created.slice(0, 10)].sort().at(-1)!;
+    // On a card: an active topic worked on in the last weeks, or with an exam ahead. The others rest in the list below.
+    const isCurrent = (t: Topic) => t.status === "active" &&
+      (lastActive(t) >= addDays(today(), -RECENT_DAYS) || goalsOf(t).some((g) => !!g.targetDate && g.targetDate >= today()));
     return {
-      record, ofTopic, blocks, goalsOf,
+      record, ofTopic, blocks, goalsOf, lastActive, isCurrent,
       wordsOf: (t: Topic) => words.filter((w) => w.topicId === t.id),
       rate: (t: Topic) => solveRate(ofTopic(t), record),
       materialOf: (t: Topic) => material.filter((m) => m.topicId === t.id || (!m.topicId && m.status !== "approved" && inbox.some((j) => j.id === m.jobId && j.topicId === t.id))),
@@ -184,7 +201,8 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const [sheetError, setSheetError] = useState("");
   const [making, setMaking] = useState(false);
   const own = topics.filter((t) => t.subject === subject.id);
-  const current = own.filter((t) => t.status === "active"), done = own.filter((t) => t.status === "done");
+  const current = own.filter(stats.isCurrent);
+  const earlier = own.filter((t) => !stats.isCurrent(t)).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
   const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.topicId); // the others are with their goal or topic
   const n = { tasks: tasks.filter((t) => t.subject === subject.id).length, words: words.filter((w) => w.subject === subject.id).length };
   const makeSheet = async () => {
@@ -212,13 +230,9 @@ function SubjectPage({ subject }: { subject: Subject }) {
       {current.length ? (
         <CardGrid>{current.map((t) => <TopicCard key={t.id} topic={t} color={subject.color} stats={stats} />)}</CardGrid>
       ) : (
-        <Notice><Icon of={Layers} /><span>Noch kein aktuelles Thema. Lade Material hoch: Ibis erkennt das Thema und legt es an. Oder leg selbst eines an.</span></Notice>
+        <Notice><Icon of={Layers} /><span>{earlier.length ? "Gerade ist kein Thema dran. Neues Material legt ein neues Thema an, frühere findest du unten." : "Noch kein Thema. Lade Material hoch: Ibis erkennt das Thema und legt es an. Oder leg selbst eines an."}</span></Notice>
       )}
-      {done.length > 0 && (
-        <Fold label="Abgeschlossene Themen" count={done.length}>
-          <CardGrid>{done.map((t) => <TopicCard key={t.id} topic={t} color={subject.color} stats={stats} />)}</CardGrid>
-        </Fold>
-      )}
+      {earlier.length > 0 && <EarlierTopics topics={earlier} stats={stats} open={!current.length} />}
 
       <Sheet>
         <Spread>
@@ -267,6 +281,39 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
   );
 }
 
+// Earlier topics: one short line each (newest first), folded away. With many, a search field.
+function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats; open: boolean }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? topics.filter((t) => t.name.toLowerCase().includes(q) || stats.ofTopic(t).some((x) => x.topic.toLowerCase().includes(q))) : topics;
+  return (
+    <Sheet>
+      <Fold label="Frühere Themen" count={topics.length} open={open}>
+        <Stack $gap="var(--space-2)">
+          <Muted $small>Länger nicht geübt oder abgeschlossen. Ibis nimmt sie zum Wiederholen. Übst du eines, kommt es wieder nach oben.</Muted>
+          {topics.length >= LIST_SEARCH_FROM && <input type="search" aria-label="Frühere Themen durchsuchen" placeholder="Thema oder Stichwort suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />}
+          <div>
+            {shown.map((t) => {
+              const n = stats.ofTopic(t).length;
+              return (
+                <TopicRow key={t.id} href={`#subjects/${t.subject}/${t.id}`}>
+                  <Icon of={t.status === "done" ? Archive : Layers} size={20} />
+                  <div>
+                    <b>{t.name}</b>
+                    <Muted $small>{t.status === "done" ? "abgeschlossen" : "ruht"} · zuletzt {pretty(stats.lastActive(t))} · {plural(n, "Übung", "Übungen")}</Muted>
+                  </div>
+                  <RatePill rate={stats.rate(t)} />
+                </TopicRow>
+              );
+            })}
+            {!shown.length && <Muted $small>Nichts gefunden.</Muted>}
+          </div>
+        </Stack>
+      </Fold>
+    </Sheet>
+  );
+}
+
 // ---------- One topic ----------
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const { profile, topics, cards, worksheets, inbox, reload } = useKid();
@@ -310,7 +357,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
       <PlanHead>
         <div>
           <h1>{topic.name}</h1>
-          <Muted $small><Dot $color={subject.color} />{subject.name} · {topic.status === "done" ? "abgeschlossen" : "aktuell"} · {plural(tasks.length, "Übung", "Übungen")}{words.length ? " · " + plural(words.length, "Wort", "Wörter") : ""} · {material.length} Material</Muted>
+          <Muted $small><Dot $color={subject.color} />{subject.name} · {topic.status === "done" ? "abgeschlossen" : stats.isCurrent(topic) ? "aktuell" : "ruht"} · {plural(tasks.length, "Übung", "Übungen")}{words.length ? " · " + plural(words.length, "Wort", "Wörter") : ""} · {material.length} Material</Muted>
         </div>
         <Row>
           <Button onClick={practise} disabled={!tasks.length && !words.length}><Icon of={Sparkles} size={18} /> Mit Ibis üben</Button>

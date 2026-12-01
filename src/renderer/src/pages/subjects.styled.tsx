@@ -50,3 +50,21 @@ export const PartRow = styled.div`
   & + & { border-top: 1px solid var(--line); }
   > small { color: var(--muted); white-space: nowrap; text-align: right; min-width: 7ch; }
 `;
+
+// An earlier topic in the list: like a worksheet row (SheetRow), but the whole line is a link.
+export const TopicRow = styled.a`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2-5);
+  align-items: center;
+  padding: var(--space-3) var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+  & + & { border-top: 1px solid var(--line); }
+  > svg { color: var(--muted); }
+  b { display: block; line-height: 1.3; }
+  &:hover { background: var(--blue-soft); }
+`;
