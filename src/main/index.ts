@@ -301,15 +301,18 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
 });
 
 // ---------- Updates (see updates.ts) ----------
-// Everyone sees when an update is ready and may restart with it. Only the parents change how updates work.
+// Everyone sees when an update is ready and may restart with it. Only the parents look for updates,
+// download one by hand (auto updates off) and change how updates work.
 let updater: Updater | null = null; // null while the data folder is missing (the settings cannot be saved)
 const updaterOrFail = (): Updater => { if (!updater) throw new Error("Updates sind gerade nicht möglich."); return updater; };
 handle("updates:get", () => updater?.view() ?? null);
-handle("updates:check", () => updaterOrFail().checkNow());
+handle("updates:check", () => { parentsOnly(); return updaterOrFail().checkNow(); });
 handle("updates:setAuto", (on: boolean) => { parentsOnly(); return updaterOrFail().setAuto(on === true); });
 handle("updates:setChannel", (channel: UpdateChannel) => { parentsOnly(); return updaterOrFail().setChannel(channel); });
 handle("updates:install", async () => {
   const u = updaterOrFail();
+  // Found but not downloaded (auto updates off): the parents decide. A downloaded update may be installed by everyone.
+  if (u.view().status.state !== "ready") parentsOnly();
   if (jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
   await u.install(); // stops Ibis only right before the restart (beforeInstall below)
   return true;

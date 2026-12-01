@@ -299,3 +299,41 @@ test("updates: no saving while saving is not allowed (e.g. the data folder is mo
   allowed = true;
   u.stop();
 });
+
+test("updates: only a real «not there» counts as no update; network and server errors stay errors", () => {
+  const err = (code: string, message: string) => Object.assign(new Error(message), { code });
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_CHANNEL_FILE_NOT_FOUND", "Cannot find latest-mac.yml in the latest release artifacts: HttpError: 404")), true);
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_NO_PUBLISHED_VERSIONS", "No published versions on GitHub")), true);
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_LATEST_VERSION_NOT_FOUND", "Unable to find latest version on GitHub (…): HttpError: 404 \"Not Found\"")), true, "no finished version yet");
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_LATEST_VERSION_NOT_FOUND", "Unable to find latest version on GitHub (…): HttpError: 403 rate limit")), false);
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_LATEST_VERSION_NOT_FOUND", "Unable to find latest version on GitHub (…): Error: net::ERR_CONNECTION_RESET")), false);
+  assert.equal(updates.nothingThere(err("ERR_UPDATER_INVALID_RELEASE_FEED", "Cannot parse releases feed: Error: Unable to find latest version on GitHub")), false);
+  assert.equal(updates.nothingThere(new Error("Cannot find latest-mac.yml in the latest release artifacts")), false, "no code: an error");
+});
+
+test("updates: switching to «stable» drops a test version that is already downloaded", async () => {
+  await setUp({ updates: { auto: true, channel: "prerelease" } });
+  const engine = fakeEngine({ prerelease: "1.2.0-beta.1" });
+  let discarded = 0;
+  engine.discard = () => { discarded++; };
+  const { u } = make(engine, { version: "1.1.0" });
+  await u.start();
+  assert.deepEqual((await u.checkNow()).status, { state: "ready", version: "1.2.0-beta.1" });
+  const view = await u.setChannel("stable");
+  assert.equal(discarded, 1, "not installed when the app quits");
+  assert.equal(view.status.state, "none");
+  u.stop();
+});
+
+test("updates: «Installieren» during a check waits for the check instead of failing", async () => {
+  await setUp({ updates: { auto: false, channel: "stable" } });
+  const engine = fakeEngine({ stable: "1.1.0" });
+  const { u } = make(engine, { version: "1.0.0" });
+  await u.start();
+  await u.checkNow();
+  const again = u.checkNow(); // status is «checking» now
+  await u.install();
+  await again;
+  assert.equal(engine.calls.at(-1), "install");
+  u.stop();
+});

@@ -31,6 +31,17 @@ export interface UpdateEngine {
   check(): Promise<string | null>;
   download(onProgress?: (percent: number) => void): Promise<void>;
   install(): void; // quits the app and starts the new version
+  discard?(): void; // forget a downloaded update (it is not installed when the app quits)
+}
+
+// Errors of electron-updater that only mean "there is nothing to update to": no release yet, no finished version yet
+// on the stable channel (/releases/latest answers 404), or a release without latest-mac.yml (from before auto updates).
+// Decided on the error code; network, rate limit and server errors stay errors.
+export function nothingThere(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  const code = e?.code;
+  if (code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" || code === "ERR_UPDATER_NO_PUBLISHED_VERSIONS") return true;
+  return code === "ERR_UPDATER_LATEST_VERSION_NOT_FOUND" && /HttpError: 404\b/.test(String(e?.message ?? ""));
 }
 
 export type UpdaterOptions = {
@@ -188,12 +199,16 @@ export function createUpdater(o: UpdaterOptions) {
       await save();
       if (!o.available) return view();
       await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
+      await downloading?.catch(() => {});
       o.engine.configure({ prerelease: next === "prerelease" });
+      // A downloaded test version is dropped on «stable», otherwise quitting the app would still install it.
+      if (next === "stable" && status.state === "ready" && status.version.includes("-")) { o.engine.discard?.(); status = { state: "idle" }; }
       if (status.state !== "ready" && status.state !== "downloading") status = { state: "idle" }; // found on the other channel: look again
       return check();
     },
     // Restart with the new version. Not downloaded yet (auto updates off): download first.
     async install(): Promise<void> {
+      await running?.catch(() => {}); // a check is running (e.g. «Nach Updates suchen»): wait for its result
       if (status.state === "downloading") await downloading;
       else if (status.state === "available") await download(status.version);
       if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
