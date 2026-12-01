@@ -24,6 +24,7 @@ import { Tutor } from "./pages/Tutor.tsx";
 import { Material } from "./pages/Material.tsx";
 import { SettingsTab } from "./pages/parents/SettingsTab.tsx";
 import { NARROW } from "./theme/breakpoints.ts";
+import { Button, Muted, Row, Sheet, Stack } from "./components/ui.styled.tsx";
 
 const Layout = styled.div<{ $panel: boolean }>`
   display: grid;
@@ -59,9 +60,12 @@ export function App() {
       return list.find((k) => k.id === wanted)?.id || list[0]?.id || null;
     });
   }, []);
+  const [loadError, setLoadError] = useState(""); // the settings could not be read (only matters before the first answer)
   const loadSettings = useCallback(async () => {
     const s = await ibis.settings();
-    if (!failed(s)) setSettings(s); // an error keeps the settings from before
+    if (failed(s)) return setLoadError(s.error); // an error keeps the settings from before
+    setLoadError("");
+    setSettings(s);
   }, []);
   useEffect(() => { loadKids(); loadSettings(); }, [loadKids, loadSettings]);
   useEffect(() => { if (kidId) localStorage.setItem(LAST_KID, kidId); }, [kidId]);
@@ -88,6 +92,7 @@ export function App() {
     if (before === "kids" && mode === "adults") { setParents(false); location.hash = "settings"; }
   }, [mode, showParents]);
 
+  if (settings === null && loadError) return <LoadFailed error={loadError} onRetry={loadSettings} />;
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
 
@@ -114,6 +119,26 @@ export function App() {
     </SettingsContext.Provider>
   );
 }
+
+// The very first answer failed: say so, and try again on a click (never an empty window).
+function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <Center>
+      <Sheet>
+        <Stack>
+          <h1>Ibis Tutor startet nicht richtig</h1>
+          <Muted>Die Einstellungen liessen sich nicht lesen: {error}</Muted>
+          <Row><Button onClick={onRetry}>Nochmals versuchen</Button></Row>
+        </Stack>
+      </Sheet>
+    </Center>
+  );
+}
+const Center = styled.div`
+  max-width: var(--dialog-narrow);
+  margin: var(--space-7) auto;
+  padding: 0 var(--space-4);
+`;
 
 type ShellProps = {
   kids: Profile[];

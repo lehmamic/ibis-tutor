@@ -152,31 +152,32 @@ handle("kids:create", async (d: NewKid) => {
   return profile;
 });
 
-handle("kids:update", async (id: string, d: KidChanges) => {
-  const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
-  if (!p) throw new Error("Kind nicht gefunden");
-  const old = { ...p };
-  if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (settings.isAdults() && isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
-  if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
-  if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
-  // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
-  const parentsFields = d.age !== undefined || d.grade !== undefined || d.goal !== undefined || d.maxMinutes !== undefined;
-  if (parentsFields) {
-    parentsOnly();
-    if (d.age) p.age = Number(d.age) || p.age;
-    if (d.grade !== undefined) p.grade = text(d.grade, 30);
-    if (d.goal !== undefined) p.goal = text(d.goal, 60);
-    if (d.maxMinutes) p.maxMinutes = Math.min(120, Math.max(10, Number(d.maxMinutes)));
-  }
-  await storage.writeKidFile(id, "profile.json", p);
-  // Ibis plans with these: it hears about a change.
-  const changed = [
-    old.nickname !== p.nickname && `name "${p.nickname}"`, old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
-    old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
-  ].filter(Boolean);
-  if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".").catch(() => {});
-  return p;
-});
+// Under the same lock as the stars of a practice session (storage.addStars): both rewrite profile.json.
+handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.checkId(id) + "/profile", async () => {
+    const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
+    if (!p) throw new Error("Kind nicht gefunden");
+    const old = { ...p };
+    if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (settings.isAdults() && isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
+    if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
+    if (Array.isArray(d.freeDays)) p.freeDays = d.freeDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
+    // Only parents may change age, grade, goal and daily time. A locked change fails (no silent half save).
+    const parentsFields = d.age !== undefined || d.grade !== undefined || d.goal !== undefined || d.maxMinutes !== undefined;
+    if (parentsFields) {
+      parentsOnly();
+      if (d.age) p.age = Number(d.age) || p.age;
+      if (d.grade !== undefined) p.grade = text(d.grade, 30);
+      if (d.goal !== undefined) p.goal = text(d.goal, 60);
+      if (d.maxMinutes) p.maxMinutes = Math.min(120, Math.max(10, Number(d.maxMinutes)));
+    }
+    await storage.writeKidFile(id, "profile.json", p);
+    // Ibis plans with these: it hears about a change.
+    const changed = [
+      old.nickname !== p.nickname && `name "${p.nickname}"`, old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
+      old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
+    ].filter(Boolean);
+    if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".").catch(() => {});
+    return p;
+}));
 
 // Deleting moves the folder to deleted/ (see storage.ts), so nothing is lost by mistake.
 handle("kids:delete", async (id: string) => {

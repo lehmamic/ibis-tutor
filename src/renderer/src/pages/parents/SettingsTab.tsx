@@ -121,7 +121,7 @@ function LearnerSettings() {
   const [error, setError] = useState("");
   // Profiles from before (older adults folders, or kids from the kids mode): they are not lost, only not shown here.
   const [others, setOthers] = useState<string[]>([]);
-  useEffect(() => { ibis.listKids().then((kids) => setOthers(kids.map((k) => k.nickname))); }, []);
+  useEffect(() => { ibis.listKids().then((kids) => { if (!failed(kids)) setOthers(kids.map((k) => k.nickname)); }); }, []);
 
   // Returns the saved profile (the field shows what was really saved), or null.
   async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {

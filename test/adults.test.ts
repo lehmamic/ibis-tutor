@@ -197,3 +197,34 @@ test("adults: correcting the subject after the take-over moves the count and rem
   assert.deepEqual((await storage.readKidFile(KID, "subjects.json", [])).map((s) => [s.id, s.material]), [["frz", 1]]);
   assert.ok((await storage.readKidFile(KID, "tasks.json", [])).every((t) => t.subject === "frz"));
 });
+
+test("taking over again after a half saved approval adds no words or tasks twice", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel", () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+  const waiting = (await jobs.inbox(KID)).find((j) => j.id === job.id)!;
+  await jobs.decide(KID, job.id, true);
+  // the app stopped before the job was saved: it waits again, but its words and tasks are there
+  await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", job.id + ".json"), waiting);
+  assert.equal(await jobs.decide(KID, job.id, true), true);
+  assert.equal((await storage.readKidFile(KID, "tasks.json", [])).length, 1);
+  assert.equal((await storage.readKidFile(KID, "words.json", [])).length, 1);
+  assert.equal((await storage.readKidFile(KID, "subjects.json", [])).find((s) => s.id === "ma")?.material, 1);
+});
+
+test("new subjects with the same long name get short, different ids", async () => {
+  await setUp();
+  await settings.saveSettings({ mode: "kids" });
+  await storage.writeKidFile(KID, "subjects.json", []);
+  const ids: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const job = await jobs.addMaterialText(KID, "Dezimalzahlen: Zehntel und Hundertstel " + i, () => {});
+    await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === "waiting");
+    // names differ only after 16 characters
+    await jobs.decide(KID, job.id, true, { name: "Passe compose mit " + i, color: "" });
+    ids.push((await jobs.inbox(KID)).find((j) => j.id === job.id)!.subjectId);
+  }
+  assert.equal(new Set(ids).size, 4);
+  assert.ok(ids.every((id) => id.length <= 20), ids.join());
+});

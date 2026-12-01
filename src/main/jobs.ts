@@ -284,8 +284,10 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     const name = newSubject.name.trim().slice(0, 30);
     let subject = subjects.find((s) => s.name.toLowerCase() === name.toLowerCase()); // a subject with this name is there already
     if (!subject) {
-      let id = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
-      while (subjects.some((s) => s.id === id)) id += "-2";
+      // At most 20 characters with the number, like every subject id the app takes (material:correct).
+      const base = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
+      let id = base;
+      for (let n = 2; subjects.some((s) => s.id === id); n++) id = base + "-" + n;
       const colors = Object.values(SUBJECT_COLORS);
       const color = /^#[0-9a-f]{6}$/i.test(newSubject.color) ? newSubject.color : colors[subjects.length % colors.length]; // none given: the next colour
       subject = { id, name, color, book: "", level: 1, stumblingBlocks: [], material: 0, fromMaterial: true };
@@ -297,24 +299,31 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   }
   job.status = approve ? "approved" : "rejected";
   if (approve && job.result) {
-    const stamp = Date.now().toString(36);
+    // Approved once already, but the job was not saved (the app stopped, or a step after failed): add nothing twice.
     const words: Word[] = await readKidFile(kidId, "words.json", []);
-    job.result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
-      ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
-    await writeKidFile(kidId, "words.json", words);
     const tasks: Task[] = await readKidFile(kidId, "tasks.json", []);
-    job.result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
-    await writeKidFile(kidId, "tasks.json", tasks);
-    const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
-    const s = subjects.find((x) => x.id === job.subjectId);
-    if (s) {
-      s.material = (s.material || 0) + 1;
-      s.stumblingBlocks = [...new Set([...job.result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
-      await writeKidFile(kidId, "subjects.json", subjects);
-    }
-    await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
+    const already = !!job.materialId && [...words, ...tasks].some((x) => x.materialId === job.materialId);
+    if (!already) await addToPractice(kidId, job, job.result, words, tasks);
+    await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
   if (job.materialId) await updateFromJob(kidId, job);
   return true;
+}
+
+// Words and tasks go into practising, stumbling blocks into the subject.
+async function addToPractice(kidId: string, job: Job, result: NonNullable<Job["result"]>, words: Word[], tasks: Task[]): Promise<void> {
+  const stamp = Date.now().toString(36);
+  result.words.forEach((w, i) => words.push({ id: `w-${stamp}-${i}`, subject: job.subjectId, question: w.question, answer: w.answer, source: job.title,
+    ...(job.topics?.[0] ? { topic: job.topics[0] } : {}), ...(job.materialId ? { materialId: job.materialId } : {}) }));
+  await writeKidFile(kidId, "words.json", words);
+  result.tasks.forEach((t, i) => tasks.push({ ...t, id: `t-${stamp}-${i}`, subject: job.subjectId, source: job.title, ...(job.materialId ? { materialId: job.materialId } : {}) }));
+  await writeKidFile(kidId, "tasks.json", tasks);
+  const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
+  const s = subjects.find((x) => x.id === job.subjectId);
+  if (s) {
+    s.material = (s.material || 0) + 1;
+    s.stumblingBlocks = [...new Set([...result.stumblingBlocks, ...s.stumblingBlocks])].slice(0, 6);
+    await writeKidFile(kidId, "subjects.json", subjects);
+  }
 }

@@ -113,6 +113,7 @@ async function moveSubjectCount(kidId: string, fromId: string, toId: string, blo
   let keep = subjects;
   if (from) {
     from.material = Math.max(0, (from.material || 0) - 1);
+    from.stumblingBlocks = from.stumblingBlocks.filter((b) => !blocks.includes(b)); // they belong to the new subject now
     const [goals, plan, appointments] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "appointments.json", [])]);
     const used = [...words, ...tasks, ...goals, ...plan, ...appointments].some((x) => x.subject === fromId);
     if (from.fromMaterial && from.material === 0 && !used) keep = subjects.filter((s) => s !== from);
