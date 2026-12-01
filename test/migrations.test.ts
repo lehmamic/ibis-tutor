@@ -144,11 +144,14 @@ test("a folder that cannot be read right now: no migration runs, the next start 
   await write(path.join(home, "claude-plugin/skills/x.md"), "x");
   await write(path.join(home, ".DS_Store"), "x");
   await fs.mkdir(path.join(home, "kids"), { recursive: true });
+  await write(path.join(home, "backups/2026-old/x.json"), {});
 
   await fs.chmod(legacyHome, 0o755);
   const second = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
   assert.equal(second.failed, undefined);
   assert.ok(await exists(path.join(home, "parents.json"))); // the real v1 moved the data
+  assert.equal((await readVersion(home)).format, MIGRATIONS.length);
+  assert.ok((await fs.readdir(home)).some((n) => n.startsWith("backups-"))); // the backups found there came along
 });
 
 test("the old folder only matters before v1, and one that can never be read does not block", async (t) => {
@@ -185,7 +188,13 @@ test("an old folder that is a link to a disk that is not there waits; a version.
   await fs.symlink(path.join(root, "disk-not-mounted"), legacyHome);
   const report = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
   assert.match(report.failed!.error, /cannot read/);
-  assert.equal(await exists(path.join(home, "version.json")), false);
+  assert.equal((await readVersion(home)).format, 0);
+  assert.equal((await readVersion(home)).waits, 1);
+  // after five starts the app goes on without the old folder
+  for (let i = 0; i < 4; i++) await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
+  const last = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
+  assert.equal(last.failed, undefined);
+  assert.equal((await readVersion(home)).format, MIGRATIONS.length);
 
   // a folder from a newer app whose version.json cannot be read right now is not taken for format 0
   const newer = await tempDir("newer");
@@ -197,6 +206,14 @@ test("an old folder that is a link to a disk that is not there waits; a version.
   const locked = await migrate({ home: newer, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => { ran = true; } }], log: quiet });
   assert.ok(locked.failed);
   assert.equal(ran, false);
+});
+
+test("a kid called backups is data", async () => {
+  const home = await tempDir("kid-backups");
+  await write(path.join(home, "kids/backups/profile.json"), { id: "backups" });
+  let ran = false;
+  await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => { ran = true; } }], log: quiet });
+  assert.equal(ran, true);
 });
 
 test("cleaning up old backups never deletes the new one", async () => {
