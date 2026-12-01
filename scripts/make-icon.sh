@@ -27,6 +27,6 @@ cat > "$tmp/tile.svg" <<SVG
 </svg>
 SVG
 rsvg-convert -w 256 -h 256 "$tmp/tile.svg" -o ../src/renderer/src/assets/app-icon.png
-# The mascot head: 2x the biggest size in the app, so it stays sharp on Retina.
+# The mascot head: 4x the biggest size in the app (70 px), so it stays sharp on Retina with room to grow.
 rsvg-convert -w 280 -h 280 ibis-head.svg -o ../src/renderer/src/assets/ibis-head.png
 echo "resources/icon.png, resources/icon.icns and the pictures in src/renderer/src/assets are ready"
