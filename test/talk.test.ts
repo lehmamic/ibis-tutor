@@ -105,9 +105,12 @@ test("planning together: forms for time per day and for the topics", async () =>
   assert.equal((await call("ask_topics", { goalId: "nope", text: "?" })).error, true);
 });
 
-test("start_practice hands the panel to the practice", async () => {
-  assert.equal((await call("start_practice", { subjectId: "fr" })).error, false);
+test("start_practice hands the panel to the practice, also for one topic", async () => {
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }]);
+  assert.equal((await call("start_practice", { topicId: "tp-gone" })).error, true);
+  assert.equal((await call("start_practice", { topicId: "tp-a" })).error, false); // the talk ends here: the panel belongs to the practice
   assert.equal(host.view().owner, "practice");
+  assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
   await client.close();
   host.close();
   server.stop();

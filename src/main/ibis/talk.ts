@@ -21,7 +21,7 @@ export type TalkHooks = {
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
   onOpenPage: (page: IbisPage, focus?: string) => boolean;        // false: the kid is practising, do not move it away
   page: () => string;                                           // the page the kid has open
-  startPractice: (input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }) => Promise<string>;
+  startPractice: (input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) => Promise<string>;
   print: (html: string) => Promise<Buffer>;
   openFile: (file: string) => void;
   news: () => void;
@@ -120,7 +120,7 @@ export class TalkEpisode extends Episode {
     return "Opened " + page + ".";
   }
 
-  startPractice(input: { subjectId?: string; stepId?: string; mode?: "learn" | "test" }): Promise<string> {
+  startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
     return this.hooks.startPractice(input);
   }
 

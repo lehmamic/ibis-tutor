@@ -251,9 +251,9 @@ export class IbisHost {
   // ---------- Practice ----------
   async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
     let subjectId = input.subjectId;
-    // A practice on one topic: only its tasks and words (the topic page).
-    const topic = input.topicId ? await findTopic(this.kidId, input.topicId) : undefined;
-    if (input.topicId && !topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
+    // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then the topic is not used.
+    const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
+    if (input.topicId && !input.stepId && !topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
     if (topic && subjectId && topic.subject !== subjectId) throw new Error("Dieses Thema gehört zu einem anderen Fach.");
     if (topic) subjectId = topic.subject;
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
