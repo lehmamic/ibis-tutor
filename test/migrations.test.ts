@@ -100,6 +100,13 @@ test("a new folder starts in the newest format and runs no migrations", async ()
   await migrate({ home: chosen, appVersion: "1.2.0", migrations: list, log: quiet });
   assert.deepEqual(ran, []);
   assert.equal((await readVersion(chosen)).format, 3);
+
+  // a folder the parents just chose with "use" holds only an empty kids/: also new
+  const used = await tempDir("used");
+  await fs.mkdir(path.join(used, "kids"));
+  await migrate({ home: used, appVersion: "1.2.0", migrations: list, log: quiet });
+  assert.deepEqual(ran, []);
+  assert.equal((await readVersion(used)).since, "1.2.0");
 });
 
 test("a folder with data but without version.json, or old data in the legacy folder, runs all migrations", async () => {
@@ -119,19 +126,35 @@ test("a folder with data but without version.json, or old data in the legacy fol
   assert.deepEqual(ran, [1, 2]);
 });
 
-test("an old folder that cannot be read right now is not new: the migrations still run", async (t) => {
+test("a folder that cannot be read right now: no migration runs, the next start moves the data", async (t) => {
   if (process.getuid?.() === 0) return t.skip("root can read every folder");
   const root = await tempDir("locked");
   const legacyHome = path.join(root, ".ibis-studio");
   const home = path.join(root, ".ibis-tutor");
   await write(path.join(legacyHome, "parents.json"), { hash: "x" });
   await fs.chmod(legacyHome, 0o000);
-  t.after(() => fs.chmod(legacyHome, 0o755));
-  const ran: number[] = [];
-  const list: Migration[] = [1, 2].map((v) => ({ version: v, name: "step " + v, run: async () => { ran.push(v); } }));
-  await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: list, log: quiet });
-  assert.deepEqual(ran, [1, 2]); // not stamped as a new folder: the migrations get their chance
-  assert.equal((await readVersion(home)).since, undefined);
+  t.after(() => fs.chmod(legacyHome, 0o755).catch(() => {})); // v1 moves it away
+  const first = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
+  assert.match(first.failed!.error, /cannot read/);
+  assert.equal(first.to, 0);
+  assert.equal((await readVersion(home)).format, 0); // nothing marked as done
+
+  await fs.chmod(legacyHome, 0o755);
+  const second = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: MIGRATIONS, log: quiet });
+  assert.equal(second.failed, undefined);
+  assert.ok(await exists(path.join(home, "parents.json"))); // the real v1 moved the data
+});
+
+test("a backup that fails halfway leaves no half copy", async (t) => {
+  if (process.getuid?.() === 0) return t.skip("root can read every file");
+  const home = await tempDir("halfcopy");
+  await write(path.join(home, "parents.json"), { hash: "x" });
+  await write(path.join(home, "secret.json"), {});
+  await fs.chmod(path.join(home, "secret.json"), 0o000);
+  t.after(() => fs.chmod(path.join(home, "secret.json"), 0o644));
+  const report = await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => {} }], log: quiet });
+  assert.match(report.failed!.error, /backup failed/);
+  assert.deepEqual(await fs.readdir(path.join(home, "backups")).catch(() => []), []);
 });
 
 test("an old backup that cannot be deleted does not stop the migrations", async (t) => {

@@ -102,9 +102,27 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     return { ...report, newer: true };
   }
 
+  const pending = migrations.filter((m) => m.version > version.format);
+  if (pending.length === 0) {
+    if (version.app !== appVersion) await writeJson(versionFile(home), { ...version, app: appVersion }); // remember which app used the folder last
+    return report;
+  }
+
+  // A folder we cannot read right now (no permission, a disk that is gone for a moment) may hold data.
+  // Migrations would see it as empty and be marked as done, so we wait: the next start tries again.
+  const folders = legacyHome && legacyHome !== home ? [home, legacyHome] : [home];
+  const states = await Promise.all(folders.map(folderState));
+  const unreadable = folders.filter((_, i) => states[i] === "unreadable");
+  if (unreadable.length > 0) {
+    const error = `cannot read ${unreadable.join(", ")}: migrations wait for the next start`;
+    log(error);
+    report.failed = { error };
+    return report;
+  }
+
   // A new folder (first start, or the app was installed again without old data) is already in the newest
   // format. Only the migrations that come with later versions will ever run on it.
-  if (version.format === 0 && (await isNew(home)) && (legacyHome === null || legacyHome === home || (await isNew(legacyHome)))) {
+  if (version.format === 0 && states.every((st) => st === "new")) {
     const fresh: VersionFile = { format: latest, app: appVersion, since: appVersion, migrations: [] };
     await writeJson(versionFile(home), fresh);
     log(`new data folder: format ${latest} (app ${appVersion}), no migrations needed`);
@@ -112,19 +130,16 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     return report;
   }
 
-  const pending = migrations.filter((m) => m.version > version.format);
-  if (pending.length > 0) {
-    try {
-      report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
-    } catch (err) {
-      // Without a backup we do not touch the data. The next start tries again.
-      const error = "backup failed: " + message(err);
-      log(error);
-      report.failed = { error };
-      return report;
-    }
-    if (report.backup) log(`backup in ${report.backup}`);
+  try {
+    report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
+  } catch (err) {
+    // Without a backup we do not touch the data. The next start tries again.
+    const error = "backup failed: " + message(err);
+    log(error);
+    report.failed = { error };
+    return report;
   }
+  if (report.backup) log(`backup in ${report.backup}`);
   const ctx: MigrationContext = { home, legacyHome, log };
   for (const m of pending) {
     log(`v${m.version - 1} → v${m.version}: ${m.name}`);
@@ -135,7 +150,7 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
       now.format = m.version;
       now.app = appVersion;
       now.migrations.push({ version: m.version, name: m.name, at: new Date().toISOString() });
-      await writeJson(versionFile(home), now);
+      await writeJson(versionFile(home), now).catch((err) => { throw new Error("version.json: " + message(err)); });
     } catch (err) {
       // Stop here. The next start tries again (migrations may run twice). The app still opens.
       const error = message(err);
@@ -146,10 +161,6 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     report.to = m.version;
     report.ran.push(m.name);
   }
-
-  if (!report.failed && pending.length === 0 && version.app !== appVersion) {
-    await writeJson(versionFile(home), { ...version, app: appVersion }); // remember which app used the folder last
-  }
   return report;
 }
 
@@ -159,27 +170,39 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // half-written files and what the Finder leaves behind.
 const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
 
-// True when the folder is missing or holds no data yet. A folder we cannot read right now (no permission,
-// a disk that is not there) is not new: it may hold data, so the migrations must still run on it later.
-async function isNew(folder: string): Promise<boolean> {
-  try {
-    return (await fs.readdir(folder)).every((n) => NOT_DATA.has(n) || n.endsWith(".tmp"));
-  } catch (err) {
-    return (err as NodeJS.ErrnoException)?.code === "ENOENT";
+const isMissing = (err: unknown) => (err as NodeJS.ErrnoException)?.code === "ENOENT";
+
+// "new": missing or no data yet (an empty kids/ from a folder the parents just chose counts as no data).
+// "unreadable": it is there, but we cannot look inside right now, so it may hold data.
+async function folderState(folder: string): Promise<"new" | "data" | "unreadable"> {
+  let names: string[];
+  try { names = await fs.readdir(folder); } catch (err) { return isMissing(err) ? "new" : "unreadable"; }
+  for (const n of names) {
+    if (NOT_DATA.has(n) || n.endsWith(".tmp")) continue;
+    if (n === "kids") {
+      try { if ((await fs.readdir(path.join(folder, n))).length === 0) continue; } catch { /* a file or unreadable: data */ }
+    }
+    return "data";
   }
+  return "new";
 }
 
 // Copies the data folder to backups/<time>-v<format>/ (without older backups and the copied skills).
 // Returns the backup folder, or null when there is nothing to back up yet.
 async function backup(home: string, format: number, keep: number, log: (m: string) => void): Promise<string | null> {
   let names: string[];
-  try { names = await fs.readdir(home); } catch { return null; }
+  try { names = await fs.readdir(home); } catch (err) { if (isMissing(err)) return null; throw err; }
   const skip = new Set(["backups", "claude-plugin"]);
   const items = names.filter((n) => !skip.has(n) && !n.endsWith(".tmp"));
   if (items.length === 0) return null;
   const folder = path.join(home, "backups", new Date().toISOString().replace(/[:.]/g, "-") + "-v" + format);
-  await fs.mkdir(folder, { recursive: true });
-  for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true });
+  try {
+    await fs.mkdir(folder, { recursive: true });
+    for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true });
+  } catch (err) {
+    await fs.rm(folder, { recursive: true, force: true }).catch(() => {}); // no half copies (e.g. disk full)
+    throw err;
+  }
   // Keep only the newest backups, so the folder does not grow forever. The new backup is there already,
   // so a problem while deleting old ones must not stop the migrations.
   try {
