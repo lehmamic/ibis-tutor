@@ -89,10 +89,8 @@
   --panel-blur: saturate(160%) blur(16px);
   --icon-size: 20px;
   --icon-stroke: 2;
-  /* Ibis (the mascot head), the same colours as the app icon (resources/ibis.svg) */
-  --ibis-head: var(--slate-0);
-  --ibis-line: var(--indigo-900);        /* outlines, cap, eye and smile */
-  --ibis-beak: var(--copper-600);        /* beak, tassel and the sparks */
+  /* Ibis (the mascot head, a picture): no outline on light paper */
+  --ibis-halo: none;
 
   /* layout */
   --sidebar-width: 236px;
@@ -165,8 +163,7 @@
     --input-border: 1px solid var(--slate-700);
     --nav-active-bg: rgba(141, 156, 255, 0.14);
     --nav-active-ink: #ffffff;
-    --ibis-line: var(--indigo-400);      /* the navy of the icon disappears on the dark paper */
-    --ibis-beak: var(--copper-400);
+    --ibis-halo: drop-shadow(0 0 1px var(--indigo-300)); /* the navy cap would vanish on the dark paper */
     color-scheme: dark;
   }
 }

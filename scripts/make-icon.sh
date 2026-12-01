@@ -1,8 +1,9 @@
 #!/bin/zsh
-# make-icon.sh – Makes the app icon files from resources/icon.svg (which frames the drawing resources/ibis.svg).
+# make-icon.sh – Makes the app icon files from resources/icon.svg (which frames resources/icon-source.png).
 #   icon.png  (1024 px) – Electron uses it for the window and the Dock.
 #   icon.icns           – the macOS icon format, for the packaged app.
 #   src/renderer/src/assets/app-icon.png – the tile without margin and shadow, for AppIcon inside the app.
+#   src/renderer/src/assets/ibis-head.png – the head without the book (resources/ibis-head.svg), for the Ibis mascot.
 # Needs rsvg-convert (brew install librsvg) and iconutil (comes with macOS).
 set -e
 cd "$(dirname "$0")/../resources"
@@ -20,4 +21,6 @@ mkdir -p ../src/renderer/src/assets
 sed 's/viewBox="0 0 1024 1024"/viewBox="100 100 824 824"/; /filter="url(#shadow)"/d' icon.svg > tile.svg
 rsvg-convert -w 256 -h 256 tile.svg -o ../src/renderer/src/assets/app-icon.png
 rm tile.svg
-echo "resources/icon.png, resources/icon.icns and src/renderer/src/assets/app-icon.png are ready"
+# The mascot head: 2x the biggest size in the app, so it stays sharp on Retina.
+rsvg-convert -w 280 ibis-head.svg -o ../src/renderer/src/assets/ibis-head.png
+echo "resources/icon.png, resources/icon.icns and the pictures in src/renderer/src/assets are ready"
