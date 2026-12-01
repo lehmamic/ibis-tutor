@@ -5,6 +5,15 @@ import * as storage from "../storage.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
 import { dueWords } from "../../shared/progress.ts";
 import type { QuestionPart, Subject } from "../../shared/types.ts";
+import { readTopics } from "../topics.ts";
+import { sameTopic } from "../../shared/topics.ts";
+
+// Does an item belong to the topic? A merged topic counts as the one it went into.
+async function topicFilter(kidId: string, topicId?: string): Promise<(x: { topicId?: string }) => boolean> {
+  if (!topicId) return () => true;
+  const topics = await readTopics(kidId);
+  return (x) => sameTopic(topics, x.topicId, topicId);
+}
 
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
 
@@ -17,7 +26,8 @@ export async function listTasks(kidId: string, subject: Subject, filter: { topic
     const r = (record[t.taskId] ??= { right: 0, wrong: 0 });
     if (t.correct) r.right++; else r.wrong++;
   }
-  const own = tasks.filter((t) => t.subject === subject.id && (!topicId || t.topicId === topicId));
+  const inTopic = await topicFilter(kidId, topicId);
+  const own = tasks.filter((t) => t.subject === subject.id && inTopic(t));
   const list = own.filter((t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level));
   return {
     subjectLevel: subject.level,
@@ -31,7 +41,8 @@ export async function listTasks(kidId: string, subject: Subject, filter: { topic
 
 export async function listDueWords(kidId: string, subjectId: string, limit = 10, topicId?: string): Promise<object> {
   const [words, cards] = await Promise.all([storage.readKidFile(kidId, "words.json", []), storage.readKidFile(kidId, "flashcards.json", {})]);
-  const due = dueWords(words.filter((w) => w.subject === subjectId && (!topicId || w.topicId === topicId)), cards, today(), Math.min(30, limit), daysBetween);
+  const inTopic = await topicFilter(kidId, topicId);
+  const due = dueWords(words.filter((w) => w.subject === subjectId && inTopic(w)), cards, today(), Math.min(30, limit), daysBetween);
   return due.map((w) => ({ id: w.id, german: w.question, box: cards[w.id]?.box ?? null, last: cards[w.id]?.last ?? null }));
 }
 

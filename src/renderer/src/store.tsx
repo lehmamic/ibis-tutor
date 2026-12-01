@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, MaterialEntry, PlanStep, Profile, Session, SettingsView, Subject, Task, Topic, Word, WorksheetRecord } from "../../shared/types.ts";
 import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
+import { liveTopics } from "../../shared/topics.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -32,7 +33,8 @@ type KidData = {
   plan: PlanStep[];
   worksheets: WorksheetRecord[];
   days: DayTimes; // minutes the kid has on single days
-  topics: Topic[]; // topics of the subjects (changed through ibis.addTopic … in the engine room)
+  topics: Topic[]; // live topics of the subjects (changed through ibis.addTopic … in the engine room)
+  allTopics: Topic[]; // with the merged ones, to find the topic an old id stands for (canonicalTopic)
   material: MaterialEntry[]; // every uploaded material and what became of it
 };
 
@@ -73,7 +75,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
     ]);
     // A broken topic entry (e.g. after a hand edit) is left out instead of crashing a page.
     const okTopics = (Array.isArray(topics) ? topics : []).filter((t) => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string");
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: okTopics, material });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(okTopics), allTopics: okTopics, material });
   }, [kidId]);
 
   useEffect(() => {

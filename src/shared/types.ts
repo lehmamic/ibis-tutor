@@ -45,6 +45,7 @@ export type Topic = {
   status: TopicStatus;
   created: string;
   fromMaterial?: boolean; // made when material was approved (Claude suggested the name)
+  mergedInto?: string;    // merged into this topic: kept only so old ids lead there (see shared/topics.ts)
 };
 
 export type AppointmentType = "exam" | "homework";
@@ -103,7 +104,7 @@ export type Session = {
   goalId?: string;      // the learning goal this session belongs to
   stepId?: string;      // the plan step it ticked off
   worksheetId?: string; // for a checked worksheet
-  topicId?: string;     // practised only this topic
+  topicId?: string;     // practised only this topic (an id of a merged topic leads on through canonicalTopic)
 };
 
 // ---------- Learning goals and the plan ----------

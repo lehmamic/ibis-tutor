@@ -16,7 +16,7 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { readTopics } from "../topics.ts";
+import { findTopic } from "../topics.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -252,7 +252,7 @@ export class IbisHost {
   async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
     let subjectId = input.subjectId;
     // A practice on one topic: only its tasks and words (the topic page).
-    const topic = input.topicId ? (await readTopics(this.kidId)).find((t) => t.id === input.topicId) : undefined;
+    const topic = input.topicId ? await findTopic(this.kidId, input.topicId) : undefined;
     if (input.topicId && !topic) throw new Error("Unknown topic: " + input.topicId);
     if (topic && subjectId && topic.subject !== subjectId) throw new Error("The topic belongs to another subject.");
     if (topic) subjectId = topic.subject;
@@ -267,7 +267,6 @@ export class IbisHost {
     const before = this.practice;
     this.practice = null;
     if (before && before.status !== "done") { before.stop(); await before.finish({ summary: "" }).catch(() => {}); this.deps.server.remove(before); }
-    if (before) await before.flushed(); // its tutor/current.json is gone before the new practice writes its own
     if (this.warm) { this.warm.stop(); this.deps.server.remove(this.warm); this.warm = null; } // never two prewarmed episodes
 
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {

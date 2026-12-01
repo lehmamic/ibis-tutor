@@ -21,6 +21,7 @@ import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics } from "../topics.ts";
+import { canonicalTopic, sameTopic } from "../../shared/topics.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
@@ -73,11 +74,7 @@ export class PracticeEpisode extends Episode {
     this.topicId = options.topicId;
     this.mode = options.mode === "test" ? "test" : "learn";
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
-    if (this.topicId) this.persist(); // at once: the topic must not be merged away while the practice is open
   }
-
-  // Resolves when every save of tutor/current.json so far has landed (also its removal at the end).
-  async flushed(): Promise<void> { await this.saving; }
 
   // When Claude is gone, the kid can still stop and keep what was done.
   close(): void { this.stop(); }
@@ -181,25 +178,38 @@ export class PracticeEpisode extends Episode {
     return "Subject set: " + id;
   }
 
+  // What this practice already listed stays allowed, even when its material is moved or its topic
+  // merged meanwhile: Claude may show what it has seen in list_tasks and list_due_words.
+  private listed = new Set<string>();
+
   async listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object> {
-    return listTasks(this.kidId, await this.subject(), filter, this.topicId);
+    const result = await listTasks(this.kidId, await this.subject(), filter, this.topicId) as { tasks: { id: string }[] };
+    for (const t of result.tasks) this.listed.add(t.id);
+    return result;
   }
 
   async dueWords(limit = 10): Promise<object> {
-    return listDueWords(this.kidId, (await this.subject()).id, limit, this.topicId);
+    const due = await listDueWords(this.kidId, (await this.subject()).id, limit, this.topicId) as { id: string }[];
+    for (const w of due) this.listed.add(w.id);
+    return due;
   }
 
   private async topicName(): Promise<string | undefined> {
-    return (await readTopics(this.kidId)).find((t) => t.id === this.topicId)?.name;
+    return canonicalTopic(await readTopics(this.kidId), this.topicId)?.name;
   }
-  private inTopic = (x: { topicId?: string }) => !this.topicId || x.topicId === this.topicId;
+  // May this task or word be shown? Listed before, or of the subject and (a merged topic counts as the one it went into) the topic.
+  private async allowed(subjectId: string): Promise<(x: { id: string; subject: string; topicId?: string }) => boolean> {
+    const topics = this.topicId ? await readTopics(this.kidId) : [];
+    return (x) => this.listed.has(x.id) || (x.subject === subjectId && (!this.topicId || sameTopic(topics, x.topicId, this.topicId)));
+  }
 
   async showTask(ref: { taskId?: string; wordId?: string }): Promise<object> {
     const subject = await this.subject();
     let task: Task | undefined;
-    if (ref.taskId) task = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === ref.taskId && t.subject === subject.id && this.inTopic(t));
+    const ok = await this.allowed(subject.id);
+    if (ref.taskId) task = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === ref.taskId && ok(t));
     else if (ref.wordId) {
-      const word = (await storage.readKidFile(this.kidId, "words.json", [])).find((w) => w.id === ref.wordId && w.subject === subject.id && this.inTopic(w));
+      const word = (await storage.readKidFile(this.kidId, "words.json", [])).find((w) => w.id === ref.wordId && ok(w));
       if (word) task = wordTask(word);
     }
     if (!task) throw new Error("Not found. Use an id from list_tasks or list_due_words.");
@@ -208,7 +218,8 @@ export class PracticeEpisode extends Episode {
 
   async showVariant(input: { baseTaskId: string; question: unknown; choices?: string[]; solutions: string[]; hint: string; explain: string; level?: number }): Promise<object> {
     const subject = await this.subject();
-    const base = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === input.baseTaskId && t.subject === subject.id && this.inTopic(t));
+    const ok = await this.allowed(subject.id);
+    const base = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === input.baseTaskId && ok(t));
     if (!base) throw new Error("A variant needs an approved task as its base. Use an id from list_tasks.");
     return this.put({ ...makeVariant(base, input), id: base.id + "~v" + (this.shownCount + 1), subject: subject.id }, base.id);
   }

@@ -7,6 +7,7 @@ import { styled } from "next-yak";
 import { failed, type Job } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { newSubjectName } from "../../../shared/newSubject.ts";
+import { canonicalTopic } from "../../../shared/topics.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
@@ -34,11 +35,11 @@ const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "b
 };
 
 export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
-  const { profile, subjects, topics, reload } = useKid();
+  const { profile, subjects, allTopics, reload } = useKid();
   const adults = useAdults();
   // «› Dezimalzahlen», or «› Unité 3 (neues Thema)» when the topic is made on approval
   const topicLabel = (job: Job) => {
-    const name = topics.find((t) => t.id === job.topicId)?.name;
+    const name = canonicalTopic(allTopics, job.topicId)?.name; // a merged topic: the one it went into
     return name ? " › " + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : "";
   };
   const [error, setError] = useState("");

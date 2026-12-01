@@ -9,13 +9,14 @@ import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, writeJs
 import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
-import { addEntry, updateFromJob } from "./material.ts";
+import { addEntry, updateFromJobNow } from "./material.ts";
 import { isAdults } from "./settings.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
-import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, readTopics } from "./topics.ts";
+import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, findTopic, readTopics, reopen } from "./topics.ts";
+import { canonicalTopic, liveTopics, sameTopic } from "../shared/topics.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
 
 // ---------- 2. Draw an avatar ----------
@@ -70,8 +71,8 @@ export const saveJob = (kidId: string, job: Job) => writeJson(jobFile(kidId, job
 export async function checkExercises(kidId: string, subjectId: string, topicId: string): Promise<{ subject: Subject; topic: Topic }> {
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Fach nicht gefunden");
-  const topic = (await readTopics(kidId)).find((t) => t.id === topicId && t.subject === subject.id);
-  if (!topic) throw new Error("Das Thema gibt es nicht mehr. Lade die Seite neu.");
+  const topic = await findTopic(kidId, topicId); // a merged topic leads to the one that took over
+  if (!topic || topic.subject !== subject.id) throw new Error("Das Thema gibt es nicht mehr. Lade die Seite neu.");
   return { subject, topic };
 }
 
@@ -127,14 +128,15 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
 // Saves the result. A profile deleted while Claude was working stays deleted (no empty folder comes back).
 async function finishJob(kidId: string, job: Job, kind: string, notify: () => void): Promise<void> {
   if (!(await kidExists(kidId))) return notify();
-  // The kid may have moved the material to another topic while Claude worked: keep that topic.
-  const saved = await readJson<Job | null>(jobFile(kidId, job.id), null);
-  const topics = await readTopics(kidId);
-  const fits = (id?: string) => !!id && topics.some((t) => t.id === id && t.subject === job.subjectId);
-  if (saved?.topicId && saved.topicId !== job.topicId && fits(saved.topicId)) { job.topicId = saved.topicId; delete job.suggestedTopic; }
-  if (job.topicId && !fits(job.topicId)) delete job.topicId; // gone meanwhile, or another subject: decided again on approval
-  await writeJson(jobFile(kidId, job.id), job);
-  if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
+  // Under the practice lock, like every change of content: a merge or a move waits, or has already run.
+  await locked(practiceLock(kidId), async () => {
+    if (job.topicId) { // a topic merged meanwhile leads to the one that took over; one of another subject is dropped
+      const topic = await findTopic(kidId, job.topicId);
+      if (topic && topic.subject === job.subjectId) job.topicId = topic.id; else delete job.topicId;
+    }
+    await writeJson(jobFile(kidId, job.id), job);
+    if (job.materialId) await updateFromJobNow(kidId, job).catch(() => {});
+  });
   // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).
   const auto = kind !== "worksheet-check" && job.status === "waiting" && isAdults() && isAdultProfile(kidId); // a kid's material still waits for the parents
   const approved = auto && (await approveByItself(kidId, job));
@@ -178,12 +180,15 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
   const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
   if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
-  // The topic: one of the subject's topics, or the name of a new one (made when the material is approved).
-  const topic = subject ? (await readTopics(kidId)).find((t) => t.id === data.topic && t.subject === subject.id) : undefined;
-  if (topic) { job.topicId = topic.id; delete job.suggestedTopic; }
+  // The topic: one of the subject's topics (by id, or by the name Claude suggested), or the name of a new
+  // one (made when the material is approved).
+  const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
+  const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : job.topics[0]);
+  const topic = canonicalTopic(await readTopics(kidId), typeof data.topic === "string" ? data.topic : undefined)
+    ?? topics.find((t) => name && t.name.localeCompare(name, "de", { sensitivity: "base" }) === 0);
+  if (topic && topic.subject === subject?.id) { job.topicId = topic.id; delete job.suggestedTopic; }
   else {
     delete job.topicId;
-    const name = cleanTopicName(typeof data.suggestedTopic === "string" ? data.suggestedTopic : job.topics[0]);
     if (name) job.suggestedTopic = name; else delete job.suggestedTopic;
   }
   const goals = await readKidFile(kidId, "goals.json", []);
@@ -235,7 +240,7 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
-  const topics = await readTopics(kidId);
+  const topics = liveTopics(await readTopics(kidId)); // merged topics are only pointers: Claude never sees them
   const context = JSON.stringify({ subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
     topics: topics.map((t) => ({ id: t.id, subject: t.subject, name: t.name, ...(t.status === "done" ? { done: true } : {}) })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate, topics: g.topics })) });
   const instructions = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
@@ -252,9 +257,10 @@ async function exercisesAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const subject = subjects.find((s) => s.id === job.subjectId);
   if (!subject) throw new Error("Das Fach gibt es nicht mehr.");
   const profile = await readKidFile(kidId, "profile.json", {} as Profile);
-  const topic = job.topicId ? (await readTopics(kidId)).find((t) => t.id === job.topicId) : undefined;
+  const all = await readTopics(kidId);
+  const topic = canonicalTopic(all, job.topicId); // a merged topic leads to the one that took over
   if (job.topicId && !topic) throw new Error("Das Thema gibt es nicht mehr.");
-  const fits = (x: { subject: string; topicId?: string }) => x.subject === subject.id && (!topic || x.topicId === topic.id);
+  const fits = (x: { subject: string; topicId?: string }) => x.subject === subject.id && (!topic || sameTopic(all, x.topicId, topic.id));
   const words = (await readKidFile(kidId, "words.json", [])).filter(fits).slice(0, 60);
   const tasks = (await readKidFile(kidId, "tasks.json", [])).filter(fits).slice(0, 20);
   const instructions = "Du erstellst Übungen für eine Lern-App (Schweizer Primarschule). Benutze den Skill «ibis:material» für das JSON-Format. " +
@@ -341,7 +347,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`).catch(() => {});
   }
   await writeJson(file, job);
-  if (job.materialId) await updateFromJob(kidId, job);
+  if (job.materialId) await updateFromJobNow(kidId, job); // we hold the practice lock
   return true;
 }
 
@@ -350,10 +356,11 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 // before topics existed: older material, and exercises for a whole subject that still wait).
 async function resolveTopic(kidId: string, job: Job): Promise<void> {
   const topics = await readTopics(kidId);
-  const found = topics.find((t) => t.id === job.topicId && t.subject === job.subjectId);
-  if (found) {
+  const found = canonicalTopic(topics, job.topicId); // a merged topic leads to the one that took over
+  if (found && found.subject === job.subjectId) {
+    job.topicId = found.id;
     delete job.suggestedTopic;
-    if (found.status === "done") { found.status = "active"; await writeKidFile(kidId, "topics.json", topics); } // new material: current again
+    await reopen(kidId, topics, found); // new material: a closed topic is current again
     return;
   }
   const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || DEFAULT_TOPIC, true);

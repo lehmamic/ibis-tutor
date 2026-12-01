@@ -11,6 +11,7 @@ import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
 import { readTopics } from "./topics.ts";
+import { canonicalTopic, sameTopic } from "../shared/topics.ts";
 import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 
@@ -98,11 +99,12 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
 
 // A sheet from the tasks of one topic, around the subject's level.
 async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
-  const topic = (await readTopics(kidId)).find((t) => t.id === topicId);
+  const topics = await readTopics(kidId);
+  const topic = canonicalTopic(topics, topicId); // a merged topic leads to the one that took over
   if (!topic) throw new Error("Unknown topic");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
   if (!subject) throw new Error("Unknown subject");
-  const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && t.topicId === topic.id);
+  const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));
   if (pool.length < MIN_TASKS) throw new Error(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   const chosen = pickTasks(pool, subject.level, 10);
   return createWorksheet(kidId, {

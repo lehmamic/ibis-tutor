@@ -7,9 +7,10 @@
 // Practising, worksheets and new exercises started on a topic page stay inside that topic.
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
 import { useMemo, useState, type FormEvent } from "react";
-import { failed, type Goal, type Session, type Subject, type Task, type Topic } from "../../../shared/types.ts";
+import { failed, type Goal, type Session, type Subject, type Topic } from "../../../shared/types.ts";
 import { addDays, daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { stumblingBlocks } from "../../../shared/progress.ts";
+import { canonicalTopic } from "../../../shared/topics.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
@@ -31,20 +32,22 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const percent = (x: number) => Math.round(x * 100);
 
 // How often each task was right on the first try in the recent sessions.
+// How often each task or word was right on the first try in the recent sessions (by task or word id).
 function taskRecord(sessions: Session[]): Map<string, { right: number; all: number }> {
   const record = new Map<string, { right: number; all: number }>();
   for (const s of sessions) for (const t of s.tasks) {
-    if (!t.taskId) continue;
-    const r = record.get(t.taskId) ?? { right: 0, all: 0 };
+    const id = t.taskId ?? t.wordId;
+    if (!id) continue;
+    const r = record.get(id) ?? { right: 0, all: 0 };
     r.all++;
     if (t.correct) r.right++;
-    record.set(t.taskId, r);
+    record.set(id, r);
   }
   return record;
 }
-const solveRate = (tasks: Task[], record: Map<string, { right: number; all: number }>): number | null => {
+const solveRate = (items: { id: string }[], record: Map<string, { right: number; all: number }>): number | null => {
   let right = 0, all = 0;
-  for (const t of tasks) { const r = record.get(t.id); if (r) { right += r.right; all += r.all; } }
+  for (const t of items) { const r = record.get(t.id); if (r) { right += r.right; all += r.all; } }
   return all ? right / all : null;
 };
 
@@ -154,46 +157,48 @@ const RECENT_DAYS = 21;
 const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
 const SUBJECT_PILLS = 3;    // topics named on a subject card
 function useTopicStats() {
-  const { tasks, words, sessions, goals, material: all, inbox, subjects } = useKid();
+  const { tasks, words, sessions, goals, material: all, inbox, subjects, allTopics } = useKid();
   return useMemo(() => {
     const material = all.filter((m) => m.status !== "rejected" && m.status !== "failed"); // rejected or withdrawn material is not part of a topic
     const record = taskRecord(sessions);
-    const ofTopic = (t: Topic) => tasks.filter((x) => x.topicId === t.id);
-    // Stumbling blocks of a topic: mistakes while practising its tasks, and blocks from its material (still current in the subject).
+    const tid = (id?: string) => canonicalTopic(allTopics, id)?.id; // an old id of a merged topic counts for the topic it went into
+    const ofTopic = (t: Topic) => tasks.filter((x) => tid(x.topicId) === t.id);
+    const wordsOf = (t: Topic) => words.filter((x) => tid(x.topicId) === t.id);
+    const materialOf = (t: Topic) => material.filter((m) => tid(m.topicId) === t.id || (!m.topicId && m.status !== "approved" && inbox.some((j) => j.id === m.jobId && tid(j.topicId) === t.id)));
+    // Stumbling blocks of a topic: mistakes while practising its tasks and words, and blocks from its material (still current in the subject).
     const blocks = (t: Topic) => {
-      const ids = new Set(ofTopic(t).map((x) => x.id));
-      const fromPractice = stumblingBlocks(sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => x.taskId && ids.has(x.taskId)) })), t.subject);
+      const ids = new Set([...ofTopic(t), ...wordsOf(t)].map((x) => x.id));
+      const fromPractice = stumblingBlocks(sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => ids.has(x.taskId ?? x.wordId ?? "")) })), t.subject);
       const current = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
-      const materialIds = new Set(material.filter((m) => m.topicId === t.id).map((m) => m.id));
-      const jobIds = new Set(material.filter((m) => m.topicId === t.id).map((m) => m.jobId)); // older jobs know neither topic nor material id
-      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && (j.topicId === t.id || (j.materialId && materialIds.has(j.materialId)) || jobIds.has(j.id)))
+      const own = materialOf(t);
+      const materialIds = new Set(own.map((m) => m.id));
+      const jobIds = new Set(own.map((m) => m.jobId)); // older jobs know neither topic nor material id
+      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && (tid(j.topicId) === t.id || (j.materialId && materialIds.has(j.materialId)) || jobIds.has(j.id)))
         .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
       return { fromPractice, fromSheets };
     };
     // Goals of a topic: its material was made for the goal, or the goal names the topic or one of its tags.
     const goalsOf = (t: Topic) => {
       const tags = [t.name, ...new Set(ofTopic(t).map((x) => x.topic))].map((x) => x.toLowerCase());
-      const viaMaterial = new Set(material.filter((m) => m.topicId === t.id && m.goalId).map((m) => m.goalId));
+      const viaMaterial = new Set(materialOf(t).filter((m) => m.goalId).map((m) => m.goalId));
       return goals.filter((g) => g.status === "active" && g.subject === t.subject &&
         (viaMaterial.has(g.id) || g.topics.some((line) => tags.some((tag) => tag.length > 2 && line.toLowerCase().includes(tag)))));
     };
-    // When a topic was last worked on: made, new material, or practised (a session with one of its tasks).
-    const topicOfTask = new Map(tasks.filter((x) => x.topicId).map((x) => [x.id, x.topicId!]));
+    // When a topic was last worked on: made, new material, or practised (a session with one of its tasks or words).
+    const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
     const last = new Map<string, string>();
     const touch = (id: string | undefined, day: string) => { if (id && day > (last.get(id) ?? "")) last.set(id, day); };
-    for (const m of material) touch(m.topicId, m.created.slice(0, 10));
-    for (const s of sessions) for (const x of s.tasks) touch(x.taskId ? topicOfTask.get(x.taskId) : undefined, s.date.slice(0, 10));
+    for (const m of material) touch(tid(m.topicId), m.created.slice(0, 10));
+    for (const s of sessions) for (const x of s.tasks) touch(topicOf.get(x.taskId ?? x.wordId ?? ""), s.date.slice(0, 10));
     const lastActive = (t: Topic) => [last.get(t.id) ?? "", (t.created ?? "").slice(0, 10)].sort().at(-1)!;
     // On a card: an active topic worked on in the last weeks, or with an exam ahead. The others rest in the list below.
     const isCurrent = (t: Topic) => t.status === "active" &&
       (lastActive(t) >= addDays(today(), -RECENT_DAYS) || goalsOf(t).some((g) => !!g.targetDate && g.targetDate >= today()));
     return {
-      record, ofTopic, blocks, goalsOf, lastActive, isCurrent,
-      wordsOf: (t: Topic) => words.filter((w) => w.topicId === t.id),
-      rate: (t: Topic) => solveRate(ofTopic(t), record),
-      materialOf: (t: Topic) => material.filter((m) => m.topicId === t.id || (!m.topicId && m.status !== "approved" && inbox.some((j) => j.id === m.jobId && j.topicId === t.id))),
+      record, ofTopic, wordsOf, materialOf, blocks, goalsOf, lastActive, isCurrent,
+      rate: (t: Topic) => solveRate([...ofTopic(t), ...wordsOf(t)], record), // tasks and flashcards together
     };
-  }, [tasks, words, sessions, goals, all, inbox, subjects]);
+  }, [tasks, words, sessions, goals, all, inbox, subjects, allTopics]);
 }
 
 function SubjectPage({ subject }: { subject: Subject }) {

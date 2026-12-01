@@ -82,7 +82,7 @@ test("the kid adds, renames and closes topics; names stay unique per subject", a
   await assert.rejects(topics.updateTopic(KID, "../x", { name: "x" }), /Invalid topic/);
 });
 
-test("moving material moves its words and tasks; merging moves everything and removes the topic", async () => {
+test("moving material moves its words and tasks; merging moves everything and keeps the old topic as a pointer", async () => {
   await setUp();
   const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 1" });
   await jobs.decide(KID, "job-1", true);
@@ -100,7 +100,12 @@ test("moving material moves its words and tasks; merging moves everything and re
   await assert.rejects(topics.mergeTopic(KID, u2.id, math.id), /gleichen Fach/);
   await assert.rejects(topics.mergeTopic(KID, u2.id, u2.id), /sich selbst/);
   await topics.mergeTopic(KID, u2.id, u1.id);
-  assert.deepEqual((await read("topics.json")).map((t) => t.name).sort(), ["Brüche", "Unité 1"]);
+  const after = await read("topics.json");
+  assert.deepEqual(after.filter((t) => !t.mergedInto).map((t) => t.name).sort(), ["Brüche", "Unité 1"]);
+  assert.equal(after.find((t) => t.id === u2.id)!.mergedInto, u1.id); // the old id leads to the new topic
+  assert.equal((await topics.findTopic(KID, u2.id))!.id, u1.id);
+  await assert.rejects(topics.addTopic(KID, "fr", "Unité 1"), /gibt es schon/);
+  await topics.addTopic(KID, "fr", "Unité 2"); // the merged name is free again
   assert.equal((await read("tasks.json"))[0].topicId, u1.id);
   assert.equal((await read("material.json")).find((e) => e.id === m1)!.topicId, u1.id);
 });
@@ -116,17 +121,20 @@ test("moving approved material to another subject takes the topic along by name"
   assert.equal((await read("material.json")).find((e) => e.id === m1)!.topicId, math.id);
 });
 
-test("a topic in use by a running job or an open practice is not merged away", async () => {
+test("a job that still holds a merged topic id lands in the topic it went into", async () => {
   await setUp();
   const a = await topics.addTopic(KID, "fr", "Unité 1");
   const b = await topics.addTopic(KID, "fr", "Unité 2");
-  await storage.writeJson(inboxFile("job-9"), { id: "job-9", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: a.id, title: "x", status: "running", created: new Date().toISOString() });
-  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /arbeitet gerade/);
-  await fs.rm(inboxFile("job-9"));
-  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: a.id, finished: [], current: null });
-  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /Übung/);
-  await fs.rm(path.join(storage.kidFolder(KID), "tutor", "current.json"));
+  // Claude picked topic a while it read the material; the kid merges a into b before the approval
+  await waitingJob("job-1", { topicId: a.id });
   await topics.mergeTopic(KID, a.id, b.id);
+  // the job file was retagged; a job still in memory with the old id resolves on approval as well
+  const job = (await jobs.inbox(KID)).find((j) => j.id === "job-1")!;
+  assert.equal(job.topicId, b.id);
+  await storage.writeJson(inboxFile("job-1"), { ...job, topicId: a.id });
+  await jobs.decide(KID, "job-1", true);
+  assert.equal((await read("tasks.json"))[0].topicId, b.id);
+  await jobs.checkExercises(KID, "fr", a.id); // new exercises for the old id work too
 });
 
 test("moving older material also moves the words and tasks linked only by its title", async () => {
@@ -164,21 +172,22 @@ test("new exercises need a topic that still exists", async () => {
   await assert.rejects(jobs.checkExercises(KID, "ma", t.id), /gibt es nicht mehr/);
 });
 
-test("no merge while Ibis reads material of the subject, or right after a topic practice started", async () => {
+test("an open topic practice keeps its tasks when the topic is merged or its material moved", async () => {
   await setUp();
-  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 1" });
+  await jobs.decide(KID, "job-1", true);
+  const [a] = await read("topics.json");
   const b = await topics.addTopic(KID, "fr", "Unité 2");
-  // material being read: its subject and topic are not known yet
-  await storage.writeJson(inboxFile("job-8"), { id: "job-8", kind: "material", file: "x.jpg", subjectId: "", subject: "", title: "x", status: "running", created: new Date().toISOString() });
-  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /arbeitet gerade/);
-  await fs.rm(inboxFile("job-8"));
-  // a practice on the topic saves itself at once, before the first task
+  const c = await topics.addTopic(KID, "fr", "Unité 3");
   const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
   const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: a.id });
-  for (let i = 0; i < 50 && !(await fs.access(path.join(storage.kidFolder(KID), "tutor", "current.json")).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 10));
-  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /Übung/);
+  const listed = (await ep.listTasks({})) as { tasks: { id: string }[] };
+  assert.equal(listed.tasks.length, 1);
+  await topics.mergeTopic(KID, a.id, b.id); // the practice's topic is merged away
+  assert.equal(((await ep.listTasks({})) as { tasks: unknown[] }).tasks.length, 1); // still found through the pointer
+  await topics.moveMaterial(KID, m1, c.id); // and the material moved out of it
+  await ep.showTask({ taskId: listed.tasks[0].id }); // listed before: still allowed
   ep.stop();
-  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
 });
 
 test("new material for a closed topic makes it current again; broken topic entries are left out", async () => {
@@ -194,7 +203,7 @@ test("new material for a closed topic makes it current again; broken topic entri
   assert.deepEqual(list.map((x) => x.id), [t.id]);
 });
 
-test("a closed topic Claude picks by id opens again; moving is refused while a practice on the topic is open", async () => {
+test("a closed topic Claude picks by id opens again", async () => {
   await setUp();
   const t = await topics.addTopic(KID, "fr", "Unité 1");
   const u = await topics.addTopic(KID, "fr", "Unité 2");
@@ -202,10 +211,6 @@ test("a closed topic Claude picks by id opens again; moving is refused while a p
   const m1 = await waitingJob("job-1", { topicId: t.id });
   await jobs.decide(KID, "job-1", true);
   assert.equal((await topics.readTopics(KID)).find((x) => x.id === t.id)!.status, "active");
-
-  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: u.id, finished: [], current: null });
-  await assert.rejects(topics.moveMaterial(KID, m1, u.id), /Fertig für heute/);
-  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
   await topics.moveMaterial(KID, m1, u.id);
 });
 
@@ -229,19 +234,15 @@ test("a topic practice works with a broken topics.json", async () => {
   const learner = (await ep.learner()) as { thisSession: { onlyTopic?: string } };
   assert.equal(learner.thisSession.onlyTopic, "Unité 2");
   ep.stop();
-  await ep.flushed();
-  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
 });
 
-test("the subject of approved material is not changed while a practice on its topic is open", async () => {
+test("approved material that only Ibis' inbox knew gets the subject's «Bisheriger Stoff» topic", async () => {
   await setUp();
-  const m1 = await waitingJob("job-1", { suggestedTopic: "Zahlen" });
-  await jobs.decide(KID, "job-1", true);
-  const [t] = await read("topics.json");
-  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: t.id, finished: [], current: null });
-  await assert.rejects(material.correctMaterial(KID, m1, { subject: "ma" }, true), /Fertig für heute/);
-  assert.equal((await read("tasks.json"))[0].subject, "fr");
-  await fs.rm(path.join(storage.kidFolder(KID), "tutor"), { recursive: true, force: true });
+  await storage.writeJson(inboxFile("job-1"), { id: "job-1", kind: "material", file: "1.jpg", subjectId: "fr", subject: "Französisch", title: "Alt", status: "approved", created: "2026-11-01", result });
+  assert.equal(await material.syncMaterialIndex(KID), 1);
+  const t = (await read("topics.json")).find((x) => x.subject === "fr")!;
+  assert.equal(t.name, topics.DEFAULT_TOPIC);
+  assert.equal((await read("material.json"))[0].topicId, t.id);
 });
 
 test("material migrated to a topic keeps it when its old job is saved again, and moving it updates the old job", async () => {
