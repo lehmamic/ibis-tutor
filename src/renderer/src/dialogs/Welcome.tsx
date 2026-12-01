@@ -1,5 +1,6 @@
 // Welcome.tsx – The very first start: nobody is there yet.
-// 1. For kids or for adults?  2. Kids: a parent sets a password.  3. The first profile.
+// 1. For kids or for adults?  Adults are done here: they get a profile of their own (adultProfile.ts).
+// 2. Kids: a parent sets a password.  3. The first kid.
 import { useState } from "react";
 import { styled } from "next-yak";
 import { failed, type AppMode } from "../../../shared/types.ts";
@@ -20,18 +21,17 @@ type Step = "mode" | "password" | "kid";
 // mode: what was chosen before (null: nothing yet). onSettingsChanged: the mode was saved.
 export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | null; onDone: () => void; onSettingsChanged: () => Promise<void> }) {
   const [chosen, setChosen] = useState<AppMode>(mode ?? "kids");
-  const [step, setStep] = useState<Step>(mode === null ? "mode" : mode === "kids" ? "password" : "kid");
+  const [step, setStep] = useState<Step>(mode === "kids" ? "password" : "mode"); // adults only get here when their profile could not be made: choose again
   const [pw, setPw] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
-  const adults = chosen === "adults";
 
   async function saveMode() {
     const r = await ibis.setMode(chosen);
     if (failed(r)) return setError(r.error);
     setError("");
-    await onSettingsChanged();
-    setStep(adults ? "kid" : "password");
+    if (chosen === "kids") setStep("password");
+    await onSettingsChanged(); // adults: the app opens right away
   }
 
   async function savePassword() {
@@ -59,7 +59,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
               <ChoiceCard>
                 <input type="radio" name="mode" checked={chosen === "adults"} onChange={() => setChosen("adults")} />
                 <b>Erwachsene</b>
-                <small>Ohne Passwort und ohne Freigaben: Wer lernt, darf alles.</small>
+                <small>Du lernst selbst: ohne Profile, ohne Passwort und ohne Freigaben.</small>
               </ChoiceCard>
               <Muted $small>Das lässt sich später in den Einstellungen ändern.</Muted>
               {error && <ErrorText role="alert">{error}</ErrorText>}
@@ -81,8 +81,8 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
         )}
         {step === "kid" && (
           <Stack $gap="var(--space-2-5)">
-            <h2>{adults ? "Dein Profil" : "Erstes Kind"}</h2>
-            <KidForm parents adults={adults} submitLabel="Los geht's" onSubmit={async (d) => {
+            <h2>Erstes Kind</h2>
+            <KidForm parents submitLabel="Los geht's" onSubmit={async (d) => {
               const r = await ibis.createKid(d);
               if (failed(r)) return setError(r.error);
               onDone();

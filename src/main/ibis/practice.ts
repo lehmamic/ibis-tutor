@@ -306,14 +306,15 @@ async function saveRuns(kidId: string, info: PracticeOptions & { subjectId: stri
   let cards = await storage.readKidFile(kidId, "flashcards.json", {});
   for (const t of tasks) if (t.wordId) cards = updateCard(cards, t.wordId, t.correct, today());
   await storage.writeKidFile(kidId, "flashcards.json", cards);
-  if (level !== undefined) {
+  // Under the practice lock: taking over material at the same moment rewrites the subjects too.
+  if (level !== undefined) await storage.locked(storage.practiceLock(kidId), async () => {
     const subjects = await storage.readKidFile(kidId, "subjects.json", []);
     const s = subjects.find((x) => x.id === info.subjectId);
     if (s) {
       s.level = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(level))));
       await storage.writeKidFile(kidId, "subjects.json", subjects);
     }
-  }
+  });
   return { right, total: runs.length };
 }
 

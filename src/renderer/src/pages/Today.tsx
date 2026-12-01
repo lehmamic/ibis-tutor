@@ -34,7 +34,7 @@ export function Today() {
           <Ibis size={70} />
           <div>
             <Eyebrow>{pretty(now)}</Eyebrow>
-            <h1>Salut {profile.nickname}!</h1>
+            <h1>Salut{profile.nickname ? " " + profile.nickname : ""}!</h1>
             <Muted>{minutes ? `Heute stehen ${minutes} Minuten an. Du schaffst das!` : todays.length ? "Für heute ist alles erledigt. Stark!" : "Heute ist nichts geplant."}</Muted>
           </div>
           <Stats>

@@ -1,10 +1,12 @@
 // InboxList.tsx – What Claude made from material, waiting to be approved.
 // Shown on the Material page (for the kid) and in the parents' profile (tab «Freigaben»).
 // Approving needs the parents' password; on the Material page we ask for it right here.
+// Adults approve nothing: their material is taken over by itself (jobs.ts), so they only see how far it is.
 import { useState } from "react";
 import { styled } from "next-yak";
 import { failed, type Job } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
+import { newSubjectName } from "../../../shared/newSubject.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
@@ -21,6 +23,8 @@ const Steps = styled.ul`
   li[data-state="running"]::before { content: "◔ "; color: var(--orange); }
 `;
 
+// Adults: «waiting» lasts only a moment (or until the next start, if taking it over failed).
+const ADULTS: Partial<typeof STATUS> = { waiting: { label: "wird übernommen" }, approved: { label: "bereit zum Üben", tone: "good" } };
 const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "bad" | "past" }> = {
   running: { label: "Claude liest …", tone: "warn" },
   waiting: { label: "wartet auf Freigabe" },
@@ -37,9 +41,17 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
   const [newSubject, setNewSubject] = useState<Record<string, string>>({}); // job id → name of a new subject
 
   async function decide(job: Job, approve: boolean) {
-    const name = newSubject[job.id] ?? job.suggestedSubject;
-    const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: SUBJECT_COLORS.teal } : undefined);
+    // Adults have no field for a new subject: the same name the app takes by itself.
+    const name = newSubject[job.id] ?? (adults ? newSubjectName(job) : job.suggestedSubject);
+    const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: adults ? "" : SUBJECT_COLORS.teal } : undefined);
     if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
+    setError("");
+    reload();
+  }
+
+  async function withdraw(materialId: string) {
+    const r = await ibis.withdrawMaterial(profile.id, materialId);
+    if (failed(r)) return setError(r.error);
     setError("");
     reload();
   }
@@ -59,7 +71,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
           <Stack $gap="var(--space-1)">
             <h3>{job.title}</h3>
             <Muted $small>{job.subject || (job.status === "running" ? "Fach wird erkannt …" : "Fach unklar")}{job.topics?.length ? " · " + job.topics.join(", ") : ""} · {new Date(job.created).toLocaleString("de-CH")}</Muted>
-            {job.status === "waiting" && job.materialId && (
+            {/* Adults correct the subject after it was taken over (their material does not wait). */}
+            {job.materialId && (adults ? job.status === "approved" : job.status === "waiting") && (
               <Row>
                 <Select aria-label="Fach korrigieren" value={job.subjectId ?? ""} onChange={(subject) => correct(job, { subject })} placeholder="Fach wählen …" small auto
                   options={subjects.map((s) => ({ value: s.id, label: s.name }))} />
@@ -67,8 +80,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                   onBlur={(e) => { const topics = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); if (topics.join() !== (job.topics || []).join()) correct(job, { topics }); }} />
               </Row>
             )}
-            {job.status === "waiting" && !job.subjectId && (
-              <Field>{adults ? "Kein passendes Fach. Neues Fach" : "Kein passendes Fach. Neues Fach (für die Eltern)"}
+            {job.status === "waiting" && !adults && !job.subjectId && (
+              <Field>Kein passendes Fach. Neues Fach (für die Eltern)
                 <input value={newSubject[job.id] ?? job.suggestedSubject ?? ""} onChange={(e) => setNewSubject({ ...newSubject, [job.id]: e.target.value })} />
               </Field>
             )}
@@ -83,7 +96,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
               <>
                 <p>{job.result.summary}</p>
                 <Muted $small>{job.result.words.length} Wörter · {job.result.tasks.length} Übungen{job.result.stumblingBlocks.length ? " · Stolpersteine: " + job.result.stumblingBlocks.join(", ") : ""}</Muted>
-                {job.status === "waiting" && job.result.words.length > 0 && (
+                {job.status === "waiting" && !adults && job.result.words.length > 0 && (
                   <details><summary>Wörter ansehen</summary><Muted $small>{job.result.words.map((w) => w.question + " = " + w.answer).join(" · ")}</Muted></details>
                 )}
               </>
@@ -91,14 +104,26 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
             {job.error && <Muted $small><Icon of={TriangleAlert} size={14} /> {job.error}</Muted>}
           </Stack>
           <Stack $gap="var(--space-1-5)">
-            <Pill $tone={STATUS[job.status].tone}>{STATUS[job.status].label}</Pill>
-            {job.status === "waiting" && (
+            {(() => { const s = (adults && ADULTS[job.status]) || STATUS[job.status]; return <Pill $tone={s.tone}>{s.label}</Pill>; })()}
+            {job.status === "waiting" && adults && (
+              <Row>
+                <Button $small $variant="ghost" onClick={() => decide(job, true)}>Nochmals versuchen</Button>
+                <Button $small $variant="quiet" onClick={() => decide(job, false)}>Verwerfen</Button>
+              </Row>
+            )}
+            {job.status === "waiting" && !adults && (
               <Row>
                 <Button $small onClick={() => decide(job, true)}>Freigeben</Button>
                 <Button $small $variant="quiet" onClick={() => decide(job, false)}>Verwerfen</Button>
               </Row>
             )}
-            {job.status === "failed" && <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>}
+            {job.status === "failed" && (
+              <Row>
+                <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>
+                {/* Adults: away with it, so it does not stay in the Material badge. */}
+                {adults && job.materialId && <Button $small $variant="quiet" onClick={() => withdraw(job.materialId!)}>Verwerfen</Button>}
+              </Row>
+            )}
           </Stack>
         </ListRow>
       ))}

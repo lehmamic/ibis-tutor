@@ -5,7 +5,7 @@
 // The parents' overview groups the material by subject → topic → goal and shows how well the kid
 // solves the tasks made from it.
 
-import { readKidFile, recentSessions, writeKidFile } from "./storage.ts";
+import { locked as lockedKey, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import type { Job, MaterialEntry } from "../shared/types.ts";
@@ -63,7 +63,11 @@ export function syncMaterialIndex(kidId: string): Promise<number> {
 }
 
 // Correct subject, topics or goal. The kid may do it while the material waits; the parents always.
-export async function correctMaterial(kidId: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }, parents: boolean): Promise<MaterialEntry> {
+// Runs under the practice lock: approving at the same time would rewrite the same files.
+export function correctMaterial(kidId: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }, parents: boolean): Promise<MaterialEntry> {
+  return lockedKey(practiceLock(kidId), () => correctNow(kidId, materialId, change, parents));
+}
+async function correctNow(kidId: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }, parents: boolean): Promise<MaterialEntry> {
   const list = await readKidFile(kidId, "material.json", []);
   const entry = list.find((e) => e.id === materialId);
   if (!entry) throw new Error("Unknown material");
@@ -75,6 +79,7 @@ export async function correctMaterial(kidId: string, materialId: string, change:
   const goals = await readKidFile(kidId, "goals.json", []);
   if (change.goalId && !goals.some((g) => g.id === change.goalId)) throw new Error("Unknown goal");
   const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
+  const before = job?.subjectId || entry.subject; // the subject the material had
   if (job) {
     if (subject) { job.subjectId = subject.id; job.subject = subject.name; }
     if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
@@ -90,12 +95,44 @@ export async function correctMaterial(kidId: string, materialId: string, change:
     const words = await readKidFile(kidId, "words.json", []);
     for (const w of words) if (w.materialId === materialId) { if (subject) w.subject = subject.id; if (change.topics?.[0]) w.topic = text(change.topics[0], 60); }
     await writeKidFile(kidId, "words.json", words);
+    if (subject && before && before !== subject.id) await moveSubjectCount(kidId, before, subject.id, job?.id ?? "", job?.result?.stumblingBlocks ?? [], words, tasks);
   }
   return (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId)!;
 }
 
+// Approved material moved to another subject: the count and stumbling blocks move along (blocks that other
+// material of the old subject gave too stay there). A subject that was made only for this material
+// (fromMaterial) is removed when nothing uses it any more: no words, tasks, goals, plan steps, appointments,
+// other material, inbox jobs or practice sessions.
+async function moveSubjectCount(kidId: string, fromId: string, toId: string, jobId: string, blocks: string[], words: { subject: string }[], tasks: { subject: string }[]): Promise<void> {
+  const subjects = await readKidFile(kidId, "subjects.json", []);
+  const from = subjects.find((s) => s.id === fromId);
+  const to = subjects.find((s) => s.id === toId);
+  if (to) {
+    to.material = (to.material || 0) + 1;
+    to.stumblingBlocks = [...new Set([...blocks, ...to.stumblingBlocks])].slice(0, 6);
+  }
+  let keep = subjects;
+  if (from) {
+    from.material = Math.max(0, (from.material || 0) - 1);
+    const [goals, plan, appointments, entries, jobs, sessions] = await Promise.all([
+      readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "appointments.json", []),
+      readKidFile(kidId, "material.json", []), inbox(kidId), recentSessions(kidId, 10_000),
+    ]);
+    const stillGiven = new Set(jobs.filter((j) => j.id !== jobId && j.status === "approved" && j.subjectId === fromId).flatMap((j) => j.result?.stumblingBlocks ?? []));
+    from.stumblingBlocks = from.stumblingBlocks.filter((b) => !blocks.includes(b) || stillGiven.has(b));
+    const used = [...words, ...tasks, ...goals, ...plan, ...appointments, ...entries, ...sessions].some((x) => x.subject === fromId)
+      || jobs.some((j) => j.id !== jobId && j.subjectId === fromId);
+    if (from.fromMaterial && from.material === 0 && !used) keep = subjects.filter((s) => s !== from);
+  }
+  await writeKidFile(kidId, "subjects.json", keep);
+}
+
 // Parents take material back: its words and tasks disappear from practising.
-export async function withdrawMaterial(kidId: string, materialId: string): Promise<void> {
+export function withdrawMaterial(kidId: string, materialId: string): Promise<void> {
+  return lockedKey(practiceLock(kidId), () => withdrawNow(kidId, materialId));
+}
+async function withdrawNow(kidId: string, materialId: string): Promise<void> {
   const list = await readKidFile(kidId, "material.json", []);
   const entry = list.find((e) => e.id === materialId);
   if (!entry) throw new Error("Unknown material");
