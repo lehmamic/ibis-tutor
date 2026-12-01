@@ -23,11 +23,11 @@
 //      ├─ material.json          list of all material (photos, PDFs, texts) and what became of it
 //      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
 //      ├─ events.jsonl           things that happened that Ibis has not heard about yet
-//      ├─ ibis-chat.json         the last messages in the Ibis panel
 //      ├─ sessions/              every practice session as its own file
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
 //      ├─ tutor/current.json     a practice session that is running right now
+//      ├─ tutor/talk.jsonl       what was said in a talk since Ibis' last note (see ibis/transcript.ts)
 //      └─ worksheets/            worksheets: <id>.json (tasks), <id>.pdf, and the scan when it came back
 
 import fs from "node:fs/promises";

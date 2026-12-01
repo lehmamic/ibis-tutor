@@ -20,6 +20,7 @@ import { fixPath } from "./shellPath.ts";
 import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
 import { recoverPractice } from "./ibis/practice.ts";
+import { toJournal } from "./ibis/transcript.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
@@ -501,6 +502,7 @@ app.whenReady().then(async () => {
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+    await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
     await material.syncMaterialIndex(kid.id).catch(() => 0); // material from older versions gets its entry
   }
   openWindow();

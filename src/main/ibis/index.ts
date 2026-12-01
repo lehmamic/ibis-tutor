@@ -52,7 +52,6 @@ async function makeHost(kidId: string): Promise<IbisHost> {
     server,
     get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
   });
-  await h.load();
   hosts.set(kidId, h);
   return h;
 }

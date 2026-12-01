@@ -7,6 +7,7 @@
 // This class only does the talking: it sends messages to Claude one turn at a time,
 // waits for Claude to finish a turn, and notices when Claude is stuck or gone.
 
+import { currentNumber } from "./transcript.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Conversation } from "../claude.ts";
 import type { TutorStatus } from "../../shared/types.ts";
@@ -23,6 +24,7 @@ export abstract class Episode {
   okTurns = 0;        // turns that worked (0 after a failed start means: Claude is not there)
   error?: string;
   lastActivity = Date.now();
+  turnSentNumber = 0; // transcript number when the running turn was sent: later lines Claude has not seen yet
   private conversation: Conversation | null = null;
   private busy = false;
   private queue: string[] = [];
@@ -53,6 +55,7 @@ export abstract class Episode {
     const text = this.queue.join("\n");
     this.queue = [];
     this.busy = true;
+    this.turnSentNumber = currentNumber();
     if (this.status !== "starting") this.status = "thinking";
     this.conversation.send(text);
     if (this.turnTimer) clearTimeout(this.turnTimer);

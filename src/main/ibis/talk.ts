@@ -3,10 +3,12 @@
 // Each talk episode starts from a short overview (get_overview): goals and plan, the journal
 // (Ibis' notes from earlier conversations), the last sessions and what happened in between.
 // Before it ends, Ibis writes a note into the journal. So the next episode knows what happened.
+// Every message is also written down at once (transcript.ts), in case the talk ends without a note.
 
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
+import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
 import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
 import { IBIS_PAGES, type IbisForm, type IbisPage } from "../../shared/types.ts";
@@ -29,6 +31,8 @@ export class TalkEpisode extends Episode {
   readonly kind = "talk";
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
+  notedUntil = 0; // the note covers the kid's and app's lines up to this transcript number
+  lastKid = 0;    // transcript number of the kid's last message in this talk
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);
@@ -96,11 +100,17 @@ export class TalkEpisode extends Episode {
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
 
+  // Something the kid wrote is not in a note yet: the talk should end with one.
+  get needsNote(): boolean { return !this.noted || this.lastKid > this.notedUntil; }
+
   async note(text: string): Promise<string> {
     const t = short(text, 500);
     if (!t) throw new Error("Empty note.");
     await appendJournal(this.kidId, { kind: "talk", text: t });
     this.noted = true;
+    // The note covers what Claude had seen when this turn started; a message typed since then stays.
+    this.notedUntil = this.turnSentNumber;
+    await forget(this.kidId, this.id, this.turnSentNumber).catch(() => {});
     return "Saved in the journal.";
   }
 
