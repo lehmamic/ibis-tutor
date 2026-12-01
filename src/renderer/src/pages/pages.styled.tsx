@@ -1,6 +1,6 @@
 // pages.styled.tsx – How the pages look (lists, the week, stats …). The pages themselves are in the other files here.
 import { styled } from "next-yak";
-import { PLAN_ONE_COLUMN, WIDE } from "../theme/breakpoints.ts";
+import { WIDE } from "../theme/breakpoints.ts";
 
 export const Hello = styled.div`
   display: grid;
@@ -48,7 +48,7 @@ export const SheetRow = styled.div`
   gap: var(--space-2) var(--space-2-5);
   padding: var(--space-3) 0;
   & + & { border-top: 1px solid var(--line); }
-  > svg { align-self: flex-start; margin-top: 2px; color: var(--muted); }
+  > svg { align-self: flex-start; margin-top: var(--space-0-5); color: var(--muted); }
   > div:nth-child(2) { flex: 1 1 var(--sheet-row-text-min); min-width: 0; }
   > div:last-child { margin-left: auto; }
   b { display: block; line-height: 1.3; }
@@ -215,14 +215,6 @@ export const Timeline = styled.ol`
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-`;
-
-export const Columns = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-5);
-  align-items: start;
-  @media (max-width: ${PLAN_ONE_COLUMN}px) { grid-template-columns: 1fr; }
 `;
 
 // The top of «Lernplan»: title on the left, «+ Lernziel», «Hausaufgabe», «Freie Tage» on the right.

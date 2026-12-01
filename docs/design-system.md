@@ -14,7 +14,7 @@ Regeln:
 - Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
 - Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
 - Die Fachfarben (`subject.color`) sind Daten, die Palette steht in `src/shared/subjectColors.ts`. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
-- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `PLAN_ONE_COLUMN` 1250, `WIDE` 1500), weil CSS-Variablen in `@media` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
+- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500), weil CSS-Variablen in `@media` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
 - Abstände gehen in 4er-Schritten mit Zwischenstufen (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
 
 ## Icons

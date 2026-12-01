@@ -33,19 +33,19 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
 export const Layout = styled.div`
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "tile main" "side side";
+  /* the buttons get a row of their own only when there are any (no empty row with a gap) */
   gap: var(--space-2-5) var(--space-3);
   align-items: start;
   padding: var(--step-pad);
   @container (min-width: 600px) {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "tile main side";
   }
 `;
 
 // The kind of step as an icon on a tile in the subject's colour.
 export const Tile = styled.span<{ $color: string }>`
-  grid-area: tile;
+  grid-row: 1;
+  grid-column: 1;
   display: grid;
   place-items: center;
   width: var(--tile-size);
@@ -57,7 +57,8 @@ export const Tile = styled.span<{ $color: string }>`
 `;
 
 export const Main = styled.div`
-  grid-area: main;
+  grid-row: 1;
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -93,13 +94,14 @@ export const FocusList = styled.ul<{ $color: string }>`
     height: var(--step-bullet);
     border-radius: var(--radius-full);
     background: ${({ $color }) => $color};
-    transform: translateY(-2px);
+    transform: translateY(calc(-1 * var(--space-0-5)));
   }
 `;
 
 // The buttons on the right (or in a row below the text when the card is narrow).
 export const Side = styled.div`
-  grid-area: side;
+  grid-column: 1 / -1;
+  @container (min-width: 600px) { grid-row: 1; grid-column: 3; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;

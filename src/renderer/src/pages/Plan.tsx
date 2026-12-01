@@ -53,7 +53,7 @@ export function Plan() {
       {finished.length > 0 && (
         <details>
           <summary>Abgeschlossene Ziele ({finished.length})</summary>
-          <Stack $gap="12px">{finished.map((g) => <GoalCard key={g.id} goal={g} />)}</Stack>
+          <Stack $gap="var(--space-3)">{finished.map((g) => <GoalCard key={g.id} goal={g} />)}</Stack>
         </details>
       )}
       {dialog === "goal" && <Modal title="Neues Lernziel" onClose={close}><NewGoal onDone={close} /></Modal>}
@@ -75,16 +75,17 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   const done = counted.filter((s) => s.status === "done").length;
   const sheets = worksheets.filter((w) => w.goalId === goal.id);
   const shown = steps.filter((s) => showDone || s.status === "open");
-  const topics = goal.topics.map(tidy).filter(Boolean);
+  const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
   const [allSheets, setAllSheets] = useState(false);
   const openSheets = sheets.filter((w) => w.status !== "checked");
-  const shownSheets = allSheets ? sheets : openSheets;
+  // The sheet Ibis points at stays visible, even when it is checked
+  const shownSheets = allSheets ? sheets : sheets.filter((w) => w.status !== "checked" || w.id === focus);
 
   return (
     <GoalCardBox $color={subject?.color || "var(--line)"} data-focus={goal.id}>
       <Spread>
         <div>
-          <h2 style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
+          <h2 style={{ display: "flex", gap: "var(--space-2-5)", alignItems: "center" }}><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={24} />{goal.title}</h2>
           <Muted $small>{subject && <><Dot $color={subject.color} />{subject.name} · </>}{goal.targetDate ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})` : "ohne Termin"}</Muted>
         </div>
         <Row>
@@ -108,7 +109,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
           </Timeline>
           {steps.some((s) => s.status !== "open") && <div><Button $small $variant="quiet" onClick={() => setShowDone(!showDone)}>{showDone ? "Erledigte ausblenden" : "Erledigte zeigen"}</Button></div>}
           {(sheets.length > 0 || goal.status === "active") && (
-            <Stack $gap="4px">
+            <Stack $gap="var(--space-1)">
               <SheetsHead>
                 <h3>Arbeitsblätter</h3>
                 {goal.status === "active" && <NewSheet goal={goal} />}
@@ -139,11 +140,11 @@ function NewSheet({ goal }: { goal: Goal }) {
     reload();
   };
   return (
-    <Stack $gap="6px">
+    <Stack $gap="var(--space-1-5)">
       <Row>
         {goal.topics.length > 0 && (
           <Select aria-label="Thema des Arbeitsblatts" value={topic} onChange={setTopic} small auto
-            options={[{ value: "", label: "Gemischt" }, ...goal.topics.map((t) => ({ value: t, label: t }))]} />
+            options={[{ value: "", label: "Gemischt" }, ...goal.topics.filter((t) => tidy(t)).map((t) => ({ value: t, label: tidy(t) }))]} />
         )}
         <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Neues Blatt"}</Button>
       </Row>
@@ -208,7 +209,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       await reload();
       onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
     }}>
-      <Stack $gap="10px">
+      <Stack $gap="var(--space-2-5)">
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
           <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} keep={goal.targetDate} value={date} onChange={setDate} /></Field>
@@ -279,7 +280,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [topics, setTopics] = useState("");
   const [error, setError] = useState("");
   return (
-    <Stack $gap="10px">
+    <Stack $gap="var(--space-2-5)">
       <Muted $small>Ibis macht einen ersten Plan und fragt dich dann, ob ihr ihn zusammen anpasst.</Muted>
       <form onSubmit={async (e) => {
         e.preventDefault();
@@ -289,7 +290,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
         reload();
         onDone();
       }}>
-        <Stack $gap="10px">
+        <Stack $gap="var(--space-2-5)">
           <Row role="radiogroup" aria-label="Art">
             <Button type="button" $small $variant={kind === "exam" ? undefined : "ghost"} aria-pressed={kind === "exam"} onClick={() => setKind("exam")}><Icon of={ClipboardCheck} size={16} /> Prüfung</Button>
             <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}><Icon of={Target} size={16} /> Thema üben</Button>

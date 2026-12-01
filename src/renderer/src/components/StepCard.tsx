@@ -6,7 +6,7 @@
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
 // Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { failed, type PlanStep, type StepKind } from "../../../shared/types.ts";
 import { inDays, pretty, today, daysBetween } from "../../../shared/dates.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
@@ -53,18 +53,29 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode).then((e) => e || ""));
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
+  const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
   const toPaper = run(async () => {
+    setMaking(true);
     const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
-    if (failed(made)) return made;
-    return ibis.updateStep(profile.id, step.id, { medium: "paper" });
+    const r = failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
+    setMaking(false);
+    return r;
   });
   const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   const open = !done && step.status !== "skipped";
-  const focusItems = step.focus.map(tidy).filter(Boolean);
+  const focusItems = [...new Set(step.focus.map(tidy).filter(Boolean))];
   const [moving, setMoving] = useState(false);
+  // «Verschieben»: the keyboard focus goes to the date field that just appeared (after the menu gave it back)
+  const moveBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moving) return;
+    const t = setTimeout(() => moveBox.current?.querySelector<HTMLButtonElement>("button")?.focus());
+    return () => clearTimeout(t);
+  }, [moving]);
+  const canTick = open || (done && editable);
   const canPrint = open && !onPaper && (step.kind === "practice" || step.kind === "review");
 
-  const start = open && (
+  const start = open && (making ? <Pill><Icon of={Printer} size={14} /> Blatt wird erstellt …</Pill> : (
     <>
       {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
         <>
@@ -89,7 +100,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       )}
       {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Starten</Button>}
     </>
-  );
+  ));
 
   const more: MenuItem[] = [
     ...(canPrint ? [{ label: "Auf Papier machen", icon: Printer, onSelect: toPaper, disabled: busy }] : []),
@@ -121,7 +132,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           </Fold>
         )}
         {moving && (
-          <Move>
+          <Move ref={moveBox}>
             <Muted $small>Verschieben auf</Muted>
             <DatePicker aria-label="Verschieben auf" value={step.date} min={today()} onChange={(date) => { setMoving(false); update({ date })(); }} small auto />
             <Button $small $variant="quiet" onClick={() => setMoving(false)}>Abbrechen</Button>
@@ -129,18 +140,18 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
         )}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>
-      <Side>
+      {(start || canTick || more.length > 0) && <Side>
         {start}
         <Round>
-          {(open || (done && editable)) && (
-            <Done type="button" aria-pressed={done} aria-label={done ? "Wieder öffnen" : "Erledigt"} title={done ? "Wieder öffnen" : "Erledigt"}
+          {canTick && (
+            <Done type="button" aria-pressed={done} aria-label="Erledigt" title={done ? "Erledigt (Klick öffnet wieder)" : "Erledigt"}
               onClick={update({ status: done ? "open" : "done" })}>
               <Icon of={Check} size={18} />
             </Done>
           )}
           {more.length > 0 && <Menu label={"Mehr zu " + step.title} items={more} />}
         </Round>
-      </Side>
+      </Side>}
       </Layout>
     </Card>
   );
