@@ -2,7 +2,7 @@
 
 Der Release-Workflow signiert die macOS-App mit einem Apple-Zertifikat «Developer ID Application» und lässt sie von Apple notarisieren. Dann öffnet macOS die App ohne Warnung, und niemand muss sie im Terminal freigeben.
 
-Die übrigen Build-Läufe (Push auf `main`, Pull Requests) signieren nur ad hoc. Ihr `.dmg` blockiert macOS beim ersten Start, wie im README unter «Installieren» beschrieben.
+Nur der Release signiert. Der Build-Workflow der Pull Requests packt die App ohne Signatur (auch nicht ad hoc); sein `.dmg` zeigt nur, dass das Packen klappt. Zum Ausprobieren auf dem Mac packt `npm run dist:unsigned` die App ad hoc signiert, ihr `.dmg` blockiert macOS beim ersten Start, wie im README unter «Installieren» beschrieben.
 
 ## Wie es läuft
 

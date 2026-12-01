@@ -12,6 +12,7 @@
     "build": "electron-vite build",
     "dist": "electron-vite build && electron-builder -c.forceCodeSigning=true",
     "dist:unsigned": "electron-vite build && electron-builder -c.mac.identity=- -c.mac.notarize=false",
+    "dist:nosign": "electron-vite build && electron-builder -c.mac.identity=null -c.mac.notarize=false",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "node --test test/*.test.ts"

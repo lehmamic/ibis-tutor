@@ -1,12 +1,13 @@
-# build.yml – Checks and packs the app on every push to main and every pull request.
+# build.yml – Checks and packs the app on every pull request. A push to main does not run it again:
+# everything there came through a pull request that this workflow already checked.
+# Accepted: no npm cache is saved on main, so pull requests start without one, and main itself is not built after a merge
+# (the Release builds it fully before it publishes anything).
 # The finished installer is attached to the run as an artifact (Actions tab → run → Artifacts).
 # release.yml calls this workflow too, so both build the app the same way.
-# Only the release signs and notarizes (input "sign"); the other runs sign ad hoc.
+# Only the release signs and notarizes (input "sign"); the other runs do not sign at all.
 name: Build
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -63,11 +64,11 @@ jobs:
         if: ${{ inputs.sign && runner.os != 'macOS' }}
         run: echo "::warning::Signing is set up for macOS only. The ${{ matrix.name }} installer is not signed."
 
-      - name: Pack the app (ad hoc signed)
+      - name: Pack the app (not signed)
         if: ${{ !inputs.sign || runner.os != 'macOS' }}
-        env:
-          CSC_FOR_PULL_REQUEST: "true"   # electron-builder skips all signing in pull requests otherwise; ad hoc needs no secrets
-        run: npm run dist:unsigned -- --publish never
+        # No signature at all, not even ad hoc: signing is the release's job. The installer only shows that
+        # packing works, it does not start on Apple Silicon. To try a change on a Mac: npm run dist:unsigned there.
+        run: npm run dist:nosign -- --publish never
 
       # Signing and the check below are for macOS only. Windows signing comes with the Windows build.
       - name: Pack the app (signed and notarized)
@@ -111,7 +112,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ibis-tutor-${{ matrix.name }}
+          # "-unsigned" whenever this job did not sign, so nobody takes it for an installable app; release.yml takes ibis-tutor-*
+          name: ibis-tutor-${{ matrix.name }}${{ (!inputs.sign || runner.os != 'macOS') && '-unsigned' || '' }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
