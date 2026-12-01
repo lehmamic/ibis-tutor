@@ -143,6 +143,18 @@ test("while Claude is not there, what the kid writes reaches the next talk as an
   host.close();
 });
 
+test("an app event given straight to a talk is not lost when the talk ends without a note", async () => {
+  const { host, fakes } = setUp();
+  await transcript.toJournal(KID);
+  await learning.takeEvents(KID);
+  host.open("today");
+  fakes[0].job.onTurnEnd(true);
+  assert.equal(host.appEvent("Kid added exam on 2026-12-04"), true); // Ibis got it at once
+  fakes[0].job.onExit("crashed");
+  await settle();
+  assert.ok((await learning.takeEvents(KID)).map((e) => e.text).includes("Kid added exam on 2026-12-04"));
+});
+
 test("a talk that ends without a note (Claude gone) still reaches the journal", async () => {
   await transcript.toJournal(KID); // lines left by earlier tests (talks closed without a note)
   const { host, fakes } = setUp();

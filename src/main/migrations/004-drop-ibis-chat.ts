@@ -5,12 +5,20 @@
 // This file has its own small copy of that logic on purpose: a migration never changes once shipped.
 // Shipped with 1.0.0-alpha.5. Never change this file; a fix is a new migration.
 //
-// Safe to run twice: a file that is already gone is fine. A crash between journal and delete can add
-// the entry twice, never lose it.
+// Safe to run twice: a file that is already gone is fine, and an entry that is already the last journal line
+// (the app stopped between journal and delete) is not written again.
 
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Migration } from "./runner.ts";
+
+// The text of the last journal line ("" when there is none or it is broken).
+async function lastJournalText(file: string): Promise<string> {
+  let raw = "";
+  try { raw = await fs.readFile(file, "utf8"); } catch { return ""; }
+  const last = raw.trim().split("\n").at(-1) ?? "";
+  try { const text = JSON.parse(last)?.text; return typeof text === "string" ? text : ""; } catch { return ""; }
+}
 
 // The newest messages of the old chat as one journal text (at most 500 long, whole characters only).
 // Nothing when the file is broken or the kid did not write anything.
@@ -48,7 +56,10 @@ export const dropIbisChat: Migration = {
       let raw: string;
       try { raw = await fs.readFile(file, "utf8"); } catch { continue; } // not there
       const text = lastMessages(raw);
-      if (text) await fs.appendFile(path.join(home, "kids", kid, "journal.jsonl"), JSON.stringify({ at: new Date().toISOString(), kind: "talk", text }) + "\n", "utf8");
+      const journal = path.join(home, "kids", kid, "journal.jsonl");
+      if (text && (await lastJournalText(journal)) !== text) {
+        await fs.appendFile(journal, JSON.stringify({ at: new Date().toISOString(), kind: "talk", text }) + "\n", "utf8");
+      }
       await fs.rm(file, { force: true });
       log(`kids/${kid}/ibis-chat.json removed${text ? ", last messages kept in the journal" : ""}`);
     }

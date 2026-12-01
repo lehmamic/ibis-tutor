@@ -422,7 +422,9 @@ test("v4: ibis-chat.json goes away, everything else in the kid folder stays", as
   assert.ok(await exists(path.join(home, "kids/sam/profile.json")));
   assert.ok(report.backup && (await exists(path.join(report.backup, "kids/kim/ibis-chat.json")))); // still in the backup
 
-  // twice is fine, and so is a folder without kids
+  // twice is fine (also when the app stopped between journal and delete), and so is a folder without kids
+  await write(path.join(home, "kids/kim/ibis-chat.json"), [{ from: "ibis", text: "Hallo" }, { from: "kid", text: "Morgen ist Prüfung" }, { from: "app", text: "Pause" }]);
   await run(home);
+  assert.equal((await fs.readFile(path.join(home, "kids/kim/journal.jsonl"), "utf8")).trim().split("\n").length, 2);
   await run(await tempDir("v4b"));
 });

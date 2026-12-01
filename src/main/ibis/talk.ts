@@ -31,7 +31,7 @@ export class TalkEpisode extends Episode {
   readonly kind = "talk";
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
-  notedUntil = 0; // the note covers the kid's messages up to this transcript number
+  notedUntil = 0; // the note covers the kid's and app's lines up to this transcript number
   lastKid = 0;    // transcript number of the kid's last message in this talk
 
   constructor(kidId: string, hooks: TalkHooks) {

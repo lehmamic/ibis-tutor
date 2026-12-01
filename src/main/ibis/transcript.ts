@@ -6,13 +6,15 @@
 //   note written            → the lines Claude had seen go away (the note covers them)
 //   talk ended without note → the app puts the last messages into the journal itself, word for word
 //   app start               → lines left from the last run (closed, crashed) go into the journal too
+// App events that went straight into an open talk ("[app] kid added an exam") are written down too. If no note
+// covers them, they go back to events.jsonl, so the next talk still hears them.
 // Only talks in which the kid said something count: a greeting alone is not worth a journal entry.
 // A talk in which Ibis never answered (Claude was not there) becomes an event instead: Ibis has not heard it
 // yet, and events do not push Ibis' notes out of the journal it reads (the last 10).
 // Nothing has to wait for Claude when the app quits. The journal is written before the lines go away,
 // so a crash in between can write an entry twice, but never loses one.
 //
-// One line per message: { "at": "…", "n": 7, "talk": "<episode id>", "from": "kid" | "ibis", "text": "…" }.
+// One line per message: { "at": "…", "n": 7, "talk": "<episode id>", "from": "kid" | "ibis" | "app", "text": "…" }.
 // A missing or broken file counts as empty; a broken line is skipped.
 
 import fs from "node:fs/promises";
@@ -20,7 +22,8 @@ import path from "node:path";
 import { kidFolder } from "../storage.ts";
 import { appendJournal, pushEvent } from "../learning.ts";
 
-export type TranscriptLine = { at: string; n?: number; talk: string; from: "kid" | "ibis"; text: string };
+export type TranscriptFrom = "kid" | "ibis" | "app";
+export type TranscriptLine = { at: string; n?: number; talk: string; from: TranscriptFrom; text: string };
 
 // Every recorded line gets the next number. Numbers only go up (unlike the clock), so "what had Claude seen
 // when its turn was sent" is exact: lines up to the number at sending time. They count within one app run,
@@ -30,7 +33,7 @@ export const currentNumber = (): number => lastNumber;
 
 const JOURNAL_MAX = 500; // a journal entry is at most this long (see appendJournal)
 const EVENT_MAX = 300;   // an event is at most this long (see pushEvent)
-const LABEL = { kid: "Kind", ibis: "Ibis" };
+const LABEL = { kid: "Kind", ibis: "Ibis", app: "App" };
 
 const fileOf = (kidId: string) => path.join(kidFolder(kidId), "tutor", "talk.jsonl");
 
@@ -50,7 +53,7 @@ async function readLines(kidId: string): Promise<TranscriptLine[]> {
     if (!raw.trim()) continue;
     try {
       const l = JSON.parse(raw);
-      if (typeof l?.talk === "string" && (l.from === "kid" || l.from === "ibis") && typeof l.text === "string") out.push(l);
+      if (typeof l?.talk === "string" && (l.from === "kid" || l.from === "ibis" || l.from === "app") && typeof l.text === "string") out.push(l);
     } catch { /* a broken line is skipped */ }
   }
   return out;
@@ -92,7 +95,7 @@ export const journalText = (lines: TranscriptLine[]) => lastMessages(lines, "Tal
 export const eventText = (lines: TranscriptLine[]) => lastMessages(lines, "While Ibis was away, the kid wrote: ", EVENT_MAX);
 
 // A message of a talk: kid or Ibis. A deleted profile (no folder any more) gets no new folder.
-export function record(kidId: string, talk: string, from: "kid" | "ibis", text: string): Promise<void> {
+export function record(kidId: string, talk: string, from: TranscriptFrom, text: string): Promise<void> {
   const line: TranscriptLine = { at: new Date().toISOString(), n: ++lastNumber, talk, from, text: String(text).slice(0, 500) };
   return inTurn(kidId, async () => {
     try { await fs.access(kidFolder(kidId)); } catch { return; }
@@ -101,8 +104,8 @@ export function record(kidId: string, talk: string, from: "kid" | "ibis", text: 
   });
 }
 
-// Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's lines up to number
-// `seenUntil` (currentNumber() when the note's turn was sent; default: all). A message typed after that stays.
+// Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's and app's lines up to
+// number `seenUntil` (currentNumber() when the note's turn was sent; default: all). Anything later stays.
 export function forget(kidId: string, talk: string, seenUntil?: number): Promise<void> {
   const covered = (l: TranscriptLine) => l.talk === talk && (l.from === "ibis" || seenUntil === undefined || (l.n ?? 0) <= seenUntil);
   return inTurn(kidId, async () => {
@@ -118,24 +121,36 @@ export function settled(kidId: string): Promise<void> {
 
 // A talk ended without a note (or, without `talk`, every talk left from the last run):
 // the app writes the last messages into the journal itself, one entry per talk, then forgets them.
+// Each talk on its own: if writing one fails, its lines stay for the next try, the others are done.
 // Returns how many talks were kept (as a journal entry or an event).
 export function toJournal(kidId: string, talk?: string): Promise<number> {
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
     const mine = talk ? lines.filter((l) => l.talk === talk) : lines;
     if (!mine.length) return 0;
+    const done = new Set<string>();
     let saved = 0;
     for (const t of new Set(mine.map((l) => l.talk))) {
-      const of = mine.filter((l) => l.talk === t);
-      const kid = of.filter((l) => l.from === "kid");
-      if (!kid.length) continue; // only a greeting
-      if (of.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(of) });
-      else await pushEvent(kidId, eventText(kid));
-      saved++;
+      try {
+        if (await keepTalk(kidId, mine.filter((l) => l.talk === t))) saved++;
+        done.add(t);
+      } catch { /* stays in the file */ }
     }
-    await keepLines(kidId, talk ? lines.filter((l) => l.talk !== talk) : []);
+    await keepLines(kidId, lines.filter((l) => !done.has(l.talk)));
     return saved;
   });
+}
+
+// One talk without a note: app events go back to events.jsonl; what the kid and Ibis said goes into the
+// journal, or becomes an event when Ibis never answered. Returns false for a talk with nothing worth keeping.
+async function keepTalk(kidId: string, of: TranscriptLine[]): Promise<boolean> {
+  for (const l of of) if (l.from === "app") await pushEvent(kidId, l.text);
+  const said = of.filter((l) => l.from !== "app");
+  const kid = said.filter((l) => l.from === "kid");
+  if (!kid.length) return of.some((l) => l.from === "app"); // only a greeting
+  if (said.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(said) });
+  else await pushEvent(kidId, eventText(kid));
+  return true;
 }
 
 export const transcriptFile = fileOf;

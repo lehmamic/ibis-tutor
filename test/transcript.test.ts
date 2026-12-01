@@ -105,3 +105,23 @@ test("a broken file or broken lines never crash", async () => {
   assert.match((await learning.readJournal(kid))[0].text, /Kind: ok$/);
   assert.equal(await transcript.toJournal(await makeKid()), 0); // no file at all
 });
+
+test("app events that no note covers go back to events.jsonl", async () => {
+  const kid = await makeKid();
+  await transcript.record(kid, "t1", "ibis", "Hallo!");
+  await transcript.record(kid, "t1", "app", "Kid added exam \"Franz\" on 2026-12-04");
+  assert.equal(await transcript.toJournal(kid), 1);
+  assert.deepEqual((await learning.takeEvents(kid)).map((e) => e.text), ["Kid added exam \"Franz\" on 2026-12-04"]);
+  assert.deepEqual(await learning.readJournal(kid), []); // no kid message: no journal entry
+});
+
+test("when one talk cannot be written, only that talk stays in the file", async () => {
+  const kid = await makeKid();
+  await transcript.record(kid, "t1", "ibis", "Hallo!");
+  await transcript.record(kid, "t1", "kid", "Mathe bitte");
+  await transcript.record(kid, "t2", "kid", "Bist du da?"); // Ibis never answered: becomes an event
+  await fs.mkdir(path.join(storage.kidFolder(kid), "events.jsonl")); // writing events fails
+  assert.equal(await transcript.toJournal(kid), 1);
+  assert.deepEqual((await linesOf(kid)).map((l) => l.talk), ["t2"]);
+  assert.equal((await learning.readJournal(kid)).length, 1);
+});

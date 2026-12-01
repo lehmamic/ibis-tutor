@@ -18,7 +18,7 @@
 import { kidFolder, readKidFile } from "../storage.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
-import { currentNumber, record, toJournal } from "./transcript.ts";
+import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
 import { pushEvent } from "../learning.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
@@ -116,7 +116,7 @@ export class IbisHost {
     return ep;
   }
 
-  private remember(ep: TalkEpisode, from: "kid" | "ibis", text: string): void {
+  private remember(ep: TalkEpisode, from: TranscriptFrom, text: string): void {
     record(this.kidId, ep.id, from, text).catch(() => {}); // a full disk must not stop the talk
     if (from === "kid") ep.lastKid = currentNumber(); // record() numbers the line at once
   }
@@ -144,8 +144,7 @@ export class IbisHost {
   }
 
   // Ends a talk episode: first Ibis writes its note into the journal. If Claude is slower than NOTE_WAIT_MS,
-  // the app keeps the messages itself (keepInJournal), and a note that still comes adds a second entry:
-  // twice is fine, lost is not.
+  // the talk is stopped (a late note never arrives) and the app keeps the messages itself (keepInJournal).
   private async retire(ep: TalkEpisode): Promise<void> {
     if (ep === this.talk) this.talk = null;
     if (ep.isOpen && ep.needsNote && ep.okTurns > 0) {
@@ -239,7 +238,12 @@ export class IbisHost {
   // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
   appEvent(text: string): boolean {
     if (this.owner === "practice") return false; // into events.jsonl: the next overview reads it, nothing is lost on a crash
-    if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.tell("[app] " + text); this.touch(); return true; }
+    if (this.talk && this.talk.isOpen && !this.claudeMissing()) {
+      this.remember(this.talk, "app", text); // if no note covers it, it goes back to events.jsonl (transcript.ts)
+      this.talk.tell("[app] " + text);
+      this.touch();
+      return true;
+    }
     return false;
   }
 
