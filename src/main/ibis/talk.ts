@@ -29,6 +29,7 @@ export class TalkEpisode extends Episode {
   readonly kind = "talk";
   private hooks: TalkHooks;
   noted = false; // wrote its journal note
+  heard = false; // got something from the kid or the app (only then there is something to note)
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);

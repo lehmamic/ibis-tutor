@@ -48,6 +48,7 @@ export class IbisHost {
   private talk: TalkEpisode | null = null;
   private warm: TalkEpisode | null = null;
   private practice: PracticeEpisode | null = null;
+  private closing = new Map<TalkEpisode, Promise<void>>(); // talks that are writing their note before they end
   private practiceView?: TutorView;
   private owner: "talk" | "practice" | null = null;
   private offSince = 0;          // when Claude was found missing (0 = Claude is there)
@@ -127,9 +128,20 @@ export class IbisHost {
   }
 
   // Ends a talk episode: first Ibis writes its note into the journal (each wait at most `wait` ms).
-  private async retire(ep: TalkEpisode, wait = NOTE_WAIT_MS): Promise<void> {
+  // The episode stays in `closing` until it is stopped, so quitting the app can still wait for its note.
+  private retire(ep: TalkEpisode, wait = NOTE_WAIT_MS): Promise<void> {
     if (ep === this.talk) this.talk = null;
-    if (ep.isOpen && !ep.noted && ep.okTurns > 0) {
+    const running = this.closing.get(ep);
+    if (running) return running;
+    const done = this.writeNoteAndStop(ep, wait).finally(() => this.closing.delete(ep));
+    this.closing.set(ep, done);
+    return done;
+  }
+
+  private static wantsNote(ep: TalkEpisode): boolean { return ep.isOpen && !ep.noted && ep.okTurns > 0 && ep.heard; }
+
+  private async writeNoteAndStop(ep: TalkEpisode, wait: number): Promise<void> {
+    if (IbisHost.wantsNote(ep)) {
       await ep.waitForTurn(wait);
       ep.tell(notePrompt);
       await ep.waitForTurn(wait);
@@ -174,6 +186,7 @@ export class IbisHost {
     this.sentPage = page;
     this.owner = "talk";
     if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    this.talk.heard = true;
     this.talk.tell(`[kid]${pageNote} ${t}`);
     this.touch();
   }
@@ -204,6 +217,7 @@ export class IbisHost {
     if (this.claudeMissing()) { this.add({ from: "app", text: PAUSE_TEXT }); return; }
     this.owner = "talk";
     if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    this.talk.heard = true;
     this.talk.tell("[kid] (form) " + text);
     this.touch();
   }
@@ -211,7 +225,7 @@ export class IbisHost {
   // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
   appEvent(text: string): boolean {
     if (this.owner === "practice") return false; // into events.jsonl: the next overview reads it, nothing is lost on a crash
-    if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.tell("[app] " + text); this.touch(); return true; }
+    if (this.talk && this.talk.isOpen && !this.claudeMissing()) { this.talk.heard = true; this.talk.tell("[app] " + text); this.touch(); return true; }
     return false;
   }
 
@@ -274,25 +288,32 @@ export class IbisHost {
     if (this.practice) this.deps.server.remove(this.practice);
     if (this.claudeMissing()) { this.changed(); return; }
     this.talk = ep ?? this.startTalk(freshPrompt);
+    this.talk.heard = true;
     this.talk.tell(message);
     this.touch();
     this.changed();
   }
 
   // ---------- End ----------
-  // A talk that would lose its journal note when the app quits now.
-  get needsNote(): boolean { return !!this.talk && this.talk.isOpen && !this.talk.noted && this.talk.okTurns > 0; }
+  // A talk that would lose its journal note when the app quits now (the open one, or one that is ending).
+  get needsNote(): boolean {
+    return (!!this.talk && IbisHost.wantsNote(this.talk)) || [...this.closing.keys()].some((ep) => ep.isOpen);
+  }
 
-  // The app quits: an open talk writes its note first (at most `ms`), so the next start knows what happened.
+  // The app quits: open talks write their note first (all together at most `ms`), so the next start knows what happened.
   async closeWithNote(ms = QUIT_NOTE_MS): Promise<void> {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    if (this.talk && this.owner !== "practice") await this.retire(this.talk, ms / 2);
+    if (this.talk) this.retire(this.talk, ms / 2);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
+    await Promise.race([Promise.all(this.closing.values()), limit]);
+    clearTimeout(timer);
     this.close();
   }
 
   close(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    for (const ep of [this.talk, this.warm, this.practice]) if (ep) { ep.stop(); this.deps.server.remove(ep); }
+    for (const ep of [this.talk, this.warm, this.practice, ...this.closing.keys()]) if (ep) { ep.stop(); this.deps.server.remove(ep); }
     this.talk = this.warm = this.practice = null;
   }
 }

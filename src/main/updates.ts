@@ -54,7 +54,7 @@ export type UpdaterOptions = {
   now?: () => Date;
   canSave?: () => boolean;           // false: do not write settings.json now (e.g. while the data folder moves)
   canInstall?: () => string | null;  // right before the restart: a reason not to restart now (e.g. Claude is busy), or null
-  beforeInstall?: () => void;        // right before the engine quits the app (e.g. stop Ibis)
+  beforeInstall?: () => void | Promise<void>; // right before the engine quits the app (e.g. stop Ibis, after its last note)
 };
 
 // A version like 1.0.0-alpha.4 is a test version (prerelease).
@@ -220,7 +220,7 @@ export function createUpdater(o: UpdaterOptions) {
       if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
       const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
       if (reason) throw new Error(reason);
-      if (o.engine.restarts !== false) o.beforeInstall?.();
+      if (o.engine.restarts !== false) await o.beforeInstall?.();
       o.engine.install();
     },
   };

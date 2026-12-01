@@ -32,6 +32,16 @@ import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, K
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
+let quitting = false;   // the app is closing (Ibis may still write its last note)
+let startAgain = false; // opened again while closing: start again once the note is written
+
+// Only one Ibis Tutor at a time, so two apps never write the same folder. A second start brings this
+// window to the front; during the quit it makes the app start again when it is done.
+if (!process.env.IBIS_SMOKE && !app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", () => {
+  if (quitting) { startAgain = true; return; }
+  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+});
 
 // ---------- Parents' lock ----------
 // After the right password, the parents' area stays open for 15 minutes; every parents' action makes it 15 minutes again.
@@ -333,7 +343,8 @@ function startUpdates(): void {
     canSave: () => !moving, // the old folder is being copied: lastCheck may wait
     // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
     canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
-    beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
+    // Ibis writes its last note first; a running practice is saved and goes on after the restart (see recoverPractice).
+    beforeInstall: async () => { quitting = true; await ibisHosts.stopAllWithNotes(); },
   });
   updater.start().catch((err) => console.error("[updates]", err));
 }
@@ -395,11 +406,12 @@ handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.d
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({
-  push: (kidId, view) => { if (win && !win.isDestroyed()) win.webContents.send("ibis", kidId, view); }, // also while the app quits (last note)
+  // Ibis may still work while the app quits (its last note): the window can be gone by then.
+  push: (kidId, view) => { if (win && !win.isDestroyed()) win.webContents.send("ibis", kidId, view); },
   openPage: (kidId, page, focus) => { if (win && !win.isDestroyed()) win.webContents.send("ibis-page", kidId, page, focus); },
   print: (html) => printPdf(html),
-  openFile: (file) => openFile(file),
-  news: () => win?.webContents.send("news", "plan"),
+  openFile: (file) => { if (!quitting) openFile(file); },
+  news: () => { if (win && !win.isDestroyed()) win.webContents.send("news", "plan"); },
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
@@ -496,9 +508,10 @@ app.on("window-all-closed", () => app.quit());
 let notesWritten = false;
 app.on("before-quit", (event) => {
   updater?.stop();
+  quitting = true;
   if (notesWritten || !ibisHosts.needNotes()) { ibisHosts.stopAll(); return; }
   event.preventDefault();
   notesWritten = true;
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide();
-  ibisHosts.stopAllWithNotes().finally(() => app.quit());
+  ibisHosts.stopAllWithNotes().finally(() => { if (startAgain) app.relaunch(); app.quit(); });
 });
