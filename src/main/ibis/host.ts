@@ -116,6 +116,7 @@ export class IbisHost {
   }
 
   private remember(ep: TalkEpisode, from: "kid" | "ibis", text: string): void {
+    if (from === "kid") ep.lastKidAt = new Date().toISOString();
     record(this.kidId, ep.id, from, text).catch(() => {}); // a full disk must not stop the talk
   }
 
@@ -146,7 +147,7 @@ export class IbisHost {
   // twice is fine, lost is not.
   private async retire(ep: TalkEpisode): Promise<void> {
     if (ep === this.talk) this.talk = null;
-    if (ep.isOpen && !ep.noted && ep.okTurns > 0) {
+    if (ep.isOpen && ep.needsNote && ep.okTurns > 0) {
       await ep.waitForTurn(NOTE_WAIT_MS);
       ep.tell(notePrompt);
       await ep.waitForTurn(NOTE_WAIT_MS);

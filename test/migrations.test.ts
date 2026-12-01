@@ -402,14 +402,23 @@ test("v4: ibis-chat.json goes away, everything else in the kid folder stays", as
 
   const home = await tempDir("v4a");
   await write(path.join(home, "version.json"), { format: 3, app: "1.0.0-alpha.5", migrations: [] });
-  await write(path.join(home, "kids/kim/ibis-chat.json"), [{ from: "ibis", text: "Hallo" }]);
+  await write(path.join(home, "kids/kim/ibis-chat.json"), [{ from: "ibis", text: "Hallo" }, { from: "kid", text: "Morgen ist Prüfung" }, { from: "app", text: "Pause" }]);
+  await write(path.join(home, "kids/lou/ibis-chat.json"), [{ from: "ibis", text: "Hallo Lou" }]); // only a greeting
+  await write(path.join(home, "kids/max/ibis-chat.json"), "{ kaputt"); // broken
   await write(path.join(home, "kids/kim/journal.jsonl"), "{}\n");
   await write(path.join(home, "kids/sam/profile.json"), { id: "sam" }); // a kid without a chat file
   const report = await migrate({ home, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS, log: quiet });
   assert.equal(report.to, 4);
   assert.equal(report.failed, undefined);
   assert.equal(await exists(path.join(home, "kids/kim/ibis-chat.json")), false);
-  assert.ok(await exists(path.join(home, "kids/kim/journal.jsonl")));
+  assert.equal(await exists(path.join(home, "kids/lou/ibis-chat.json")), false);
+  assert.equal(await exists(path.join(home, "kids/max/ibis-chat.json")), false);
+  // the last chat of kim is kept in the journal (after the line that was there), lou's greeting and max's broken file are not
+  const journal = (await fs.readFile(path.join(home, "kids/kim/journal.jsonl"), "utf8")).trim().split("\n");
+  assert.equal(journal.length, 2);
+  assert.match(JSON.parse(journal[1]).text, /^Last chat before the update .*: Ibis: Hallo \| Kind: Morgen ist Prüfung$/);
+  assert.equal(await exists(path.join(home, "kids/lou/journal.jsonl")), false);
+  assert.equal(await exists(path.join(home, "kids/max/journal.jsonl")), false);
   assert.ok(await exists(path.join(home, "kids/sam/profile.json")));
   assert.ok(report.backup && (await exists(path.join(report.backup, "kids/kim/ibis-chat.json")))); // still in the backup
 

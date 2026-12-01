@@ -11,20 +11,22 @@ process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const learning = await import("../src/main/learning.ts");
 const transcript = await import("../src/main/ibis/transcript.ts");
 
+const storage = await import("../src/main/storage.ts");
 let n = 0;
-const newKid = () => "kid-" + n++;
+const newKid = () => { const id = "kid-" + n++; return id; };
+const makeKid = async () => { const id = newKid(); await fs.mkdir(storage.kidFolder(id), { recursive: true }); return id; };
 const linesOf = async (kid: string) => {
   try { return (await fs.readFile(transcript.transcriptFile(kid), "utf8")).trim().split("\n").map((l) => JSON.parse(l)); } catch { return []; }
 };
 
 test("every message is written down at once, in order", async () => {
-  const kid = newKid();
+  const kid = await makeKid();
   await Promise.all([transcript.record(kid, "t1", "ibis", "Hallo!"), transcript.record(kid, "t1", "kid", "Morgen ist Prüfung")]);
   assert.deepEqual((await linesOf(kid)).map((l) => [l.talk, l.from, l.text]), [["t1", "ibis", "Hallo!"], ["t1", "kid", "Morgen ist Prüfung"]]);
 });
 
 test("a note makes the lines of its talk go away, other talks stay", async () => {
-  const kid = newKid();
+  const kid = await makeKid();
   await transcript.record(kid, "t1", "kid", "alt");
   await transcript.record(kid, "t2", "kid", "neu");
   await transcript.forget(kid, "t1");
@@ -34,13 +36,14 @@ test("a note makes the lines of its talk go away, other talks stay", async () =>
 });
 
 test("a talk without a note goes into the journal, word for word, one entry per talk", async () => {
-  const kid = newKid();
+  const kid = await makeKid();
   await transcript.record(kid, "t1", "ibis", "Was ist dran?");
   await transcript.record(kid, "t1", "kid", "Franz Wörter");
+  await transcript.record(kid, "t2", "ibis", "Gerne.");
   await transcript.record(kid, "t2", "kid", "Noch da?");
   await transcript.record(kid, "t3", "ibis", "Hallo Kim!"); // only the greeting: not worth an entry
   assert.equal(await transcript.toJournal(kid, "t1"), 1);
-  assert.deepEqual((await linesOf(kid)).map((l) => l.talk), ["t2", "t3"]); // only that talk
+  assert.deepEqual((await linesOf(kid)).map((l) => l.talk), ["t2", "t2", "t3"]); // only that talk
   assert.equal(await transcript.toJournal(kid), 1);                  // app start: all that is left
   const journal = await learning.readJournal(kid);
   assert.deepEqual(journal.map((j) => j.kind), ["talk", "talk"]);
@@ -50,14 +53,30 @@ test("a talk without a note goes into the journal, word for word, one entry per 
   await assert.rejects(fs.access(transcript.transcriptFile(kid))); // the greeting-only talk is gone too
 });
 
-test("a note covers only what Claude had seen when its turn started", async () => {
-  const kid = newKid();
+test("a note covers Ibis' lines and what Claude had seen of the kid when its turn started", async () => {
+  const kid = await makeKid();
   await transcript.record(kid, "t1", "kid", "gesehen");
   const turnSent = new Date(Date.now() + 1).toISOString();
   await new Promise((r) => setTimeout(r, 5));
   await transcript.record(kid, "t1", "kid", "später getippt");
+  await transcript.record(kid, "t1", "ibis", "Antwort in der Notiz-Runde");
   await transcript.forget(kid, "t1", turnSent);
   assert.deepEqual((await linesOf(kid)).map((l) => l.text), ["später getippt"]);
+});
+
+test("a talk in which Ibis never answered becomes an event, not a journal entry", async () => {
+  const kid = await makeKid();
+  await transcript.record(kid, "t1", "kid", "Hallo?");
+  await transcript.record(kid, "t1", "kid", "Bist du da?");
+  assert.equal(await transcript.toJournal(kid), 1);
+  assert.deepEqual(await learning.readJournal(kid), []);
+  assert.deepEqual((await learning.takeEvents(kid)).map((e) => e.text), ["While Ibis was away, the kid wrote: Hallo? / Bist du da?"]);
+});
+
+test("a deleted profile gets no new folder", async () => {
+  const kid = newKid(); // no folder
+  await transcript.record(kid, "t1", "kid", "noch unterwegs");
+  await assert.rejects(fs.access(storage.kidFolder(kid)));
 });
 
 test("a long talk keeps its newest messages, within one journal entry", () => {
@@ -72,10 +91,10 @@ test("a long talk keeps its newest messages, within one journal entry", () => {
 });
 
 test("a broken file or broken lines never crash", async () => {
-  const kid = newKid();
+  const kid = await makeKid();
   await fs.mkdir(path.dirname(transcript.transcriptFile(kid)), { recursive: true });
-  await fs.writeFile(transcript.transcriptFile(kid), "{ kaputt\n" + JSON.stringify({ at: "", talk: "t1", from: "kid", text: "ok" }) + "\n[1,2]\n");
+  await fs.writeFile(transcript.transcriptFile(kid), "{ kaputt\n" + JSON.stringify({ at: "", talk: "t1", from: "ibis", text: "Hallo" }) + "\n" + JSON.stringify({ at: "", talk: "t1", from: "kid", text: "ok" }) + "\n[1,2]\n");
   assert.equal(await transcript.toJournal(kid), 1);
   assert.match((await learning.readJournal(kid))[0].text, /Kind: ok$/);
-  assert.equal(await transcript.toJournal(newKid()), 0); // no file at all
+  assert.equal(await transcript.toJournal(await makeKid()), 0); // no file at all
 });

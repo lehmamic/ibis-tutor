@@ -7,6 +7,8 @@
 //   talk ended without note → the app puts the last messages into the journal itself, word for word
 //   app start               → lines left from the last run (closed, crashed) go into the journal too
 // Only talks in which the kid said something count: a greeting alone is not worth a journal entry.
+// A talk in which Ibis never answered (Claude was not there) becomes an event instead: Ibis has not heard it
+// yet, and events do not push Ibis' notes out of the journal it reads (the last 10).
 // Nothing has to wait for Claude when the app quits. The journal is written before the lines go away,
 // so a crash in between can write an entry twice, but never loses one.
 //
@@ -16,7 +18,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { kidFolder } from "../storage.ts";
-import { appendJournal } from "../learning.ts";
+import { appendJournal, pushEvent } from "../learning.ts";
 
 export type TranscriptLine = { at: string; talk: string; from: "kid" | "ibis"; text: string };
 
@@ -80,18 +82,20 @@ export function journalText(lines: TranscriptLine[]): string {
   return head + body;
 }
 
-// A message of a talk: kid or Ibis.
+// A message of a talk: kid or Ibis. A deleted profile (no folder any more) gets no new folder.
 export function record(kidId: string, talk: string, from: "kid" | "ibis", text: string): Promise<void> {
   const line: TranscriptLine = { at: new Date().toISOString(), talk, from, text: String(text).slice(0, 500) };
   return inTurn(kidId, async () => {
+    try { await fs.access(kidFolder(kidId)); } catch { return; }
     await fs.mkdir(path.dirname(fileOf(kidId)), { recursive: true });
     await fs.appendFile(fileOf(kidId), JSON.stringify(line) + "\n", "utf8");
   });
 }
 
-// Ibis wrote its note for this talk: the lines up to `seenUntil` (ISO time, default: all) are not needed any more.
+// Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's lines up to `seenUntil`
+// (ISO time when the note's turn was sent; default: all). A message typed after that stays.
 export function forget(kidId: string, talk: string, seenUntil?: string): Promise<void> {
-  const covered = (l: TranscriptLine) => l.talk === talk && (!seenUntil || l.at <= seenUntil);
+  const covered = (l: TranscriptLine) => l.talk === talk && (l.from === "ibis" || !seenUntil || l.at <= seenUntil);
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
     if (lines.some(covered)) await keepLines(kidId, lines.filter((l) => !covered(l)));
@@ -105,15 +109,23 @@ export function settled(kidId: string): Promise<void> {
 
 // A talk ended without a note (or, without `talk`, every talk left from the last run):
 // the app writes the last messages into the journal itself, one entry per talk, then forgets them.
+// Returns how many talks were kept (as a journal entry or an event).
 export function toJournal(kidId: string, talk?: string): Promise<number> {
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
     const mine = talk ? lines.filter((l) => l.talk === talk) : lines;
     if (!mine.length) return 0;
-    const talks = [...new Set(mine.map((l) => l.talk))].filter((t) => mine.some((l) => l.talk === t && l.from === "kid"));
-    for (const t of talks) await appendJournal(kidId, { kind: "talk", text: journalText(mine.filter((l) => l.talk === t)) });
+    let saved = 0;
+    for (const t of new Set(mine.map((l) => l.talk))) {
+      const of = mine.filter((l) => l.talk === t);
+      const kid = of.filter((l) => l.from === "kid");
+      if (!kid.length) continue; // only a greeting
+      if (of.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(of) });
+      else await pushEvent(kidId, "While Ibis was away, the kid wrote: " + kid.map((l) => l.text).join(" / "));
+      saved++;
+    }
     await keepLines(kidId, talk ? lines.filter((l) => l.talk !== talk) : []);
-    return talks.length;
+    return saved;
   });
 }
 
