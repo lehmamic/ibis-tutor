@@ -6,12 +6,13 @@
 // One episode owns the panel at a time:
 //  • talk: greeting, planning, questions. Ends after 15 minutes without activity or 30 turns,
 //    after writing a note into the journal. The next message starts a fresh one.
+// The panel only shows the messages since the app started: every start begins with an empty panel and
+// the greeting. What Ibis must remember lives in files (journal, plan, events), not in the chat.
 //  • practice: a practice session. While it runs, a new talk episode is started in the background
 //    ("prewarmed"), so Ibis is ready at once when the practice is over.
 // Things the kid does by hand (adds an exam …) reach Ibis as [app] events (see appEvent).
 
-import path from "node:path";
-import { kidFolder, readJson, readKidFile, writeJson } from "../storage.ts";
+import { kidFolder, readKidFile } from "../storage.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { PracticeEpisode } from "./practice.ts";
@@ -24,7 +25,7 @@ export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
 const NOTE_WAIT_MS = 20_000;
 const RETRY_AFTER_MS = 2 * 60_000; // when Claude was not there, try again after this time
-const KEEP_MESSAGES = 60;
+const KEEP_MESSAGES = 60; // in memory only, for this app start
 
 type Episode = TalkEpisode | PracticeEpisode;
 export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpConfig(e: Episode): object };
@@ -58,9 +59,6 @@ export class IbisHost {
     this.deps = deps;
   }
 
-  private get chatFile(): string { return path.join(kidFolder(this.kidId), "ibis-chat.json"); }
-  async load(): Promise<void> { this.messages = (await readJson<IbisMessage[]>(this.chatFile, [])).slice(-KEEP_MESSAGES); }
-
   // ---------- The view of the panel ----------
   view(): IbisView {
     const ep = this.owner === "practice" ? this.practice : this.talk;
@@ -74,7 +72,6 @@ export class IbisHost {
   private add(message: IbisMessage): void {
     this.messages.push(message);
     if (this.messages.length > KEEP_MESSAGES) this.messages.splice(0, this.messages.length - KEEP_MESSAGES);
-    writeJson(this.chatFile, this.messages).catch(() => {});
     this.changed();
   }
 

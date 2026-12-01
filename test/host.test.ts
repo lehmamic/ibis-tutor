@@ -47,6 +47,20 @@ test("opening the app starts a talk episode that greets with the companion skill
   host.close();
 });
 
+test("a new app start begins with an empty panel, even when the last start had messages", async () => {
+  const first = setUp();
+  first.host.open("today");
+  first.host.kidSays("Hallo Ibis", "today");
+  assert.equal(first.last().messages.length, 1);
+  first.host.close();
+  await assert.rejects(fs.access(path.join(storage.kidFolder(KID), "ibis-chat.json"))); // the chat is not saved
+  const second = setUp(); // the app started again: a new host
+  assert.deepEqual(second.last().messages, []);
+  second.host.open("today");
+  assert.match(second.fakes[0].sent[0], /ibis:companion/); // it greets again
+  second.host.close();
+});
+
 test("events while Ibis is thinking wait for the end of the turn", () => {
   const { host, fakes } = setUp();
   host.open("today");

@@ -6,10 +6,12 @@
 import type { Migration } from "./runner.ts";
 import { dataFolderIbisTutor } from "./001-data-folder-ibis-tutor.ts";
 import { settingsModeKids } from "./002-settings-mode-kids.ts";
+import { dropIbisChat } from "./003-drop-ibis-chat.ts";
 
 export const MIGRATIONS: Migration[] = [
   dataFolderIbisTutor,
   settingsModeKids,
+  dropIbisChat,
 ];
 
 export { migrate, readVersion } from "./runner.ts";

@@ -23,7 +23,6 @@
 //      ├─ material.json          list of all material (photos, PDFs, texts) and what became of it
 //      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
 //      ├─ events.jsonl           things that happened that Ibis has not heard about yet
-//      ├─ ibis-chat.json         the last messages in the Ibis panel
 //      ├─ sessions/              every practice session as its own file
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
