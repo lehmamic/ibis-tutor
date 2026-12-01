@@ -3,7 +3,7 @@
        The mask is a tracing of that picture (face, outlines, beak, tassel, sparks), so the background turns transparent.
        scripts/make-icon.sh renders it to src/renderer/src/assets/ibis-head.png. -->
   <defs>
-    <clipPath id="above-book"><path d="M0 0 H1024 V568 H880 V505 H640 V565 H388 V505 H0 Z"/></clipPath>
+    <clipPath id="above-book"><path d="M0 0 H1024 V574 H872 L850 560 L840 541 L820 528 L790 518 L760 512 L700 550 L640 566 H388 V505 H0 Z"/></clipPath>
     <mask id="ibis" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
       <g fill="#fff" clip-path="url(#above-book)">
         <path d="M292 340 L300 300 L325 262 L360 235 L410 214 L470 207 L530 212 L575 228 L612 258 L630 296 L590 305 L562 320 L552 350 L556 372 L572 390 L520 400 L478 402 L500 428 L545 482 L590 540 L612 590 L410 590 L422 550 L412 500 L352 450 L302 400 Z"/>
