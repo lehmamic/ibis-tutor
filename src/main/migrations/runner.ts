@@ -110,7 +110,9 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
 
   // A folder we cannot read right now (no permission, a disk that is gone for a moment) may hold data.
   // Migrations would see it as empty and be marked as done, so we wait: the next start tries again.
-  const folders = legacyHome && legacyHome !== home ? [home, legacyHome] : [home];
+  // The old folder only matters before v1 (the move); after that it is never read again.
+  // A legacy folder with only backups/ or .DS_Store counts as new and stays where it is (nothing to move).
+  const folders = version.format === 0 && legacyHome && legacyHome !== home ? [home, legacyHome] : [home];
   const states = await Promise.all(folders.map(folderState));
   const unreadable = folders.filter((_, i) => states[i] === "unreadable");
   if (unreadable.length > 0) {
@@ -171,12 +173,15 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
 
 const isMissing = (err: unknown) => (err as NodeJS.ErrnoException)?.code === "ENOENT";
+// Errors that can go away by themselves (permissions fixed, a disk comes back). Others (it is a file, a broken
+// link) never do: such a folder holds no data we could read, so waiting for it would block the migrations for good.
+const PASSING = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT"]);
 
 // "new": missing or no data yet (an empty kids/ from a folder the parents just chose counts as no data).
 // "unreadable": it is there, but we cannot look inside right now, so it may hold data.
 async function folderState(folder: string): Promise<"new" | "data" | "unreadable"> {
   let names: string[];
-  try { names = await fs.readdir(folder); } catch (err) { return isMissing(err) ? "new" : "unreadable"; }
+  try { names = await fs.readdir(folder); } catch (err) { return PASSING.has((err as NodeJS.ErrnoException)?.code ?? "") ? "unreadable" : "new"; }
   for (const n of names) {
     if (NOT_DATA.has(n) || n.endsWith(".tmp")) continue;
     if (n === "kids") {
@@ -206,8 +211,8 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
   // Keep only the newest backups, so the folder does not grow forever. The new backup is there already,
   // so a problem while deleting old ones must not stop the migrations.
   try {
-    const all = (await fs.readdir(path.join(home, "backups"))).sort();
-    for (const old of all.slice(0, Math.max(0, all.length - keep))) {
+    const all = (await fs.readdir(path.join(home, "backups"))).filter((n) => n !== path.basename(folder)).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - (keep - 1)))) { // keep - 1 old ones plus the new one
       await fs.rm(path.join(home, "backups", old), { recursive: true, force: true });
     }
   } catch (err) {

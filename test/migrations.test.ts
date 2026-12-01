@@ -145,6 +145,41 @@ test("a folder that cannot be read right now: no migration runs, the next start 
   assert.ok(await exists(path.join(home, "parents.json"))); // the real v1 moved the data
 });
 
+test("the old folder only matters before v1, and one that can never be read does not block", async (t) => {
+  if (process.getuid?.() === 0) return t.skip("root can read every folder");
+  const ran: number[] = [];
+  const list: Migration[] = [1, 2].map((v) => ({ version: v, name: "step " + v, run: async () => { ran.push(v); } }));
+
+  // format 1 and a locked old folder: v2 runs anyway
+  const root = await tempDir("after-v1");
+  const legacyHome = path.join(root, "old");
+  await write(path.join(legacyHome, "parents.json"), { hash: "x" });
+  await fs.chmod(legacyHome, 0o000);
+  t.after(() => fs.chmod(legacyHome, 0o755));
+  const home = path.join(root, "home");
+  await write(path.join(home, "version.json"), { format: 1, app: "1.0.0", migrations: [] });
+  await write(path.join(home, "parents.json"), { hash: "x" });
+  const report = await migrate({ home, legacyHome, appVersion: "1.2.0", migrations: list, log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual(ran, [2]);
+
+  // the old "folder" is a file: it holds nothing to move, the new folder starts fresh
+  const root2 = await tempDir("legacy-file");
+  await write(path.join(root2, "old"), "not a folder");
+  const fresh = await migrate({ home: path.join(root2, "home"), legacyHome: path.join(root2, "old"), appVersion: "1.2.0", migrations: list, log: quiet });
+  assert.equal(fresh.failed, undefined);
+  assert.equal(fresh.to, 2);
+});
+
+test("cleaning up old backups never deletes the new one", async () => {
+  const home = await tempDir("clock");
+  await write(path.join(home, "parents.json"), { hash: "x" });
+  await fs.mkdir(path.join(home, "backups", "9999-from-the-future-v0"), { recursive: true }); // the clock was set back
+  const report = await migrate({ home, appVersion: "1.0.0", migrations: [{ version: 1, name: "x", run: async () => {} }], keepBackups: 1, log: quiet });
+  assert.ok(report.backup && (await exists(report.backup)));
+  assert.deepEqual(await fs.readdir(path.join(home, "backups")), [path.basename(report.backup!)]);
+});
+
 test("a backup that fails halfway leaves no half copy", async (t) => {
   if (process.getuid?.() === 0) return t.skip("root can read every file");
   const home = await tempDir("halfcopy");
