@@ -466,4 +466,13 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   await run(broken);
   assert.equal(await exists(path.join(broken, "kids/kim/topics.json")), false);
   await run(await tempDir("v5c")); // no kids folder at all
+
+  // subject ids that look alike after cleaning still get their own topic
+  const alike = await tempDir("v5d");
+  await write(path.join(alike, "kids/kim/subjects.json"), [{ id: "a_b" }, { id: "a-b" }]);
+  await write(path.join(alike, "kids/kim/tasks.json"), [{ id: "t1", subject: "a_b" }, { id: "t2", subject: "a-b" }]);
+  await run(alike);
+  const both = await read(alike, "topics.json");
+  assert.deepEqual(both.map((t: { id: string; subject: string }) => [t.id, t.subject]), [["tp-a-b-bisher", "a_b"], ["tp-a-b-2-bisher", "a-b"]]);
+  assert.deepEqual((await read(alike, "tasks.json")).map((t: { topicId: string }) => t.topicId), ["tp-a-b-bisher", "tp-a-b-2-bisher"]);
 });

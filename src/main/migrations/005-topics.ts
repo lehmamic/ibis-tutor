@@ -18,10 +18,25 @@ const list = async (file: string): Promise<Item[]> => {
   const value = await readJson<unknown>(file, []);
   return Array.isArray(value) ? value.filter((x): x is Item => !!x && typeof x === "object") : []; // a broken file: nothing to do
 };
-const topicIdOf = (subject: string) => "tp-" + subject.toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40) + "-bisher";
+// One fixed id per subject, the same in every run. Subjects whose ids look alike after cleaning
+// (e.g. "a_b" and "a-b") get a number in the order of subjects.json, so no two share a topic.
+function topicIds(subjects: string[]): Map<string, string> {
+  const ids = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const s of subjects) {
+    const base = "tp-" + (s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "fach");
+    let id = base + "-bisher";
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}-bisher`;
+    taken.add(id);
+    ids.set(s, id);
+  }
+  return ids;
+}
 
 async function migrateKid(folder: string, log: (m: string) => void): Promise<void> {
-  const subjects = (await list(path.join(folder, "subjects.json"))).map((s) => (s as { id?: unknown }).id).filter((id): id is string => typeof id === "string");
+  const subjects = [...new Set((await list(path.join(folder, "subjects.json"))).map((s) => (s as { id?: unknown }).id).filter((id): id is string => typeof id === "string"))];
+  const ids = topicIds(subjects);
+  const topicIdOf = (subject: string) => ids.get(subject)!;
   const files = { words: path.join(folder, "words.json"), tasks: path.join(folder, "tasks.json"), material: path.join(folder, "material.json") };
   const words = await list(files.words), tasks = await list(files.tasks), material = await list(files.material);
   const used = new Set<string>();
@@ -40,7 +55,7 @@ async function migrateKid(folder: string, log: (m: string) => void): Promise<voi
   if (t) await writeJson(files.tasks, tasks);
   if (m) await writeJson(files.material, material);
   // Subjects tagged in an earlier, interrupted run count too.
-  for (const x of [...words, ...tasks, ...material]) if (typeof x.subject === "string" && x.topicId === topicIdOf(x.subject)) used.add(x.subject);
+  for (const x of [...words, ...tasks, ...material]) if (typeof x.subject === "string" && ids.has(x.subject) && x.topicId === topicIdOf(x.subject)) used.add(x.subject);
   if (!used.size) return;
   const topicsFile = path.join(folder, "topics.json");
   const topics = await list(topicsFile);

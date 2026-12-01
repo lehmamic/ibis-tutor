@@ -16,7 +16,7 @@ import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, readTopics } from "./topics.ts";
-import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Word } from "../shared/types.ts";
+import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
 
 // ---------- 2. Draw an avatar ----------
 export async function drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
@@ -65,14 +65,20 @@ async function startMaterial(kidId: string, source: { source: "file" | "text"; f
 export const saveJob = (kidId: string, job: Job) => writeJson(jobFile(kidId, job.id), job);
 
 // Claude makes new exercises for one subject (or one topic of it), aimed at the kid's stumbling blocks. They go to the inbox, too.
-export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId?: string): Promise<void> {
-  const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
-  const subject = subjects.find((s) => s.id === subjectId);
+// Always for one topic: exercises without a topic would land in no chapter (or in «Bisheriger Stoff»).
+// Checked before the job starts, so the page hears about a topic that is gone.
+export async function checkExercises(kidId: string, subjectId: string, topicId: string): Promise<{ subject: Subject; topic: Topic }> {
+  const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Fach nicht gefunden");
-  const topic = topicId ? (await readTopics(kidId)).find((t) => t.id === topicId && t.subject === subject.id) : undefined;
-  if (topicId && !topic) throw new Error("Thema nicht gefunden");
-  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + (topic ? topic.name : subject.name),
-    ...(topic ? { topicId: topic.id } : {}), status: "running", created: new Date().toISOString() };
+  const topic = (await readTopics(kidId)).find((t) => t.id === topicId && t.subject === subject.id);
+  if (!topic) throw new Error("Das Thema gibt es nicht mehr. Lade die Seite neu.");
+  return { subject, topic };
+}
+
+export async function makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<void> {
+  const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
+  const job: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + topic.name,
+    topicId: topic.id, status: "running", created: new Date().toISOString() };
   await writeJson(jobFile(kidId, job.id), job);
   notify();
   await runJob(kidId, job, notify);
@@ -113,6 +119,9 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
 // Saves the result. A profile deleted while Claude was working stays deleted (no empty folder comes back).
 async function finishJob(kidId: string, job: Job, kind: string, notify: () => void): Promise<void> {
   if (!(await kidExists(kidId))) return notify();
+  // The kid may have moved the material to another topic while Claude worked: keep that topic.
+  const saved = await readJson<Job | null>(jobFile(kidId, job.id), null);
+  if (saved?.topicId && saved.topicId !== job.topicId && (await readTopics(kidId)).some((t) => t.id === saved.topicId)) job.topicId = saved.topicId;
   await writeJson(jobFile(kidId, job.id), job);
   if (job.materialId) await updateFromJob(kidId, job).catch(() => {});
   // Adults approve their own material: it goes straight into practising (without a fitting subject, into a new one).
@@ -326,7 +335,8 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
 }
 
 // Approved material always has a topic: the one Claude found, else the topic it suggested (made now when
-// the subject has none with that name), else the first tag, else DEFAULT_TOPIC.
+// the subject has none with that name), else the first tag, else DEFAULT_TOPIC (like everything from
+// before topics existed: older material, and exercises for a whole subject that still wait).
 async function resolveTopic(kidId: string, job: Job): Promise<void> {
   const topics = await readTopics(kidId);
   if (job.topicId && topics.some((t) => t.id === job.topicId && t.subject === job.subjectId)) { delete job.suggestedTopic; return; }

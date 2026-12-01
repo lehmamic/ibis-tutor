@@ -11,12 +11,9 @@ import { inbox, saveJob } from "./jobs.ts";
 import { DEFAULT_TOPIC, findOrMakeTopic, readTopics } from "./topics.ts";
 import type { Job, MaterialEntry } from "../shared/types.ts";
 
-const locks = new Map<string, Promise<unknown>>();
-function locked<T>(kidId: string, work: () => Promise<T>): Promise<T> {
-  const run = (locks.get(kidId) ?? Promise.resolve()).then(work, work);
-  locks.set(kidId, run.catch(() => {}));
-  return run;
-}
+// Every write to material.json goes through this lock (also topics.ts), so two writers never lose a change.
+export const lockMaterial = <T>(kidId: string, work: () => Promise<T>): Promise<T> => lockedKey(kidId + "/material", work);
+const locked = lockMaterial;
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 export function addEntry(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string): Promise<MaterialEntry> {
@@ -95,6 +92,16 @@ async function correctNow(kidId: string, materialId: string, change: { subject?:
     if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
     await saveJob(kidId, job);
     await updateFromJob(kidId, job);
+  } else if (subject || topicId) {
+    // Older material without its job: the entry itself follows (updateFromJob only works with a job).
+    await lockMaterial(kidId, async () => {
+      const list = await readKidFile(kidId, "material.json", []);
+      const e = list.find((x) => x.id === materialId);
+      if (!e) return;
+      if (subject) e.subject = subject.id;
+      if (topicId) e.topicId = topicId; else if (moving) delete e.topicId;
+      await writeKidFile(kidId, "material.json", list);
+    });
   }
   // Approved material: its tasks and words move along.
   if (entry.status === "approved" && (subject || change.topics)) {

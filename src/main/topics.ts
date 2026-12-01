@@ -7,7 +7,9 @@
 //
 // Every change runs under the practice lock: approving material rewrites the same files (words, tasks, material).
 
-import { locked, practiceLock, readKidFile, writeKidFile } from "./storage.ts";
+import path from "node:path";
+import { kidFolder, locked, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
+import { lockMaterial } from "./material.ts";
 import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
@@ -78,6 +80,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (!from || !into) throw new Error("Unknown topic");
     if (from === into) throw new Error("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new Error("Nur Themen im gleichen Fach lassen sich zusammenführen.");
+    await notInUse(kidId, from.id);
     await retag(kidId, (x) => x.topicId === from.id, into.id);
     await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== from));
   });
@@ -93,26 +96,41 @@ export function moveMaterial(kidId: string, materialId: string, topicId: string)
     if (!topic) throw new Error("Unknown topic");
     if (entry.subject !== topic.subject) throw new Error("Das Thema gehört zu einem anderen Fach.");
     if (entry.status === "running") throw new Error("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
-    await retag(kidId, (x) => x.materialId === materialId || x.id === materialId || x.jobId === entry.jobId, topic.id);
+    // Older words and tasks know their material only by the job's title (like addToPractice).
+    const title = (await inbox(kidId)).find((j) => j.id === entry.jobId)?.title;
+    const older = (x: Item) => !x.materialId && !!title && x.source === title && x.subject === entry.subject;
+    await retag(kidId, (x) => x.materialId === materialId || x.id === materialId || x.jobId === entry.jobId || older(x), topic.id);
   });
 }
 
+// A topic that a running job or an open practice uses cannot be merged away: they would keep its old id.
+async function notInUse(kidId: string, topicId: string): Promise<void> {
+  if ((await inbox(kidId)).some((j) => j.status === "running" && j.topicId === topicId)) throw new Error("Ibis arbeitet gerade an diesem Thema. Versuch es nochmals, wenn es fertig ist.");
+  const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
+  if (practice?.topicId === topicId) throw new Error("Gerade läuft eine Übung zu diesem Thema. Beende sie zuerst.");
+}
+
+type Item = { id?: string; topicId?: string; materialId?: string; jobId?: string; source?: string; subject?: string | null };
+
 // Sets the topic of everything that matches: material, words, tasks, inbox jobs and worksheets.
-async function retag(kidId: string, match: (x: { id?: string; topicId?: string; materialId?: string; jobId?: string }) => boolean, topicId: string): Promise<void> {
-  const material = await readKidFile(kidId, "material.json", []);
-  const ids = new Set(material.filter((e) => match(e)).map((e) => e.id)); // material that moves, for the words and tasks made from it
-  const moves = (x: { id?: string; topicId?: string; materialId?: string }) => match(x) || (!!x.materialId && ids.has(x.materialId));
-  let changed = false;
-  for (const e of material) if (match(e)) { e.topicId = topicId; changed = true; }
-  if (changed) await writeKidFile(kidId, "material.json", material);
+async function retag(kidId: string, match: (x: Item) => boolean, topicId: string): Promise<void> {
+  const ids = await lockMaterial(kidId, async () => {
+    const material = await readKidFile(kidId, "material.json", []);
+    const moved = material.filter((e) => match(e));
+    for (const e of moved) e.topicId = topicId;
+    if (moved.length) await writeKidFile(kidId, "material.json", material);
+    return new Set(moved.map((e) => e.id)); // material that moves, for the words and tasks made from it
+  });
+  const moves = (x: Item) => match(x) || (!!x.materialId && ids.has(x.materialId));
+  const item = (x: { topicId?: string; materialId?: string; source?: string; subject?: string }): Item => ({ topicId: x.topicId, materialId: x.materialId, source: x.source, subject: x.subject });
   const words = await readKidFile(kidId, "words.json", []);
-  if (words.some((w) => moves({ topicId: w.topicId, materialId: w.materialId }))) {
-    for (const w of words) if (moves({ topicId: w.topicId, materialId: w.materialId })) w.topicId = topicId;
+  if (words.some((w) => moves(item(w)))) {
+    for (const w of words) if (moves(item(w))) w.topicId = topicId;
     await writeKidFile(kidId, "words.json", words);
   }
   const tasks = await readKidFile(kidId, "tasks.json", []);
-  if (tasks.some((t) => moves({ topicId: t.topicId, materialId: t.materialId }))) {
-    for (const t of tasks) if (moves({ topicId: t.topicId, materialId: t.materialId })) t.topicId = topicId;
+  if (tasks.some((t) => moves(item(t)))) {
+    for (const t of tasks) if (moves(item(t))) t.topicId = topicId;
     await writeKidFile(kidId, "tasks.json", tasks);
   }
   for (const job of await inbox(kidId)) {

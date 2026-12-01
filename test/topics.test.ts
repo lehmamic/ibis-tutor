@@ -115,3 +115,51 @@ test("moving approved material to another subject takes the topic along by name"
   assert.equal((await read("tasks.json"))[0].topicId, math.id);
   assert.equal((await read("material.json")).find((e) => e.id === m1)!.topicId, math.id);
 });
+
+test("a topic in use by a running job or an open practice is not merged away", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const b = await topics.addTopic(KID, "fr", "Unité 2");
+  await storage.writeJson(inboxFile("job-9"), { id: "job-9", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", topicId: a.id, title: "x", status: "running", created: new Date().toISOString() });
+  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /arbeitet gerade/);
+  await fs.rm(inboxFile("job-9"));
+  await storage.writeJson(path.join(storage.kidFolder(KID), "tutor", "current.json"), { subjectId: "fr", topicId: a.id, finished: [], current: null });
+  await assert.rejects(topics.mergeTopic(KID, a.id, b.id), /Übung/);
+  await fs.rm(path.join(storage.kidFolder(KID), "tutor", "current.json"));
+  await topics.mergeTopic(KID, a.id, b.id);
+});
+
+test("moving older material also moves the words and tasks linked only by its title", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Unité 1" });
+  await jobs.decide(KID, "job-1", true);
+  const [u1] = await read("topics.json");
+  const u2 = await topics.addTopic(KID, "fr", "Unité 2");
+  // as before materialId existed: words and tasks know only the source title
+  await storage.writeKidFile(KID, "tasks.json", (await read("tasks.json")).map(({ materialId: _, ...t }) => t));
+  await storage.writeKidFile(KID, "words.json", (await read("words.json")).map(({ materialId: _, ...w }) => w));
+  await topics.moveMaterial(KID, m1, u2.id);
+  assert.equal((await read("tasks.json"))[0].topicId, u2.id);
+  assert.equal((await read("words.json"))[0].topicId, u2.id);
+  assert.notEqual(u1.id, u2.id);
+});
+
+test("correcting the subject of approved material without its job moves the entry's topic too", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Zahlen" });
+  await jobs.decide(KID, "job-1", true);
+  await fs.rm(inboxFile("job-1")); // older material: the job file is gone
+  await material.correctMaterial(KID, m1, { subject: "ma" }, true);
+  const math = (await read("topics.json")).find((t) => t.subject === "ma")!;
+  const entry = (await read("material.json")).find((e) => e.id === m1)!;
+  assert.equal(entry.subject, "ma");
+  assert.equal(entry.topicId, math.id);
+});
+
+test("new exercises need a topic that still exists", async () => {
+  await setUp();
+  const t = await topics.addTopic(KID, "fr", "Unité 2");
+  await jobs.checkExercises(KID, "fr", t.id);
+  await assert.rejects(jobs.checkExercises(KID, "fr", "tp-gone"), /gibt es nicht mehr/);
+  await assert.rejects(jobs.checkExercises(KID, "ma", t.id), /gibt es nicht mehr/);
+});

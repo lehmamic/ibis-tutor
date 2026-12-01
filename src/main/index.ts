@@ -384,19 +384,41 @@ handle("material:correct", (id: string, materialId: string, change: { subject?: 
 handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
 handle("material:list", (id: string) => storage.readKidFile(storage.checkId(id), "material.json", []));
 handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });
-handle("exercises:make", async (id: string, subjectId: string, topicId?: string) => {
-  jobs.makeExercises(storage.checkId(id), text(subjectId, 20), () => win?.webContents.send("news", "inbox"), topicId ? text(topicId, 60) : undefined).catch(() => {});
+handle("exercises:make", async (id: string, subjectId: string, topicId: string) => {
+  const kid = storage.checkId(id), subject = text(subjectId, 20), topic = text(topicId, 60);
+  await jobs.checkExercises(kid, subject, topic); // a topic that is gone is an error the page shows
+  jobs.makeExercises(kid, subject, () => win?.webContents.send("news", "inbox"), topic).catch(() => {});
   return true;
 });
 // Topics of a subject (see topics.ts). The kid may organise them; the engine room checks every id.
-handle("topics:add", (id: string, subjectId: string, name: string) => topics.addTopic(storage.checkId(id), text(subjectId, 20), text(name, 40)));
-handle("topics:update", (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) =>
-  topics.updateTopic(storage.checkId(id), text(topicId, 60), {
+// Every change is an event, so Ibis hears what the kid did by hand.
+handle("topics:add", async (id: string, subjectId: string, name: string) => {
+  const kid = storage.checkId(id);
+  const t = await topics.addTopic(kid, text(subjectId, 20), text(name, 40));
+  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`);
+  return t;
+});
+handle("topics:update", async (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => {
+  const kid = storage.checkId(id);
+  const t = await topics.updateTopic(kid, text(topicId, 60), {
     name: change?.name !== undefined ? text(change.name, 40) : undefined,
     status: change?.status === "done" || change?.status === "active" ? change.status : undefined,
-  }));
-handle("topics:merge", async (id: string, topicId: string, intoId: string) => { await topics.mergeTopic(storage.checkId(id), text(topicId, 60), text(intoId, 60)); return true; });
-handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => { await topics.moveMaterial(storage.checkId(id), text(materialId, 60), text(topicId, 60)); return true; });
+  });
+  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`);
+  return t;
+});
+handle("topics:merge", async (id: string, topicId: string, intoId: string) => {
+  const kid = storage.checkId(id), from = text(topicId, 60), into = text(intoId, 60);
+  await topics.mergeTopic(kid, from, into);
+  await pushEvent(kid, `Kid merged topic ${from} into ${into} (its material, words and tasks moved along).`);
+  return true;
+});
+handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => {
+  const kid = storage.checkId(id), m = text(materialId, 60), t = text(topicId, 60);
+  await topics.moveMaterial(kid, m, t);
+  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`);
+  return true;
+});
 handle("inbox:list", (id: string) => jobs.inbox(id));
 handle("inbox:retry", async (id: string, jobId: string) => {
   jobs.retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
