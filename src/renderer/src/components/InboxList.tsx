@@ -4,15 +4,15 @@
 // Adults approve nothing: their material is taken over by itself (jobs.ts), so they only see how far it is.
 import { useState } from "react";
 import { styled } from "next-yak";
-import { failed, type Job } from "../../../shared/types.ts";
+import { failed, type Job, type MaterialChange } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { newSubjectName } from "../../../shared/newSubject.ts";
-import { canonicalTopic } from "../../../shared/topics.ts";
+import { canonicalTopic, liveTopics } from "../../../shared/topics.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
 import { Icon, Lock, TriangleAlert } from "./Icon.tsx";
-import { Select } from "./Select.tsx";
+import { Combobox, type ComboChoice } from "./Combobox.tsx";
 
 const Steps = styled.ul`
   list-style: none;
@@ -35,7 +35,7 @@ const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "b
 };
 
 export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
-  const { profile, subjects, allTopics, reload } = useKid();
+  const { profile, subjects, topics, allTopics, reload } = useKid();
   const adults = useAdults();
   // «› Dezimalzahlen», or «› Unité 3 (neues Thema)» when the topic is made on approval
   const topicLabel = (job: Job) => {
@@ -44,11 +44,10 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
   };
   const [error, setError] = useState("");
   const [needPassword, setNeedPassword] = useState<null | { job: Job; approve: boolean }>(null);
-  const [newSubject, setNewSubject] = useState<Record<string, string>>({}); // job id → name of a new subject
 
   async function decide(job: Job, approve: boolean) {
-    // Adults have no field for a new subject: the same name the app takes by itself.
-    const name = newSubject[job.id] ?? (adults ? newSubjectName(job) : job.suggestedSubject);
+    // A new subject typed in the field is saved as the job's suggestion (correct); adults take the app's name.
+    const name = adults ? newSubjectName(job) : job.suggestedSubject;
     const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: adults ? "" : SUBJECT_COLORS.teal } : undefined);
     if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
     setError("");
@@ -62,7 +61,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
     reload();
   }
 
-  async function correct(job: Job, change: { subject?: string; topics?: string[] }) {
+  async function correct(job: Job, change: MaterialChange) {
     if (!job.materialId) return;
     const r = await ibis.correctMaterial(profile.id, job.materialId, change);
     if (failed(r)) setError(r.error);
@@ -80,16 +79,20 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
             {/* Adults correct the subject after it was taken over (their material does not wait). */}
             {job.materialId && (adults ? job.status === "approved" : job.status === "waiting") && (
               <Row>
-                <Select aria-label="Fach korrigieren" value={job.subjectId ?? ""} onChange={(subject) => correct(job, { subject })} placeholder="Fach wählen …" small auto
-                  options={subjects.map((s) => ({ value: s.id, label: s.name }))} />
-                <input aria-label="Themen korrigieren" defaultValue={(job.topics || []).join(", ")} placeholder="Themen, mit Komma getrennt"
+                {/* Choose one in the list, or type a new name (made on approval). */}
+                <Combobox aria-label="Fach" small value={job.subjectId} text={job.subject || job.suggestedSubject || ""} placeholder="Fach wählen oder eingeben …" newLabel="neues Fach"
+                  options={subjects.map((s) => ({ value: s.id, label: s.name }))}
+                  onChange={({ id, name }: ComboChoice) => correct(job, id ? { subject: id } : { subjectName: name })} />
+                <Combobox aria-label="Thema" small value={canonicalTopic(allTopics, job.topicId)?.id ?? ""} text={canonicalTopic(allTopics, job.topicId)?.name ?? job.suggestedTopic ?? ""}
+                  placeholder="Thema wählen oder eingeben …" newLabel="neues Thema"
+                  options={liveTopics(topics).filter((t) => t.subject === job.subjectId).map((t) => ({ value: t.id, label: t.name }))}
+                  onChange={({ id, name }: ComboChoice) => correct(job, id ? { topicId: id } : { topicName: name })} />
+                <input aria-label="Stichworte korrigieren" defaultValue={(job.topics || []).join(", ")} placeholder="Stichworte, mit Komma getrennt"
                   onBlur={(e) => { const topics = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); if (topics.join() !== (job.topics || []).join()) correct(job, { topics }); }} />
               </Row>
             )}
             {job.status === "waiting" && !adults && !job.subjectId && (
-              <Field>Kein passendes Fach. Neues Fach (für die Eltern)
-                <input value={newSubject[job.id] ?? job.suggestedSubject ?? ""} onChange={(e) => setNewSubject({ ...newSubject, [job.id]: e.target.value })} />
-              </Field>
+              <Muted $small>{job.suggestedSubject ? `Das Fach «${job.suggestedSubject}» wird bei der Freigabe neu angelegt.` : "Kein passendes Fach: Wähl eines oder gib ein neues ein."}</Muted>
             )}
             {job.status === "running" && (
               <Steps>

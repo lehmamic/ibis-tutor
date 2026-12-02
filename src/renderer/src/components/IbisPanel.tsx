@@ -44,7 +44,8 @@ export function IbisPanel({ page }: { page: string }) {
           // A photo or PDF dropped on Ibis is material: Ibis reads it and finds subject and topic.
           e.preventDefault();
           const files = Array.from(e.dataTransfer.files).filter((f) => /\.(jpe?g|png|heic|pdf)$/i.test(f.name));
-          for (const f of files) await ibis.uploadMaterial(profile.id, { name: f.name, bytes: await f.arrayBuffer() });
+          const batch = "b-" + Date.now().toString(36); // dropped together: most likely one topic
+          for (const f of files) await ibis.uploadMaterial(profile.id, { name: f.name, bytes: await f.arrayBuffer() }, batch);
           if (files.length) send(`Ich habe Material hochgeladen: ${files.map((f) => f.name).join(", ")}`);
         }}>
         <PanelHead>

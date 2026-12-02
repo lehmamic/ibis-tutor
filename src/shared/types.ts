@@ -186,6 +186,10 @@ export type MaterialFile = {
   created: string;
 };
 
+// A correction of material: a subject or topic by id (an existing one) or by name (an existing one with that
+// name, else a new one), tags, the goal.
+export type MaterialChange = { subject?: string; subjectName?: string; topicId?: string; topicName?: string; topics?: string[]; goalId?: string };
+
 // One material as the pages see it: the file entry with what its job knows (see material.ts, materialList).
 export type MaterialEntry = MaterialFile & {
   subject: SubjectId | null; // null while nobody knows (Claude did not find a fitting subject)
@@ -218,6 +222,7 @@ export type Job = {
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
   topicId?: string;                 // the topic it goes to (an existing one, or made on approval)
   suggestedTopic?: string;          // a name for a new topic, when none of the subject's topics fits
+  batch?: string;                   // files uploaded together (most likely one topic, see jobs.ts finishJob)
   kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
   worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)
@@ -412,9 +417,9 @@ export type IbisApi = {
   parentLogout: () => Promise<true>;
   drawAvatar: (description: string) => Promise<AvatarAnswer>;
   makeExercises: (id: string, subjectId: string, topicId: string) => Promise<Maybe<true>>;
-  uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
+  uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer }, batch?: string) => Promise<Maybe<true>>;
   addMaterialText: (id: string, text: string) => Promise<Maybe<true>>;
-  correctMaterial: (id: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }) => Promise<Maybe<MaterialEntry>>;
+  correctMaterial: (id: string, materialId: string, change: MaterialChange) => Promise<Maybe<MaterialEntry>>;
   materialList: (id: string) => Promise<MaterialEntry[]>;
   materialOverview: (id: string) => Promise<Maybe<MaterialTree>>;
   withdrawMaterial: (id: string, materialId: string) => Promise<Maybe<true>>;

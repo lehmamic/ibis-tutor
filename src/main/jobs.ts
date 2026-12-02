@@ -43,8 +43,8 @@ const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), "i
 
 // Material (a photo, a PDF or a text). Nobody chooses a subject first: Claude finds subject and topics.
 // The result goes into the inbox. Only after the parents approve do words and tasks go into practising.
-export async function readMaterial(kidId: string, fileName: string, notify: () => void): Promise<void> {
-  await startMaterial(kidId, { source: "file", file: fileName }, notify);
+export async function readMaterial(kidId: string, fileName: string, notify: () => void, batch?: string): Promise<void> {
+  await startMaterial(kidId, { source: "file", file: fileName }, notify, batch);
 }
 
 export async function addMaterialText(kidId: string, text: string, notify: () => void): Promise<Job> {
@@ -53,12 +53,12 @@ export async function addMaterialText(kidId: string, text: string, notify: () =>
   return startMaterial(kidId, { source: "text", text: t }, notify);
 }
 
-async function startMaterial(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, notify: () => void): Promise<Job> {
+async function startMaterial(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, notify: () => void, batch?: string): Promise<Job> {
   const job = await locked(practiceLock(kidId), async () => { // the entry and its job come together
     const id = newJobId();
     const entry = await addEntryNow(kidId, source, id);
     const made: Job = { id, kind: "material", materialId: entry.id, file: source.file || "", ...(source.text ? { text: source.text } : {}), subjectId: "", subject: "",
-      title: source.file || source.text!.slice(0, 40), status: "running", created: entry.created };
+      title: source.file || source.text!.slice(0, 40), status: "running", created: entry.created, ...(batch ? { batch } : {}) };
     await saveJob(kidId, made);
     return made;
   });
@@ -134,6 +134,7 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   if (!(await kidExists(kidId))) return notify();
   // Under the practice lock, like every change of content: a merge or a move waits, or has already run.
   await locked(practiceLock(kidId), async () => {
+    if (kind === "material" && job.status === "waiting") await sameAsBatch(kidId, job);
     if (job.topicId) { // a topic merged meanwhile leads to the one that took over; one of another subject is dropped
       const topic = await findTopic(kidId, job.topicId);
       if (topic && topic.subject === job.subjectId) job.topicId = topic.id; else delete job.topicId;
@@ -145,6 +146,21 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   const approved = auto && (await approveByItself(kidId, job));
   if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`);
   notify();
+}
+
+// Files uploaded together are most likely one topic (pages of the same chapter). The first one Ibis has
+// read gives subject and topic to the others; the kid or the parents can still correct one that differs.
+// Under the content lock, so two pages read at the same time never get two different new topics.
+async function sameAsBatch(kidId: string, job: Job): Promise<void> {
+  if (!job.batch) return;
+  const first = (await inbox(kidId)).filter((j) => j.id !== job.id && j.batch === job.batch && j.subjectId && (j.topicId || j.suggestedTopic)
+    && (j.status === "waiting" || j.status === "approved")).sort((a, b) => a.created.localeCompare(b.created))[0];
+  if (!first || (job.subjectId && job.subjectId !== first.subjectId)) return; // Ibis found another subject: really something else
+  job.subjectId = first.subjectId;
+  job.subject = first.subject;
+  delete job.suggestedSubject;
+  if (first.topicId) { job.topicId = first.topicId; delete job.suggestedTopic; }
+  else { delete job.topicId; job.suggestedTopic = first.suggestedTopic; }
 }
 
 // Adults approve their own material. Material that still waits (the mode was "kids" before, or the app

@@ -115,21 +115,23 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
 
 // Move one material (its job, words and exercises) to another topic of the same subject.
 export function moveMaterial(kidId: string, materialId: string, topicId: string): Promise<void> {
-  return locked(practiceLock(kidId), async () => {
-    const entry = (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId);
-    const job = entry && (await inbox(kidId)).find((j) => j.id === entry.jobId);
-    if (!entry || !job) throw new KidError("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
-    const topic = await findTopic(kidId, checkTopicId(topicId));
-    if (!topic) throw new KidError(GONE);
-    if (job.subjectId !== topic.subject) throw new KidError("Das Thema gehört zu einem anderen Fach.");
-    if (job.status === "running") throw new KidError("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
-    const before = job.topicId;
-    await retag(kidId, { material: entry.id, job: job.id }, topic.id);
-    const now = await readTopics(kidId);
-    const target = canonicalTopic(now, topic.id);
-    if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
-    await dropIfEmpty(kidId, before);
-  });
+  return locked(practiceLock(kidId), () => moveMaterialNow(kidId, materialId, topicId));
+}
+// The same, for callers that hold the content lock (material.ts, correcting the topic).
+export async function moveMaterialNow(kidId: string, materialId: string, topicId: string): Promise<void> {
+  const entry = (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId);
+  const job = entry && (await inbox(kidId)).find((j) => j.id === entry.jobId);
+  if (!entry || !job) throw new KidError("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
+  const topic = await findTopic(kidId, checkTopicId(topicId));
+  if (!topic) throw new KidError(GONE);
+  if (job.subjectId !== topic.subject) throw new KidError("Das Thema gehört zu einem anderen Fach.");
+  if (job.status === "running") throw new KidError("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
+  const before = job.topicId;
+  await retag(kidId, { material: entry.id, job: job.id }, topic.id);
+  const now = await readTopics(kidId);
+  const target = canonicalTopic(now, topic.id);
+  if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
+  await dropIfEmpty(kidId, before);
 }
 
 // A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved

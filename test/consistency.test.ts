@@ -19,6 +19,13 @@ const { recordPractice } = await import("../src/main/practiceResult.ts");
 const { canonicalTopic } = await import("../src/shared/topics.ts");
 
 const KID = "kim-consistency";
+// A fake "claude": each page of a chapter gets another topic name, like Claude often does.
+const bin = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-fake-claude-"));
+const page = (topic: string) => JSON.stringify({ result: JSON.stringify({ title: topic, subject: "fr", suggestedTopic: topic, topics: [], summary: "", kind: "textbook",
+  words: [{ question: "die Mutter", answer: "la mère" }], stumblingBlocks: [], goals: [], tasks: [] }) });
+await fs.writeFile(path.join(bin, "claude"), `#!/bin/sh\ncase "$*" in *seite2*) echo '${page("Drôle de famille")}';; *) echo '${page("Unité 2")}';; esac\n`, { mode: 0o755 });
+process.env.PATH = bin + path.delimiter + process.env.PATH;
+const until = async (check: () => Promise<boolean>) => { for (let i = 0; i < 200 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20)); };
 const result: MaterialResult = {
   summary: "", kind: "textbook", words: [{ question: "die Mutter", answer: "la mère" }], stumblingBlocks: ["Akzente"], goals: [],
   tasks: [{ topic: "Familie", level: 1, kind: "word", question: ["die Mutter"], solutions: ["la mère"], explain: "", hint: "" }],
@@ -128,4 +135,39 @@ test("a practice by itself saves flashcards and level in the engine room, withou
   assert.deepEqual(Object.keys(cards).sort(), ["w-1", "w-2", "w-other"]);
   assert.equal(cards["w-other"].box, 3);
   assert.equal((await storage.readKidFile(KID, "subjects.json", [])).find((s) => s.id === "fr")!.level, 3); // one step at a time
+});
+
+test("files uploaded together go to one topic, files uploaded apart keep their own", async () => {
+  await setUp();
+  const folder = path.join(storage.kidFolder(KID), "material");
+  await fs.mkdir(folder, { recursive: true });
+  for (const f of ["1-seite1.jpg", "2-seite2.jpg", "3-seite2.jpg"]) await fs.writeFile(path.join(folder, f), "x");
+  await Promise.all([jobs.readMaterial(KID, "1-seite1.jpg", () => {}, "b-1"), jobs.readMaterial(KID, "2-seite2.jpg", () => {}, "b-1"), jobs.readMaterial(KID, "3-seite2.jpg", () => {})]);
+  await until(async () => (await jobs.inbox(KID)).every((j) => j.status !== "running"));
+  const byFile = new Map((await jobs.inbox(KID)).map((j) => [j.file, j.suggestedTopic]));
+  assert.equal(byFile.get("1-seite1.jpg"), byFile.get("2-seite2.jpg"), "the same upload: one topic");
+  assert.equal(byFile.get("3-seite2.jpg"), "Drôle de famille", "uploaded apart: its own topic");
+});
+
+test("subject and topic can be chosen from the list or typed as a new name", async () => {
+  await setUp();
+  const m = await waitingJob("job-1", { suggestedTopic: "Unité 2" });
+  const u = await topics.addTopic(KID, "fr", "Unité 1");
+  await material.correctMaterial(KID, m, { topicId: u.id }, false);
+  assert.equal((await jobs.inbox(KID))[0].topicId, u.id);
+  await material.correctMaterial(KID, m, { subjectName: "Geschichte" }, false); // waiting: made on approval
+  let job = (await jobs.inbox(KID))[0];
+  assert.deepEqual([job.subjectId, job.suggestedSubject, job.suggestedTopic, job.topicId], ["", "Geschichte", "Unité 1", undefined]);
+  await material.correctMaterial(KID, m, { topicName: "Römer" }, false);
+  await jobs.decide(KID, "job-1", true, { name: "Geschichte", color: "" });
+  job = (await jobs.inbox(KID))[0];
+  const topic = (await storage.readKidFile(KID, "topics.json", [])).find((t) => t.id === job.topicId)!;
+  assert.deepEqual([job.subject, topic.name], ["Geschichte", "Römer"]);
+  // approved: typing an existing name moves it there, with its words and tasks
+  await material.correctMaterial(KID, m, { subjectName: "mathe" }, true);
+  assert.equal((await storage.readKidFile(KID, "words.json", []))[0].subject, "ma");
+  await material.correctMaterial(KID, m, { topicName: "Brüche" }, true);
+  const words = await storage.readKidFile(KID, "words.json", []);
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).find((t) => t.id === words[0].topicId)!.name, "Brüche");
+  assert.deepEqual(await broken(), []);
 });

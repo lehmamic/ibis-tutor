@@ -32,7 +32,7 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
-import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -372,21 +372,26 @@ function startUpdates(): void {
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
 // Material: no subject to choose first, Claude finds it. A text works like a photo.
-handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer }) => {
+// Files uploaded together carry the same batch (most likely one topic, see jobs.ts).
+handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer }, batch?: string) => {
   const name = path.basename(String(file.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80);
   if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new KidError("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
   const target = path.join(storage.kidFolder(id), "material", Date.now() + "-" + name);
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, Buffer.from(file.bytes));
   // Claude works in the background; the user interface hears about it when something changes.
-  jobs.readMaterial(id, path.basename(target), () => win?.webContents.send("news", "inbox")).catch(() => {});
+  const together = typeof batch === "string" && /^b-[a-z0-9]{1,20}$/.test(batch) ? batch : undefined;
+  jobs.readMaterial(id, path.basename(target), () => win?.webContents.send("news", "inbox"), together).catch(() => {});
   return true;
 });
 handle("material:text", async (id: string, value: string) => { await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox")); return true; });
 // The kid may correct subject, topics and goal while material waits; the parents always.
-handle("material:correct", (id: string, materialId: string, change: { subject?: string; topics?: string[]; goalId?: string }) =>
+handle("material:correct", (id: string, materialId: string, change: MaterialChange) =>
   material.correctMaterial(storage.checkId(id), text(materialId, 60), {
     subject: change?.subject !== undefined ? text(change.subject, 20) : undefined,
+    subjectName: change?.subjectName !== undefined ? text(change.subjectName, 30) : undefined,
+    topicId: change?.topicId !== undefined ? text(change.topicId, 60) : undefined,
+    topicName: change?.topicName !== undefined ? text(change.topicName, 40) : undefined,
     topics: Array.isArray(change?.topics) ? change.topics.map((t) => text(t, 60)) : undefined,
     goalId: change?.goalId !== undefined ? text(change.goalId, 60) : undefined,
   }, parentsOpen()));
