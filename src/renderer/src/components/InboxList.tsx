@@ -87,8 +87,6 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                   placeholder="Thema wählen oder eingeben …" newLabel="neues Thema"
                   options={liveTopics(topics).filter((t) => t.subject === job.subjectId).map((t) => ({ value: t.id, label: t.name }))}
                   onChange={({ id, name }: ComboChoice) => correct(job, id ? { topicId: id } : { topicName: name })} />
-                <input aria-label="Stichworte korrigieren" defaultValue={(job.topics || []).join(", ")} placeholder="Stichworte, mit Komma getrennt"
-                  onBlur={(e) => { const topics = e.target.value.split(",").map((t) => t.trim()).filter(Boolean); if (topics.join() !== (job.topics || []).join()) correct(job, { topics }); }} />
               </Row>
             )}
             {job.status === "waiting" && !adults && !job.subjectId && (
