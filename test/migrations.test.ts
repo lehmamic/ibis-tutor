@@ -441,6 +441,7 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
     { id: "m2", source: "file", file: "2.jpg", jobId: "job-2", subject: "ma", status: "waiting", topics: [], created: "2026-10-02" }]);
   await write(path.join(home, "kids/kim/inbox/job-1.json"), { id: "job-1", kind: "material", materialId: "m1", file: "1.jpg", subjectId: "ma", subject: "Mathe", title: "Runden", status: "approved", created: "2026-10-01" });
   await write(path.join(home, "kids/kim/inbox/job-2.json"), { id: "job-2", kind: "material", materialId: "m2", file: "2.jpg", subjectId: "ma", subject: "Mathe", title: "Neu", status: "waiting", created: "2026-10-02" });
+  await write(path.join(home, "kids/kim/inbox/job-3.json"), { id: "job-3", kind: "worksheet-check", subjectId: "ma", title: "Blatt", status: "approved", created: "2026-10-03" });
 
   const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS, log: quiet });
   assert.equal(report.failed, undefined);
@@ -453,6 +454,7 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   // the topic of material lives in its job; the entry keeps only where it came from
   assert.equal((await read(home, "inbox/job-1.json")).topicId, "tp-ma-bisher");
   assert.equal((await read(home, "inbox/job-2.json")).topicId, undefined); // waiting: gets its topic on approval
+  assert.equal((await read(home, "inbox/job-3.json")).topicId, undefined); // a checked worksheet is no material of a topic
   assert.deepEqual(Object.keys((await read(home, "material.json"))[0]).sort(), ["created", "file", "id", "jobId", "source"]);
 
   // a second run (e.g. after a crash) adds nothing twice and keeps a renamed topic

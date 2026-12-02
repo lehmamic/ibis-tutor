@@ -386,15 +386,19 @@ handle("material:upload", async (id: string, file: { name: string; bytes: ArrayB
 });
 handle("material:text", async (id: string, value: string) => { await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox")); return true; });
 // The kid may correct subject, topics and goal while material waits; the parents always.
-handle("material:correct", (id: string, materialId: string, change: MaterialChange) =>
-  material.correctMaterial(storage.checkId(id), text(materialId, 60), {
+handle("material:correct", async (id: string, materialId: string, change: MaterialChange) => {
+  const parents = parentsOpen();
+  const entry = await material.correctMaterial(storage.checkId(id), text(materialId, 60), {
     subject: change?.subject !== undefined ? text(change.subject, 20) : undefined,
     subjectName: change?.subjectName !== undefined ? text(change.subjectName, 30) : undefined,
     topicId: change?.topicId !== undefined ? text(change.topicId, 60) : undefined,
     topicName: change?.topicName !== undefined ? text(change.topicName, 40) : undefined,
     topics: Array.isArray(change?.topics) ? change.topics.map((t) => text(t, 60)) : undefined,
     goalId: change?.goalId !== undefined ? text(change.goalId, 60) : undefined,
-  }, parentsOpen()));
+  }, parents);
+  if (!parents) await pushEvent(id, `Kid corrected material ${entry.id} (job ${entry.jobId}): subject ${entry.subject ?? "none"}, topic ${entry.topicId ?? "made on approval"}.`);
+  return entry;
+});
 handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
 handle("material:list", (id: string) => material.materialList(storage.checkId(id)));
 handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });

@@ -7,6 +7,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { addDays, today, toDate } from "../src/shared/dates.ts";
+import { addTopic } from "../src/main/topics.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-talk-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -46,6 +47,9 @@ test("talk tools: goals, plan, steps", async () => {
   const overview = (await call("get_overview")).json();
   assert.equal(overview.goals[0].id, goalId);
   assert.equal(overview.page, "today");
+  const topic = await addTopic(KID, "fr", "Unité 2");
+  const withTopic = (await call("get_overview")).json().subjects.find((s: { id: string }) => s.id === "fr");
+  assert.deepEqual(withTopic.topics, [{ id: topic.id, name: "Unité 2", status: "active" }], "Ibis sees topic ids for start_practice");
 
   const bad = await call("plan_goal", { goalId, steps: [{ date: freeDay(), minutes: 15, kind: "practice", title: "Üben" }] });
   assert.equal(bad.error, true);

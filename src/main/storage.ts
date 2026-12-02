@@ -96,8 +96,13 @@ export async function writeJson(file: string, content: unknown): Promise<void> {
   // Write to a temporary file first, then rename it. That way nothing breaks if the power goes out.
   // Its own name per write: two writes of the same file never share a half written temporary file.
   const temp = `${file}.${process.pid}-${++tempCount}.tmp`;
-  await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
-  await fs.rename(temp, file);
+  try {
+    await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
+    await fs.rename(temp, file);
+  } catch (e) {
+    await fs.rm(temp, { force: true }).catch(() => {}); // a failed write leaves no temporary file behind
+    throw e;
+  }
 }
 
 export async function readKidFile<N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]): Promise<KidFiles[N]> {

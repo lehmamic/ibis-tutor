@@ -109,7 +109,8 @@ async function migrateKid(folder: string, log: (m: string) => void): Promise<voi
     return true;
   };
   for (const x of [...words, ...tasks]) tag(x, x.subject);
-  for (const { job } of inbox) if (job.status === "approved" && tag(job, job.subjectId)) changedJobs.add(job.id);
+  // A checked worksheet is no material of a topic: it keeps none.
+  for (const { job } of inbox) if (job.status === "approved" && job.kind !== "worksheet-check" && tag(job, job.subjectId)) changedJobs.add(job.id);
 
   if (JSON.stringify(words) !== before.words) await writeJson(files.words, words);
   if (JSON.stringify(tasks) !== before.tasks) await writeJson(files.tasks, tasks);

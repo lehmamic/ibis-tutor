@@ -14,7 +14,7 @@ import type { TalkEpisode } from "./talk.ts";
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   const tool = toolMaker(server);
 
-  tool("get_overview", "Everything you need to start: the kid, subjects, learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
+  tool("get_overview", "Everything you need to start: the kid, subjects with their topics (ids for start_practice), learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
     {}, () => talk.overview());
 
   tool("say", "Show a message from Ibis in the panel. German, Swiss spelling, at most 3 short sentences. options: up to 4 short answers the kid can click (the click comes back as a [kid] message).",

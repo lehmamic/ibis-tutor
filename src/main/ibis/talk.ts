@@ -7,6 +7,8 @@
 
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
+import { readTopics } from "../topics.ts";
+import { liveTopics } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
@@ -43,19 +45,21 @@ export class TalkEpisode extends Episode {
 
   // ---------- Called by the talk tools (talkTools.ts) ----------
   async overview(): Promise<object> {
-    const [profile, subjects, sessions, journal, events, sheets] = await Promise.all([
+    const [profile, subjects, sessions, journal, events, sheets, topics] = await Promise.all([
       storage.readKidFile(this.kidId, "profile.json", null as never),
       storage.readKidFile(this.kidId, "subjects.json", []),
       storage.recentSessions(this.kidId, 5),
       readJournal(this.kidId, 10),
       takeEvents(this.kidId),
       listWorksheets(this.kidId),
+      readTopics(this.kidId),
     ]);
     return {
       today: new Date().toISOString().slice(0, 10),
       page: this.hooks.page(),
       kid: { nickname: profile?.nickname, age: profile?.age, grade: profile?.grade, maxMinutes: profile?.maxMinutes, freeDays: profile?.freeDays },
-      subjects: subjects.map((s) => ({ id: s.id, name: s.name, level: s.level, stumblingBlocks: s.stumblingBlocks })),
+      subjects: subjects.map((s) => ({ id: s.id, name: s.name, level: s.level, stumblingBlocks: s.stumblingBlocks,
+        topics: liveTopics(topics).filter((t) => t.subject === s.id).map((t) => ({ id: t.id, name: t.name, status: t.status })) })),
       ...(await goalsOverview(this.kidId)),
       openWorksheets: sheets.filter((w) => w.status !== "checked").map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, stepId: w.stepId })),
       lastSessions: sessions.map((s) => ({ date: s.date.slice(0, 10), subject: s.subject, mode: s.mode, right: s.correct, of: s.total, summary: s.summary })),

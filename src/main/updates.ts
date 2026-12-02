@@ -220,7 +220,7 @@ export function createUpdater(o: UpdaterOptions) {
       else if (status.state === "available") await download(status.version);
       if (status.state !== "ready") throw new KidError("Kein Update zum Installieren da.");
       const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
-      if (reason) throw new Error(reason);
+      if (reason) throw new KidError(reason);
       if (o.engine.restarts !== false) o.beforeInstall?.();
       o.engine.install();
     },
