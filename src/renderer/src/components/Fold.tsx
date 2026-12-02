@@ -3,7 +3,7 @@
 //   <Fold label="Was kommt dran" count={5}>…</Fold>   → «› Was kommt dran (5)»
 //
 // The heading never changes, open or closed. Used for the topics of a goal and of a plan step.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { styled } from "next-yak";
 import { ChevronRight, Icon } from "./Icon.tsx";
 
@@ -30,9 +30,11 @@ const Box = styled.details`
   &[open] > summary svg { transform: rotate(90deg); }
 `;
 
-export function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+// open: only how it starts. After that the kid decides (a later change of the prop does not close it).
+export function Fold({ label, count, open, children }: { label: string; count: number; open?: boolean; children: ReactNode }) {
+  const [startOpen] = useState(!!open);
   return (
-    <Box>
+    <Box open={startOpen || undefined}>
       <summary><Icon of={ChevronRight} size={16} />{label} ({count})</summary>
       {children}
     </Box>

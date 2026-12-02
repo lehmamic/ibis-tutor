@@ -16,9 +16,9 @@ const api = {
   createKid: ask("kids:create"),            // parents only
   updateKid: ask("kids:update"),            // parents: everything · kid: nickname and picture
   // data of one kid
-  read: ask("data:read"),
-  write: ask("data:write"),
+  read: ask("data:read"),                  // reading only: every change goes through a checked function below
   saveSession: ask("session:save"),
+  addSubject: ask("subjects:add"),
   recentSessions: ask("session:list"),
   deleteKid: ask("kids:delete"),            // parents only
   // settings (for kids or adults, Claude model, data folder)
@@ -60,6 +60,11 @@ const api = {
   materialOverview: ask("material:overview"), // parents only
   withdrawMaterial: ask("material:withdraw"), // parents only
   retryJob: ask("inbox:retry"),
+  // topics of a subject
+  addTopic: ask("topics:add"),
+  updateTopic: ask("topics:update"),
+  mergeTopic: ask("topics:merge"),
+  moveMaterial: ask("topics:moveMaterial"),
   // worksheet as PDF
   createWorksheet: ask("worksheets:create"),
   listWorksheets: ask("worksheets:list"),

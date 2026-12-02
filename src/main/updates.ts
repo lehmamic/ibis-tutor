@@ -20,6 +20,7 @@
 
 import * as settings from "./settings.ts";
 import type { UpdateChannel, UpdateSettings, UpdateStatus, UpdateView } from "../shared/types.ts";
+import { KidError } from "./errors.ts";
 
 export const FIRST_CHECK_MS = 10_000;          // the first look, soon after the start
 export const CHECK_EVERY_MS = 4 * 60 * 60_000; // then every 4 hours
@@ -148,7 +149,7 @@ export function createUpdater(o: UpdaterOptions) {
       } catch (err) {
         console.error("[updates]", err);
         set({ state: "error", message: DOWNLOAD_FAILED });
-        throw new Error(DOWNLOAD_FAILED);
+        throw new KidError(DOWNLOAD_FAILED);
       }
     })().finally(() => { downloading = null; });
     return downloading;
@@ -193,15 +194,15 @@ export function createUpdater(o: UpdaterOptions) {
     async idle(): Promise<void> { await work; },
     checkNow: check,
     async setAuto(on: boolean): Promise<UpdateView> {
-      if (envAuto !== undefined) throw new Error("Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.");
+      if (envAuto !== undefined) throw new KidError("Automatische Updates sind mit IBIS_AUTO_UPDATE fest eingestellt.");
       await change({ auto: Boolean(on) });
       plan(true);
       o.onChange?.(view());
       return view();
     },
     async setChannel(next: UpdateChannel): Promise<UpdateView> {
-      if (next !== "stable" && next !== "prerelease") throw new Error("Unbekannter Kanal.");
-      if (envChannel !== undefined) throw new Error("Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.");
+      if (next !== "stable" && next !== "prerelease") throw new KidError("Unbekannter Kanal.");
+      if (envChannel !== undefined) throw new KidError("Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.");
       await change({ channel: next });
       if (!o.available) return view();
       await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
@@ -217,9 +218,9 @@ export function createUpdater(o: UpdaterOptions) {
       await running?.catch(() => {}); // a check is running (e.g. «Nach Updates suchen»): wait for its result
       if (status.state === "downloading") await downloading;
       else if (status.state === "available") await download(status.version);
-      if (status.state !== "ready") throw new Error("Kein Update zum Installieren da.");
+      if (status.state !== "ready") throw new KidError("Kein Update zum Installieren da.");
       const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
-      if (reason) throw new Error(reason);
+      if (reason) throw new KidError(reason);
       if (o.engine.restarts !== false) o.beforeInstall?.();
       o.engine.install();
     },

@@ -50,6 +50,7 @@ Regeln:
 | `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
 | `SettingsGroup` · `SettingRow` | Einstellungen wie in einem Einstellungsfenster: Gruppe mit Titel und kurzer Zeile daneben, darunter eine Karte mit Zeilen (links Name und Hinweis, rechts das Bedienelement, Trennlinie dazwischen). Schmaler als `SETTING_ROW` (560 px, Container-Query): das Bedienelement rutscht unter den Namen. `Segmented` wählt eines von wenigen (Kinder/Erwachsene, System/Hell/Dunkel) als Radiogruppe mit Pfeiltasten. In `pages/parents/parents.styled.tsx`. |
 | `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
+| Fächer und Themen (`pages/Subjects.tsx`) | Gleiche Bausteine wie «Heute» und «Lernplan»: Seitenkopf `PlanHead` (Titel, graue Zeile, Knöpfe rechts), Fach- und Themen-Karten wie eine Lernziel-Karte (`CardLink` = `GoalCardBox` zum Anklicken: Icon in der Fachfarbe, `Pill`, `Bar`, Faktenzeile `Meta`), Material als `SheetRow`, zwei Spalten wie «Heute» (`TodayColumns`). Lernziele eines Themas sind die normale `GoalCard`. «Was drin ist» hat einen Balken pro Stichwort (schwächste zuerst, unter 60 % rot). |
 
 - Keine Bedienelemente vom Browser für Auswahl und Datum: immer `Select` und `DatePicker` (`components/Popover.styled.tsx` teilt Feld und Popover, Werte über `--popover-*`, `--option-pad`, `--calendar-cell`).
 

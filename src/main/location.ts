@@ -20,6 +20,7 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { KidError } from "./errors.ts";
 
 export const DEFAULT_HOME = path.join(os.homedir(), ".ibis-tutor");
 
@@ -94,13 +95,13 @@ export type FolderCheck = { path: string; ibisData: boolean };
 // gets a sub folder "Ibis Tutor", so our files never mix with other files.
 // confirmed: the path checkTarget gave before (shown to the parents): no second sub folder is added.
 export async function checkTarget(current: string, picked: unknown, confirmed = false): Promise<FolderCheck> {
-  if (typeof picked !== "string" || !path.isAbsolute(picked)) throw new Error("Bitte wähle einen Ordner.");
+  if (typeof picked !== "string" || !path.isAbsolute(picked)) throw new KidError("Bitte wähle einen Ordner.");
   let target = path.normalize(picked);
   const names = await entries(target);
   if (!confirmed && names && names.filter((n) => !n.startsWith(".")).length > 0 && !(await hasIbisData(target))) target = path.join(target, "Ibis Tutor");
   const from = path.normalize(current);
-  if (target === from) throw new Error("Das ist schon der Datenordner.");
-  if (inside(target, from) || inside(from, target)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
+  if (target === from) throw new KidError("Das ist schon der Datenordner.");
+  if (inside(target, from) || inside(from, target)) throw new KidError("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
   return { path: target, ibisData: await hasIbisData(target) };
 }
 
@@ -121,7 +122,7 @@ async function fileList(folder: string, prefix = ""): Promise<Map<string, number
 export async function changeHome(current: string, picked: unknown, mode: "copy" | "use", locationFile: string = LOCATION_FILE, lock: unknown = null): Promise<string> {
   const { path: target, ibisData } = await checkTarget(current, picked, true);
   if (mode === "copy") {
-    if (ibisData) throw new Error("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
+    if (ibisData) throw new KidError("Im neuen Ordner liegen schon Ibis-Daten. Verwende ihn so, oder wähle einen leeren Ordner.");
     const before = await fileList(current);
     const existed = (await entries(target)) !== null; // e.g. an empty folder, or one with only .git in it
     const already = new Set((await entries(target)) ?? []); // what was in the folder before: never touched
@@ -136,7 +137,7 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
       const after = await fileList(target);
       for (const [file, size] of before) {
         if (file.endsWith(".tmp")) continue;
-        if (after.get(file) !== size) throw new Error("Die Kopie ist nicht vollständig: " + file);
+        if (after.get(file) !== size) throw new KidError("Die Kopie ist nicht vollständig: " + file);
       }
     } catch (e) {
       // No half copy left behind, but never touch what was in the folder before: remove only what we copied.

@@ -97,10 +97,16 @@ test("I5: exam goals whose date is over are finished at start", async () => {
 
 test("I6: the kid cannot correct material while Claude is still reading it", async () => {
   const material = await import("../src/main/material.ts");
-  const entry = await material.addEntry(KID, { source: "text", text: "Dezimalzahlen" }, "job-500");
-  await assert.rejects(material.correctMaterial(KID, entry.id, { subject: "ma" }, false), /still reading/);
+  const entry = await storage.locked(storage.practiceLock(KID), () => material.addEntryNow(KID, { source: "text", text: "Dezimalzahlen" }, "job-500"));
+  await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-500.json"),
+    { id: "job-500", kind: "material", materialId: entry.id, file: "", subjectId: "", subject: "", title: "Dezimalzahlen", status: "running", created: new Date().toISOString() });
+  await assert.rejects(material.correctMaterial(KID, entry.id, { subject: "ma" }, false), /liest dieses Material noch/);
 });
 
-test("I7: the user interface may only write subjects and flashcards", () => {
-  assert.deepEqual([...storage.UI_WRITABLE].sort(), ["flashcards.json", "subjects.json"]);
+test("I7: the user interface never writes a file: every change goes through a checked function", async () => {
+  const root = path.join(import.meta.dirname, "..");
+  const preload = await fs.readFile(path.join(root, "src/preload/index.ts"), "utf8");
+  const main = await fs.readFile(path.join(root, "src/main/index.ts"), "utf8");
+  assert.ok(!/data:write/.test(preload) && !/data:write/.test(main), "no channel to write a whole file");
+  assert.ok(!/ibis\.write\(/.test(await fs.readFile(path.join(root, "src/renderer/src/store.tsx"), "utf8")));
 });

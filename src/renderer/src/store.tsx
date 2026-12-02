@@ -5,8 +5,9 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, PlanStep, Profile, Session, SettingsView, Subject, Task, Word, WorksheetRecord } from "../../shared/types.ts";
+import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, MaterialEntry, PlanStep, Profile, Session, SettingsView, Subject, Task, Topic, Word, WorksheetRecord } from "../../shared/types.ts";
 import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
+import { liveTopics } from "../../shared/topics.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -32,13 +33,14 @@ type KidData = {
   plan: PlanStep[];
   worksheets: WorksheetRecord[];
   days: DayTimes; // minutes the kid has on single days
+  topics: Topic[]; // live topics of the subjects (changed through ibis.addTopic … in the engine room)
+  allTopics: Topic[]; // with the merged ones, to find the topic an old id stands for (canonicalTopic)
+  material: MaterialEntry[]; // every uploaded material and what became of it
 };
 
 type KidStore = KidData & {
   reload: () => Promise<void>;
   setProfile: (p: Profile) => void;
-  saveSubjects: (s: Subject[]) => Promise<void>;
-  saveCards: (c: Cards) => Promise<void>;
 };
 
 const KidContext = createContext<KidStore | null>(null);
@@ -53,7 +55,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days] = await Promise.all([
+    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material] = await Promise.all([
       ibis.read(kidId, "profile.json", null as unknown as Profile),
       ibis.read(kidId, "subjects.json", []),
       ibis.read(kidId, "appointments.json", []),
@@ -66,8 +68,11 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.read(kidId, "plan.json", []),
       ibis.listWorksheets(kidId),
       ibis.read(kidId, "days.json", {}),
+      ibis.read(kidId, "topics.json", []),
+      ibis.materialList(kidId), // the entries with what their jobs know (material.ts)
     ]);
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days });
+    // The engine room checks every file when it reads it (shared/normalize.ts): no checks needed here.
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(topics), allTopics: topics, material });
   }, [kidId]);
 
   useEffect(() => {
@@ -78,17 +83,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
 
   const store = useMemo<KidStore | null>(() => {
     if (!data) return null;
-    const save = <K extends "subjects" | "cards">(key: K, file: "subjects.json" | "flashcards.json") =>
-      async (value: KidData[K]) => {
-        setData((d) => (d ? { ...d, [key]: value } : d));
-        await ibis.write(kidId, file, value as never);
-      };
     return {
       ...data,
       reload,
       setProfile: (profile) => setData((d) => (d ? { ...d, profile } : d)),
-      saveSubjects: save("subjects", "subjects.json"),
-      saveCards: save("cards", "flashcards.json"),
     };
   }, [data, kidId, reload]);
 

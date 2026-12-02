@@ -127,6 +127,10 @@
   --avatar-tile: 76px;              /* one picture in the gallery */
   --avatar-ring: 4px;               /* the coloured ring around a picture */
   --drawing-stage: 168px;           /* the paper Ibis draws on while Claude works */
+  /* subjects and topics (pages/Subjects.tsx) */
+  --subject-card-min: 300px;        /* a subject or topic card */
+  --combo-min-w: 180px;             /* a field to choose or type a subject or topic */
+  --dot-lg: 16px;                   /* the subject dot in a page title */
   /* calendar and week chart */
   --calendar-day-min: 118px;
   --chart-h: 130px;

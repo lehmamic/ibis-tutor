@@ -5,7 +5,7 @@
 //  • You get 2 tries. After a wrong try, Ibis says what exactly is wrong (accent missing …).
 //  • Stars: 15 for right on the first try, 8 on the second.
 //  • At the end the session is saved; mistakes show up as stumbling blocks.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Session, SessionTask, Subject, Task } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, ibisPageName, useKid } from "../store.tsx";
@@ -15,7 +15,7 @@ import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
 import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
 import { daysBetween, today } from "../../../shared/dates.ts";
-import { dueWords, nextDifficulty, starsFor, updateCard } from "../../../shared/progress.ts";
+import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
 import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
@@ -67,7 +67,7 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
 }
 
 function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; onEnd: () => void }) {
-  const { profile, setProfile, tasks, words, cards, saveCards, subjects, saveSubjects, reload } = useKid();
+  const { profile, setProfile, tasks, words, cards, reload } = useKid();
   // The list of tasks is chosen once, when the round starts.
   const [list, setList] = useState<Task[]>(() => mode === "flashcards"
     ? dueWords(words.filter((w) => w.subject === subject.id), cards, today(), 10, daysBetween).map(wordTask)
@@ -87,16 +87,28 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
   const task = list[index];
   const finished = index >= list.length;
 
+  // The engine room saves the session, the flashcard boxes and the level (practiceResult.ts).
+  // Saved by itself: when the round is done, or when the kid leaves it halfway (what was answered counts).
+  const save = (all: SessionTask[], whole: boolean) => ibis.saveSession(profile.id, {
+    subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
+    total: all.length, correct: all.filter((r) => r.correct).length, stars, tasks: all, ...(stepId && whole ? { stepId } : {}),
+  }, level !== subject.level ? level : undefined);
+  const unsaved = useRef<null | (() => void)>(null);
+  unsaved.current = results.length && !saved ? () => { void save(results, false).then(() => reload()); } : null;
+  useEffect(() => {
+    const leave = () => { unsaved.current?.(); unsaved.current = null; }; // closing the window runs no React cleanup
+    window.addEventListener("beforeunload", leave);
+    return () => { window.removeEventListener("beforeunload", leave); leave(); };
+  }, []);
+
   async function finish() {
-    const session: Session = { subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
-      total: results.length, correct: results.filter((r) => r.correct).length, stars, tasks: results, ...(stepId ? { stepId } : {}) };
-    const p = await ibis.saveSession(profile.id, session);
+    setSaved(true);
+    const p = await save(results, true);
     if (stepId) await ibis.updateStep(profile.id, stepId, { status: "done" });
     if (!failed(p)) setProfile(p);
-    if (level !== subject.level) await saveSubjects(subjects.map((s) => (s.id === subject.id ? { ...s, level } : s)));
     await reload();
-    setSaved(true);
   }
+  useEffect(() => { if (finished && results.length && !saved) void finish(); }, [finished]);
 
   function check(given: string) {
     if (task.kind !== "choice" && !given.trim()) { setLastCheck({ ok: false, hint: "Schreib etwas hin, auch wenn du unsicher bist." }); return; } // no try used
@@ -109,10 +121,9 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
     setState(result.ok ? "right" : "shown");
     setStars((s) => s + (result.ok ? starsFor(attempt) : 0));
     // The mistake tag says what kind of mistake it was (e.g. "Akzent"). It becomes a stumbling block.
-    const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId };
+    const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId, taskId: task.wordId ? undefined : task.id };
     const all = [...results, record];
     setResults(all);
-    if (task.wordId) saveCards(updateCard(cards, task.wordId, correct, today()));
     if (mode === "flashcards" && !correct && task.wordId && !list.slice(index + 1).some((t) => t.wordId === task.wordId)) setList([...list, task]); // once more at the end
     if (mode === "mixed") {
       const change = nextDifficulty(level, all.slice(-2).map((r) => r.correct));
@@ -135,7 +146,7 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
         <p style={{ color: "var(--orange)", fontWeight: 700 }}><Icon of={Star} size={18} /> +{stars} Sterne</p>
         <Muted>Ibis merkt sich deine Fehler und bringt sie bald wieder. So bleiben sie hängen.</Muted>
         <Row>
-          {!saved ? <Button onClick={finish}>Speichern</Button> : <Button onClick={() => goTo("overview")}>Zur Übersicht</Button>}
+          <Button onClick={() => goTo("overview")}>Zur Übersicht</Button>
           <Button $variant="ghost" onClick={onEnd}>Nochmals</Button>
         </Row>
       </Sheet>

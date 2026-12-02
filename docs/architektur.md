@@ -58,11 +58,29 @@ Ibis sitzt rechts auf jeder Seite (`components/IbisPanel.tsx`). Du kannst alles 
 1. Auf der Seite **Material** ziehst du ein Foto hinein oder schreibst auf, was du lernen musst (`pages/Material.tsx`). Ein Fach musst du nicht wählen.
 2. Die Oberfläche ruft `window.ibis.uploadMaterial(…)` auf. Die Brücke gibt das an den Maschinenraum weiter.
 3. Der Maschinenraum prüft den Dateinamen, speichert das Foto in `material/` und startet `readMaterial` (`main/jobs.ts`).
-4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Themen und das passende Lernziel; du kannst das vor der Freigabe korrigieren (Erwachsene nach der Übernahme, auf der Seite Material).
+4. `readMaterial` (oder `addMaterialText`) startet Claude Code mit einem festen Auftrag und dem Skill `ibis:material`. Claude darf nur lesen (`Read`) und Skills benutzen. Es erkennt Fach, Thema (eines der Themen des Fachs oder den Namen für ein neues), Stichworte und das passende Lernziel; du kannst Fach und Stichworte vor der Freigabe korrigieren (Erwachsene nach der Übernahme, auf der Seite Material).
 5. Claude antwortet mit JSON. `clean()` und `cleanTask()` werfen alles weg, was nicht passt, zum Beispiel eine Auswahlaufgabe, bei der die richtige Antwort fehlt.
 6. Das Ergebnis landet im **Eingang** (`inbox/`). Die Oberfläche bekommt die Nachricht «news» und lädt neu.
-7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Profil gibt es eine Übersicht nach Fach und Thema (`material.ts`). Für Erwachsene (Modus «Erwachsene») gibt der Maschinenraum das Ergebnis gleich selbst frei. Ohne passendes Fach legt er eines an (Vorschlag von Claude, sonst das erste Thema), ein Fach mit gleichem Namen wird wiederverwendet.
+7. Ein Elternteil gibt mit dem Passwort frei (`decide`). Erst dann kommen Wörter und Übungen in `words.json` und `tasks.json`, jedes mit dem Thema (`topicId`). Ein neues Thema wird erst bei der Freigabe angelegt; ein Thema mit gleichem Namen im Fach wird wiederverwendet. Passt kein Fach, legen die Eltern dabei ein neues an. Im Eltern-Profil gibt es eine Übersicht nach Fach und Thema (`material.ts`). Für Erwachsene (Modus «Erwachsene») gibt der Maschinenraum das Ergebnis gleich selbst frei. Ohne passendes Fach legt er eines an (Vorschlag von Claude, sonst das erste Thema), ein Fach mit gleichem Namen wird wiederverwendet.
 8. Auf der Seite **Üben** führt Ibis (Claude) durch die Übung, siehe unten. Ohne Claude wählt `pickTasks` passende Übungen aus, und `nextDifficulty` passt die Stufe an.
+
+## Fächer und Themen
+
+Jedes Fach hat Themen (`topics.json`), zum Beispiel «Dezimalzahlen» in Mathe oder «Unité 2» in Französisch. Material, Wörter, Übungen und Arbeitsblätter gehören zu genau einem Thema (`topicId`). Darunter gibt es kleine Stichworte (`Task.topic`, z.B. «Runden»), wie bisher.
+
+```
+ Fach (subjects.json)        Thema (topics.json)              darin (topicId)
+ Mathe              ──▶     Dezimalzahlen   aktuell   ──▶   Material · Wörter · Übungen · Blätter
+                     ──▶     Brüche          aktuell          Stichworte: Stellenwerte, Runden …
+                     ──▶     Winkel          abgeschlossen    (nur noch zum Wiederholen)
+```
+
+- **Warum:** Ibis muss nicht mehr alles eines Fachs lesen und selbst entscheiden, was dazugehört. Eine Übung, ein Blatt oder neue Übungen, die auf der Seite eines Themas starten, bleiben in diesem Thema (`practiceStart` mit `topicId`, `list_tasks` und `list_due_words` zeigen dann nur dieses Thema).
+- **Wer ändert Themen:** Claude schlägt das Thema beim Lesen vor. Das Kind kann auf der Fachseite Themen anlegen, umbenennen, abschliessen, zwei zusammenführen und Material in ein anderes Thema verschieben (`src/main/topics.ts`). Übungen und Wörter gehen dabei immer mit.
+- **Sicher, während Ibis arbeitet:** siehe «Regeln für Daten» unten. Ein zusammengeführtes Thema wird nie gelöscht, es bleibt mit `mergedInto` als Verweis stehen. Eine alte Id, die ein laufender Job, eine offene Übung oder eine gespeicherte Übung noch hält, führt so zum neuen Thema (`shared/topics.ts`, `canonicalTopic`). Eine Übung darf zeigen, was sie schon aufgelistet hat, auch wenn das Material inzwischen verschoben wurde.
+- **Alte Ordner:** Migration v5 legt pro Fach mit Inhalt ein Thema «Bisheriger Stoff» an und hängt alles daran. Man kann es umbenennen oder aufteilen.
+- **Viele Themen:** Levin bekommt etwa alle zwei Wochen pro Fach ein neues Thema. Als Karte erscheint ein Thema nur, solange es dran ist: neues Material oder eine Übung in den letzten 3 Wochen, oder eine Prüfung steht noch an (`RECENT_DAYS` in `pages/Subjects.tsx`). Die anderen stehen eingeklappt unter «Frühere Themen», eine Zeile pro Thema, ab 8 mit Suchfeld. Gespeichert wird dafür nichts; wer ein Thema wieder übt, holt die Karte zurück. «Abschliessen» schiebt ein Thema von Hand in die Liste.
+- **Die Seiten:** `#subjects` (alle Fächer), `#subjects/<fach>` (Themen des Fachs), `#subjects/<fach>/<thema>` (ein Thema: wie gut es sitzt, was drin ist, Stolpersteine, Material, Blätter, Lernziele). Heute, Üben und Lernplan zeigen noch keine Themen.
 
 ## Eine Übung mit Ibis im Detail
 
@@ -93,7 +111,7 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 
 | Skill | Wofür |
 |---|---|
-| `ibis:material` | Fotos, PDFs und Texte lesen, Fach und Thema erkennen, Übungen daraus machen |
+| `ibis:material` | Fotos, PDFs und Texte lesen, Fach, Thema und Stichworte erkennen, Übungen daraus machen |
 | `ibis:companion` | der Nachhilfelehrer nebenan: begrüssen, Ziele planen, auf Ergebnisse reagieren |
 | `ibis:practice-session` | eine Übung führen: Ablauf, Werkzeuge, Regeln, Prüfungsmodus |
 | `ibis:worksheet-check` | ein ausgefülltes Blatt vom Foto ablesen (ohne zu bewerten) |
@@ -116,6 +134,18 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 | **MCP** | Werkzeuge für Claude | Das Model Context Protocol ist eine gemeinsame Sprache, mit der Claude die Werkzeuge anderer Programme benutzt. Ibis Tutor bietet eigene Werkzeuge an (`show_task`, `say` …), gebaut mit `@modelcontextprotocol/sdk` und `zod`, wie in Magpie. |
 | **Skills** | Anleitungen für Claude | Ein Skill ist eine Anleitung in Markdown (`claude-plugin/skills/…/SKILL.md`). Claude liest sie, bevor es loslegt, so wie man vor dem Kochen ein Rezept liest. |
 | **Node Test Runner** | automatische Tests | `npm test` prüft die Logik, zum Beispiel ob «la soeur» als richtig gilt oder ob der Lernplan das Tageslimit einhält. |
+
+## Regeln für Daten
+
+Fünf Regeln gelten im ganzen Code. Sie ersetzen Sonderfälle an einzelnen Stellen; wer etwas Neues baut, hält sich an sie.
+
+1. **Nur der Maschinenraum schreibt.** Die Oberfläche liest Dateien (`data:read`), ändert aber nie eine ganze Datei. Jede Änderung ist eine geprüfte Funktion (`addSubject`, `saveSession`, `moveMaterial` …), die die Datei frisch liest. Jede Datei gehört zu genau einer Sperre (`storage.ts`): Inhalte (`practiceLock`: Fächer, Themen, Wörter, Übungen, Lernkartei, Material, Eingang), Plan (`planLock`: Ziele, Plan, Termine, Tage), Profil (`profileLock`) und ein Blatt (`sheetLock`). Ein Fach wird nur an einer Stelle entfernt (`subjects.ts`), zusammen mit seinen Themen; darum zeigt keine Id auf ein Fach, das es nicht gibt.
+2. **Herkunft statt Titel.** Jedes Wort und jede Übung kennt den Job, aus dem es kam (`jobId`), und sein Material (`materialId`). Nichts wird über einen Titel gesucht. Ältere Ordner bekommen die Ids einmal in Migration v5.
+3. **Eine Quelle für jede Angabe.** Fach, Thema, Lernziel, Stichworte und Status eines Materials stehen nur in seinem Job (`inbox/<job>.json`). `material.json` listet nur, was hochgeladen wurde. `materialList` setzt beides für die Seiten zusammen.
+4. **Prüfen beim Lesen.** `readKidFile` prüft jede Datei einmal (`shared/normalize.ts`): kaputte Einträge fallen weg, fehlende Felder bekommen ihren Standardwert, eine unbrauchbare Datei gibt den leeren Standardwert. Jobs prüft `jobs.ts` beim Lesen gleich (ein wartender Job ohne vorhandenes Fach zählt als Job ohne Fach). Danach prüft kein Code mehr, ob etwas eine Liste ist.
+5. **Wer liest, bestimmt die Sprache.** Meldungen für Kind und Eltern sind `KidError` auf Deutsch (`errors.ts`). Alles andere ist ein Fehler im Programm oder eine falsche Eingabe von Claude: Englisch, für Claude und das Log; das Fenster zeigt dafür «Das hat nicht geklappt …». Ein Ereignis für Ibis (`pushEvent`) wirft nie: Die Änderung ist schon gespeichert.
+
+`test/consistency.test.ts` lässt Freigeben, Verschieben, Zusammenführen, Korrigieren, Zurückziehen und neue Übungen gemischt laufen und prüft nach jedem Schritt, dass die Regeln halten (jedes Wort hat ein lebendes Thema seines Fachs und kennt seinen Job, jeder Material-Job hat genau einen Eintrag …).
 
 ## Sicherheit
 

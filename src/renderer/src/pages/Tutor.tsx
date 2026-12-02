@@ -14,8 +14,9 @@ import { ACCENTS, Accents, AskRow, Choices, CoachBubble, CoachDots, CoachRow, Fe
 import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.tsx";
 
 // Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
-export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn"): Promise<string | null> {
-  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode });
+// With a topic, the session stays inside that topic.
+export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string): Promise<string | null> {
+  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}) });
   if (failed(r)) return r.error;
   goTo("tutor");
   return null;
@@ -68,8 +69,8 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <Notice $tone="warm">
           {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
           <Row style={{ marginTop: 8 }}>
-            {view.subject && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>}
-            <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id)}>Nochmals versuchen</Button>
+            {view.subject && !view.topicId && <Button $small onClick={() => goTo("practice/" + view.subject!.id)}>Ohne Ibis üben</Button>/* practising without Ibis knows no topics: not offered for a topic practice */}
+            <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id, view.stepId, view.mode, view.topicId)}>Nochmals versuchen</Button>
           </Row>
         </Notice>
       )}

@@ -7,8 +7,9 @@
 // Every change goes through the functions here. Plans are checked with the rules in shared/plan.ts.
 // Changes by the kid become "events", so Ibis hears about them (see learning.ts).
 
-import { readKidFile, writeKidFile } from "./storage.ts";
+import { locked as lockedKey, planLock, readKidFile, writeKidFile } from "./storage.ts";
 import { newId, pushEvent } from "./learning.ts";
+import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, TopicLevel } from "../shared/types.ts";
@@ -22,14 +23,8 @@ const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 export const TOPIC_LENGTH = 120, MAX_TOPICS = 15;
 const cleanTopics = (list: unknown[]) => list.map((t) => text(t, TOPIC_LENGTH)).filter(Boolean).slice(0, MAX_TOPICS);
 
-// One change at a time per kid: two changes at once would read the same old file and lose one.
-const locks = new Map<string, Promise<unknown>>();
-function locked<T>(kidId: string, work: () => Promise<T>): Promise<T> {
-  const before = locks.get(kidId) ?? Promise.resolve();
-  const run = before.then(work, work);
-  locks.set(kidId, run.catch(() => {}));
-  return run;
-}
+// One change at a time per kid: goals, plan, appointments and days belong to the plan lock (see storage.ts).
+const locked = <T>(kidId: string, work: () => Promise<T>): Promise<T> => lockedKey(planLock(kidId), work);
 
 async function rules(kidId: string) {
   const p = await readKidFile(kidId, "profile.json", null as unknown as Profile);
@@ -43,10 +38,10 @@ const tell = (kidId: string, by: Actor, what: string) => (by === "ibis" ? Promis
 export function addGoal(kidId: string, input: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }, by: Actor): Promise<{ goal: Goal; steps: PlanStep[] }> {
   return locked(kidId, async () => {
     const subjects = await readKidFile(kidId, "subjects.json", []);
-    if (!subjects.some((s) => s.id === input.subject)) throw new Error("Unknown subject: " + input.subject);
+    if (!subjects.some((s) => s.id === input.subject)) throw new KidError("Dieses Fach gibt es nicht. Lade die Seite neu.");
     const kind = input.kind === "exam" ? "exam" : "topic";
     const date = input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : undefined;
-    if (kind === "exam" && (!date || date <= today())) throw new Error("An exam needs a date in the future.");
+    if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
     if (kind === "exam") {
@@ -67,12 +62,12 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
   return locked(kidId, async () => {
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
-    if (!goal || goal.status !== "active") throw new Error("Unknown or finished goal: " + goalId);
-    if (change.subject !== undefined && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === change.subject)) throw new Error("Unknown subject: " + change.subject);
+    if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+    if (change.subject !== undefined && !(await readKidFile(kidId, "subjects.json", [])).some((s) => s.id === change.subject)) throw new KidError("Dieses Fach gibt es nicht. Lade die Seite neu.");
     if (change.date !== undefined) {
-      if (change.date && !/^\d{4}-\d{2}-\d{2}$/.test(change.date)) throw new Error("Invalid date");
-      if (change.date && change.date <= today()) throw new Error("The date must be in the future.");
-      if (!change.date && goal.kind === "exam") throw new Error("An exam needs a date in the future.");
+      if (change.date && !/^\d{4}-\d{2}-\d{2}$/.test(change.date)) throw new KidError("Dieses Datum gibt es nicht.");
+      if (change.date && change.date <= today()) throw new KidError("Das Datum muss in der Zukunft liegen.");
+      if (!change.date && goal.kind === "exam") throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     }
     const before = { title: goal.title, date: goal.targetDate };
     if (change.title !== undefined) goal.title = text(change.title, 80) || goal.title;
@@ -125,7 +120,7 @@ async function saveNewGoal(kidId: string, goal: Goal): Promise<PlanStep[]> {
 export function planGoal(kidId: string, goalId: string, steps: NewStep[]): Promise<PlanStep[]> {
   return locked(kidId, async () => {
     const goal = (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId);
-    if (!goal || goal.status !== "active") throw new Error("Unknown or finished goal: " + goalId);
+    if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     const r = await rules(kidId);
     const plan = await readKidFile(kidId, "plan.json", []);
     const keep = (s: PlanStep) => s.goalId !== goalId || s.status !== "open" || s.date < r.today;
@@ -145,12 +140,13 @@ export function updateStep(kidId: string, stepId: string, change: { status?: Pla
   return locked(kidId, async () => {
     const plan = await readKidFile(kidId, "plan.json", []);
     const step = plan.find((s) => s.id === stepId);
-    if (!step) throw new Error("Unknown step: " + stepId);
+    if (!step) throw new KidError("Diesen Schritt gibt es nicht mehr. Lade die Seite neu.");
     if (change.date && change.date !== step.date) {
       const goal = step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
       const moved = { ...step, date: change.date };
       const errors = validatePlan({ ...(await rules(kidId)), steps: [moved], otherSteps: plan.filter((s) => s.id !== stepId), deadline: goal?.kind === "exam" ? goal.targetDate : undefined });
-      if (errors.length) throw new Error(errors.join(" "));
+      // The rules are written for Ibis (shared/plan.ts); the kid gets the short version.
+      if (errors.length) throw by === "kid" ? new KidError("An diesem Tag geht das nicht: Es ist ein freier Tag, du hast keine Zeit oder es ist schon zu viel geplant.") : new Error(errors.join(" "));
       step.date = change.date;
     }
     if (change.status && ["open", "done", "skipped"].includes(change.status)) {
@@ -206,7 +202,7 @@ export function setTopicLevels(kidId: string, goalId: string, levels: Record<str
   return locked(kidId, async () => {
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
-    if (!goal || goal.status !== "active") throw new Error("Unknown or finished goal: " + goalId);
+    if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     const next: Record<string, TopicLevel> = { ...(goal.topicLevels || {}) };
     for (const [topic, level] of Object.entries(levels || {}))
       if (goal.topics.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
@@ -222,7 +218,7 @@ export function addAppointment(kidId: string, input: { type: "exam" | "homework"
   if (input.type === "exam") return addGoal(kidId, { title: input.title, subject: input.subject, kind: "exam", date: input.date }, "kid").then(async ({ goal }) =>
     (await readKidFile(kidId, "appointments.json", [])).find((a) => a.id === goal.appointmentId)!);
   return locked(kidId, async () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Invalid date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new KidError("Dieses Datum gibt es nicht.");
     const a: Appointment = { id: newId("a"), type: "homework", subject: text(input.subject, 20), title: text(input.title, 80) || "Hausaufgabe", date: input.date, minutes: Math.min(60, Math.max(5, Number(input.minutes) || 15)) };
     const appointments = await readKidFile(kidId, "appointments.json", []);
     await writeKidFile(kidId, "appointments.json", [...appointments, a]);

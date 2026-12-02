@@ -14,7 +14,7 @@ import type { TalkEpisode } from "./talk.ts";
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   const tool = toolMaker(server);
 
-  tool("get_overview", "Everything you need to start: the kid, subjects, learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
+  tool("get_overview", "Everything you need to start: the kid, subjects with their topics (ids for start_practice), learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
     {}, () => talk.overview());
 
   tool("say", "Show a message from Ibis in the panel. German, Swiss spelling, at most 3 short sentences. options: up to 4 short answers the kid can click (the click comes back as a [kid] message).",
@@ -77,6 +77,6 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   tool("add_material_text", "The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. 10–4000 characters.",
     { text: z.string() }, async (a) => { await addMaterialText(id, a.text, talk.newsHook()); return "Sent. You will hear when it is read; then the parents must approve it."; });
 
-  tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best), or a subjectId. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
-    { stepId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional() }, (a) => talk.startPractice(a));
+  tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best), or a topicId (only the tasks and words of that topic), or a subjectId. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
+    { stepId: z.string().optional(), topicId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional() }, (a) => talk.startPractice(a));
 }

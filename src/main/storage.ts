@@ -13,6 +13,7 @@
 //   └─ kids/<id>/
 //      ├─ profile.json           nickname, picture, class, stars …
 //      ├─ subjects.json          subjects with level and stumbling blocks
+//      ├─ topics.json            topics of the subjects (e.g. "Dezimalzahlen"); material, words and tasks have a topicId
 //      ├─ appointments.json      exams and homework
 //      ├─ flashcards.json        which box of the flashcard system each word is in
 //      ├─ words.json             words from uploaded material (after parents approved)
@@ -20,7 +21,7 @@
 //      ├─ goals.json             learning goals (exams and topics)
 //      ├─ plan.json              the steps of the plan, with status and results
 //      ├─ days.json              how much time the kid has on single days (0 = none)
-//      ├─ material.json          list of all material (photos, PDFs, texts) and what became of it
+//      ├─ material.json          what was uploaded (photos, PDFs, texts) and its job (the job knows subject, topic, status)
 //      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
 //      ├─ events.jsonl           things that happened that Ibis has not heard about yet
 //      ├─ sessions/              every practice session as its own file
@@ -34,7 +35,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts";
+import { normalizeKidFile } from "../shared/normalize.ts";
 import { resolveHome } from "./location.ts";
+import { KidError } from "./errors.ts";
 
 // Where the data folder is: IBIS_HOME (for tests: IBIS_HOME=/tmp/test npm start), the folder the parents
 // chose in the settings, or ~/.ibis-tutor (see location.ts). Read once at the start.
@@ -43,11 +46,11 @@ export const HOME = HOME_CHOICE.home;
 // Where versions before 1.0.0-alpha.3 kept the data. Migration v1 moves it to HOME (only into the default folder).
 export const LEGACY_HOME: string | null = HOME_CHOICE.source === "default" ? path.join(os.homedir(), ".ibis-studio") : null;
 
-// The user interface may only read and write these files. This protects against tricks like "../../secret".
-const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json"];
-
-// The user interface may only write these. Everything else changes through checked functions in the engine room.
-export const UI_WRITABLE: readonly KidFileName[] = ["subjects.json", "flashcards.json"];
+// The user interface may only read these files. This protects against tricks like "../../secret".
+// It never writes a file: every change goes through a checked function in the engine room, which reads
+// the file fresh under its lock. A page writing a whole file from what it loaded earlier would undo
+// what Ibis or a job changed meanwhile.
+const ALLOWED_FILES: KidFileName[] = ["profile.json", "subjects.json", "appointments.json", "flashcards.json", "words.json", "tasks.json", "goals.json", "plan.json", "material.json", "days.json", "topics.json"];
 
 // One change at a time for the same key: two changes at once would read the same old file and lose one.
 const locks = new Map<string, Promise<unknown>>();
@@ -59,9 +62,17 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-// The lock for changes to what a kid practises (approving, correcting or taking back material):
-// they all rewrite subjects, words and tasks.
+// Every file belongs to exactly one lock. Whoever changes a file reads it, changes it and writes it
+// under that lock, so no two changes ever overwrite each other:
+//   content (practiceLock)  subjects, topics, words, tasks, flashcards, material.json, inbox/ jobs
+//   plan (goals.ts)          goals, plan, appointments, days
+//   profile (kid/profile)    profile.json (stars, streak, name …)
+//   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
+// The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
 export const practiceLock = (kidId: string) => kidId + "/decide";
+export const profileLock = (kidId: string) => kidId + "/profile";
+export const planLock = (kidId: string) => kidId + "/plan";
+export const sheetLock = (kidId: string, sheetId: string) => kidId + "/sheet/" + sheetId;
 
 // A kid id only contains lowercase letters, digits and dashes.
 export function checkId(id: unknown): string {
@@ -79,17 +90,36 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
+// Temporary files of writes the app did not finish (killed, power cut): removed at start, before anything writes.
+export async function removeLeftoverTemp(kidId: string): Promise<number> {
+  const folder = kidFolder(kidId);
+  let removed = 0;
+  for (const dir of [folder, path.join(folder, "inbox"), path.join(folder, "tutor")]) {
+    let names: string[] = [];
+    try { names = await fs.readdir(dir); } catch { continue; }
+    for (const n of names.filter((n) => n.endsWith(".tmp"))) { await fs.rm(path.join(dir, n), { force: true }).catch(() => {}); removed++; }
+  }
+  return removed;
+}
+
+let tempCount = 0;
 export async function writeJson(file: string, content: unknown): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   // Write to a temporary file first, then rename it. That way nothing breaks if the power goes out.
-  const temp = file + ".tmp";
-  await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
-  await fs.rename(temp, file);
+  // Its own name per write: two writes of the same file never share a half written temporary file.
+  const temp = `${file}.${process.pid}-${++tempCount}.tmp`;
+  try {
+    await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
+    await fs.rename(temp, file);
+  } catch (e) {
+    await fs.rm(temp, { force: true }).catch(() => {}); // a failed write leaves no temporary file behind
+    throw e;
+  }
 }
 
 export async function readKidFile<N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]): Promise<KidFiles[N]> {
   if (!ALLOWED_FILES.includes(name)) throw new Error("File not allowed: " + name);
-  return readJson(path.join(kidFolder(id), name), fallback);
+  return normalizeKidFile(name, await readJson<unknown>(path.join(kidFolder(id), name), fallback), fallback); // see shared/normalize.ts
 }
 
 export async function writeKidFile<N extends KidFileName>(id: string, name: N, content: KidFiles[N]): Promise<void> {
@@ -149,12 +179,12 @@ export async function recordSessionFile(id: string, session: Session): Promise<{
 
 // Stars, the streak (days in a row) and badges for a saved session.
 export function addStars(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
-  return locked(id + "/profile", () => addStarsNow(id, session));
+  return locked(profileLock(id), () => addStarsNow(id, session));
 }
 
 async function addStarsNow(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
   const p = await readKidFile(id, "profile.json", null as unknown as Profile);
-  if (!p) throw new Error("Kind nicht gefunden");
+  if (!p) throw new KidError("Kind nicht gefunden");
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   if (p.lastDay !== today) p.streak = p.lastDay === yesterday ? (p.streak || 0) + 1 : 1;

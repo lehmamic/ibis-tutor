@@ -13,13 +13,16 @@ import path from "node:path";
 import * as storage from "../storage.ts";
 import { updateStep } from "../goals.ts";
 import { pushEvent } from "../learning.ts";
+import { recordPractice } from "../practiceResult.ts";
 import { makeVariant } from "../clean.ts";
 import { checkNumber, checkWord, type CheckResult } from "../../shared/check.ts";
 import { wordTask } from "../../shared/content.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
-import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress.ts";
+import { REST_DAYS, dueWords, starsFor } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
+import { readTopics } from "../topics.ts";
+import { canonicalTopic, sameTopic } from "../../shared/topics.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
@@ -39,7 +42,8 @@ export type PracticeHooks = {
   onFinished: (summary: string, right: number, total: number) => void; // the session is saved
 };
 
-export type PracticeOptions = { stepId?: string; goalId?: string; mode?: "learn" | "test" };
+// topicId: the practice stays inside one topic (only its tasks and words).
+export type PracticeOptions = { stepId?: string; goalId?: string; topicId?: string; mode?: "learn" | "test" };
 type Saved = PracticeOptions & { subjectId: string | null; startedAt: string; finished: Run[]; current: Run | null };
 const currentFile = (kidId: string) => path.join(storage.kidFolder(kidId), "tutor", "current.json");
 
@@ -48,6 +52,7 @@ export class PracticeEpisode extends Episode {
   subjectId: string | null;
   readonly stepId?: string;
   readonly goalId?: string;
+  readonly topicId?: string;
   readonly mode: "learn" | "test";
   private readonly tries: number;
   private readonly startedAt = new Date().toISOString();
@@ -67,8 +72,11 @@ export class PracticeEpisode extends Episode {
     this.hooks = hooks;
     this.stepId = options.stepId;
     this.goalId = options.goalId;
+    this.topicId = options.topicId;
     this.mode = options.mode === "test" ? "test" : "learn";
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
+    // On disk from the start: an open practice keeps its topic (topics.ts, dropIfEmpty), also before the first task.
+    if (this.topicId) this.persist();
   }
 
   // When Claude is gone, the kid can still stop and keep what was done.
@@ -159,7 +167,7 @@ export class PracticeEpisode extends Episode {
         date: s.date.slice(0, 10), subject: s.subject, mode: s.mode, right: s.correct, of: s.total,
         mistakes: [...new Set(s.tasks.filter((t) => !t.correct && t.tag).map((t) => t.tag))].slice(0, 4), summary: s.summary,
       })),
-      thisSession: { subject: this.subjectId, tasksShown: this.shownCount, finished: this.finished.length },
+      thisSession: { subject: this.subjectId, ...(this.topicId ? { onlyTopic: await this.topicName() } : {}), tasksShown: this.shownCount, finished: this.finished.length },
     };
   }
 
@@ -167,25 +175,46 @@ export class PracticeEpisode extends Episode {
     const subjects = await storage.readKidFile(this.kidId, "subjects.json", []);
     if (!subjects.some((s) => s.id === id)) throw new Error("Unknown subject. Use an id from get_learner.");
     if (this.finished.length || this.current) throw new Error("The subject is fixed once a task was shown.");
+    if (this.topicId && id !== this.subjectId) throw new Error("This practice is about one topic: the subject is fixed.");
+    if (id !== this.subjectId) this.listed.clear(); // what was listed belongs to the subject before
     this.subjectId = id;
     this.changed();
     return "Subject set: " + id;
   }
 
+  // What this practice already listed stays allowed, even when its material is moved or its topic
+  // merged meanwhile: Claude may show what it has seen in list_tasks and list_due_words.
+  private listed = new Set<string>();
+
   async listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object> {
-    return listTasks(this.kidId, await this.subject(), filter);
+    const result = await listTasks(this.kidId, await this.subject(), filter, this.topicId) as { tasks: { id: string }[] };
+    for (const t of result.tasks) this.listed.add(t.id);
+    return result;
   }
 
   async dueWords(limit = 10): Promise<object> {
-    return listDueWords(this.kidId, (await this.subject()).id, limit);
+    const due = await listDueWords(this.kidId, (await this.subject()).id, limit, this.topicId) as { id: string }[];
+    for (const w of due) this.listed.add(w.id);
+    return due;
+  }
+
+  private async topicName(): Promise<string | undefined> {
+    return canonicalTopic(await readTopics(this.kidId), this.topicId)?.name;
+  }
+  // May this task or word be shown? Listed before, or of the subject and (a merged topic counts as the one it went into) the topic.
+  private async allowed(subjectId: string): Promise<(x: { id: string; subject: string; topicId?: string }) => boolean> {
+    const topics = this.topicId ? await readTopics(this.kidId) : [];
+    // The subject always has to fit; what was listed only skips the topic check.
+    return (x) => x.subject === subjectId && (this.listed.has(x.id) || !this.topicId || sameTopic(topics, x.topicId, this.topicId));
   }
 
   async showTask(ref: { taskId?: string; wordId?: string }): Promise<object> {
     const subject = await this.subject();
     let task: Task | undefined;
-    if (ref.taskId) task = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === ref.taskId && t.subject === subject.id);
+    const ok = await this.allowed(subject.id);
+    if (ref.taskId) task = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === ref.taskId && ok(t));
     else if (ref.wordId) {
-      const word = (await storage.readKidFile(this.kidId, "words.json", [])).find((w) => w.id === ref.wordId && w.subject === subject.id);
+      const word = (await storage.readKidFile(this.kidId, "words.json", [])).find((w) => w.id === ref.wordId && ok(w));
       if (word) task = wordTask(word);
     }
     if (!task) throw new Error("Not found. Use an id from list_tasks or list_due_words.");
@@ -194,7 +223,8 @@ export class PracticeEpisode extends Episode {
 
   async showVariant(input: { baseTaskId: string; question: unknown; choices?: string[]; solutions: string[]; hint: string; explain: string; level?: number }): Promise<object> {
     const subject = await this.subject();
-    const base = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === input.baseTaskId && t.subject === subject.id);
+    const ok = await this.allowed(subject.id);
+    const base = (await storage.readKidFile(this.kidId, "tasks.json", [])).find((t) => t.id === input.baseTaskId && ok(t));
     if (!base) throw new Error("A variant needs an approved task as its base. Use an id from list_tasks.");
     return this.put({ ...makeVariant(base, input), id: base.id + "~v" + (this.shownCount + 1), subject: subject.id }, base.id);
   }
@@ -232,7 +262,7 @@ export class PracticeEpisode extends Episode {
     this.current = null;
     const runs = this.finished;
     this.summary = short(input.summary, 600) || undefined;
-    const { right, total } = await saveRuns(this.kidId, { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, mode: this.mode }, runs, this.summary, input.level);
+    const { right, total } = await saveRuns(this.kidId, { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, topicId: this.topicId, mode: this.mode }, runs, this.summary, input.level);
     if (this.stepId) await updateStep(this.kidId, this.stepId, { status: "done", result: { right, total } }, "app").catch(() => {});
     this.markDone();
     this.changed();
@@ -247,7 +277,7 @@ export class PracticeEpisode extends Episode {
   private persist(): void {
     const file = currentFile(this.kidId);
     const done = this.status === "done";
-    const state: Saved = { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, mode: this.mode, startedAt: this.startedAt, finished: this.finished, current: this.current };
+    const state: Saved = { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, ...(this.topicId ? { topicId: this.topicId } : {}), mode: this.mode, startedAt: this.startedAt, finished: this.finished, current: this.current };
     this.saving = this.saving.then(() => (done ? fs.rm(file, { force: true }) : storage.writeJson(file, state))).catch(() => {});
   }
 
@@ -273,7 +303,7 @@ export class PracticeEpisode extends Episode {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
       task, results: test && this.status !== "done" ? runs.map(() => true) : runs.map(rightFirstTry),
       stars: test && this.status !== "done" ? 0 : runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
-      mode: this.mode, stepId: this.stepId, startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
+      mode: this.mode, stepId: this.stepId, ...(this.topicId ? { topicId: this.topicId } : {}), startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
       // after a test: every task with your answer and the solution
       review: test && this.status === "done" ? this.finished.map((x) => ({ question: plain(x.task.question), given: x.attempts.at(-1)?.answer ?? "", solution: x.task.solutions[0], correct: rightFirstTry(x) })) : undefined,
     };
@@ -300,21 +330,9 @@ async function saveRuns(kidId: string, info: PracticeOptions & { subjectId: stri
   const session: Session = {
     subject: info.subjectId, mode: info.mode === "test" ? "practiceTest" : "tutor", date: new Date().toISOString(), total: tasks.length,
     correct: right, stars: runs.reduce((n, r) => n + starsOf(r), 0), tasks, summary,
-    ...(info.goalId ? { goalId: info.goalId } : {}), ...(info.stepId ? { stepId: info.stepId } : {}),
+    ...(info.goalId ? { goalId: info.goalId } : {}), ...(info.stepId ? { stepId: info.stepId } : {}), ...(info.topicId ? { topicId: info.topicId } : {}),
   };
-  await storage.recordSession(kidId, session);
-  let cards = await storage.readKidFile(kidId, "flashcards.json", {});
-  for (const t of tasks) if (t.wordId) cards = updateCard(cards, t.wordId, t.correct, today());
-  await storage.writeKidFile(kidId, "flashcards.json", cards);
-  // Under the practice lock: taking over material at the same moment rewrites the subjects too.
-  if (level !== undefined) await storage.locked(storage.practiceLock(kidId), async () => {
-    const subjects = await storage.readKidFile(kidId, "subjects.json", []);
-    const s = subjects.find((x) => x.id === info.subjectId);
-    if (s) {
-      s.level = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(level))));
-      await storage.writeKidFile(kidId, "subjects.json", subjects);
-    }
-  });
+  await recordPractice(kidId, session, level);
   return { right, total: runs.length };
 }
 
@@ -328,6 +346,6 @@ export async function recoverPractice(kidId: string): Promise<boolean> {
   const runs = [...(saved.finished || []), ...(saved.current?.attempts?.length ? [saved.current] : [])];
   if (!runs.length) return false;
   const { right, total } = await saveRuns(kidId, saved, runs, undefined);
-  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}.`);
+  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}${saved.topicId ? " on topic " + saved.topicId + " (start_practice with this topicId)" : ""}.`);
   return true;
 }

@@ -53,7 +53,15 @@ type EventSink = (kidId: string, text: string) => boolean;
 let sink: EventSink | null = null;
 export function setEventSink(fn: EventSink | null): void { sink = fn; }
 
+// Never throws: an event only tells Ibis what happened. The change itself is saved already, so a full disk
+// or a profile deleted meanwhile must not turn it into a failed change.
 export async function pushEvent(kidId: string, text: string): Promise<void> {
+  try { await saveEvent(kidId, text); } catch (e) { console.error("[events] not saved", e); }
+}
+
+// The same, but throws when the event could not be saved: for a caller that keeps its data until the
+// event is safe (ibis/transcript.ts keeps a talk in its file).
+export async function saveEvent(kidId: string, text: string): Promise<void> {
   if (sink?.(kidId, String(text).slice(0, 300))) return;
   await appendLine(path.join(kidFolder(kidId), "events.jsonl"), { at: new Date().toISOString(), text: String(text).slice(0, 300) });
 }

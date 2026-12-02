@@ -19,8 +19,9 @@ export function Material() {
 
   async function upload(files: FileList | File[]) {
     setError("");
+    const batch = "b-" + Date.now().toString(36); // uploaded together: most likely one topic
     for (const file of Array.from(files)) {
-      const r = await ibis.uploadMaterial(profile.id, { name: file.name, bytes: await file.arrayBuffer() });
+      const r = await ibis.uploadMaterial(profile.id, { name: file.name, bytes: await file.arrayBuffer() }, batch);
       if (failed(r)) setError(r.error);
     }
     reload();

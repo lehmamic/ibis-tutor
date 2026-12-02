@@ -18,6 +18,7 @@ import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
 import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+import { KidError } from "./errors.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");
 const baseId = (t: Task) => t.id.replace(/~w\d+$/, ""); // a variant counts for the task it was made from
@@ -31,7 +32,7 @@ function judge(t: Task, read: string): { ok: boolean; tag?: string } {
 // Claude's answer + the saved sheet → one result per task. Never trusts the answer blindly.
 export function mergeCheck(sheet: WorksheetRecord, answer: unknown): WorksheetItemResult[] {
   const a = (answer && typeof answer === "object" ? answer : {}) as { code?: unknown; items?: unknown };
-  if (a.code && String(a.code).trim().toUpperCase() !== sheet.code) throw new Error(`Das Foto passt nicht zu Blatt ${sheet.code}.`);
+  if (a.code && String(a.code).trim().toUpperCase() !== sheet.code) throw new KidError(`Das Foto passt nicht zu Blatt ${sheet.code}.`);
   const out = new Map<number, WorksheetItemResult>();
   for (const raw of Array.isArray(a.items) ? a.items : []) {
     const n = Number((raw as { n?: unknown })?.n);
@@ -43,7 +44,7 @@ export function mergeCheck(sheet: WorksheetRecord, answer: unknown): WorksheetIt
     const r = judge(sheet.tasks[n - 1], read);
     out.set(n, { n, read, correct: r.ok, ...(r.ok || !r.tag ? {} : { tag: r.tag }) });
   }
-  if (!out.size) throw new Error("Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.");
+  if (!out.size) throw new KidError("Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.");
   // A task number Claude did not report is unsure (not dropped): Ibis asks the kid about it.
   for (let n = 1; n <= sheet.tasks.length; n++) if (!out.has(n)) out.set(n, { n, read: "", correct: null });
   return [...out.values()].sort((x, y) => x.n - y.n);
@@ -51,11 +52,15 @@ export function mergeCheck(sheet: WorksheetRecord, answer: unknown): WorksheetIt
 
 // The check did not work (wrong sheet, unreadable photo, no Claude): the kid may give the sheet back again.
 export async function checkFailed(kidId: string, sheetId: string, error: string): Promise<void> {
-  const sheet = await readWorksheet(kidId, sheetId);
-  if (!sheet || sheet.status === "checked") return;
-  sheet.status = "created";
-  delete sheet.scan;
-  await writeWorksheet(kidId, sheet);
+  const sheet = await storage.locked(storage.sheetLock(kidId, sheetId), async () => {
+    const sheet = await readWorksheet(kidId, sheetId);
+    if (!sheet || sheet.status === "checked") return null;
+    sheet.status = "created";
+    delete sheet.scan;
+    await writeWorksheet(kidId, sheet);
+    return sheet;
+  });
+  if (!sheet) return;
   await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) could not be checked: ${error} Tell the kid kindly and ask for a new photo («Blatt zurückgeben»).`);
 }
 
@@ -97,7 +102,7 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {
     subject: sheet.subject, mode: sheet.test ? "practiceTest" : "worksheet", date: new Date().toISOString(), total: tasks.length, correct: right,
-    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
+    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.topicId ? { topicId: sheet.topicId } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
   };
   const { file } = await storage.recordSessionFile(kidId, session);
   Object.assign(sheet, { status: "checked", check: items, sessionFile: file });
@@ -111,7 +116,7 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
 
 // The kid told Ibis what was written where the photo was unclear. The item now counts.
 export function clarifyItem(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
-  return storage.locked(kidId + "/sheet/" + sheetId, () => clarify(kidId, sheetId, n, correct)); // Claude may call this twice at once
+  return storage.locked(storage.sheetLock(kidId, sheetId), () => clarify(kidId, sheetId, n, correct)); // Claude may call this twice at once
 }
 
 async function clarify(kidId: string, sheetId: string, n: number, correct: boolean): Promise<string> {
@@ -137,9 +142,9 @@ async function clarify(kidId: string, sheetId: string, n: number, correct: boole
 
 // ---------- The Claude part (run as a resumable job, see jobs.ts) ----------
 export async function readScan(kidId: string, sheet: WorksheetRecord): Promise<ClaudeAnswer> {
-  if (!sheet.scan) throw new Error("Zu diesem Blatt gibt es noch kein Foto.");
+  if (!sheet.scan) throw new KidError("Zu diesem Blatt gibt es noch kein Foto.");
   const scan = path.join(storage.kidFolder(kidId), "worksheets", path.basename(sheet.scan));
-  try { await fs.access(scan); } catch { throw new Error("Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück."); }
+  try { await fs.access(scan); } catch { throw new KidError("Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück."); }
   const instructions = "You check a filled-in worksheet of a Swiss primary school kid for the app Ibis Tutor. Use the skill «ibis:worksheet-check». " +
     "Read the photo and write down, for each task number, exactly what the kid wrote. Do not judge and do not correct. " +
     "Never copy names or other private details. Answer with JSON only, in the format of the skill.";
