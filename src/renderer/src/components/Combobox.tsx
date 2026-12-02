@@ -4,7 +4,7 @@
 //
 // Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
-// Leaving the field chooses too: the entry with exactly that name, else the new name. Empty: nothing changes.
+// Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
@@ -83,9 +83,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
     if (choice.id ? choice.id !== value : !same(choice.name, text) || !!value) onChange(choice);
   };
   const chooseAt = (i: number) => (i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name }));
-  // Leaving the field or Enter without a list: the entry with exactly that name, else the new name.
+  const undo = () => { setTyped(text); setFilter(""); pop.hide(); };
+  // Enter without a list: the entry with exactly that name, else the new name.
   const commit = () => {
-    if (!name) { setTyped(text); setFilter(""); pop.hide(); return; }
+    if (!name) return undo();
     const exact = options.find((o) => same(o.label, name));
     choose(exact ? { id: exact.value, name: exact.label } : { name });
   };
@@ -95,7 +96,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
     if (e.key === "ArrowDown") move(pop.open ? active + 1 : 0);
     else if (e.key === "ArrowUp") move(active - 1);
     else if (e.key === "Enter") { e.preventDefault(); if (pop.open && count) chooseAt(active); else commit(); }
-    else if (e.key === "Escape") { setTyped(text); setFilter(""); pop.hide(); }
+    else if (e.key === "Escape") undo();
   };
 
   return (
@@ -106,7 +107,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
           value={typed} placeholder={placeholder} style={pop.field.style}
           onFocus={() => { setActive(0); pop.show(); }}
           onChange={(e) => { setTyped(e.target.value); setFilter(e.target.value.trim()); setActive(0); pop.show(); }}
-          onBlur={(e) => { if (!document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) commit(); }}
+          onBlur={(e) => { if (!document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) undo(); }}
           onKeyDown={onKeyDown} />
         <Icon of={ChevronDown} size={small ? 16 : 18} />
       </Wrap>

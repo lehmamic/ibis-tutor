@@ -122,7 +122,9 @@ async function migrateKid(folder: string, log: (m: string) => void): Promise<voi
   const missing = [...used].filter((s) => !topics.some((x) => x.id === ids.get(s)));
   if (missing.length) {
     const created = new Date().toISOString();
-    await writeJson(topicsFile, [...topics, ...missing.map((s) => ({ id: ids.get(s), subject: s, name: NAME, status: "active", created }))]);
+    // Made by the app, not the kid (fromMaterial): like topics Ibis makes for material, it goes away once it is empty,
+    // and it does not keep a subject made for material alive. Renaming it makes it the kid's.
+    await writeJson(topicsFile, [...topics, ...missing.map((s) => ({ id: ids.get(s), subject: s, name: NAME, status: "active", created, fromMaterial: true }))]);
   }
   if (counts.entries || counts.linked || counts.tagged || missing.length)
     log(`${path.basename(folder)}: ${counts.entries} material entries, ${counts.linked} words/tasks linked to their job, ${counts.tagged} tagged, ${missing.length} topic(s) «${NAME}»`);

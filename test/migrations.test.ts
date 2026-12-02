@@ -449,6 +449,7 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   const topics = await read(home, "topics.json");
   assert.deepEqual(topics.map((t: { id: string; subject: string; name: string }) => [t.id, t.subject, t.name]).sort(),
     [["tp-fr-bisher", "fr", "Bisheriger Stoff"], ["tp-ma-bisher", "ma", "Bisheriger Stoff"]]); // Musik has nothing: no topic
+  assert.ok(topics.every((t: { fromMaterial?: boolean }) => t.fromMaterial), "made by the app: removed once empty, keeps no subject alive");
   assert.deepEqual((await read(home, "tasks.json")).map((t: { topicId?: string }) => t.topicId), ["tp-ma-bisher", "tp-fr-bisher", undefined]);
   assert.equal((await read(home, "words.json"))[0].topicId, "tp-fr-bisher");
   // the topic of material lives in its job; the entry keeps only where it came from

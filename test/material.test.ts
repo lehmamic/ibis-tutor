@@ -81,6 +81,15 @@ test("withdrawing material removes exactly its tasks and words", async () => {
   assert.deepEqual((await storage.readKidFile(KID, "tasks.json", [])).map((t) => t.id), ["t-other"]);
   assert.equal((await storage.readKidFile(KID, "words.json", [])).length, 0);
   assert.equal((await material.materialList(KID))[0].status, "rejected");
+
+  // material whose job file was lost: it shows as failed, and withdrawing still removes its tasks and the entry
+  const lost = await waitingJob("job-6");
+  await jobs.decide(KID, "job-6", true);
+  await fs.rm(path.join(storage.kidFolder(KID), "inbox", "job-6.json"));
+  assert.equal((await material.materialList(KID)).find((e) => e.id === lost)!.status, "failed");
+  await material.withdrawMaterial(KID, lost);
+  assert.deepEqual((await storage.readKidFile(KID, "tasks.json", [])).map((t) => t.id), ["t-other"]);
+  assert.equal((await material.materialList(KID)).some((e) => e.id === lost), false);
 });
 
 test("the parents' overview groups material by subject and topic and shows how well it goes", async () => {

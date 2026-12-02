@@ -18,7 +18,7 @@ import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.
 import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, findTopic, readTopics, reopen } from "./topics.ts";
 import { canonicalTopic, liveTopics, sameTopic } from "../shared/topics.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
-import { KidError } from "./errors.ts";
+import { KidError, forKid } from "./errors.ts";
 
 // ---------- 2. Draw an avatar ----------
 export async function drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
@@ -122,7 +122,9 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
       if (kind === "material") await recognise(kidId, job, data);
     } else Object.assign(job, { status: "failed", error: result.ok ? "Claude hat kein lesbares Ergebnis geliefert." : result.error });
   } catch (e) {
-    Object.assign(job, { status: "failed", error: e instanceof Error ? e.message : String(e) });
+    // The inbox shows the error: only a message written for people (errors.ts), the rest goes to the log.
+    if (!(e instanceof KidError)) console.error("[jobs]", job.id, e);
+    Object.assign(job, { status: "failed", error: forKid(e) });
   } finally {
     // The job counts as busy until its result is saved (moving the data folder waits for that).
     try { await finishJob(kidId, job, kind, notify); } finally { busy.delete(kidId + "/" + job.id); }
@@ -137,7 +139,8 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
     if (kind === "material" && job.status === "waiting") await sameAsBatch(kidId, job);
     if (job.topicId) { // a topic merged meanwhile leads to the one that took over; one of another subject is dropped
       const topic = await findTopic(kidId, job.topicId);
-      if (topic && topic.subject === job.subjectId) job.topicId = topic.id; else delete job.topicId;
+      if (topic && topic.subject === job.subjectId) job.topicId = topic.id;
+      else if (kind !== "exercises") delete job.topicId; // exercises are always for one topic: a retry fails again instead of making them for the whole subject
     }
     await saveJob(kidId, job);
   });
@@ -156,6 +159,8 @@ async function sameAsBatch(kidId: string, job: Job): Promise<void> {
   const first = (await inbox(kidId)).filter((j) => j.id !== job.id && j.batch === job.batch && j.subjectId && (j.topicId || j.suggestedTopic)
     && (j.status === "waiting" || j.status === "approved")).sort((a, b) => a.created.localeCompare(b.created))[0];
   if (!first || (job.subjectId && job.subjectId !== first.subjectId)) return; // Ibis found another subject: really something else
+  const goal = job.goalId && (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === job.goalId);
+  if (goal && goal.subject !== first.subjectId) delete job.goalId; // a goal Ibis picked for another subject does not fit any more
   job.subjectId = first.subjectId;
   job.subject = first.subject;
   delete job.suggestedSubject;
@@ -247,7 +252,7 @@ async function runCheck(kidId: string, job: Job): Promise<void> {
   try {
     const result = await readScan(kidId, sheet);
     const data = result.ok ? jsonFromText(result.text) : null;
-    if (!data) throw new Error(result.ok ? "Claude konnte das Foto nicht lesen." : result.error);
+    if (!data) throw new KidError(result.ok ? "Claude konnte das Foto nicht lesen." : result.error); // shown in the inbox like a failed material job
     items = mergeCheck(sheet, data);
   } catch (e) {
     if (!(await gone())) await checkFailed(kidId, sheet.id, e instanceof Error ? e.message : String(e)); // the kid can give the sheet back again

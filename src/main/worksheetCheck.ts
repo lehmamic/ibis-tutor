@@ -102,7 +102,7 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {
     subject: sheet.subject, mode: sheet.test ? "practiceTest" : "worksheet", date: new Date().toISOString(), total: tasks.length, correct: right,
-    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
+    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.topicId ? { topicId: sheet.topicId } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
   };
   const { file } = await storage.recordSessionFile(kidId, session);
   Object.assign(sheet, { status: "checked", check: items, sessionFile: file });

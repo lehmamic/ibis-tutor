@@ -95,7 +95,11 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
   }, level !== subject.level ? level : undefined);
   const unsaved = useRef<null | (() => void)>(null);
   unsaved.current = results.length && !saved ? () => { void save(results, false).then(() => reload()); } : null;
-  useEffect(() => () => unsaved.current?.(), []);
+  useEffect(() => {
+    const leave = () => { unsaved.current?.(); unsaved.current = null; }; // closing the window runs no React cleanup
+    window.addEventListener("beforeunload", leave);
+    return () => { window.removeEventListener("beforeunload", leave); leave(); };
+  }, []);
 
   async function finish() {
     setSaved(true);
@@ -117,7 +121,7 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
     setState(result.ok ? "right" : "shown");
     setStars((s) => s + (result.ok ? starsFor(attempt) : 0));
     // The mistake tag says what kind of mistake it was (e.g. "Akzent"). It becomes a stumbling block.
-    const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId };
+    const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId, taskId: task.wordId ? undefined : task.id };
     const all = [...results, record];
     setResults(all);
     if (mode === "flashcards" && !correct && task.wordId && !list.slice(index + 1).some((t) => t.wordId === task.wordId)) setList([...list, task]); // once more at the end

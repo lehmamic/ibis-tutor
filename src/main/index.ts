@@ -553,6 +553,7 @@ app.whenReady().then(async () => {
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);
+    await storage.removeLeftoverTemp(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
   }

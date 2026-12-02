@@ -59,6 +59,7 @@ export function MaterialOverview() {
                         <Button $small $variant="quiet" onClick={() => act(ibis.withdrawMaterial(profile.id, e.id))}>Zurückziehen</Button>
                       </>
                     )}
+                    {e.status === "failed" && <Button $small $variant="quiet" onClick={() => act(ibis.withdrawMaterial(profile.id, e.id))}>Wegräumen</Button>}
                   </Row>
                 </div>
               ))}

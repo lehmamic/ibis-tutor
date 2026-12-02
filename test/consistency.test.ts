@@ -171,3 +171,14 @@ test("subject and topic can be chosen from the list or typed as a new name", asy
   assert.equal((await storage.readKidFile(KID, "topics.json", [])).find((t) => t.id === words[0].topicId)!.name, "Brüche");
   assert.deepEqual(await broken(), []);
 });
+
+test("temporary files of unfinished writes are removed at start, nothing else", async () => {
+  await setUp();
+  const folder = storage.kidFolder(KID);
+  await fs.mkdir(path.join(folder, "inbox"), { recursive: true });
+  await fs.writeFile(path.join(folder, "words.json.123-4.tmp"), "{ half");
+  await fs.writeFile(path.join(folder, "inbox", "job-1.json.123-5.tmp"), "{ half");
+  assert.equal(await storage.removeLeftoverTemp(KID), 2);
+  assert.deepEqual((await fs.readdir(folder)).filter((n) => n.endsWith(".tmp")), []);
+  assert.ok((await fs.readdir(folder)).includes("profile.json"));
+});

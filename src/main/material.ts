@@ -125,11 +125,16 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
 }
 
 // Parents take material back: its words and tasks disappear from practising.
+// Also for material whose job file is gone (it shows as failed): then the entry goes too, there is nothing to mark.
 export function withdrawMaterial(kidId: string, materialId: string): Promise<void> {
   return locked(practiceLock(kidId), async () => {
-    const { job } = await jobOf(kidId, materialId);
+    const list = await readKidFile(kidId, "material.json", []);
+    const entry = list.find((e) => e.id === materialId);
+    if (!entry) throw new KidError("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
     await writeKidFile(kidId, "tasks.json", (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.materialId !== materialId));
     await writeKidFile(kidId, "words.json", (await readKidFile(kidId, "words.json", [])).filter((w) => w.materialId !== materialId));
+    const job = (await inbox(kidId)).find((j) => j.id === entry.jobId);
+    if (!job) { await writeKidFile(kidId, "material.json", list.filter((e) => e.id !== materialId)); return; }
     job.status = "rejected";
     await saveJob(kidId, job);
     await dropIfEmpty(kidId, job.topicId);

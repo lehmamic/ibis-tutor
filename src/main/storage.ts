@@ -90,6 +90,18 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
+// Temporary files of writes the app did not finish (killed, power cut): removed at start, before anything writes.
+export async function removeLeftoverTemp(kidId: string): Promise<number> {
+  const folder = kidFolder(kidId);
+  let removed = 0;
+  for (const dir of [folder, path.join(folder, "inbox"), path.join(folder, "tutor")]) {
+    let names: string[] = [];
+    try { names = await fs.readdir(dir); } catch { continue; }
+    for (const n of names.filter((n) => n.endsWith(".tmp"))) { await fs.rm(path.join(dir, n), { force: true }).catch(() => {}); removed++; }
+  }
+  return removed;
+}
+
 let tempCount = 0;
 export async function writeJson(file: string, content: unknown): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });

@@ -75,6 +75,8 @@ export class PracticeEpisode extends Episode {
     this.topicId = options.topicId;
     this.mode = options.mode === "test" ? "test" : "learn";
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
+    // On disk from the start: an open practice keeps its topic (topics.ts, dropIfEmpty), also before the first task.
+    if (this.topicId) this.persist();
   }
 
   // When Claude is gone, the kid can still stop and keep what was done.
