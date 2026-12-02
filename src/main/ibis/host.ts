@@ -26,6 +26,7 @@ import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, gree
 import { setDayTimes, setTopicLevels } from "../goals.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
 import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
+import { KidError } from "../errors.ts";
 
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
@@ -202,7 +203,7 @@ export class IbisHost {
   // Claude is not there: the kid sees the pause, and the next talk hears what the kid wrote (an event).
   private pausedMessage(text: string): void {
     this.add({ from: "app", text: PAUSE_TEXT });
-    pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + text).catch(() => {});
+    pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + text);
   }
 
   // The kid filled in a planning form in the panel. Saved first, then Ibis hears what was chosen.
@@ -253,8 +254,8 @@ export class IbisHost {
     let subjectId = input.subjectId;
     // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then the topic is not used.
     const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
-    if (input.topicId && !input.stepId && !topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
-    if (topic && subjectId && topic.subject !== subjectId) throw new Error("Dieses Thema gehört zu einem anderen Fach.");
+    if (input.topicId && !input.stepId && !topic) throw new KidError("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
+    if (topic && subjectId && topic.subject !== subjectId) throw new KidError("Dieses Thema gehört zu einem anderen Fach.");
     if (topic) subjectId = topic.subject;
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
@@ -262,7 +263,7 @@ export class IbisHost {
     const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
-    if (subjectId && !subject) throw new Error(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
+    if (subjectId && !subject) throw new KidError(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     // The practice before is saved first (it may have failed with answered tasks only in memory).
     const before = this.practice;
     this.practice = null;
@@ -299,7 +300,7 @@ export class IbisHost {
   }
 
   practiceAct(action: TutorAction): Promise<void> {
-    if (!this.practice) throw new Error("Keine Übung offen.");
+    if (!this.practice) throw new KidError("Keine Übung offen.");
     return this.practice.act(action);
   }
 

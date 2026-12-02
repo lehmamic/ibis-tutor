@@ -59,7 +59,8 @@ export type Appointment = {
   minutes?: number;
 };
 
-export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string; topic?: string; materialId?: string; topicId?: string };
+// jobId: the job it came from (material or new exercises), materialId: the material, if it came from material.
+export type Word = { id: string; subject: SubjectId; question: string; answer: string; source?: string; topic?: string; jobId?: string; materialId?: string; topicId?: string };
 
 // ---------- Exercises ----------
 // The question is a list of parts: plain text, or { big: "…" } for the important part (shown big and blue).
@@ -82,7 +83,8 @@ export type Task = {
   hint: string;             // shown when you ask for a tip
   graphic?: Graphic;        // a picture from the workbook
   wordId?: string;          // for flashcards
-  source?: string;          // which material it came from
+  source?: string;          // the title of the material it came from (only shown, never used to find it)
+  jobId?: string;           // the job it came from (material or new exercises)
   materialId?: string;      // the entry in material.json it came from
   topicId?: string;         // the topic (topics.json) it belongs to
 };
@@ -173,20 +175,26 @@ export type IbisEvent = { at: string; text: string };
 // ---------- Material ----------
 // The parents' overview: subject → topic → material.
 export type MaterialTree = { subject: string; topics: { topic: string; entries: { id: string; source: "file" | "text"; title: string; created: string; status: JobStatus; words: number; tasks: number; topics: string[]; goal?: string; solveRate: number | null }[] }[] }[];
-export type MaterialEntry = {
+// material.json: the list of everything uploaded. Only where it came from and its job: subject, topic,
+// goal, tags and status live in the job (inbox/<job>.json), one place for each fact.
+export type MaterialFile = {
   id: string;
   source: "file" | "text";
   file?: string;
   text?: string;
+  jobId: string;
+  created: string;
+};
+
+// One material as the pages see it: the file entry with what its job knows (see material.ts, materialList).
+export type MaterialEntry = MaterialFile & {
   subject: SubjectId | null; // null while nobody knows (Claude did not find a fitting subject)
   topicId?: string;          // the topic (topics.json), once approved or chosen
   topics: string[];          // short tags of what is inside, e.g. "Stellenwerte"
   goalId?: string;
-  jobId: string;
   status: JobStatus;
   words: number;
   tasks: number;
-  created: string;
 };
 
 export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
@@ -210,7 +218,6 @@ export type Job = {
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
   topicId?: string;                 // the topic it goes to (an existing one, or made on approval)
   suggestedTopic?: string;          // a name for a new topic, when none of the subject's topics fits
-  itemsById?: boolean;              // exercises made since topics: their words and tasks have source = job id (older ones: the title)
   kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
   worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)
@@ -357,7 +364,7 @@ export type Failed = { error: string };
 export type Maybe<T> = T | Failed;
 export const failed = (x: unknown): x is Failed => typeof x === "object" && x !== null && "error" in x && Object.keys(x).length === 1;
 
-// Files of a kid that the user interface may read and write.
+// Files of a kid. The user interface may read them; only the engine room writes them.
 export type KidFiles = {
   "profile.json": Profile;
   "subjects.json": Subject[];
@@ -367,7 +374,7 @@ export type KidFiles = {
   "tasks.json": Task[];
   "goals.json": Goal[];
   "plan.json": PlanStep[];
-  "material.json": MaterialEntry[];
+  "material.json": MaterialFile[];
   "days.json": DayTimes;
   "topics.json": Topic[];
 };
@@ -379,8 +386,8 @@ export type IbisApi = {
   createKid: (kid: NewKid) => Promise<Maybe<Profile>>;
   updateKid: (id: string, changes: KidChanges) => Promise<Maybe<Profile>>;
   read: <N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]) => Promise<KidFiles[N]>;
-  write: <N extends KidFileName>(id: string, name: N, content: KidFiles[N]) => Promise<Maybe<void>>;
-  saveSession: (id: string, session: Session) => Promise<Maybe<Profile>>;
+  saveSession: (id: string, session: Session, level?: number) => Promise<Maybe<Profile>>;
+  addSubject: (id: string, subject: { name: string; book: string; color: string }) => Promise<Maybe<Subject>>;
   recentSessions: (id: string) => Promise<Session[]>;
   deleteKid: (id: string) => Promise<Maybe<true>>;
   settings: () => Promise<SettingsView>;

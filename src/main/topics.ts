@@ -5,9 +5,11 @@
 // Claude suggests the topic when it reads material (jobs.ts); the topic is made when the material is approved.
 // The kid can rename topics, mark them as done, merge two and move material from one topic to another.
 //
-// Two rules keep this safe while Ibis works at the same time:
-//  - Every change of content (topics, material, inbox jobs, words, tasks) runs under the one practice lock
+// Three rules keep this safe while Ibis works at the same time:
+//  - Every change of content (topics, material, inbox jobs, words, tasks) runs under the one content lock
 //    of the kid (storage.practiceLock). Approving material, correcting and moving all queue there.
+//  - The topic of a material is kept in one place, its job. Its words and tasks know the material by
+//    materialId, so moving it never has to guess (see material.ts).
 //  - A merged topic is never deleted. It stays with mergedInto, so an id that a running job, an open
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
@@ -17,6 +19,7 @@ import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
+import { KidError } from "./errors.ts";
 
 // The topic for everything from before topics existed (migration v5) and for material without a topic name.
 export const DEFAULT_TOPIC = "Bisheriger Stoff";
@@ -26,16 +29,12 @@ export const GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
 export const cleanTopicName = (name: unknown): string => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
 const same = (a: string, b: string) => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
 const checkTopicId = (id: unknown): string => {
-  if (typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) throw new Error("Dieses Thema gibt es nicht.");
+  if (typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) throw new KidError("Dieses Thema gibt es nicht.");
   return id;
 };
 
-// All topics, merged ones included. Broken entries (e.g. after a hand edit) are left out instead of crashing.
-export const readTopics = async (kidId: string): Promise<Topic[]> => {
-  const list: unknown = await readKidFile(kidId, "topics.json", []);
-  return Array.isArray(list) ? list.filter((t): t is Topic => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string")
-    .map((t) => ({ ...t, status: t.status === "done" ? "done" : "active", created: typeof t.created === "string" ? t.created : "" })) : [];
-};
+// All topics, merged ones included (readKidFile leaves out broken entries, see shared/normalize.ts).
+export const readTopics = (kidId: string): Promise<Topic[]> => readKidFile(kidId, "topics.json", []);
 
 // The live topic an id stands for (following merges).
 export const findTopic = async (kidId: string, id: string | undefined): Promise<Topic | undefined> => canonicalTopic(await readTopics(kidId), id);
@@ -65,10 +64,10 @@ export async function reopen(kidId: string, topics: Topic[], topic: Topic): Prom
 export function addTopic(kidId: string, subjectId: string, name: string): Promise<Topic> {
   return locked(practiceLock(kidId), async () => {
     const clean = cleanTopicName(name);
-    if (!clean) throw new Error("Gib dem Thema einen Namen.");
+    if (!clean) throw new KidError("Gib dem Thema einen Namen.");
     const subjects = await readKidFile(kidId, "subjects.json", []);
-    if (!subjects.some((s) => s.id === subjectId)) throw new Error("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
-    if (liveTopics(await readTopics(kidId)).some((t) => t.subject === subjectId && same(t.name, clean))) throw new Error(`Das Thema «${clean}» gibt es schon.`);
+    if (!subjects.some((s) => s.id === subjectId)) throw new KidError("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
+    if (liveTopics(await readTopics(kidId)).some((t) => t.subject === subjectId && same(t.name, clean))) throw new KidError(`Das Thema «${clean}» gibt es schon.`);
     return findOrMakeTopic(kidId, subjectId, clean);
   });
 }
@@ -78,15 +77,15 @@ export function updateTopic(kidId: string, topicId: string, change: { name?: str
   return locked(practiceLock(kidId), async () => {
     const topics = await readTopics(kidId);
     const topic = canonicalTopic(topics, checkTopicId(topicId));
-    if (!topic) throw new Error(GONE);
+    if (!topic) throw new KidError(GONE);
     if (change.name !== undefined) {
       const clean = cleanTopicName(change.name);
-      if (!clean) throw new Error("Gib dem Thema einen Namen.");
-      if (liveTopics(topics).some((t) => t !== topic && t.subject === topic.subject && same(t.name, clean))) throw new Error(`Das Thema «${clean}» gibt es schon.`);
+      if (!clean) throw new KidError("Gib dem Thema einen Namen.");
+      if (liveTopics(topics).some((t) => t !== topic && t.subject === topic.subject && same(t.name, clean))) throw new KidError(`Das Thema «${clean}» gibt es schon.`);
       topic.name = clean;
     }
     if (change.status !== undefined) {
-      if (change.status !== "active" && change.status !== "done") throw new Error("Ein Thema ist «aktuell» oder «abgeschlossen».");
+      if (change.status !== "active" && change.status !== "done") throw new KidError("Ein Thema ist «aktuell» oder «abgeschlossen».");
       topic.status = change.status;
     }
     delete topic.fromMaterial; // the kid decided about it now
@@ -103,9 +102,9 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     const topics = await readTopics(kidId);
     const from = canonicalTopic(topics, checkTopicId(topicId));
     const into = canonicalTopic(topics, checkTopicId(intoId));
-    if (!from || !into) throw new Error(GONE);
-    if (from === into) throw new Error("Ein Thema kann nicht in sich selbst aufgehen.");
-    if (from.subject !== into.subject) throw new Error("Nur Themen im gleichen Fach lassen sich zusammenführen.");
+    if (!from || !into) throw new KidError(GONE);
+    if (from === into) throw new KidError("Ein Thema kann nicht in sich selbst aufgehen.");
+    if (from.subject !== into.subject) throw new KidError("Nur Themen im gleichen Fach lassen sich zusammenführen.");
     from.mergedInto = into.id;
     if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
@@ -114,23 +113,18 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
   });
 }
 
-// Move one material (and its words, exercises and inbox job) to another topic of the same subject.
+// Move one material (its job, words and exercises) to another topic of the same subject.
 export function moveMaterial(kidId: string, materialId: string, topicId: string): Promise<void> {
   return locked(practiceLock(kidId), async () => {
-    const list = await readKidFile(kidId, "material.json", []);
-    const entry = list.find((e) => e.id === materialId);
-    if (!entry) throw new Error("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
+    const entry = (await readKidFile(kidId, "material.json", [])).find((e) => e.id === materialId);
+    const job = entry && (await inbox(kidId)).find((j) => j.id === entry.jobId);
+    if (!entry || !job) throw new KidError("Dieses Material gibt es nicht mehr. Lade die Seite neu.");
     const topic = await findTopic(kidId, checkTopicId(topicId));
-    if (!topic) throw new Error(GONE);
-    if (entry.subject !== topic.subject) throw new Error("Das Thema gehört zu einem anderen Fach.");
-    if (entry.status === "running") throw new Error("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
-    // Older words and tasks know their material only by the job's title (like addToPractice), but only
-    // when no other material of the subject has the same title.
-    const jobs = await inbox(kidId);
-    const job = entry.jobId ? jobs.find((j) => j.id === entry.jobId) : undefined;
-    const unique = !!job?.title && jobs.filter((j) => j.title === job.title && j.subjectId === entry.subject).length === 1;
-    const before = entry.topicId;
-    await retag(kidId, { material: entry.id, job: job?.id, title: unique ? { title: job!.title, subject: entry.subject! } : undefined }, topic.id);
+    if (!topic) throw new KidError(GONE);
+    if (job.subjectId !== topic.subject) throw new KidError("Das Thema gehört zu einem anderen Fach.");
+    if (job.status === "running") throw new KidError("Ibis liest dieses Material noch. Versuch es gleich nochmals.");
+    const before = job.topicId;
+    await retag(kidId, { material: entry.id, job: job.id }, topic.id);
     const now = await readTopics(kidId);
     const target = canonicalTopic(now, topic.id);
     if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
@@ -149,30 +143,22 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
   if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
-  const [material, words, tasks, jobs, sheets] = await Promise.all([
-    readKidFile(kidId, "material.json", []), readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
+  const [words, tasks, jobs, sheets] = await Promise.all([
+    readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
   ]);
-  const used = material.some((m) => here(m.topicId) && m.status !== "rejected" && m.status !== "failed")
-    || words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && (j.status === "running" || j.status === "waiting")) || sheets.some((w) => here(w.topicId));
+  const used = words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId));
   if (!used) await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
 }
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).
-type Which = { topics?: Set<string>; material?: string; job?: string; title?: { title: string; subject: string } };
+type Which = { topics?: Set<string>; material?: string; job?: string };
 
-// Sets the topic of everything that matches: material, words, tasks and inbox jobs.
-// Callers hold the practice lock, so nobody else writes these files in between.
+// Sets the topic of everything that matches: inbox jobs, words and tasks (material.json holds no topic).
+// Callers hold the content lock, so nobody else writes these files in between.
 async function retag(kidId: string, which: Which, topicId: string): Promise<void> {
   const byTopic = (id?: string) => !!id && !!which.topics?.has(id);
-  const made = (x: { topicId?: string; materialId?: string; source?: string; subject?: string }) =>
-    byTopic(x.topicId) || (!!which.material && x.materialId === which.material)
-    || (!!which.title && !x.materialId && x.source === which.title.title && x.subject === which.title.subject);
-
-  const material = await readKidFile(kidId, "material.json", []);
-  const entries = material.filter((e) => byTopic(e.topicId) || e.id === which.material);
-  for (const e of entries) e.topicId = topicId;
-  if (entries.length) await writeKidFile(kidId, "material.json", material);
+  const made = (x: { topicId?: string; materialId?: string }) => byTopic(x.topicId) || (!!which.material && x.materialId === which.material);
 
   const words = await readKidFile(kidId, "words.json", []);
   if (words.some(made)) { for (const w of words) if (made(w)) w.topicId = topicId; await writeKidFile(kidId, "words.json", words); }
@@ -180,7 +166,7 @@ async function retag(kidId: string, which: Which, topicId: string): Promise<void
   if (tasks.some(made)) { for (const t of tasks) if (made(t)) t.topicId = topicId; await writeKidFile(kidId, "tasks.json", tasks); }
 
   for (const job of await inbox(kidId)) {
-    if (!byTopic(job.topicId) && job.id !== which.job && !(which.material && job.materialId === which.material)) continue;
+    if (!byTopic(job.topicId) && job.id !== which.job) continue;
     job.topicId = topicId;
     delete job.suggestedTopic;
     await saveJob(kidId, job);

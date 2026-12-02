@@ -20,7 +20,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { kidFolder } from "../storage.ts";
-import { appendJournal, pushEvent } from "../learning.ts";
+import { appendJournal, saveEvent } from "../learning.ts";
 
 export type TranscriptFrom = "kid" | "ibis" | "app";
 export type TranscriptLine = { at: string; n?: number; talk: string; from: TranscriptFrom; text: string };
@@ -32,7 +32,7 @@ let lastNumber = 0;
 export const currentNumber = (): number => lastNumber;
 
 const JOURNAL_MAX = 500; // a journal entry is at most this long (see appendJournal)
-const EVENT_MAX = 300;   // an event is at most this long (see pushEvent)
+const EVENT_MAX = 300;   // an event is at most this long (see saveEvent)
 const LABEL = { kid: "Kind", ibis: "Ibis", app: "App" };
 
 const fileOf = (kidId: string) => path.join(kidFolder(kidId), "tutor", "talk.jsonl");
@@ -144,12 +144,12 @@ export function toJournal(kidId: string, talk?: string): Promise<number> {
 // One talk without a note: app events go back to events.jsonl; what the kid and Ibis said goes into the
 // journal, or becomes an event when Ibis never answered. Returns false for a talk with nothing worth keeping.
 async function keepTalk(kidId: string, of: TranscriptLine[]): Promise<boolean> {
-  for (const l of of) if (l.from === "app") await pushEvent(kidId, l.text);
+  for (const l of of) if (l.from === "app") await saveEvent(kidId, l.text);
   const said = of.filter((l) => l.from !== "app");
   const kid = said.filter((l) => l.from === "kid");
   if (!kid.length) return of.some((l) => l.from === "app"); // only a greeting
   if (said.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(said) });
-  else await pushEvent(kidId, eventText(kid));
+  else await saveEvent(kidId, eventText(kid));
   return true;
 }
 

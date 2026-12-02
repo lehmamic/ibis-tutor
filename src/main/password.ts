@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { HOME, readJson, writeJson } from "./storage.ts";
+import { KidError } from "./errors.ts";
 
 const FILE = path.join(HOME, "parents.json");
 
@@ -24,7 +25,7 @@ export async function hasPassword(): Promise<boolean> {
 }
 
 export async function setPassword(password: unknown): Promise<void> {
-  if (typeof password !== "string" || password.length < 4) throw new Error("Das Passwort braucht mindestens 4 Zeichen.");
+  if (typeof password !== "string" || password.length < 4) throw new KidError("Das Passwort braucht mindestens 4 Zeichen.");
   const salt = crypto.randomBytes(16).toString("hex");
   await writeJson(FILE, { salt, hash: await fingerprint(password, salt), set: new Date().toISOString() });
 }

@@ -14,6 +14,7 @@ import { readTopics } from "./topics.ts";
 import { canonicalTopic, sameTopic } from "../shared/topics.ts";
 import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
+import { KidError } from "./errors.ts";
 
 export type Print = (html: string) => Promise<Buffer>;
 export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; topicId?: string; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
@@ -51,7 +52,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
   // A topic must be a live topic of this subject (a merged id leads to the one that took over).
   const topic = input.topicId ? canonicalTopic(await readTopics(kidId), input.topicId) : undefined;
-  if (input.topicId && (!topic || topic.subject !== subject.id)) throw new Error("Dieses Thema gibt es in diesem Fach nicht.");
+  if (input.topicId && (!topic || topic.subject !== subject.id)) throw new KidError("Dieses Thema gibt es in diesem Fach nicht.");
   const sheet: WorksheetRecord = {
     id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
@@ -89,9 +90,9 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   const focus = step ? step.focus : topic ? [topic] : goal?.topics ?? [];
   let pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id);
   const focused = pool.filter((t) => fitsTopic(t.topic, focus));
-  if (topic && focused.length < MIN_TASKS) throw new Error(`Zu «${topic}» gibt es noch zu wenig Aufgaben für ein Blatt. Nimm «Gemischt» oder lade mehr Material hoch.`);
+  if (topic && focused.length < MIN_TASKS) throw new KidError(`Zu «${topic}» gibt es noch zu wenig Aufgaben für ein Blatt. Nimm «Gemischt» oder lade mehr Material hoch.`);
   if (focused.length >= MIN_TASKS) pool = focused;
-  if (pool.length < MIN_TASKS) throw new Error("Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
+  if (pool.length < MIN_TASKS) throw new KidError("Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
   const chosen = pickTasks(pool, subject.level, step?.kind === "practiceTest" ? 12 : 10);
   const title = step?.title || (topic ? topic : goal ? "Gemischt: " + goal.title : subject.name);
   return createWorksheet(kidId, {
@@ -104,11 +105,11 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
 async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId); // a merged topic leads to the one that took over
-  if (!topic) throw new Error("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
+  if (!topic) throw new KidError("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
-  if (!subject) throw new Error("Das Fach dieses Themas gibt es nicht mehr.");
+  if (!subject) throw new KidError("Das Fach dieses Themas gibt es nicht mehr.");
   const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));
-  if (pool.length < MIN_TASKS) throw new Error(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
+  if (pool.length < MIN_TASKS) throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   const chosen = pickTasks(pool, subject.level, 10);
   return createWorksheet(kidId, {
     subject: subject.id, title: topic.name, topicId: topic.id, focus: [...new Set(chosen.map((t) => t.topic))], taskIds: chosen.map((t) => t.id),

@@ -16,9 +16,9 @@ const api = {
   createKid: ask("kids:create"),            // parents only
   updateKid: ask("kids:update"),            // parents: everything · kid: nickname and picture
   // data of one kid
-  read: ask("data:read"),
-  write: ask("data:write"),
+  read: ask("data:read"),                  // reading only: every change goes through a checked function below
   saveSession: ask("session:save"),
+  addSubject: ask("subjects:add"),
   recentSessions: ask("session:list"),
   deleteKid: ask("kids:delete"),            // parents only
   // settings (for kids or adults, Claude model, data folder)

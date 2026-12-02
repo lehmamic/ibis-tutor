@@ -242,7 +242,7 @@ test("migrate never throws", async () => {
   const noWrite = await tempDir("nowrite");
   await write(path.join(noWrite, "parents.json"), { hash: "x" });
   const list: Migration[] = [
-    { version: 1, name: "blocks version.json", run: async () => { await fs.mkdir(path.join(noWrite, "version.json.tmp", "x"), { recursive: true }); } },
+    { version: 1, name: "blocks version.json", run: async () => { await fs.mkdir(path.join(noWrite, "version.json", "x"), { recursive: true }); } }, // a folder where the file should be
     { version: 2, name: "never", run: async () => { throw new Error("should not run"); } },
   ];
   const stopped = await migrate({ home: noWrite, appVersion: "1.0.0", migrations: list, log: quiet });
@@ -437,7 +437,10 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   await write(path.join(home, "kids/kim/subjects.json"), [{ id: "ma", name: "Mathe" }, { id: "fr", name: "Französisch" }, { id: "mu", name: "Musik" }]);
   await write(path.join(home, "kids/kim/words.json"), [{ id: "w1", subject: "fr", question: "die Mutter", answer: "la mère" }]);
   await write(path.join(home, "kids/kim/tasks.json"), [{ id: "t1", subject: "ma", topic: "Runden" }, { id: "t2", subject: "fr", topic: "Begleiter" }, { id: "t3", subject: "gone", topic: "x" }]);
-  await write(path.join(home, "kids/kim/material.json"), [{ id: "m1", subject: "ma", status: "approved", topics: [] }, { id: "m2", subject: "ma", status: "waiting", topics: [] }]);
+  await write(path.join(home, "kids/kim/material.json"), [{ id: "m1", source: "file", file: "1.jpg", jobId: "job-1", subject: "ma", status: "approved", topics: [], created: "2026-10-01" },
+    { id: "m2", source: "file", file: "2.jpg", jobId: "job-2", subject: "ma", status: "waiting", topics: [], created: "2026-10-02" }]);
+  await write(path.join(home, "kids/kim/inbox/job-1.json"), { id: "job-1", kind: "material", materialId: "m1", file: "1.jpg", subjectId: "ma", subject: "Mathe", title: "Runden", status: "approved", created: "2026-10-01" });
+  await write(path.join(home, "kids/kim/inbox/job-2.json"), { id: "job-2", kind: "material", materialId: "m2", file: "2.jpg", subjectId: "ma", subject: "Mathe", title: "Neu", status: "waiting", created: "2026-10-02" });
 
   const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS, log: quiet });
   assert.equal(report.failed, undefined);
@@ -447,9 +450,10 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
     [["tp-fr-bisher", "fr", "Bisheriger Stoff"], ["tp-ma-bisher", "ma", "Bisheriger Stoff"]]); // Musik has nothing: no topic
   assert.deepEqual((await read(home, "tasks.json")).map((t: { topicId?: string }) => t.topicId), ["tp-ma-bisher", "tp-fr-bisher", undefined]);
   assert.equal((await read(home, "words.json"))[0].topicId, "tp-fr-bisher");
-  const material = await read(home, "material.json");
-  assert.equal(material[0].topicId, "tp-ma-bisher");
-  assert.equal(material[1].topicId, undefined); // waiting: gets its topic on approval
+  // the topic of material lives in its job; the entry keeps only where it came from
+  assert.equal((await read(home, "inbox/job-1.json")).topicId, "tp-ma-bisher");
+  assert.equal((await read(home, "inbox/job-2.json")).topicId, undefined); // waiting: gets its topic on approval
+  assert.deepEqual(Object.keys((await read(home, "material.json"))[0]).sort(), ["created", "file", "id", "jobId", "source"]);
 
   // a second run (e.g. after a crash) adds nothing twice and keeps a renamed topic
   topics[0].name = "Dezimalzahlen";
@@ -475,4 +479,29 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   const both = await read(alike, "topics.json");
   assert.deepEqual(both.map((t: { id: string; subject: string }) => [t.id, t.subject]), [["tp-a-b-bisher", "a_b"], ["tp-a-b-2-bisher", "a-b"]]);
   assert.deepEqual((await read(alike, "tasks.json")).map((t: { topicId: string }) => t.topicId), ["tp-a-b-bisher", "tp-a-b-2-bisher"]);
+});
+
+test("v5: material only the inbox knew gets its entry, and words and tasks learn their job, matched by a unique title", async () => {
+  const run = (home: string) => MIGRATIONS[4].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+  const home = await tempDir("v5e");
+  await write(path.join(home, "kids/kim/subjects.json"), [{ id: "fr", name: "Französisch" }]);
+  // an older version kept this material only in the inbox; its words and tasks know it only by the title
+  await write(path.join(home, "kids/kim/inbox/job-1.json"), { id: "job-1", file: "1.jpg", subjectId: "fr", subject: "Französisch", title: "Unité 2", status: "approved", created: "2026-10-01" });
+  // two jobs with the same title: their items cannot be told apart and stay without a job
+  await write(path.join(home, "kids/kim/inbox/job-2.json"), { id: "job-2", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", title: "Neue Übungen", status: "approved", created: "2026-10-02" });
+  await write(path.join(home, "kids/kim/inbox/job-3.json"), { id: "job-3", kind: "exercises", file: "", subjectId: "fr", subject: "Französisch", title: "Neue Übungen", status: "approved", created: "2026-10-03" });
+  await write(path.join(home, "kids/kim/words.json"), [{ id: "w1", subject: "fr", question: "die Mutter", answer: "la mère", source: "Unité 2" }]);
+  await write(path.join(home, "kids/kim/tasks.json"), [{ id: "t1", subject: "fr", source: "Unité 2" }, { id: "t2", subject: "fr", source: "Neue Übungen" }]);
+  await run(home);
+  await run(home); // twice is fine
+  const material = await read(home, "material.json");
+  assert.deepEqual(material, [{ id: "m-job-1", source: "file", file: "1.jpg", jobId: "job-1", created: "2026-10-01" }]);
+  assert.equal((await read(home, "inbox/job-1.json")).materialId, "m-job-1");
+  const [w1] = await read(home, "words.json");
+  assert.deepEqual([w1.jobId, w1.materialId, w1.topicId], ["job-1", "m-job-1", "tp-fr-bisher"]);
+  const [t1, t2] = await read(home, "tasks.json");
+  assert.deepEqual([t1.jobId, t1.materialId], ["job-1", "m-job-1"]);
+  assert.equal(t2.jobId, undefined); // the title is not unique: no guess
+  assert.equal(t2.topicId, "tp-fr-bisher"); // it still belongs to the subject's topic
 });

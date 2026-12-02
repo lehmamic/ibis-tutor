@@ -13,6 +13,7 @@ import { setEventSink } from "../learning.ts";
 import { IbisServer } from "./server.ts";
 import { IbisHost } from "./host.ts";
 import type { IbisPage, IbisView } from "../../shared/types.ts";
+import { KidError } from "../errors.ts";
 
 const server = new IbisServer();
 const hosts = new Map<string, IbisHost>(); // kid id → host
@@ -40,7 +41,7 @@ export function host(kidId: string): Promise<IbisHost> {
 }
 
 async function makeHost(kidId: string): Promise<IbisHost> {
-  if (!(await kidExists(kidId))) throw new Error("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
+  if (!(await kidExists(kidId))) throw new KidError("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
   await server.start();
   const h = new IbisHost(kidId, {
     start: startConversation,

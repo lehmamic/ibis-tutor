@@ -78,7 +78,7 @@ const RatePill = ({ rate }: { rate: number | null }) =>
   rate === null ? <Pill $tone="past">noch nicht geübt</Pill> : <Pill $tone={rate >= 0.8 ? "good" : rate < 0.6 ? "bad" : undefined}>{percent(rate)} % richtig</Pill>;
 
 function Overview() {
-  const { subjects, topics, tasks, words, goals, saveSubjects } = useKid();
+  const { profile, subjects, topics, tasks, words, goals, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length; // only topics of subjects that still exist
@@ -127,23 +127,31 @@ function Overview() {
           );
         })}
       </CardGrid>
-      {adding && <NewSubject onClose={() => setAdding(false)} onSave={(s) => { saveSubjects([...subjects, s]); setAdding(false); }} />}
+      {adding && <NewSubject onClose={() => setAdding(false)} onSave={async (s) => {
+        const r = await ibis.addSubject(profile.id, s);
+        if (failed(r)) return r.error;
+        setAdding(false);
+        reload();
+      }} />}
     </Stack>
   );
 }
 
-function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: Subject) => void }) {
+// The engine room makes the subject (id, checks); a name that is there already comes back as an error.
+function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: { name: string; book: string; color: string }) => Promise<string | void> }) {
   const [name, setName] = useState("");
   const [book, setBook] = useState("");
   const [color, setColor] = useState<string>(SUBJECT_COLORS.rose);
+  const [error, setError] = useState("");
   return (
     <Modal title="Neues Fach" onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); onSave({ id: "s-" + Date.now().toString(36), name: name.trim() || "Neues Fach", book: book.trim(), color, level: 1, stumblingBlocks: [], material: 0 }); }}>
+      <form onSubmit={async (e) => { e.preventDefault(); setError((await onSave({ name: name.trim() || "Neues Fach", book: book.trim(), color })) || ""); }}>
         <Stack $gap="var(--space-2-5)">
           <Field>Name<input required value={name} onChange={(e) => setName(e.target.value)} placeholder="z.B. Musik" /></Field>
           <Field>Lehrmittel (wenn es eines gibt)<input value={book} onChange={(e) => setBook(e.target.value)} /></Field>
           <Field>Farbe<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></Field>
           <Muted $small>Danach Material hochladen: Ibis liest die Seiten, findet das Thema und macht daraus Übungen.</Muted>
+          {error && <ErrorText>{error}</ErrorText>}
           <Row><Button type="submit">Hinzufügen</Button></Row>
         </Stack>
       </form>
@@ -165,16 +173,13 @@ function useTopicStats() {
     const tid = (id?: string) => canonicalTopic(allTopics, id)?.id; // an old id of a merged topic counts for the topic it went into
     const ofTopic = (t: Topic) => tasks.filter((x) => tid(x.topicId) === t.id);
     const wordsOf = (t: Topic) => words.filter((x) => tid(x.topicId) === t.id);
-    const materialOf = (t: Topic) => material.filter((m) => tid(m.topicId) === t.id || (!m.topicId && m.status !== "approved" && inbox.some((j) => j.id === m.jobId && tid(j.topicId) === t.id)));
+    const materialOf = (t: Topic) => material.filter((m) => tid(m.topicId) === t.id); // the topic of its job (material.ts, materialList)
     // Stumbling blocks of a topic: mistakes while practising its tasks and words, and blocks from its material (still current in the subject).
     const blocks = (t: Topic) => {
       const ids = new Set([...ofTopic(t), ...wordsOf(t)].map((x) => x.id));
       const fromPractice = stumblingBlocks(sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => ids.has(x.taskId ?? x.wordId ?? "")) })), t.subject);
       const current = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
-      const own = materialOf(t);
-      const materialIds = new Set(own.map((m) => m.id));
-      const jobIds = new Set(own.map((m) => m.jobId)); // older jobs know neither topic nor material id
-      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && (tid(j.topicId) === t.id || (j.materialId && materialIds.has(j.materialId)) || jobIds.has(j.id)))
+      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && tid(j.topicId) === t.id)
         .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
       return { fromPractice, fromSheets };
     };

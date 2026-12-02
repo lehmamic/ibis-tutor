@@ -26,11 +26,14 @@ import * as material from "./material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
+import * as subjects from "./subjects.ts";
+import { recordPractice } from "./practiceResult.ts";
 import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
 import type { AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import { KidError, forKid } from "./errors.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
@@ -47,7 +50,7 @@ let parentsLoginAt = 0;
 const parentsOpen = () => settings.isAdults() || Date.now() < parentsUntil;
 function unlockParents(): void { parentsLoginAt = Date.now(); parentsUntil = parentsLoginAt + UNLOCKED_MS; }
 function parentsOnly(): void {
-  if (!parentsOpen()) throw new Error("Dafür braucht es das Eltern-Passwort.");
+  if (!parentsOpen()) throw new KidError("Dafür braucht es das Eltern-Passwort.");
   if (!settings.isAdults()) parentsUntil = Math.min(Date.now() + UNLOCKED_MS, parentsLoginAt + UNLOCKED_MAX_MS);
 }
 
@@ -129,7 +132,11 @@ function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
     if (moving && !MOVING_OK.has(channel)) return { error: "Ibis Tutor zieht gerade in einen anderen Ordner um." };
-    try { return await fn(...args); } catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
+    // The window shows only messages written for people (errors.ts); the others go to the log.
+    try { return await fn(...args); } catch (err) {
+      if (!(err instanceof KidError)) console.error(`[${channel}]`, err);
+      return { error: forKid(err) };
+    }
   });
 }
 
@@ -146,18 +153,18 @@ handle("kids:create", async (d: NewKid) => {
     maxMinutes: Math.min(120, Math.max(10, Number(d.maxMinutes) || 30)), freeDays: [3, 6],
     stars: 0, streak: 0, lastDay: null, badges: [], created: new Date().toISOString(),
   };
-  const subjects: Subject[] = (Array.isArray(d.subjects) ? d.subjects : []).filter((s) => SUBJECT_TEMPLATES[s])
+  const chosen: Subject[] = (Array.isArray(d.subjects) ? d.subjects : []).filter((s) => SUBJECT_TEMPLATES[s])
     .map((s) => ({ id: s, ...SUBJECT_TEMPLATES[s], book: "", level: 1, stumblingBlocks: [], material: 0 }));
   await storage.writeKidFile(id, "profile.json", profile);
-  await storage.writeKidFile(id, "subjects.json", subjects);
+  await storage.writeKidFile(id, "subjects.json", chosen);
   await storage.writeKidFile(id, "appointments.json", []);
   return profile;
 });
 
 // Under the same lock as the stars of a practice session (storage.addStars): both rewrite profile.json.
-handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.checkId(id) + "/profile", async () => {
+handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.profileLock(storage.checkId(id)), async () => {
     const p = await storage.readKidFile(id, "profile.json", null as unknown as Profile);
-    if (!p) throw new Error("Kind nicht gefunden");
+    if (!p) throw new KidError("Kind nicht gefunden");
     const old = { ...p };
     if (d.nickname !== undefined) p.nickname = text(d.nickname, 20) || (settings.isAdults() && isAdultProfile(p.id) ? "" : p.nickname); // adults may leave their name empty
     if (d.avatar !== undefined) p.avatar = checkAvatar(d.avatar);
@@ -177,7 +184,7 @@ handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.chec
       old.nickname !== p.nickname && `name "${p.nickname}"`, old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
       old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
     ].filter(Boolean);
-    if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".").catch(() => {});
+    if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".");
     return p;
 }));
 
@@ -191,14 +198,16 @@ handle("kids:delete", async (id: string) => {
 });
 
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
-handle("data:write", (id: string, name: KidFileName, content: KidFiles[KidFileName]) => {
-  if (!storage.UI_WRITABLE.includes(name)) throw new Error("This file is changed through the app, not directly: " + name);
-  const write = () => storage.writeKidFile(id, name, content as never);
-  return name === "subjects.json" ? storage.locked(storage.practiceLock(storage.checkId(id)), write) : write(); // see practiceLock
+// A practice by itself (Practice page) is over: session, stars, flashcards and level (see practiceResult.ts).
+handle("session:save", (id: string, session: Session, level?: number) =>
+  recordPractice(storage.checkId(id), session, typeof level === "number" ? level : undefined));
+// The kid adds a subject on the Fächer page (see subjects.ts).
+handle("subjects:add", async (id: string, d: { name: string; book: string; color: string }) => {
+  const kid = storage.checkId(id);
+  const subject = await subjects.addSubject(kid, { name: text(d?.name, 30), book: text(d?.book, 60), color: text(d?.color, 7) });
+  await pushEvent(kid, `Kid added subject «${subject.name}» (${subject.id}).`);
+  return subject;
 });
-
-// Save a practice session and update stars and the streak (days in a row).
-handle("session:save", (id: string, session: Session) => storage.recordSession(id, session));
 handle("session:list", (id: string) => storage.recentSessions(id));
 
 handle("parents:hasPassword", () => password.hasPassword());
@@ -249,7 +258,7 @@ handle("settings:setMode", async (m: AppMode) => {
   if (m !== "kids" && m !== "adults") throw new Error("Unknown mode");
   if (!(await isFirstStart())) {
     parentsOnly();
-    if (m === "kids" && !(await password.hasPassword())) throw new Error("Lege zuerst ein Eltern-Passwort fest.");
+    if (m === "kids" && !(await password.hasPassword())) throw new KidError("Lege zuerst ein Eltern-Passwort fest.");
   }
   const wasAdults = settings.isAdults();
   await settings.saveSettings({ mode: m });
@@ -261,7 +270,7 @@ handle("settings:setMode", async (m: AppMode) => {
 });
 handle("settings:setModel", async (model: string) => {
   parentsOnly();
-  if (!settings.validModel(model)) throw new Error("Diesen Modellnamen kennt Claude Code nicht.");
+  if (!settings.validModel(model)) throw new KidError("Diesen Modellnamen kennt Claude Code nicht.");
   await settings.saveSettings({ model });
   return settingsView();
 });
@@ -276,7 +285,7 @@ handle("settings:setTheme", async (t: string) => {
 // The first day of the week in the calendars (0 = Sunday, 1 = Monday … 6 = Saturday).
 handle("settings:setWeekStart", async (d: unknown) => {
   parentsOnly();
-  if (!settings.validWeekStart(d)) throw new Error("Diesen Wochentag kennt Ibis nicht.");
+  if (!settings.validWeekStart(d)) throw new KidError("Diesen Wochentag kennt Ibis nicht.");
   await settings.saveSettings({ weekStart: d });
   return settingsView();
 });
@@ -289,7 +298,7 @@ async function folderLock(folder: string): Promise<unknown> {
 }
 function folderChangeable(): void {
   parentsOnly();
-  if (storage.HOME_CHOICE.source === "env") throw new Error("Der Datenordner ist mit IBIS_HOME fest eingestellt.");
+  if (storage.HOME_CHOICE.source === "env") throw new KidError("Der Datenordner ist mit IBIS_HOME fest eingestellt.");
 }
 handle("settings:pickFolder", async () => {
   folderChangeable();
@@ -300,11 +309,11 @@ handle("settings:pickFolder", async () => {
 });
 // The chosen folder is missing: try again (e.g. after plugging in the drive), or go back to ~/.ibis-tutor.
 function restart(): void { setTimeout(() => { ibisHosts.stopAll(); app.relaunch(); app.exit(0); }, 200); }
-handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da."); restart(); return true; });
+handle("settings:retryFolder", () => { if (!storage.HOME_CHOICE.missing) throw new KidError("Der Datenordner ist da."); restart(); return true; });
 handle("settings:defaultFolder", async (pw: string) => {
-  if (!storage.HOME_CHOICE.missing) throw new Error("Der Datenordner ist da.");
+  if (!storage.HOME_CHOICE.missing) throw new KidError("Der Datenordner ist da.");
   const lock = chosenLock();
-  if (lock && !(await password.matches(lock, pw))) throw new Error("Falsches Passwort.");
+  if (lock && !(await password.matches(lock, pw))) throw new KidError("Falsches Passwort.");
   await forgetChosenHome();
   restart();
   return true;
@@ -312,7 +321,7 @@ handle("settings:defaultFolder", async (pw: string) => {
 handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   folderChangeable();
   // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
-  if (how === "copy" && jobs.busyJobs() > 0) throw new Error("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
+  if (how === "copy" && jobs.busyJobs() > 0) throw new KidError("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
   moving = true;
   ibisHosts.stopAll();
   try {
@@ -334,7 +343,7 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
 // Everyone sees when an update is ready and may restart with it. Only the parents look for updates,
 // download one by hand (auto updates off) and change how updates work.
 let updater: Updater | null = null; // null while the data folder is missing (the settings cannot be saved)
-const updaterOrFail = (): Updater => { if (!updater) throw new Error("Updates sind gerade nicht möglich."); return updater; };
+const updaterOrFail = (): Updater => { if (!updater) throw new KidError("Updates sind gerade nicht möglich."); return updater; };
 handle("updates:get", () => updater?.view() ?? null);
 handle("updates:check", () => { parentsOnly(); return updaterOrFail().checkNow(); });
 handle("updates:setAuto", (on: boolean) => { parentsOnly(); return updaterOrFail().setAuto(on === true); });
@@ -365,7 +374,7 @@ handle("claude:avatar", (description: string) => jobs.drawAvatar(text(descriptio
 // Material: no subject to choose first, Claude finds it. A text works like a photo.
 handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer }) => {
   const name = path.basename(String(file.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80);
-  if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new Error("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
+  if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new KidError("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
   const target = path.join(storage.kidFolder(id), "material", Date.now() + "-" + name);
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.writeFile(target, Buffer.from(file.bytes));
@@ -382,13 +391,13 @@ handle("material:correct", (id: string, materialId: string, change: { subject?: 
     goalId: change?.goalId !== undefined ? text(change.goalId, 60) : undefined,
   }, parentsOpen()));
 handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
-handle("material:list", (id: string) => storage.readKidFile(storage.checkId(id), "material.json", []));
+handle("material:list", (id: string) => material.materialList(storage.checkId(id)));
 handle("material:withdraw", async (id: string, materialId: string) => { parentsOnly(); await material.withdrawMaterial(storage.checkId(id), text(materialId, 60)); return true; });
 handle("exercises:make", async (id: string, subjectId: string, topicId: string) => {
   // Waits until the job is written: a topic that is gone is an error the page shows. Claude works in the background.
   const kid = storage.checkId(id);
   const job = await jobs.makeExercises(kid, text(subjectId, 20), () => win?.webContents.send("news", "inbox"), text(topicId, 60));
-  await pushEvent(kid, `Kid asked for new exercises for topic ${job.topicId} (job ${job.id}).`).catch(() => {}); // the job runs anyway
+  await pushEvent(kid, `Kid asked for new exercises for topic ${job.topicId} (job ${job.id}).`);
   return true;
 });
 // Topics of a subject (see topics.ts). The kid may organise them; the engine room checks every id.
@@ -396,7 +405,7 @@ handle("exercises:make", async (id: string, subjectId: string, topicId: string) 
 handle("topics:add", async (id: string, subjectId: string, name: string) => {
   const kid = storage.checkId(id);
   const t = await topics.addTopic(kid, text(subjectId, 20), text(name, 40));
-  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`).catch(() => {}); // saved already: a failed event is no failed change
+  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`);
   return t;
 });
 handle("topics:update", async (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => {
@@ -405,19 +414,19 @@ handle("topics:update", async (id: string, topicId: string, change: { name?: str
     name: change?.name !== undefined ? text(change.name, 40) : undefined,
     status: change?.status === "done" || change?.status === "active" ? change.status : undefined,
   });
-  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`).catch(() => {}); // saved already: a failed event is no failed change
+  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`);
   return t;
 });
 handle("topics:merge", async (id: string, topicId: string, intoId: string) => {
   const kid = storage.checkId(id), from = text(topicId, 60), into = text(intoId, 60);
   const done = await topics.mergeTopic(kid, from, into);
-  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}); its material, words and tasks moved along.`).catch(() => {}); // saved already: a failed event is no failed change
+  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}); its material, words and tasks moved along.`);
   return true;
 });
 handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => {
   const kid = storage.checkId(id), m = text(materialId, 60), t = text(topicId, 60);
   await topics.moveMaterial(kid, m, t);
-  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`).catch(() => {}); // saved already: a failed event is no failed change
+  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`);
   return true;
 });
 handle("inbox:list", (id: string) => jobs.inbox(id));
@@ -505,7 +514,7 @@ handle("worksheets:list", (id: string) => listWorksheets(storage.checkId(id)));
 // The filled-in sheet comes back as a photo. Claude checks it in the background (a resumable job).
 handle("worksheets:return", async (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => {
   if (!/^ws-[a-z0-9-]+$/.test(String(sheetId))) throw new Error("Invalid worksheet");
-  if (!(file?.bytes instanceof ArrayBuffer) || file.bytes.byteLength > 25_000_000) throw new Error("Das Foto ist zu gross.");
+  if (!(file?.bytes instanceof ArrayBuffer) || file.bytes.byteLength > 25_000_000) throw new KidError("Das Foto ist zu gross.");
   await jobs.returnWorksheet(storage.checkId(id), String(sheetId), { name: text(file.name, 80), bytes: file.bytes }, () => win?.webContents.send("news", "worksheets"));
   return true;
 });
@@ -537,7 +546,6 @@ app.whenReady().then(async () => {
     await goals.syncAppointments(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
-    await material.syncMaterialIndex(kid.id).catch(() => 0); // material from older versions gets its entry
   }
   openWindow();
   startUpdates(); // looks for a newer version on GitHub soon, then every few hours

@@ -41,8 +41,6 @@ type KidData = {
 type KidStore = KidData & {
   reload: () => Promise<void>;
   setProfile: (p: Profile) => void;
-  saveSubjects: (s: Subject[]) => Promise<void>;
-  saveCards: (c: Cards) => Promise<void>;
 };
 
 const KidContext = createContext<KidStore | null>(null);
@@ -71,14 +69,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.listWorksheets(kidId),
       ibis.read(kidId, "days.json", {}),
       ibis.read(kidId, "topics.json", []),
-      ibis.read(kidId, "material.json", []),
+      ibis.materialList(kidId), // the entries with what their jobs know (material.ts)
     ]);
-    // A broken topic entry (e.g. after a hand edit) is left out instead of crashing a page.
-    const okTopics = (Array.isArray(topics) ? topics : []).filter((t) => !!t && typeof t.id === "string" && typeof t.subject === "string" && typeof t.name === "string")
-      .map((t) => ({ ...t, status: t.status === "done" ? "done" as const : "active" as const, created: typeof t.created === "string" ? t.created : "" })); // like readTopics in main
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(okTopics), allTopics: okTopics,
-      // A broken material.json (e.g. after a hand edit) gives an empty list, never a crash.
-      material: (Array.isArray(material) ? material : []).filter((m) => !!m && typeof m.id === "string" && typeof m.created === "string") });
+    // The engine room checks every file when it reads it (shared/normalize.ts): no checks needed here.
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(topics), allTopics: topics, material });
   }, [kidId]);
 
   useEffect(() => {
@@ -89,17 +83,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
 
   const store = useMemo<KidStore | null>(() => {
     if (!data) return null;
-    const save = <K extends "subjects" | "cards">(key: K, file: "subjects.json" | "flashcards.json") =>
-      async (value: KidData[K]) => {
-        setData((d) => (d ? { ...d, [key]: value } : d));
-        await ibis.write(kidId, file, value as never);
-      };
     return {
       ...data,
       reload,
       setProfile: (profile) => setData((d) => (d ? { ...d, profile } : d)),
-      saveSubjects: save("subjects", "subjects.json"),
-      saveCards: save("cards", "flashcards.json"),
     };
   }, [data, kidId, reload]);
 

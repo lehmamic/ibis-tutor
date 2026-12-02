@@ -15,7 +15,7 @@ import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
 import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
 import { daysBetween, today } from "../../../shared/dates.ts";
-import { dueWords, nextDifficulty, starsFor, updateCard } from "../../../shared/progress.ts";
+import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
 import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
@@ -67,7 +67,7 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
 }
 
 function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; onEnd: () => void }) {
-  const { profile, setProfile, tasks, words, cards, saveCards, subjects, saveSubjects, reload } = useKid();
+  const { profile, setProfile, tasks, words, cards, reload } = useKid();
   // The list of tasks is chosen once, when the round starts.
   const [list, setList] = useState<Task[]>(() => mode === "flashcards"
     ? dueWords(words.filter((w) => w.subject === subject.id), cards, today(), 10, daysBetween).map(wordTask)
@@ -90,10 +90,10 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
   async function finish() {
     const session: Session = { subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
       total: results.length, correct: results.filter((r) => r.correct).length, stars, tasks: results, ...(stepId ? { stepId } : {}) };
-    const p = await ibis.saveSession(profile.id, session);
+    // The engine room saves the session, the flashcard boxes and the level (practiceResult.ts).
+    const p = await ibis.saveSession(profile.id, session, level !== subject.level ? level : undefined);
     if (stepId) await ibis.updateStep(profile.id, stepId, { status: "done" });
     if (!failed(p)) setProfile(p);
-    if (level !== subject.level) await saveSubjects(subjects.map((s) => (s.id === subject.id ? { ...s, level } : s)));
     await reload();
     setSaved(true);
   }
@@ -112,7 +112,6 @@ function Round({ subject, mode, stepId, onEnd }: { subject: Subject; mode: "mixe
     const record: SessionTask = { topic: task.topic, level: task.level, correct, attempts: attempt, tag: correct ? undefined : lastCheck?.tag || result.tag || task.topic, wordId: task.wordId };
     const all = [...results, record];
     setResults(all);
-    if (task.wordId) saveCards(updateCard(cards, task.wordId, correct, today()));
     if (mode === "flashcards" && !correct && task.wordId && !list.slice(index + 1).some((t) => t.wordId === task.wordId)) setList([...list, task]); // once more at the end
     if (mode === "mixed") {
       const change = nextDifficulty(level, all.slice(-2).map((r) => r.correct));

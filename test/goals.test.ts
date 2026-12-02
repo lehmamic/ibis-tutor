@@ -103,8 +103,8 @@ test("an exam can be changed: the appointment moves along and steps after the ne
   assert.ok(open.every((s) => s.date < newDate));
   assert.ok(open.length < steps.length);
   assert.match((await learning.takeEvents(KID)).at(-1)!.text, /changed goal "Prüfung Unité 3".*re-plan/);
-  await assert.rejects(goals.updateGoal(KID, goal.id, { date: addDays(now, -1) }, "kid"), /future/);
-  await assert.rejects(goals.updateGoal(KID, goal.id, { subject: "nope" }, "kid"), /Unknown subject/);
+  await assert.rejects(goals.updateGoal(KID, goal.id, { date: addDays(now, -1) }, "kid"), /Zukunft/);
+  await assert.rejects(goals.updateGoal(KID, goal.id, { subject: "nope" }, "kid"), /Fach gibt es nicht/);
 });
 
 test("a goal can be deleted: its open steps and its exam appointment go away", async () => {

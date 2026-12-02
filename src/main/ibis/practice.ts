@@ -13,11 +13,12 @@ import path from "node:path";
 import * as storage from "../storage.ts";
 import { updateStep } from "../goals.ts";
 import { pushEvent } from "../learning.ts";
+import { recordPractice } from "../practiceResult.ts";
 import { makeVariant } from "../clean.ts";
 import { checkNumber, checkWord, type CheckResult } from "../../shared/check.ts";
 import { wordTask } from "../../shared/content.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
-import { REST_DAYS, dueWords, starsFor, updateCard } from "../../shared/progress.ts";
+import { REST_DAYS, dueWords, starsFor } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics } from "../topics.ts";
@@ -329,19 +330,7 @@ async function saveRuns(kidId: string, info: PracticeOptions & { subjectId: stri
     correct: right, stars: runs.reduce((n, r) => n + starsOf(r), 0), tasks, summary,
     ...(info.goalId ? { goalId: info.goalId } : {}), ...(info.stepId ? { stepId: info.stepId } : {}), ...(info.topicId ? { topicId: info.topicId } : {}),
   };
-  await storage.recordSession(kidId, session);
-  let cards = await storage.readKidFile(kidId, "flashcards.json", {});
-  for (const t of tasks) if (t.wordId) cards = updateCard(cards, t.wordId, t.correct, today());
-  await storage.writeKidFile(kidId, "flashcards.json", cards);
-  // Under the practice lock: taking over material at the same moment rewrites the subjects too.
-  if (level !== undefined) await storage.locked(storage.practiceLock(kidId), async () => {
-    const subjects = await storage.readKidFile(kidId, "subjects.json", []);
-    const s = subjects.find((x) => x.id === info.subjectId);
-    if (s) {
-      s.level = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(level))));
-      await storage.writeKidFile(kidId, "subjects.json", subjects);
-    }
-  });
+  await recordPractice(kidId, session, level);
   return { right, total: runs.length };
 }
 
