@@ -143,7 +143,8 @@ test("a check that was interrupted is started again at the next start", async ()
   await writeWorksheet(KID, sheet);
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-77.json"), { id: "job-77", kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: "ma", subject: "Mathe", title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() });
   assert.ok((await jobs.resumeJobs(() => {})) >= 1);
-  await new Promise((r) => setTimeout(r, 50));
+  // waits for the job instead of a fixed time: the CI machine can be slow
+  for (let i = 0; i < 100 && (await jobs.inbox(KID)).find((j) => j.id === "job-77")?.status === "running"; i++) await new Promise((r) => setTimeout(r, 20));
   const job = (await jobs.inbox(KID)).find((j) => j.id === "job-77")!;
   assert.equal(job.status, "failed");
   assert.match(job.error!, /Foto/);
