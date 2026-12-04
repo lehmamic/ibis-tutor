@@ -17,6 +17,7 @@ import path from "node:path";
 import { kidFolder, locked, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
+import { retagTopic } from "./goals.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -109,6 +110,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
     await retag(kidId, { topics: new Set([from.id]) }, into.id);
+    await retagTopic(kidId, from.id, into.id); // learning goals and plan steps (plan lock, see goals.ts)
     return { from, into }; // the topics the ids led to (an id may have been merged before)
   });
 }

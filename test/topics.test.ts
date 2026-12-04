@@ -357,3 +357,20 @@ test("a topic Ibis made for material stays while a learning goal or an open step
   await storage.writeKidFile(KID, "goals.json", before.goals);
   await storage.writeKidFile(KID, "plan.json", before.plan);
 });
+
+test("merging moves learning goals and plan steps to the topic it went into; later goal changes keep it", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const b = await topics.addTopic(KID, "fr", "Unité 2");
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-m", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [a.id, b.id], status: "active", created: "2026-12-01" }]);
+  await storage.writeKidFile(KID, "plan.json", [
+    { id: "s-open", goalId: "g-m", subject: "fr", date: "2099-01-05", minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: a.id, status: "open" },
+    { id: "s-done", goalId: "g-m", subject: "fr", date: "2026-11-05", minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: a.id, status: "done" },
+  ]);
+  await topics.mergeTopic(KID, a.id, b.id);
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", []))[0].topicIds, [b.id], "the goal holds the topic once");
+  assert.deepEqual((await storage.readKidFile(KID, "plan.json", [])).map((s) => s.topicId), [b.id, b.id]);
+  const { updateGoal } = await import("../src/main/goals.ts");
+  await updateGoal(KID, "g-m", { title: "Neuer Titel" }, "ibis");
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === "s-open")?.topicId, b.id, "a change without topics keeps the step on its topic");
+});

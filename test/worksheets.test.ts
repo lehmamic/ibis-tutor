@@ -185,14 +185,17 @@ test("stepForSheet: a free sheet does the next open step that practises the same
     step("otherGoal", { goalId: "g-2", focus: ["Nachbarzahlen"], date: "2026-11-22" }),
   ];
   const ownSheet = { ...topicSheet, id: "ws-c", stepId: "taken" };
-  assert.equal(check.stepForSheet(topicSheet, plan, [ownSheet])?.id, "later");
-  assert.equal(check.stepForSheet(topicSheet, plan, [])?.id, "taken"); // loose topic match, earliest first
-  assert.equal(check.stepForSheet(mixedSheet, plan, [ownSheet])?.id, "mixed");
-  assert.equal(check.stepForSheet({ ...topicSheet, focus: ["Brüche"], tasks: [task(1)] }, plan.filter((s) => s.focus.length), [ownSheet]), undefined);
-  assert.equal(check.stepForSheet({ ...mixedSheet, test: true }, plan, [])?.id, "test");
+  const topics = [{ id: "tp-z", subject: "ma", name: "Runden", status: "active" as const, created: "2026-11-01" }, { id: "tp-old", subject: "ma", name: "Runden alt", status: "active" as const, created: "2026-11-01", mergedInto: "tp-z" }];
+  assert.equal(check.stepForSheet(topicSheet, plan, [ownSheet], topics)?.id, "later");
+  assert.equal(check.stepForSheet(topicSheet, plan, [], topics)?.id, "taken"); // loose topic match, earliest first
+  assert.equal(check.stepForSheet(mixedSheet, plan, [ownSheet], topics)?.id, "mixed");
+  assert.equal(check.stepForSheet({ ...topicSheet, focus: ["Brüche"], tasks: [task(1)] }, plan.filter((s) => s.focus.length), [ownSheet], topics), undefined);
+  assert.equal(check.stepForSheet({ ...mixedSheet, test: true }, plan, [], topics)?.id, "test");
   // a sheet of one topic (topics.json) does the step on that topic first, even a later one with another focus
   const onTopic = [...plan, step("topicStep", { topicId: "tp-z", focus: ["Runden"], date: "2026-12-10" })];
-  assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-z" }, onTopic, [])?.id, "topicStep");
+  assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-z" }, onTopic, [], topics)?.id, "topicStep");
+  // a sheet made before its topic was merged still does the step on the topic it went into
+  assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-old" }, onTopic, [], topics)?.id, "topicStep");
 });
 
 test("a free sheet that comes back checked ticks off the matching step", async () => {

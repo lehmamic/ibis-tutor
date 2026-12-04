@@ -13,7 +13,7 @@ import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
 import { canonicalTopic } from "../shared/topics.ts";
-import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, TopicLevel } from "../shared/types.ts";
+import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
 export type NewStep = { date: string; minutes: number; kind: StepKind; title: string; focus?: string[]; topicId?: string };
@@ -27,6 +27,9 @@ const cleanTopics = (list: unknown[]) => list.map((t) => text(t, TOPIC_LENGTH)).
 // The topics of a goal: live topics of its subject (a merged id leads to the one that took over).
 export const MAX_GOAL_TOPICS = 10;
 const TOPIC_GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
+// The live topics of a subject among these ids, without doubles. Ids of other subjects or of removed topics drop out.
+const liveIds = (topics: Topic[], subject: string, ids: (string | undefined)[]): string[] =>
+  [...new Set(ids.map((id) => canonicalTopic(topics, id)).filter((t): t is Topic => t?.subject === subject).map((t) => t.id))];
 async function goalTopics(kidId: string, subject: string, ids: unknown[]): Promise<string[]> {
   const topics = await readKidFile(kidId, "topics.json", []);
   const found = ids.map((id) => canonicalTopic(topics, typeof id === "string" ? id : undefined));
@@ -89,7 +92,7 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
     const all = await readKidFile(kidId, "topics.json", []);
     const topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds)
-      : (goal.topicIds ?? []).filter((id) => canonicalTopic(all, id)?.subject === goal.subject);
+      : liveIds(all, goal.subject, goal.topicIds ?? []);
     if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
     await writeKidFile(kidId, "goals.json", goals);
@@ -113,6 +116,22 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`].filter(Boolean).join(", ");
     await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
     return goal;
+  });
+}
+
+// A topic was merged into another one (topics.ts, mergeTopic): goals and plan steps take the id of the topic
+// it went into, like words and tasks do. Runs while the merge holds the content lock; lock order is always
+// content, then plan (nothing here ever takes the content lock), so the two cannot wait for each other.
+export function retagTopic(kidId: string, fromId: string, intoId: string): Promise<void> {
+  return locked(kidId, async () => {
+    const goals = await readKidFile(kidId, "goals.json", []);
+    const onIt = goals.filter((g) => g.topicIds?.includes(fromId));
+    for (const g of onIt) g.topicIds = [...new Set(g.topicIds!.map((id) => (id === fromId ? intoId : id)))];
+    if (onIt.length) await writeKidFile(kidId, "goals.json", goals);
+    const plan = await readKidFile(kidId, "plan.json", []);
+    const steps = plan.filter((s) => s.topicId === fromId);
+    for (const s of steps) s.topicId = intoId;
+    if (steps.length) await writeKidFile(kidId, "plan.json", plan);
   });
 }
 

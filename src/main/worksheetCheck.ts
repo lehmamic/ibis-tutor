@@ -17,7 +17,8 @@ import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./lear
 import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+import { sameTopic } from "../shared/topics.ts";
+import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");
@@ -73,13 +74,14 @@ function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): Ses
 
 // A free sheet: which open plan step does it do? Steps that already have their own sheet do not count.
 // A topic sheet does a step with that topic; a mixed sheet a mixed step first. The earliest date wins (late steps first).
-export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[]): PlanStep | undefined {
+export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[], allTopics: Topic[]): PlanStep | undefined {
   const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId));
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
   const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
   const mixed = topics.length !== 1;
-  // A sheet of one topic (topics.json) does a step on that topic first.
-  const onTopic = (s: PlanStep) => !!sheet.topicId && s.topicId === sheet.topicId;
+  // A sheet of one topic (topics.json) does a step on that topic first. Sheets keep the id they were made with,
+  // so a sheet from before a merge still finds the step (sameTopic follows the merge).
+  const onTopic = (s: PlanStep) => sameTopic(allTopics, s.topicId, sheet.topicId);
   const fits = (s: PlanStep) => onTopic(s) || (s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics)));
   const rank = (s: PlanStep) => (onTopic(s) ? -1 : mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
   const open = plan
@@ -93,7 +95,7 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
   let matched = "";
   if (!sheet.stepId) {
-    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId));
+    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId), await storage.readKidFile(kidId, "topics.json", []));
     if (step) {
       sheet.stepId = step.id;
       sheet.goalId ??= step.goalId;
