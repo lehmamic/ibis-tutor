@@ -37,8 +37,9 @@ export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
 // The picks that count for a goal of this subject. A form keeps the picks of every subject, so choosing another
 // subject by mistake and going back loses nothing; only these are saved.
 export function useTopicsOf(ids: string[], subject: string): string[] {
-  const { topics } = useKid();
-  return ids.filter((id) => topics.some((t) => t.id === id && t.subject === subject));
+  const { allTopics } = useKid();
+  // a picked id merged meanwhile counts as the topic it went into
+  return [...new Set(ids.map((id) => canonicalTopic(allTopics, id)).filter((t) => t?.subject === subject).map((t) => t!.id))];
 }
 
 export function TopicPicker({ subject, value, onChange }: { subject: string; value: string[]; onChange: (ids: string[]) => void }) {

@@ -200,10 +200,13 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const [subject, setSubject] = useState(goal.subject);
   const [topics, setTopics] = useState(goal.topics.join("\n"));
   const current = useGoalTopics(goal); // live ids: a merged topic shows (and is saved) as the one that took over
-  const [topicIds, setTopicIds] = useState(() => current.map((t) => t.id)); // picks of every subject (TopicPicker)
+  const [opened] = useState(() => current.map((t) => t.id)); // the topics when the form opened
+  const [topicIds, setTopicIds] = useState(opened); // picks of every subject (TopicPicker)
   const chosen = useTopicsOf(topicIds, subject);
-  // Topics are only sent when the kid changed them here: a topic added or merged meanwhile is not undone.
-  const topicsChanged = subject !== goal.subject || chosen.join() !== current.map((t) => t.id).join();
+  // Topics are only sent when the kid changed them here (compared with what the form opened with, both resolved
+  // now): a topic added or merged meanwhile is not undone.
+  const openedNow = useTopicsOf(opened, goal.subject);
+  const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join();
   const [confirm, setConfirm] = useState(false); // deleting needs a second click
   const [error, setError] = useState("");
   return (

@@ -123,6 +123,12 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
   const free = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topicId: "tp-z" }, print);
   assert.equal(free.goalId, "g-1");
   assert.equal(free.topicId, "tp-z");
+  // Ibis makes a free sheet on one topic of a goal over several: only that topic's tasks (what it says it is about)
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-zy", kind: "topic", subject: "ma", title: "Zwei", topics: [], topicIds: ["tp-z", "tp-y"], status: "active", created: "2026-11-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => ({ ...t, topicId: i < 5 ? "tp-z" : "tp-y" })));
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-zy", topicId: "tp-z", taskIds: ["t-1", "t-2", "t-3", "t-9"] }, print), /\[tp-z\].*t-9/);
+  assert.equal((await sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-zy", topicId: "tp-z", taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print)).topicId, "tp-z");
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => (i < 5 ? { ...t, topicId: "tp-z" } : t)));
   // a goal with topics: a free sheet on another topic is refused, in words the kid reads
   await storage.writeKidFile(KID, "goals.json", [{ id: "g-t", kind: "topic", subject: "ma", title: "Andere", topics: [], topicIds: ["tp-y"], status: "active", created: "2026-11-01" }]);
   await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "g-t", topicId: "tp-z" }, print), /gehört nicht zu diesem Lernziel/);
@@ -224,6 +230,10 @@ test("stepForSheet: a free sheet does the next open step whose scope holds all i
   assert.equal(check.stepForSheet(sheet(of(undefined, "tp-y", "tp-z", undefined)), [step("all")], [], { topics, goals: wide, tasks: [] })?.id, "all");
   // the step on the sheet's topic wins over the whole subject, even when it is later
   assert.equal(check.stepForSheet(onZ, [step("all", { date: "2026-11-01" }), step("z", { topicId: "tp-z", date: "2026-12-20" })], [], { topics, goals: wide, tasks: [] })?.id, "z");
+  // a sheet of one topic from a topic page (no goal) does not do a step over the whole subject; one for its goal does
+  const fromTopicPage = sheet(of("tp-z", "tp-z", "tp-z", "tp-z"), { goalId: undefined });
+  assert.equal(check.stepForSheet(fromTopicPage, [step("all")], [], { topics, goals: wide, tasks: [] }), undefined);
+  assert.equal(check.stepForSheet(onZ, [step("all")], [], { topics, goals: wide, tasks: [] })?.id, "all");
 });
 
 test("stepForSheet reads the topics its tasks have now: material moved after printing takes the sheet along", () => {

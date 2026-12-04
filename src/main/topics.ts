@@ -156,6 +156,8 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined, mo
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId);
   if (!topic?.fromMaterial || (await inUse(kidId, topics, topic))) return;
+  // a topic of the kid went into it (also before mergeTopic cleared fromMaterial): the kid decided about it
+  if (topics.some((t) => t.mergedInto === topic.id && !t.fromMaterial)) return;
   const into = canonicalTopic(topics, movedTo);
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
   await locked(planLock(kidId), async () => {

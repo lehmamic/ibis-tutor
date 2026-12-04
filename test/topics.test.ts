@@ -406,6 +406,17 @@ test("a level the kid gave a topic counts for the topic it went into, also when 
   assert.deepEqual(await goals.setTopicLevels(KID, "g-l", { [a.id]: "known" }, "kid"), { [b.id]: "known" });
 });
 
+test("an Ibis topic a kid's topic went into before this version stays, so the kid's topic keeps leading somewhere", async () => {
+  await setUp();
+  const m = await waitingJob("job-96", { suggestedTopic: "Von Ibis alt" });
+  await jobs.decide(KID, "job-96", true);
+  const ibisTopic = (await read("topics.json")).find((t) => t.name === "Von Ibis alt")!;
+  // as an older version merged it: the kid's topic points to it, and it kept fromMaterial
+  await storage.writeKidFile(KID, "topics.json", [...(await read("topics.json")), { id: "tp-kid", subject: "fr", name: "Meins alt", status: "active", created: "", mergedInto: ibisTopic.id }]);
+  await material.withdrawMaterial(KID, m);
+  assert.ok((await read("topics.json")).some((t) => t.id === ibisTopic.id));
+});
+
 test("a topic Ibis made becomes the kid's when the kid merges another topic into it: it never goes away by itself", async () => {
   await setUp();
   const m = await waitingJob("job-95", { suggestedTopic: "Von Ibis" });

@@ -57,17 +57,19 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
   const goalId = step?.goalId ?? input.goalId;
   const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
-  const scope = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
-  const of = step ? `Step ${step.id}` : `Goal ${goal?.id}`;
-  const outside = tasks.filter((t) => !inScope(topics, scope, all.find((x) => x.id === t.id.replace(/~w\d+$/, ""))?.topicId)).map((t) => t.id);
-  if (outside.length) throw new Error(`${of} practises the topics [${scope.join(", ")}]: use only their tasks (list_tasks with stepId, or with topicId). Not in them: ${outside.join(", ")}.`);
-  // The sheet's topic: the one topic of its scope (so a sheet and its step never disagree), else the one given (a
-  // live topic of this subject inside the scope; a merged id leads on), else the one all its tasks come from.
-  // Only Ibis passes a topicId that can be wrong (the app passes checked ones): the errors are for Ibis.
+  const outer = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
+  // The topic given (only Ibis passes one that can be wrong; the app passes checked ones): a live topic of this
+  // subject inside the step's or goal's scope (a merged id leads on). The errors are for Ibis.
   const given = input.topicId ? canonicalTopic(topics, input.topicId) : undefined;
   if (input.topicId && (!given || given.subject !== subject.id)) throw new Error(`Unknown topic ${input.topicId} for subject ${subject.id}. Use a topic id of this subject from get_overview, or leave topicId out.`);
-  if (given && !inScope(topics, scope, given.id)) throw new Error(`${of} practises the topics [${scope.join(", ")}], not ${given.id}. Leave topicId out or use one of them.`);
-  const topic = scope.length === 1 ? canonicalTopic(topics, scope[0]) : given ?? oneTopic(topics, tasks.map((t) => t.topicId));
+  if (given && !inScope(topics, outer, given.id)) throw new Error(`${of} practises the topics [${outer.join(", ")}], not ${given.id}. Leave topicId out or use one of them.`);
+  // A free sheet on a topic holds only that topic's tasks: what it says it is about is its scope.
+  const scope = given && !step ? [given.id] : outer;
+  const outside = tasks.filter((t) => !inScope(topics, scope, all.find((x) => x.id === t.id.replace(/~w\d+$/, ""))?.topicId)).map((t) => t.id);
+  if (outside.length) throw new Error(`${of} practises the topics [${scope.join(", ")}]: use only their tasks (list_tasks with stepId, or with topicId). Not in them: ${outside.join(", ")}.`);
+  // The sheet's topic: the one topic of its scope (so a sheet and its step never disagree), else the one all its tasks come from.
+  const topic = scope.length === 1 ? canonicalTopic(topics, scope[0]) : oneTopic(topics, tasks.map((t) => t.topicId));
   const sheet: WorksheetRecord = {
     id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,

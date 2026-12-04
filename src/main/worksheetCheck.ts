@@ -16,7 +16,7 @@ import { updateStep } from "./goals.ts";
 import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import { inScope, liveScope, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
+import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, Goal, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -86,6 +86,9 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   return plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
     .filter((s) => taskTopics.every((id) => inScope(allTopics, scopeOf(s), id)))
+    // A step over the whole subject (its goal has no topics) names no topic: a sheet of one topic does it only when
+    // it was made for its goal; a sheet from a topic page does not count for it.
+    .filter((s) => scopeOf(s).length > 0 || !oneTopic(allTopics, taskTopics) || sheet.goalId === s.goalId)
     .sort((a, b) => width(a) - width(b) || a.date.localeCompare(b.date))[0];
 }
 
