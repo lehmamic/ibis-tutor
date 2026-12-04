@@ -6,7 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { toolMaker } from "./toolMaker.ts";
 import { addGoal, dropGoal, planGoal, updateGoal, updateStep } from "../goals.ts";
-import { findSubject, listDueWords, listTasks } from "./library.ts";
+import { checkTopicFor, findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
 import { addMaterialText } from "../jobs.ts";
 import type { TalkEpisode } from "./talk.ts";
@@ -56,7 +56,10 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
 
   tool("list_tasks", "Approved tasks of a subject: id, topic, level, kind, question, and how often they were answered right or wrong lately. topicId: only the tasks of that topic (for a sheet of a step on a topic).",
     { subjectId: z.string(), topicId: z.string().optional(), topic: z.string().optional(), level: z.number().int().min(1).max(5).optional(), limit: z.number().int().min(1).max(60).optional() },
-    async (a) => listTasks(id, await findSubject(id, a.subjectId), a, a.topicId ? [a.topicId] : undefined));
+    async (a) => {
+      const subject = await findSubject(id, a.subjectId);
+      return listTasks(id, subject, a, a.topicId ? [await checkTopicFor(id, subject, a.topicId)] : undefined);
+    });
 
   tool("list_due_words", "Flashcard words of a subject that are due today (spaced repetition).",
     { subjectId: z.string(), limit: z.number().int().min(1).max(30).optional() }, async (a) => listDueWords(id, (await findSubject(id, a.subjectId)).id, a.limit));

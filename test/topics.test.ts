@@ -398,3 +398,25 @@ test("material for a goal that names its topics adds its topic to the goal; a go
   await topics.moveMaterial(KID, m.id, u4.id);
   assert.ok((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === "g-t")!.topicIds!.includes(u4.id));
 });
+
+test("the goal topic link is made once: a topic the kid took out of the goal does not come back", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité A");
+  const b = await topics.addTopic(KID, "fr", "Unité B");
+  const c = await topics.addTopic(KID, "fr", "Unité C");
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-o", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [a.id], status: "active", created: "2026-12-01" }]);
+  await waitingJob("job-81", { topicId: b.id, goalId: "g-o" });
+  await jobs.decide(KID, "job-81", true);
+  const goalTopics = async () => (await storage.readKidFile(KID, "goals.json", []))[0].topicIds;
+  assert.deepEqual(await goalTopics(), [a.id, b.id], "approved for the goal: its topic joins");
+  const { updateGoal } = await import("../src/main/goals.ts");
+  await updateGoal(KID, "g-o", { topicIds: [a.id] }, "kid"); // the kid takes B out
+  const m = (await entries()).find((e) => e.topicId === b.id)!;
+  await material.correctMaterial(KID, m.id, { topics: ["Neu"], goalId: "g-o" }, true); // the parents fix the tags (the form sends the goal again)
+  assert.deepEqual(await goalTopics(), [a.id], "an edit is no new link");
+  await topics.moveMaterial(KID, m.id, c.id);
+  assert.deepEqual(await goalTopics(), [a.id], "a move from a topic the goal no longer has: the goal does not follow");
+  await updateGoal(KID, "g-o", { topicIds: [a.id, c.id] }, "kid");
+  await topics.moveMaterial(KID, m.id, b.id);
+  assert.deepEqual(await goalTopics(), [a.id, c.id, b.id], "a move from a topic of the goal: the goal follows");
+});

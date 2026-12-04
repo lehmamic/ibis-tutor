@@ -133,7 +133,7 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   const now = await readTopics(kidId);
   const target = canonicalTopic(now, topic.id);
   if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
-  if (job.status === "approved") await addMaterialTopic(kidId, { ...job, topicId: topic.id }); // material for a goal: its new topic joins the goal
+  if (job.status === "approved") await addMaterialTopic(kidId, { ...job, topicId: topic.id }, before ?? ""); // the goal follows its material, if it had the old topic
   await dropIfEmpty(kidId, before);
 }
 

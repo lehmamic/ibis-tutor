@@ -142,16 +142,21 @@ export function retagTopic(kidId: string, fromId: string, intoId: string): Promi
   });
 }
 
-// Material made for a goal (job.goalId) is part of it: when the material is approved or moved, its topic joins
-// the goal's topics, so practice and sheets of the goal reach it and the topic page shows the goal. A goal that
-// names no topics is about the whole subject already and stays so. Callers hold the content lock (order content, then plan).
-export function addMaterialTopic(kidId: string, material: { goalId?: string; topicId?: string; subjectId: string; title: string }): Promise<void> {
+// Material made for a goal (job.goalId) is part of it. When that link is made (the material is approved, or it is
+// given the goal), its topic joins the goal's topics, so practice and sheets of the goal reach it. When the material
+// moves to another topic (`from`: the topic it had), the goal follows only if it still has that old topic.
+// It is a link made once, never a sync: a topic the kid took out of the goal is never put back.
+// A goal that names no topics is about the whole subject already and stays so. Callers hold the content lock (order content, then plan).
+export function addMaterialTopic(kidId: string, material: { goalId?: string; topicId?: string; subjectId: string; title: string }, from?: string): Promise<void> {
   if (!material.goalId || !material.topicId) return Promise.resolve();
   return locked(kidId, async () => {
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === material.goalId);
-    const topic = canonicalTopic(await readKidFile(kidId, "topics.json", []), material.topicId);
+    const all = await readKidFile(kidId, "topics.json", []);
+    const topic = canonicalTopic(all, material.topicId);
     if (!goal || goal.status !== "active" || !goal.topicIds?.length || !topic || topic.subject !== goal.subject || goal.subject !== material.subjectId) return;
+    const old = from === undefined ? undefined : canonicalTopic(all, from);
+    if (from !== undefined && (!old || !goal.topicIds.some((id) => canonicalTopic(all, id)?.id === old.id))) return; // the goal did not have the old topic
     if (goal.topicIds.includes(topic.id) || goal.topicIds.length >= MAX_GOAL_TOPICS) return;
     goal.topicIds = [...goal.topicIds, topic.id];
     await writeKidFile(kidId, "goals.json", goals);

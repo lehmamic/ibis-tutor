@@ -6,9 +6,12 @@
 // This migration links what is clear without guessing: an active goal without topics whose subject has
 // exactly one topic gets that topic, and so do its open steps. Every other goal stays as it is; the kid or
 // Ibis chooses its topics later (until then its steps practise the whole subject, like before).
+// A step on a topic is done only by a sheet of that topic, and a sheet's topic comes from its tasks
+// (shared/topics.ts, sheetTopic). So the task copies on older worksheets get the topic of the task they were
+// copied from (a variant "<id>~w<n>" from its base), and a sheet printed before the update still does its step.
 // Never change this file once shipped; a fix is a new migration.
 //
-// Safe to run twice: only goals without topicIds and steps without topicId are changed, and only
+// Safe to run twice: only goals without topicIds, steps and sheet tasks without topicId are changed, and only
 // changed files are written.
 
 import fs from "node:fs/promises";
@@ -43,7 +46,30 @@ async function migrateKid(folder: string, log: (m: string) => void): Promise<voi
   }
   if (JSON.stringify(goals) !== before.goals) await writeJson(files.goals, goals);
   if (JSON.stringify(plan) !== before.plan) await writeJson(files.plan, plan);
-  if (linked || steps) log(`${path.basename(folder)}: ${linked} goal(s) linked to their topic, ${steps} open step(s)`);
+  const sheets = await tagSheets(folder);
+  if (linked || steps || sheets) log(`${path.basename(folder)}: ${linked} goal(s) linked to their topic, ${steps} open step(s), ${sheets} worksheet(s)`);
+}
+
+// The task copies on worksheets take the topic of their task in tasks.json. Returns how many sheets changed.
+async function tagSheets(folder: string): Promise<number> {
+  const topicOf = new Map((await list(path.join(folder, "tasks.json")))
+    .filter((t) => typeof t.id === "string" && typeof t.topicId === "string").map((t) => [t.id as string, t.topicId as string]));
+  let names: string[] = [];
+  try { names = (await fs.readdir(path.join(folder, "worksheets"))).filter((n) => n.endsWith(".json")); } catch { return 0; }
+  let changed = 0;
+  for (const name of names) {
+    const file = path.join(folder, "worksheets", name);
+    const sheet = await readJson<unknown>(file, null);
+    if (!sheet || typeof sheet !== "object" || !Array.isArray((sheet as Item).tasks)) continue; // broken: left alone
+    let any = false;
+    for (const t of (sheet as Item).tasks as unknown[]) {
+      if (!t || typeof t !== "object" || (t as Item).topicId || typeof (t as Item).id !== "string") continue;
+      const topicId = topicOf.get(((t as Item).id as string).replace(/~w\d+$/, ""));
+      if (topicId) { (t as Item).topicId = topicId; any = true; }
+    }
+    if (any) { await writeJson(file, sheet); changed++; }
+  }
+  return changed;
 }
 
 export const goalTopics: Migration = {

@@ -544,6 +544,14 @@ test("v6: a goal whose subject has one topic gets it, and so do its open steps; 
   assert.deepEqual((await read(home, "goals.json")).map((g: { topicIds?: string[] }) => g.topicIds), [["tp-ma-bisher"], ["tp-fr-2"], ["tp-de"], undefined]);
   assert.deepEqual((await read(home, "plan.json")).map((s: { topicId?: string }) => s.topicId), ["tp-ma-bisher", undefined, "tp-fr-2", undefined]);
 
+  // a sheet printed before the update: its task copies get their task's topic (a variant its base's), so it still does its step
+  await write(path.join(home, "kids/kim/tasks.json"), [{ id: "t-1", subject: "ma", topicId: "tp-ma-bisher" }, { id: "t-2", subject: "ma" }]);
+  await write(path.join(home, "kids/kim/worksheets/ws-old.json"), { id: "ws-old", subject: "ma", tasks: [{ id: "t-1" }, { id: "t-1~w1" }, { id: "t-2" }, { id: "t-3", topicId: "tp-x" }] });
+  await write(path.join(home, "kids/kim/worksheets/ws-broken.json"), "{ not json");
+  await run(home);
+  const sheet = JSON.parse(await fs.readFile(path.join(home, "kids/kim/worksheets/ws-old.json"), "utf8"));
+  assert.deepEqual(sheet.tasks.map((t: { topicId?: string }) => t.topicId), ["tp-ma-bisher", "tp-ma-bisher", undefined, "tp-x"]);
+
   // broken or missing files do not crash
   const broken = await tempDir("v6b");
   await write(path.join(broken, "kids/kim/goals.json"), "{ not json");

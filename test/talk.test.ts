@@ -80,6 +80,8 @@ test("talk tools: goals, plan, steps", async () => {
   assert.ok((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === topicGoal.id && s.status === "open").every((s) => !s.topicId), "open steps lose a topic the goal no longer has");
 
   assert.equal((await call("list_tasks", { subjectId: "fr" })).json().tasks[0].id, "t-1");
+  const typo = await call("list_tasks", { subjectId: "fr", topicId: "tp-typo" });
+  assert.ok(typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text), "a wrong topic id is an error, not an empty list");
   assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
 });
 
