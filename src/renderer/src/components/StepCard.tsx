@@ -64,23 +64,27 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   // The step's scope (shared/topics.ts): its topic, else its goal's topics. The card never widens it by itself:
   // when a way the card offers has too little in the scope (scopeEnough, the same rule as the start and the sheet),
-  // it says so and offers «Diesmal ganzes Fach». Only that click (wide) makes the buttons practise the whole subject;
-  // without it a thin way fails with the reason from the main process.
+  // it says so and offers «Diesmal ganzes Fach». That click (wide) widens only the ways that are too thin (wideFor):
+  // a practice test whose topic is too thin for a sheet still runs on screen inside its topic.
   const scope = liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)));
   const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
   const inIt = <T extends { subject: string; topicId?: string }>(all: T[]) => scopeItems(allTopics, step.subject, scope, all).length;
   const [wide, setWide] = useState(false);
   const onScreen: ScopeUse = step.kind === "flashcards" ? "flashcards" : "screen";
-  const ways: ScopeUse[] = step.kind === "homework" ? [] : onPaper ? ["sheet"] : step.kind === "practiceTest" ? (step.medium === "screen" ? ["screen"] : ["sheet", "screen"]) : [onScreen];
+  const canPrint = !done && step.status !== "skipped" && !onPaper && (step.kind === "practice" || step.kind === "review"); // «Auf Papier machen» in the menu
+  // Every way the card offers, the menu included, so no way can fail on a thin scope without the card saying so.
+  const ways: ScopeUse[] = step.kind === "homework" ? [] : onPaper ? ["sheet"] : step.kind === "practiceTest" ? (step.medium === "screen" ? ["screen"] : ["sheet", "screen"]) : [onScreen, ...(canPrint ? ["sheet" as const] : [])];
   const thin = scope.length ? ways.filter((u) => !scopeEnough(u, inIt(tasks), inIt(words))) : []; // the ways with too little
-  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, wide).then((e) => e || ""));
-  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wide }));
+  const wideFor = (use: ScopeUse) => wide && thin.includes(use);
+  const onlySheet = thin.length === 1 && thin[0] === "sheet";
+  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, wideFor(mode === "test" ? "screen" : onScreen)).then((e) => e || ""));
+  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
   const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
   const toPaper = run(async () => {
     setMaking(true);
     try {
-      const made = await ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wide });
+      const made = await ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") });
       return failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
     } finally {
       setMaking(false);
@@ -98,7 +102,6 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
     return () => clearTimeout(t);
   }, [moving]);
   const canTick = open || (done && editable);
-  const canPrint = open && !onPaper && (step.kind === "practice" || step.kind === "review");
 
   const start = open && (making ? <Pill><Icon of={Printer} size={14} /> Blatt wird erstellt …</Pill> : (
     <>
@@ -120,7 +123,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       {step.kind === "practiceTest" && !step.medium && (
         <>
           <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
-          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, wide); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
+          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, wideFor("screen")); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
         </>
       )}
       {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
@@ -164,13 +167,11 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           </Move>
         )}
         {open && thin.length > 0 && !sheet && (wide
-          ? <Muted $small role="status">Diesmal übst du das ganze Fach. <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
-          : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {thin.includes("sheet") && thin.length === 1 ? "zu wenig für ein Blatt" : "nichts zum Üben"}.{" "}
+          ? <Muted $small role="status">{onlySheet ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+          : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {onlySheet ? "zu wenig für ein Blatt" : thin.includes("flashcards") ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}.{" "}
               {scope.length === 1 && <><a href={`#subjects/${step.subject}/${scope[0]}`}>Neue Übungen machen lassen</a> oder </>}
-              <Button $small $variant="quiet" onClick={() => setWide(true)}>Diesmal ganzes Fach</Button></Muted>)}
-        {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}
-          {/* a way the notice did not cover (e.g. «Auf Papier machen» from the menu) failed on a thin scope: the same choice */}
-          {scope.length > 0 && !wide && !thin.length && <> <Button $small $variant="quiet" onClick={() => { setWide(true); setError(""); }}>Diesmal ganzes Fach</Button></>}</Muted>}
+              <Button $small $variant="quiet" onClick={() => setWide(true)}>{onlySheet ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></Muted>)}
+        {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>
       {(start || canTick || more.length > 0) && <Side>
         {start}

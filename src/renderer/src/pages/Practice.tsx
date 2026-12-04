@@ -31,19 +31,23 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
   const { profile, subjects, tasks, words, plan, goals, allTopics } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
-  const [wide, setWide] = useState(false); // the kid chose the whole subject this once
+  const [wide, setWide] = useState(false); // the kid chose the whole subject this once, for the ways that are too thin
   const subject = subjects.find((s) => s.id === subjectId);
   const step = stepId ? plan.find((s) => s.id === stepId && s.subject === subjectId) : undefined;
-  const scope = step && !wide ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId))) : [];
-  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id, step?.id, step?.kind === "practiceTest" ? "test" : "learn", undefined, wide)) || "");
+  const scope = step ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId))) : [];
+  const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) => (subject ? scopeItems(allTopics, subject.id, s, items).length : 0);
+  // Each way by the same rule as its start (scopeEnough): with Ibis (the step's way), mixed (tasks), flashcards (words).
+  const use = step?.kind === "flashcards" ? "flashcards" : "screen";
+  const thin = { ibis: !scopeEnough(use, n(scope, tasks), n(scope, words)), mixed: !n(scope, tasks), flashcards: !n(scope, words) };
+  const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
+  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id, step?.id, step?.kind === "practiceTest" ? "test" : "learn", undefined, wide && thin.ibis && scope.length > 0)) || "");
   const tickable = !!step && ALONE_KINDS.includes(step.kind);
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scope} onEnd={() => setMode(null)} />;
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
 
   const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
-    const nTasks = scopeItems(allTopics, subject.id, scope, tasks).length, nWords = scopeItems(allTopics, subject.id, scope, words).length;
-    const hasTasks = nTasks > 0, hasWords = nWords > 0;
-    const ibisOk = scopeEnough(step?.kind === "flashcards" ? "flashcards" : "screen", nTasks, nWords); // the same rule as the start (host.ts)
+    const hasTasks = n(scopeFor("mixed"), tasks) > 0, hasWords = n(scopeFor("flashcards"), words) > 0;
+    const ibisOk = scopeEnough(use, n(scopeFor("ibis"), tasks), n(scopeFor("ibis"), words)); // the same rule as the start (host.ts)
     const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
     return (
       <Stack>
@@ -56,8 +60,9 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
+        {wide && thin.ibis && scope.length > 0 && <Muted $small role="status">Diesmal übst du das ganze Fach. <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>}
         {!ibisOk && (scope.length
-          ? <Notice $tone="warm">Zu «{names}» gibt es noch nichts zum Üben. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>
+          ? <Notice $tone="warm">Zu «{names}» gibt es noch {step?.kind === "flashcards" ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>
           : <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>)}
       </Stack>
     );

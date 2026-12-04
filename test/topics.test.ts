@@ -402,6 +402,8 @@ test("a level the kid gave a topic counts for the topic it went into, also when 
   assert.deepEqual(overview.goals[0].topicLevels, { [b.id]: "new" }, "Ibis sees the level under the live topic");
   // the form shows b.id: the kid's answer for it is kept, and stored under the live id
   assert.deepEqual(await goals.setTopicLevels(KID, "g-l", { [b.id]: "unsure" }, "kid"), { [b.id]: "unsure" });
+  // a form shown before the merge answers with the old id: it counts for the topic it went into
+  assert.deepEqual(await goals.setTopicLevels(KID, "g-l", { [a.id]: "known" }, "kid"), { [b.id]: "known" });
 });
 
 test("merging moves learning goals and plan steps to the topic it went into; later goal changes keep it", async () => {

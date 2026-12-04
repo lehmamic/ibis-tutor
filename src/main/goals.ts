@@ -276,8 +276,11 @@ export function setTopicLevels(kidId: string, goalId: string, levels: Record<str
     const all = await readKidFile(kidId, "topics.json", []);
     const next: Record<string, TopicLevel> = goalLevels(all, goal); // stale keys (merged or no longer on the goal) go
     const keys = goal.topicIds?.length ? liveScope(all, goal.topicIds) : goal.topics;
-    for (const [topic, level] of Object.entries(levels || {}))
+    // An answer's key is resolved like every topic id that comes in: a form shown before a merge still counts.
+    for (const [given, level] of Object.entries(levels || {})) {
+      const topic = goal.topicIds?.length ? canonicalTopic(all, given)?.id ?? given : given;
       if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
+    }
     goal.topicLevels = next;
     await writeKidFile(kidId, "goals.json", goals);
     const name = (key: string) => { const t = canonicalTopic(all, key); return t ? `${t.name} (${t.id})` : key; };
