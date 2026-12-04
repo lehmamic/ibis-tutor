@@ -107,6 +107,7 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (from === into) throw new KidError("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new KidError("Nur Themen im gleichen Fach lassen sich zusammenführen.");
     from.mergedInto = into.id;
+    delete into.fromMaterial; // the kid decided about it: it is the kid's now and never goes away by itself
     if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
     await retag(kidId, { topics: new Set([from.id]) }, into.id);
@@ -167,7 +168,8 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined, mo
       await retagTopicNow(kidId, topic.id, into.id);
       return;
     }
-    await writeKidFile(kidId, "topics.json", topics.filter((t) => !here(t.id)));
+    // the topics merged into it go too, when Ibis made them (a topic of the kid never goes away by itself)
+    await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic && !(here(t.id) && t.fromMaterial)));
   });
 }
 

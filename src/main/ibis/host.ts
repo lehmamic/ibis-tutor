@@ -25,7 +25,7 @@ import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
-import { scopeEnough, scopeItems } from "../../shared/topics.ts";
+import { canonicalTopic, scopeEnough, scopeItems } from "../../shared/topics.ts";
 import type { DayTimes, IbisFormAnswer, PracticeStart, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
 import { KidError } from "../errors.ts";
 
@@ -226,8 +226,11 @@ export class IbisHost {
       const saved = await setTopicLevels(this.kidId, answer.goalId, answer.levels || {}, "ibis");
       message.form.answered = saved;
       const label = { known: "kann ich", unsure: "unsicher", new: "neu" };
-      // the topics of the form, in its order (saved holds only the goal's current topics, see goalLevels)
-      const rated = message.form.topics.filter((t) => saved[t.topic]).map((t) => ({ key: t.topic, name: t.label ?? t.topic, level: label[saved[t.topic]] }));
+      // the topics of the form, in its order; a key that was merged meanwhile is saved under the topic it went into
+      // (setTopicLevels), so it is looked up the same way
+      const all = await readTopics(this.kidId);
+      const rated = message.form.topics.map((t) => ({ t, key: canonicalTopic(all, t.topic)?.id ?? t.topic }))
+        .filter(({ key }) => saved[key]).map(({ t, key }) => ({ key, name: t.label ?? t.topic, level: label[saved[key]] }));
       text = "Stoff: " + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ""}: ${t.level}`).join("; ");
       shown = rated.map((t) => `${t.name}: ${t.level}`).join(" · ");
     } else throw new Error("Wrong form.");

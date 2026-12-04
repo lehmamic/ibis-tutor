@@ -129,6 +129,17 @@ test("planning together: forms for time per day and for the topics", async () =>
   const saved = (await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === goal.id)!;
   assert.deepEqual(saved.topicLevels, { "Wörter Familie": "known", "mon, ma, mes": "new" });
   assert.equal((await call("ask_topics", { goalId: "nope", text: "?" })).error, true);
+
+  // a goal with topics: a topic merged while the form is open is still answered and reported
+  const before = await storage.readKidFile(KID, "topics.json", []);
+  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
+  const g2 = (await call("add_goal", { title: "Test", subject: "fr", kind: "topic", topicIds: ["tp-x"] })).json().goal;
+  assert.equal((await call("ask_topics", { goalId: g2.id, text: "Was kannst du schon?" })).error, false);
+  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "", mergedInto: "tp-y" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
+  await host.formAnswer({ kind: "topics", goalId: g2.id, levels: { "tp-x": "new" } });
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === g2.id)!.topicLevels, { "tp-y": "new" });
+  assert.match(host.view().messages.filter((m) => m.from === "kid").at(-1)!.text, /Familie: neu/);
+  await storage.writeKidFile(KID, "topics.json", before);
 });
 
 test("start_practice hands the panel to the practice, also for one topic", async () => {

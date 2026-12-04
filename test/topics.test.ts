@@ -406,6 +406,19 @@ test("a level the kid gave a topic counts for the topic it went into, also when 
   assert.deepEqual(await goals.setTopicLevels(KID, "g-l", { [a.id]: "known" }, "kid"), { [b.id]: "known" });
 });
 
+test("a topic Ibis made becomes the kid's when the kid merges another topic into it: it never goes away by itself", async () => {
+  await setUp();
+  const m = await waitingJob("job-95", { suggestedTopic: "Von Ibis" });
+  await jobs.decide(KID, "job-95", true);
+  const ibisTopic = (await read("topics.json")).find((t) => t.name === "Von Ibis")!;
+  const own = await topics.addTopic(KID, "fr", "Meins");
+  await topics.mergeTopic(KID, own.id, ibisTopic.id);
+  await material.withdrawMaterial(KID, m); // its last material goes
+  const left = await read("topics.json");
+  assert.ok(left.some((t) => t.id === ibisTopic.id), "the kid decided about it: it stays");
+  assert.ok(left.some((t) => t.id === own.id), "the kid's own topic stays");
+});
+
 test("merging moves learning goals and plan steps to the topic it went into; later goal changes keep it", async () => {
   await setUp();
   const a = await topics.addTopic(KID, "fr", "Unité 1");
