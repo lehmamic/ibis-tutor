@@ -398,9 +398,22 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
   if (approve && job.result) {
     await addToPractice(kidId, job, job.result);
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
+    const hint = await goalHint(kidId, job); // its own event: an event holds 300 characters
+    if (hint) await pushEvent(kidId, hint);
   }
   await saveJob(kidId, job); // we hold the content lock
   return true;
+}
+
+// Material made for a goal whose topics do not include the material's topic: the goal does not practise it.
+// Nothing is linked by itself (the kid decides what a goal is about); Ibis hears it and can ask the kid.
+async function goalHint(kidId: string, job: Job): Promise<string> {
+  const goal = job.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === job.goalId && g.status === "active") : undefined;
+  const topics = await readTopics(kidId);
+  const topic = canonicalTopic(topics, job.topicId);
+  if (!goal?.topicIds?.length || !topic || goal.topicIds.some((id) => sameTopic(topics, id, topic.id))) return "";
+  // the action first, names cut short: an event holds 300 characters
+  return `Ask the kid whether goal ${goal.id} should practise topic ${topic.id} ("${topic.name.slice(0, 40)}") too (update_goal topicIds): material "${job.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
 }
 
 // Approved material always has a topic: the one Claude found, else the topic it suggested (made now when

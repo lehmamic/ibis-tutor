@@ -14,10 +14,11 @@
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
 import path from "node:path";
-import { kidFolder, locked, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidFolder, locked, planLock, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
-import { canonicalTopic, liveTopics } from "../shared/topics.ts";
+import { retagTopic, retagTopicNow } from "./goals.ts";
+import { canonicalTopic, liveScope, liveTopics, practiceScope, sheetTopic } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -106,9 +107,11 @@ export function mergeTopic(kidId: string, topicId: string, intoId: string): Prom
     if (from === into) throw new KidError("Ein Thema kann nicht in sich selbst aufgehen.");
     if (from.subject !== into.subject) throw new KidError("Nur Themen im gleichen Fach lassen sich zusammenführen.");
     from.mergedInto = into.id;
+    delete into.fromMaterial; // the kid decided about it: it is the kid's now and never goes away by itself
     if (from.status === "active") into.status = "active"; // what was current stays current in the topic it went into
     await writeKidFile(kidId, "topics.json", topics);
     await retag(kidId, { topics: new Set([from.id]) }, into.id);
+    await retagTopic(kidId, from.id, into.id); // learning goals and plan steps (plan lock, see goals.ts)
     return { from, into }; // the topics the ids led to (an id may have been merged before)
   });
 }
@@ -131,26 +134,57 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   const now = await readTopics(kidId);
   const target = canonicalTopic(now, topic.id);
   if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
-  await dropIfEmpty(kidId, before);
+  await dropIfEmpty(kidId, before, target?.id); // the topic it left: see dropIfEmpty
 }
 
-// A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved
-// away, corrected to another subject, or withdrawn. Topics the kid made or decided about stay.
-// Callers hold the practice lock.
-export async function dropIfEmpty(kidId: string, topicId: string | undefined): Promise<void> {
+// The scope of a plan step (shared/topics.ts, practiceScope): its topic, else its goal's topics, as live ids.
+// [] is the whole subject.
+export async function stepScope(kidId: string, step: { topicId?: string; goalId?: string }): Promise<string[]> {
+  const goal = step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
+  return liveScope(await readTopics(kidId), practiceScope(step, goal));
+}
+
+// What happens to a topic Ibis made for material (fromMaterial) once its material left (moved to another topic,
+// corrected to another subject, withdrawn). The one rule for every way material leaves; topics the kid made stay.
+//   • content still uses it (inUse): it stays.
+//   • a learning goal or an open step is about it (the kid chose it): with a topic of the same subject the
+//     material went to (movedTo), it goes into that one like a merge, and the goals and steps follow; else it stays.
+//   • else it is removed, together with the topics merged into it earlier (they only led to it).
+// Callers hold the practice lock (content); the goals and the plan are checked and changed under the plan lock
+// (order content, then plan), so a goal saved meanwhile cannot end up on a removed topic.
+export async function dropIfEmpty(kidId: string, topicId: string | undefined, movedTo?: string): Promise<void> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId);
-  if (!topic?.fromMaterial || topics.some((t) => t.mergedInto === topic.id)) return;
-  // An open practice on it keeps it (the practice must find its topic); it goes away the next time it is empty.
-  const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
-  if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
+  if (!topic?.fromMaterial || (await inUse(kidId, topics, topic))) return;
+  // a topic of the kid went into it (also before mergeTopic cleared fromMaterial): the kid decided about it
+  if (topics.some((t) => t.mergedInto === topic.id && !t.fromMaterial)) return;
+  const into = canonicalTopic(topics, movedTo);
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
+  await locked(planLock(kidId), async () => {
+    const [goals, plan] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", [])]);
+    const chosen = goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId));
+    if (chosen) {
+      if (!into || into.id === topic.id || into.subject !== topic.subject) return;
+      topic.mergedInto = into.id;
+      await writeKidFile(kidId, "topics.json", topics);
+      await retagTopicNow(kidId, topic.id, into.id);
+      return;
+    }
+    // the topics merged into it go too, when Ibis made them (a topic of the kid never goes away by itself)
+    await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic && !(here(t.id) && t.fromMaterial)));
+  });
+}
+
+// Does content still use the topic: words, tasks, material (jobs), worksheets, or an open practice (it must find
+// its topic again)? Goals and steps are not content: they are the kid's choice (see dropIfEmpty).
+async function inUse(kidId: string, topics: Topic[], topic: Topic): Promise<boolean> {
+  const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
+  const practice = await readJson<{ topicId?: string; topicIds?: string[] } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
   const [words, tasks, jobs, sheets] = await Promise.all([
     readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
   ]);
-  const used = words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId));
-  if (!used) await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
+  return [...(practice?.topicIds ?? []), practice?.topicId].some(here) || words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => sheetTopic(topics, w, tasks)?.id === topic.id);
 }
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).

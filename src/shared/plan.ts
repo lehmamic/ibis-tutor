@@ -39,6 +39,10 @@ export function validatePlan(input: Rules & { steps: PlanStep[]; otherSteps: Pla
   return [...new Set(errors)];
 }
 
+// The steps the kid can also do alone in the app (a practice round or the flashcards); doing them alone ticks
+// them off. A practice test needs Ibis or paper, a worksheet paper, homework is just ticked off.
+export const ALONE_KINDS: StepKind[] = ["practice", "review", "flashcards"];
+
 // ---------- The fixed rule (used when Ibis is not there, and as the first plan of a new goal) ----------
 const EXAM_STEPS: [before: number, kind: StepKind, title: string, minutes: number][] = [
   [7, "practice", "Üben für die Prüfung", 15],
@@ -56,6 +60,13 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
   const fits = (date: string, minutes: number) => date >= today && !isFree(date, freeDays) && used(date) + minutes <= limitOf(input, date);
 
   // Wanted day first, then earlier days, then later days (but before the last allowed day).
+  // The topics of the goal take turns on the practice steps. With one topic, every step is on it;
+  // with more, a practice test and a review stay mixed (no topic: the whole subject).
+  const topics = goal.topicIds ?? [];
+  let turn = 0;
+  const topicFor = (kind: StepKind): string | undefined =>
+    topics.length === 1 ? topics[0] : topics.length && kind === "practice" ? topics[turn++ % topics.length] : undefined;
+
   function place(wanted: string, last: string, kind: StepKind, title: string, wish: number): void {
     // a small daily limit makes steps shorter (on short days, the step gets the time there is)
     const room = (d: string) => limitOf(input, d) - used(d);
@@ -66,7 +77,8 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
     const date = order.find((d) => d <= last && fits(d, Math.max(STEP_MINUTES.min, Math.min(minutes, room(d)))));
     if (!date) return;
     const length = Math.max(STEP_MINUTES.min, Math.min(minutes, room(date)));
-    placed.push({ id: `${goal.id}-${placed.length + 1}`, goalId: goal.id, subject: goal.subject, date, minutes: length, kind, title, focus: goal.topics.slice(0, 5), status: "open" });
+    const topicId = topicFor(kind);
+    placed.push({ id: `${goal.id}-${placed.length + 1}`, goalId: goal.id, subject: goal.subject, date, minutes: length, kind, title, focus: goal.topics.slice(0, 5), ...(topicId ? { topicId } : {}), status: "open" });
   }
 
   if (goal.kind === "exam" && goal.targetDate) {

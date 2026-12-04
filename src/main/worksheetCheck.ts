@@ -6,7 +6,7 @@
 //     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
 //  3. applyCheck saves the result like a practice session and ticks off the plan step.
 //     A free sheet (made without a step) ticks off the next open step that practises the same:
-//     same subject (and goal), a topic of the sheet in the step's focus, or a mixed step for a mixed sheet.
+//     same subject (and goal), the sheet's topic, a tag of the sheet in the step's focus, or a mixed step for a mixed sheet.
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -14,10 +14,10 @@ import * as storage from "./storage.ts";
 import { askClaude } from "./claude.ts";
 import { updateStep } from "./goals.ts";
 import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
-import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
+import type { ClaudeAnswer, Goal, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");
@@ -71,38 +71,46 @@ function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): Ses
   });
 }
 
-// A free sheet: which open plan step does it do? Steps that already have their own sheet do not count.
-// A topic sheet does a step with that topic; a mixed sheet a mixed step first. The earliest date wins (late steps first).
-export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[]): PlanStep | undefined {
+// A free sheet: which open plan step does it do? The next open step whose scope (shared/topics.ts, practiceScope)
+// holds all of its tasks; steps that already have their own sheet do not count. The narrowest scope wins (a step on
+// the sheet's one topic before a step over the goal's topics before a step over the whole subject), then the
+// earliest date (late steps first). One rule for every sheet: made on the topic page, on the goal card or by Ibis.
+// kid: what the scopes and the sheet's tasks are read from now (topics.json, goals.json, tasks.json).
+export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[], kid: { topics: Topic[]; goals: Goal[]; tasks: Task[] }): PlanStep | undefined {
+  const { topics: allTopics, goals } = kid;
+  const taskTopics = sheetTaskTopics(sheet, kid.tasks); // the topics its tasks have now, not when it was printed
   const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId));
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
-  const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
-  const mixed = topics.length !== 1;
-  const fits = (s: PlanStep) => s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
-  const rank = (s: PlanStep) => (mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
-  const open = plan
+  const scopeOf = (s: PlanStep) => liveScope(allTopics, practiceScope(s, goals.find((g) => g.id === s.goalId)));
+  const width = (s: PlanStep) => scopeOf(s).length || Infinity;
+  return plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
-    .filter((s) => fits(s) || (mixed && !s.focus.length))
-    .sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date));
-  return open[0];
+    .filter((s) => taskTopics.every((id) => inScope(allTopics, scopeOf(s), id)))
+    // A step over the whole subject (its goal has no topics) names no topic: a sheet of one topic does it only when
+    // it was made for its goal; a sheet from a topic page does not count for it.
+    .filter((s) => scopeOf(s).length > 0 || !oneTopic(allTopics, taskTopics) || sheet.goalId === s.goalId)
+    .sort((a, b) => width(a) - width(b) || a.date.localeCompare(b.date))[0];
 }
 
 // Saves the result: the sheet, a session (stars, stumbling blocks), and the plan step.
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
   let matched = "";
+  const topics = await storage.readKidFile(kidId, "topics.json", []);
   if (!sheet.stepId) {
-    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId));
+    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId),
+      { topics, goals: await storage.readKidFile(kidId, "goals.json", []), tasks: await storage.readKidFile(kidId, "tasks.json", []) });
     if (step) {
       sheet.stepId = step.id;
       sheet.goalId ??= step.goalId;
       matched = ` It did plan step "${step.title}" (${step.id}), which is ticked off now.`;
     }
   }
+  const topic = sheetTopic(topics, sheet, await storage.readKidFile(kidId, "tasks.json", [])); // the session counts for the sheet's topic (shared/topics.ts)
   const tasks = sessionTasks(sheet, items);
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {
     subject: sheet.subject, mode: sheet.test ? "practiceTest" : "worksheet", date: new Date().toISOString(), total: tasks.length, correct: right,
-    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.topicId ? { topicId: sheet.topicId } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
+    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(topic ? { topicId: topic.id } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
   };
   const { file } = await storage.recordSessionFile(kidId, session);
   Object.assign(sheet, { status: "checked", check: items, sessionFile: file });

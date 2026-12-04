@@ -32,7 +32,7 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
-import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -451,12 +451,13 @@ handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSu
 });
 
 // Learning goals and the plan. Changes by hand become events for Ibis (see goals.ts).
-handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) =>
-  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.slice(0, 30).map((t) => text(t, 120)) : [] }, "kid"));
-handle("goals:update", (id: string, goalId: string, c: { title?: string; date?: string; topics?: string[]; subject?: string }) =>
+handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }) =>
+  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.slice(0, 30).map((t) => text(t, 120)) : [], topicIds: Array.isArray(d?.topicIds) ? d.topicIds.slice(0, 20).map((t) => text(t, 60)) : [] }, "kid"));
+handle("goals:update", (id: string, goalId: string, c: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }) =>
   goals.updateGoal(storage.checkId(id), text(goalId, 60), {
     title: c?.title !== undefined ? text(c.title, 80) : undefined, date: c?.date !== undefined ? text(c.date, 10) : undefined,
-    topics: Array.isArray(c?.topics) ? c.topics.slice(0, 30).map((t) => text(t, 120)) : undefined, subject: c?.subject ? text(c.subject, 20) : undefined,
+    topics: Array.isArray(c?.topics) ? c.topics.slice(0, 30).map((t) => text(t, 120)) : undefined,
+    topicIds: Array.isArray(c?.topicIds) ? c.topicIds.slice(0, 20).map((t) => text(t, 60)) : undefined, subject: c?.subject ? text(c.subject, 20) : undefined,
   }, "kid"));
 handle("goals:drop", (id: string, goalId: string) => goals.dropGoal(storage.checkId(id), text(goalId, 60), "kid"));
 handle("goals:updateStep", (id: string, stepId: string, change: { status?: "open" | "done" | "skipped"; date?: string; medium?: "paper" | "screen" }) =>
@@ -486,10 +487,10 @@ handle("ibis:form", async (id: string, a: IbisFormAnswer) => {
   return true;
 });
 handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
-handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) =>
+handle("ibis:practiceStart", async (id: string, input: PracticeStart) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({
     subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined,
-    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn",
+    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn", wholeSubject: input?.wholeSubject === true,
   }));
 handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
   const h = await ibisHosts.host(storage.checkId(id));
@@ -511,10 +512,10 @@ async function printPdf(html: string): Promise<Buffer> {
 const openFile = (file: string) => { if (!process.env.IBIS_SMOKE) shell.openPath(file); };
 
 // A sheet by the fixed rule (for a plan step, a goal with an optional topic, or a subject). Ibis makes sheets with its tool create_worksheet.
-handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => {
+handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => {
   const kid = storage.checkId(id);
   const opt = (value: unknown, max: number) => (value ? text(value, max) : undefined);
-  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topic: opt(input?.topic, 60), topicId: opt(input?.topicId, 60) }, printPdf);
+  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topicId: opt(input?.topicId, 60), wholeSubject: input?.wholeSubject === true }, printPdf);
   await pushEvent(kid, `Kid made worksheet ${sheet.code} (${sheet.id}) «${sheet.title}» by hand${sheet.stepId ? " for step " + sheet.stepId : ""}.`);
   openFile(worksheets.worksheetPdf(kid, sheet.id));
   return sheet;

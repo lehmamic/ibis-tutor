@@ -235,7 +235,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-01-01" }]);
   const server = new IbisServer();
   await server.start();
-  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: "tp-a" });
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: ["tp-a"] });
   server.add(session);
   const { client, call } = await connect(server, session);
 
@@ -245,7 +245,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   assert.equal((await call("show_task", { taskId: "t-2" })).error, true); // another topic
   assert.equal((await call("show_task", { wordId: "w-2" })).error, true);
   assert.equal((await call("show_task", { taskId: "t-1" })).error, false);
-  assert.match((await call("get_learner")).text, /"onlyTopic":"Unité 2"/);
+  assert.match((await call("get_learner")).text, /"onlyTopics":\["Unité 2"\]/);
 
   await client.close();
   await server.stop();

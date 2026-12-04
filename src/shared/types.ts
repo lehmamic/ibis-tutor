@@ -119,7 +119,8 @@ export type Goal = {
   kind: "exam" | "topic";
   appointmentId?: string; // for an exam: its entry in appointments.json
   targetDate?: string;    // the exam date, or a date the kid wants to be ready by
-  topics: string[];
+  topics: string[];       // what comes in it, one line each (free text, e.g. "Seiten 74–90")
+  topicIds?: string[];     // the topics (topics.json) of its subject it is about; practice and sheets stay inside them
   topicLevels?: Record<string, TopicLevel>; // how well the kid knows each topic (asked when planning together)
   status: "active" | "done" | "dropped";
   created: string;
@@ -140,6 +141,7 @@ export type PlanStep = {
   kind: StepKind;
   title: string;
   focus: string[];          // topics or stumbling blocks to work on
+  topicId?: string;         // the topic (topics.json) it practises: practice and sheets use only its tasks and words
   status: "open" | "done" | "skipped";
   medium?: "paper" | "screen"; // for a practice test: what the kid chose
   result?: { right: number; total: number; sessionFile?: string; worksheetId?: string };
@@ -269,6 +271,7 @@ export type TutorView = {
   mode?: "learn" | "test";
   stepId?: string;
   topicId?: string;   // a practice on one topic (started on its page)
+  again?: PracticeStart; // how this practice was started: «Nochmals versuchen» starts it the same way
   startedAt?: string;
   review?: { question: string; given: string; solution: string; correct: boolean }[]; // after a test
   coach?: { id: number; text: string };   // Ibis' latest message, shown right next to the task
@@ -279,7 +282,7 @@ export type TutorView = {
 // A small form Ibis shows in the panel while planning together. "answered" holds what the kid chose.
 export type IbisForm =
   | { kind: "days"; goalId?: string; max: number; days: { date: string; minutes: number | null; free: boolean }[]; answered?: DayTimes }
-  | { kind: "topics"; goalId: string; topics: { topic: string; level?: TopicLevel }[]; answered?: Record<string, TopicLevel> };
+  | { kind: "topics"; goalId: string; topics: { topic: string; label?: string; level?: TopicLevel }[]; answered?: Record<string, TopicLevel> }; // topic: the key (a topic id, or a free line of an older goal); label: its name
 export type IbisFormAnswer =
   | { kind: "days"; days: Record<string, number> }
   | { kind: "topics"; goalId: string; levels: Record<string, TopicLevel> };
@@ -292,6 +295,10 @@ export type IbisView = {
 };
 export const IBIS_PAGES = ["today", "plan", "practice", "material", "subjects"] as const;
 export type IbisPage = (typeof IBIS_PAGES)[number];
+
+// How a practice with Ibis is started (window.ibis.practiceStart, the tool start_practice). wholeSubject: the kid
+// chose the whole subject this once, because the step's scope has nothing yet (shared/topics.ts, practiceScope).
+export type PracticeStart = { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean };
 
 export type TutorAction =
   | { type: "answer"; text: string }
@@ -426,13 +433,13 @@ export type IbisApi = {
   inbox: (id: string) => Promise<Job[]>;
   decide: (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
-  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => Promise<Maybe<WorksheetRecord>>;
+  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
-  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
-  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
+  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
+  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
   dropGoal: (id: string, goalId: string) => Promise<Maybe<void>>;
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
   addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;
@@ -441,7 +448,7 @@ export type IbisApi = {
   ibisView: (id: string) => Promise<Maybe<IbisView>>;
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
-  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
+  practiceStart: (id: string, input: PracticeStart) => Promise<Maybe<string>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;

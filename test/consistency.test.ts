@@ -82,9 +82,9 @@ test("the rules hold after a mixed run of approving, moving, merging, correcting
   await step("approve 3 with a new subject", () => jobs.decide(KID, "job-3", true, { name: "Geschichte", color: "" }));
   const [u1, u2] = (await storage.readKidFile(KID, "topics.json", [])).filter((t) => t.subject === "fr");
   await step("move 1 into Unité 2", () => topics.moveMaterial(KID, m1, u2.id));
-  assert.equal((await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === u1.id), false, "the empty topic Ibis made went away");
-  await step("move 1 back into a new topic", async () => topics.moveMaterial(KID, m1, (await topics.addTopic(KID, "fr", "Unité 1")).id));
-  const back = (await storage.readKidFile(KID, "topics.json", [])).find((t) => t.name === "Unité 1")!;
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === u1.id), false, "the empty topic Ibis made, chosen by nothing, went away");
+  const back = await topics.addTopic(KID, "fr", "Unité 1"); // a new topic of the same name: the merged one is not live
+  await step("move 1 back into a new topic", () => topics.moveMaterial(KID, m1, back.id));
   await step("merge Unité 1 into Unité 2", () => topics.mergeTopic(KID, back.id, u2.id));
   await step("correct 3 to Mathe: «Geschichte» was made for it and goes away with its topics", () => material.correctMaterial(KID, m3, { subject: "ma" }, true));
   assert.ok(!(await storage.readKidFile(KID, "subjects.json", [])).some((s) => s.name === "Geschichte"));

@@ -41,6 +41,20 @@ test("a worksheet is saved with a code, printed without the name, and variants a
   await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-2", "t-3"], variants: [{ baseTaskId: "t-1", question: ["?"], solutions: [], hint: "", explain: "" }] }, print), /Invalid variant/);
 });
 
+test("a sheet whose tasks (and their variants) all come from one topic is a sheet of that topic", async () => {
+  const before = await storage.readKidFile(KID, "tasks.json", []);
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-n", subject: "ma", name: "Nachbarzahlen", status: "active", created: "2026-11-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", before.map((t) => (["t-1", "t-3", "t-5"].includes(t.id) ? { ...t, topicId: "tp-n" } : t)));
+  const variant = { baseTaskId: "t-1", question: ["Was kommt nach ", { big: "799" }, "?"], solutions: ["800"], hint: "", explain: "plus 1" };
+  const one = await sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-3", "t-5"], variants: [variant] }, print);
+  assert.equal(one.topicId, "tp-n");
+  assert.equal(one.tasks.at(-1)!.topicId, "tp-n", "a variant keeps its base's topic");
+  const mixed = await sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-2", "t-3", "t-5"] }, print);
+  assert.equal(mixed.topicId, undefined, "a task without that topic makes the sheet mixed");
+  await storage.writeKidFile(KID, "tasks.json", before);
+  await storage.writeKidFile(KID, "topics.json", []);
+});
+
 test("codes stay unique", async () => {
   const codes = new Set<string>();
   for (let i = 0; i < 50; i++) codes.add((await sheets.createWorksheet(KID, { subject: "ma", title: "B" + i, taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print)).code);
@@ -63,19 +77,14 @@ test("without Ibis, a sheet for a plan step is picked by the fixed rule", async 
   assert.ok(sheet.tasks.every((t) => t.topic === "Stellenwerte"));
 });
 
-test("a free sheet for a goal: one topic, or mixed over the goal's topics", async () => {
+test("a free sheet for a goal without topics: mixed over the whole subject", async () => {
   await storage.writeKidFile(KID, "goals.json", [{ id: "g-1", kind: "exam", subject: "ma", title: "Zahlen bis 1000", targetDate: "2026-12-20", topics: ["Nachbarzahlen", "Stellenwerte"], status: "active", created: "2026-11-01" }]);
-  const one = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Nachbarzahlen" }, print);
-  assert.equal(one.goalId, "g-1");
-  assert.equal(one.stepId, undefined);
-  assert.deepEqual(one.focus, ["Nachbarzahlen"]);
-  assert.equal(one.title, "Nachbarzahlen");
-  assert.ok(one.tasks.every((t) => t.topic === "Nachbarzahlen"));
   const mixed = await sheets.fallbackWorksheet(KID, { goalId: "g-1" }, print);
+  assert.equal(mixed.goalId, "g-1");
+  assert.equal(mixed.stepId, undefined);
   assert.equal(mixed.focus, undefined);
   assert.equal(mixed.title, "Gemischt: Zahlen bis 1000");
-  assert.equal(new Set(mixed.tasks.map((t) => t.topic)).size, 2);
-  await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Brüche" }, print), /zu wenig Aufgaben/);
+  assert.equal(new Set(mixed.tasks.map((t) => t.topic)).size, 2, "the free lines of a goal are notes: they do not narrow the sheet");
   await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "nope" }, print), /Unknown goal/);
 });
 
@@ -86,6 +95,46 @@ test("a practice step can be done on paper: the sheet takes the step's focus", a
   assert.equal(sheet.goalId, "g-1");
   assert.equal(sheet.test, false);
   assert.deepEqual(sheet.focus, ["Nachbarzahlen"]);
+});
+
+test("a step on a topic: its sheet takes only that topic's tasks, the whole subject only when the kid chooses it", async () => {
+  const tasks = await storage.readKidFile(KID, "tasks.json", []);
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-z", subject: "ma", name: "Zahlen", status: "active", created: "2026-12-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => (i < 5 ? { ...t, topicId: "tp-z" } : t)));
+  await storage.writeKidFile(KID, "plan.json", [{ id: "s-z", subject: "ma", date: "2026-12-02", minutes: 15, kind: "worksheet", title: "Zahlen", focus: [], topicId: "tp-z", status: "open" }]);
+  const sheet = await sheets.fallbackWorksheet(KID, { stepId: "s-z" }, print);
+  assert.equal(sheet.topicId, "tp-z");
+  assert.deepEqual(sheet.tasks.map((t) => t.id).sort(), ["t-1", "t-2", "t-3", "t-4", "t-5"]);
+  // Ibis picks the tasks itself: the same rule holds, tasks of another topic are refused
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", stepId: "s-z", taskIds: ["t-1", "t-2", "t-3", "t-9"] }, print), /practises the topics \[tp-z\].*t-9/);
+  assert.equal((await sheets.createWorksheet(KID, { subject: "ma", title: "x", stepId: "s-z", taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print)).topicId, "tp-z");
+  // the sheet of a step is of the step's topic: another topicId is refused, an unknown one too (errors for Ibis)
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-z", subject: "ma", name: "Zahlen", status: "active", created: "2026-12-01" }, { id: "tp-y", subject: "ma", name: "Andere", status: "active", created: "2026-12-01" }]);
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", stepId: "s-z", topicId: "tp-y", taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print), /Step s-z practises the topics \[tp-z\], not tp-y/);
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", topicId: "tp-nope", taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print), /Unknown topic tp-nope for subject ma/);
+  // too few tasks in the scope: never widened by itself, the kid chooses the whole subject
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => (i < 2 ? { ...t, topicId: "tp-z" } : t)));
+  await assert.rejects(sheets.fallbackWorksheet(KID, { stepId: "s-z" }, print), /Zu «Zahlen» gibt es noch zu wenig Aufgaben/);
+  const wide = await sheets.fallbackWorksheet(KID, { stepId: "s-z", wholeSubject: true }, print);
+  assert.equal(wide.stepId, "s-z");
+  assert.ok(wide.tasks.some((t) => t.topicId !== "tp-z"));
+  // a free sheet of a goal on one of its topics keeps the goal
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => (i < 5 ? { ...t, topicId: "tp-z" } : t)));
+  const free = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topicId: "tp-z" }, print);
+  assert.equal(free.goalId, "g-1");
+  assert.equal(free.topicId, "tp-z");
+  // Ibis makes a free sheet on one topic of a goal over several: only that topic's tasks (what it says it is about)
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-zy", kind: "topic", subject: "ma", title: "Zwei", topics: [], topicIds: ["tp-z", "tp-y"], status: "active", created: "2026-11-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => ({ ...t, topicId: i < 5 ? "tp-z" : "tp-y" })));
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-zy", topicId: "tp-z", taskIds: ["t-1", "t-2", "t-3", "t-9"] }, print), /\[tp-z\].*t-9/);
+  assert.equal((await sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-zy", topicId: "tp-z", taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print)).topicId, "tp-z");
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => (i < 5 ? { ...t, topicId: "tp-z" } : t)));
+  // a goal with topics: a free sheet on another topic is refused, in words the kid reads
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-t", kind: "topic", subject: "ma", title: "Andere", topics: [], topicIds: ["tp-y"], status: "active", created: "2026-11-01" }]);
+  await assert.rejects(sheets.fallbackWorksheet(KID, { goalId: "g-t", topicId: "tp-z" }, print), /gehört nicht zu diesem Lernziel/);
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-1", kind: "exam", subject: "ma", title: "Zahlen bis 1000", targetDate: "2026-12-20", topics: ["Nachbarzahlen", "Stellenwerte"], status: "active", created: "2026-11-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", tasks);
+  await storage.writeKidFile(KID, "topics.json", []);
 });
 
 // ---------- Giving a sheet back ----------
@@ -150,32 +199,60 @@ test("a check that was interrupted is started again at the next start", async ()
   assert.match(job.error!, /Foto/);
 });
 
-test("stepForSheet: a free sheet does the next open step that practises the same", async () => {
-  const step = (id: string, over: Record<string, unknown> = {}) => ({ id, goalId: "g-1", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: id, focus: [] as string[], status: "open", ...over }) as import("../src/shared/types.ts").PlanStep;
-  const topicSheet = { id: "ws-a", code: "AAA", subject: "ma", goalId: "g-1", title: "x", focus: ["Nachbarzahlen"], test: false, tasks: [task(1), task(3), task(5), task(7)], created: "", status: "checked" } as import("../src/shared/types.ts").WorksheetRecord;
-  const mixedSheet = { ...topicSheet, id: "ws-b", focus: undefined, tasks: [task(1), task(2), task(3), task(4)] };
-  const plan = [
-    step("later", { focus: ["Nachbarzahlen"], date: "2026-12-09" }),
-    step("mixed", { kind: "review", date: "2026-12-03" }),
-    step("other", { focus: ["Stellenwerte"], date: "2026-12-01" }),
-    step("done", { focus: ["Nachbarzahlen"], date: "2026-11-20", status: "done" }),
-    step("taken", { focus: ["nachbarzahlen bis 1000"], date: "2026-11-25" }),
-    step("test", { kind: "practiceTest", date: "2026-11-21" }),
-    step("otherGoal", { goalId: "g-2", focus: ["Nachbarzahlen"], date: "2026-11-22" }),
+test("stepForSheet: a free sheet does the next open step whose scope holds all its tasks, the narrowest first", () => {
+  type Step = import("../src/shared/types.ts").PlanStep;
+  const step = (id: string, over: Partial<Step> = {}) => ({ id, goalId: "g-1", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: id, focus: [], status: "open", ...over }) as Step;
+  const topics = [
+    { id: "tp-z", subject: "ma", name: "Runden", status: "active" as const, created: "2026-11-01" },
+    { id: "tp-old", subject: "ma", name: "Runden alt", status: "active" as const, created: "2026-11-01", mergedInto: "tp-z" },
+    { id: "tp-y", subject: "ma", name: "Brüche", status: "active" as const, created: "2026-11-01" },
   ];
-  const ownSheet = { ...topicSheet, id: "ws-c", stepId: "taken" };
-  assert.equal(check.stepForSheet(topicSheet, plan, [ownSheet])?.id, "later");
-  assert.equal(check.stepForSheet(topicSheet, plan, [])?.id, "taken"); // loose topic match, earliest first
-  assert.equal(check.stepForSheet(mixedSheet, plan, [ownSheet])?.id, "mixed");
-  assert.equal(check.stepForSheet({ ...topicSheet, focus: ["Brüche"], tasks: [task(1)] }, plan.filter((s) => s.focus.length), [ownSheet]), undefined);
-  assert.equal(check.stepForSheet({ ...mixedSheet, test: true }, plan, [])?.id, "test");
+  const goals = [{ id: "g-1", kind: "exam" as const, subject: "ma", title: "x", topics: [], topicIds: ["tp-z", "tp-y"], status: "active" as const, created: "" }];
+  const of = (...ids: (string | undefined)[]) => ids.map((id, i) => ({ ...task(i + 1), topicId: id }));
+  const sheet = (tasks: Task[], over = {}) => ({ id: "ws-a", code: "AAA", subject: "ma", goalId: "g-1", title: "x", test: false, tasks, created: "", status: "checked", ...over }) as import("../src/shared/types.ts").WorksheetRecord;
+  const plan = [
+    step("mixed", { kind: "review", date: "2026-12-01" }), // the goal's topics
+    step("z-late", { topicId: "tp-z", date: "2026-12-09" }),
+    step("z-early", { topicId: "tp-z", date: "2026-12-03" }),
+    step("y", { topicId: "tp-y", date: "2026-11-20" }),
+    step("done", { topicId: "tp-z", date: "2026-11-20", status: "done" }),
+    step("test", { kind: "practiceTest", date: "2026-11-21" }),
+    step("otherGoal", { goalId: "g-2", topicId: "tp-z", date: "2026-11-22" }),
+  ];
+  const onZ = sheet(of("tp-z", "tp-z", "tp-old", "tp-z"));
+  assert.equal(check.stepForSheet(onZ, plan, [], { topics, goals, tasks: [] })?.id, "z-early", "the narrowest scope first, then the earliest date; merged ids lead on");
+  assert.equal(check.stepForSheet(onZ, plan, [sheet([], { id: "ws-b", stepId: "z-early" })], { topics, goals, tasks: [] })?.id, "z-late", "a step with its own sheet is taken");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-y", "tp-z", "tp-y")), plan, [], { topics, goals, tasks: [] })?.id, "mixed", "a sheet over two topics does the step over both");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", undefined, "tp-z", "tp-z")), plan, [], { topics, goals, tasks: [] }), undefined, "a task outside every scope: no step");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-z", "tp-z", "tp-z"), { test: true }), plan, [], { topics, goals, tasks: [] })?.id, "test");
+  // a goal without topics: its steps are about the whole subject and take any sheet of the subject
+  const wide = [{ ...goals[0], topicIds: [] }];
+  assert.equal(check.stepForSheet(sheet(of(undefined, "tp-y", "tp-z", undefined)), [step("all")], [], { topics, goals: wide, tasks: [] })?.id, "all");
+  // the step on the sheet's topic wins over the whole subject, even when it is later
+  assert.equal(check.stepForSheet(onZ, [step("all", { date: "2026-11-01" }), step("z", { topicId: "tp-z", date: "2026-12-20" })], [], { topics, goals: wide, tasks: [] })?.id, "z");
+  // a sheet of one topic from a topic page (no goal) does not do a step over the whole subject; one for its goal does
+  const fromTopicPage = sheet(of("tp-z", "tp-z", "tp-z", "tp-z"), { goalId: undefined });
+  assert.equal(check.stepForSheet(fromTopicPage, [step("all")], [], { topics, goals: wide, tasks: [] }), undefined);
+  assert.equal(check.stepForSheet(onZ, [step("all")], [], { topics, goals: wide, tasks: [] })?.id, "all");
+});
+
+test("stepForSheet reads the topics its tasks have now: material moved after printing takes the sheet along", () => {
+  type Step = import("../src/shared/types.ts").PlanStep;
+  const topics = [{ id: "tp-a", subject: "ma", name: "A", status: "active" as const, created: "" }, { id: "tp-b", subject: "ma", name: "B", status: "active" as const, created: "" }];
+  const goals = [{ id: "g-b", kind: "topic" as const, subject: "ma", title: "B", topics: [], topicIds: ["tp-b"], status: "active" as const, created: "" }];
+  const step = { id: "s-b", goalId: "g-b", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: "B", focus: [], status: "open" } as Step;
+  const printed = [1, 2, 3, 4].map((i) => ({ ...task(i), topicId: "tp-a" }));
+  const sheet = { id: "ws-m", code: "MMM", subject: "ma", title: "x", test: false, tasks: printed, created: "", status: "checked" } as import("../src/shared/types.ts").WorksheetRecord;
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: printed }), undefined, "on A: not a step on B");
+  const moved = printed.map((t) => ({ ...t, topicId: "tp-b" }));
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: moved })?.id, "s-b");
 });
 
 test("a free sheet that comes back checked ticks off the matching step", async () => {
   await storage.writeKidFile(KID, "plan.json", [
     { id: "s-free", goalId: "g-1", subject: "ma", date: "2026-12-04", minutes: 15, kind: "practice", title: "Nachbarzahlen", focus: ["Nachbarzahlen"], status: "open" },
   ]);
-  const sheet = await sheets.fallbackWorksheet(KID, { goalId: "g-1", topic: "Nachbarzahlen" }, print);
+  const sheet = await sheets.fallbackWorksheet(KID, { goalId: "g-1" }, print);
   const items = check.mergeCheck(sheet, { code: sheet.code, items: sheet.tasks.map((t, i) => ({ n: i + 1, read: i ? t.solutions[0] : "0" })) });
   await check.applyCheck(KID, sheet, items);
   const step = (await storage.readKidFile(KID, "plan.json", []))[0];
@@ -188,4 +265,32 @@ test("a free sheet that comes back checked ticks off the matching step", async (
   assert.equal(saved.tasks.filter((t) => !t.correct).length, 1); // the mistake counts as a stumbling block
   const { readWorksheet } = await import("../src/main/learning.ts");
   assert.equal((await readWorksheet(KID, sheet.id))?.stepId, "s-free");
+});
+
+test("a goal with topics: its mixed sheet and the practice of its mixed steps stay inside them", async () => {
+  const tasks = await storage.readKidFile(KID, "tasks.json", []);
+  const topicsFile = [{ id: "tp-z", subject: "ma", name: "Zahlen", status: "active" as const, created: "2026-12-01" }, { id: "tp-y", subject: "ma", name: "Andere", status: "active" as const, created: "2026-12-01" }];
+  await storage.writeKidFile(KID, "topics.json", topicsFile);
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t, i) => ({ ...t, topicId: i < 6 ? "tp-z" : "tp-y" })));
+  const goals = await storage.readKidFile(KID, "goals.json", []);
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-z", subject: "ma", kind: "topic", title: "Zahlen", topics: [], topicIds: ["tp-z"], status: "active", created: "2026-12-01" }]);
+  const step = { id: "s-gz", goalId: "g-z", subject: "ma", date: "2026-12-02", minutes: 15, kind: "practice" as const, title: "Zahlen", focus: [], topicId: "tp-z", status: "open" as const };
+  await storage.writeKidFile(KID, "plan.json", [step]);
+
+  // «Gemischt» from the goal card: only the goal's topic, so the sheet is of that topic and does the topic step
+  const mixed = await sheets.fallbackWorksheet(KID, { goalId: "g-z" }, print);
+  assert.ok(mixed.tasks.every((t) => t.topicId === "tp-z"));
+  assert.equal(mixed.topicId, "tp-z");
+  assert.equal(check.stepForSheet(mixed, [step], [mixed], { topics: topicsFile, goals: await storage.readKidFile(KID, "goals.json", []), tasks: await storage.readKidFile(KID, "tasks.json", []) })?.id, "s-gz");
+  // Ibis makes a free sheet for the goal: tasks outside its topics are refused
+  await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-z", taskIds: ["t-1", "t-2", "t-3", "t-12"] }, print), /Goal g-z practises the topics \[tp-z\].*t-12/);
+
+  // a mixed step of a goal over two topics: Ibis practises both of them
+  const { stepScope } = await import("../src/main/topics.ts");
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-z", subject: "ma", kind: "topic", title: "Zahlen", topics: [], topicIds: ["tp-z", "tp-y"], status: "active", created: "2026-12-01" }]);
+  assert.deepEqual(await stepScope(KID, { ...step, topicId: undefined }), ["tp-z", "tp-y"]);
+  assert.deepEqual(await stepScope(KID, step), ["tp-z"]);
+  await storage.writeKidFile(KID, "goals.json", goals);
+  await storage.writeKidFile(KID, "tasks.json", tasks);
+  await storage.writeKidFile(KID, "plan.json", []);
 });

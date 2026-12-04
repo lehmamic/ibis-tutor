@@ -100,8 +100,8 @@ function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: "topics"
     <FormBox aria-label="Was kannst du schon?" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await ibis.ibisForm(profile.id, { kind: "topics", goalId: form.goalId, levels }); setBusy(false); }}>
       {form.topics.map((t) => (
         <TopicRow key={t.topic}>
-          <span>{t.topic}</span>
-          <Choice role="radiogroup" aria-label={t.topic}>
+          <span>{t.label ?? t.topic}</span>
+          <Choice role="radiogroup" aria-label={t.label ?? t.topic}>
             {(Object.keys(LEVEL) as TopicLevel[]).map((l) => (
               <Button key={l} type="button" $small $variant={levels[t.topic] === l ? undefined : "ghost"} aria-pressed={levels[t.topic] === l} disabled={!active}
                 onClick={() => setLevels({ ...levels, [t.topic]: l })}>{LEVEL[l]}</Button>

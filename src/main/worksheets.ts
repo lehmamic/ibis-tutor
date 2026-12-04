@@ -11,16 +11,16 @@ import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
 import { readTopics } from "./topics.ts";
-import { canonicalTopic, sameTopic } from "../shared/topics.ts";
-import { worksheetHtml } from "../shared/worksheet.ts";
+import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from "../shared/topics.ts";
+import { MIN_SHEET_TASKS, worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
 export type Print = (html: string) => Promise<Buffer>;
-export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; topicId?: string; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
+export type NewWorksheet = { subject: string; title: string; stepId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean; focus?: string[]; test?: boolean; minutes?: number; taskIds: string[]; variants?: (VariantInput & { baseTaskId: string })[] };
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1: they look alike in handwriting
-const MIN_TASKS = 4, MAX_TASKS = 20;
+const MIN_TASKS = MIN_SHEET_TASKS, MAX_TASKS = 20;
 
 async function newCode(kidId: string): Promise<string> {
   const used = new Set((await listWorksheets(kidId)).map((w) => w.code));
@@ -47,14 +47,32 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   for (const [i, v] of (input.variants || []).entries()) {
     const base = all.find((x) => x.id === v.baseTaskId);
     if (!base) throw new Error("A variant needs an approved task as its base: " + v.baseTaskId);
-    tasks.push({ ...makeVariant(base, v), id: base.id + "~w" + (i + 1), subject: subject.id });
+    tasks.push({ ...makeVariant(base, v), id: base.id + "~w" + (i + 1), subject: subject.id, ...(base.topicId ? { topicId: base.topicId } : {}) }); // a variant is of its base's topic
   }
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
-  // A topic must be a live topic of this subject (a merged id leads to the one that took over).
-  const topic = input.topicId ? canonicalTopic(await readTopics(kidId), input.topicId) : undefined;
-  if (input.topicId && (!topic || topic.subject !== subject.id)) throw new KidError("Dieses Thema gibt es in diesem Fach nicht.");
+  const topics = await readTopics(kidId);
+  // A sheet for a step or a goal holds only tasks of its scope (shared/topics.ts, practiceScope), whoever picks
+  // them; a variant counts as its base. wholeSubject: the kid chose the whole subject, because the scope has too little.
+  const step = input.stepId ? (await readKidFile(kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
+  if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
+  const goalId = step?.goalId ?? input.goalId;
+  const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
+  if (goalId && goal?.subject !== subject.id) throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`); // only Ibis can pass a wrong one
+  const outer = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
+  // The topic given (only Ibis passes one that can be wrong; the app passes checked ones): a live topic of this
+  // subject inside the step's or goal's scope (a merged id leads on). The errors are for Ibis.
+  const given = input.topicId ? canonicalTopic(topics, input.topicId) : undefined;
+  if (input.topicId && (!given || given.subject !== subject.id)) throw new Error(`Unknown topic ${input.topicId} for subject ${subject.id}. Use a topic id of this subject from get_overview, or leave topicId out.`);
+  if (given && !inScope(topics, outer, given.id)) throw new Error(`${of} practises the topics [${outer.join(", ")}], not ${given.id}. Leave topicId out or use one of them.`);
+  // A free sheet on a topic holds only that topic's tasks: what it says it is about is its scope.
+  const scope = given && !step ? [given.id] : outer;
+  const outside = tasks.filter((t) => !inScope(topics, scope, all.find((x) => x.id === t.id.replace(/~w\d+$/, ""))?.topicId)).map((t) => t.id);
+  if (outside.length) throw new Error(`${of} practises the topics [${scope.join(", ")}]: use only their tasks (list_tasks with stepId, or with topicId). Not in them: ${outside.join(", ")}.`);
+  // The sheet's topic: the one topic of its scope (so a sheet and its step never disagree), else the one all its tasks come from.
+  const topic = scope.length === 1 ? canonicalTopic(topics, scope[0]) : oneTopic(topics, tasks.map((t) => t.topicId));
   const sheet: WorksheetRecord = {
-    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
+    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
     ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
@@ -71,13 +89,14 @@ export const fitsTopic = (topic: string, focus: string[]): boolean => {
   return focus.some((f) => { const x = f.toLowerCase(); return !!x && (t.includes(x) || x.includes(t)); });
 };
 
-// Without Ibis: pick tasks by the fixed rule, around the subject's level and the focus.
-//   stepId          → for this plan step (its focus; a practice test gets more tasks)
-//   goalId (+topic) → a free sheet for a goal: one topic, or mixed over all topics of the goal
-//   topicId         → only the tasks of one topic (topics.json), mixed over its tags
-//   subjectId       → mixed over the whole subject
-export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }, print: Print): Promise<WorksheetRecord> {
-  if (input.topicId && !input.stepId && !input.goalId) return topicWorksheet(kidId, input.topicId, print);
+// Without Ibis: pick tasks by the fixed rule, around the subject's level, inside the scope (shared/topics.ts).
+//   stepId   → for this plan step (its topic, else its goal's topics; its focus first; a practice test gets more tasks)
+//   goalId   → a free sheet for a goal, mixed over the goal's topics (with topicId: on one of them)
+//   topicId  → only the tasks of one topic (topics.json), mixed over its tags
+//   subjectId → mixed over the whole subject
+// wholeSubject: the kid chose the whole subject this once, because the scope has too few tasks.
+export async function fallbackWorksheet(kidId: string, input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }, print: Print): Promise<WorksheetRecord> {
+  if (input.topicId && !input.stepId) return topicWorksheet(kidId, input.topicId, print, input.goalId);
   const step = input.stepId ? (await readKidFile(kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
   if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
   const goalId = step?.goalId ?? input.goalId;
@@ -86,32 +105,36 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   const subjectId = step?.subject ?? goal?.subject ?? input.subjectId;
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Unknown subject");
-  const topic = !step && input.topic ? String(input.topic).trim().slice(0, 60) : "";
-  const focus = step ? step.focus : topic ? [topic] : goal?.topics ?? [];
-  let pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id);
-  const focused = pool.filter((t) => fitsTopic(t.topic, focus));
-  if (topic && focused.length < MIN_TASKS) throw new KidError(`Zu «${topic}» gibt es noch zu wenig Aufgaben für ein Blatt. Nimm «Gemischt» oder lade mehr Material hoch.`);
+  const topics = await readTopics(kidId);
+  const scope = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  let pool = scopeItems(topics, subject.id, scope, await readKidFile(kidId, "tasks.json", []));
+  if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(scope.length
+    ? `Zu «${scope.map((id) => topics.find((t) => t.id === id)?.name).join(", ")}» gibt es noch zu wenig Aufgaben für ein Blatt.`
+    : "Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
+  const focused = pool.filter((t) => fitsTopic(t.topic, step?.focus ?? [])); // the step's focus first, when it is enough for a sheet
   if (focused.length >= MIN_TASKS) pool = focused;
-  if (pool.length < MIN_TASKS) throw new KidError("Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
   const chosen = pickTasks(pool, subject.level, step?.kind === "practiceTest" ? 12 : 10);
-  const title = step?.title || (topic ? topic : goal ? "Gemischt: " + goal.title : subject.name);
+  const title = step?.title || (goal ? "Gemischt: " + goal.title : subject.name);
   return createWorksheet(kidId, {
-    subject: subject.id, title, stepId: step?.id, goalId: goal?.id ?? step?.goalId, focus: topic ? [topic] : step?.focus,
+    subject: subject.id, title, stepId: step?.id, goalId: goal?.id, focus: step?.focus, wholeSubject: input.wholeSubject,
     test: step?.kind === "practiceTest", minutes: step?.minutes, taskIds: chosen.map((t) => t.id),
   }, print);
 }
 
 // A sheet from the tasks of one topic, around the subject's level.
-async function topicWorksheet(kidId: string, topicId: string, print: Print): Promise<WorksheetRecord> {
+async function topicWorksheet(kidId: string, topicId: string, print: Print, goalId?: string): Promise<WorksheetRecord> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId); // a merged topic leads to the one that took over
   if (!topic) throw new KidError("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === topic.subject);
   if (!subject) throw new KidError("Das Fach dieses Themas gibt es nicht mehr.");
+  const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
+  if (goalId && (!goal || goal.subject !== subject.id)) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+  if (goal && !inScope(topics, goal.topicIds ?? [], topic.id)) throw new KidError(`«${topic.name}» gehört nicht zu diesem Lernziel. Füg es beim Ziel unter «Themen» hinzu.`);
   const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));
-  if (pool.length < MIN_TASKS) throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
+  if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   const chosen = pickTasks(pool, subject.level, 10);
   return createWorksheet(kidId, {
-    subject: subject.id, title: topic.name, topicId: topic.id, focus: [...new Set(chosen.map((t) => t.topic))], taskIds: chosen.map((t) => t.id),
+    subject: subject.id, title: topic.name, topicId: topic.id, ...(goal ? { goalId: goal.id } : {}), focus: [...new Set(chosen.map((t) => t.topic))], taskIds: chosen.map((t) => t.id),
   }, print);
 }

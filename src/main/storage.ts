@@ -69,6 +69,7 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 //   profile (kid/profile)    profile.json (stars, streak, name …)
 //   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
 // The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
+// Holding two: always content before plan (a topic merge moves goals and steps along), never the other way.
 export const practiceLock = (kidId: string) => kidId + "/decide";
 export const profileLock = (kidId: string) => kidId + "/profile";
 export const planLock = (kidId: string) => kidId + "/plan";

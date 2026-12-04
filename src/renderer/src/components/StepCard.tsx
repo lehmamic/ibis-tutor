@@ -4,6 +4,7 @@
 //   practice test                → choose «Auf Papier» or «Am Bildschirm»
 //   homework                     → just tick it off
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
+// The meta line names subject and topic («Mathe › Dezimalzahlen»); the topic links to its page.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
 // Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,10 @@ import { Fold } from "./Fold.tsx";
 import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
+import { useTopic } from "./Topics.tsx";
+import { liveScope, practiceScope, scopeEnough, scopeItems, type ScopeUse } from "../../../shared/topics.ts";
+import { ALONE_KINDS } from "../../../shared/plan.ts";
+import { TopicPath } from "./Topics.styled.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practice: { icon: PencilLine, label: "Üben" },
@@ -33,10 +38,11 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
 export const tidy = (text: string) => text.replace(/^\s*(?:[-–•*]\s+)+/, "").trim();
 
 export function StepCard({ step, showDate = false, editable = false, focus = false }: { step: PlanStep; showDate?: boolean; editable?: boolean; focus?: boolean }) {
-  const { profile, subjects, worksheets, reload } = useKid();
+  const { profile, subjects, worksheets, reload, allTopics, goals, tasks, words } = useKid();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const subject = subjects.find((s) => s.id === step.subject);
+  const topic = useTopic(step.topicId, step.subject);
   const done = step.status === "done";
   const sheet = worksheets.find((w) => w.stepId === step.id);
   const late = step.status === "open" && daysBetween(step.date, today()) > 0;
@@ -55,20 +61,35 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
     }
   };
   const update = (change: Parameters<typeof ibis.updateStep>[2]) => run(() => ibis.updateStep(profile.id, step.id, change));
-  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode).then((e) => e || ""));
-  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id }));
+  const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
+  // The step's scope (shared/topics.ts): its topic, else its goal's topics. The card never widens it by itself:
+  // when a way the card offers has too little in the scope (scopeEnough, the same rule as the start and the sheet),
+  // it says so and offers «Diesmal ganzes Fach». That click (wide) widens only the ways that are too thin (wideFor):
+  // a practice test whose topic is too thin for a sheet still runs on screen inside its topic.
+  const scope = liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)));
+  const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
+  const inIt = <T extends { subject: string; topicId?: string }>(all: T[]) => scopeItems(allTopics, step.subject, scope, all).length;
+  const [wide, setWide] = useState(false);
+  const onScreen: ScopeUse = step.kind === "flashcards" ? "flashcards" : "screen";
+  const canPrint = !done && step.status !== "skipped" && !onPaper && (step.kind === "practice" || step.kind === "review"); // «Auf Papier machen» in the menu
+  // Every way the card offers, the menu included, so no way can fail on a thin scope without the card saying so.
+  const ways: ScopeUse[] = step.kind === "homework" ? [] : onPaper ? ["sheet"] : step.kind === "practiceTest" ? (step.medium === "screen" ? ["screen"] : ["sheet", "screen"]) : [onScreen, ...(canPrint ? ["sheet" as const] : [])];
+  const thin = scope.length ? ways.filter((u) => !scopeEnough(u, inIt(tasks), inIt(words))) : []; // the ways with too little
+  const wideFor = (use: ScopeUse) => wide && thin.includes(use);
+  const onlySheet = thin.length === 1 && thin[0] === "sheet";
+  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, wideFor(mode === "test" ? "screen" : onScreen)).then((e) => e || ""));
+  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
   const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
   const toPaper = run(async () => {
     setMaking(true);
     try {
-      const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
+      const made = await ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") });
       return failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
     } finally {
       setMaking(false);
     }
   });
-  const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   const open = !done && step.status !== "skipped";
   const focusItems = [...new Set(step.focus.map(tidy).filter(Boolean))];
   const [moving, setMoving] = useState(false);
@@ -81,11 +102,10 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
     return () => clearTimeout(t);
   }, [moving]);
   const canTick = open || (done && editable);
-  const canPrint = open && !onPaper && (step.kind === "practice" || step.kind === "review");
 
   const start = open && (making ? <Pill><Icon of={Printer} size={14} /> Blatt wird erstellt …</Pill> : (
     <>
-      {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
+      {ALONE_KINDS.includes(step.kind) && !onPaper && (
         <>
           <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
           <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
@@ -103,7 +123,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       {step.kind === "practiceTest" && !step.medium && (
         <>
           <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
-          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
+          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, wideFor("screen")); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
         </>
       )}
       {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
@@ -127,7 +147,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       <Main>
         <h3>{step.title}</h3>
         <Meta>
-          {subject && <span><Dot $color={subject.color} />{subject.name}</span>}
+          {subject && <TopicPath><Dot $color={subject.color} />{subject.name}{topic && <> › <a href={`#subjects/${topic.subject}/${topic.id}`}>{topic.name}</a></>}</TopicPath>}
           {STEP[step.kind].label !== step.title && <span><Icon of={STEP[step.kind].icon} size={14} />{STEP[step.kind].label}</span>}
           <span><Icon of={Clock} size={14} />{step.minutes} Min.</span>
           {(showDate || late) && <span data-late={late}><Icon of={late ? AlarmClock : CalendarDays} size={14} />{late ? "nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
@@ -146,6 +166,11 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
             <Button $small $variant="quiet" onClick={() => setMoving(false)}>Abbrechen</Button>
           </Move>
         )}
+        {open && thin.length > 0 && !sheet && (wide
+          ? <Muted $small role="status">{onlySheet ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+          : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {onlySheet ? "zu wenig für ein Blatt" : thin.includes("flashcards") ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}.{" "}
+              {scope.length === 1 && <><a href={`#subjects/${step.subject}/${scope[0]}`}>Neue Übungen machen lassen</a> oder </>}
+              <Button $small $variant="quiet" onClick={() => setWide(true)}>{onlySheet ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></Muted>)}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>
       {(start || canTick || more.length > 0) && <Side>

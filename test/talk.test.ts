@@ -59,7 +59,29 @@ test("talk tools: goals, plan, steps", async () => {
   const stepId = good.json()[1].id;
   assert.equal((await call("update_step", { stepId, medium: "paper" })).json().medium, "paper");
 
+  // A goal about a topic: its first plan and the steps Ibis writes practise that topic.
+  const onTopic = await call("add_goal", { title: "Test Unité 2", subject: "fr", kind: "topic", topicIds: [topic.id] });
+  assert.equal(onTopic.error, false);
+  const topicGoal = onTopic.json().goal;
+  assert.deepEqual(topicGoal.topicIds, [topic.id]);
+  assert.ok(onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id), "the fixed rule puts the goal's only topic on every step");
+  const wrong = await call("add_goal", { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-gone"] });
+  assert.equal(wrong.error, true);
+  assert.match(wrong.text, /Unknown topic tp-gone.*get_overview/, "Ibis hears which id is wrong");
+  const unknown = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: "tp-gone" }] });
+  assert.equal(unknown.error, true);
+  assert.match(unknown.text, /Unknown topic/);
+  const planned = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: topic.id }, { date: schoolDay(5), minutes: 10, kind: "review", title: "Alles" }] });
+  assert.deepEqual(planned.json().map((s: { topicId?: string }) => s.topicId), [topic.id, undefined]);
+  const seen = (await call("get_overview")).json().goals.find((g: { id: string }) => g.id === topicGoal.id);
+  assert.deepEqual(seen.topicIds, [topic.id]);
+  assert.equal(seen.next.find((s: { topicId?: string }) => s.topicId)?.topicId, topic.id, "Ibis sees the topic of each step");
+  assert.deepEqual((await call("update_goal", { goalId: topicGoal.id, topicIds: [] })).json().topicIds, undefined);
+  assert.ok((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === topicGoal.id && s.status === "open").every((s) => !s.topicId), "open steps lose a topic the goal no longer has");
+
   assert.equal((await call("list_tasks", { subjectId: "fr" })).json().tasks[0].id, "t-1");
+  const typo = await call("list_tasks", { subjectId: "fr", topicId: "tp-typo" });
+  assert.ok(typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text), "a wrong topic id is an error, not an empty list");
   assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
 });
 
@@ -107,14 +129,38 @@ test("planning together: forms for time per day and for the topics", async () =>
   const saved = (await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === goal.id)!;
   assert.deepEqual(saved.topicLevels, { "Wörter Familie": "known", "mon, ma, mes": "new" });
   assert.equal((await call("ask_topics", { goalId: "nope", text: "?" })).error, true);
+
+  // a goal with topics: a topic merged while the form is open is still answered and reported
+  const before = await storage.readKidFile(KID, "topics.json", []);
+  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
+  const g2 = (await call("add_goal", { title: "Test", subject: "fr", kind: "topic", topicIds: ["tp-x"] })).json().goal;
+  assert.equal((await call("ask_topics", { goalId: g2.id, text: "Was kannst du schon?" })).error, false);
+  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "", mergedInto: "tp-y" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
+  await host.formAnswer({ kind: "topics", goalId: g2.id, levels: { "tp-x": "new" } });
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === g2.id)!.topicLevels, { "tp-y": "new" });
+  assert.match(host.view().messages.filter((m) => m.from === "kid").at(-1)!.text, /Familie: neu/);
+  await storage.writeKidFile(KID, "topics.json", before);
 });
 
 test("start_practice hands the panel to the practice, also for one topic", async () => {
   await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }]);
   assert.equal((await call("start_practice", { topicId: "tp-gone" })).error, true);
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-t", subject: "fr", question: "die Mutter", answer: "la mère", topicId: "tp-a" }]);
   assert.equal((await call("start_practice", { topicId: "tp-a" })).error, false); // the talk ends here: the panel belongs to the practice
   assert.equal(host.view().owner, "practice");
   assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
+  // A plan step on a topic: the practice stays inside it; an empty topic is said, never widened by itself.
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }, { id: "tp-e", subject: "fr", name: "Leer", status: "active", created: "2026-12-01" }]);
+  await storage.writeKidFile(KID, "plan.json", [
+    { id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" },
+    { id: "s-e", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Leer", focus: [], topicId: "tp-e", status: "open" },
+  ]);
+  await host.startPractice({ stepId: "s-t" });
+  assert.equal(host.view().practice?.topicId, "tp-a");
+  await assert.rejects(host.startPractice({ stepId: "s-e" }), /Zu «Leer» gibt es noch nichts zum Üben/);
+  await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
+  assert.equal(host.view().practice?.topicId, undefined);
+  assert.deepEqual(host.view().practice?.again, { stepId: "s-e", wholeSubject: true }, "«Nochmals versuchen» starts it the same way");
   await client.close();
   host.close();
   server.stop();
