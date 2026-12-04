@@ -46,7 +46,7 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   tool("drop_goal", "Delete a goal (e.g. the exam was cancelled). Only when the kid clearly wants it. Its open steps go away.",
     { goalId: z.string() }, async (a) => { await dropGoal(id, a.goalId, "ibis"); return "Deleted."; });
 
-  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises (usually one of the goal's topicIds); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over the whole subject.",
+  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over the whole subject.",
     { goalId: z.string(), steps: z.array(z.object({ date: z.string(), minutes: z.number(), kind: stepKind, title: z.string(), focus: z.array(z.string()).optional(), topicId: z.string().optional() })).max(30) },
     (a) => planGoal(id, a.goalId, a.steps));
 

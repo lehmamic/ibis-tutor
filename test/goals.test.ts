@@ -171,3 +171,27 @@ test("a goal on topics: the fixed rule spreads them over the practice steps, oth
   const back = await goals.updateGoal(KID, goal.id, { topicIds: ["tp-m"] }, "kid");
   assert.deepEqual(back.topicIds, ["tp-m"]);
 });
+
+test("a step's topic is always one of its goal's topics; taking one away from the goal frees its steps, and Ibis hears of it", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "days.json", {});
+  await storage.writeKidFile(KID, "topics.json", [
+    { id: "tp-1", subject: "fr", name: "Unité 1", status: "active", created: "2026-12-01" },
+    { id: "tp-2", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" },
+  ]);
+  const { goal } = await goals.addGoal(KID, { title: "Test", subject: "fr", kind: "topic", topicIds: ["tp-1", "tp-2"] }, "kid");
+  await assert.rejects(goals.planGoal(KID, (await goals.addGoal(KID, { title: "Ohne", subject: "fr", kind: "topic" }, "kid")).goal.id,
+    [{ date: schoolDay(1), minutes: 10, kind: "practice", title: "X", topicId: "tp-1" }]), /topicIds are \[\]/, "a goal without topics has no topic steps");
+  await goals.planGoal(KID, goal.id, [
+    { date: schoolDay(1), minutes: 10, kind: "practice", title: "Eins", topicId: "tp-1" },
+    { date: schoolDay(2), minutes: 10, kind: "practice", title: "Zwei", topicId: "tp-2" },
+  ]);
+  const topicOf = async (title: string) => (await storage.readKidFile(KID, "plan.json", [])).find((s) => s.goalId === goal.id && s.title === title)?.topicId;
+  await goals.updateGoal(KID, goal.id, { title: "Neu" }, "kid");
+  assert.deepEqual([await topicOf("Eins"), await topicOf("Zwei")], ["tp-1", "tp-2"], "a new title keeps every step's topic");
+  await learning.takeEvents(KID);
+  await goals.updateGoal(KID, goal.id, { topicIds: ["tp-2"] }, "kid");
+  assert.equal(await topicOf("Eins"), undefined, "taken away from the goal: the step practises the whole subject");
+  assert.equal(await topicOf("Zwei"), "tp-2");
+  assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(" "), /topicIds \[tp-1, tp-2\] → \[tp-2\]/);
+});

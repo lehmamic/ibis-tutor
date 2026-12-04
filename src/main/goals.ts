@@ -30,6 +30,12 @@ const TOPIC_GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
 // The live topics of a subject among these ids, without doubles. Ids of other subjects or of removed topics drop out.
 const liveIds = (topics: Topic[], subject: string, ids: (string | undefined)[]): string[] =>
   [...new Set(ids.map((id) => canonicalTopic(topics, id)).filter((t): t is Topic => t?.subject === subject).map((t) => t.id))];
+// The rule for a step's topic: it is one of its goal's topics (a merged id leads to the one that took over).
+// A goal without topics has steps without topics: they practise the whole subject. Every writer of steps uses this.
+const stepTopicOf = (topics: Topic[], goal: Goal, id: string | undefined): string | undefined => {
+  const t = canonicalTopic(topics, id);
+  return t && (goal.topicIds ?? []).includes(t.id) ? t.id : undefined;
+};
 async function goalTopics(kidId: string, subject: string, ids: unknown[]): Promise<string[]> {
   const topics = await readKidFile(kidId, "topics.json", []);
   const found = ids.map((id) => canonicalTopic(topics, typeof id === "string" ? id : undefined));
@@ -85,7 +91,7 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
       if (change.date && change.date <= today()) throw new KidError("Das Datum muss in der Zukunft liegen.");
       if (!change.date && goal.kind === "exam") throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     }
-    const before = { title: goal.title, date: goal.targetDate };
+    const before = { title: goal.title, date: goal.targetDate, topicIds: goal.topicIds ?? [] };
     if (change.title !== undefined) goal.title = text(change.title, 80) || goal.title;
     if (change.topics) goal.topics = cleanTopics(change.topics);
     if (change.subject) goal.subject = change.subject;
@@ -106,14 +112,14 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
     const removed = plan.filter(late).length;
     // Open steps go along: a topic the goal no longer has is dropped (the step practises the whole subject).
-    const kept = new Set(topicIds);
     for (const s of plan) if (s.goalId === goalId && s.status === "open") {
       s.subject = goal.subject;
-      const topic = canonicalTopic(all, s.topicId)?.id;
-      if (topic && kept.has(topic)) s.topicId = topic; else delete s.topicId;
+      const topicId = stepTopicOf(all, goal, s.topicId);
+      if (topicId) s.topicId = topicId; else delete s.topicId;
     }
     await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
-    const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`].filter(Boolean).join(", ");
+    const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`,
+      before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`].filter(Boolean).join(", ");
     await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
     return goal;
   });
@@ -167,12 +173,12 @@ export function planGoal(kidId: string, goalId: string, steps: NewStep[]): Promi
     const r = await rules(kidId);
     const plan = await readKidFile(kidId, "plan.json", []);
     const topics = await readKidFile(kidId, "topics.json", []);
-    // A step's topic: a live topic of the goal's subject (Ibis gets the ids with get_overview).
+    // A step's topic must be one of the goal's topics (stepTopicOf). Ibis gets both with get_overview.
     const topicOf = (id: unknown): string | undefined => {
       if (id === undefined || id === "") return undefined;
-      const t = canonicalTopic(topics, typeof id === "string" ? id : undefined);
-      if (!t || t.subject !== goal.subject) throw new Error(`Unknown topic ${String(id)} for subject ${goal.subject}. Use a topic id of this subject from get_overview.`);
-      return t.id;
+      const topicId = stepTopicOf(topics, goal, typeof id === "string" ? id : undefined);
+      if (!topicId) throw new Error(`Unknown topic ${String(id)} for this goal: its topicIds are [${(goal.topicIds ?? []).join(", ")}]. Use one of them, add the topic with update_goal topicIds first, or leave topicId out for a step over the whole subject.`);
+      return topicId;
     };
     const keep = (s: PlanStep) => s.goalId !== goalId || s.status !== "open" || s.date < r.today;
     const fresh: PlanStep[] = steps.map((s) => {

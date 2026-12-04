@@ -196,6 +196,11 @@ test("stepForSheet: a free sheet does the next open step that practises the same
   assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-z" }, onTopic, [], topics)?.id, "topicStep");
   // a sheet made before its topic was merged still does the step on the topic it went into
   assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-old" }, onTopic, [], topics)?.id, "topicStep");
+  // a sheet of one topic never does a step on another topic, even when their free-text focus matches
+  const otherTopics = [...topics, { id: "tp-y", subject: "ma", name: "Brüche", status: "active" as const, created: "2026-11-01" }];
+  const onOther = [step("yStep", { topicId: "tp-y", focus: topicSheet.focus ?? [], date: "2026-11-20" })];
+  assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-z" }, onOther, [], otherTopics), undefined);
+  assert.equal(check.stepForSheet(mixedSheet, onOther, [], otherTopics), undefined, "a step on a topic is done only by a sheet of that topic");
 });
 
 test("a free sheet that comes back checked ticks off the matching step", async () => {

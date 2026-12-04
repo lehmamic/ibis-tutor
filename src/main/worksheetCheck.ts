@@ -17,7 +17,7 @@ import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./lear
 import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import { sameTopic } from "../shared/topics.ts";
+import { canonicalTopic, sameTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -79,14 +79,15 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
   const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
   const mixed = topics.length !== 1;
-  // A sheet of one topic (topics.json) does a step on that topic first. Sheets keep the id they were made with,
-  // so a sheet from before a merge still finds the step (sameTopic follows the merge).
+  // The rule: a step on a topic (topics.json) is done only by a sheet of that topic, and such a sheet does it first.
+  // A step without a topic is matched by its free-text focus. Sheets keep the id they were made with,
+  // so a sheet from before a merge still finds its step (sameTopic follows the merge).
   const onTopic = (s: PlanStep) => sameTopic(allTopics, s.topicId, sheet.topicId);
-  const fits = (s: PlanStep) => onTopic(s) || (s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics)));
+  const fits = (s: PlanStep) => canonicalTopic(allTopics, s.topicId) ? onTopic(s) : s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
   const rank = (s: PlanStep) => (onTopic(s) ? -1 : mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
   const open = plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
-    .filter((s) => fits(s) || (mixed && !s.focus.length))
+    .filter((s) => fits(s) || (mixed && !s.focus.length && !canonicalTopic(allTopics, s.topicId)))
     .sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date));
   return open[0];
 }
