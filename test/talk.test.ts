@@ -134,18 +134,21 @@ test("planning together: forms for time per day and for the topics", async () =>
 test("start_practice hands the panel to the practice, also for one topic", async () => {
   await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }]);
   assert.equal((await call("start_practice", { topicId: "tp-gone" })).error, true);
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-t", subject: "fr", question: "die Mutter", answer: "la mère", topicId: "tp-a" }]);
   assert.equal((await call("start_practice", { topicId: "tp-a" })).error, false); // the talk ends here: the panel belongs to the practice
   assert.equal(host.view().owner, "practice");
   assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
-  // A plan step on a topic: the practice stays inside it, once the topic has something to practise.
-  await storage.writeKidFile(KID, "plan.json", [{ id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" }]);
-  await storage.writeKidFile(KID, "words.json", [{ id: "w-t", subject: "fr", question: "die Mutter", answer: "la mère", topicId: "tp-a" }]);
-  await host.startPractice({ stepId: "s-t" });
-  assert.equal(host.view().practice?.topicId, undefined, "a topic with words but no tasks: a practice step falls back to the whole subject");
-  const tasks = await storage.readKidFile(KID, "tasks.json", []);
-  await storage.writeKidFile(KID, "tasks.json", tasks.map((t) => ({ ...t, topicId: "tp-a" })));
+  // A plan step on a topic: the practice stays inside it; an empty topic is said, never widened by itself.
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }, { id: "tp-e", subject: "fr", name: "Leer", status: "active", created: "2026-12-01" }]);
+  await storage.writeKidFile(KID, "plan.json", [
+    { id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" },
+    { id: "s-e", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Leer", focus: [], topicId: "tp-e", status: "open" },
+  ]);
   await host.startPractice({ stepId: "s-t" });
   assert.equal(host.view().practice?.topicId, "tp-a");
+  await assert.rejects(host.startPractice({ stepId: "s-e" }), /Zu «Leer» gibt es noch nichts zum Üben/);
+  await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
+  assert.equal(host.view().practice?.topicId, undefined);
   await client.close();
   host.close();
   server.stop();

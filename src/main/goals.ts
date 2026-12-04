@@ -12,7 +12,7 @@ import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import { MAX_GOAL_TOPICS, canonicalTopic } from "../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, liveScope } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
@@ -31,9 +31,10 @@ const liveIds = (topics: Topic[], subject: string, ids: (string | undefined)[]):
   [...new Set(ids.map((id) => canonicalTopic(topics, id)).filter((t): t is Topic => t?.subject === subject).map((t) => t.id))];
 // The rule for a step's topic: it is one of its goal's topics (a merged id leads to the one that took over).
 // A goal without topics has steps without topics: they practise the whole subject. Every writer of steps uses this.
+// Both sides follow merges, so a goal that still holds an old id (a merge stopped halfway) keeps working.
 const stepTopicOf = (topics: Topic[], goal: Goal, id: string | undefined): string | undefined => {
   const t = canonicalTopic(topics, id);
-  return t && (goal.topicIds ?? []).includes(t.id) ? t.id : undefined;
+  return t && (goal.topicIds ?? []).some((g) => canonicalTopic(topics, g)?.id === t.id) ? t.id : undefined;
 };
 async function goalTopics(kidId: string, subject: string, ids: unknown[], by: Actor): Promise<string[]> {
   const topics = await readKidFile(kidId, "topics.json", []);
@@ -139,28 +140,6 @@ export function retagTopic(kidId: string, fromId: string, intoId: string): Promi
     const steps = plan.filter((s) => s.topicId === fromId);
     for (const s of steps) s.topicId = intoId;
     if (steps.length) await writeKidFile(kidId, "plan.json", plan);
-  });
-}
-
-// Material made for a goal (job.goalId) is part of it. When that link is made (the material is approved, or it is
-// given the goal), its topic joins the goal's topics, so practice and sheets of the goal reach it. When the material
-// moves to another topic (`from`: the topic it had), the goal follows only if it still has that old topic.
-// It is a link made once, never a sync: a topic the kid took out of the goal is never put back.
-// A goal that names no topics is about the whole subject already and stays so. Callers hold the content lock (order content, then plan).
-export function addMaterialTopic(kidId: string, material: { goalId?: string; topicId?: string; subjectId: string; title: string }, from?: string): Promise<void> {
-  if (!material.goalId || !material.topicId) return Promise.resolve();
-  return locked(kidId, async () => {
-    const goals = await readKidFile(kidId, "goals.json", []);
-    const goal = goals.find((g) => g.id === material.goalId);
-    const all = await readKidFile(kidId, "topics.json", []);
-    const topic = canonicalTopic(all, material.topicId);
-    if (!goal || goal.status !== "active" || !goal.topicIds?.length || !topic || topic.subject !== goal.subject || goal.subject !== material.subjectId) return;
-    const old = from === undefined ? undefined : canonicalTopic(all, from);
-    if (from !== undefined && (!old || !goal.topicIds.some((id) => canonicalTopic(all, id)?.id === old.id))) return; // the goal did not have the old topic
-    if (goal.topicIds.includes(topic.id) || goal.topicIds.length >= MAX_GOAL_TOPICS) return;
-    goal.topicIds = [...goal.topicIds, topic.id];
-    await writeKidFile(kidId, "goals.json", goals);
-    await pushEvent(kidId, `Topic ${topic.id} ("${topic.name}") was added to goal "${goal.title}" (${goal.id}): material "${material.title}" for it is in that topic. Plan steps for it if needed.`);
   });
 }
 
@@ -287,12 +266,16 @@ export function setTopicLevels(kidId: string, goalId: string, levels: Record<str
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
     if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+    // Keys: the goal's topic ids (topics.json); a goal without them, its free lines (older goals).
     const next: Record<string, TopicLevel> = { ...(goal.topicLevels || {}) };
+    const keys = goal.topicIds?.length ? goal.topicIds : goal.topics;
     for (const [topic, level] of Object.entries(levels || {}))
-      if (goal.topics.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
+      if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
     goal.topicLevels = next;
     await writeKidFile(kidId, "goals.json", goals);
-    await tell(kidId, by, `Kid rated the topics of "${goal.title}": ${Object.entries(next).map(([t, l]) => `${t}: ${l}`).join("; ")}.`);
+    const all = await readKidFile(kidId, "topics.json", []);
+    const name = (key: string) => { const t = canonicalTopic(all, key); return t ? `${t.name} (${t.id})` : key; };
+    await tell(kidId, by, `Kid rated the topics of "${goal.title}": ${Object.entries(next).map(([t, l]) => `${name(t)}: ${l}`).join("; ")}.`);
     return next;
   });
 }
@@ -359,14 +342,14 @@ export function syncAppointments(kidId: string): Promise<number> {
 // ---------- For Ibis: a short overview ----------
 export async function goalsOverview(kidId: string): Promise<object> {
   const now = today();
-  const [goals, plan, days] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "days.json", {})]);
+  const [goals, plan, days, topics] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "days.json", {}), readKidFile(kidId, "topics.json", [])]);
   const soon = (s: PlanStep) => s.status === "open" && s.date >= now && s.date <= addDays(now, 7);
-  const brief = (s: PlanStep) => ({ id: s.id, date: s.date, kind: s.kind, title: s.title, minutes: s.minutes, focus: s.focus, ...(s.topicId ? { topicId: s.topicId } : {}), ...(s.medium ? { medium: s.medium } : {}) });
+  const brief = (s: PlanStep) => ({ id: s.id, date: s.date, kind: s.kind, title: s.title, minutes: s.minutes, focus: s.focus, ...(canonicalTopic(topics, s.topicId) ? { topicId: canonicalTopic(topics, s.topicId)!.id } : {}), ...(s.medium ? { medium: s.medium } : {}) });
   return {
     goals: goals.filter((g) => g.status === "active").map((g) => {
       const steps = plan.filter((s) => s.goalId === g.id);
       return {
-        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, topics: g.topics, topicIds: g.topicIds ?? [], topicLevels: g.topicLevels ?? {},
+        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, notes: g.topics, topicIds: liveScope(topics, g.topicIds ?? []), topicLevels: g.topicLevels ?? {},
         progress: { done: steps.filter((s) => s.status === "done").length, total: steps.filter((s) => s.status !== "skipped").length },
         lastResults: steps.filter((s) => s.result).slice(-3).map((s) => ({ title: s.title, right: s.result!.right, total: s.result!.total })),
         next: steps.filter(soon).map(brief),

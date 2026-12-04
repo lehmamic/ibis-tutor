@@ -14,9 +14,10 @@ import { ACCENTS, Accents, AskRow, Choices, CoachBubble, CoachDots, CoachRow, Fe
 import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.tsx";
 
 // Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
-// With a topic, the session stays inside that topic.
-export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string): Promise<string | null> {
-  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}) });
+// With a topic, the session stays inside that topic. wholeSubject: the kid chose the whole subject because the
+// step's scope has nothing yet (shared/topics.ts, practiceScope).
+export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string, wholeSubject = false): Promise<string | null> {
+  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}), ...(wholeSubject ? { wholeSubject } : {}) });
   if (failed(r)) return r.error;
   goTo("tutor");
   return null;
@@ -69,7 +70,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <Notice $tone="warm">
           {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
           <Row style={{ marginTop: 8 }}>
-            {view.subject && (view.stepId || !view.topicId) && <Button $small onClick={() => goTo("practice/" + view.subject!.id + (view.stepId ? "/" + view.stepId : ""))}>Ohne Ibis üben</Button>/* alone, a step practises what it does with Ibis (practiceScope); a topic page practice has no way alone */}
+            {view.subject && (view.stepId || !view.topicId) && <Button $small onClick={() => goTo("practice/" + view.subject!.id + (view.stepId ? "/" + view.stepId : ""))}>Ohne Ibis üben</Button>/* a step's page practises its scope and ticks it off only for kinds done alone (Practice.tsx); a topic page practice has no way alone */}
             <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id, view.stepId, view.mode, view.topicId)}>Nochmals versuchen</Button>
           </Row>
         </Notice>

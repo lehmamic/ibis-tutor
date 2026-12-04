@@ -375,48 +375,24 @@ test("merging moves learning goals and plan steps to the topic it went into; lat
   assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === "s-open")?.topicId, b.id, "a change without topics keeps the step on its topic");
 });
 
-test("material for a goal that names its topics adds its topic to the goal; a goal over the whole subject stays so", async () => {
+test("material for a goal never changes the goal by itself: Ibis hears when its topic is not one of the goal's", async () => {
   await setUp();
   const own = await topics.addTopic(KID, "fr", "Unité 1");
-  await storage.writeKidFile(KID, "goals.json", [
-    { id: "g-t", subject: "fr", kind: "topic", title: "Mit Themen", topics: [], topicIds: [own.id], status: "active", created: "2026-12-01" },
-    { id: "g-all", subject: "fr", kind: "topic", title: "Ganzes Fach", topics: [], status: "active", created: "2026-12-01" },
-  ]);
+  const goalsBefore = [
+    { id: "g-t", subject: "fr", kind: "topic" as const, title: "Mit Themen", topics: [], topicIds: [own.id], status: "active" as const, created: "2026-12-01" },
+    { id: "g-all", subject: "fr", kind: "topic" as const, title: "Ganzes Fach", topics: [], status: "active" as const, created: "2026-12-01" },
+  ];
+  await storage.writeKidFile(KID, "goals.json", goalsBefore);
+  const events = path.join(storage.kidFolder(KID), "events.jsonl");
+  await fs.rm(events, { force: true });
   await waitingJob("job-71", { suggestedTopic: "Unité 2", goalId: "g-t" });
   await waitingJob("job-72", { suggestedTopic: "Unité 3", goalId: "g-all" });
-  await jobs.decide(KID, "job-71", true);
-  await jobs.decide(KID, "job-72", true);
-  const list = await read("topics.json");
-  const byName = (n: string) => list.find((t) => t.name === n)!.id;
-  const goals = await storage.readKidFile(KID, "goals.json", []);
-  assert.deepEqual(goals.find((g) => g.id === "g-t")!.topicIds, [own.id, byName("Unité 2")]);
-  assert.equal(goals.find((g) => g.id === "g-all")!.topicIds, undefined, "a goal without topics is about the whole subject already");
-
-  // moved to another topic: that one joins the goal too
-  const m = (await entries()).find((e) => e.topicId === byName("Unité 2"))!;
-  const u4 = await topics.addTopic(KID, "fr", "Unité 4");
-  await topics.moveMaterial(KID, m.id, u4.id);
-  assert.ok((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === "g-t")!.topicIds!.includes(u4.id));
-});
-
-test("the goal topic link is made once: a topic the kid took out of the goal does not come back", async () => {
-  await setUp();
-  const a = await topics.addTopic(KID, "fr", "Unité A");
-  const b = await topics.addTopic(KID, "fr", "Unité B");
-  const c = await topics.addTopic(KID, "fr", "Unité C");
-  await storage.writeKidFile(KID, "goals.json", [{ id: "g-o", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [a.id], status: "active", created: "2026-12-01" }]);
-  await waitingJob("job-81", { topicId: b.id, goalId: "g-o" });
-  await jobs.decide(KID, "job-81", true);
-  const goalTopics = async () => (await storage.readKidFile(KID, "goals.json", []))[0].topicIds;
-  assert.deepEqual(await goalTopics(), [a.id, b.id], "approved for the goal: its topic joins");
-  const { updateGoal } = await import("../src/main/goals.ts");
-  await updateGoal(KID, "g-o", { topicIds: [a.id] }, "kid"); // the kid takes B out
-  const m = (await entries()).find((e) => e.topicId === b.id)!;
-  await material.correctMaterial(KID, m.id, { topics: ["Neu"], goalId: "g-o" }, true); // the parents fix the tags (the form sends the goal again)
-  assert.deepEqual(await goalTopics(), [a.id], "an edit is no new link");
-  await topics.moveMaterial(KID, m.id, c.id);
-  assert.deepEqual(await goalTopics(), [a.id], "a move from a topic the goal no longer has: the goal does not follow");
-  await updateGoal(KID, "g-o", { topicIds: [a.id, c.id] }, "kid");
-  await topics.moveMaterial(KID, m.id, b.id);
-  assert.deepEqual(await goalTopics(), [a.id, c.id, b.id], "a move from a topic of the goal: the goal follows");
+  await waitingJob("job-73", { topicId: own.id, goalId: "g-t" });
+  for (const id of ["job-71", "job-72", "job-73"]) await jobs.decide(KID, id, true);
+  assert.deepEqual(await storage.readKidFile(KID, "goals.json", []), goalsBefore, "the kid decides what a goal is about");
+  const said = (await fs.readFile(events, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l).text as string);
+  const hints = said.filter((t) => /not one of the goal's topics/.test(t));
+  assert.equal(hints.length, 1, "only the material outside a goal with topics");
+  assert.match(hints[0], /goal g-t.*"Unité 2".*update_goal topicIds/);
+  assert.ok(hints[0].length <= 300);
 });

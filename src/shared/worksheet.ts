@@ -34,6 +34,9 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .code { font: 800 14pt "Avenir Next", Arial, sans-serif; letter-spacing: .15em; border: 2px solid #1b2747; border-radius: 6px; padding: 1px 8px; align-self: flex-end; }
 `;
 
+// A worksheet has this many tasks at least (worksheets.ts checks it; the step card says when a scope has fewer).
+export const MIN_SHEET_TASKS = 4;
+
 export function worksheetHtml({ title, subject, code, tasks, test = false, minutes }: { title: string; subject: string; code: string; tasks: Task[]; test?: boolean; minutes?: number }): string {
   const sure = test ? "" : '<span class="sure">Wie sicher? ○○○</span>';
   const items = tasks.map((t, i) => {

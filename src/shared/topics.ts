@@ -28,21 +28,27 @@ export function oneTopic<T extends TopicLike>(topics: T[], ids: (string | undefi
 export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: { topicId?: string; tasks: { topicId?: string }[] }): T | undefined =>
   sheet.topicId ? canonicalTopic(topics, sheet.topicId) : oneTopic(topics, sheet.tasks.map((t) => t.topicId));
 
-// What practising covers (the scope): a plan step's own topic; a step without one, the topics of its goal
-// (goal.topicIds: "practice and sheets for it stay inside them"); else the whole subject. The one rule for
-// practising alone, with Ibis and on paper, for steps and for free sheets of a goal.
+// The scope ("Lernbereich"): what practising covers. A plan step's own topic; a step without one, the topics of its
+// goal; a goal without topics, the whole subject (an empty scope). The free lines of a goal (Goal.topics) are notes
+// and never decide anything. Every way to practise (with Ibis, alone, on paper), which tasks a sheet may have, and
+// which step a returned sheet does, asks the scope. It is never widened by itself: a scope with too little content
+// says so, and the kid (or Ibis, when the kid asks) chooses the whole subject for this once.
 export const practiceScope = (step: { topicId?: string } | undefined, goal: { topicIds?: string[] } | undefined): string[] =>
   step?.topicId ? [step.topicId] : goal?.topicIds ?? [];
 
-// The tasks or words of a scope, when there are at least `min` of them; else the whole subject, so a scope without
-// enough content never leaves the kid stuck. topicIds: the live topics really used (none = the whole subject).
-// Only `min` differs between the ways to practise (a sheet needs more tasks than a practice).
-export function scopePool<T extends { subject: string; topicId?: string }>(topics: TopicLike[], subject: string, scope: string[], all: T[], min = 1): { items: T[]; topicIds: string[] } {
-  const ofSubject = all.filter((x) => x.subject === subject);
-  const ids = new Set(scope.map((id) => canonicalTopic(topics, id)?.id).filter((id): id is string => !!id));
-  const inScope = ids.size ? ofSubject.filter((x) => ids.has(canonicalTopic(topics, x.topicId)?.id ?? "")) : [];
-  return ids.size && inScope.length >= min ? { items: inScope, topicIds: [...ids] } : { items: ofSubject, topicIds: [] };
-}
+// The live topics of a scope (merged ids lead on, gone ones drop out). [] is the whole subject.
+export const liveScope = (topics: TopicLike[], scope: string[]): string[] =>
+  [...new Set(scope.map((id) => canonicalTopic(topics, id)?.id).filter((id): id is string => !!id))];
+
+// Is a task or word of this topic inside the scope? (The whole subject: everything.)
+export const inScope = (topics: TopicLike[], scope: string[], topicId: string | undefined): boolean => {
+  const live = liveScope(topics, scope);
+  return !live.length || live.includes(canonicalTopic(topics, topicId)?.id ?? "");
+};
+
+// The tasks or words of a subject inside a scope.
+export const scopeItems = <T extends { subject: string; topicId?: string }>(topics: TopicLike[], subject: string, scope: string[], all: T[]): T[] =>
+  all.filter((x) => x.subject === subject && inScope(topics, scope, x.topicId));
 
 // The topics that are not merged into another one: the ones the kid sees.
 export const liveTopics = <T extends TopicLike>(topics: T[]): T[] => topics.filter((t) => !t.mergedInto);

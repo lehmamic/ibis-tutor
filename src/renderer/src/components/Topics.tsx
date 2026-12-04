@@ -59,7 +59,7 @@ export function TopicPicker({ subject, value, onChange }: { subject: string; val
             </ChipToggle>
           ))}
         </Chips>
-      ) : <Muted $small>Dieses Fach hat noch keine Themen. Lade Material hoch, dann ordnet Ibis es einem Thema zu.</Muted>}
+      ) : <Muted $small>Dieses Fach hat noch keine Themen. Lade Material hoch, dann ordnet Ibis es einem Thema zu, oder leg auf der Fachseite eines an.</Muted>}
     </div>
   );
 }

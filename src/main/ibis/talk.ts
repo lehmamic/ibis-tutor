@@ -8,7 +8,7 @@
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { readTopics } from "../topics.ts";
-import { liveTopics, sheetTopic } from "../../shared/topics.ts";
+import { liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
@@ -23,7 +23,7 @@ export type TalkHooks = {
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
   onOpenPage: (page: IbisPage, focus?: string) => boolean;        // false: the kid is practising, do not move it away
   page: () => string;                                           // the page the kid has open
-  startPractice: (input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) => Promise<string>;
+  startPractice: (input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) => Promise<string>;
   print: (html: string) => Promise<Buffer>;
   openFile: (file: string) => void;
   news: () => void;
@@ -98,8 +98,13 @@ export class TalkEpisode extends Episode {
   async askTopics(input: { text: string; goalId: string }): Promise<string> {
     const goal = (await storage.readKidFile(this.kidId, "goals.json", [])).find((g) => g.id === input.goalId && g.status === "active");
     if (!goal) throw new Error("Unknown or finished goal: " + input.goalId);
-    if (!goal.topics.length) throw new Error("This goal has no topics yet. Ask the kid what comes in the exam and save it with update_goal (topics) first.");
-    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: goal.topics.map((t) => ({ topic: t, level: goal.topicLevels?.[t] })) };
+    // The goal's topics (topics.json); an older goal without them, its free lines.
+    const topics = await readTopics(this.kidId);
+    const items = goal.topicIds?.length
+      ? liveScope(topics, goal.topicIds).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
+      : goal.topics.map((t) => ({ topic: t }));
+    if (!items.length) throw new Error("This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.");
+    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: goal.topicLevels?.[t.topic] })) };
     if (!this.hooks.onSay(short(input.text, 500) || "Was kannst du schon?", undefined, form)) throw new Error("The kid is practising right now.");
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
@@ -124,7 +129,7 @@ export class TalkEpisode extends Episode {
     return "Opened " + page + ".";
   }
 
-  startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
+  startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }): Promise<string> {
     return this.hooks.startPractice(input);
   }
 

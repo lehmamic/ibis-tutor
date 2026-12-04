@@ -36,13 +36,14 @@ export async function listTasks(kidId: string, subject: Subject, filter: { topic
     if (t.correct) r.right++; else r.wrong++;
   }
   const inTopic = await topicFilter(kidId, topicIds);
+  const topics = await readTopics(kidId);
   const own = tasks.filter((t) => t.subject === subject.id && inTopic(t));
   const list = own.filter((t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level));
   return {
     subjectLevel: subject.level,
     topics: [...new Set(own.map((t) => t.topic))],
     tasks: list.slice(0, Math.min(60, filter.limit || 30)).map((t) => ({
-      id: t.id, topic: t.topic, level: t.level, kind: t.kind, question: plain(t.question), hasPicture: !!t.graphic, ...record[t.id],
+      id: t.id, ...(t.topicId ? { topicId: canonicalTopic(topics, t.topicId)?.id } : {}), topic: t.topic, level: t.level, kind: t.kind, question: plain(t.question), hasPicture: !!t.graphic, ...record[t.id],
     })),
     total: list.length,
   };

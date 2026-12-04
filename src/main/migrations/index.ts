@@ -9,7 +9,7 @@ import { settingsModeKids } from "./002-settings-mode-kids.ts";
 import { adultProfile } from "./003-adult-profile.ts";
 import { dropIbisChat } from "./004-drop-ibis-chat.ts";
 import { topics } from "./005-topics.ts";
-import { goalTopics } from "./006-goal-topics.ts";
+import { sheetTopics } from "./006-sheet-topics.ts";
 
 export const MIGRATIONS: Migration[] = [
   dataFolderIbisTutor,
@@ -17,7 +17,7 @@ export const MIGRATIONS: Migration[] = [
   adultProfile,
   dropIbisChat,
   topics,
-  goalTopics,
+  sheetTopics,
 ];
 
 export { migrate, readVersion } from "./runner.ts";

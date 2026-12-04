@@ -18,38 +18,45 @@ import { daysBetween, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
-import { practiceScope, scopePool } from "../../../shared/topics.ts";
+import { liveScope, practiceScope, scopeItems } from "../../../shared/topics.ts";
+import { ALONE_KINDS } from "../../../shared/plan.ts";
 import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
 
 const ROUND = 8;
 
-// stepId: practising alone for a step of the plan (#practice/<subject>/<step>) ticks the step off.
+// stepId: practising for a step of the plan (#practice/<subject>/<step>). The page practises the step's scope
+// (shared/topics.ts: its topic, else its goal's topics), with Ibis or alone; alone ticks it off when its kind can
+// be done alone (ALONE_KINDS). The scope is never widened by itself: «Diesmal ganzes Fach» is the kid's choice.
 export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: string }) {
-  const { profile, subjects, tasks, words, plan, goals } = useKid();
+  const { profile, subjects, tasks, words, plan, goals, allTopics } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
-  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id)) || "");
+  const [wide, setWide] = useState(false); // the kid chose the whole subject this once
   const subject = subjects.find((s) => s.id === subjectId);
-
-  // A plan step: practising alone covers what the step covers with Ibis (its topic, else its goal's topics).
-  const step = stepId ? plan.find((s) => s.id === stepId) : undefined;
-  const scope = step && step.subject === subjectId ? practiceScope(step, goals.find((g) => g.id === step.goalId)) : [];
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={stepId} scope={scope} onEnd={() => setMode(null)} />;
+  const step = stepId ? plan.find((s) => s.id === stepId && s.subject === subjectId) : undefined;
+  const scope = step && !wide ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId))) : [];
+  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id, step?.id, step?.kind === "practiceTest" ? "test" : "learn", undefined, wide)) || "");
+  const tickable = !!step && ALONE_KINDS.includes(step.kind);
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scope} onEnd={() => setMode(null)} />;
 
   const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
-    const hasTasks = tasks.some((t) => t.subject === subject.id), hasWords = words.some((w) => w.subject === subject.id);
+    const hasTasks = scopeItems(allTopics, subject.id, scope, tasks).length > 0, hasWords = scopeItems(allTopics, subject.id, scope, words).length > 0;
+    const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
     return (
       <Stack>
-        <a href="#practice">← Alle Fächer</a>
-        <h1><Dot $color={subject.color} />{subject.name} üben</h1>
+        <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Alle Fächer"}</a>
+        <h1><Dot $color={subject.color} />{step ? step.title : subject.name + " üben"}</h1>
+        {step && <Muted>{subject.name}{names ? " › " + names : ""}</Muted>}
         <Grid $min="220px">
           <SubjectCard disabled={!hasTasks && !hasWords} onClick={() => withIbis(subject.id)}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
-        {!hasTasks && !hasWords && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
+        {!hasTasks && !hasWords && (scope.length
+          ? <Notice $tone="warm">Zu «{names}» gibt es noch nichts zum Üben. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>
+          : <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>)}
       </Stack>
     );
   }
@@ -72,8 +79,8 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
 
 function Round({ subject, mode, stepId, scope, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; scope: string[]; onEnd: () => void }) {
   const { profile, setProfile, tasks, words, cards, allTopics, reload } = useKid();
-  // Only the step's scope; one with nothing of this kind yet falls back to the whole subject, so the kid is never stuck.
-  const pool = <T extends { subject: string; topicId?: string }>(all: T[]): T[] => scopePool(allTopics, subject.id, scope, all).items;
+  // Only the step's scope (never widened by itself: the page offers the whole subject when the scope is empty).
+  const pool = <T extends { subject: string; topicId?: string }>(all: T[]): T[] => scopeItems(allTopics, subject.id, scope, all);
   // The list of tasks is chosen once, when the round starts.
   const [list, setList] = useState<Task[]>(() => mode === "flashcards"
     ? dueWords(pool(words), cards, today(), 10, daysBetween).map(wordTask)

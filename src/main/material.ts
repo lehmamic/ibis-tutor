@@ -13,7 +13,6 @@ import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "./topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
-import { addMaterialTopic } from "./goals.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -104,7 +103,6 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     else { delete job.topicId; job.suggestedTopic = name; }
   }
   if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
-  const newGoal = !!change.goalId && change.goalId !== job.goalId; // a form may send the goal it already had
   if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
   await saveJob(kidId, job);
 
@@ -123,9 +121,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   }
   if (moveTo) await moveMaterialNow(kidId, materialId, moveTo);
   if (moving || newSubject) await dropIfEmpty(kidId, oldTopic?.id); // a topic Ibis made for it in the wrong subject goes away
-  const now = (await inbox(kidId)).find((j) => j.id === job.id) ?? job;
-  if (approved && newGoal) await addMaterialTopic(kidId, now); // the material was given a goal now: its topic joins it (a move: moveMaterialNow)
-  return view(entry, now);
+  return view(entry, (await inbox(kidId)).find((j) => j.id === job.id) ?? job);
 }
 
 // Parents take material back: its words and tasks disappear from practising.

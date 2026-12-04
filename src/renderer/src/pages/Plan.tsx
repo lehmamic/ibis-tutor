@@ -99,7 +99,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
       <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
       <TopicChips goal={goal} color={subject?.color || "var(--blue)"} />
       {topics.length > 0 && (
-        <Fold label={goal.kind === "exam" ? "Was kommt dran" : "Was dazugehört"} count={topics.length}>
+        <Fold label="Notizen" count={topics.length}>
           <FocusList $color={subject?.color || "var(--blue)"}>{topics.map((t) => <li key={t}>{t}</li>)}</FocusList>
         </Fold>
       )}
@@ -132,14 +132,13 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
 function NewSheet({ goal }: { goal: Goal }) {
   const { profile, reload } = useKid();
   const topics = useGoalTopics(goal);
-  const [choice, setChoice] = useState(""); // "" mixed, "id:<topic id>" one topic of the goal, "text:<line>" one line of «Was kommt dran»
+  const [choice, setChoice] = useState(""); // "" mixed over the goal's topics, else one topic of the goal
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const lines = goal.topics.map(tidy).filter((t, i, all) => t && all.indexOf(t) === i);
-  const options = [{ value: "", label: "Gemischt" }, ...topics.map((t) => ({ value: "id:" + t.id, label: t.name })), ...lines.map((t) => ({ value: "text:" + t, label: t }))];
+  const options = [{ value: "", label: topics.length === 1 ? topics[0].name : "Gemischt" }, ...(topics.length > 1 ? topics.map((t) => ({ value: t.id, label: t.name })) : [])];
   const make = async () => {
     setBusy(true);
-    const pick = choice.startsWith("id:") ? { topicId: choice.slice(3) } : choice.startsWith("text:") ? { topic: choice.slice(5) } : {};
+    const pick = choice ? { topicId: choice } : {};
     const r = await ibis.createWorksheet(profile.id, { goalId: goal.id, ...pick });
     setBusy(false);
     setError(failed(r) ? r.error : "");
@@ -185,10 +184,10 @@ const lines = (value: string) => value.split("\n").map((t) => t.trim()).filter(B
 function TopicsField({ kind, value, onChange }: { kind: "exam" | "topic"; value: string; onChange: (v: string) => void }) {
   return (
     <Field>
-      {kind === "exam" ? "Was kommt dran? (freiwillig)" : "Was willst du üben? (freiwillig)"}
+      Notizen (freiwillig)
       <textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)}
         placeholder={kind === "exam" ? "Seiten 74–90\nWörter zur Familie\nmon, ma, mes" : "Stellenwerte bis Tausendstel\nRunden auf Zehntel"} />
-      <Muted $small>Eins pro Zeile. Ibis plant danach.</Muted>
+      <Muted $small>Eins pro Zeile. Was geübt wird, bestimmen die Themen oben.</Muted>
     </Field>
   );
 }
@@ -203,6 +202,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const current = useGoalTopics(goal); // live ids: a merged topic shows (and is saved) as the one that took over
   const [topicIds, setTopicIds] = useState(() => current.map((t) => t.id)); // picks of every subject (TopicPicker)
   const chosen = useTopicsOf(topicIds, subject);
+  // Topics are only sent when the kid changed them here: a topic added or merged meanwhile is not undone.
+  const topicsChanged = subject !== goal.subject || chosen.join() !== current.map((t) => t.id).join();
   const [confirm, setConfirm] = useState(false); // deleting needs a second click
   const [error, setError] = useState("");
   return (
@@ -210,7 +211,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       e.preventDefault();
       const dateChanged = date !== (goal.targetDate ?? "");
       // The date is only sent (and checked) when it changed, so a goal due today can still get a new title
-      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), topicIds: chosen });
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), ...(topicsChanged ? { topicIds: chosen } : {}) });
       if (failed(r)) return setError(r.error);
       await reload();
       onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");

@@ -16,7 +16,7 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { findTopic, stepTopics } from "../topics.ts";
+import { findTopic, readTopics, stepScope } from "../topics.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -25,6 +25,7 @@ import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
+import { scopeItems } from "../../shared/topics.ts";
 import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
 import { KidError } from "../errors.ts";
 
@@ -225,8 +226,10 @@ export class IbisHost {
       const saved = await setTopicLevels(this.kidId, answer.goalId, answer.levels || {}, "ibis");
       message.form.answered = saved;
       const label = { known: "kann ich", unsure: "unsicher", new: "neu" };
-      text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join("; ");
-      shown = Object.entries(saved).map(([t, l]) => `${t}: ${label[l]}`).join(" · ");
+      const items = message.form.topics;
+      const name = (key: string) => items.find((t) => t.topic === key)?.label ?? key;
+      text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${name(t)}${name(t) !== t ? ` (${t})` : ""}: ${label[l]}`).join("; ");
+      shown = Object.entries(saved).map(([t, l]) => `${name(t)}: ${label[l]}`).join(" · ");
     } else throw new Error("Wrong form.");
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
     if (this.claudeMissing()) { this.pausedMessage("(form) " + text); return; }
@@ -250,7 +253,8 @@ export class IbisHost {
   }
 
   // ---------- Practice ----------
-  async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
+  // wholeSubject: the kid chose to practise the whole subject this once, because the step's scope has nothing yet.
+  async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }): Promise<string> {
     let subjectId = input.subjectId;
     // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then its own topic is used, if it has one.
     const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
@@ -264,6 +268,18 @@ export class IbisHost {
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
     if (subjectId && !subject) throw new KidError(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
+    // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
+    // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
+    const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : [];
+    if (scope.length && subject) {
+      const all = await readTopics(this.kidId);
+      const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);
+      const used = step?.kind === "flashcards" ? words : [...words, ...tasks];
+      if (!scopeItems(all, subject.id, scope, used).length) {
+        const names = scope.map((id) => all.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
+        throw new KidError(`Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`);
+      }
+    }
     // The practice before is saved first (it may have failed with answered tasks only in memory).
     const before = this.practice;
     this.practice = null;
@@ -273,7 +289,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, topicIds: step ? await stepTopics(this.kidId, step) : topic ? [topic.id] : [], mode });
+    }, { stepId: step?.id, goalId: step?.goalId, topicIds: scope, mode });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);

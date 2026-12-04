@@ -39,6 +39,10 @@ export function validatePlan(input: Rules & { steps: PlanStep[]; otherSteps: Pla
   return [...new Set(errors)];
 }
 
+// The steps the kid can also do alone in the app (a practice round or the flashcards); doing them alone ticks
+// them off. A practice test needs Ibis or paper, a worksheet paper, homework is just ticked off.
+export const ALONE_KINDS: StepKind[] = ["practice", "review", "flashcards"];
+
 // ---------- The fixed rule (used when Ibis is not there, and as the first plan of a new goal) ----------
 const EXAM_STEPS: [before: number, kind: StepKind, title: string, minutes: number][] = [
   [7, "practice", "Üben für die Prüfung", 15],

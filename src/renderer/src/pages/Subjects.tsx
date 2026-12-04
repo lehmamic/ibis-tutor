@@ -183,15 +183,9 @@ function useTopicStats() {
         .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
       return { fromPractice, fromSheets };
     };
-    // Goals of a topic. A goal that names its topics (topicIds) is about exactly those, like its plan steps
-    // (goals.ts). Only a goal that names none is guessed: its material, or its lines naming the topic or a tag.
-    const goalsOf = (t: Topic) => {
-      const tags = [t.name, ...new Set(ofTopic(t).map((x) => x.topic))].map((x) => x.toLowerCase());
-      const viaMaterial = new Set(materialOf(t).filter((m) => m.goalId).map((m) => m.goalId));
-      const about = (g: Goal) => g.topicIds?.length ? g.topicIds.some((id) => tid(id) === t.id)
-        : viaMaterial.has(g.id) || g.topics.some((line) => tags.some((tag) => tag.length > 2 && line.toLowerCase().includes(tag)));
-      return goals.filter((g) => g.status === "active" && g.subject === t.subject && about(g));
-    };
+    // Goals of a topic: the goals that name it (Goal.topicIds). A goal without topics is about the whole subject
+    // and shows on the subject, not on each topic (its free lines are notes and decide nothing).
+    const goalsOf = (t: Topic) => goals.filter((g) => g.status === "active" && g.subject === t.subject && (g.topicIds ?? []).some((id) => tid(id) === t.id));
     // When a topic was last worked on: made, new material, or practised (a session with one of its tasks or words).
     const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
     const last = new Map<string, string>();

@@ -281,7 +281,7 @@ export type TutorView = {
 // A small form Ibis shows in the panel while planning together. "answered" holds what the kid chose.
 export type IbisForm =
   | { kind: "days"; goalId?: string; max: number; days: { date: string; minutes: number | null; free: boolean }[]; answered?: DayTimes }
-  | { kind: "topics"; goalId: string; topics: { topic: string; level?: TopicLevel }[]; answered?: Record<string, TopicLevel> };
+  | { kind: "topics"; goalId: string; topics: { topic: string; label?: string; level?: TopicLevel }[]; answered?: Record<string, TopicLevel> }; // topic: the key (a topic id, or a free line of an older goal); label: its name
 export type IbisFormAnswer =
   | { kind: "days"; days: Record<string, number> }
   | { kind: "topics"; goalId: string; levels: Record<string, TopicLevel> };
@@ -428,7 +428,7 @@ export type IbisApi = {
   inbox: (id: string) => Promise<Job[]>;
   decide: (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
-  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => Promise<Maybe<WorksheetRecord>>;
+  createWorksheet: (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
@@ -443,7 +443,7 @@ export type IbisApi = {
   ibisView: (id: string) => Promise<Maybe<IbisView>>;
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
-  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) => Promise<Maybe<string>>;
+  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) => Promise<Maybe<string>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;

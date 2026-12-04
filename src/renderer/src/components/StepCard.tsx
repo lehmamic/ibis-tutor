@@ -21,6 +21,9 @@ import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardChec
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
 import { useTopic } from "./Topics.tsx";
+import { liveScope, practiceScope, scopeItems } from "../../../shared/topics.ts";
+import { ALONE_KINDS } from "../../../shared/plan.ts";
+import { MIN_SHEET_TASKS } from "../../../shared/worksheet.ts";
 import { TopicPath } from "./Topics.styled.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
@@ -36,7 +39,7 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
 export const tidy = (text: string) => text.replace(/^\s*(?:[-–•*]\s+)+/, "").trim();
 
 export function StepCard({ step, showDate = false, editable = false, focus = false }: { step: PlanStep; showDate?: boolean; editable?: boolean; focus?: boolean }) {
-  const { profile, subjects, worksheets, reload } = useKid();
+  const { profile, subjects, worksheets, reload, allTopics, goals, tasks, words } = useKid();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const subject = subjects.find((s) => s.id === step.subject);
@@ -59,20 +62,28 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
     }
   };
   const update = (change: Parameters<typeof ibis.updateStep>[2]) => run(() => ibis.updateStep(profile.id, step.id, change));
-  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode).then((e) => e || ""));
-  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id }));
+  const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
+  // The step's scope (shared/topics.ts): its topic, else its goal's topics. With too little in it, the card says so
+  // and its buttons practise the whole subject this once (the kid's click, never by itself).
+  const scope = liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)));
+  const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
+  const inIt = <T extends { subject: string; topicId?: string }>(all: T[]) => scopeItems(allTopics, step.subject, scope, all).length;
+  const paperLike = onPaper || step.kind === "practiceTest";
+  const thin = scope.length > 0 && step.kind !== "homework" && (paperLike ? inIt(tasks) < MIN_SHEET_TASKS : step.kind === "flashcards" ? !inIt(words) : !inIt(tasks) && !inIt(words));
+  const wide = thin ? { wholeSubject: true } : {};
+  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, thin).then((e) => e || ""));
+  const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, ...wide }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
   const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
   const toPaper = run(async () => {
     setMaking(true);
     try {
-      const made = await ibis.createWorksheet(profile.id, { stepId: step.id });
+      const made = await ibis.createWorksheet(profile.id, { stepId: step.id, ...wide });
       return failed(made) ? made : await ibis.updateStep(profile.id, step.id, { medium: "paper" });
     } finally {
       setMaking(false);
     }
   });
-  const onPaper = step.kind === "worksheet" || (step.medium === "paper" && step.kind !== "flashcards" && step.kind !== "homework");
   const open = !done && step.status !== "skipped";
   const focusItems = [...new Set(step.focus.map(tidy).filter(Boolean))];
   const [moving, setMoving] = useState(false);
@@ -89,7 +100,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
 
   const start = open && (making ? <Pill><Icon of={Printer} size={14} /> Blatt wird erstellt …</Pill> : (
     <>
-      {(step.kind === "practice" || step.kind === "review" || step.kind === "flashcards") && !onPaper && (
+      {ALONE_KINDS.includes(step.kind) && !onPaper && (
         <>
           <Button disabled={busy} onClick={withIbis()}><Icon of={Sparkles} size={18} /> Mit Ibis</Button>
           <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>Allein</Button>
@@ -107,7 +118,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       {step.kind === "practiceTest" && !step.medium && (
         <>
           <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
-          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test"); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
+          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, thin); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
         </>
       )}
       {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
@@ -149,6 +160,10 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
             <DatePicker aria-label="Verschieben auf" value={step.date} min={today()} onChange={(date) => { setMoving(false); update({ date })(); }} small auto />
             <Button $small $variant="quiet" onClick={() => setMoving(false)}>Abbrechen</Button>
           </Move>
+        )}
+        {open && thin && !sheet && (
+          <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch zu wenig{paperLike ? " für ein Blatt" : ""}. Darum übst du diesmal das ganze Fach.{" "}
+            {scope.length === 1 && <a href={`#subjects/${step.subject}/${scope[0]}`}>Neue Übungen machen lassen</a>}</Muted>
         )}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>

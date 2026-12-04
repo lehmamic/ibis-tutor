@@ -487,10 +487,10 @@ handle("ibis:form", async (id: string, a: IbisFormAnswer) => {
   return true;
 });
 handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
-handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }) =>
+handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({
     subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined,
-    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn",
+    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn", wholeSubject: input?.wholeSubject === true,
   }));
 handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
   const h = await ibisHosts.host(storage.checkId(id));
@@ -512,10 +512,10 @@ async function printPdf(html: string): Promise<Buffer> {
 const openFile = (file: string) => { if (!process.env.IBIS_SMOKE) shell.openPath(file); };
 
 // A sheet by the fixed rule (for a plan step, a goal with an optional topic, or a subject). Ibis makes sheets with its tool create_worksheet.
-handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topic?: string; topicId?: string }) => {
+handle("worksheets:create", async (id: string, input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => {
   const kid = storage.checkId(id);
   const opt = (value: unknown, max: number) => (value ? text(value, max) : undefined);
-  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topic: opt(input?.topic, 60), topicId: opt(input?.topicId, 60) }, printPdf);
+  const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topicId: opt(input?.topicId, 60), wholeSubject: input?.wholeSubject === true }, printPdf);
   await pushEvent(kid, `Kid made worksheet ${sheet.code} (${sheet.id}) «${sheet.title}» by hand${sheet.stepId ? " for step " + sheet.stepId : ""}.`);
   openFile(worksheets.worksheetPdf(kid, sheet.id));
   return sheet;
