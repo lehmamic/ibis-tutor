@@ -412,7 +412,8 @@ async function goalHint(kidId: string, job: Job): Promise<string> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, job.topicId);
   if (!goal?.topicIds?.length || !topic || goal.topicIds.some((id) => sameTopic(topics, id, topic.id))) return "";
-  return `Material "${job.title}" is for goal ${goal.id}, but its topic ${topic.id} ("${topic.name}") is not one of the goal's topics, so the goal does not practise it. Ask the kid whether to add it (update_goal topicIds).`;
+  // the action first, names cut short: an event holds 300 characters
+  return `Ask the kid whether goal ${goal.id} should practise topic ${topic.id} ("${topic.name.slice(0, 40)}") too (update_goal topicIds): material "${job.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
 }
 
 // Approved material always has a topic: the one Claude found, else the topic it suggested (made now when

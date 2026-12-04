@@ -18,7 +18,7 @@ import { daysBetween, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
-import { liveScope, practiceScope, scopeItems } from "../../../shared/topics.ts";
+import { liveScope, practiceScope, scopeEnough, scopeItems } from "../../../shared/topics.ts";
 import { ALONE_KINDS } from "../../../shared/plan.ts";
 import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
 
@@ -41,7 +41,9 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
 
   const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
-    const hasTasks = scopeItems(allTopics, subject.id, scope, tasks).length > 0, hasWords = scopeItems(allTopics, subject.id, scope, words).length > 0;
+    const nTasks = scopeItems(allTopics, subject.id, scope, tasks).length, nWords = scopeItems(allTopics, subject.id, scope, words).length;
+    const hasTasks = nTasks > 0, hasWords = nWords > 0;
+    const ibisOk = scopeEnough(step?.kind === "flashcards" ? "flashcards" : "screen", nTasks, nWords); // the same rule as the start (host.ts)
     const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
     return (
       <Stack>
@@ -49,12 +51,12 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
         <h1><Dot $color={subject.color} />{step ? step.title : subject.name + " üben"}</h1>
         {step && <Muted>{subject.name}{names ? " › " + names : ""}</Muted>}
         <Grid $min="220px">
-          <SubjectCard disabled={!hasTasks && !hasWords} onClick={() => withIbis(subject.id)}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
+          <SubjectCard disabled={!ibisOk} onClick={() => withIbis(subject.id)}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
-        {!hasTasks && !hasWords && (scope.length
+        {!ibisOk && (scope.length
           ? <Notice $tone="warm">Zu «{names}» gibt es noch nichts zum Üben. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>
           : <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>)}
       </Stack>

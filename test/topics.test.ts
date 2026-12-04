@@ -408,5 +408,11 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
   const hints = said.filter((t) => /not one of the goal's topics/.test(t));
   assert.equal(hints.length, 1, "only the material outside a goal with topics");
   assert.match(hints[0], /goal g-t.*"Unité 2".*update_goal topicIds/);
-  assert.ok(hints[0].length <= 300);
+  // long names are cut, never the instruction (an event holds 300 characters)
+  await fs.rm(events, { force: true });
+  await waitingJob("job-74", { title: "x".repeat(120), suggestedTopic: "y".repeat(60), goalId: "g-t" });
+  await jobs.decide(KID, "job-74", true);
+  const long = (await fs.readFile(events, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l).text as string).find((t) => /not one of the goal's topics/.test(t))!;
+  assert.match(long, /update_goal topicIds/);
+  assert.ok(long.endsWith("not one of the goal's topics."), long);
 });
