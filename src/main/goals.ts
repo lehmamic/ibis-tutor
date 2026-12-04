@@ -12,16 +12,27 @@ import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
+import { canonicalTopic } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
-export type NewStep = { date: string; minutes: number; kind: StepKind; title: string; focus?: string[] };
+export type NewStep = { date: string; minutes: number; kind: StepKind; title: string; focus?: string[]; topicId?: string };
 
 const KINDS: StepKind[] = ["practice", "flashcards", "worksheet", "practiceTest", "review", "homework"];
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 // What comes in an exam: one line each (e.g. "Seiten 74–90", "Wörter zur Familie").
 export const TOPIC_LENGTH = 120, MAX_TOPICS = 15;
 const cleanTopics = (list: unknown[]) => list.map((t) => text(t, TOPIC_LENGTH)).filter(Boolean).slice(0, MAX_TOPICS);
+
+// The topics of a goal: live topics of its subject (a merged id leads to the one that took over).
+export const MAX_GOAL_TOPICS = 10;
+const TOPIC_GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
+async function goalTopics(kidId: string, subject: string, ids: unknown[]): Promise<string[]> {
+  const topics = await readKidFile(kidId, "topics.json", []);
+  const found = ids.map((id) => canonicalTopic(topics, typeof id === "string" ? id : undefined));
+  if (found.some((t) => !t || t.subject !== subject)) throw new KidError(TOPIC_GONE);
+  return [...new Set(found.map((t) => t!.id))].slice(0, MAX_GOAL_TOPICS);
+}
 
 // One change at a time per kid: goals, plan, appointments and days belong to the plan lock (see storage.ts).
 const locked = <T>(kidId: string, work: () => Promise<T>): Promise<T> => lockedKey(planLock(kidId), work);
@@ -35,7 +46,7 @@ async function rules(kidId: string) {
 const tell = (kidId: string, by: Actor, what: string) => (by === "ibis" ? Promise.resolve() : pushEvent(kidId, what));
 
 // ---------- Goals ----------
-export function addGoal(kidId: string, input: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }, by: Actor): Promise<{ goal: Goal; steps: PlanStep[] }> {
+export function addGoal(kidId: string, input: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }, by: Actor): Promise<{ goal: Goal; steps: PlanStep[] }> {
   return locked(kidId, async () => {
     const subjects = await readKidFile(kidId, "subjects.json", []);
     if (!subjects.some((s) => s.id === input.subject)) throw new KidError("Dieses Fach gibt es nicht. Lade die Seite neu.");
@@ -44,6 +55,8 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
+    const topicIds = await goalTopics(kidId, goal.subject, input.topicIds || []);
+    if (topicIds.length) goal.topicIds = topicIds;
     if (kind === "exam") {
       const appointments = await readKidFile(kidId, "appointments.json", []);
       let a = appointments.find((x) => x.type === "exam" && x.subject === goal.subject && x.date === date);
@@ -58,7 +71,7 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
 
 // Change a goal by hand (or by Ibis). For an exam, its appointment changes along.
 // Open steps that are now on or after the exam date are removed; Ibis hears about it and plans again.
-export function updateGoal(kidId: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; subject?: string }, by: Actor): Promise<Goal> {
+export function updateGoal(kidId: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }, by: Actor): Promise<Goal> {
   return locked(kidId, async () => {
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
@@ -73,6 +86,11 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     if (change.title !== undefined) goal.title = text(change.title, 80) || goal.title;
     if (change.topics) goal.topics = cleanTopics(change.topics);
     if (change.subject) goal.subject = change.subject;
+    // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
+    const all = await readKidFile(kidId, "topics.json", []);
+    const topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds)
+      : (goal.topicIds ?? []).filter((id) => canonicalTopic(all, id)?.subject === goal.subject);
+    if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
     await writeKidFile(kidId, "goals.json", goals);
 
@@ -84,7 +102,13 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     const plan = await readKidFile(kidId, "plan.json", []);
     const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
     const removed = plan.filter(late).length;
-    for (const s of plan) if (s.goalId === goalId && s.status === "open") s.subject = goal.subject;
+    // Open steps go along: a topic the goal no longer has is dropped (the step practises the whole subject).
+    const kept = new Set(topicIds);
+    for (const s of plan) if (s.goalId === goalId && s.status === "open") {
+      s.subject = goal.subject;
+      const topic = canonicalTopic(all, s.topicId)?.id;
+      if (topic && kept.has(topic)) s.topicId = topic; else delete s.topicId;
+    }
     await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
     const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`].filter(Boolean).join(", ");
     await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
@@ -123,11 +147,23 @@ export function planGoal(kidId: string, goalId: string, steps: NewStep[]): Promi
     if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     const r = await rules(kidId);
     const plan = await readKidFile(kidId, "plan.json", []);
+    const topics = await readKidFile(kidId, "topics.json", []);
+    // A step's topic: a live topic of the goal's subject (Ibis gets the ids with get_overview).
+    const topicOf = (id: unknown): string | undefined => {
+      if (id === undefined || id === "") return undefined;
+      const t = canonicalTopic(topics, typeof id === "string" ? id : undefined);
+      if (!t || t.subject !== goal.subject) throw new Error(`Unknown topic ${String(id)} for subject ${goal.subject}. Use a topic id of this subject from get_overview.`);
+      return t.id;
+    };
     const keep = (s: PlanStep) => s.goalId !== goalId || s.status !== "open" || s.date < r.today;
-    const fresh: PlanStep[] = steps.map((s) => ({
-      id: newId("s"), goalId, subject: goal.subject, date: String(s.date), minutes: Math.round(Number(s.minutes)),
-      kind: KINDS.includes(s.kind) ? s.kind : "practice", title: text(s.title, 80) || "Üben", focus: (s.focus || []).map((f) => text(f, 60)).filter(Boolean).slice(0, 5), status: "open",
-    }));
+    const fresh: PlanStep[] = steps.map((s) => {
+      const topicId = topicOf(s.topicId);
+      return {
+        id: newId("s"), goalId, subject: goal.subject, date: String(s.date), minutes: Math.round(Number(s.minutes)),
+        kind: KINDS.includes(s.kind) ? s.kind : "practice", title: text(s.title, 80) || "Üben", focus: (s.focus || []).map((f) => text(f, 60)).filter(Boolean).slice(0, 5),
+        ...(topicId ? { topicId } : {}), status: "open",
+      };
+    });
     const others = plan.filter((s) => s.goalId !== goalId);
     const errors = validatePlan({ ...r, steps: fresh, otherSteps: others, deadline: goal.kind === "exam" ? goal.targetDate : undefined });
     if (errors.length) throw new Error(errors.join(" "));
@@ -277,12 +313,12 @@ export async function goalsOverview(kidId: string): Promise<object> {
   const now = today();
   const [goals, plan, days] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []), readKidFile(kidId, "days.json", {})]);
   const soon = (s: PlanStep) => s.status === "open" && s.date >= now && s.date <= addDays(now, 7);
-  const brief = (s: PlanStep) => ({ id: s.id, date: s.date, kind: s.kind, title: s.title, minutes: s.minutes, focus: s.focus, ...(s.medium ? { medium: s.medium } : {}) });
+  const brief = (s: PlanStep) => ({ id: s.id, date: s.date, kind: s.kind, title: s.title, minutes: s.minutes, focus: s.focus, ...(s.topicId ? { topicId: s.topicId } : {}), ...(s.medium ? { medium: s.medium } : {}) });
   return {
     goals: goals.filter((g) => g.status === "active").map((g) => {
       const steps = plan.filter((s) => s.goalId === g.id);
       return {
-        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, topics: g.topics, topicLevels: g.topicLevels ?? {},
+        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, topics: g.topics, topicIds: g.topicIds ?? [], topicLevels: g.topicLevels ?? {},
         progress: { done: steps.filter((s) => s.status === "done").length, total: steps.filter((s) => s.status !== "skipped").length },
         lastResults: steps.filter((s) => s.result).slice(-3).map((s) => ({ title: s.title, right: s.result!.right, total: s.result!.total })),
         next: steps.filter(soon).map(brief),

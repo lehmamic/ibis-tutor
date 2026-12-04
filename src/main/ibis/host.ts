@@ -16,7 +16,7 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { findTopic } from "../topics.ts";
+import { findTopic, stepTopic } from "../topics.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -252,7 +252,7 @@ export class IbisHost {
   // ---------- Practice ----------
   async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test" }): Promise<string> {
     let subjectId = input.subjectId;
-    // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then the topic is not used.
+    // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then its own topic is used, if it has one.
     const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
     if (input.topicId && !input.stepId && !topic) throw new KidError("Dieses Thema gibt es nicht mehr. Lade die Seite neu.");
     if (topic && subjectId && topic.subject !== subjectId) throw new KidError("Dieses Thema gehört zu einem anderen Fach.");
@@ -273,7 +273,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, topicId: step ? undefined : topic?.id, mode });
+    }, { stepId: step?.id, goalId: step?.goalId, topicId: step ? await stepTopic(this.kidId, step) : topic?.id, mode });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);

@@ -29,8 +29,8 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   const id = talk.kidId;
   const stepKind = z.enum(["practice", "flashcards", "worksheet", "practiceTest", "review", "homework"]);
 
-  tool("add_goal", "Add a learning goal: an exam (kind exam, needs date YYYY-MM-DD) or a topic to learn (kind topic, date optional). It gets a first plan by the fixed rule; change it with plan_goal.",
-    { title: z.string(), subject: z.string(), kind: z.enum(["exam", "topic"]), date: z.string().optional(), topics: z.array(z.string()).optional() },
+  tool("add_goal", "Add a learning goal: an exam (kind exam, needs date YYYY-MM-DD) or a topic to learn (kind topic, date optional). topicIds: the topics of the subject it is about (ids from get_overview); practice and worksheets for it stay inside them. topics: what comes in it, one line each. It gets a first plan by the fixed rule; change it with plan_goal.",
+    { title: z.string(), subject: z.string(), kind: z.enum(["exam", "topic"]), date: z.string().optional(), topics: z.array(z.string()).optional(), topicIds: z.array(z.string()).max(10).optional() },
     (a) => addGoal(id, a, "ibis"));
 
   tool("ask_days", "Planning together, step 1: show the kid a small form with the days until the exam (or until `to`), where it picks how many minutes it has each day (0 = no time). Its answer is saved and comes back as a [kid] (form) message. Free week days are shown as free.",
@@ -39,15 +39,15 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   tool("ask_topics", "Planning together, step 2: show the topics of a goal with the buttons «kann ich», «unsicher», «neu». The answer is saved (topicLevels) and comes back as a [kid] (form) message.",
     { text: z.string(), goalId: z.string() }, (a) => talk.askTopics(a));
 
-  tool("update_goal", "Change a goal when the kid tells you (exam moved, other topics, new title). For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
-    { goalId: z.string(), title: z.string().optional(), date: z.string().optional(), topics: z.array(z.string()).optional() },
+  tool("update_goal", "Change a goal when the kid tells you (exam moved, other topics, new title). topicIds replaces the topics it is about. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
+    { goalId: z.string(), title: z.string().optional(), date: z.string().optional(), topics: z.array(z.string()).optional(), topicIds: z.array(z.string()).max(10).optional() },
     (a) => updateGoal(id, a.goalId, a, "ibis"));
 
   tool("drop_goal", "Delete a goal (e.g. the exam was cancelled). Only when the kid clearly wants it. Its open steps go away.",
     { goalId: z.string() }, async (a) => { await dropGoal(id, a.goalId, "ibis"); return "Deleted."; });
 
-  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework.",
-    { goalId: z.string(), steps: z.array(z.object({ date: z.string(), minutes: z.number(), kind: stepKind, title: z.string(), focus: z.array(z.string()).optional() })).max(30) },
+  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises (usually one of the goal's topicIds); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over the whole subject.",
+    { goalId: z.string(), steps: z.array(z.object({ date: z.string(), minutes: z.number(), kind: stepKind, title: z.string(), focus: z.array(z.string()).optional(), topicId: z.string().optional() })).max(30) },
     (a) => planGoal(id, a.goalId, a.steps));
 
   tool("update_step", "Change one plan step: tick it off (done), skip it, open it again, move it to another date, or set the medium of a practice test (paper or screen).",

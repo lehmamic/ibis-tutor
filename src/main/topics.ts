@@ -134,6 +134,17 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   await dropIfEmpty(kidId, before);
 }
 
+// The live topic a plan step practises, when it still belongs to the step's subject and has tasks or words.
+// Else none: the step practises the whole subject (a topic without content yet must not leave the kid stuck).
+export async function stepTopic(kidId: string, step: { subject: string; topicId?: string }): Promise<string | undefined> {
+  if (!step.topicId) return undefined;
+  const topics = await readTopics(kidId);
+  const topic = canonicalTopic(topics, step.topicId);
+  if (!topic || topic.subject !== step.subject) return undefined;
+  const [words, tasks] = await Promise.all([readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", [])]);
+  return [...words, ...tasks].some((x) => x.subject === step.subject && canonicalTopic(topics, x.topicId)?.id === topic.id) ? topic.id : undefined;
+}
+
 // A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved
 // away, corrected to another subject, or withdrawn. Topics the kid made or decided about stay.
 // Callers hold the practice lock.
@@ -145,11 +156,14 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
   if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
-  const [words, tasks, jobs, sheets] = await Promise.all([
+  const [words, tasks, jobs, sheets, goals, plan] = await Promise.all([
     readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
+    readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []),
   ]);
+  // A learning goal or an open step that is about it keeps it too: the kid chose it.
   const used = words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId));
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId))
+    || goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId));
   if (!used) await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
 }
 

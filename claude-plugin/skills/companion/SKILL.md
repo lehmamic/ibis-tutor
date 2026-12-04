@@ -22,8 +22,8 @@ This conversation is short. Your memory is in the app: `get_overview` gives you 
 | Tool | Use |
 |---|---|
 | `get_overview` | Always first. |
-| `add_goal` | A new exam (with date) or topic, when the kid tells you in the chat. |
-| `plan_goal` | Write the plan of one goal (replaces its open steps). |
+| `add_goal` | A new exam (with date) or topic, when the kid tells you in the chat. Give `topicIds`: the topics of the subject it is about (from `get_overview`). |
+| `plan_goal` | Write the plan of one goal (replaces its open steps). Give each step the `topicId` it practises (one of the goal's `topicIds`); leave it out for a mixed step. |
 | `ask_days`, `ask_topics` | Forms in the panel for planning together: time per day, what the kid knows. |
 | `update_goal`, `drop_goal` | The exam was moved, the topics changed, or it was cancelled. After a new date: `plan_goal`. |
 | `update_step` | Tick off, skip, move a step; set `medium` of a practice test. |

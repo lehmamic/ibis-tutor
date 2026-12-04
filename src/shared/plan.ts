@@ -56,6 +56,13 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
   const fits = (date: string, minutes: number) => date >= today && !isFree(date, freeDays) && used(date) + minutes <= limitOf(input, date);
 
   // Wanted day first, then earlier days, then later days (but before the last allowed day).
+  // The topics of the goal take turns on the practice steps. With one topic, every step is on it;
+  // with more, a practice test and a review stay mixed (no topic: the whole subject).
+  const topics = goal.topicIds ?? [];
+  let turn = 0;
+  const topicFor = (kind: StepKind): string | undefined =>
+    topics.length === 1 ? topics[0] : topics.length && kind === "practice" ? topics[turn++ % topics.length] : undefined;
+
   function place(wanted: string, last: string, kind: StepKind, title: string, wish: number): void {
     // a small daily limit makes steps shorter (on short days, the step gets the time there is)
     const room = (d: string) => limitOf(input, d) - used(d);
@@ -66,7 +73,8 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
     const date = order.find((d) => d <= last && fits(d, Math.max(STEP_MINUTES.min, Math.min(minutes, room(d)))));
     if (!date) return;
     const length = Math.max(STEP_MINUTES.min, Math.min(minutes, room(date)));
-    placed.push({ id: `${goal.id}-${placed.length + 1}`, goalId: goal.id, subject: goal.subject, date, minutes: length, kind, title, focus: goal.topics.slice(0, 5), status: "open" });
+    const topicId = topicFor(kind);
+    placed.push({ id: `${goal.id}-${placed.length + 1}`, goalId: goal.id, subject: goal.subject, date, minutes: length, kind, title, focus: goal.topics.slice(0, 5), ...(topicId ? { topicId } : {}), status: "open" });
   }
 
   if (goal.kind === "exam" && goal.targetDate) {

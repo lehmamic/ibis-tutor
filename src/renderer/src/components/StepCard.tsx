@@ -4,6 +4,7 @@
 //   practice test                → choose «Auf Papier» or «Am Bildschirm»
 //   homework                     → just tick it off
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
+// The meta line names subject and topic («Mathe › Dezimalzahlen»); the topic links to its page.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
 // Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,8 @@ import { Fold } from "./Fold.tsx";
 import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
+import { useTopic } from "./Topics.tsx";
+import { TopicPath } from "./Topics.styled.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practice: { icon: PencilLine, label: "Üben" },
@@ -37,6 +40,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const subject = subjects.find((s) => s.id === step.subject);
+  const topic = useTopic(step.topicId, step.subject);
   const done = step.status === "done";
   const sheet = worksheets.find((w) => w.stepId === step.id);
   const late = step.status === "open" && daysBetween(step.date, today()) > 0;
@@ -127,7 +131,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       <Main>
         <h3>{step.title}</h3>
         <Meta>
-          {subject && <span><Dot $color={subject.color} />{subject.name}</span>}
+          {subject && <TopicPath><Dot $color={subject.color} />{subject.name}{topic && <> › <a href={`#subjects/${topic.subject}/${topic.id}`}>{topic.name}</a></>}</TopicPath>}
           {STEP[step.kind].label !== step.title && <span><Icon of={STEP[step.kind].icon} size={14} />{STEP[step.kind].label}</span>}
           <span><Icon of={Clock} size={14} />{step.minutes} Min.</span>
           {(showDate || late) && <span data-late={late}><Icon of={late ? AlarmClock : CalendarDays} size={14} />{late ? "nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}

@@ -59,6 +59,24 @@ test("talk tools: goals, plan, steps", async () => {
   const stepId = good.json()[1].id;
   assert.equal((await call("update_step", { stepId, medium: "paper" })).json().medium, "paper");
 
+  // A goal about a topic: its first plan and the steps Ibis writes practise that topic.
+  const onTopic = await call("add_goal", { title: "Test Unité 2", subject: "fr", kind: "topic", topicIds: [topic.id] });
+  assert.equal(onTopic.error, false);
+  const topicGoal = onTopic.json().goal;
+  assert.deepEqual(topicGoal.topicIds, [topic.id]);
+  assert.ok(onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id), "the fixed rule puts the goal's only topic on every step");
+  assert.equal((await call("add_goal", { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-gone"] })).error, true);
+  const unknown = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: "tp-gone" }] });
+  assert.equal(unknown.error, true);
+  assert.match(unknown.text, /Unknown topic/);
+  const planned = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: topic.id }, { date: schoolDay(5), minutes: 10, kind: "review", title: "Alles" }] });
+  assert.deepEqual(planned.json().map((s: { topicId?: string }) => s.topicId), [topic.id, undefined]);
+  const seen = (await call("get_overview")).json().goals.find((g: { id: string }) => g.id === topicGoal.id);
+  assert.deepEqual(seen.topicIds, [topic.id]);
+  assert.equal(seen.next.find((s: { topicId?: string }) => s.topicId)?.topicId, topic.id, "Ibis sees the topic of each step");
+  assert.deepEqual((await call("update_goal", { goalId: topicGoal.id, topicIds: [] })).json().topicIds, undefined);
+  assert.ok((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === topicGoal.id && s.status === "open").every((s) => !s.topicId), "open steps lose a topic the goal no longer has");
+
   assert.equal((await call("list_tasks", { subjectId: "fr" })).json().tasks[0].id, "t-1");
   assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
 });
@@ -115,6 +133,14 @@ test("start_practice hands the panel to the practice, also for one topic", async
   assert.equal((await call("start_practice", { topicId: "tp-a" })).error, false); // the talk ends here: the panel belongs to the practice
   assert.equal(host.view().owner, "practice");
   assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
+  // A plan step on a topic: the practice stays inside it, once the topic has something to practise.
+  await storage.writeKidFile(KID, "plan.json", [{ id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" }]);
+  await host.startPractice({ stepId: "s-t" });
+  assert.equal(host.view().practice?.topicId, undefined, "an empty topic falls back to the whole subject");
+  const tasks = await storage.readKidFile(KID, "tasks.json", []);
+  await storage.writeKidFile(KID, "tasks.json", tasks.map((t) => ({ ...t, topicId: "tp-a" })));
+  await host.startPractice({ stepId: "s-t" });
+  assert.equal(host.view().practice?.topicId, "tp-a");
   await client.close();
   host.close();
   server.stop();

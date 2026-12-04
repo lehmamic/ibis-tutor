@@ -337,3 +337,23 @@ test("material of a deleted subject keeps the old subject name as suggestion, an
   assert.equal(subjects.filter((s) => s.name === "Mathe").length, 1); // «Mathe» (made again in setUp as «ma») is used, no second one
   assert.equal((await read("tasks.json"))[0].subject, "ma");
 });
+
+test("a topic Ibis made for material stays while a learning goal or an open step is about it", async () => {
+  const id = "tp-goal-kept";
+  const others = (await storage.readKidFile(KID, "topics.json", [])).filter((t) => t.id !== id);
+  const made = { id, subject: "fr", name: "Nur im Ziel", status: "active" as const, created: "2026-12-01", fromMaterial: true };
+  await storage.writeKidFile(KID, "topics.json", [...others, made]);
+  const before = { goals: await storage.readKidFile(KID, "goals.json", []), plan: await storage.readKidFile(KID, "plan.json", []) };
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-k", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [id], status: "active", created: "2026-12-01" }]);
+  await topics.dropIfEmpty(KID, id);
+  assert.ok((await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === id), "kept by the goal");
+  await storage.writeKidFile(KID, "goals.json", []);
+  await storage.writeKidFile(KID, "plan.json", [{ id: "s-k", subject: "fr", date: "2026-12-05", minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: id, status: "open" }]);
+  await topics.dropIfEmpty(KID, id);
+  assert.ok((await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === id), "kept by the open step");
+  await storage.writeKidFile(KID, "plan.json", []);
+  await topics.dropIfEmpty(KID, id);
+  assert.ok(!(await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === id), "nothing uses it: gone");
+  await storage.writeKidFile(KID, "goals.json", before.goals);
+  await storage.writeKidFile(KID, "plan.json", before.plan);
+});

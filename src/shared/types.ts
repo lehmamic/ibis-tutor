@@ -119,7 +119,8 @@ export type Goal = {
   kind: "exam" | "topic";
   appointmentId?: string; // for an exam: its entry in appointments.json
   targetDate?: string;    // the exam date, or a date the kid wants to be ready by
-  topics: string[];
+  topics: string[];       // what comes in it, one line each (free text, e.g. "Seiten 74–90")
+  topicIds?: string[];     // the topics (topics.json) of its subject it is about; practice and sheets stay inside them
   topicLevels?: Record<string, TopicLevel>; // how well the kid knows each topic (asked when planning together)
   status: "active" | "done" | "dropped";
   created: string;
@@ -140,6 +141,7 @@ export type PlanStep = {
   kind: StepKind;
   title: string;
   focus: string[];          // topics or stumbling blocks to work on
+  topicId?: string;         // the topic (topics.json) it practises: practice and sheets use only its tasks and words
   status: "open" | "done" | "skipped";
   medium?: "paper" | "screen"; // for a practice test: what the kid chose
   result?: { right: number; total: number; sessionFile?: string; worksheetId?: string };
@@ -431,8 +433,8 @@ export type IbisApi = {
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
-  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
-  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
+  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
+  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
   dropGoal: (id: string, goalId: string) => Promise<Maybe<void>>;
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
   addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;

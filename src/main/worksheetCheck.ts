@@ -6,7 +6,7 @@
 //     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
 //  3. applyCheck saves the result like a practice session and ticks off the plan step.
 //     A free sheet (made without a step) ticks off the next open step that practises the same:
-//     same subject (and goal), a topic of the sheet in the step's focus, or a mixed step for a mixed sheet.
+//     same subject (and goal), the sheet's topic, a tag of the sheet in the step's focus, or a mixed step for a mixed sheet.
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -78,8 +78,10 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
   const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
   const mixed = topics.length !== 1;
-  const fits = (s: PlanStep) => s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
-  const rank = (s: PlanStep) => (mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
+  // A sheet of one topic (topics.json) does a step on that topic first.
+  const onTopic = (s: PlanStep) => !!sheet.topicId && s.topicId === sheet.topicId;
+  const fits = (s: PlanStep) => onTopic(s) || (s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics)));
+  const rank = (s: PlanStep) => (onTopic(s) ? -1 : mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
   const open = plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
     .filter((s) => fits(s) || (mixed && !s.focus.length))

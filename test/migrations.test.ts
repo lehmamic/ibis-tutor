@@ -443,7 +443,7 @@ test("v5: words, tasks and approved material get one topic per subject, safe to 
   await write(path.join(home, "kids/kim/inbox/job-2.json"), { id: "job-2", kind: "material", materialId: "m2", file: "2.jpg", subjectId: "ma", subject: "Mathe", title: "Neu", status: "waiting", created: "2026-10-02" });
   await write(path.join(home, "kids/kim/inbox/job-3.json"), { id: "job-3", kind: "worksheet-check", subjectId: "ma", title: "Blatt", status: "approved", created: "2026-10-03" });
 
-  const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS, log: quiet });
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.6", migrations: MIGRATIONS.slice(0, 5), log: quiet });
   assert.equal(report.failed, undefined);
   assert.equal(report.to, 5);
   const topics = await read(home, "topics.json");
@@ -507,4 +507,47 @@ test("v5: material only the inbox knew gets its entry, and words and tasks learn
   assert.deepEqual([t1.jobId, t1.materialId], ["job-1", "m-job-1"]);
   assert.equal(t2.jobId, undefined); // the title is not unique: no guess
   assert.equal(t2.topicId, "tp-fr-bisher"); // it still belongs to the subject's topic
+});
+
+test("v6: a goal whose subject has one topic gets it, and so do its open steps; safe to run twice", async () => {
+  const run = (home: string) => MIGRATIONS[5].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+  const home = await tempDir("v6a");
+  await write(path.join(home, "version.json"), { format: 5, app: "1.0.0-alpha.6", migrations: [] });
+  await write(path.join(home, "kids/kim/topics.json"), [
+    { id: "tp-ma-bisher", subject: "ma", name: "Bisheriger Stoff", status: "active" },
+    { id: "tp-fr-1", subject: "fr", name: "Unité 1", status: "done" }, { id: "tp-fr-2", subject: "fr", name: "Unité 2", status: "active" },
+    { id: "tp-de-old", subject: "de", name: "Alt", status: "active", mergedInto: "tp-de" }, { id: "tp-de", subject: "de", name: "Wortarten", status: "active" },
+  ]);
+  await write(path.join(home, "kids/kim/goals.json"), [
+    { id: "g1", subject: "ma", kind: "exam", title: "Prüfung", topics: ["Runden"], status: "active" },
+    { id: "g2", subject: "fr", kind: "exam", title: "Test", topics: [], status: "active" },      // two topics: the kid chooses
+    { id: "g3", subject: "de", kind: "topic", title: "Wortarten", topics: [], status: "active" }, // a merged topic does not count
+    { id: "g4", subject: "ma", kind: "exam", title: "Alt", topics: [], status: "done" },
+  ]);
+  await write(path.join(home, "kids/kim/plan.json"), [
+    { id: "s1", goalId: "g1", subject: "ma", status: "open", focus: [] }, { id: "s2", goalId: "g1", subject: "ma", status: "done", focus: [] },
+    { id: "s3", goalId: "g2", subject: "fr", status: "open", focus: [] }, { id: "hw-1", subject: "ma", status: "open", focus: [] },
+  ]);
+
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.7", migrations: MIGRATIONS, log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 6);
+  assert.deepEqual((await read(home, "goals.json")).map((g: { topicIds?: string[] }) => g.topicIds), [["tp-ma-bisher"], undefined, ["tp-de"], undefined]);
+  assert.deepEqual((await read(home, "plan.json")).map((s: { topicId?: string }) => s.topicId), ["tp-ma-bisher", undefined, undefined, undefined]);
+
+  // a second run changes nothing, and a topic chosen meanwhile stays
+  const goals = await read(home, "goals.json");
+  goals[1].topicIds = ["tp-fr-2"];
+  await write(path.join(home, "kids/kim/goals.json"), goals);
+  await run(home);
+  assert.deepEqual((await read(home, "goals.json")).map((g: { topicIds?: string[] }) => g.topicIds), [["tp-ma-bisher"], ["tp-fr-2"], ["tp-de"], undefined]);
+  assert.deepEqual((await read(home, "plan.json")).map((s: { topicId?: string }) => s.topicId), ["tp-ma-bisher", undefined, "tp-fr-2", undefined]);
+
+  // broken or missing files do not crash
+  const broken = await tempDir("v6b");
+  await write(path.join(broken, "kids/kim/goals.json"), "{ not json");
+  await write(path.join(broken, "kids/kim/plan.json"), [null, 3]);
+  await run(broken);
+  await run(await tempDir("v6c")); // no kids folder at all
 });

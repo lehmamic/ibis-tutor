@@ -141,3 +141,33 @@ test("the kid's time per day and how well it knows the topics are saved", async 
   assert.deepEqual(overview.goals[0].topicLevels, levels);
   assert.deepEqual(overview.dayTimes, { [day]: 0, [later]: 40 });
 });
+
+test("a goal on topics: the fixed rule spreads them over the practice steps, other subjects' topics are refused", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "subjects.json", [
+    { id: "fr", name: "Französisch", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 },
+    { id: "ma", name: "Mathe", color: "#b86d22", book: "", level: 2, stumblingBlocks: [], material: 0 },
+  ]);
+  await storage.writeKidFile(KID, "topics.json", [
+    { id: "tp-1", subject: "fr", name: "Unité 1", status: "active", created: "2026-12-01" },
+    { id: "tp-2", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" },
+    { id: "tp-old", subject: "fr", name: "Alt", status: "active", created: "2026-12-01", mergedInto: "tp-2" },
+    { id: "tp-m", subject: "ma", name: "Brüche", status: "active", created: "2026-12-01" },
+  ]);
+  await assert.rejects(goals.addGoal(KID, { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-m"] }, "kid"), /gibt es nicht mehr/);
+
+  // a merged id leads to the topic that took over, doubles count once
+  const { goal, steps } = await goals.addGoal(KID, { title: "Test", subject: "fr", kind: "exam", date: addDays(now, 10), topicIds: ["tp-1", "tp-old", "tp-2"] }, "kid");
+  assert.deepEqual(goal.topicIds, ["tp-1", "tp-2"]);
+  const practice = steps.filter((s) => s.kind === "practice");
+  assert.ok(practice.length >= 2);
+  assert.deepEqual([...new Set(practice.map((s) => s.topicId))].sort(), ["tp-1", "tp-2"], "practice steps take turns");
+  assert.ok(steps.filter((s) => s.kind !== "practice").every((s) => !s.topicId), "a practice test and a review stay mixed");
+
+  // another subject: the topics of the old one go, and the open steps lose them
+  const moved = await goals.updateGoal(KID, goal.id, { subject: "ma" }, "kid");
+  assert.equal(moved.topicIds, undefined);
+  assert.ok((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === goal.id).every((s) => !s.topicId && s.subject === "ma"));
+  const back = await goals.updateGoal(KID, goal.id, { topicIds: ["tp-m"] }, "kid");
+  assert.deepEqual(back.topicIds, ["tp-m"]);
+});
