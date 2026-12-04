@@ -131,7 +131,11 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
 // it went into, like words and tasks do. Runs while the merge holds the content lock; lock order is always
 // content, then plan (nothing here ever takes the content lock), so the two cannot wait for each other.
 export function retagTopic(kidId: string, fromId: string, intoId: string): Promise<void> {
-  return locked(kidId, async () => {
+  return locked(kidId, () => retagTopicNow(kidId, fromId, intoId));
+}
+// The same, for a caller that holds the plan lock already (topics.ts, dropIfEmpty).
+export async function retagTopicNow(kidId: string, fromId: string, intoId: string): Promise<void> {
+  {
     const goals = await readKidFile(kidId, "goals.json", []);
     const onIt = goals.filter((g) => g.topicIds?.includes(fromId));
     for (const g of onIt) g.topicIds = [...new Set(g.topicIds!.map((id) => (id === fromId ? intoId : id)))];
@@ -141,7 +145,7 @@ export function retagTopic(kidId: string, fromId: string, intoId: string): Promi
     const steps = plan.filter((s) => s.topicId === fromId);
     for (const s of steps) s.topicId = intoId;
     if (steps.length) await writeKidFile(kidId, "plan.json", plan);
-  });
+  }
 }
 
 // Delete a goal: it is dropped, its open steps go away, and an exam's appointment too.

@@ -358,6 +358,38 @@ test("a topic Ibis made for material stays while a learning goal or an open step
   await storage.writeKidFile(KID, "plan.json", before.plan);
 });
 
+test("a topic Ibis made, left by its material: into the new topic when the kid chose it, kept across subjects, else gone with what merged into it", async () => {
+  await setUp();
+  const fresh = async () => storage.readKidFile(KID, "topics.json", []);
+  // nothing chose it: moved away, it goes (and a topic merged into it earlier goes along)
+  const m1 = await waitingJob("job-91", { suggestedTopic: "Ibis A" });
+  await waitingJob("job-92", { suggestedTopic: "Ibis B" });
+  await jobs.decide(KID, "job-91", true);
+  await jobs.decide(KID, "job-92", true);
+  const a = (await fresh()).find((t) => t.name === "Ibis A")!, b = (await fresh()).find((t) => t.name === "Ibis B")!;
+  const own = await topics.addTopic(KID, "fr", "Eigenes");
+  await storage.writeKidFile(KID, "topics.json", [...(await fresh()), { id: "tp-alias", subject: "fr", name: "Alt", status: "active", created: "", fromMaterial: true, mergedInto: a.id }]);
+  await topics.moveMaterial(KID, m1, own.id);
+  assert.ok(!(await fresh()).some((t) => t.id === a.id || t.id === "tp-alias"), "gone, with the topic merged into it");
+
+  // a goal is about it: moved within the subject, it goes into the new topic and the goal follows
+  const m2 = (await entries()).find((e) => e.topicId === b.id)!.id;
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-b", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [b.id], status: "active", created: "2026-12-01" }]);
+  await topics.moveMaterial(KID, m2, own.id);
+  assert.equal((await fresh()).find((t) => t.id === b.id)?.mergedInto, own.id);
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", []))[0].topicIds, [own.id]);
+
+  // a goal is about it: corrected to another subject, it stays (never merged across subjects)
+  const m3 = await waitingJob("job-93", { suggestedTopic: "Ibis C" });
+  await jobs.decide(KID, "job-93", true);
+  const c = (await fresh()).find((t) => t.name === "Ibis C")!;
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-c", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [c.id], status: "active", created: "2026-12-01" }]);
+  await material.correctMaterial(KID, m3, { subject: "ma" }, true);
+  const left = (await fresh()).find((t) => t.id === c.id)!;
+  assert.equal(left.mergedInto, undefined, "not merged into a topic of another subject");
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", []))[0].topicIds, [c.id]);
+});
+
 test("a level the kid gave a topic counts for the topic it went into, also when the goal still holds the old id", async () => {
   await setUp();
   const a = await topics.addTopic(KID, "fr", "Unité 1");

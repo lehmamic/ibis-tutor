@@ -17,7 +17,7 @@ import path from "node:path";
 import { kidFolder, locked, planLock, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
-import { retagTopic } from "./goals.ts";
+import { retagTopic, retagTopicNow } from "./goals.ts";
 import { canonicalTopic, liveScope, liveTopics, practiceScope, sheetTopic } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -133,14 +133,7 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   const now = await readTopics(kidId);
   const target = canonicalTopic(now, topic.id);
   if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
-  // A topic Ibis made that is left empty was the wrong topic for this material: it goes into the new one like a
-  // merge, so goals and steps on it follow (the kid chose them for this material). Else it may just go away.
-  const old = canonicalTopic(now, before);
-  if (target && old && old.id !== target.id && old.fromMaterial && !(await inUse(kidId, now, old))) {
-    old.mergedInto = target.id;
-    await writeKidFile(kidId, "topics.json", now);
-    await retagTopic(kidId, old.id, target.id);
-  } else await dropIfEmpty(kidId, before);
+  await dropIfEmpty(kidId, before, target?.id); // the topic it left: see dropIfEmpty
 }
 
 // The scope of a plan step (shared/topics.ts, practiceScope): its topic, else its goal's topics, as live ids.
@@ -150,21 +143,31 @@ export async function stepScope(kidId: string, step: { topicId?: string; goalId?
   return liveScope(await readTopics(kidId), practiceScope(step, goal));
 }
 
-// A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved
-// away, corrected to another subject, or withdrawn. Topics the kid made or decided about stay.
-// Callers hold the practice lock.
-export async function dropIfEmpty(kidId: string, topicId: string | undefined): Promise<void> {
+// What happens to a topic Ibis made for material (fromMaterial) once its material left (moved to another topic,
+// corrected to another subject, withdrawn). The one rule for every way material leaves; topics the kid made stay.
+//   • content still uses it (inUse): it stays.
+//   • a learning goal or an open step is about it (the kid chose it): with a topic of the same subject the
+//     material went to (movedTo), it goes into that one like a merge, and the goals and steps follow; else it stays.
+//   • else it is removed, together with the topics merged into it earlier (they only led to it).
+// Callers hold the practice lock (content); the goals and the plan are checked and changed under the plan lock
+// (order content, then plan), so a goal saved meanwhile cannot end up on a removed topic.
+export async function dropIfEmpty(kidId: string, topicId: string | undefined, movedTo?: string): Promise<void> {
   const topics = await readTopics(kidId);
   const topic = canonicalTopic(topics, topicId);
-  if (!topic?.fromMaterial || topics.some((t) => t.mergedInto === topic.id)) return;
-  if (await inUse(kidId, topics, topic)) return;
+  if (!topic?.fromMaterial || (await inUse(kidId, topics, topic))) return;
+  const into = canonicalTopic(topics, movedTo);
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
-  // A learning goal or an open step that is about it keeps it too: the kid chose it. Checked and removed under
-  // the plan lock (order content, then plan), so a goal saved meanwhile cannot end up on a removed topic.
   await locked(planLock(kidId), async () => {
     const [goals, plan] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", [])]);
-    if (goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId))) return;
-    await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
+    const chosen = goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId));
+    if (chosen) {
+      if (!into || into.id === topic.id || into.subject !== topic.subject) return;
+      topic.mergedInto = into.id;
+      await writeKidFile(kidId, "topics.json", topics);
+      await retagTopicNow(kidId, topic.id, into.id);
+      return;
+    }
+    await writeKidFile(kidId, "topics.json", topics.filter((t) => !here(t.id)));
   });
 }
 
