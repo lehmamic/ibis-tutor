@@ -33,6 +33,7 @@ export const ChipToggle = styled.button`
   font-family: inherit;
   &[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
   &:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  &:disabled { cursor: default; color: var(--muted); }
 `;
 
 // «Mathe › Dezimalzahlen» in a step's meta line; the topic links to its page.

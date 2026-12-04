@@ -16,7 +16,7 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { findTopic, stepTopic } from "../topics.ts";
+import { findTopic, stepTopics } from "../topics.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -273,7 +273,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, topicId: step ? await stepTopic(this.kidId, step) : topic?.id, mode });
+    }, { stepId: step?.id, goalId: step?.goalId, topicIds: step ? await stepTopics(this.kidId, step) : topic ? [topic.id] : [], mode });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);

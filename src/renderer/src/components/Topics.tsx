@@ -1,9 +1,10 @@
 // Topics.tsx – The topics (topics.json) of goals and plan steps.
 //   <TopicChips goal={goal} />                     the goal's topics, each a link to its page
-//   <TopicPicker subject={id} value={ids} … />      choose the topics of a goal (form)
+//   <TopicPicker subject={id} value={ids} … />      choose the topics of a goal (form); the picks of every subject are kept
+//   useTopicsOf(ids, subject)                       the picks that count: the live topics of this subject
 //   useTopic(id)                                    the live topic an id stands for (merged ids lead on)
 import { useId } from "react";
-import { canonicalTopic } from "../../../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic } from "../../../shared/topics.ts";
 import type { Goal, Topic } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
 import { Dot, Muted } from "./ui.styled.tsx";
@@ -33,18 +34,27 @@ export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
   );
 }
 
+// The picks that count for a goal of this subject. A form keeps the picks of every subject, so choosing another
+// subject by mistake and going back loses nothing; only these are saved.
+export function useTopicsOf(ids: string[], subject: string): string[] {
+  const { topics } = useKid();
+  return ids.filter((id) => topics.some((t) => t.id === id && t.subject === subject));
+}
+
 export function TopicPicker({ subject, value, onChange }: { subject: string; value: string[]; onChange: (ids: string[]) => void }) {
   const { topics } = useKid();
   const label = useId();
   const own = topics.filter((t) => t.subject === subject).sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name, "de") : a.status === "active" ? -1 : 1));
-  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const picked = useTopicsOf(value, subject);
+  const full = picked.length >= MAX_GOAL_TOPICS; // more are not saved (goals.ts)
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : full ? value : [...value, id]);
   return (
     <div role="group" aria-labelledby={label}>
       <PickerLabel id={label}>Themen</PickerLabel>
       {own.length ? (
         <Chips>
           {own.map((t) => (
-            <ChipToggle key={t.id} type="button" aria-pressed={value.includes(t.id)} onClick={() => toggle(t.id)}>
+            <ChipToggle key={t.id} type="button" aria-pressed={value.includes(t.id)} disabled={full && !value.includes(t.id)} onClick={() => toggle(t.id)}>
               {value.includes(t.id) && <Icon of={Check} size={14} />}{t.name}
             </ChipToggle>
           ))}

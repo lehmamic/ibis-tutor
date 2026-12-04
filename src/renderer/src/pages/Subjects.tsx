@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { failed, type Goal, type Session, type Subject, type Topic } from "../../../shared/types.ts";
 import { addDays, daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { stumblingBlocks } from "../../../shared/progress.ts";
-import { canonicalTopic } from "../../../shared/topics.ts";
+import { canonicalTopic, sheetTopic } from "../../../shared/topics.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
@@ -183,12 +183,14 @@ function useTopicStats() {
         .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
       return { fromPractice, fromSheets };
     };
-    // Goals of a topic: its material was made for the goal, or the goal names the topic or one of its tags.
+    // Goals of a topic. A goal that names its topics (topicIds) is about exactly those, like its plan steps
+    // (goals.ts). Only a goal that names none is guessed: its material, or its lines naming the topic or a tag.
     const goalsOf = (t: Topic) => {
       const tags = [t.name, ...new Set(ofTopic(t).map((x) => x.topic))].map((x) => x.toLowerCase());
       const viaMaterial = new Set(materialOf(t).filter((m) => m.goalId).map((m) => m.goalId));
-      return goals.filter((g) => g.status === "active" && g.subject === t.subject &&
-        (viaMaterial.has(g.id) || g.topics.some((line) => tags.some((tag) => tag.length > 2 && line.toLowerCase().includes(tag)))));
+      const about = (g: Goal) => g.topicIds?.length ? g.topicIds.some((id) => tid(id) === t.id)
+        : viaMaterial.has(g.id) || g.topics.some((line) => tags.some((tag) => tag.length > 2 && line.toLowerCase().includes(tag)));
+      return goals.filter((g) => g.status === "active" && g.subject === t.subject && about(g));
     };
     // When a topic was last worked on: made, new material, or practised (a session with one of its tasks or words).
     const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
@@ -208,7 +210,7 @@ function useTopicStats() {
 }
 
 function SubjectPage({ subject }: { subject: Subject }) {
-  const { profile, topics, tasks, words, worksheets, reload } = useKid();
+  const { profile, topics, allTopics, tasks, words, worksheets, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState("");
@@ -216,7 +218,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const own = topics.filter((t) => t.subject === subject.id);
   const current = own.filter(stats.isCurrent);
   const earlier = own.filter((t) => !stats.isCurrent(t)).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.topicId); // the others are with their goal or topic
+  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w)); // the others are with their goal or topic
   const n = { tasks: tasks.filter((t) => t.subject === subject.id).length, words: words.filter((w) => w.subject === subject.id).length };
   // Stumbling blocks of the subject that no topic shows (e.g. from material whose job file is gone): shown here, so none gets lost.
   const shownAtTopics = new Set(own.flatMap((t) => stats.blocks(t).fromSheets));
@@ -351,7 +353,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
-  const sheets = worksheets.filter((w) => canonicalTopic(allTopics, w.topicId)?.id === topic.id); // a sheet of a merged topic belongs here too
+  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w)?.id === topic.id); // the one rule for a sheet's topic (shared/topics.ts)
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))].map((tag) => {

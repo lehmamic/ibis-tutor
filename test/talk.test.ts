@@ -137,8 +137,9 @@ test("start_practice hands the panel to the practice, also for one topic", async
   assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
   // A plan step on a topic: the practice stays inside it, once the topic has something to practise.
   await storage.writeKidFile(KID, "plan.json", [{ id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" }]);
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-t", subject: "fr", question: "die Mutter", answer: "la mère", topicId: "tp-a" }]);
   await host.startPractice({ stepId: "s-t" });
-  assert.equal(host.view().practice?.topicId, undefined, "an empty topic falls back to the whole subject");
+  assert.equal(host.view().practice?.topicId, undefined, "a topic with words but no tasks: a practice step falls back to the whole subject");
   const tasks = await storage.readKidFile(KID, "tasks.json", []);
   await storage.writeKidFile(KID, "tasks.json", tasks.map((t) => ({ ...t, topicId: "tp-a" })));
   await host.startPractice({ stepId: "s-t" });

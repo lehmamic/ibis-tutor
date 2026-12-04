@@ -17,7 +17,7 @@ import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./lear
 import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import { canonicalTopic, oneTopic } from "../shared/topics.ts";
+import { canonicalTopic, sheetTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -80,10 +80,9 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
   const mixed = topics.length !== 1;
   // The rule: a step on a topic (topics.json) is done only by a sheet of that topic, and such a sheet does it first.
-  // A step without a topic is matched by its free-text focus. The sheet's topic is the one it was made with, else
-  // the one all its tasks come from (sheets from older versions). Merged ids lead to the topic that took over.
-  const sheetTopic = sheet.topicId ? canonicalTopic(allTopics, sheet.topicId) : oneTopic(allTopics, sheet.tasks.map((t) => t.topicId));
-  const onTopic = (s: PlanStep) => !!sheetTopic && canonicalTopic(allTopics, s.topicId)?.id === sheetTopic.id;
+  // A step without a topic is matched by its free-text focus. Merged ids lead to the topic that took over.
+  const topic = sheetTopic(allTopics, sheet);
+  const onTopic = (s: PlanStep) => !!topic && canonicalTopic(allTopics, s.topicId)?.id === topic.id;
   const fits = (s: PlanStep) => canonicalTopic(allTopics, s.topicId) ? onTopic(s) : s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
   const rank = (s: PlanStep) => (onTopic(s) ? -1 : mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
   const open = plan
@@ -96,19 +95,21 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
 // Saves the result: the sheet, a session (stars, stumbling blocks), and the plan step.
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
   let matched = "";
+  const topics = await storage.readKidFile(kidId, "topics.json", []);
   if (!sheet.stepId) {
-    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId), await storage.readKidFile(kidId, "topics.json", []));
+    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId), topics);
     if (step) {
       sheet.stepId = step.id;
       sheet.goalId ??= step.goalId;
       matched = ` It did plan step "${step.title}" (${step.id}), which is ticked off now.`;
     }
   }
+  const topic = sheetTopic(topics, sheet); // the session counts for the sheet's topic (shared/topics.ts)
   const tasks = sessionTasks(sheet, items);
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {
     subject: sheet.subject, mode: sheet.test ? "practiceTest" : "worksheet", date: new Date().toISOString(), total: tasks.length, correct: right,
-    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(sheet.topicId ? { topicId: sheet.topicId } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
+    stars: right * starsFor(1), tasks, worksheetId: sheet.id, ...(topic ? { topicId: topic.id } : {}), ...(sheet.goalId ? { goalId: sheet.goalId } : {}), ...(sheet.stepId ? { stepId: sheet.stepId } : {}),
   };
   const { file } = await storage.recordSessionFile(kidId, session);
   Object.assign(sheet, { status: "checked", check: items, sessionFile: file });

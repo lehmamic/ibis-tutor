@@ -17,8 +17,8 @@ import path from "node:path";
 import { kidFolder, locked, planLock, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
-import { retagTopic } from "./goals.ts";
-import { canonicalTopic, liveTopics } from "../shared/topics.ts";
+import { addMaterialTopic, retagTopic } from "./goals.ts";
+import { canonicalTopic, liveTopics, practiceScope, scopePool, sheetTopic } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -133,18 +133,18 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   const now = await readTopics(kidId);
   const target = canonicalTopic(now, topic.id);
   if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
+  if (job.status === "approved") await addMaterialTopic(kidId, { ...job, topicId: topic.id }); // material for a goal: its new topic joins the goal
   await dropIfEmpty(kidId, before);
 }
 
-// The live topic a plan step practises, when it still belongs to the step's subject and has tasks or words.
-// Else none: the step practises the whole subject (a topic without content yet must not leave the kid stuck).
-export async function stepTopic(kidId: string, step: { subject: string; topicId?: string }): Promise<string | undefined> {
-  if (!step.topicId) return undefined;
-  const topics = await readTopics(kidId);
-  const topic = canonicalTopic(topics, step.topicId);
-  if (!topic || topic.subject !== step.subject) return undefined;
-  const [words, tasks] = await Promise.all([readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", [])]);
-  return [...words, ...tasks].some((x) => x.subject === step.subject && canonicalTopic(topics, x.topicId)?.id === topic.id) ? topic.id : undefined;
+// The topics a practice of this plan step stays in (shared/topics.ts, practiceScope and scopePool): words for
+// flashcards, tasks for everything else. None: the step practises the whole subject.
+export async function stepTopics(kidId: string, step: { subject: string; topicId?: string; goalId?: string; kind?: string }): Promise<string[]> {
+  const goal = step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
+  const scope = practiceScope(step, goal);
+  if (!scope.length) return [];
+  const content: { subject: string; topicId?: string }[] = await readKidFile(kidId, step.kind === "flashcards" ? "words.json" : "tasks.json", []);
+  return scopePool(await readTopics(kidId), step.subject, scope, content).topicIds;
 }
 
 // A topic Ibis made for material (fromMaterial) that nothing uses any more is removed: material moved
@@ -155,14 +155,14 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const topic = canonicalTopic(topics, topicId);
   if (!topic?.fromMaterial || topics.some((t) => t.mergedInto === topic.id)) return;
   // An open practice on it keeps it (the practice must find its topic); it goes away the next time it is empty.
-  const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
-  if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
+  const practice = await readJson<{ topicId?: string; topicIds?: string[] } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
+  if ([...(practice?.topicIds ?? []), practice?.topicId].some((id) => canonicalTopic(topics, id)?.id === topic.id)) return;
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
   const [words, tasks, jobs, sheets] = await Promise.all([
     readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
   ]);
   if (words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId))) return;
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => sheetTopic(topics, w)?.id === topic.id)) return;
   // A learning goal or an open step that is about it keeps it too: the kid chose it. Checked and removed under
   // the plan lock (order content, then plan), so a goal saved meanwhile cannot end up on a removed topic.
   await locked(planLock(kidId), async () => {

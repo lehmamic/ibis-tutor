@@ -6,6 +6,9 @@
 
 type TopicLike = { id: string; mergedInto?: string };
 
+// A learning goal is about at most this many topics (goals.ts checks it, the goal form stops there).
+export const MAX_GOAL_TOPICS = 10;
+
 // The live topic for an id (following merges), or undefined when there is none.
 export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;
@@ -18,6 +21,27 @@ export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | un
 export function oneTopic<T extends TopicLike>(topics: T[], ids: (string | undefined)[]): T | undefined {
   const found = new Set(ids.map((id) => canonicalTopic(topics, id)));
   return found.size === 1 ? [...found][0] : undefined;
+}
+
+// The topic of a worksheet: the one it was made with, else the one all its tasks come from (sheets from older
+// versions). The one rule for the topic page, the subject page, the session and the step a returned sheet does.
+export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: { topicId?: string; tasks: { topicId?: string }[] }): T | undefined =>
+  sheet.topicId ? canonicalTopic(topics, sheet.topicId) : oneTopic(topics, sheet.tasks.map((t) => t.topicId));
+
+// What practising covers (the scope): a plan step's own topic; a step without one, the topics of its goal
+// (goal.topicIds: "practice and sheets for it stay inside them"); else the whole subject. The one rule for
+// practising alone, with Ibis and on paper, for steps and for free sheets of a goal.
+export const practiceScope = (step: { topicId?: string } | undefined, goal: { topicIds?: string[] } | undefined): string[] =>
+  step?.topicId ? [step.topicId] : goal?.topicIds ?? [];
+
+// The tasks or words of a scope, when there are at least `min` of them; else the whole subject, so a scope without
+// enough content never leaves the kid stuck. topicIds: the live topics really used (none = the whole subject).
+// Only `min` differs between the ways to practise (a sheet needs more tasks than a practice).
+export function scopePool<T extends { subject: string; topicId?: string }>(topics: TopicLike[], subject: string, scope: string[], all: T[], min = 1): { items: T[]; topicIds: string[] } {
+  const ofSubject = all.filter((x) => x.subject === subject);
+  const ids = new Set(scope.map((id) => canonicalTopic(topics, id)?.id).filter((id): id is string => !!id));
+  const inScope = ids.size ? ofSubject.filter((x) => ids.has(canonicalTopic(topics, x.topicId)?.id ?? "")) : [];
+  return ids.size && inScope.length >= min ? { items: inScope, topicIds: [...ids] } : { items: ofSubject, topicIds: [] };
 }
 
 // The topics that are not merged into another one: the ones the kid sees.

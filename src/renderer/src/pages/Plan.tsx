@@ -15,7 +15,7 @@ import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, 
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";
-import { TopicChips, TopicPicker, useGoalTopics } from "../components/Topics.tsx";
+import { TopicChips, TopicPicker, useGoalTopics, useTopicsOf } from "../components/Topics.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -201,7 +201,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const [subject, setSubject] = useState(goal.subject);
   const [topics, setTopics] = useState(goal.topics.join("\n"));
   const current = useGoalTopics(goal); // live ids: a merged topic shows (and is saved) as the one that took over
-  const [topicIds, setTopicIds] = useState(() => current.map((t) => t.id));
+  const [topicIds, setTopicIds] = useState(() => current.map((t) => t.id)); // picks of every subject (TopicPicker)
+  const chosen = useTopicsOf(topicIds, subject);
   const [confirm, setConfirm] = useState(false); // deleting needs a second click
   const [error, setError] = useState("");
   return (
@@ -209,7 +210,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
       e.preventDefault();
       const dateChanged = date !== (goal.targetDate ?? "");
       // The date is only sent (and checked) when it changed, so a goal due today can still get a new title
-      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), topicIds });
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), topicIds: chosen });
       if (failed(r)) return setError(r.error);
       await reload();
       onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
@@ -218,7 +219,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
         <Grid $min="160px">
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
           <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} keep={goal.targetDate} value={date} onChange={setDate} /></Field>
-          <Field>Fach<Select value={subject} onChange={(id) => { setSubject(id); if (id !== subject) setTopicIds([]); }} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
+          <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         </Grid>
         <TopicPicker subject={subject} value={topicIds} onChange={setTopicIds} />
         <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />
@@ -285,14 +286,15 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(addDays(today(), 7));
   const [topics, setTopics] = useState("");
-  const [topicIds, setTopicIds] = useState<string[]>([]);
+  const [topicIds, setTopicIds] = useState<string[]>([]); // picks of every subject (TopicPicker)
+  const chosen = useTopicsOf(topicIds, subject);
   const [error, setError] = useState("");
   return (
     <Stack $gap="var(--space-2-5)">
       <Muted $small>Ibis macht einen ersten Plan und fragt dich dann, ob ihr ihn zusammen anpasst.</Muted>
       <form onSubmit={async (e) => {
         e.preventDefault();
-        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics), topicIds });
+        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics), topicIds: chosen });
         if (failed(r)) return setError(r.error);
         setError(""); setTitle(""); setTopics(""); setTopicIds([]);
         reload();
@@ -304,7 +306,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
             <Button type="button" $small $variant={kind === "topic" ? undefined : "ghost"} aria-pressed={kind === "topic"} onClick={() => setKind("topic")}><Icon of={Target} size={16} /> Thema üben</Button>
           </Row>
           <Grid $min="160px">
-            <Field>Fach<Select value={subject} onChange={(id) => { setSubject(id); if (id !== subject) setTopicIds([]); }} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
+            <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
             <Field>{kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={kind === "exam"} clearable={kind !== "exam"} min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
           </Grid>
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "exam" ? "z.B. Test Unité 2" : "z.B. Dezimalzahlen"} /></Field>

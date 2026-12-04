@@ -13,6 +13,7 @@ import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "./topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
+import { addMaterialTopic } from "./goals.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -121,7 +122,9 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   }
   if (moveTo) await moveMaterialNow(kidId, materialId, moveTo);
   if (moving || newSubject) await dropIfEmpty(kidId, oldTopic?.id); // a topic Ibis made for it in the wrong subject goes away
-  return view(entry, (await inbox(kidId)).find((j) => j.id === job.id) ?? job);
+  const now = (await inbox(kidId)).find((j) => j.id === job.id) ?? job;
+  if (approved) await addMaterialTopic(kidId, now); // material for a goal (maybe just set): its topic joins the goal
+  return view(entry, now);
 }
 
 // Parents take material back: its words and tasks disappear from practising.

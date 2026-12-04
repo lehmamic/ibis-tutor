@@ -8,7 +8,7 @@
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { readTopics } from "../topics.ts";
-import { liveTopics } from "../../shared/topics.ts";
+import { liveTopics, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
@@ -146,6 +146,7 @@ export class TalkEpisode extends Episode {
   newsHook(): () => void { return () => this.hooks.news(); }
 
   async worksheets(): Promise<object> {
-    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, goalId: w.goalId, focus: w.focus, test: w.test }));
+    const topics = await readTopics(this.kidId);
+    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, goalId: w.goalId, topicId: sheetTopic(topics, w)?.id, focus: w.focus, test: w.test }));
   }
 }

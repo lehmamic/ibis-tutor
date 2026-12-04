@@ -11,6 +11,7 @@ import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntryNow } from "./material.ts";
 import { findOrMakeSubjectNow } from "./subjects.ts";
+import { addMaterialTopic } from "./goals.ts";
 import { isAdults } from "./settings.ts";
 import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
@@ -400,6 +401,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     await pushEvent(kidId, `${isAdults() ? "The learner approved" : "The parents approved"} material "${job.title}" (${job.subject}): ${job.result.tasks.length} tasks and ${job.result.words.length} words can be practised now.`);
   }
   await saveJob(kidId, job); // we hold the content lock
+  if (approve) await addMaterialTopic(kidId, job); // material for a goal: its topic joins the goal
   return true;
 }
 

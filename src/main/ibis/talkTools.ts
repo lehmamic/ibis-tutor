@@ -46,7 +46,7 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   tool("drop_goal", "Delete a goal (e.g. the exam was cancelled). Only when the kid clearly wants it. Its open steps go away.",
     { goalId: z.string() }, async (a) => { await dropGoal(id, a.goalId, "ibis"); return "Deleted."; });
 
-  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over the whole subject.",
+  tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none).",
     { goalId: z.string(), steps: z.array(z.object({ date: z.string(), minutes: z.number(), kind: stepKind, title: z.string(), focus: z.array(z.string()).optional(), topicId: z.string().optional() })).max(30) },
     (a) => planGoal(id, a.goalId, a.steps));
 
@@ -54,15 +54,15 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     { stepId: z.string(), status: z.enum(["open", "done", "skipped"]).optional(), date: z.string().optional(), medium: z.enum(["paper", "screen"]).optional() },
     (a) => updateStep(id, a.stepId, a, "ibis"));
 
-  tool("list_tasks", "Approved tasks of a subject: id, topic, level, kind, question, and how often they were answered right or wrong lately.",
-    { subjectId: z.string(), topic: z.string().optional(), level: z.number().int().min(1).max(5).optional(), limit: z.number().int().min(1).max(60).optional() },
-    async (a) => listTasks(id, await findSubject(id, a.subjectId), a));
+  tool("list_tasks", "Approved tasks of a subject: id, topic, level, kind, question, and how often they were answered right or wrong lately. topicId: only the tasks of that topic (for a sheet of a step on a topic).",
+    { subjectId: z.string(), topicId: z.string().optional(), topic: z.string().optional(), level: z.number().int().min(1).max(5).optional(), limit: z.number().int().min(1).max(60).optional() },
+    async (a) => listTasks(id, await findSubject(id, a.subjectId), a, a.topicId ? [a.topicId] : undefined));
 
   tool("list_due_words", "Flashcard words of a subject that are due today (spaced repetition).",
     { subjectId: z.string(), limit: z.number().int().min(1).max(30).optional() }, async (a) => listDueWords(id, (await findSubject(id, a.subjectId)).id, a.limit));
 
   const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
-  tool("create_worksheet", "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) with focus = the topics on it (none = mixed). topicId: the topic (from get_overview) a free sheet is about; without it, a sheet whose tasks all come from one topic is of that topic. A step on a topic is only ticked off by a sheet of that topic. A free sheet ticks off the next open step with the same topic when it comes back checked. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+  tool("create_worksheet", "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) with focus = the topics on it (none = mixed). topicId: the topic (from get_overview) a free sheet is about; without it, a sheet whose tasks all come from one topic is of that topic. A sheet for a step or a goal uses only the tasks of what it practises (the step's topic, else the goal's topics) and takes that topic when it is one (leave topicId out). A step on a topic is only ticked off by a sheet of that topic. A free sheet ticks off the next open step with the same topic when it comes back checked. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
     {
       stepId: z.string().optional(), subject: z.string().optional(), goalId: z.string().optional(), topicId: z.string().optional(), focus: z.array(z.string()).max(10).optional(), title: z.string().optional(), test: z.boolean().optional(), minutes: z.number().optional(),
       taskIds: z.array(z.string()).max(20),

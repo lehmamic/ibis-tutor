@@ -166,7 +166,7 @@ test("an open topic practice keeps its tasks when the topic is merged or its mat
   const b = await topics.addTopic(KID, "fr", "Unité 2");
   const c = await topics.addTopic(KID, "fr", "Unité 3");
   const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
-  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: a.id });
+  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: [a.id] });
   const listed = (await ep.listTasks({})) as { tasks: { id: string }[] };
   assert.equal(listed.tasks.length, 1);
   await topics.mergeTopic(KID, a.id, b.id); // the practice's topic is merged away
@@ -204,9 +204,9 @@ test("a topic practice works with a broken topics.json", async () => {
   await setUp();
   await storage.writeKidFile(KID, "topics.json", [null, { id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "" }] as never);
   const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
-  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicId: "tp-a" });
-  const learner = (await ep.learner()) as { thisSession: { onlyTopic?: string } };
-  assert.equal(learner.thisSession.onlyTopic, "Unité 2");
+  const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: ["tp-a"] });
+  const learner = (await ep.learner()) as { thisSession: { onlyTopics?: string[] } };
+  assert.deepEqual(learner.thisSession.onlyTopics, ["Unité 2"]);
   ep.stop();
 });
 
@@ -373,4 +373,28 @@ test("merging moves learning goals and plan steps to the topic it went into; lat
   const { updateGoal } = await import("../src/main/goals.ts");
   await updateGoal(KID, "g-m", { title: "Neuer Titel" }, "ibis");
   assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === "s-open")?.topicId, b.id, "a change without topics keeps the step on its topic");
+});
+
+test("material for a goal that names its topics adds its topic to the goal; a goal over the whole subject stays so", async () => {
+  await setUp();
+  const own = await topics.addTopic(KID, "fr", "Unité 1");
+  await storage.writeKidFile(KID, "goals.json", [
+    { id: "g-t", subject: "fr", kind: "topic", title: "Mit Themen", topics: [], topicIds: [own.id], status: "active", created: "2026-12-01" },
+    { id: "g-all", subject: "fr", kind: "topic", title: "Ganzes Fach", topics: [], status: "active", created: "2026-12-01" },
+  ]);
+  await waitingJob("job-71", { suggestedTopic: "Unité 2", goalId: "g-t" });
+  await waitingJob("job-72", { suggestedTopic: "Unité 3", goalId: "g-all" });
+  await jobs.decide(KID, "job-71", true);
+  await jobs.decide(KID, "job-72", true);
+  const list = await read("topics.json");
+  const byName = (n: string) => list.find((t) => t.name === n)!.id;
+  const goals = await storage.readKidFile(KID, "goals.json", []);
+  assert.deepEqual(goals.find((g) => g.id === "g-t")!.topicIds, [own.id, byName("Unité 2")]);
+  assert.equal(goals.find((g) => g.id === "g-all")!.topicIds, undefined, "a goal without topics is about the whole subject already");
+
+  // moved to another topic: that one joins the goal too
+  const m = (await entries()).find((e) => e.topicId === byName("Unité 2"))!;
+  const u4 = await topics.addTopic(KID, "fr", "Unité 4");
+  await topics.moveMaterial(KID, m.id, u4.id);
+  assert.ok((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === "g-t")!.topicIds!.includes(u4.id));
 });

@@ -18,24 +18,23 @@ import { daysBetween, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startTutor } from "./Tutor.tsx";
-import { canonicalTopic, sameTopic } from "../../../shared/topics.ts";
+import { practiceScope, scopePool } from "../../../shared/topics.ts";
 import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
 
 const ROUND = 8;
 
 // stepId: practising alone for a step of the plan (#practice/<subject>/<step>) ticks the step off.
 export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: string }) {
-  const { profile, subjects, tasks, words, plan, allTopics } = useKid();
+  const { profile, subjects, tasks, words, plan, goals } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
   const withIbis = async (id?: string) => setError((await startTutor(profile.id, id)) || "");
   const subject = subjects.find((s) => s.id === subjectId);
 
-  // A plan step on one topic: practising alone uses only the tasks and words of that topic.
+  // A plan step: practising alone covers what the step covers with Ibis (its topic, else its goal's topics).
   const step = stepId ? plan.find((s) => s.id === stepId) : undefined;
-  const topic = canonicalTopic(allTopics, step?.topicId);
-  const topicId = topic && topic.subject === subjectId ? topic.id : undefined;
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={stepId} topicId={topicId} onEnd={() => setMode(null)} />;
+  const scope = step && step.subject === subjectId ? practiceScope(step, goals.find((g) => g.id === step.goalId)) : [];
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={stepId} scope={scope} onEnd={() => setMode(null)} />;
 
   const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
@@ -71,12 +70,10 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
   );
 }
 
-function Round({ subject, mode, stepId, topicId, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; topicId?: string; onEnd: () => void }) {
+function Round({ subject, mode, stepId, scope, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; scope: string[]; onEnd: () => void }) {
   const { profile, setProfile, tasks, words, cards, allTopics, reload } = useKid();
-  // Only the step's topic; a topic with nothing of this kind yet falls back to the whole subject, so the kid is never stuck.
-  const ofSubject = (x: { subject: string }) => x.subject === subject.id;
-  const inTopic = (x: { subject: string; topicId?: string }) => ofSubject(x) && sameTopic(allTopics, x.topicId, topicId);
-  const pool = <T extends { subject: string; topicId?: string }>(all: T[]): T[] => (topicId && all.some(inTopic) ? all.filter(inTopic) : all.filter(ofSubject));
+  // Only the step's scope; one with nothing of this kind yet falls back to the whole subject, so the kid is never stuck.
+  const pool = <T extends { subject: string; topicId?: string }>(all: T[]): T[] => scopePool(allTopics, subject.id, scope, all).items;
   // The list of tasks is chosen once, when the round starts.
   const [list, setList] = useState<Task[]>(() => mode === "flashcards"
     ? dueWords(pool(words), cards, today(), 10, daysBetween).map(wordTask)
