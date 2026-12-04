@@ -113,7 +113,8 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     const plan = await readKidFile(kidId, "plan.json", []);
     const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
     const removed = plan.filter(late).length;
-    // Open steps go along: a topic the goal no longer has is dropped (the step practises the whole subject).
+    // Open steps go along: a topic the goal no longer has is dropped (the step then practises the goal's topics,
+    // the whole subject when it has none; shared/topics.ts, practiceScope).
     for (const s of plan) if (s.goalId === goalId && s.status === "open") {
       s.subject = goal.subject;
       const topicId = stepTopicOf(all, goal, s.topicId);

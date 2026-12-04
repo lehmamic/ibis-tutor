@@ -57,6 +57,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
   const goalId = step?.goalId ?? input.goalId;
   const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
+  if (goalId && goal?.subject !== subject.id) throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`); // only Ibis can pass a wrong one
   const outer = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
   const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
   // The topic given (only Ibis passes one that can be wrong; the app passes checked ones): a live topic of this

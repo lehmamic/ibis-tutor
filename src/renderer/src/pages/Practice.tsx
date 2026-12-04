@@ -38,7 +38,10 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
   const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) => (subject ? scopeItems(allTopics, subject.id, s, items).length : 0);
   // Each way by the same rule as its start (scopeEnough): with Ibis (the step's way), mixed (tasks), flashcards (words).
   const use = step?.kind === "flashcards" ? "flashcards" : "screen";
-  const thin = { ibis: !scopeEnough(use, n(scope, tasks), n(scope, words)), mixed: !n(scope, tasks), flashcards: !n(scope, words) };
+  // A way is thin when its topics have too little but the whole subject has enough: only then does widening help.
+  const enough = (s: string[]) => ({ ibis: scopeEnough(use, n(s, tasks), n(s, words)), mixed: n(s, tasks) > 0, flashcards: n(s, words) > 0 });
+  const inTopics = enough(scope), inSubject = enough([]);
+  const thin = { ibis: !inTopics.ibis && inSubject.ibis, mixed: !inTopics.mixed && inSubject.mixed, flashcards: !inTopics.flashcards && inSubject.flashcards };
   const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
   const withIbis = async (id?: string) => setError((await startTutor(profile.id, id, step?.id, step?.kind === "practiceTest" ? "test" : "learn", undefined, wide && thin.ibis && scope.length > 0)) || "");
   const tickable = !!step && ALONE_KINDS.includes(step.kind);
@@ -49,6 +52,7 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
     const hasTasks = n(scopeFor("mixed"), tasks) > 0, hasWords = n(scopeFor("flashcards"), words) > 0;
     const ibisOk = scopeEnough(use, n(scopeFor("ibis"), tasks), n(scopeFor("ibis"), words)); // the same rule as the start (host.ts)
     const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
+    const anyThin = !!step && (thin.ibis || thin.mixed || thin.flashcards);
     return (
       <Stack>
         <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Alle Fächer"}</a>
@@ -60,10 +64,11 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
-        {wide && thin.ibis && scope.length > 0 && <Muted $small role="status">Diesmal übst du das ganze Fach. <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>}
-        {!ibisOk && (scope.length
-          ? <Notice $tone="warm">Zu «{names}» gibt es noch {step?.kind === "flashcards" ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>
-          : <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>)}
+        {/* every way the page shows has its own check (thin); «ganzes Fach» widens only the thin ones (scopeFor) */}
+        {scope.length > 0 && anyThin && (wide
+          ? <Muted $small role="status">{thin.ibis ? "Diesmal übst du das ganze Fach." : "Was zu den Themen fehlt, übst du diesmal im ganzen Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+          : <Notice $tone="warm">Zu «{names}» gibt es noch {thin.mixed && thin.flashcards ? "nichts zum Üben" : thin.mixed ? "keine Aufgaben" : "keine Wörter für die Lernkartei"}. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>)}
+        {!inSubject.ibis && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
       </Stack>
     );
   }
