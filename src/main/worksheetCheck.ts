@@ -17,7 +17,7 @@ import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./lear
 import { fitsTopic } from "./worksheets.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import { canonicalTopic, sameTopic } from "../shared/topics.ts";
+import { canonicalTopic, oneTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -80,9 +80,10 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   const topics = sheet.focus?.length ? sheet.focus : [...new Set(sheet.tasks.map((t) => t.topic))];
   const mixed = topics.length !== 1;
   // The rule: a step on a topic (topics.json) is done only by a sheet of that topic, and such a sheet does it first.
-  // A step without a topic is matched by its free-text focus. Sheets keep the id they were made with,
-  // so a sheet from before a merge still finds its step (sameTopic follows the merge).
-  const onTopic = (s: PlanStep) => sameTopic(allTopics, s.topicId, sheet.topicId);
+  // A step without a topic is matched by its free-text focus. The sheet's topic is the one it was made with, else
+  // the one all its tasks come from (sheets from older versions). Merged ids lead to the topic that took over.
+  const sheetTopic = sheet.topicId ? canonicalTopic(allTopics, sheet.topicId) : oneTopic(allTopics, sheet.tasks.map((t) => t.topicId));
+  const onTopic = (s: PlanStep) => !!sheetTopic && canonicalTopic(allTopics, s.topicId)?.id === sheetTopic.id;
   const fits = (s: PlanStep) => canonicalTopic(allTopics, s.topicId) ? onTopic(s) : s.focus.length > 0 && s.focus.some((f) => fitsTopic(f, topics));
   const rank = (s: PlanStep) => (onTopic(s) ? -1 : mixed ? (s.focus.length ? 1 : 0) : 0); // a mixed sheet does a mixed step first
   const open = plan

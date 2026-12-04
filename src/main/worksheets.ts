@@ -11,7 +11,7 @@ import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
 import { readTopics, stepTopic } from "./topics.ts";
-import { canonicalTopic, sameTopic } from "../shared/topics.ts";
+import { canonicalTopic, oneTopic, sameTopic } from "../shared/topics.ts";
 import { worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -47,11 +47,13 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   for (const [i, v] of (input.variants || []).entries()) {
     const base = all.find((x) => x.id === v.baseTaskId);
     if (!base) throw new Error("A variant needs an approved task as its base: " + v.baseTaskId);
-    tasks.push({ ...makeVariant(base, v), id: base.id + "~w" + (i + 1), subject: subject.id });
+    tasks.push({ ...makeVariant(base, v), id: base.id + "~w" + (i + 1), subject: subject.id, ...(base.topicId ? { topicId: base.topicId } : {}) }); // a variant is of its base's topic
   }
   if (tasks.length < MIN_TASKS || tasks.length > MAX_TASKS) throw new Error(`A worksheet has ${MIN_TASKS} to ${MAX_TASKS} tasks (now ${tasks.length}).`);
-  // A topic must be a live topic of this subject (a merged id leads to the one that took over).
-  const topic = input.topicId ? canonicalTopic(await readTopics(kidId), input.topicId) : undefined;
+  // A topic given must be a live topic of this subject (a merged id leads to the one that took over).
+  // Without one, a sheet whose tasks all come from one topic is a sheet of that topic (so it can do a step on it).
+  const topics = await readTopics(kidId);
+  const topic = input.topicId ? canonicalTopic(topics, input.topicId) : oneTopic(topics, tasks.map((t) => t.topicId));
   if (input.topicId && (!topic || topic.subject !== subject.id)) throw new KidError("Dieses Thema gibt es in diesem Fach nicht.");
   const sheet: WorksheetRecord = {
     id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),

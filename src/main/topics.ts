@@ -14,7 +14,7 @@
 //    practice or a saved session still holds leads to the topic that took over (shared/topics.ts).
 
 import path from "node:path";
-import { kidFolder, locked, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
+import { kidFolder, locked, planLock, practiceLock, readJson, readKidFile, writeKidFile } from "./storage.ts";
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { retagTopic } from "./goals.ts";
@@ -158,15 +158,18 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const practice = await readJson<{ topicId?: string } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
   if (canonicalTopic(topics, practice?.topicId)?.id === topic.id) return;
   const here = (id?: string) => canonicalTopic(topics, id)?.id === topic.id;
-  const [words, tasks, jobs, sheets, goals, plan] = await Promise.all([
+  const [words, tasks, jobs, sheets] = await Promise.all([
     readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
-    readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", []),
   ]);
-  // A learning goal or an open step that is about it keeps it too: the kid chose it.
-  const used = words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId))
-    || goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId));
-  if (!used) await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
+  if (words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => here(w.topicId))) return;
+  // A learning goal or an open step that is about it keeps it too: the kid chose it. Checked and removed under
+  // the plan lock (order content, then plan), so a goal saved meanwhile cannot end up on a removed topic.
+  await locked(planLock(kidId), async () => {
+    const [goals, plan] = await Promise.all([readKidFile(kidId, "goals.json", []), readKidFile(kidId, "plan.json", [])]);
+    if (goals.some((g) => g.status === "active" && (g.topicIds ?? []).some(here)) || plan.some((s) => s.status === "open" && here(s.topicId))) return;
+    await writeKidFile(kidId, "topics.json", topics.filter((t) => t !== topic));
+  });
 }
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).

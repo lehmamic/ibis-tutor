@@ -36,10 +36,12 @@ const stepTopicOf = (topics: Topic[], goal: Goal, id: string | undefined): strin
   const t = canonicalTopic(topics, id);
   return t && (goal.topicIds ?? []).includes(t.id) ? t.id : undefined;
 };
-async function goalTopics(kidId: string, subject: string, ids: unknown[]): Promise<string[]> {
+async function goalTopics(kidId: string, subject: string, ids: unknown[], by: Actor): Promise<string[]> {
   const topics = await readKidFile(kidId, "topics.json", []);
   const found = ids.map((id) => canonicalTopic(topics, typeof id === "string" ? id : undefined));
-  if (found.some((t) => !t || t.subject !== subject)) throw new KidError(TOPIC_GONE);
+  const bad = ids.filter((_, i) => !found[i] || found[i]!.subject !== subject);
+  if (bad.length && by === "ibis") throw new Error(`Unknown topic ${bad.map(String).join(", ")} for subject ${subject}. Use topic ids of this subject from get_overview.`);
+  if (bad.length) throw new KidError(TOPIC_GONE);
   return [...new Set(found.map((t) => t!.id))].slice(0, MAX_GOAL_TOPICS);
 }
 
@@ -64,7 +66,7 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
-    const topicIds = await goalTopics(kidId, goal.subject, input.topicIds || []);
+    const topicIds = await goalTopics(kidId, goal.subject, input.topicIds || [], by);
     if (topicIds.length) goal.topicIds = topicIds;
     if (kind === "exam") {
       const appointments = await readKidFile(kidId, "appointments.json", []);
@@ -97,7 +99,7 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     if (change.subject) goal.subject = change.subject;
     // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
     const all = await readKidFile(kidId, "topics.json", []);
-    const topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds)
+    const topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds, by)
       : liveIds(all, goal.subject, goal.topicIds ?? []);
     if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }

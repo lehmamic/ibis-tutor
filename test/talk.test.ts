@@ -65,7 +65,9 @@ test("talk tools: goals, plan, steps", async () => {
   const topicGoal = onTopic.json().goal;
   assert.deepEqual(topicGoal.topicIds, [topic.id]);
   assert.ok(onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id), "the fixed rule puts the goal's only topic on every step");
-  assert.equal((await call("add_goal", { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-gone"] })).error, true);
+  const wrong = await call("add_goal", { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-gone"] });
+  assert.equal(wrong.error, true);
+  assert.match(wrong.text, /Unknown topic tp-gone.*get_overview/, "Ibis hears which id is wrong");
   const unknown = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: "tp-gone" }] });
   assert.equal(unknown.error, true);
   assert.match(unknown.text, /Unknown topic/);

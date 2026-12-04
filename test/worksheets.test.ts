@@ -41,6 +41,20 @@ test("a worksheet is saved with a code, printed without the name, and variants a
   await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-2", "t-3"], variants: [{ baseTaskId: "t-1", question: ["?"], solutions: [], hint: "", explain: "" }] }, print), /Invalid variant/);
 });
 
+test("a sheet whose tasks (and their variants) all come from one topic is a sheet of that topic", async () => {
+  const before = await storage.readKidFile(KID, "tasks.json", []);
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-n", subject: "ma", name: "Nachbarzahlen", status: "active", created: "2026-11-01" }]);
+  await storage.writeKidFile(KID, "tasks.json", before.map((t) => (["t-1", "t-3", "t-5"].includes(t.id) ? { ...t, topicId: "tp-n" } : t)));
+  const variant = { baseTaskId: "t-1", question: ["Was kommt nach ", { big: "799" }, "?"], solutions: ["800"], hint: "", explain: "plus 1" };
+  const one = await sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-3", "t-5"], variants: [variant] }, print);
+  assert.equal(one.topicId, "tp-n");
+  assert.equal(one.tasks.at(-1)!.topicId, "tp-n", "a variant keeps its base's topic");
+  const mixed = await sheets.createWorksheet(KID, { subject: "ma", title: "x", taskIds: ["t-1", "t-2", "t-3", "t-5"] }, print);
+  assert.equal(mixed.topicId, undefined, "a task without that topic makes the sheet mixed");
+  await storage.writeKidFile(KID, "tasks.json", before);
+  await storage.writeKidFile(KID, "topics.json", []);
+});
+
 test("codes stay unique", async () => {
   const codes = new Set<string>();
   for (let i = 0; i < 50; i++) codes.add((await sheets.createWorksheet(KID, { subject: "ma", title: "B" + i, taskIds: ["t-1", "t-2", "t-3", "t-4"] }, print)).code);
@@ -201,6 +215,9 @@ test("stepForSheet: a free sheet does the next open step that practises the same
   const onOther = [step("yStep", { topicId: "tp-y", focus: topicSheet.focus ?? [], date: "2026-11-20" })];
   assert.equal(check.stepForSheet({ ...topicSheet, topicId: "tp-z" }, onOther, [], otherTopics), undefined);
   assert.equal(check.stepForSheet(mixedSheet, onOther, [], otherTopics), undefined, "a step on a topic is done only by a sheet of that topic");
+  // a sheet from an older version without topicId: its topic is the one all its tasks come from
+  const fromTasks = { ...mixedSheet, tasks: mixedSheet.tasks.map((t) => ({ ...t, topicId: "tp-y" })) };
+  assert.equal(check.stepForSheet(fromTasks, onOther, [], otherTopics)?.id, "yStep");
 });
 
 test("a free sheet that comes back checked ticks off the matching step", async () => {

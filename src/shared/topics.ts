@@ -13,6 +13,13 @@ export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | un
   return topic && !topic.mergedInto ? topic : undefined;
 }
 
+// The one live topic all these ids stand for; none when they are of several topics or one has no topic.
+// (A sheet whose tasks all come from one topic is a sheet of that topic, see worksheets.ts.)
+export function oneTopic<T extends TopicLike>(topics: T[], ids: (string | undefined)[]): T | undefined {
+  const found = new Set(ids.map((id) => canonicalTopic(topics, id)));
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
 // The topics that are not merged into another one: the ones the kid sees.
 export const liveTopics = <T extends TopicLike>(topics: T[]): T[] => topics.filter((t) => !t.mergedInto);
 
