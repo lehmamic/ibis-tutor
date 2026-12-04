@@ -149,6 +149,7 @@ test("start_practice hands the panel to the practice, also for one topic", async
   await assert.rejects(host.startPractice({ stepId: "s-e" }), /Zu «Leer» gibt es noch nichts zum Üben/);
   await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
   assert.equal(host.view().practice?.topicId, undefined);
+  assert.deepEqual(host.view().practice?.again, { stepId: "s-e", wholeSubject: true }, "«Nochmals versuchen» starts it the same way");
   await client.close();
   host.close();
   server.stop();

@@ -4,6 +4,8 @@
 // So an id that something still holds (a running job, an open practice, a saved session) never points
 // into nothing: it leads to the topic that took over. Everything that compares topics uses these helpers.
 
+import { MIN_SHEET_TASKS } from "./worksheet.ts";
+
 type TopicLike = { id: string; mergedInto?: string };
 
 // A learning goal is about at most this many topics (goals.ts checks it, the goal form stops there).
@@ -49,6 +51,25 @@ export const inScope = (topics: TopicLike[], scope: string[], topicId: string | 
 // The tasks or words of a subject inside a scope.
 export const scopeItems = <T extends { subject: string; topicId?: string }>(topics: TopicLike[], subject: string, scope: string[], all: T[]): T[] =>
   all.filter((x) => x.subject === subject && inScope(topics, scope, x.topicId));
+
+// A goal's levels (Goal.topicLevels), keyed by topic id; a key of a merged topic counts for the one it went into
+// (a level given to that one wins). Keys that are no topic id (the free lines of an older goal) stay as they are.
+// Every reader asks this, like liveScope for topicIds, so a merge that stopped halfway never loses a level.
+export const liveLevels = <L>(topics: TopicLike[], levels: Record<string, L> | undefined): Record<string, L> => {
+  const out: Record<string, L> = {};
+  for (const [key, level] of Object.entries(levels ?? {})) {
+    const live = topics.some((t) => t.id === key) ? canonicalTopic(topics, key)?.id : key;
+    if (live && (live === key || !(live in (levels ?? {})))) out[live] = level;
+  }
+  return out;
+};
+
+// Is there enough in a scope for this use? The one rule for the step card (which says when a scope is too thin),
+// the practice start (host.ts) and the sheet (worksheets.ts): a sheet needs MIN_SHEET_TASKS tasks, the flashcards
+// one word, practising on screen (also a practice test) one task or word.
+export type ScopeUse = "sheet" | "screen" | "flashcards";
+export const scopeEnough = (use: ScopeUse, tasks: number, words: number): boolean =>
+  use === "sheet" ? tasks >= MIN_SHEET_TASKS : use === "flashcards" ? words > 0 : tasks + words > 0;
 
 // The topics that are not merged into another one: the ones the kid sees.
 export const liveTopics = <T extends TopicLike>(topics: T[]): T[] => topics.filter((t) => !t.mergedInto);

@@ -11,7 +11,7 @@ import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
 import { readTopics } from "./topics.ts";
-import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeItems } from "../shared/topics.ts";
+import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from "../shared/topics.ts";
 import { MIN_SHEET_TASKS, worksheetHtml } from "../shared/worksheet.ts";
 import type { Task, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -105,7 +105,7 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   const topics = await readTopics(kidId);
   const scope = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
   let pool = scopeItems(topics, subject.id, scope, await readKidFile(kidId, "tasks.json", []));
-  if (pool.length < MIN_TASKS) throw new KidError(scope.length
+  if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(scope.length
     ? `Zu «${scope.map((id) => topics.find((t) => t.id === id)?.name).join(", ")}» gibt es noch zu wenig Aufgaben für ein Blatt.`
     : "Für ein Arbeitsblatt gibt es noch zu wenig Aufgaben. Lade zuerst Material hoch.");
   const focused = pool.filter((t) => fitsTopic(t.topic, step?.focus ?? [])); // the step's focus first, when it is enough for a sheet
@@ -129,7 +129,7 @@ async function topicWorksheet(kidId: string, topicId: string, print: Print, goal
   if (goalId && (!goal || goal.subject !== subject.id)) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
   if (goal && !inScope(topics, goal.topicIds ?? [], topic.id)) throw new KidError(`«${topic.name}» gehört nicht zu diesem Lernziel. Füg es beim Ziel unter «Themen» hinzu.`);
   const pool = (await readKidFile(kidId, "tasks.json", [])).filter((t) => t.subject === subject.id && sameTopic(topics, t.topicId, topic.id));
-  if (pool.length < MIN_TASKS) throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
+  if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   const chosen = pickTasks(pool, subject.level, 10);
   return createWorksheet(kidId, {
     subject: subject.id, title: topic.name, topicId: topic.id, ...(goal ? { goalId: goal.id } : {}), focus: [...new Set(chosen.map((t) => t.topic))], taskIds: chosen.map((t) => t.id),

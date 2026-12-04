@@ -358,6 +358,20 @@ test("a topic Ibis made for material stays while a learning goal or an open step
   await storage.writeKidFile(KID, "plan.json", before.plan);
 });
 
+test("a level the kid gave a topic counts for the topic it went into, also when the goal still holds the old id", async () => {
+  await setUp();
+  const a = await topics.addTopic(KID, "fr", "Unité 1");
+  const b = await topics.addTopic(KID, "fr", "Unité 2");
+  // as after a merge that stopped halfway: the goal still holds a.id
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-l", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [a.id], topicLevels: { [a.id]: "new" }, status: "active", created: "2026-12-01" }]);
+  await storage.writeKidFile(KID, "topics.json", (await storage.readKidFile(KID, "topics.json", [])).map((t) => (t.id === a.id ? { ...t, mergedInto: b.id } : t)));
+  const goals = await import("../src/main/goals.ts");
+  const overview = await goals.goalsOverview(KID) as { goals: { topicLevels: object }[] };
+  assert.deepEqual(overview.goals[0].topicLevels, { [b.id]: "new" }, "Ibis sees the level under the live topic");
+  // the form shows b.id: the kid's answer for it is kept, and stored under the live id
+  assert.deepEqual(await goals.setTopicLevels(KID, "g-l", { [b.id]: "unsure" }, "kid"), { [b.id]: "unsure" });
+});
+
 test("merging moves learning goals and plan steps to the topic it went into; later goal changes keep it", async () => {
   await setUp();
   const a = await topics.addTopic(KID, "fr", "Unité 1");

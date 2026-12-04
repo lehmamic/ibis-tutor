@@ -25,8 +25,8 @@ import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
 import { WEEKDAYS, toDate } from "../../shared/dates.ts";
-import { scopeItems } from "../../shared/topics.ts";
-import type { DayTimes, IbisFormAnswer, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
+import { scopeEnough, scopeItems } from "../../shared/topics.ts";
+import type { DayTimes, IbisFormAnswer, PracticeStart, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
 import { KidError } from "../errors.ts";
 
 export const TALK_IDLE_MS = 15 * 60_000;
@@ -254,7 +254,7 @@ export class IbisHost {
 
   // ---------- Practice ----------
   // wholeSubject: the kid chose to practise the whole subject this once, because the step's scope has nothing yet.
-  async startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }): Promise<string> {
+  async startPractice(input: PracticeStart): Promise<string> {
     let subjectId = input.subjectId;
     // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then its own topic is used, if it has one.
     const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
@@ -274,8 +274,8 @@ export class IbisHost {
     if (scope.length && subject) {
       const all = await readTopics(this.kidId);
       const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);
-      const used = step?.kind === "flashcards" ? words : [...words, ...tasks];
-      if (!scopeItems(all, subject.id, scope, used).length) {
+      const n = <T extends { subject: string; topicId?: string }>(items: T[]) => scopeItems(all, subject.id, scope, items).length;
+      if (!scopeEnough(step?.kind === "flashcards" ? "flashcards" : "screen", n(tasks), n(words))) {
         const names = scope.map((id) => all.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
         throw new KidError(`Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`);
       }
@@ -289,7 +289,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, topicIds: scope, mode });
+    }, { stepId: step?.id, goalId: step?.goalId, topicIds: scope, mode, again: input });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);

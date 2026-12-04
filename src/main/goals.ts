@@ -12,7 +12,7 @@ import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import { MAX_GOAL_TOPICS, canonicalTopic, liveScope } from "../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, liveLevels, liveScope } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
@@ -135,6 +135,7 @@ export function retagTopic(kidId: string, fromId: string, intoId: string): Promi
     const goals = await readKidFile(kidId, "goals.json", []);
     const onIt = goals.filter((g) => g.topicIds?.includes(fromId));
     for (const g of onIt) g.topicIds = [...new Set(g.topicIds!.map((id) => (id === fromId ? intoId : id)))];
+    // topicLevels need no change here: their keys follow merges when read (shared/topics.ts, liveLevels)
     if (onIt.length) await writeKidFile(kidId, "goals.json", goals);
     const plan = await readKidFile(kidId, "plan.json", []);
     const steps = plan.filter((s) => s.topicId === fromId);
@@ -266,14 +267,15 @@ export function setTopicLevels(kidId: string, goalId: string, levels: Record<str
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
     if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
-    // Keys: the goal's topic ids (topics.json); a goal without them, its free lines (older goals).
-    const next: Record<string, TopicLevel> = { ...(goal.topicLevels || {}) };
-    const keys = goal.topicIds?.length ? goal.topicIds : goal.topics;
+    // Keys: the goal's live topic ids, as the form shows them (talk.ts, askTopics); a goal without them, its free
+    // lines (older goals). Stored keys of merged topics are written under the topic they went into (liveLevels).
+    const all = await readKidFile(kidId, "topics.json", []);
+    const next: Record<string, TopicLevel> = liveLevels(all, goal.topicLevels);
+    const keys = goal.topicIds?.length ? liveScope(all, goal.topicIds) : goal.topics;
     for (const [topic, level] of Object.entries(levels || {}))
       if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
     goal.topicLevels = next;
     await writeKidFile(kidId, "goals.json", goals);
-    const all = await readKidFile(kidId, "topics.json", []);
     const name = (key: string) => { const t = canonicalTopic(all, key); return t ? `${t.name} (${t.id})` : key; };
     await tell(kidId, by, `Kid rated the topics of "${goal.title}": ${Object.entries(next).map(([t, l]) => `${name(t)}: ${l}`).join("; ")}.`);
     return next;
@@ -349,7 +351,7 @@ export async function goalsOverview(kidId: string): Promise<object> {
     goals: goals.filter((g) => g.status === "active").map((g) => {
       const steps = plan.filter((s) => s.goalId === g.id);
       return {
-        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, notes: g.topics, topicIds: liveScope(topics, g.topicIds ?? []), topicLevels: g.topicLevels ?? {},
+        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, notes: g.topics, topicIds: liveScope(topics, g.topicIds ?? []), topicLevels: liveLevels(topics, g.topicLevels),
         progress: { done: steps.filter((s) => s.status === "done").length, total: steps.filter((s) => s.status !== "skipped").length },
         lastResults: steps.filter((s) => s.result).slice(-3).map((s) => ({ title: s.title, right: s.result!.right, total: s.result!.total })),
         next: steps.filter(soon).map(brief),

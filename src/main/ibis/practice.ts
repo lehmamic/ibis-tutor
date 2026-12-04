@@ -23,7 +23,7 @@ import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics } from "../topics.ts";
 import { canonicalTopic, sameTopic } from "../../shared/topics.ts";
-import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView } from "../../shared/types.ts";
+import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView, PracticeStart } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
 const MAX_TASKS = 40;            // a session never gets longer than this
@@ -44,7 +44,8 @@ export type PracticeHooks = {
 
 // topicIds: the practice stays inside these topics (only their tasks and words): a topic page, or the scope of a
 // plan step (shared/topics.ts, practiceScope). None: the whole subject.
-export type PracticeOptions = { stepId?: string; goalId?: string; topicIds?: string[]; mode?: "learn" | "test" };
+// again: the start as asked (host.startPractice), so «Nochmals versuchen» repeats it exactly.
+export type PracticeOptions = { stepId?: string; goalId?: string; topicIds?: string[]; mode?: "learn" | "test"; again?: PracticeStart };
 // topicId: what an older version saved (one topic).
 type Saved = PracticeOptions & { subjectId: string | null; startedAt: string; finished: Run[]; current: Run | null; topicId?: string };
 const currentFile = (kidId: string) => path.join(storage.kidFolder(kidId), "tutor", "current.json");
@@ -55,6 +56,7 @@ export class PracticeEpisode extends Episode {
   readonly stepId?: string;
   readonly goalId?: string;
   readonly topicIds: string[];
+  private readonly again?: PracticeStart;
   readonly mode: "learn" | "test";
   private readonly tries: number;
   private readonly startedAt = new Date().toISOString();
@@ -75,6 +77,7 @@ export class PracticeEpisode extends Episode {
     this.stepId = options.stepId;
     this.goalId = options.goalId;
     this.topicIds = options.topicIds ?? [];
+    this.again = options.again;
     this.mode = options.mode === "test" ? "test" : "learn";
     this.tries = this.mode === "test" ? 1 : MAX_TRIES;
     // On disk from the start: an open practice keeps its topic (topics.ts, dropIfEmpty), also before the first task.
@@ -306,7 +309,7 @@ export class PracticeEpisode extends Episode {
       id: this.id, status: this.status, subject: s && { id: s.id, name: s.name, color: s.color },
       task, results: test && this.status !== "done" ? runs.map(() => true) : runs.map(rightFirstTry),
       stars: test && this.status !== "done" ? 0 : runs.reduce((n, x) => n + starsOf(x), 0), summary: this.summary, error: this.error,
-      mode: this.mode, stepId: this.stepId, ...(this.topicIds.length === 1 ? { topicId: this.topicIds[0] } : {}), startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
+      mode: this.mode, stepId: this.stepId, ...(this.topicIds.length === 1 ? { topicId: this.topicIds[0] } : {}), again: this.again, startedAt: this.startedAt, coach: this.coach, kidQuestion: this.kidQuestion,
       // after a test: every task with your answer and the solution
       review: test && this.status === "done" ? this.finished.map((x) => ({ question: plain(x.task.question), given: x.attempts.at(-1)?.answer ?? "", solution: x.task.solutions[0], correct: rightFirstTry(x) })) : undefined,
     };

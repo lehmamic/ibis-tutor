@@ -8,12 +8,12 @@
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { readTopics } from "../topics.ts";
-import { liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
+import { liveLevels, liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
 import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
-import { IBIS_PAGES, type IbisForm, type IbisPage } from "../../shared/types.ts";
+import { IBIS_PAGES, type IbisForm, type IbisPage, type PracticeStart } from "../../shared/types.ts";
 import { addDays, toDate, today } from "../../shared/dates.ts";
 
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
@@ -23,7 +23,7 @@ export type TalkHooks = {
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
   onOpenPage: (page: IbisPage, focus?: string) => boolean;        // false: the kid is practising, do not move it away
   page: () => string;                                           // the page the kid has open
-  startPractice: (input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) => Promise<string>;
+  startPractice: (input: PracticeStart) => Promise<string>;
   print: (html: string) => Promise<Buffer>;
   openFile: (file: string) => void;
   news: () => void;
@@ -104,7 +104,7 @@ export class TalkEpisode extends Episode {
       ? liveScope(topics, goal.topicIds).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
       : goal.topics.map((t) => ({ topic: t }));
     if (!items.length) throw new Error("This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.");
-    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: goal.topicLevels?.[t.topic] })) };
+    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: liveLevels(topics, goal.topicLevels)[t.topic] })) };
     if (!this.hooks.onSay(short(input.text, 500) || "Was kannst du schon?", undefined, form)) throw new Error("The kid is practising right now.");
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
@@ -129,7 +129,7 @@ export class TalkEpisode extends Episode {
     return "Opened " + page + ".";
   }
 
-  startPractice(input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }): Promise<string> {
+  startPractice(input: PracticeStart): Promise<string> {
     return this.hooks.startPractice(input);
   }
 

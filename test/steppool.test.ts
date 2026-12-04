@@ -2,7 +2,7 @@
 // and the topic of a worksheet (sheetTopic).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inScope, liveScope, practiceScope, scopeItems, sheetTopic } from "../src/shared/topics.ts";
+import { inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, sheetTopic } from "../src/shared/topics.ts";
 
 const topics = [{ id: "tp-a", subject: "fr" }, { id: "tp-old", subject: "fr", mergedInto: "tp-a" }, { id: "tp-b", subject: "fr" }, { id: "tp-m", subject: "ma" }];
 const items = [
@@ -36,4 +36,19 @@ test("a sheet's topic: the one it was made with (merged ids lead on), else the o
   assert.equal(sheetTopic(topics, { tasks: [{ topicId: "tp-a" }, { topicId: "tp-old" }] })?.id, "tp-a"); // an older sheet
   assert.equal(sheetTopic(topics, { tasks: [{ topicId: "tp-a" }, {}] }), undefined); // mixed
   assert.equal(sheetTopic(topics, { topicId: "tp-gone", tasks: [{ topicId: "tp-a" }] }), undefined); // the topic it was made with counts, even when gone
+});
+
+test("enough in a scope: a sheet needs 4 tasks, the flashcards a word, the screen one task or word", () => {
+  assert.equal(scopeEnough("sheet", 3, 10), false);
+  assert.equal(scopeEnough("sheet", 4, 0), true);
+  assert.equal(scopeEnough("flashcards", 5, 0), false);
+  assert.equal(scopeEnough("screen", 0, 1), true);
+  assert.equal(scopeEnough("screen", 0, 0), false);
+});
+
+test("levels follow merges: a level of a merged topic counts for the one it went into, a level given there wins", () => {
+  assert.deepEqual(liveLevels(topics, { "tp-old": "new" }), { "tp-a": "new" });
+  assert.deepEqual(liveLevels(topics, { "tp-old": "new", "tp-a": "known" }), { "tp-a": "known" });
+  assert.deepEqual(liveLevels(topics, { "Wörter Familie": "unsure" }), { "Wörter Familie": "unsure" }, "a free line of an older goal stays");
+  assert.deepEqual(liveLevels(topics, undefined), {});
 });

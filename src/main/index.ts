@@ -32,7 +32,7 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
-import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -487,7 +487,7 @@ handle("ibis:form", async (id: string, a: IbisFormAnswer) => {
   return true;
 });
 handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).setPage(page(p)); return true; });
-handle("ibis:practiceStart", async (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) =>
+handle("ibis:practiceStart", async (id: string, input: PracticeStart) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({
     subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined,
     topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn", wholeSubject: input?.wholeSubject === true,

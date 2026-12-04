@@ -271,6 +271,7 @@ export type TutorView = {
   mode?: "learn" | "test";
   stepId?: string;
   topicId?: string;   // a practice on one topic (started on its page)
+  again?: PracticeStart; // how this practice was started: «Nochmals versuchen» starts it the same way
   startedAt?: string;
   review?: { question: string; given: string; solution: string; correct: boolean }[]; // after a test
   coach?: { id: number; text: string };   // Ibis' latest message, shown right next to the task
@@ -294,6 +295,10 @@ export type IbisView = {
 };
 export const IBIS_PAGES = ["today", "plan", "practice", "material", "subjects"] as const;
 export type IbisPage = (typeof IBIS_PAGES)[number];
+
+// How a practice with Ibis is started (window.ibis.practiceStart, the tool start_practice). wholeSubject: the kid
+// chose the whole subject this once, because the step's scope has nothing yet (shared/topics.ts, practiceScope).
+export type PracticeStart = { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean };
 
 export type TutorAction =
   | { type: "answer"; text: string }
@@ -443,7 +448,7 @@ export type IbisApi = {
   ibisView: (id: string) => Promise<Maybe<IbisView>>;
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
-  practiceStart: (id: string, input: { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean }) => Promise<Maybe<string>>;
+  practiceStart: (id: string, input: PracticeStart) => Promise<Maybe<string>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;

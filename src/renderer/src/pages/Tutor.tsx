@@ -4,7 +4,7 @@
 // and sends what you do back: your answer, «Hilfe» or «Fertig für heute». Questions go to the Ibis panel.
 // Whether an answer is right is checked by the engine room, not by Claude.
 import { useEffect, useState } from "react";
-import type { TutorAction, TutorView } from "../../../shared/types.ts";
+import type { PracticeStart, TutorAction, TutorView } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, useIbisView, useKid } from "../store.tsx";
 import { Graphic, Ibis } from "../components/Pictures.tsx";
@@ -17,7 +17,10 @@ import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.ts
 // With a topic, the session stays inside that topic. wholeSubject: the kid chose the whole subject because the
 // step's scope has nothing yet (shared/topics.ts, practiceScope).
 export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string, wholeSubject = false): Promise<string | null> {
-  const r = await ibis.practiceStart(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}), ...(wholeSubject ? { wholeSubject } : {}) });
+  return startWith(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}), ...(wholeSubject ? { wholeSubject } : {}) });
+}
+async function startWith(kidId: string, start: PracticeStart): Promise<string | null> {
+  const r = await ibis.practiceStart(kidId, start);
   if (failed(r)) return r.error;
   goTo("tutor");
   return null;
@@ -49,6 +52,7 @@ function NoSession() {
 // The task area. Ibis talks in the panel on the right (IbisPanel), not here.
 function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void }) {
   const { profile } = useKid();
+  const [retryError, setRetryError] = useState("");
   const busy = view.status === "starting" || view.status === "thinking";
   return (
     <Stack>
@@ -71,8 +75,9 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
           {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
           <Row style={{ marginTop: 8 }}>
             {view.subject && (view.stepId || !view.topicId) && <Button $small onClick={() => goTo("practice/" + view.subject!.id + (view.stepId ? "/" + view.stepId : ""))}>Ohne Ibis üben</Button>/* a step's page practises its scope and ticks it off only for kinds done alone (Practice.tsx); a topic page practice has no way alone */}
-            <Button $small $variant="ghost" onClick={() => startTutor(profile.id, view.subject?.id, view.stepId, view.mode, view.topicId)}>Nochmals versuchen</Button>
+            <Button $small $variant="ghost" onClick={async () => setRetryError((await startWith(profile.id, view.again ?? { subjectId: view.subject?.id })) || "")}>Nochmals versuchen</Button>{/* started the same way as before */}
           </Row>
+          {retryError && <Muted $small role="alert">{retryError}</Muted>}
         </Notice>
       )}
       {view.status !== "failed" && <Coach view={view} busy={busy} />}

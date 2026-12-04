@@ -21,9 +21,8 @@ import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardChec
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
 import { useTopic } from "./Topics.tsx";
-import { liveScope, practiceScope, scopeItems } from "../../../shared/topics.ts";
+import { liveScope, practiceScope, scopeEnough, scopeItems } from "../../../shared/topics.ts";
 import { ALONE_KINDS } from "../../../shared/plan.ts";
-import { MIN_SHEET_TASKS } from "../../../shared/worksheet.ts";
 import { TopicPath } from "./Topics.styled.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
@@ -68,10 +67,13 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const scope = liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)));
   const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
   const inIt = <T extends { subject: string; topicId?: string }>(all: T[]) => scopeItems(allTopics, step.subject, scope, all).length;
-  const paperLike = onPaper || step.kind === "practiceTest";
-  const thin = scope.length > 0 && step.kind !== "homework" && (paperLike ? inIt(tasks) < MIN_SHEET_TASKS : step.kind === "flashcards" ? !inIt(words) : !inIt(tasks) && !inIt(words));
-  const wide = thin ? { wholeSubject: true } : {};
-  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, thin).then((e) => e || ""));
+  // Too thin for a sheet, or for practising on screen (also a practice test): the same rule as the start (scopeEnough).
+  const paperLike = onPaper || (step.kind === "practiceTest" && step.medium !== "screen");
+  const sheetThin = scope.length > 0 && !scopeEnough("sheet", inIt(tasks), inIt(words));
+  const screenThin = scope.length > 0 && !scopeEnough(step.kind === "flashcards" ? "flashcards" : "screen", inIt(tasks), inIt(words));
+  const thin = step.kind !== "homework" && (paperLike ? sheetThin : screenThin);
+  const wide = sheetThin ? { wholeSubject: true } : {};
+  const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, screenThin).then((e) => e || ""));
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, ...wide }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
   const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
@@ -118,7 +120,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       {step.kind === "practiceTest" && !step.medium && (
         <>
           <Button disabled={busy} onClick={toPaper}><Icon of={FileText} size={18} /> Auf Papier</Button>
-          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, thin); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
+          <Button disabled={busy} $variant="ghost" onClick={run(async () => { await ibis.updateStep(profile.id, step.id, { medium: "screen" }); return startTutor(profile.id, step.subject, step.id, "test", undefined, screenThin); })}><Icon of={Monitor} size={18} /> Am Bildschirm</Button>
         </>
       )}
       {step.kind === "practiceTest" && step.medium === "screen" && <Button disabled={busy} onClick={withIbis("test")}>Probeprüfung starten</Button>}
