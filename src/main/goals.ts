@@ -12,7 +12,7 @@ import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import { MAX_GOAL_TOPICS, canonicalTopic, liveLevels, liveScope } from "../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, goalLevels, liveScope } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
@@ -274,7 +274,7 @@ export function setTopicLevels(kidId: string, goalId: string, levels: Record<str
     // Keys: the goal's live topic ids, as the form shows them (talk.ts, askTopics); a goal without them, its free
     // lines (older goals). Stored keys of merged topics are written under the topic they went into (liveLevels).
     const all = await readKidFile(kidId, "topics.json", []);
-    const next: Record<string, TopicLevel> = liveLevels(all, goal.topicLevels);
+    const next: Record<string, TopicLevel> = goalLevels(all, goal); // stale keys (merged or no longer on the goal) go
     const keys = goal.topicIds?.length ? liveScope(all, goal.topicIds) : goal.topics;
     for (const [topic, level] of Object.entries(levels || {}))
       if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
@@ -355,7 +355,7 @@ export async function goalsOverview(kidId: string): Promise<object> {
     goals: goals.filter((g) => g.status === "active").map((g) => {
       const steps = plan.filter((s) => s.goalId === g.id);
       return {
-        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, notes: g.topics, topicIds: liveScope(topics, g.topicIds ?? []), topicLevels: liveLevels(topics, g.topicLevels),
+        id: g.id, title: g.title, subject: g.subject, kind: g.kind, date: g.targetDate, notes: g.topics, topicIds: liveScope(topics, g.topicIds ?? []), topicLevels: goalLevels(topics, g),
         progress: { done: steps.filter((s) => s.status === "done").length, total: steps.filter((s) => s.status !== "skipped").length },
         lastResults: steps.filter((s) => s.result).slice(-3).map((s) => ({ title: s.title, right: s.result!.right, total: s.result!.total })),
         next: steps.filter(soon).map(brief),

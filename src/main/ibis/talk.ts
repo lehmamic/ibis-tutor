@@ -8,7 +8,7 @@
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { readTopics } from "../topics.ts";
-import { liveLevels, liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
+import { goalLevels, liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
@@ -104,7 +104,7 @@ export class TalkEpisode extends Episode {
       ? liveScope(topics, goal.topicIds).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
       : goal.topics.map((t) => ({ topic: t }));
     if (!items.length) throw new Error("This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.");
-    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: liveLevels(topics, goal.topicLevels)[t.topic] })) };
+    const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: goalLevels(topics, goal)[t.topic] })) };
     if (!this.hooks.onSay(short(input.text, 500) || "Was kannst du schon?", undefined, form)) throw new Error("The kid is practising right now.");
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
@@ -151,7 +151,7 @@ export class TalkEpisode extends Episode {
   newsHook(): () => void { return () => this.hooks.news(); }
 
   async worksheets(): Promise<object> {
-    const topics = await readTopics(this.kidId);
-    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, goalId: w.goalId, topicId: sheetTopic(topics, w)?.id, focus: w.focus, test: w.test }));
+    const topics = await readTopics(this.kidId), tasks = await storage.readKidFile(this.kidId, "tasks.json", []);
+    return (await listWorksheets(this.kidId)).slice(0, 20).map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, created: w.created.slice(0, 10), stepId: w.stepId, goalId: w.goalId, topicId: sheetTopic(topics, w, tasks)?.id, focus: w.focus, test: w.test }));
   }
 }

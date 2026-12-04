@@ -214,16 +214,28 @@ test("stepForSheet: a free sheet does the next open step whose scope holds all i
     step("otherGoal", { goalId: "g-2", topicId: "tp-z", date: "2026-11-22" }),
   ];
   const onZ = sheet(of("tp-z", "tp-z", "tp-old", "tp-z"));
-  assert.equal(check.stepForSheet(onZ, plan, [], topics, goals)?.id, "z-early", "the narrowest scope first, then the earliest date; merged ids lead on");
-  assert.equal(check.stepForSheet(onZ, plan, [sheet([], { id: "ws-b", stepId: "z-early" })], topics, goals)?.id, "z-late", "a step with its own sheet is taken");
-  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-y", "tp-z", "tp-y")), plan, [], topics, goals)?.id, "mixed", "a sheet over two topics does the step over both");
-  assert.equal(check.stepForSheet(sheet(of("tp-z", undefined, "tp-z", "tp-z")), plan, [], topics, goals), undefined, "a task outside every scope: no step");
-  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-z", "tp-z", "tp-z"), { test: true }), plan, [], topics, goals)?.id, "test");
+  assert.equal(check.stepForSheet(onZ, plan, [], { topics, goals, tasks: [] })?.id, "z-early", "the narrowest scope first, then the earliest date; merged ids lead on");
+  assert.equal(check.stepForSheet(onZ, plan, [sheet([], { id: "ws-b", stepId: "z-early" })], { topics, goals, tasks: [] })?.id, "z-late", "a step with its own sheet is taken");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-y", "tp-z", "tp-y")), plan, [], { topics, goals, tasks: [] })?.id, "mixed", "a sheet over two topics does the step over both");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", undefined, "tp-z", "tp-z")), plan, [], { topics, goals, tasks: [] }), undefined, "a task outside every scope: no step");
+  assert.equal(check.stepForSheet(sheet(of("tp-z", "tp-z", "tp-z", "tp-z"), { test: true }), plan, [], { topics, goals, tasks: [] })?.id, "test");
   // a goal without topics: its steps are about the whole subject and take any sheet of the subject
   const wide = [{ ...goals[0], topicIds: [] }];
-  assert.equal(check.stepForSheet(sheet(of(undefined, "tp-y", "tp-z", undefined)), [step("all")], [], topics, wide)?.id, "all");
+  assert.equal(check.stepForSheet(sheet(of(undefined, "tp-y", "tp-z", undefined)), [step("all")], [], { topics, goals: wide, tasks: [] })?.id, "all");
   // the step on the sheet's topic wins over the whole subject, even when it is later
-  assert.equal(check.stepForSheet(onZ, [step("all", { date: "2026-11-01" }), step("z", { topicId: "tp-z", date: "2026-12-20" })], [], topics, wide)?.id, "z");
+  assert.equal(check.stepForSheet(onZ, [step("all", { date: "2026-11-01" }), step("z", { topicId: "tp-z", date: "2026-12-20" })], [], { topics, goals: wide, tasks: [] })?.id, "z");
+});
+
+test("stepForSheet reads the topics its tasks have now: material moved after printing takes the sheet along", () => {
+  type Step = import("../src/shared/types.ts").PlanStep;
+  const topics = [{ id: "tp-a", subject: "ma", name: "A", status: "active" as const, created: "" }, { id: "tp-b", subject: "ma", name: "B", status: "active" as const, created: "" }];
+  const goals = [{ id: "g-b", kind: "topic" as const, subject: "ma", title: "B", topics: [], topicIds: ["tp-b"], status: "active" as const, created: "" }];
+  const step = { id: "s-b", goalId: "g-b", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: "B", focus: [], status: "open" } as Step;
+  const printed = [1, 2, 3, 4].map((i) => ({ ...task(i), topicId: "tp-a" }));
+  const sheet = { id: "ws-m", code: "MMM", subject: "ma", title: "x", test: false, tasks: printed, created: "", status: "checked" } as import("../src/shared/types.ts").WorksheetRecord;
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: printed }), undefined, "on A: not a step on B");
+  const moved = printed.map((t) => ({ ...t, topicId: "tp-b" }));
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: moved })?.id, "s-b");
 });
 
 test("a free sheet that comes back checked ticks off the matching step", async () => {
@@ -259,7 +271,7 @@ test("a goal with topics: its mixed sheet and the practice of its mixed steps st
   const mixed = await sheets.fallbackWorksheet(KID, { goalId: "g-z" }, print);
   assert.ok(mixed.tasks.every((t) => t.topicId === "tp-z"));
   assert.equal(mixed.topicId, "tp-z");
-  assert.equal(check.stepForSheet(mixed, [step], [mixed], topicsFile, await storage.readKidFile(KID, "goals.json", []))?.id, "s-gz");
+  assert.equal(check.stepForSheet(mixed, [step], [mixed], { topics: topicsFile, goals: await storage.readKidFile(KID, "goals.json", []), tasks: await storage.readKidFile(KID, "tasks.json", []) })?.id, "s-gz");
   // Ibis makes a free sheet for the goal: tasks outside its topics are refused
   await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-z", taskIds: ["t-1", "t-2", "t-3", "t-12"] }, print), /Goal g-z practises the topics \[tp-z\].*t-12/);
 

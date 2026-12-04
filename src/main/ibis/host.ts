@@ -226,10 +226,10 @@ export class IbisHost {
       const saved = await setTopicLevels(this.kidId, answer.goalId, answer.levels || {}, "ibis");
       message.form.answered = saved;
       const label = { known: "kann ich", unsure: "unsicher", new: "neu" };
-      const items = message.form.topics;
-      const name = (key: string) => items.find((t) => t.topic === key)?.label ?? key;
-      text = "Stoff: " + Object.entries(saved).map(([t, l]) => `${name(t)}${name(t) !== t ? ` (${t})` : ""}: ${label[l]}`).join("; ");
-      shown = Object.entries(saved).map(([t, l]) => `${name(t)}: ${label[l]}`).join(" · ");
+      // the topics of the form, in its order (saved holds only the goal's current topics, see goalLevels)
+      const rated = message.form.topics.filter((t) => saved[t.topic]).map((t) => ({ key: t.topic, name: t.label ?? t.topic, level: label[saved[t.topic]] }));
+      text = "Stoff: " + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ""}: ${t.level}`).join("; ");
+      shown = rated.map((t) => `${t.name}: ${t.level}`).join(" · ");
     } else throw new Error("Wrong form.");
     this.add({ from: "kid", text: shown }); // Levin sees a short summary, Ibis gets the exact dates
     if (this.claudeMissing()) { this.pausedMessage("(form) " + text); return; }

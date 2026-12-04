@@ -25,10 +25,22 @@ export function oneTopic<T extends TopicLike>(topics: T[], ids: (string | undefi
   return found.size === 1 ? [...found][0] : undefined;
 }
 
-// The topic of a worksheet: the one it was made with, else the one all its tasks come from (sheets from older
-// versions). The one rule for the topic page, the subject page, the session and the step a returned sheet does.
-export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: { topicId?: string; tasks: { topicId?: string }[] }): T | undefined =>
-  sheet.topicId ? canonicalTopic(topics, sheet.topicId) : oneTopic(topics, sheet.tasks.map((t) => t.topicId));
+// The topics of a worksheet's tasks, as they are now. The tasks on a sheet are copies made when it was printed;
+// their task in tasks.json is the truth (material moved to another topic since takes its tasks along). A variant
+// "<id>~w<n>" is of its base. Only a task that is gone keeps the topic of its copy.
+type SheetLike = { topicId?: string; tasks: { id: string; topicId?: string }[] };
+export const sheetTaskTopics = (sheet: SheetLike, tasks: { id: string; topicId?: string }[]): (string | undefined)[] => {
+  const now = new Map(tasks.map((t) => [t.id, t]));
+  return sheet.tasks.map((t) => { const base = now.get(t.id.replace(/~w\d+$/, "")); return base ? base.topicId : t.topicId; });
+};
+
+// The topic of a worksheet: the one all its tasks come from now (sheetTaskTopics); a sheet whose tasks are all
+// gone, the one it was made with. The one rule for the topic page, the subject page, the session and Ibis.
+export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: SheetLike, tasks: { id: string; topicId?: string }[]): T | undefined => {
+  const ids = sheetTaskTopics(sheet, tasks);
+  const gone = sheet.tasks.every((t) => !tasks.some((x) => x.id === t.id.replace(/~w\d+$/, "")));
+  return gone ? canonicalTopic(topics, sheet.topicId) : oneTopic(topics, ids);
+};
 
 // The scope ("Lernbereich"): what practising covers. A plan step's own topic; a step without one, the topics of its
 // goal; a goal without topics, the whole subject (an empty scope). The free lines of a goal (Goal.topics) are notes
@@ -52,9 +64,16 @@ export const inScope = (topics: TopicLike[], scope: string[], topicId: string | 
 export const scopeItems = <T extends { subject: string; topicId?: string }>(topics: TopicLike[], subject: string, scope: string[], all: T[]): T[] =>
   all.filter((x) => x.subject === subject && inScope(topics, scope, x.topicId));
 
-// A goal's levels (Goal.topicLevels), keyed by topic id; a key of a merged topic counts for the one it went into
-// (a level given to that one wins). Keys that are no topic id (the free lines of an older goal) stay as they are.
-// Every reader asks this, like liveScope for topicIds, so a merge that stopped halfway never loses a level.
+// A goal's levels (Goal.topicLevels) for the topics it is about now: its live topic ids (a level kept under a merged
+// id counts for the topic it went into), or the free lines of an older goal. A level of a topic the goal no longer
+// has is left out. Every reader asks this (the form, the overview for Ibis, saving), so no stale level shows.
+export const goalLevels = <L>(topics: TopicLike[], goal: { topicIds?: string[]; topics?: string[]; topicLevels?: Record<string, L> }): Record<string, L> => {
+  const keys = goal.topicIds?.length ? liveScope(topics, goal.topicIds) : goal.topics ?? [];
+  const live = liveLevels(topics, goal.topicLevels);
+  return Object.fromEntries(keys.filter((k) => k in live).map((k) => [k, live[k]]));
+};
+
+// The keys of the levels, following merges (a level given to the topic merged into wins).
 export const liveLevels = <L>(topics: TopicLike[], levels: Record<string, L> | undefined): Record<string, L> => {
   const out: Record<string, L> = {};
   for (const [key, level] of Object.entries(levels ?? {})) {

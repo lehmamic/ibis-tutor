@@ -2,7 +2,7 @@
 // and the topic of a worksheet (sheetTopic).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, sheetTopic } from "../src/shared/topics.ts";
+import { goalLevels, inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, sheetTaskTopics, sheetTopic } from "../src/shared/topics.ts";
 
 const topics = [{ id: "tp-a", subject: "fr" }, { id: "tp-old", subject: "fr", mergedInto: "tp-a" }, { id: "tp-b", subject: "fr" }, { id: "tp-m", subject: "ma" }];
 const items = [
@@ -31,11 +31,14 @@ test("the scope is never widened by itself: too few items stay too few; only no 
   assert.equal(inScope(topics, [], undefined), true);
 });
 
-test("a sheet's topic: the one it was made with (merged ids lead on), else the one all its tasks come from", () => {
-  assert.equal(sheetTopic(topics, { topicId: "tp-old", tasks: [] })?.id, "tp-a");
-  assert.equal(sheetTopic(topics, { tasks: [{ topicId: "tp-a" }, { topicId: "tp-old" }] })?.id, "tp-a"); // an older sheet
-  assert.equal(sheetTopic(topics, { tasks: [{ topicId: "tp-a" }, {}] }), undefined); // mixed
-  assert.equal(sheetTopic(topics, { topicId: "tp-gone", tasks: [{ topicId: "tp-a" }] }), undefined); // the topic it was made with counts, even when gone
+test("a sheet's topic: the one all its tasks come from now; a sheet whose tasks are gone, the one it was made with", () => {
+  const now = [{ id: "t-1", topicId: "tp-b" }, { id: "t-2", topicId: "tp-a" }, { id: "t-3" }];
+  const copy = (id: string, topicId?: string) => ({ id, ...(topicId ? { topicId } : {}) });
+  // printed on tp-a, then t-1's material was moved to tp-b: the task as it is now counts (a variant like its base)
+  assert.deepEqual(sheetTaskTopics({ tasks: [copy("t-1", "tp-a"), copy("t-1~w1", "tp-a"), copy("t-9", "tp-a")] }, now), ["tp-b", "tp-b", "tp-a"]);
+  assert.equal(sheetTopic(topics, { topicId: "tp-a", tasks: [copy("t-1", "tp-a"), copy("t-1~w2", "tp-a")] }, now)?.id, "tp-b");
+  assert.equal(sheetTopic(topics, { tasks: [copy("t-2", "tp-old"), copy("t-3")] }, now), undefined); // mixed: t-3 has no topic
+  assert.equal(sheetTopic(topics, { topicId: "tp-old", tasks: [copy("t-gone")] }, now)?.id, "tp-a", "all gone: the topic it was made with (merged ids lead on)");
 });
 
 test("enough in a scope: a sheet needs 4 tasks, the flashcards a word, the screen one task or word", () => {
@@ -51,4 +54,10 @@ test("levels follow merges: a level of a merged topic counts for the one it went
   assert.deepEqual(liveLevels(topics, { "tp-old": "new", "tp-a": "known" }), { "tp-a": "known" });
   assert.deepEqual(liveLevels(topics, { "Wörter Familie": "unsure" }), { "Wörter Familie": "unsure" }, "a free line of an older goal stays");
   assert.deepEqual(liveLevels(topics, undefined), {});
+});
+
+test("a goal's levels: only for the topics it is about now", () => {
+  const levels = { "tp-old": "new", "tp-b": "known", "tp-m": "unsure" };
+  assert.deepEqual(goalLevels(topics, { topicIds: ["tp-a"], topicLevels: levels }), { "tp-a": "new" }, "tp-b and tp-m are no longer on the goal");
+  assert.deepEqual(goalLevels(topics, { topics: ["Wörter"], topicLevels: { "Wörter": "new", "Weg": "known" } }), { "Wörter": "new" });
 });

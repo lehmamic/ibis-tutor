@@ -16,7 +16,7 @@ import { updateStep } from "./goals.ts";
 import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { checkNumber, checkWord, simplify } from "../shared/check.ts";
 import { starsFor } from "../shared/progress.ts";
-import { inScope, liveScope, practiceScope, sheetTopic } from "../shared/topics.ts";
+import { inScope, liveScope, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, Goal, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -75,14 +75,17 @@ function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): Ses
 // holds all of its tasks; steps that already have their own sheet do not count. The narrowest scope wins (a step on
 // the sheet's one topic before a step over the goal's topics before a step over the whole subject), then the
 // earliest date (late steps first). One rule for every sheet: made on the topic page, on the goal card or by Ibis.
-export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[], allTopics: Topic[], goals: Goal[]): PlanStep | undefined {
+// kid: what the scopes and the sheet's tasks are read from now (topics.json, goals.json, tasks.json).
+export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: WorksheetRecord[], kid: { topics: Topic[]; goals: Goal[]; tasks: Task[] }): PlanStep | undefined {
+  const { topics: allTopics, goals } = kid;
+  const taskTopics = sheetTaskTopics(sheet, kid.tasks); // the topics its tasks have now, not when it was printed
   const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId));
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
   const scopeOf = (s: PlanStep) => liveScope(allTopics, practiceScope(s, goals.find((g) => g.id === s.goalId)));
   const width = (s: PlanStep) => scopeOf(s).length || Infinity;
   return plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))
-    .filter((s) => sheet.tasks.every((t) => inScope(allTopics, scopeOf(s), t.topicId)))
+    .filter((s) => taskTopics.every((id) => inScope(allTopics, scopeOf(s), id)))
     .sort((a, b) => width(a) - width(b) || a.date.localeCompare(b.date))[0];
 }
 
@@ -91,14 +94,15 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
   let matched = "";
   const topics = await storage.readKidFile(kidId, "topics.json", []);
   if (!sheet.stepId) {
-    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId), topics, await storage.readKidFile(kidId, "goals.json", []));
+    const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId),
+      { topics, goals: await storage.readKidFile(kidId, "goals.json", []), tasks: await storage.readKidFile(kidId, "tasks.json", []) });
     if (step) {
       sheet.stepId = step.id;
       sheet.goalId ??= step.goalId;
       matched = ` It did plan step "${step.title}" (${step.id}), which is ticked off now.`;
     }
   }
-  const topic = sheetTopic(topics, sheet); // the session counts for the sheet's topic (shared/topics.ts)
+  const topic = sheetTopic(topics, sheet, await storage.readKidFile(kidId, "tasks.json", [])); // the session counts for the sheet's topic (shared/topics.ts)
   const tasks = sessionTasks(sheet, items);
   const right = tasks.filter((t) => t.correct).length;
   const session: Session = {

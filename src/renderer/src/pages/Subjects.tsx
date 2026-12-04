@@ -212,7 +212,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const own = topics.filter((t) => t.subject === subject.id);
   const current = own.filter(stats.isCurrent);
   const earlier = own.filter((t) => !stats.isCurrent(t)).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w)); // the others are with their goal or topic
+  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w, tasks)); // the others are with their goal or topic
   const n = { tasks: tasks.filter((t) => t.subject === subject.id).length, words: words.filter((w) => w.subject === subject.id).length };
   // Stumbling blocks of the subject that no topic shows (e.g. from material whose job file is gone): shown here, so none gets lost.
   const shownAtTopics = new Set(own.flatMap((t) => stats.blocks(t).fromSheets));
@@ -336,7 +336,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 
 // ---------- One topic ----------
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
-  const { profile, topics, allTopics, cards, worksheets, inbox, reload } = useKid();
+  const { profile, topics, allTopics, cards, worksheets, inbox, reload, tasks: allTasks } = useKid();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<"" | "rename" | "merge">("");
   const [note, setNote] = useState("");
@@ -347,7 +347,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
-  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w)?.id === topic.id); // the one rule for a sheet's topic (shared/topics.ts)
+  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w, allTasks)?.id === topic.id); // the one rule for a sheet's topic (shared/topics.ts)
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))].map((tag) => {

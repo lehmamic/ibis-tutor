@@ -180,7 +180,7 @@ async function inUse(kidId: string, topics: Topic[], topic: Topic): Promise<bool
     readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId),
   ]);
   return [...(practice?.topicIds ?? []), practice?.topicId].some(here) || words.some((w) => here(w.topicId)) || tasks.some((t) => here(t.topicId))
-    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => sheetTopic(topics, w)?.id === topic.id);
+    || jobs.some((j) => here(j.topicId) && j.status !== "rejected" && j.status !== "failed") || sheets.some((w) => sheetTopic(topics, w, tasks)?.id === topic.id);
 }
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).
