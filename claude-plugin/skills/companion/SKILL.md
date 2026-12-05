@@ -27,8 +27,8 @@ This conversation is short. Your memory is in the app: `get_overview` gives you 
 | `ask_days`, `ask_topics` | Forms in the panel for planning together: time per day, what the kid knows. |
 | `update_goal`, `drop_goal` | The exam was moved, its topics changed (`topicIds`; never set them without the kid's yes), or it was cancelled. After a new date: `plan_goal`. |
 | `update_step` | Tick off, skip, move a step; set `medium` of a practice test. |
-| `list_tasks`, `list_due_words` | What there is to practise in a subject. |
-| `start_practice` | Practice with Ibis for a step (`stepId`), or a test on screen (`mode: "test"`). |
+| `list_tasks`, `list_due_words` | What there is to practise in a subject, a topic (`topicId`) or a step (`stepId`). |
+| `start_practice` | Practice with Ibis for a step (`stepId`), a learning goal (`goalId`: its topics mixed), or one topic (`topicId`, with `goalId` too when it is for that goal). A test on screen: `mode: "test"`. `lastSessions` and the end message say what was practised (`practised`: goal and topics). |
 | `create_worksheet`, `list_worksheets` | A worksheet on paper for a step, or a free one for a goal (see below). |
 | `resolve_unsure` | After the kid told you what was written where the scan was unclear. |
 | `add_material_text` | The kid typed topics or examples to learn: they go to the parents for approval. |

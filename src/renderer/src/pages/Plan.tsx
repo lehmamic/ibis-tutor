@@ -1,8 +1,8 @@
 // Plan.tsx – «Lernplan»: your learning goals (exams and topics), the steps to each goal, homework,
 // worksheets and your free days. Ibis plans with you; you can change everything by hand, too.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { failed, type Appointment, type Goal, type PlanStep } from "../../../shared/types.ts";
-import { canonicalTopic } from "../../../shared/topics.ts";
+import { canonicalTopic, practiceScope, scopeWays } from "../../../shared/topics.ts";
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from "../store.tsx";
 import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
@@ -15,7 +15,7 @@ import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, 
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";
-import { TopicChips, TopicPicker, newTopicsOf, unchosen, useGoalTopics, useTopicsOf, type NewTopic } from "../components/Topics.tsx";
+import { TopicChips, TopicPicker, newTopicsOf, scopeHref, unchosen, useGoalTopics, useTopicsOf, type NewTopic } from "../components/Topics.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -129,16 +129,23 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
 }
 
 // A free sheet for the goal: one topic or mixed. When it comes back checked, it ticks off the next open step that practises the same.
+// Too little for a sheet is said before the click, by the same rule and words as the step card (scopeWays).
 function NewSheet({ goal }: { goal: Goal }) {
-  const { profile, reload } = useKid();
+  const { profile, reload, allTopics, tasks, words } = useKid();
   const topics = useGoalTopics(goal);
   const [choice, setChoice] = useState(""); // "" mixed over the goal's topics, else one topic of the goal
+  const [wide, setWide] = useState(false); // the kid chose a sheet over the whole subject this once
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => setWide(false), [choice]);
   const options = [{ value: "", label: topics.length === 1 ? topics[0].name : "Gemischt" }, ...(topics.length > 1 ? topics.map((t) => ({ value: t.id, label: t.name })) : [])];
+  const scope = choice ? [choice] : topics.map((t) => t.id);
+  const way = scopeWays(allTopics, goal.subject, scope, { sheet: "sheet" }, tasks, words).sheet;
+  const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
+  const whole = wide && way.widen;
   const make = async () => {
     setBusy(true);
-    const pick = choice ? { topicId: choice } : {};
+    const pick = whole ? { wholeSubject: true } : choice ? { topicId: choice } : {};
     const r = await ibis.createWorksheet(profile.id, { goalId: goal.id, ...pick });
     setBusy(false);
     setError(failed(r) ? r.error : "");
@@ -148,8 +155,13 @@ function NewSheet({ goal }: { goal: Goal }) {
     <Stack $gap="var(--space-1-5)">
       <Row>
         {options.length > 1 && <Select aria-label="Thema des Arbeitsblatts" value={choice} onChange={setChoice} small auto options={options} />}
-        <Button $small disabled={busy} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Neues Blatt"}</Button>
+        <Button $small disabled={busy || (way.thin && !whole)} onClick={make}><Icon of={Printer} size={16} /> {busy ? "Wird erstellt …" : "Neues Blatt"}</Button>
       </Row>
+      {way.thin && (whole
+        ? <Muted $small role="status">Ein Blatt nimmt diesmal das ganze Fach. <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+        : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch zu wenig für ein Blatt.{" "}
+            <a href={scopeHref(goal.subject, scope)}>Neue Übungen machen lassen</a>
+            {way.widen && <> oder <Button $small $variant="quiet" onClick={() => setWide(true)}>Blatt übers ganze Fach</Button></>}</Muted>)}
       {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
     </Stack>
   );
@@ -250,7 +262,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
 // Click a slot to jump to its step below.
 function Calendar() {
   const { profile, subjects, plan, goals, appointments, days: dayTimes, allTopics } = useKid();
-  const topicOf = (s: PlanStep) => canonicalTopic(allTopics, s.topicId)?.name;
+  // the step's scope by name, as on its card (practiceScope): its topic, else its goal's topics
+  const topicOf = (s: PlanStep) => practiceScope(allTopics, s, goals.find((g) => g.id === s.goalId)).map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ") || undefined;
   const first = useWeekStart(); // the week starts on this day (settings, Monday by default)
   const now = today();
   const start = weekStartOf(now, first);

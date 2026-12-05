@@ -297,6 +297,42 @@ test("a topic Ibis made for material goes away when it is left empty; one the ki
   assert.ok(await topics.findTopic(KID, kids.id));
 });
 
+test("every way material leaves a topic Ibis made empties it: rejected, or pointed elsewhere while waiting", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Brüche" });
+  await jobs.decide(KID, "job-1", true); // «Brüche» is made for it
+  const brueche = (await topics.readTopics(KID)).find((t) => t.name === "Brüche")!;
+  const m2 = await waitingJob("job-2", { topicId: brueche.id }); // waits in «Brüche»
+  await material.correctMaterial(KID, m1, { topicName: "Dezimalzahlen" }, true); // A leaves: B still waits there
+  assert.ok(await topics.findTopic(KID, brueche.id));
+  await jobs.decide(KID, "job-2", false); // B rejected: now it is empty
+  assert.equal(await topics.findTopic(KID, brueche.id), undefined);
+  // pointed elsewhere while waiting
+  await waitingJob("job-3", { suggestedTopic: "Wortschatz" });
+  const m4 = await waitingJob("job-4", { suggestedTopic: "Wortschatz" });
+  await jobs.decide(KID, "job-3", true);
+  const wort = (await topics.readTopics(KID)).find((t) => t.name === "Wortschatz")!;
+  await material.correctMaterial(KID, m4, { topicId: wort.id }, false); // waits in «Wortschatz»
+  await material.correctMaterial(KID, (await entries()).find((e) => e.jobId === "job-3")!.id, { topicName: "Verben" }, true);
+  assert.ok(await topics.findTopic(KID, wort.id)); // still held by the waiting one
+  await material.correctMaterial(KID, m4, { topicName: "Familie" }, false);
+  assert.equal(await topics.findTopic(KID, wort.id), undefined);
+});
+
+test("material moved to another subject loses a goal of the old one", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-fr", title: "Test", subject: "fr", kind: "topic", topics: [], status: "active", created: "2026-01-01" }]);
+  const m1 = await waitingJob("job-1", { goalId: "g-fr" });
+  await material.correctMaterial(KID, m1, { subject: "ma" }, false);
+  assert.equal((await entries()).find((e) => e.id === m1)?.goalId, undefined);
+});
+
+test("subject names are the same with other capitals or accents: no second subject", async () => {
+  await setUp();
+  const subjects = await import("../src/main/subjects.ts");
+  await assert.rejects(subjects.addSubject(KID, { name: "franzosisch" }), /gibt es schon/); // «Französisch» is there
+});
+
 test("an exercises job half approved by an older version is not added twice; a waiting job whose subject is not there needs a new one", async () => {
   await setUp();
   const t = await topics.addTopic(KID, "fr", "Unité 2");
@@ -481,4 +517,6 @@ test("a practice is repeated in the same scope, also when only one topic is know
   assert.deepEqual(repeatStart({ subjectId: "fr", topicIds: ["tp-a"] }), { topicId: "tp-a" }); // a saved practice
   assert.deepEqual(repeatStart({ subjectId: "fr", goalId: "g-1", topicIds: ["tp-a", "tp-b"] }), { goalId: "g-1" });
   assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a", again: { goalId: "g-1" } }), { goalId: "g-1" }); // the start as asked wins
+  const { practicePage } = await import("../src/shared/topics.ts");
+  assert.equal(practicePage({ goalId: "g-1", topicId: "tp-a" }, "fr"), "practice/fr/tp-a"); // one topic for a goal: never the wider goal
 });

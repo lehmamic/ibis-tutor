@@ -24,7 +24,9 @@ await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", quest
 const server = new IbisServer();
 await server.start();
 const pages: string[] = [];
-const host = new IbisHost(KID, { start: () => ({ send() {}, stop() {} }), push() {}, openPage: (p, f) => pages.push(p + (f ? ":" + f : "")), server });
+const toClaude: string[] = []; // what the app tells Claude
+const practiceStart = () => toClaude.filter((t) => t.includes("A new practice session starts")).at(-1)!;
+const host = new IbisHost(KID, { start: () => ({ send(text: string) { toClaude.push(text); }, stop() {} }), push() {}, openPage: (p, f) => pages.push(p + (f ? ":" + f : "")), server });
 host.open("today");
 const talk = (host as unknown as { talk: Parameters<typeof server.mcpConfig>[0] }).talk;
 const { url, headers } = (server.mcpConfig(talk) as { mcpServers: { ibis: { url: string; headers: Record<string, string> } } }).mcpServers.ibis;
@@ -160,6 +162,8 @@ test("start_practice hands the panel to the practice, also for one topic", async
   await assert.rejects(host.startPractice({ stepId: "s-e" }), /Zu «Leer» gibt es noch nichts zum Üben/);
   await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
   assert.equal(host.view().practice?.topicId, undefined);
+  assert.match(practiceStart(), /whole subject this once/); // Ibis hears what is practised, not the step's topic
+  assert.doesNotMatch(practiceStart(), /Only the topics/);
   assert.deepEqual(host.view().practice?.again, { stepId: "s-e", wholeSubject: true }, "«Nochmals versuchen» starts it the same way");
   // A learning goal from the practice page: its topics; a goal without topics practises the whole subject.
   await storage.writeKidFile(KID, "goals.json", [
@@ -173,6 +177,10 @@ test("start_practice hands the panel to the practice, also for one topic", async
   assert.equal(host.view().practice?.topicId, undefined);
   await assert.rejects(host.startPractice({ goalId: "g-x" }), /Lernziel gibt es nicht mehr/);
   await assert.rejects(host.startPractice({ goalId: "g-t", subjectId: "ma" }), /anderen Fach/);
+  // One topic for a goal: the topic is practised, the goal is what it counts for
+  await host.startPractice({ goalId: "g-w", topicId: "tp-a" });
+  assert.equal(host.view().practice?.topicId, "tp-a");
+  assert.match(practiceStart(), /learning goal "Alles"\. Only the topics "Unité 2"/);
   await client.close();
   host.close();
   server.stop();

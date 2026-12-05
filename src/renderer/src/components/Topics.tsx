@@ -3,9 +3,11 @@
 //   <TopicPicker subject={id} value={ids} fresh={…} … />  choose the topics of a goal, or name new ones (form); the picks of every subject are kept
 //   useTopicsOf(ids, subject)                       the picks that count: the live topics of this subject
 //   useTopic(id)                                    the live topic an id stands for (merged ids lead on)
-import { useEffect, useId, useRef, useState } from "react";
+//   <ScopePath subject={s} scope={ids} whole />     where something practises: «Fach › Thema, Thema» or «Fach · ganzes Fach»
+//   scopeHref(subject, scope)                       where new exercises for a scope are made: its topic page, else the subject
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { MAX_GOAL_TOPICS, canonicalTopic, sameName } from "../../../shared/topics.ts";
-import type { Goal, Topic } from "../../../shared/types.ts";
+import type { Goal, Subject, Topic } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
 import { Dot, Muted, Stack } from "./ui.styled.tsx";
 import { Combobox, type ComboChoice } from "./Combobox.tsx";
@@ -25,9 +27,24 @@ export function useGoalTopics(goal: Goal): Topic[] {
   return found.filter((t, i) => found.findIndex((u) => u.id === t.id) === i);
 }
 
+// Where a step, a goal or a practice practises (its scope, shared/topics.ts practiceScope): the one line for the
+// step card and the practice page, so the same step reads the same everywhere. whole: say «ganzes Fach» for none.
+export function ScopePath({ subject, scope, whole }: { subject: Subject; scope: string[]; whole?: boolean }) {
+  const { allTopics } = useKid();
+  const topics = scope.map((id) => allTopics.find((t) => t.id === id)).filter((t): t is Topic => !!t);
+  return (
+    <>
+      <Dot $color={subject.color} />{subject.name}
+      {topics.length ? <> › {topics.map((t, i) => <Fragment key={t.id}>{i ? ", " : ""}<a href={`#subjects/${t.subject}/${t.id}`}>{t.name}</a></Fragment>)}</> : whole ? " · ganzes Fach" : null}
+    </>
+  );
+}
+export const scopeHref = (subject: string, scope: string[]): string => `#subjects/${subject}${scope.length === 1 ? "/" + scope[0] : ""}`;
+
+// A goal without topics practises the whole subject: the card says so, as the practice page does.
 export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
   const topics = useGoalTopics(goal);
-  if (!topics.length) return null;
+  if (!topics.length) return <Muted $small>Ganzes Fach</Muted>;
   return (
     <Chips aria-label="Themen">
       {topics.map((t) => <ChipLink key={t.id} href={`#subjects/${t.subject}/${t.id}`}><Dot $color={color} />{t.name}</ChipLink>)}

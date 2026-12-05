@@ -12,6 +12,7 @@
 import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { inbox } from "./jobs.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
+import { sameName } from "../shared/topics.ts";
 import type { Subject } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -30,7 +31,7 @@ export async function findOrMakeSubjectNow(kidId: string, input: { name: string;
   const name = String(input.name ?? "").trim().slice(0, 30);
   if (!name) throw new KidError("Gib dem Fach einen Namen.");
   const subjects = await readKidFile(kidId, "subjects.json", []);
-  const found = subjects.find((s) => s.name.toLowerCase() === name.toLowerCase());
+  const found = subjects.find((s) => sameName(s.name, name));
   if (found) return found;
   const colors = Object.values(SUBJECT_COLORS);
   const subject: Subject = {
@@ -45,7 +46,7 @@ export async function findOrMakeSubjectNow(kidId: string, input: { name: string;
 export function addSubject(kidId: string, input: { name: string; color?: string; book?: string }): Promise<Subject> {
   return locked(practiceLock(kidId), async () => {
     const name = String(input.name ?? "").trim();
-    if ((await readKidFile(kidId, "subjects.json", [])).some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new KidError(`Das Fach «${name}» gibt es schon.`);
+    if ((await readKidFile(kidId, "subjects.json", [])).some((s) => sameName(s.name, name))) throw new KidError(`Das Fach «${name}» gibt es schon.`);
     return findOrMakeSubjectNow(kidId, input, false);
   });
 }

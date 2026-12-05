@@ -21,8 +21,8 @@ import { daysBetween, today } from "../../shared/dates.ts";
 import { REST_DAYS, dueWords, starsFor } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
-import { readTopics } from "../topics.ts";
-import { canonicalTopic, repeatStart, sameTopic } from "../../shared/topics.ts";
+import { readTopics, scopeText } from "../topics.ts";
+import { canonicalTopic, repeatStart, sameTopic, scopeItems } from "../../shared/topics.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView, PracticeStart } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
@@ -145,7 +145,9 @@ export class PracticeEpisode extends Episode {
   }
 
   async learner(): Promise<object> {
-    const [profile, subjects, appointments, tasks, words, cards, sessions] = await Promise.all([
+    const [topics, goals, profile, subjects, appointments, tasks, words, cards, sessions] = await Promise.all([
+      readTopics(this.kidId),
+      storage.readKidFile(this.kidId, "goals.json", []),
       storage.readKidFile(this.kidId, "profile.json", null as never),
       storage.readKidFile(this.kidId, "subjects.json", []),
       storage.readKidFile(this.kidId, "appointments.json", []),
@@ -159,20 +161,22 @@ export class PracticeEpisode extends Episode {
       today: now,
       kid: { nickname: profile.nickname, age: profile.age, grade: profile.grade, goal: profile.goal, maxMinutes: profile.maxMinutes },
       subjects: subjects.map((s) => {
-        const own = words.filter((w) => w.subject === s.id);
+        // this session's subject counts only its scope, as list_tasks and list_due_words show it
+        const mine = <T extends { subject: string; topicId?: string }>(all: T[]) => s.id === this.subjectId ? scopeItems(topics, s.id, this.topicIds, all) : all.filter((x) => x.subject === s.id);
+        const own = mine(words);
         return {
           id: s.id, name: s.name, level: s.level, stumblingBlocks: s.stumblingBlocks,
-          tasks: tasks.filter((t) => t.subject === s.id).length, words: own.length,
+          tasks: mine(tasks).length, words: own.length,
           dueWords: own.filter((w) => { const c = cards[w.id]; return !c || !c.last || daysBetween(c.last, now) >= REST_DAYS[c.box]; }).length,
         };
       }),
       soon: appointments.filter((a) => { const d = daysBetween(now, a.date); return d >= 0 && d <= 28; })
         .sort((a, b) => a.date.localeCompare(b.date)).map((a) => ({ type: a.type, subject: a.subject, title: a.title, date: a.date, inDays: daysBetween(now, a.date) })),
       lastSessions: sessions.map((s) => ({
-        date: s.date.slice(0, 10), subject: s.subject, mode: s.mode, right: s.correct, of: s.total,
+        date: s.date.slice(0, 10), subject: s.subject, ...(scopeText(topics, goals, s) ? { practised: scopeText(topics, goals, s) } : {}), mode: s.mode, right: s.correct, of: s.total,
         mistakes: [...new Set(s.tasks.filter((t) => !t.correct && t.tag).map((t) => t.tag))].slice(0, 4), summary: s.summary,
       })),
-      thisSession: { subject: this.subjectId, ...(this.topicIds.length ? { onlyTopics: await this.topicNames() } : {}), tasksShown: this.shownCount, finished: this.finished.length },
+      thisSession: { subject: this.subjectId, ...(this.topicIds.length ? { onlyTopics: await this.topicNames(), note: "tasks, words and dueWords of this subject count only these topics" } : {}), tasksShown: this.shownCount, finished: this.finished.length },
     };
   }
 

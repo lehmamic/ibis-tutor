@@ -51,8 +51,12 @@ export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: SheetLike, t
 // and never decide anything. Every way to practise (with Ibis, alone, on paper), which tasks a sheet may have, and
 // which step a returned sheet does, asks the scope. It is never widened by itself: a scope with too little content
 // says so, and the kid (or Ibis, when the kid asks) chooses the whole subject for this once.
-export const practiceScope = (step: { topicId?: string } | undefined, goal: { topicIds?: string[] } | undefined): string[] =>
-  step?.topicId ? [step.topicId] : goal?.topicIds ?? [];
+// Live ids: a merged id leads on. A step whose topic is gone falls back to its goal's topics (never the whole subject
+// by accident). Every reader asks this one function: the step card, the practice page, the start, sheets, Ibis.
+export const practiceScope = (topics: TopicLike[], step: { topicId?: string } | undefined, goal: { topicIds?: string[] } | undefined): string[] => {
+  const own = step?.topicId ? liveScope(topics, [step.topicId]) : [];
+  return own.length ? own : liveScope(topics, goal?.topicIds ?? []);
+};
 
 // The live topics of a scope (merged ids lead on, gone ones drop out). [] is the whole subject.
 export const liveScope = (topics: TopicLike[], scope: string[]): string[] =>
@@ -89,10 +93,25 @@ export const liveLevels = <L>(topics: TopicLike[], levels: Record<string, L> | u
 
 // Is there enough in a scope for this use? The one rule for the step card (which says when a scope is too thin),
 // the practice start (host.ts) and the sheet (worksheets.ts): a sheet needs MIN_SHEET_TASKS tasks, the flashcards
-// one word, practising on screen (also a practice test) one task or word.
-export type ScopeUse = "sheet" | "screen" | "flashcards";
+// one word, a mixed round alone one task, practising on screen (also a practice test) one task or word.
+export type ScopeUse = "sheet" | "screen" | "flashcards" | "mixed";
 export const scopeEnough = (use: ScopeUse, tasks: number, words: number): boolean =>
-  use === "sheet" ? tasks >= MIN_SHEET_TASKS : use === "flashcards" ? words > 0 : tasks + words > 0;
+  use === "sheet" ? tasks >= MIN_SHEET_TASKS : use === "flashcards" ? words > 0 : use === "mixed" ? tasks > 0 : tasks + words > 0;
+
+// For each way a page offers (named by the page): is there too little in the scope (thin), and would the whole
+// subject have enough (widen: only then «Diesmal ganzes Fach» is offered, never a click that fails anyway)?
+// The one rule for the step card, the goal card and the practice page. An empty scope is the whole subject already.
+export type ScopeWay = { thin: boolean; widen: boolean };
+export const scopeWays = <K extends string>(topics: TopicLike[], subject: string, scope: string[], ways: Record<K, ScopeUse>,
+  tasks: { subject: string; topicId?: string }[], words: { subject: string; topicId?: string }[]): Record<K, ScopeWay> => {
+  const n = (s: string[], all: { subject: string; topicId?: string }[]) => scopeItems(topics, subject, s, all).length;
+  const out = {} as Record<K, ScopeWay>;
+  for (const k of Object.keys(ways) as K[]) {
+    const thin = scope.length > 0 && !scopeEnough(ways[k], n(scope, tasks), n(scope, words));
+    out[k] = { thin, widen: thin && scopeEnough(ways[k], n([], tasks), n([], words)) };
+  }
+  return out;
+};
 
 // The topics that are not merged into another one: the ones the kid sees.
 export const liveTopics = <T extends TopicLike>(topics: T[]): T[] => topics.filter((t) => !t.mergedInto);
@@ -106,9 +125,10 @@ export const sameTopic = (topics: TopicLike[], a: string | undefined, b: string 
 // ---------- A practice start (PracticeStart) and where it practises ----------
 // Every place that names a practice uses these, so a step, a goal, a topic and the whole subject never get mixed up.
 export type StartLike = { subjectId?: string; stepId?: string; goalId?: string; topicId?: string };
-// The practice page for the same scope (#practice/<subject>/<step, goal or topic>): to go on without Ibis.
+// The practice page for the same scope (#practice/<subject>/<step, topic or goal>): to go on without Ibis.
+// The order is the one of the start (host.ts): a step, else a topic (also one topic for a goal), else a goal.
 export const practicePage = (start: StartLike, subjectId: string): string =>
-  "practice/" + subjectId + (start.stepId ? "/" + start.stepId : start.goalId ? "/" + start.goalId : start.topicId ? "/" + start.topicId : "");
+  "practice/" + subjectId + (start.stepId ? "/" + start.stepId : start.topicId ? "/" + start.topicId : start.goalId ? "/" + start.goalId : "");
 // The start that repeats a practice: the one it was started with, else what an older version saved.
 export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartLike & { wholeSubject?: boolean } }): StartLike & { wholeSubject?: boolean } => {
   if (p.again) return p.again;

@@ -7,7 +7,7 @@
 
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
-import { readTopics } from "../topics.ts";
+import { readTopics, scopeText } from "../topics.ts";
 import { goalLevels, liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
@@ -45,7 +45,7 @@ export class TalkEpisode extends Episode {
 
   // ---------- Called by the talk tools (talkTools.ts) ----------
   async overview(): Promise<object> {
-    const [profile, subjects, sessions, journal, events, sheets, topics] = await Promise.all([
+    const [profile, subjects, sessions, journal, events, sheets, topics, goals, tasks] = await Promise.all([
       storage.readKidFile(this.kidId, "profile.json", null as never),
       storage.readKidFile(this.kidId, "subjects.json", []),
       storage.recentSessions(this.kidId, 5),
@@ -53,6 +53,8 @@ export class TalkEpisode extends Episode {
       takeEvents(this.kidId),
       listWorksheets(this.kidId),
       readTopics(this.kidId),
+      storage.readKidFile(this.kidId, "goals.json", []),
+      storage.readKidFile(this.kidId, "tasks.json", []),
     ]);
     return {
       today: new Date().toISOString().slice(0, 10),
@@ -61,8 +63,8 @@ export class TalkEpisode extends Episode {
       subjects: subjects.map((s) => ({ id: s.id, name: s.name, level: s.level, stumblingBlocks: s.stumblingBlocks,
         topics: liveTopics(topics).filter((t) => t.subject === s.id).map((t) => ({ id: t.id, name: t.name, status: t.status })) })),
       ...(await goalsOverview(this.kidId)),
-      openWorksheets: sheets.filter((w) => w.status !== "checked").map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, stepId: w.stepId })),
-      lastSessions: sessions.map((s) => ({ date: s.date.slice(0, 10), subject: s.subject, mode: s.mode, right: s.correct, of: s.total, summary: s.summary })),
+      openWorksheets: sheets.filter((w) => w.status !== "checked").map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, stepId: w.stepId, goalId: w.goalId, topicId: sheetTopic(topics, w, tasks)?.id })), // as list_worksheets
+      lastSessions: sessions.map((s) => ({ date: s.date.slice(0, 10), subject: s.subject, ...(scopeText(topics, goals, s) ? { practised: scopeText(topics, goals, s) } : {}), mode: s.mode, right: s.correct, of: s.total, summary: s.summary })),
       journal: journal.map((j) => `${j.at.slice(0, 10)} ${j.kind}: ${j.text}`),
       newEvents: events.map((e) => e.text),
     };
@@ -101,7 +103,7 @@ export class TalkEpisode extends Episode {
     // The goal's topics (topics.json); an older goal without them, its free lines.
     const topics = await readTopics(this.kidId);
     const items = goal.topicIds?.length
-      ? liveScope(topics, goal.topicIds).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
+      ? liveScope(topics, goal.topicIds).filter((id) => topics.find((t) => t.id === id)?.subject === goal.subject).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
       : goal.topics.map((t) => ({ topic: t }));
     if (!items.length) throw new Error("This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.");
     const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: goalLevels(topics, goal)[t.topic] })) };

@@ -2,7 +2,7 @@
 // and the topic of a worksheet (sheetTopic).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { goalLevels, inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, sheetTaskTopics, sheetTopic } from "../src/shared/topics.ts";
+import { goalLevels, inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays, sheetTaskTopics, sheetTopic } from "../src/shared/topics.ts";
 
 const topics = [{ id: "tp-a", subject: "fr" }, { id: "tp-old", subject: "fr", mergedInto: "tp-a" }, { id: "tp-b", subject: "fr" }, { id: "tp-m", subject: "ma" }];
 const items = [
@@ -11,10 +11,15 @@ const items = [
 ];
 
 test("the scope: a step's own topic, else its goal's topics, else the whole subject", () => {
-  assert.deepEqual(practiceScope({ topicId: "tp-a" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a"]);
-  assert.deepEqual(practiceScope({}, { topicIds: ["tp-a", "tp-b"] }), ["tp-a", "tp-b"]);
-  assert.deepEqual(practiceScope(undefined, { topicIds: ["tp-b"] }), ["tp-b"]); // a free sheet of a goal
-  assert.deepEqual(practiceScope({}, {}), []);
+  assert.deepEqual(practiceScope(topics, { topicId: "tp-a" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a"]);
+  assert.deepEqual(practiceScope(topics, {}, { topicIds: ["tp-a", "tp-b"] }), ["tp-a", "tp-b"]);
+  assert.deepEqual(practiceScope(topics, undefined, { topicIds: ["tp-b"] }), ["tp-b"]); // a free sheet of a goal
+  assert.deepEqual(practiceScope(topics, {}, {}), []);
+  assert.deepEqual(practiceScope(topics, { topicId: "tp-old" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a"]); // merged: leads on
+});
+
+test("a step whose topic is gone practises its goal's topics, never the whole subject by itself", () => {
+  assert.deepEqual(practiceScope(topics, { topicId: "tp-gone" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a", "tp-b"]);
 });
 
 test("a scope holds its items, merged ids included", () => {
@@ -60,4 +65,14 @@ test("a goal's levels: only for the topics it is about now", () => {
   const levels = { "tp-old": "new", "tp-b": "known", "tp-m": "unsure" };
   assert.deepEqual(goalLevels(topics, { topicIds: ["tp-a"], topicLevels: levels }), { "tp-a": "new" }, "tp-b and tp-m are no longer on the goal");
   assert.deepEqual(goalLevels(topics, { topics: ["Wörter"], topicLevels: { "Wörter": "new", "Weg": "known" } }), { "Wörter": "new" });
+});
+
+test("a thin way offers the whole subject only when the subject has enough", () => {
+  const tasks = [{ subject: "fr", topicId: "tp-a" }, { subject: "fr", topicId: "tp-b" }, { subject: "fr", topicId: "tp-b" }];
+  const words = [{ subject: "fr", topicId: "tp-b" }];
+  const ways = scopeWays(topics, "fr", ["tp-a"], { sheet: "sheet", flashcards: "flashcards", mixed: "mixed" }, tasks, words);
+  assert.deepEqual(ways.sheet, { thin: true, widen: false }); // 3 tasks in the subject: not enough for a sheet either
+  assert.deepEqual(ways.flashcards, { thin: true, widen: true }); // a word in another topic
+  assert.deepEqual(ways.mixed, { thin: false, widen: false });
+  assert.deepEqual(scopeWays(topics, "fr", [], { sheet: "sheet" }, tasks, words).sheet, { thin: false, widen: false }); // the whole subject already
 });
