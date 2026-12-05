@@ -28,6 +28,7 @@ import { ALONE_KINDS } from "../../../shared/plan.ts";
 import { Archive, ArrowRight, CalendarDays, ClipboardCheck, Icon, Layers, Lightbulb, MessageCircleQuestion, Sparkles, Star, Target } from "../components/Icon.tsx";
 
 const ROUND = 8;
+const RESTING_TILES = 3; // topics shown as tiles when none of a subject is current
 
 // #practice                     what to practise: the learning goals, then each subject with its topics
 // #practice/<subject>           the whole subject
@@ -124,8 +125,9 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
         {shown.map((s) => {
           const own = topics.filter((t) => t.subject === s.id);
           const recent = own.filter(stats.isCurrent).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-          // the current topics as tiles; when none is current, every active one (there is always something to choose)
-          const tiles = recent.length ? recent : own.filter((t) => t.status === "active");
+          // the current topics as tiles; when none is current (after the holidays), the last few active ones,
+          // so there is always something to choose. Everything else stays in the fold.
+          const tiles = recent.length ? recent : own.filter((t) => t.status === "active").sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a))).slice(0, RESTING_TILES);
           const earlier = own.filter((t) => !tiles.includes(t)).sort((a, b) => a.name.localeCompare(b.name, "de"));
           return (
             <SubjectBand key={s.id} aria-label={s.name}>

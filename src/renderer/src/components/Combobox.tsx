@@ -5,8 +5,8 @@
 // Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
 // Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
-// Except in a tag field (onLeave): there the field only adds, the chip shows what was taken and ✕ takes it back,
-// so text left in it is taken rather than lost when the form is saved.
+// In a tag field (onTyped) the text stays when the field is left, but is not taken either: the field reports it,
+// and the form asks the kid to press Enter or clear it before saving. Nothing is decided for the kid.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { css, styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
@@ -65,13 +65,13 @@ type Props = {
   placeholder?: string;
   small?: boolean;
   bare?: boolean;           // no border and no arrow: it sits inside another field
-  onLeave?: (name: string) => void; // a tag field: text still typed when the field is left is taken (else it is dropped)
+  onTyped?: (name: string) => void; // a tag field: what is typed and not chosen yet; it stays when the field is left
   "aria-label"?: string;
 };
 
 const same = sameName;
 
-export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onLeave, ...rest }: Props) {
+export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onTyped, ...rest }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pop = usePopover(input);
   useFieldName(input, rest["aria-label"]);
@@ -80,6 +80,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   const [filter, setFilter] = useState(""); // what the kid typed since opening ("" shows all)
   const [active, setActive] = useState(0);
   useEffect(() => setTyped(text), [text]);
+  useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
@@ -121,7 +122,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
           onChange={(e) => { setTyped(e.target.value); setFilter(e.target.value.trim()); setActive(0); pop.show(); }}
           onBlur={(e) => {
             if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
-            if (onLeave && name) { pop.hide(); setFilter(""); onLeave(name); } else undo();
+            if (onTyped) { pop.hide(); setFilter(""); } else undo();
           }}
           onKeyDown={onKeyDown} />
         <Icon of={ChevronDown} size={small ? 16 : 18} />
