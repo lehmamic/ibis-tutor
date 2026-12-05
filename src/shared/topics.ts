@@ -6,7 +6,7 @@
 
 import { MIN_SHEET_TASKS } from "./worksheet.ts";
 
-type TopicLike = { id: string; mergedInto?: string };
+type TopicLike = { id: string; mergedInto?: string; subject?: string };
 
 // A learning goal is about at most this many topics (goals.ts checks it, the goal form stops there).
 export const MAX_GOAL_TOPICS = 10;
@@ -53,9 +53,11 @@ export const sheetTopic = <T extends TopicLike>(topics: T[], sheet: SheetLike, t
 // says so, and the kid (or Ibis, when the kid asks) chooses the whole subject for this once.
 // Live ids: a merged id leads on. A step whose topic is gone falls back to its goal's topics (never the whole subject
 // by accident). Every reader asks this one function: the step card, the practice page, the start, sheets, Ibis.
-export const practiceScope = (topics: TopicLike[], step: { topicId?: string } | undefined, goal: { topicIds?: string[] } | undefined): string[] => {
-  const own = step?.topicId ? liveScope(topics, [step.topicId]) : [];
-  return own.length ? own : liveScope(topics, goal?.topicIds ?? []);
+// Only topics of the goal's (or step's) subject count, as in the goal form (a goal never practises another subject).
+export const practiceScope = (topics: TopicLike[], step: { topicId?: string; subject?: string } | undefined, goal: { topicIds?: string[]; subject?: string } | undefined): string[] => {
+  const of = (subject: string | undefined, ids: string[]) => liveScope(topics, ids).filter((id) => !subject || topics.find((t) => t.id === id)?.subject === subject);
+  const own = step?.topicId ? of(step.subject ?? goal?.subject, [step.topicId]) : [];
+  return own.length ? own : of(goal?.subject, goal?.topicIds ?? []);
 };
 
 // The live topics of a scope (merged ids lead on, gone ones drop out). [] is the whole subject.

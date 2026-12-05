@@ -67,7 +67,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
       <Notice $tone="warm">Das gibt es nicht mehr: Das Ziel ist erledigt oder gelöscht, oder das Thema wurde entfernt. <a href="#practice">Wähl auf «Üben» etwas Neues.</a></Notice>
     </Stack>
   );
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} goalId={step?.goalId ?? goal?.id} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} goalId={wide && thin[mode] ? undefined : step?.goalId ?? goal?.id} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
 
   if (subject) {
     const hasTasks = n(scopeFor("mixed"), tasks) > 0, hasWords = n(scopeFor("flashcards"), words) > 0;

@@ -8,7 +8,7 @@
 import * as storage from "../storage.ts";
 import { goalsOverview } from "../goals.ts";
 import { readTopics, scopeText } from "../topics.ts";
-import { goalLevels, liveScope, liveTopics, sheetTopic } from "../../shared/topics.ts";
+import { goalLevels, liveScope, liveTopics, practiceScope, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
@@ -103,7 +103,7 @@ export class TalkEpisode extends Episode {
     // The goal's topics (topics.json); an older goal without them, its free lines.
     const topics = await readTopics(this.kidId);
     const items = goal.topicIds?.length
-      ? liveScope(topics, goal.topicIds).filter((id) => topics.find((t) => t.id === id)?.subject === goal.subject).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
+      ? practiceScope(topics, undefined, goal).map((id) => ({ topic: id, label: topics.find((t) => t.id === id)!.name }))
       : goal.topics.map((t) => ({ topic: t }));
     if (!items.length) throw new Error("This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.");
     const form: IbisForm = { kind: "topics", goalId: goal.id, topics: items.map((t) => ({ ...t, level: goalLevels(topics, goal)[t.topic] })) };

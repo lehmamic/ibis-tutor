@@ -181,6 +181,8 @@ test("start_practice hands the panel to the practice, also for one topic", async
   await host.startPractice({ goalId: "g-w", topicId: "tp-a" });
   assert.equal(host.view().practice?.topicId, "tp-a");
   assert.match(practiceStart(), /learning goal "Alles"\. Only the topics "Unité 2"/);
+  await host.startPractice({ goalId: "g-x", topicId: "tp-a" }); // the goal is over: the topic is still practised
+  assert.equal(host.view().practice?.topicId, "tp-a");
   await client.close();
   host.close();
   server.stop();

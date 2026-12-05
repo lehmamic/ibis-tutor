@@ -18,6 +18,10 @@ test("the scope: a step's own topic, else its goal's topics, else the whole subj
   assert.deepEqual(practiceScope(topics, { topicId: "tp-old" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a"]); // merged: leads on
 });
 
+test("a goal practises only topics of its own subject", () => {
+  assert.deepEqual(practiceScope(topics, undefined, { subject: "fr", topicIds: ["tp-a", "tp-m"] }), ["tp-a"]);
+});
+
 test("a step whose topic is gone practises its goal's topics, never the whole subject by itself", () => {
   assert.deepEqual(practiceScope(topics, { topicId: "tp-gone" }, { topicIds: ["tp-a", "tp-b"] }), ["tp-a", "tp-b"]);
 });

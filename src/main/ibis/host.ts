@@ -271,8 +271,9 @@ export class IbisHost {
     // A learning goal: its topics, mixed. With a topic too (one topic for this exam), the topic is the scope and the
     // goal is what the result counts for. The order everywhere: step, topic, goal (shared/topics.ts, practicePage).
     const goals = await readKidFile(this.kidId, "goals.json", []);
+    // With a topic the goal is only what it counts for: a goal finished meanwhile drops out, the topic is practised.
     const goal = input.goalId && !step ? goals.find((g) => g.id === input.goalId && g.status === "active") : undefined;
-    if (input.goalId && !step && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+    if (input.goalId && !step && !topic && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     if (goal && subjectId && goal.subject !== subjectId) throw new KidError("Dieses Lernziel gehört zu einem anderen Fach.");
     if (goal) subjectId = goal.subject;
     const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
@@ -300,7 +301,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId ?? goal?.id, topicIds: scope, mode, again: input });
+    }, { stepId: step?.id, goalId: input.wholeSubject ? undefined : step?.goalId ?? goal?.id, topicIds: scope, mode, again: input }); // widened: it counts for no goal
     this.practice = ep;
     this.covers = input.wholeSubject ? "the whole subject" : scopeText(await readTopics(this.kidId), goals, { goalId: step?.goalId ?? goal?.id, topicIds: scope });
     this.owner = "practice";

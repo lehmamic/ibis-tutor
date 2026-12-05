@@ -139,7 +139,7 @@ function NewSheet({ goal }: { goal: Goal }) {
   const [error, setError] = useState("");
   useEffect(() => setWide(false), [choice]);
   const options = [{ value: "", label: topics.length === 1 ? topics[0].name : "Gemischt" }, ...(topics.length > 1 ? topics.map((t) => ({ value: t.id, label: t.name })) : [])];
-  const scope = choice ? [choice] : topics.map((t) => t.id);
+  const scope = choice ? [choice] : practiceScope(allTopics, undefined, goal); // the goal's scope, as the server makes the sheet
   const way = scopeWays(allTopics, goal.subject, scope, { sheet: "sheet" }, tasks, words).sheet;
   const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
   const whole = wide && way.widen;
