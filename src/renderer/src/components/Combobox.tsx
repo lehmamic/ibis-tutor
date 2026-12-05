@@ -67,31 +67,33 @@ type Props = {
   small?: boolean;
   bare?: boolean;           // no border and no arrow: it sits inside another field
   onTyped?: (name: string) => void; // a tag field: what is typed and not chosen yet; it stays when the field is left
+  known?: string[];         // names that are there already but not in the list (a tag field's chips): never offered as new
   "aria-label"?: string;
 };
 
 const same = sameName;
 
-export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onTyped, ...rest }: Props) {
+export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onTyped, known = [], ...rest }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pop = usePopover(input);
   useFieldName(input, rest["aria-label"]);
   const listId = useId();
   const [typed, setTyped] = useState(text);
+  const [chosen, setChosen] = useState(text); // what the field last held as a choice: the list is not filtered by it
 
   // In a tag field no entry is marked until the kid moves with the arrow keys (-1): Enter takes the marked entry,
   // and without one what was typed (the entry with exactly that name, else the new name), as the hint below says.
   const none = onTyped ? -1 : 0;
   const [active, setActive] = useState(none);
-  useEffect(() => setTyped(text), [text]);
+  useEffect(() => { setTyped(text); setChosen(text); }, [text]);
   useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
   // The list is filtered by what was typed, as long as it differs from the chosen entry (so opening shows all).
   // Derived, never kept apart: the field and the list always agree (also in a tag field, where text stays).
-  const filter = name === text.trim() ? "" : name;
+  const filter = name === chosen.trim() ? "" : name;
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
-  const offerNew = !!name && !options.some((o) => same(o.label, name));
+  const offerNew = !!name && !options.some((o) => same(o.label, name)) && !known.some((k) => same(k, name));
   const count = shown.length + (offerNew ? 1 : 0);
   const optionId = (i: number) => listId + "-" + i;
   useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
@@ -99,6 +101,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   const choose = (choice: ComboChoice) => {
     pop.hide();
     setTyped(choice.name);
+    setChosen(choice.name);
     if (choice.id ? choice.id !== value : !same(choice.name, text) || !!value) onChange(choice);
   };
   const chooseAt = (i: number) => (i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name }));

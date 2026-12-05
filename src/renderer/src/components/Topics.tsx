@@ -109,7 +109,7 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
             </PickedChip>
           ))}
           {/* the field stays when the goal is full: text typed in it can still be cleared (never stuck) */}
-          <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema" onTyped={setTyping}
+          <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema" onTyped={setTyping} known={[...chosen.map((t) => t.name), ...names]}
             placeholder={full ? "Mehr Themen gehen nicht" : count ? "Noch ein Thema …" : own.length ? "Thema wählen oder neu eingeben …" : "Name eines neuen Themas …"}
             options={full ? [] : others.map((t) => ({ value: t.id, label: t.name }))} onChange={choose} />
         </TopicField>

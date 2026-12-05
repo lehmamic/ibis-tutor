@@ -110,5 +110,8 @@ export type StartLike = { subjectId?: string; stepId?: string; goalId?: string; 
 export const practicePage = (start: StartLike, subjectId: string): string =>
   "practice/" + subjectId + (start.stepId ? "/" + start.stepId : start.goalId ? "/" + start.goalId : start.topicId ? "/" + start.topicId : "");
 // The start that repeats a practice: the one it was started with, else what an older version saved.
-export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartLike & { wholeSubject?: boolean } }): StartLike & { wholeSubject?: boolean } =>
-  p.again ?? (p.stepId ? { stepId: p.stepId } : p.topicIds?.length === 1 ? { topicId: p.topicIds[0] } : p.goalId ? { goalId: p.goalId } : p.subjectId ? { subjectId: p.subjectId } : {});
+export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartLike & { wholeSubject?: boolean } }): StartLike & { wholeSubject?: boolean } => {
+  if (p.again) return p.again;
+  const topicId = p.topicId ?? (p.topicIds?.length === 1 ? p.topicIds[0] : undefined); // a view has one topicId, a saved practice topicIds
+  return p.stepId ? { stepId: p.stepId } : topicId ? { topicId } : p.goalId ? { goalId: p.goalId } : p.subjectId ? { subjectId: p.subjectId } : {};
+};
