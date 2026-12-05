@@ -1,5 +1,6 @@
 // practice.styled.tsx – Looks of a practice round, used by Practice.tsx and Tutor.tsx.
 import { keyframes, styled } from "next-yak";
+import { CardLink } from "./subjects.styled.tsx";
 
 export const Progress = styled.div`
   display: flex;
@@ -86,4 +87,59 @@ export const AskRow = styled.form`
   gap: var(--space-2);
   input { flex: 1; min-width: 0; border-radius: var(--radius-full); padding-left: var(--space-4); }
   button { border-radius: var(--radius-full); }
+`;
+
+// ---------- The practice page: what to practise ----------
+//   Für deine Ziele      [▌Test Unité 3 · Prüfung in 7 Tagen · Unité 2, Wortschatz]
+//   ● Französisch ■■□□□                                   Ganzes Fach →
+//   [Unité 2 ▓▓▓▓░ 70 %] [Unité 3 · noch nicht geübt]
+//   › Frühere Themen (2)
+
+// Goals and topics: as many columns as fit.
+export const TileGrid = styled.div`
+  display: grid;
+  gap: var(--space-4);
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--practice-tile-min), 100%), 1fr));
+`;
+
+// A goal or a topic to practise: a card like a subject card, a bit smaller. The text is never cut.
+export const Tile = styled(CardLink)`
+  gap: var(--space-2-5);
+  padding: var(--space-4) var(--space-5);
+  h3 { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); line-height: 1.25; }
+  h3 svg { color: ${({ $color }) => $color}; flex: none; }
+  > p { color: var(--muted); font-size: var(--text-sm); }
+  &[aria-disabled="true"] { cursor: pointer; }
+`;
+
+// How well a topic sits: a bar in the subject's colour and «70 % richtig» (or «noch nicht geübt»).
+export const RateLine = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2-5);
+  align-items: center;
+  margin-top: auto;
+  > small { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+`;
+
+// A subject's band: its name and level on the left, «Ganzes Fach üben» on the right, its topics below.
+export const SubjectBand = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  & + & { padding-top: var(--space-5); border-top: 1px solid var(--line); }
+  > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+  > header h2 { display: flex; align-items: center; gap: var(--space-2-5); }
+`;
+
+// The last line of a tile that has nothing to practise yet: where to go (or, muted, just what is missing).
+export const TileAction = styled.span<{ $muted?: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: ${({ $muted }) => ($muted ? "var(--muted)" : "var(--blue)")};
 `;

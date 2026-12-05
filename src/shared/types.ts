@@ -298,7 +298,8 @@ export type IbisPage = (typeof IBIS_PAGES)[number];
 
 // How a practice with Ibis is started (window.ibis.practiceStart, the tool start_practice). wholeSubject: the kid
 // chose the whole subject this once, because the step's scope has nothing yet (shared/topics.ts, practiceScope).
-export type PracticeStart = { subjectId?: string; stepId?: string; topicId?: string; mode?: "learn" | "test"; wholeSubject?: boolean };
+// goalId: practise a learning goal (its topics mixed, the whole subject when it has none), from the practice page.
+export type PracticeStart = { subjectId?: string; stepId?: string; topicId?: string; goalId?: string; mode?: "learn" | "test"; wholeSubject?: boolean };
 
 export type TutorAction =
   | { type: "answer"; text: string }
@@ -438,8 +439,8 @@ export type IbisApi = {
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
-  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
-  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
+  addGoal: (id: string, goal: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[] }) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
+  updateGoal: (id: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[]; subject?: string }) => Promise<Maybe<Goal>>;
   dropGoal: (id: string, goalId: string) => Promise<Maybe<void>>;
   updateStep: (id: string, stepId: string, change: { status?: PlanStep["status"]; date?: string; medium?: "paper" | "screen" }) => Promise<Maybe<PlanStep>>;
   addAppointment: (id: string, a: { type: AppointmentType; subject: string; title: string; date: string; minutes?: number }) => Promise<Maybe<Appointment>>;

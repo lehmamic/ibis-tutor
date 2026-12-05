@@ -19,7 +19,7 @@ import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.ts
 export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string, wholeSubject = false): Promise<string | null> {
   return startWith(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}), ...(wholeSubject ? { wholeSubject } : {}) });
 }
-async function startWith(kidId: string, start: PracticeStart): Promise<string | null> {
+export async function startWith(kidId: string, start: PracticeStart): Promise<string | null> {
   const r = await ibis.practiceStart(kidId, start);
   if (failed(r)) return r.error;
   goTo("tutor");

@@ -161,6 +161,17 @@ test("start_practice hands the panel to the practice, also for one topic", async
   await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
   assert.equal(host.view().practice?.topicId, undefined);
   assert.deepEqual(host.view().practice?.again, { stepId: "s-e", wholeSubject: true }, "«Nochmals versuchen» starts it the same way");
+  // A learning goal from the practice page: its topics; a goal without topics practises the whole subject.
+  await storage.writeKidFile(KID, "goals.json", [
+    { id: "g-t", title: "Test", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: "" },
+    { id: "g-w", title: "Alles", subject: "fr", kind: "topic", topics: [], status: "active", created: "" },
+    { id: "g-x", title: "Weg", subject: "fr", kind: "topic", topics: [], status: "dropped", created: "" },
+  ]);
+  await host.startPractice({ goalId: "g-t" });
+  assert.equal(host.view().practice?.topicId, "tp-a");
+  await host.startPractice({ goalId: "g-w" });
+  assert.equal(host.view().practice?.topicId, undefined);
+  await assert.rejects(host.startPractice({ goalId: "g-x" }), /Lernziel gibt es nicht mehr/);
   await client.close();
   host.close();
   server.stop();

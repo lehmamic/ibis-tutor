@@ -6,20 +6,27 @@
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
 // Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { styled } from "next-yak";
+import { css, styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { Check, ChevronDown, Icon, Plus } from "./Icon.tsx";
 import type { SelectOption } from "./Select.tsx";
 
 export type ComboChoice = { id?: string; name: string }; // id: an existing entry; without: a new name
 
-const Wrap = styled.span<{ $small?: boolean }>`
+const Wrap = styled.span<{ $small?: boolean; $bare?: boolean }>`
   position: relative;
   display: inline-flex;
   align-items: center;
   min-width: var(--combo-min-w);
   > input { width: 100%; padding-right: var(--space-6); ${({ $small }) => ($small ? "font-size: var(--text-sm); min-height: var(--control-h-small); padding-block: 0;" : "")} }
   > svg { position: absolute; right: var(--space-2); color: var(--muted); pointer-events: none; }
+  /* bare: it sits inside another field (the topic field of a goal), which draws the border and the focus */
+  ${({ $bare }) => $bare && css`
+    flex: 1;
+    min-width: var(--topic-type-min-w);
+    > input, > input:hover, > input:focus-visible { border: none; background: transparent; box-shadow: none; padding: var(--space-1) var(--space-1); min-height: var(--topic-chip-h); }
+    > svg { display: none; }
+  `}
 `;
 
 const List = styled.ul`
@@ -54,12 +61,13 @@ type Props = {
   newLabel: string;         // e.g. "neues Fach"
   placeholder?: string;
   small?: boolean;
+  bare?: boolean;           // no border and no arrow: it sits inside another field
   "aria-label"?: string;
 };
 
 const same = (a: string, b: string) => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
 
-export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, ...rest }: Props) {
+export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, ...rest }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pop = usePopover(input);
   useFieldName(input, rest["aria-label"]);
@@ -101,7 +109,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
 
   return (
     <>
-      <Wrap $small={small}>
+      <Wrap $small={small} $bare={bare}>
         <input ref={input} role="combobox" aria-autocomplete="list" aria-expanded={pop.open} aria-controls={pop.panel.id}
           aria-activedescendant={pop.open && count ? optionId(active) : undefined} aria-label={rest["aria-label"]}
           value={typed} placeholder={placeholder} style={pop.field.style}

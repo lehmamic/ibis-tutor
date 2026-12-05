@@ -1,4 +1,5 @@
-// Practice.tsx – Practise! With Ibis (Claude leads, see Tutor.tsx), or alone: mixed exercises or the flashcards.
+// Practice.tsx – Practise! Choose a learning goal or a topic (or the whole subject), then with Ibis (Claude leads,
+// see Tutor.tsx), or alone: mixed exercises or the flashcards.
 //
 // How practising alone works (also the fallback when Claude Code is not there):
 //  • The level adapts: 2 right in a row → harder, 2 wrong in a row → easier.
@@ -6,35 +7,46 @@
 //  • Stars: 15 for right on the first try, 8 on the second.
 //  • At the end the session is saved; mistakes show up as stumbling blocks.
 import { useEffect, useRef, useState } from "react";
-import type { Session, SessionTask, Subject, Task } from "../../../shared/types.ts";
+import type { Goal, PracticeStart, Session, SessionTask, Subject, Task, Topic } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, ibisPageName, useKid } from "../store.tsx";
 import { Ibis, Graphic } from "../components/Pictures.tsx";
-import { Button, Dot, Eyebrow, Grid, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
-import { LevelBoxes, SubjectCard } from "./pages.styled.tsx";
-import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText } from "./practice.styled.tsx";
+import { Bar, Button, Dot, Eyebrow, Grid, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
+import { LevelBoxes, PlanHead, SubjectCard } from "./pages.styled.tsx";
+import { TitleDot, TopicRow } from "./subjects.styled.tsx";
+import { Fold } from "../components/Fold.tsx";
+import { useGoalTopics } from "../components/Topics.tsx";
+import { useTopicStats, type TopicStats } from "../topicStats.ts";
+import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
 import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
-import { daysBetween, today } from "../../../shared/dates.ts";
+import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
-import { startTutor } from "./Tutor.tsx";
-import { liveScope, practiceScope, scopeEnough, scopeItems } from "../../../shared/topics.ts";
+import { startWith } from "./Tutor.tsx";
+import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems } from "../../../shared/topics.ts";
 import { ALONE_KINDS } from "../../../shared/plan.ts";
-import { Icon, Lightbulb, MessageCircleQuestion, Sparkles, Star } from "../components/Icon.tsx";
+import { Archive, ArrowRight, CalendarDays, ClipboardCheck, Icon, Layers, Lightbulb, MessageCircleQuestion, Sparkles, Star, Target } from "../components/Icon.tsx";
 
 const ROUND = 8;
 
-// stepId: practising for a step of the plan (#practice/<subject>/<step>). The page practises the step's scope
-// (shared/topics.ts: its topic, else its goal's topics), with Ibis or alone; alone ticks it off when its kind can
-// be done alone (ALONE_KINDS). The scope is never widened by itself: «Diesmal ganzes Fach» is the kid's choice.
-export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: string }) {
+// #practice                     what to practise: the learning goals, then each subject with its topics
+// #practice/<subject>           the whole subject
+// #practice/<subject>/<focus>   a plan step, a learning goal or a topic (the id says which)
+// A focus page practises its scope (shared/topics.ts): a step's topic, else its goal's topics; a goal's topics; a
+// topic. With Ibis or alone; alone ticks a step off when its kind can be done alone (ALONE_KINDS). The scope is
+// never widened by itself: «Diesmal ganzes Fach» is the kid's choice.
+export function Practice({ subjectId, focus }: { subjectId?: string; focus?: string }) {
   const { profile, subjects, tasks, words, plan, goals, allTopics } = useKid();
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
   const [wide, setWide] = useState(false); // the kid chose the whole subject this once, for the ways that are too thin
   const subject = subjects.find((s) => s.id === subjectId);
-  const step = stepId ? plan.find((s) => s.id === stepId && s.subject === subjectId) : undefined;
-  const scope = step ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId))) : [];
+  const step = focus ? plan.find((s) => s.id === focus && s.subject === subjectId) : undefined;
+  const goal = focus && !step ? goals.find((g) => g.id === focus && g.subject === subjectId && g.status === "active") : undefined;
+  const found = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined; // a merged topic leads to the one that took over
+  const topic = found?.subject === subjectId ? found : undefined;
+  const scope = step ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)))
+    : goal ? liveScope(allTopics, practiceScope(undefined, goal)) : topic ? [topic.id] : [];
   const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) => (subject ? scopeItems(allTopics, subject.id, s, items).length : 0);
   // Each way by the same rule as its start (scopeEnough): with Ibis (the step's way), mixed (tasks), flashcards (words).
   const use = step?.kind === "flashcards" ? "flashcards" : "screen";
@@ -43,49 +55,152 @@ export function Practice({ subjectId, stepId }: { subjectId?: string; stepId?: s
   const inTopics = enough(scope), inSubject = enough([]);
   const thin = { ibis: !inTopics.ibis && inSubject.ibis, mixed: !inTopics.mixed && inSubject.mixed, flashcards: !inTopics.flashcards && inSubject.flashcards };
   const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
-  const withIbis = async (id?: string) => setError((await startTutor(profile.id, id, step?.id, step?.kind === "practiceTest" ? "test" : "learn", undefined, wide && thin.ibis && scope.length > 0)) || "");
+  const withIbis = async (start: PracticeStart) => setError((await startWith(profile.id, start)) || "");
   const tickable = !!step && ALONE_KINDS.includes(step.kind);
   if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
 
-  const withContent = subjects.filter((s) => tasks.some((t) => t.subject === s.id) || words.some((w) => w.subject === s.id));
   if (subject) {
     const hasTasks = n(scopeFor("mixed"), tasks) > 0, hasWords = n(scopeFor("flashcards"), words) > 0;
     const ibisOk = scopeEnough(use, n(scopeFor("ibis"), tasks), n(scopeFor("ibis"), words)); // the same rule as the start (host.ts)
     const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
-    const anyThin = !!step && (thin.ibis || thin.mixed || thin.flashcards);
+    const anyThin = scope.length > 0 && (thin.ibis || thin.mixed || thin.flashcards);
+    const ibisStart: PracticeStart = step ? { stepId: step.id, mode: step.kind === "practiceTest" ? "test" : "learn" }
+      : goal ? { goalId: goal.id } : topic ? { topicId: topic.id } : { subjectId: subject.id };
+    const title = step ? step.title : goal ? goal.title : topic ? topic.name : subject.name + " üben";
+    const where = topic ? subject.name : `${subject.name}${names ? " › " + names : goal || step ? " · ganzes Fach" : ""}`;
     return (
       <Stack>
-        <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Alle Fächer"}</a>
-        <h1><Dot $color={subject.color} />{step ? step.title : subject.name + " üben"}</h1>
-        {step && <Muted>{subject.name}{names ? " › " + names : ""}</Muted>}
+        <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Üben"}</a>
+        <div>
+          <h1 style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}><TitleDot $color={subject.color} />{title}</h1>
+          {(step || goal || topic) && <Muted>{where}</Muted>}
+        </div>
         <Grid $min="220px">
-          <SubjectCard disabled={!ibisOk} onClick={() => withIbis(subject.id)}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
+          <SubjectCard disabled={!ibisOk} onClick={() => withIbis({ ...ibisStart, ...(wide && thin.ibis ? { wholeSubject: true } : {}) })}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode("mixed")}><h3>Gemischt üben</h3><Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted></SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode("flashcards")}><h3>Lernkartei</h3><Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted></SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
         {/* every way the page shows has its own check (thin); «ganzes Fach» widens only the thin ones (scopeFor) */}
-        {scope.length > 0 && anyThin && (wide
+        {anyThin && (wide
           ? <Muted $small role="status">{thin.ibis ? "Diesmal übst du das ganze Fach." : "Was zu den Themen fehlt, übst du diesmal im ganzen Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
-          : <Notice $tone="warm">Zu «{names}» gibt es noch {thin.mixed && thin.flashcards ? "nichts zum Üben" : thin.mixed ? "keine Aufgaben" : "keine Wörter für die Lernkartei"}. Lass auf der Themenseite neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>)}
+          : <Notice $tone="warm">Zu «{names}» gibt es noch {thin.mixed && thin.flashcards ? "nichts zum Üben" : thin.mixed ? "keine Aufgaben" : "keine Wörter für die Lernkartei"}. Lass auf der <a href={`#subjects/${subject.id}/${scope[0]}`}>Themenseite</a> neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>)}
         {!inSubject.ibis && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
       </Stack>
     );
   }
+  return <Overview onIbis={() => withIbis({})} error={error} />;
+}
+
+// ---------- What to practise: the learning goals, then each subject with its topics ----------
+function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
+  const { subjects, topics, tasks, words, goals } = useKid();
+  const stats = useTopicStats();
+  const hasContent = (id: string) => tasks.some((t) => t.subject === id) || words.some((w) => w.subject === id);
+  const shown = subjects.filter((s) => hasContent(s.id) || topics.some((t) => t.subject === s.id));
+  // goals soonest first; goals without a date after them
+  const active = goals.filter((g) => g.status === "active" && subjects.some((s) => s.id === g.subject))
+    .sort((a, b) => (a.targetDate ?? "9999").localeCompare(b.targetDate ?? "9999"));
   return (
-    <Stack>
-      <Spread>
-        <h1>Üben</h1>
-        {withContent.length > 0 && <Button onClick={() => withIbis()}><Icon of={Sparkles} size={18} /> Ibis, was übe ich heute?</Button>}
-      </Spread>
+    <Stack $gap="var(--space-6)">
+      <PlanHead>
+        <div>
+          <h1>Üben</h1>
+          <Muted $small>Wähl ein Ziel oder ein Thema. Dann übst du nur, was dazugehört.</Muted>
+        </div>
+        {shown.some((s) => hasContent(s.id)) && <Button onClick={onIbis}><Icon of={Sparkles} size={18} /> Ibis, was übe ich heute?</Button>}
+      </PlanHead>
       {error && <Notice $tone="warm">{error}</Notice>}
-      {!withContent.length && <Notice $tone="warm">Noch keine Übungen. Lade ein Foto aus deinem Heft hoch, dann macht Ibis Übungen daraus. <a href="#material">Material hochladen</a></Notice>}
-      <Grid $min="220px">
-        {withContent.map((s) => (
-          <SubjectCard key={s.id} onClick={() => goTo("practice/" + s.id)}><h3><Dot $color={s.color} />{s.name}</h3><Muted $small>Stufe {s.level} von 5</Muted></SubjectCard>
-        ))}
-      </Grid>
+      {!shown.length && <Notice $tone="warm">Noch keine Übungen. Lade ein Foto aus deinem Heft hoch, dann macht Ibis Übungen daraus. <a href="#material">Material hochladen</a></Notice>}
+
+      {active.length > 0 && (
+        <Stack $gap="var(--space-3)">
+          <h2>Für deine Ziele</h2>
+          <TileGrid>{active.map((g) => <GoalTile key={g.id} goal={g} />)}</TileGrid>
+        </Stack>
+      )}
+
+      <Stack $gap="var(--space-5)">
+        {shown.map((s) => {
+          const own = topics.filter((t) => t.subject === s.id);
+          const recent = own.filter(stats.isCurrent).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
+          // the current topics as tiles; when none is current, every active one (there is always something to choose)
+          const tiles = recent.length ? recent : own.filter((t) => t.status === "active");
+          const earlier = own.filter((t) => !tiles.includes(t)).sort((a, b) => a.name.localeCompare(b.name, "de"));
+          return (
+            <SubjectBand key={s.id} aria-label={s.name}>
+              <header>
+                <h2><TitleDot $color={s.color} />{s.name} <LevelBoxes title={`Stufe ${s.level} von 5`} aria-label={`Stufe ${s.level} von 5`}>{[1, 2, 3, 4, 5].map((k) => <i key={k} data-on={k <= s.level} />)}</LevelBoxes></h2>
+                {hasContent(s.id) && <Button $small $variant="ghost" onClick={() => goTo("practice/" + s.id)}>Ganzes Fach üben <Icon of={ArrowRight} size={16} /></Button>}
+              </header>
+              {tiles.length > 0 && <TileGrid>{tiles.map((t) => <TopicTile key={t.id} topic={t} color={s.color} stats={stats} />)}</TileGrid>}
+              {earlier.length > 0 && (
+                <Fold label="Frühere Themen zum Wiederholen" count={earlier.length}>
+                  <div>{earlier.map((t) => <EarlierTopic key={t.id} topic={t} stats={stats} />)}</div>
+                </Fold>
+              )}
+            </SubjectBand>
+          );
+        })}
+      </Stack>
     </Stack>
+  );
+}
+
+// A learning goal: practises its topics mixed (the whole subject when it has none).
+function GoalTile({ goal }: { goal: Goal }) {
+  const { subjects, tasks, words, allTopics } = useKid();
+  const subject = subjects.find((s) => s.id === goal.subject)!;
+  const topics = useGoalTopics(goal);
+  const scope = topics.map((t) => t.id);
+  const empty = !scopeItems(allTopics, goal.subject, scope, tasks).length && !scopeItems(allTopics, goal.subject, scope, words).length;
+  const days = goal.targetDate ? daysBetween(today(), goal.targetDate) : null;
+  return (
+    <Tile href={`#practice/${goal.subject}/${goal.id}`} $color={subject.color}>
+      <Spread>
+        <h3><Icon of={goal.kind === "exam" ? ClipboardCheck : Target} size={20} />{goal.title}</h3>
+      </Spread>
+      <p><Dot $color={subject.color} />{subject.name} › {topics.length ? topics.map((t) => t.name).join(", ") : "ganzes Fach"}</p>
+      {days !== null && (
+        <Row><Pill $tone={goal.kind === "exam" ? "warn" : "past"}>
+          <Icon of={goal.kind === "exam" ? ClipboardCheck : CalendarDays} size={13} />{goal.kind === "exam" ? "Prüfung " + inDays(days) : "bis " + pretty(goal.targetDate!)}
+        </Pill></Row>
+      )}
+      {empty && <TileAction $muted>Noch nichts zum Üben</TileAction>}
+    </Tile>
+  );
+}
+
+// A topic: how much is in it and how well it sits. Without anything to practise, it leads to its topic page,
+// where Ibis can make exercises.
+function TopicTile({ topic, color, stats }: { topic: Topic; color: string; stats: TopicStats }) {
+  const nTasks = stats.ofTopic(topic).length, nWords = stats.wordsOf(topic).length;
+  const rate = stats.rate(topic);
+  const empty = !nTasks && !nWords;
+  const exam = stats.goalsOf(topic).filter((g) => g.kind === "exam" && g.targetDate && g.targetDate >= today()).sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0];
+  return (
+    <Tile href={empty ? `#subjects/${topic.subject}/${topic.id}` : `#practice/${topic.subject}/${topic.id}`} $color={color}>
+      <h3>{topic.name}</h3>
+      <p>{empty ? "Noch nichts zum Üben" : [nTasks && `${nTasks} ${nTasks === 1 ? "Übung" : "Übungen"}`, nWords && `${nWords} ${nWords === 1 ? "Wort" : "Wörter"}`].filter(Boolean).join(" · ")}</p>
+      {exam && <Row><Pill $tone="warn"><Icon of={ClipboardCheck} size={13} />{exam.title} · {inDays(daysBetween(today(), exam.targetDate!))}</Pill></Row>}
+      {empty ? <TileAction>Übungen machen lassen <Icon of={ArrowRight} size={15} /></TileAction> : <RateLine>
+        {rate === null ? <><Bar percent={0} color={color} /><small>noch nicht geübt</small></>
+          : <><Bar percent={Math.round(rate * 100)} color={color} /><small>{Math.round(rate * 100)} % richtig</small></>}
+      </RateLine>}
+    </Tile>
+  );
+}
+
+// An earlier topic (not current, or done): one line in the fold.
+function EarlierTopic({ topic, stats }: { topic: Topic; stats: TopicStats }) {
+  const n = stats.ofTopic(topic).length + stats.wordsOf(topic).length;
+  const rate = stats.rate(topic);
+  return (
+    <TopicRow href={n ? `#practice/${topic.subject}/${topic.id}` : `#subjects/${topic.subject}/${topic.id}`}>
+      <Icon of={topic.status === "done" ? Archive : Layers} size={18} />
+      <div><b>{topic.name}</b><Muted $small>{topic.status === "done" ? "abgeschlossen" : "ruht"} · {n ? `${n} zum Üben` : "noch nichts zum Üben"}</Muted></div>
+      <Muted $small>{rate === null ? "" : Math.round(rate * 100) + " % richtig"}</Muted>
+    </TopicRow>
   );
 }
 

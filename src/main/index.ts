@@ -451,13 +451,13 @@ handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSu
 });
 
 // Learning goals and the plan. Changes by hand become events for Ibis (see goals.ts).
-handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }) =>
-  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.slice(0, 30).map((t) => text(t, 120)) : [], topicIds: Array.isArray(d?.topicIds) ? d.topicIds.slice(0, 20).map((t) => text(t, 60)) : [] }, "kid"));
-handle("goals:update", (id: string, goalId: string, c: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }) =>
+handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[] }) =>
+  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.slice(0, 30).map((t) => text(t, 120)) : [], topicIds: Array.isArray(d?.topicIds) ? d.topicIds.slice(0, 20).map((t) => text(t, 60)) : [], newTopics: Array.isArray(d?.newTopics) ? d.newTopics.slice(0, 10).map((t) => text(t, 40)) : [] }, "kid"));
+handle("goals:update", (id: string, goalId: string, c: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[]; subject?: string }) =>
   goals.updateGoal(storage.checkId(id), text(goalId, 60), {
     title: c?.title !== undefined ? text(c.title, 80) : undefined, date: c?.date !== undefined ? text(c.date, 10) : undefined,
     topics: Array.isArray(c?.topics) ? c.topics.slice(0, 30).map((t) => text(t, 120)) : undefined,
-    topicIds: Array.isArray(c?.topicIds) ? c.topicIds.slice(0, 20).map((t) => text(t, 60)) : undefined, subject: c?.subject ? text(c.subject, 20) : undefined,
+    topicIds: Array.isArray(c?.topicIds) ? c.topicIds.slice(0, 20).map((t) => text(t, 60)) : undefined, newTopics: Array.isArray(c?.newTopics) ? c.newTopics.slice(0, 10).map((t) => text(t, 40)) : undefined, subject: c?.subject ? text(c.subject, 20) : undefined,
   }, "kid"));
 handle("goals:drop", (id: string, goalId: string) => goals.dropGoal(storage.checkId(id), text(goalId, 60), "kid"));
 handle("goals:updateStep", (id: string, stepId: string, change: { status?: "open" | "done" | "skipped"; date?: string; medium?: "paper" | "screen" }) =>
@@ -490,7 +490,7 @@ handle("ibis:page", async (id: string, p: string) => { (await ibisHosts.host(sto
 handle("ibis:practiceStart", async (id: string, input: PracticeStart) =>
   (await ibisHosts.host(storage.checkId(id))).startPractice({
     subjectId: input?.subjectId ? text(input.subjectId, 20) : undefined, stepId: input?.stepId ? text(input.stepId, 60) : undefined,
-    topicId: input?.topicId ? text(input.topicId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn", wholeSubject: input?.wholeSubject === true,
+    topicId: input?.topicId ? text(input.topicId, 60) : undefined, goalId: input?.goalId ? text(input.goalId, 60) : undefined, mode: input?.mode === "test" ? "test" : "learn", wholeSubject: input?.wholeSubject === true,
   }));
 handle("ibis:practiceAct", async (id: string, action: TutorAction) => {
   const h = await ibisHosts.host(storage.checkId(id));
