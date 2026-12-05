@@ -4,22 +4,33 @@
 //
 // Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
+// In a tag field nothing is marked until the arrow keys move: Enter then takes what was typed, never another entry.
 // Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
+// In a tag field (onTyped) the text stays when the field is left, but is not taken either: the field reports it,
+// and the form asks the kid to press Enter or clear it before saving. Nothing is decided for the kid.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { styled } from "next-yak";
+import { css, styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { Check, ChevronDown, Icon, Plus } from "./Icon.tsx";
 import type { SelectOption } from "./Select.tsx";
+import { sameName } from "../../../shared/topics.ts";
 
 export type ComboChoice = { id?: string; name: string }; // id: an existing entry; without: a new name
 
-const Wrap = styled.span<{ $small?: boolean }>`
+const Wrap = styled.span<{ $small?: boolean; $bare?: boolean }>`
   position: relative;
   display: inline-flex;
   align-items: center;
   min-width: var(--combo-min-w);
   > input { width: 100%; padding-right: var(--space-6); ${({ $small }) => ($small ? "font-size: var(--text-sm); min-height: var(--control-h-small); padding-block: 0;" : "")} }
   > svg { position: absolute; right: var(--space-2); color: var(--muted); pointer-events: none; }
+  /* bare: it sits inside another field (the topic field of a goal), which draws the border and the focus */
+  ${({ $bare }) => $bare && css`
+    flex: 1;
+    min-width: var(--topic-type-min-w);
+    > input, > input:hover, > input:focus-visible { border: none; background: transparent; box-shadow: none; padding: var(--space-1) var(--space-1); min-height: var(--topic-chip-h); }
+    > svg { display: none; }
+  `}
 `;
 
 const List = styled.ul`
@@ -54,37 +65,48 @@ type Props = {
   newLabel: string;         // e.g. "neues Fach"
   placeholder?: string;
   small?: boolean;
+  bare?: boolean;           // no border and no arrow: it sits inside another field
+  onTyped?: (name: string) => void; // a tag field: what is typed and not chosen yet; it stays when the field is left
+  known?: string[];         // names that are there already but not in the list (a tag field's chips): never offered as new
   "aria-label"?: string;
 };
 
-const same = (a: string, b: string) => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
+const same = sameName;
 
-export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, ...rest }: Props) {
+export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onTyped, known = [], ...rest }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pop = usePopover(input);
   useFieldName(input, rest["aria-label"]);
   const listId = useId();
   const [typed, setTyped] = useState(text);
-  const [filter, setFilter] = useState(""); // what the kid typed since opening ("" shows all)
-  const [active, setActive] = useState(0);
-  useEffect(() => setTyped(text), [text]);
+  const [chosen, setChosen] = useState(text); // what the field last held as a choice: the list is not filtered by it
+
+  // In a tag field no entry is marked until the kid moves with the arrow keys (-1): Enter takes the marked entry,
+  // and without one what was typed (the entry with exactly that name, else the new name), as the hint below says.
+  const none = onTyped ? -1 : 0;
+  const [active, setActive] = useState(none);
+  useEffect(() => { setTyped(text); setChosen(text); }, [text]);
+  useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
+  // The list is filtered by what was typed, as long as it differs from the chosen entry (so opening shows all).
+  // Derived, never kept apart: the field and the list always agree (also in a tag field, where text stays).
+  const filter = name === chosen.trim() ? "" : name;
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
-  const offerNew = !!name && !options.some((o) => same(o.label, name));
+  const offerNew = !!name && !options.some((o) => same(o.label, name)) && !known.some((k) => same(k, name));
   const count = shown.length + (offerNew ? 1 : 0);
   const optionId = (i: number) => listId + "-" + i;
   useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
 
   const choose = (choice: ComboChoice) => {
     pop.hide();
-    setFilter("");
     setTyped(choice.name);
+    setChosen(choice.name);
     if (choice.id ? choice.id !== value : !same(choice.name, text) || !!value) onChange(choice);
   };
   const chooseAt = (i: number) => (i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name }));
-  const undo = () => { setTyped(text); setFilter(""); pop.hide(); };
-  // Enter without a list: the entry with exactly that name, else the new name.
+  const undo = () => { setTyped(text); pop.hide(); };
+  // Enter without a marked entry: the entry with exactly that name, else the new name. Empty: nothing.
   const commit = () => {
     if (!name) return undo();
     const exact = options.find((o) => same(o.label, name));
@@ -92,22 +114,25 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const move = (i: number) => { e.preventDefault(); if (!pop.open) pop.show(); setActive(Math.min(Math.max(i, 0), count - 1)); };
+    const move = (i: number) => { e.preventDefault(); if (!pop.open) pop.show(); setActive(Math.min(Math.max(i, none), count - 1)); };
     if (e.key === "ArrowDown") move(pop.open ? active + 1 : 0);
     else if (e.key === "ArrowUp") move(active - 1);
-    else if (e.key === "Enter") { e.preventDefault(); if (pop.open && count) chooseAt(active); else commit(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (pop.open && count && active >= 0) chooseAt(active); else commit(); }
     else if (e.key === "Escape") undo();
   };
 
   return (
     <>
-      <Wrap $small={small}>
+      <Wrap $small={small} $bare={bare}>
         <input ref={input} role="combobox" aria-autocomplete="list" aria-expanded={pop.open} aria-controls={pop.panel.id}
-          aria-activedescendant={pop.open && count ? optionId(active) : undefined} aria-label={rest["aria-label"]}
+          aria-activedescendant={pop.open && count && active >= 0 ? optionId(active) : undefined} aria-label={rest["aria-label"]}
           value={typed} placeholder={placeholder} style={pop.field.style}
-          onFocus={() => { setActive(0); pop.show(); }}
-          onChange={(e) => { setTyped(e.target.value); setFilter(e.target.value.trim()); setActive(0); pop.show(); }}
-          onBlur={(e) => { if (!document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) undo(); }}
+          onFocus={() => { setActive(none); pop.show(); }}
+          onChange={(e) => { setTyped(e.target.value); setActive(none); pop.show(); }}
+          onBlur={(e) => {
+            if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
+            if (onTyped) pop.hide(); else undo();
+          }}
           onKeyDown={onKeyDown} />
         <Icon of={ChevronDown} size={small ? 16 : 18} />
       </Wrap>

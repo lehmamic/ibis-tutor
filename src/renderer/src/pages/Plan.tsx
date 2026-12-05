@@ -15,7 +15,7 @@ import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, 
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";
-import { TopicChips, TopicPicker, useGoalTopics, useTopicsOf } from "../components/Topics.tsx";
+import { TopicChips, TopicPicker, newTopicsOf, unchosen, useGoalTopics, useTopicsOf, type NewTopic } from "../components/Topics.tsx";
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
@@ -202,19 +202,23 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const current = useGoalTopics(goal); // live ids: a merged topic shows (and is saved) as the one that took over
   const [opened] = useState(() => current.map((t) => t.id)); // the topics when the form opened
   const [topicIds, setTopicIds] = useState(opened); // picks of every subject (TopicPicker)
+  const [fresh, setFresh] = useState<NewTopic[]>([]); // new topic names, made on saving
+  const [typing, setTyping] = useState(""); // text in the topic field, not chosen yet
   const chosen = useTopicsOf(topicIds, subject);
+  const newTopics = newTopicsOf(fresh, subject);
   // Topics are only sent when the kid changed them here (compared with what the form opened with, both resolved
   // now): a topic added or merged meanwhile is not undone.
   const openedNow = useTopicsOf(opened, goal.subject);
-  const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join();
+  const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join() || newTopics.length > 0;
   const [confirm, setConfirm] = useState(false); // deleting needs a second click
   const [error, setError] = useState("");
   return (
     <form onSubmit={async (e) => {
       e.preventDefault();
+      if (typing) return setError(unchosen(typing));
       const dateChanged = date !== (goal.targetDate ?? "");
       // The date is only sent (and checked) when it changed, so a goal due today can still get a new title
-      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), ...(topicsChanged ? { topicIds: chosen } : {}) });
+      const r = await ibis.updateGoal(profile.id, goal.id, { title, ...(dateChanged ? { date } : {}), subject, topics: lines(topics), ...(topicsChanged ? { topicIds: chosen, newTopics } : {}) });
       if (failed(r)) return setError(r.error);
       await reload();
       onDone(dateChanged ? "Gespeichert. Ibis passt den Plan an das neue Datum an." : "Gespeichert.");
@@ -225,7 +229,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           <Field>{goal.kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={goal.kind === "exam"} clearable={goal.kind !== "exam"} min={addDays(today(), 1)} keep={goal.targetDate} value={date} onChange={setDate} /></Field>
           <Field>Fach<Select value={subject} onChange={setSubject} options={subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         </Grid>
-        <TopicPicker subject={subject} value={topicIds} onChange={setTopicIds} />
+        <TopicPicker subject={subject} value={topicIds} onChange={setTopicIds} fresh={fresh} onFresh={setFresh} onTyping={setTyping} />
         <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />
         <Row>
           <Button type="submit" $small>Speichern</Button>
@@ -291,6 +295,8 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [date, setDate] = useState(addDays(today(), 7));
   const [topics, setTopics] = useState("");
   const [topicIds, setTopicIds] = useState<string[]>([]); // picks of every subject (TopicPicker)
+  const [fresh, setFresh] = useState<NewTopic[]>([]); // new topic names, made on saving
+  const [typing, setTyping] = useState(""); // text in the topic field, not chosen yet
   const chosen = useTopicsOf(topicIds, subject);
   const [error, setError] = useState("");
   return (
@@ -298,9 +304,10 @@ function NewGoal({ onDone }: { onDone: () => void }) {
       <Muted $small>Ibis macht einen ersten Plan und fragt dich dann, ob ihr ihn zusammen anpasst.</Muted>
       <form onSubmit={async (e) => {
         e.preventDefault();
-        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics), topicIds: chosen });
+        if (typing) return setError(unchosen(typing));
+        const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics), topicIds: chosen, newTopics: newTopicsOf(fresh, subject) });
         if (failed(r)) return setError(r.error);
-        setError(""); setTitle(""); setTopics(""); setTopicIds([]);
+        setError(""); setTitle(""); setTopics(""); setTopicIds([]); setFresh([]);
         reload();
         onDone();
       }}>
@@ -314,7 +321,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
             <Field>{kind === "exam" ? "Datum der Prüfung" : "Fertig bis (freiwillig)"}<DatePicker required={kind === "exam"} clearable={kind !== "exam"} min={addDays(today(), 1)} value={date} onChange={setDate} /></Field>
           </Grid>
           <Field>Titel<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "exam" ? "z.B. Test Unité 2" : "z.B. Dezimalzahlen"} /></Field>
-          <TopicPicker subject={subject} value={topicIds} onChange={setTopicIds} />
+          <TopicPicker subject={subject} value={topicIds} onChange={setTopicIds} fresh={fresh} onFresh={setFresh} onTyping={setTyping} />
           <TopicsField kind={kind} value={topics} onChange={setTopics} />
           <div><Button type="submit" disabled={!subject}>Eintragen</Button></div>
           {error && <p role="alert" style={{ color: "var(--bad)" }}>{error}</p>}

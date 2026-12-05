@@ -212,6 +212,19 @@ test("an interrupted practice is saved at the next start", async () => {
   assert.equal(await recoverPractice(KID), false); // only once
 });
 
+test("after an interruption Ibis is told to go on in the same scope: a goal stays a goal", async () => {
+  await setUp();
+  const learning = await import("../src/main/learning.ts");
+  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  await learning.takeEvents(KID);
+  const session = new PracticeEpisode(KID, "fr", noHooks(), { goalId: "g-1", again: { goalId: "g-1" } }); // a goal without topics: the whole subject, but still the goal
+  await session.showTask({ taskId: "t-1" });
+  await session.act({ type: "answer", text: "le frère" });
+  await session.persisted();
+  assert.equal(await recoverPractice(KID), true);
+  assert.match((await learning.takeEvents(KID))[0].text, /start_practice with \{"goalId":"g-1"\}/);
+});
+
 test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {
   await setUp();
   const session = new PracticeEpisode(KID, "fr", noHooks());

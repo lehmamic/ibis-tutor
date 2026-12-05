@@ -130,6 +130,11 @@
   /* subjects and topics (pages/Subjects.tsx) */
   --subject-card-min: 300px;        /* a subject or topic card */
   --combo-min-w: 180px;             /* a field to choose or type a subject or topic */
+  /* the practice page (pages/Practice.tsx) */
+  --practice-tile-min: 230px;       /* a goal or topic tile: as many columns as fit */
+  --topic-field-min-h: 48px;        /* the goal form's field with the chosen topics and the place to type */
+  --topic-chip-h: 30px;             /* a chosen topic inside that field */
+  --topic-type-min-w: 120px;        /* the place to type stays at least this wide, else it goes to a new line */
   --dot-lg: 16px;                   /* the subject dot in a page title */
   /* calendar and week chart */
   --calendar-day-min: 118px;

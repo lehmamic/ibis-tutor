@@ -7,12 +7,13 @@
 // Every change goes through the functions here. Plans are checked with the rules in shared/plan.ts.
 // Changes by the kid become "events", so Ibis hears about them (see learning.ts).
 
-import { locked as lockedKey, planLock, readKidFile, writeKidFile } from "./storage.ts";
+import { locked as lockedKey, planLock, practiceLock, readKidFile, writeKidFile } from "./storage.ts";
+import { cleanTopicName, findOrMakeTopic } from "./topics.ts";
 import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import { MAX_GOAL_TOPICS, canonicalTopic, goalLevels, liveScope } from "../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, goalLevels, liveScope, liveTopics, sameName } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
@@ -48,6 +49,33 @@ async function goalTopics(kidId: string, subject: string, ids: unknown[], by: Ac
 // One change at a time per kid: goals, plan, appointments and days belong to the plan lock (see storage.ts).
 const locked = <T>(kidId: string, work: () => Promise<T>): Promise<T> => lockedKey(planLock(kidId), work);
 
+// The kid may name new topics in the goal form (newTopics). They are made only when the goal is saved, so a form
+// closed without saving leaves no empty topic. Making a topic needs the content lock, and the lock order is always
+// content, then plan: so a change with new topics takes both, in that order.
+const cleanNames = (names: unknown[] | undefined) => (names ?? []).map((n) => cleanTopicName(n))
+  .filter((n, i, all) => n && all.findIndex((m) => sameName(m, n)) === i).slice(0, MAX_GOAL_TOPICS); // the first spelling wins
+const lockedWith = <T>(kidId: string, names: string[], work: () => Promise<T>): Promise<T> =>
+  names.length ? lockedKey(practiceLock(kidId), () => locked(kidId, work)) : locked(kidId, work);
+// The topics of a goal from the form: the picked ids and the typed names. A name of a topic the subject has
+// already counts as that topic, so the limit is checked on what the goal really gets. Only then are the names
+// that are really new made (owned by the kid). Callers hold the content lock when there are names.
+// Order of writing: the topics first, after every check, and only then the goal that points to them. So a goal
+// never points to a topic that is not there. If a later write fails, the worst left over is an unused topic, which
+// the kid sees on the subject page and can merge away. No rollback: it would only be a second way to get it wrong.
+async function withNames(kidId: string, subject: string, ids: string[], names: string[]): Promise<{ ids: string[]; made: string[] }> {
+  const live = liveTopics(await readKidFile(kidId, "topics.json", [])).filter((t) => t.subject === subject);
+  const known = names.map((n) => live.find((t) => sameName(t.name, n))?.id);
+  const fresh = names.filter((_, i) => !known[i]);
+  const all = [...new Set([...ids, ...known.filter((id): id is string => !!id)])];
+  if (all.length + fresh.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
+  const made: string[] = [];
+  for (const name of fresh) {
+    const t = await findOrMakeTopic(kidId, subject, name);
+    all.push(t.id);
+    made.push(`«${t.name}» (${t.id})`);
+  }
+  return { ids: all, made };
+}
 async function rules(kidId: string) {
   const p = await readKidFile(kidId, "profile.json", null as unknown as Profile);
   const days = await readKidFile(kidId, "days.json", {});
@@ -57,8 +85,9 @@ async function rules(kidId: string) {
 const tell = (kidId: string, by: Actor, what: string) => (by === "ibis" ? Promise.resolve() : pushEvent(kidId, what));
 
 // ---------- Goals ----------
-export function addGoal(kidId: string, input: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[] }, by: Actor): Promise<{ goal: Goal; steps: PlanStep[] }> {
-  return locked(kidId, async () => {
+export function addGoal(kidId: string, input: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[] }, by: Actor): Promise<{ goal: Goal; steps: PlanStep[] }> {
+  const names = by === "kid" ? cleanNames(input.newTopics) : []; // Ibis takes topics from the material, it does not make them here
+  return lockedWith(kidId, names, async () => {
     const subjects = await readKidFile(kidId, "subjects.json", []);
     if (!subjects.some((s) => s.id === input.subject)) throw new KidError("Dieses Fach gibt es nicht. Lade die Seite neu.");
     const kind = input.kind === "exam" ? "exam" : "topic";
@@ -66,7 +95,8 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
-    const topicIds = await goalTopics(kidId, goal.subject, input.topicIds || [], by);
+    const fresh = await withNames(kidId, goal.subject, await goalTopics(kidId, goal.subject, input.topicIds || [], by), names); // after every check
+    const topicIds = fresh.ids;
     if (topicIds.length) goal.topicIds = topicIds;
     if (kind === "exam") {
       const appointments = await readKidFile(kidId, "appointments.json", []);
@@ -75,15 +105,16 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
       goal.appointmentId = a.id;
     }
     const steps = await saveNewGoal(kidId, goal);
-    await tell(kidId, by, `Kid added goal "${title}" (${goal.id})${date ? " for " + date : ""}. A first plan with ${steps.length} steps was made by the fixed rule.`);
+    await tell(kidId, by, `Kid added goal "${title}" (${goal.id})${date ? " for " + date : ""}${fresh.made.length ? ` with the new topic(s) ${fresh.made.join(", ")}` : ""}. A first plan with ${steps.length} steps was made by the fixed rule.`);
     return { goal, steps };
   });
 }
 
 // Change a goal by hand (or by Ibis). For an exam, its appointment changes along.
 // Open steps that are now on or after the exam date are removed; Ibis hears about it and plans again.
-export function updateGoal(kidId: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; subject?: string }, by: Actor): Promise<Goal> {
-  return locked(kidId, async () => {
+export function updateGoal(kidId: string, goalId: string, change: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[]; subject?: string }, by: Actor): Promise<Goal> {
+  const names = by === "kid" ? cleanNames(change.newTopics) : [];
+  return lockedWith(kidId, names, async () => {
     const goals = await readKidFile(kidId, "goals.json", []);
     const goal = goals.find((g) => g.id === goalId);
     if (!goal || goal.status !== "active") throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
@@ -98,9 +129,11 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     if (change.topics) goal.topics = cleanTopics(change.topics);
     if (change.subject) goal.subject = change.subject;
     // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
+    const given = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds, by)
+      : liveIds(await readKidFile(kidId, "topics.json", []), goal.subject, goal.topicIds ?? []);
+    const fresh = await withNames(kidId, goal.subject, given, names);
+    const topicIds = fresh.ids;
     const all = await readKidFile(kidId, "topics.json", []);
-    const topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds, by)
-      : liveIds(all, goal.subject, goal.topicIds ?? []);
     if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
     await writeKidFile(kidId, "goals.json", goals);
@@ -122,7 +155,8 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     }
     await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
     const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`,
-      before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`].filter(Boolean).join(", ");
+      before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`,
+      fresh.made.length && `new topic(s) ${fresh.made.join(", ")}`].filter(Boolean).join(", ");
     await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
     return goal;
   });

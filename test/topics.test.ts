@@ -474,3 +474,11 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
   assert.match(long, /update_goal topicIds/);
   assert.ok(long.endsWith("not one of the goal's topics."), long);
 });
+
+test("a practice is repeated in the same scope, also when only one topic is known", async () => {
+  const { repeatStart } = await import("../src/shared/topics.ts");
+  assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a" }), { topicId: "tp-a" }); // a view of a topic practice
+  assert.deepEqual(repeatStart({ subjectId: "fr", topicIds: ["tp-a"] }), { topicId: "tp-a" }); // a saved practice
+  assert.deepEqual(repeatStart({ subjectId: "fr", goalId: "g-1", topicIds: ["tp-a", "tp-b"] }), { goalId: "g-1" });
+  assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a", again: { goalId: "g-1" } }), { goalId: "g-1" }); // the start as asked wins
+});

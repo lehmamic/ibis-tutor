@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { PracticeStart, TutorAction, TutorView } from "../../../shared/types.ts";
 import { failed } from "../../../shared/types.ts";
 import { goTo, ibis, useIbisView, useKid } from "../store.tsx";
+import { practicePage, repeatStart } from "../../../shared/topics.ts";
 import { Graphic, Ibis } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes } from "./pages.styled.tsx";
@@ -19,7 +20,7 @@ import { Check, Icon, Lightbulb, Send, Star, Timer } from "../components/Icon.ts
 export async function startTutor(kidId: string, subjectId?: string, stepId?: string, mode: "learn" | "test" = "learn", topicId?: string, wholeSubject = false): Promise<string | null> {
   return startWith(kidId, { subjectId, stepId, mode, ...(topicId ? { topicId } : {}), ...(wholeSubject ? { wholeSubject } : {}) });
 }
-async function startWith(kidId: string, start: PracticeStart): Promise<string | null> {
+export async function startWith(kidId: string, start: PracticeStart): Promise<string | null> {
   const r = await ibis.practiceStart(kidId, start);
   if (failed(r)) return r.error;
   goTo("tutor");
@@ -74,8 +75,9 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <Notice $tone="warm">
           {view.error || "Ibis ist gerade nicht da."} Du kannst trotzdem weiterüben.{" "}
           <Row style={{ marginTop: 8 }}>
-            {view.subject && (view.stepId || !view.topicId) && <Button $small onClick={() => goTo("practice/" + view.subject!.id + (view.stepId ? "/" + view.stepId : ""))}>Ohne Ibis üben</Button>/* a step's page practises its scope and ticks it off only for kinds done alone (Practice.tsx); a topic page practice has no way alone */}
-            <Button $small $variant="ghost" onClick={async () => setRetryError((await startWith(profile.id, view.again ?? { subjectId: view.subject?.id })) || "")}>Nochmals versuchen</Button>{/* started the same way as before */}
+            {/* both from how it was started (shared/topics.ts): the same step, goal, topic or subject, never wider */}
+            {view.subject && <Button $small onClick={() => goTo(practicePage(repeatStart({ ...view, subjectId: view.subject!.id }), view.subject!.id))}>Ohne Ibis üben</Button>}
+            <Button $small $variant="ghost" onClick={async () => setRetryError((await startWith(profile.id, repeatStart({ ...view, subjectId: view.subject?.id }))) || "")}>Nochmals versuchen</Button>
           </Row>
           {retryError && <Muted $small role="alert">{retryError}</Muted>}
         </Notice>

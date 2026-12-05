@@ -195,3 +195,45 @@ test("a step's topic is always one of its goal's topics; taking one away from th
   assert.equal(await topicOf("Zwei"), "tp-2");
   assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(" "), /topicIds \[tp-1, tp-2\] → \[tp-2\]/);
 });
+
+test("the kid names a new topic in the goal form: it is made on saving, and only then", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-1", subject: "fr", name: "Unité 1", status: "active", created: "2026-01-01" }]);
+  // a goal that fails (exam without a date) makes no topic
+  await assert.rejects(goals.addGoal(KID, { title: "X", subject: "fr", kind: "exam", newTopics: ["Unité 3"] }, "kid"), /Datum/);
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 1);
+
+  const { goal } = await goals.addGoal(KID, { title: "Test", subject: "fr", kind: "exam", date: addDays(now, 10), topicIds: ["tp-1"], newTopics: ["Unité 3", "unité 3", "  "] }, "kid");
+  const topics = await storage.readKidFile(KID, "topics.json", []);
+  const made = topics.find((t) => t.name === "Unité 3")!;
+  assert.equal(topics.length, 2, "one new topic: doubles and empty names drop out");
+  assert.equal(made.fromMaterial, undefined, "the kid made it: Ibis never removes it as empty");
+  assert.deepEqual(goal.topicIds, ["tp-1", made.id]);
+  assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(" "), /new topic\(s\) «Unité 3»/);
+
+  // a name that exists already takes that topic; a new name in the edit form is made too
+  const changed = await goals.updateGoal(KID, goal.id, { topicIds: [], newTopics: ["unité 1", "Wortschatz"] }, "kid");
+  const now2 = await storage.readKidFile(KID, "topics.json", []);
+  assert.equal(now2.length, 3);
+  assert.deepEqual(changed.topicIds, ["tp-1", now2.find((t) => t.name === "Wortschatz")!.id]);
+
+  // Ibis does not make topics this way
+  const byIbis = await goals.addGoal(KID, { title: "Y", subject: "fr", kind: "topic", newTopics: ["Erfunden"] }, "ibis");
+  assert.equal(byIbis.goal.topicIds, undefined);
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 3);
+});
+
+test("a typed name of a topic the goal has already counts once, also at the limit; names match without capitals or accents", async () => {
+  await setUp();
+  const topics = Array.from({ length: 10 }, (_, i) => ({ id: `tp-${i}`, subject: "fr", name: i === 0 ? "Unité 1" : `Thema ${i}`, status: "active" as const, created: "2026-01-01" }));
+  await storage.writeKidFile(KID, "topics.json", topics);
+  const ids = topics.map((t) => t.id);
+  // ten picked, and «unite 1» typed again: still ten, nothing new is made
+  const { goal } = await goals.addGoal(KID, { title: "Voll", subject: "fr", kind: "topic", topicIds: ids, newTopics: ["unite 1"] }, "kid");
+  assert.deepEqual(goal.topicIds, ids);
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 10);
+  // a really new name at the limit is refused, and nothing is made
+  await assert.rejects(goals.updateGoal(KID, goal.id, { topicIds: ids, newTopics: ["Neu"] }, "kid"), /höchstens 10 Themen/);
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 10);
+});
+

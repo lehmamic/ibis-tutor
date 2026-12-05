@@ -11,6 +11,10 @@ type TopicLike = { id: string; mergedInto?: string };
 // A learning goal is about at most this many topics (goals.ts checks it, the goal form stops there).
 export const MAX_GOAL_TOPICS = 10;
 
+// Two names of a subject or topic are the same when they differ only in capitals or accents («unité» = «Unite»).
+// The one rule for every place that matches a typed name: making a topic, the goal form, the material approval.
+export const sameName = (a: string, b: string): boolean => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
+
 // The live topic for an id (following merges), or undefined when there is none.
 export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;
@@ -97,4 +101,17 @@ export const liveTopics = <T extends TopicLike>(topics: T[]): T[] => topics.filt
 export const sameTopic = (topics: TopicLike[], a: string | undefined, b: string | undefined): boolean => {
   const x = canonicalTopic(topics, a);
   return !!x && x.id === canonicalTopic(topics, b)?.id;
+};
+
+// ---------- A practice start (PracticeStart) and where it practises ----------
+// Every place that names a practice uses these, so a step, a goal, a topic and the whole subject never get mixed up.
+export type StartLike = { subjectId?: string; stepId?: string; goalId?: string; topicId?: string };
+// The practice page for the same scope (#practice/<subject>/<step, goal or topic>): to go on without Ibis.
+export const practicePage = (start: StartLike, subjectId: string): string =>
+  "practice/" + subjectId + (start.stepId ? "/" + start.stepId : start.goalId ? "/" + start.goalId : start.topicId ? "/" + start.topicId : "");
+// The start that repeats a practice: the one it was started with, else what an older version saved.
+export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartLike & { wholeSubject?: boolean } }): StartLike & { wholeSubject?: boolean } => {
+  if (p.again) return p.again;
+  const topicId = p.topicId ?? (p.topicIds?.length === 1 ? p.topicIds[0] : undefined); // a view has one topicId, a saved practice topicIds
+  return p.stepId ? { stepId: p.stepId } : topicId ? { topicId } : p.goalId ? { goalId: p.goalId } : p.subjectId ? { subjectId: p.subjectId } : {};
 };

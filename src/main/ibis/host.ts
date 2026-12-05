@@ -267,13 +267,18 @@ export class IbisHost {
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
     if (step) subjectId = step.subject;
+    // A learning goal from the practice page: its topics, mixed (a step or a topic wins).
+    const goal = input.goalId && !step && !topic ? (await readKidFile(this.kidId, "goals.json", [])).find((g) => g.id === input.goalId && g.status === "active") : undefined;
+    if (input.goalId && !step && !topic && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+    if (goal && subjectId && goal.subject !== subjectId) throw new KidError("Dieses Lernziel gehört zu einem anderen Fach.");
+    if (goal) subjectId = goal.subject;
     const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
     const subjects = await readKidFile(this.kidId, "subjects.json", []);
     const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
     if (subjectId && !subject) throw new KidError(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
     // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
-    const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : [];
+    const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : goal ? await stepScope(this.kidId, { goalId: goal.id }) : [];
     if (scope.length && subject) {
       const all = await readTopics(this.kidId);
       const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);
@@ -292,7 +297,7 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId, topicIds: scope, mode, again: input });
+    }, { stepId: step?.id, goalId: step?.goalId ?? goal?.id, topicIds: scope, mode, again: input });
     this.practice = ep;
     this.owner = "practice";
     this.deps.server.add(ep);

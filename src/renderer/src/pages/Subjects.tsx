@@ -6,10 +6,9 @@
 //
 // Practising, worksheets and new exercises started on a topic page stay inside that topic.
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { failed, type Goal, type Session, type Subject, type Topic } from "../../../shared/types.ts";
-import { addDays, daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
-import { stumblingBlocks } from "../../../shared/progress.ts";
+import { useEffect, useState, type FormEvent } from "react";
+import { failed, type Goal, type Subject, type Topic } from "../../../shared/types.ts";
+import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { canonicalTopic, sheetTopic } from "../../../shared/topics.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
@@ -27,28 +26,10 @@ import {
   PencilLine, Plus, Printer, Sparkles, TriangleAlert, Type, Upload, WandSparkles,
 } from "../components/Icon.tsx";
 import { CardGrid, CardLink, PartRow, TitleDot, TopicRow } from "./subjects.styled.tsx";
+import { solveRate, useTopicStats } from "../topicStats.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
-
-// How often each task or word was right on the first try in the recent sessions (by task or word id).
-function taskRecord(sessions: Session[]): Map<string, { right: number; all: number }> {
-  const record = new Map<string, { right: number; all: number }>();
-  for (const s of sessions) for (const t of s.tasks) {
-    const id = t.taskId ?? t.wordId;
-    if (!id) continue;
-    const r = record.get(id) ?? { right: 0, all: 0 };
-    r.all++;
-    if (t.correct) r.right++;
-    record.set(id, r);
-  }
-  return record;
-}
-const solveRate = (items: { id: string }[], record: Map<string, { right: number; all: number }>): number | null => {
-  let right = 0, all = 0;
-  for (const t of items) { const r = record.get(t.id); if (r) { right += r.right; all += r.all; } }
-  return all ? right / all : null;
-};
 
 // The next exam of a subject (or of a topic, with `fits`).
 function nextExam(goals: Goal[], subjectId: string, fits: (g: Goal) => boolean = () => true): Goal | undefined {
@@ -160,48 +141,9 @@ function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: { na
 }
 
 // ---------- One subject: its topics ----------
-// Levin gets a new topic about every two weeks: a topic nobody touched for three weeks moves from the cards
-// to the list «Frühere Themen». Nothing is saved for that; practising it again brings the card back.
-const RECENT_DAYS = 21;
+// Topics that are not current (topicStats.ts, RECENT_DAYS) move from the cards to the list «Frühere Themen».
 const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
 const SUBJECT_PILLS = 3;    // topics named on a subject card
-function useTopicStats() {
-  const { tasks, words, sessions, goals, material: all, inbox, subjects, allTopics } = useKid();
-  return useMemo(() => {
-    const material = all.filter((m) => m.status !== "rejected" && m.status !== "failed"); // rejected or withdrawn material is not part of a topic
-    const record = taskRecord(sessions);
-    const tid = (id?: string) => canonicalTopic(allTopics, id)?.id; // an old id of a merged topic counts for the topic it went into
-    const ofTopic = (t: Topic) => tasks.filter((x) => tid(x.topicId) === t.id);
-    const wordsOf = (t: Topic) => words.filter((x) => tid(x.topicId) === t.id);
-    const materialOf = (t: Topic) => material.filter((m) => tid(m.topicId) === t.id); // the topic of its job (material.ts, materialList)
-    // Stumbling blocks of a topic: mistakes while practising its tasks and words, and blocks from its material (still current in the subject).
-    const blocks = (t: Topic) => {
-      const ids = new Set([...ofTopic(t), ...wordsOf(t)].map((x) => x.id));
-      const fromPractice = stumblingBlocks(sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => ids.has(x.taskId ?? x.wordId ?? "")) })), t.subject);
-      const current = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
-      const fromSheets = [...new Set(inbox.filter((j) => j.status === "approved" && tid(j.topicId) === t.id)
-        .flatMap((j) => j.result?.stumblingBlocks ?? []))].filter((b) => current.has(b));
-      return { fromPractice, fromSheets };
-    };
-    // Goals of a topic: the goals that name it (Goal.topicIds). A goal without topics is about the whole subject
-    // and shows on the subject, not on each topic (its free lines are notes and decide nothing).
-    const goalsOf = (t: Topic) => goals.filter((g) => g.status === "active" && g.subject === t.subject && (g.topicIds ?? []).some((id) => tid(id) === t.id));
-    // When a topic was last worked on: made, new material, or practised (a session with one of its tasks or words).
-    const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
-    const last = new Map<string, string>();
-    const touch = (id: string | undefined, day: string) => { if (id && day > (last.get(id) ?? "")) last.set(id, day); };
-    for (const m of material) touch(tid(m.topicId), m.created.slice(0, 10));
-    for (const s of sessions) for (const x of s.tasks) touch(topicOf.get(x.taskId ?? x.wordId ?? ""), s.date.slice(0, 10));
-    const lastActive = (t: Topic) => [last.get(t.id) ?? "", (t.created ?? "").slice(0, 10)].sort().at(-1)!;
-    // On a card: an active topic worked on in the last weeks, or with an exam ahead. The others rest in the list below.
-    const isCurrent = (t: Topic) => t.status === "active" &&
-      (lastActive(t) >= addDays(today(), -RECENT_DAYS) || goalsOf(t).some((g) => !!g.targetDate && g.targetDate >= today()));
-    return {
-      record, ofTopic, wordsOf, materialOf, blocks, goalsOf, lastActive, isCurrent,
-      rate: (t: Topic) => solveRate([...ofTopic(t), ...wordsOf(t)], record), // tasks and flashcards together
-    };
-  }, [tasks, words, sessions, goals, all, inbox, subjects, allTopics]);
-}
 
 function SubjectPage({ subject }: { subject: Subject }) {
   const { profile, topics, allTopics, tasks, words, worksheets, reload } = useKid();
