@@ -59,19 +59,34 @@ const lockedWith = <T>(kidId: string, names: string[], work: () => Promise<T>): 
 // The topics of a goal from the form: the picked ids and the typed names. A name of a topic the subject has
 // already counts as that topic, so the limit is checked on what the goal really gets. Only then are the names
 // that are really new made (owned by the kid). Callers hold the content lock when there are names.
-async function withNames(kidId: string, subject: string, ids: string[], names: string[]): Promise<{ ids: string[]; made: string[] }> {
+type Named = { ids: string[]; made: string[]; madeIds: string[] };
+async function withNames(kidId: string, subject: string, ids: string[], names: string[]): Promise<Named> {
   const live = liveTopics(await readKidFile(kidId, "topics.json", [])).filter((t) => t.subject === subject);
   const known = names.map((n) => live.find((t) => sameName(t.name, n))?.id);
   const fresh = names.filter((_, i) => !known[i]);
   const all = [...new Set([...ids, ...known.filter((id): id is string => !!id)])];
   if (all.length + fresh.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
-  const made: string[] = [];
+  const made: string[] = [], madeIds: string[] = [];
   for (const name of fresh) {
     const t = await findOrMakeTopic(kidId, subject, name);
     all.push(t.id);
+    madeIds.push(t.id);
     made.push(`«${t.name}» (${t.id})`);
   }
-  return { ids: all, made };
+  return { ids: all, made, madeIds };
+}
+// The rest of saving the goal. If it fails, the topics just made for it are taken back: nothing uses them yet,
+// and a kid's topic is never removed later as empty (topics.ts, dropIfEmpty), so it would stay for good.
+async function thenSave<T>(kidId: string, named: Named, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (named.madeIds.length) {
+      const topics = await readKidFile(kidId, "topics.json", []);
+      await writeKidFile(kidId, "topics.json", topics.filter((t) => !named.madeIds.includes(t.id))).catch(() => {});
+    }
+    throw e;
+  }
 }
 
 async function rules(kidId: string) {
@@ -93,18 +108,20 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
-    const fresh = await withNames(kidId, goal.subject, await goalTopics(kidId, goal.subject, input.topicIds || [], by), names); // last: only when everything else is fine
+    const fresh = await withNames(kidId, goal.subject, await goalTopics(kidId, goal.subject, input.topicIds || [], by), names); // after every check
     const topicIds = fresh.ids;
     if (topicIds.length) goal.topicIds = topicIds;
-    if (kind === "exam") {
-      const appointments = await readKidFile(kidId, "appointments.json", []);
-      let a = appointments.find((x) => x.type === "exam" && x.subject === goal.subject && x.date === date);
-      if (!a) { a = { id: newId("a"), type: "exam", subject: goal.subject, title, date: date! }; appointments.push(a); await writeKidFile(kidId, "appointments.json", appointments); }
-      goal.appointmentId = a.id;
-    }
-    const steps = await saveNewGoal(kidId, goal);
-    await tell(kidId, by, `Kid added goal "${title}" (${goal.id})${date ? " for " + date : ""}${fresh.made.length ? ` with the new topic(s) ${fresh.made.join(", ")}` : ""}. A first plan with ${steps.length} steps was made by the fixed rule.`);
-    return { goal, steps };
+    return thenSave(kidId, fresh, async () => {
+      if (kind === "exam") {
+        const appointments = await readKidFile(kidId, "appointments.json", []);
+        let a = appointments.find((x) => x.type === "exam" && x.subject === goal.subject && x.date === date);
+        if (!a) { a = { id: newId("a"), type: "exam", subject: goal.subject, title, date: date! }; appointments.push(a); await writeKidFile(kidId, "appointments.json", appointments); }
+        goal.appointmentId = a.id;
+      }
+      const steps = await saveNewGoal(kidId, goal);
+      await tell(kidId, by, `Kid added goal "${title}" (${goal.id})${date ? " for " + date : ""}${fresh.made.length ? ` with the new topic(s) ${fresh.made.join(", ")}` : ""}. A first plan with ${steps.length} steps was made by the fixed rule.`);
+      return { goal, steps };
+    });
   });
 }
 
@@ -131,32 +148,34 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
       : liveIds(await readKidFile(kidId, "topics.json", []), goal.subject, goal.topicIds ?? []);
     const fresh = await withNames(kidId, goal.subject, given, names);
     const topicIds = fresh.ids;
-    const all = await readKidFile(kidId, "topics.json", []);
-    if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
-    if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
-    await writeKidFile(kidId, "goals.json", goals);
+    return thenSave(kidId, fresh, async () => {
+      const all = await readKidFile(kidId, "topics.json", []);
+      if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
+      if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }
+      await writeKidFile(kidId, "goals.json", goals);
 
-    if (goal.appointmentId) {
-      const appointments = await readKidFile(kidId, "appointments.json", []);
-      const a = appointments.find((x) => x.id === goal.appointmentId);
-      if (a) { a.title = goal.title; a.subject = goal.subject; if (goal.targetDate) a.date = goal.targetDate; await writeKidFile(kidId, "appointments.json", appointments); }
-    }
-    const plan = await readKidFile(kidId, "plan.json", []);
-    const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
-    const removed = plan.filter(late).length;
-    // Open steps go along: a topic the goal no longer has is dropped (the step then practises the goal's topics,
-    // the whole subject when it has none; shared/topics.ts, practiceScope).
-    for (const s of plan) if (s.goalId === goalId && s.status === "open") {
-      s.subject = goal.subject;
-      const topicId = stepTopicOf(all, goal, s.topicId);
-      if (topicId) s.topicId = topicId; else delete s.topicId;
-    }
-    await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
-    const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`,
-      before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`,
-      fresh.made.length && `new topic(s) ${fresh.made.join(", ")}`].filter(Boolean).join(", ");
-    await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
-    return goal;
+      if (goal.appointmentId) {
+        const appointments = await readKidFile(kidId, "appointments.json", []);
+        const a = appointments.find((x) => x.id === goal.appointmentId);
+        if (a) { a.title = goal.title; a.subject = goal.subject; if (goal.targetDate) a.date = goal.targetDate; await writeKidFile(kidId, "appointments.json", appointments); }
+      }
+      const plan = await readKidFile(kidId, "plan.json", []);
+      const late = (s: PlanStep) => s.goalId === goalId && s.status === "open" && !!goal.targetDate && s.date >= goal.targetDate;
+      const removed = plan.filter(late).length;
+      // Open steps go along: a topic the goal no longer has is dropped (the step then practises the goal's topics,
+      // the whole subject when it has none; shared/topics.ts, practiceScope).
+      for (const s of plan) if (s.goalId === goalId && s.status === "open") {
+        s.subject = goal.subject;
+        const topicId = stepTopicOf(all, goal, s.topicId);
+        if (topicId) s.topicId = topicId; else delete s.topicId;
+      }
+      await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
+      const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`,
+        before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`,
+        fresh.made.length && `new topic(s) ${fresh.made.join(", ")}`].filter(Boolean).join(", ");
+      await tell(kidId, by, `Kid changed goal "${goal.title}" (${goal.id})${what ? ": " + what : ""}.${removed ? ` ${removed} open steps on or after the new date were removed.` : ""} Check the plan and re-plan if needed.`);
+      return goal;
+    });
   });
 }
 

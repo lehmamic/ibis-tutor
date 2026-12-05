@@ -22,7 +22,7 @@ import { REST_DAYS, dueWords, starsFor } from "../../shared/progress.ts";
 import { Episode } from "./episode.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics } from "../topics.ts";
-import { canonicalTopic, sameTopic } from "../../shared/topics.ts";
+import { canonicalTopic, repeatStart, sameTopic } from "../../shared/topics.ts";
 import type { QuestionPart, Session, SessionTask, Subject, Task, TutorAction, TutorStatus, TutorView, PracticeStart } from "../../shared/types.ts";
 
 export const MAX_TRIES = 3;      // after the third wrong try the solution is shown (in a test: one try)
@@ -283,7 +283,7 @@ export class PracticeEpisode extends Episode {
   private persist(): void {
     const file = currentFile(this.kidId);
     const done = this.status === "done";
-    const state: Saved = { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, ...(this.topicIds.length ? { topicIds: this.topicIds } : {}), mode: this.mode, startedAt: this.startedAt, finished: this.finished, current: this.current };
+    const state: Saved = { subjectId: this.subjectId, stepId: this.stepId, goalId: this.goalId, ...(this.topicIds.length ? { topicIds: this.topicIds } : {}), mode: this.mode, ...(this.again ? { again: this.again } : {}), startedAt: this.startedAt, finished: this.finished, current: this.current };
     this.saving = this.saving.then(() => (done ? fs.rm(file, { force: true }) : storage.writeJson(file, state))).catch(() => {});
   }
 
@@ -353,6 +353,7 @@ export async function recoverPractice(kidId: string): Promise<boolean> {
   if (!runs.length) return false;
   const topicIds = saved.topicIds ?? (saved.topicId ? [saved.topicId] : []);
   const { right, total } = await saveRuns(kidId, { ...saved, topicIds }, runs, undefined);
-  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice${saved.stepId ? " for step " + saved.stepId : ""}${saved.stepId ? " (start_practice with this stepId)" : topicIds.length === 1 ? " on topic " + topicIds[0] + " (start_practice with this topicId)" : ""}.`);
+  const start = repeatStart({ ...saved, subjectId: saved.subjectId ?? undefined, topicIds }); // the same scope as before
+  await pushEvent(kidId, `Practice was interrupted after ${total} tasks (${right} right on the first try). It was saved. Offer to continue with a new practice in the same scope: start_practice with ${JSON.stringify(start)}.`);
   return true;
 }

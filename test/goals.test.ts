@@ -236,3 +236,14 @@ test("a typed name of a topic the goal has already counts once, also at the limi
   await assert.rejects(goals.updateGoal(KID, goal.id, { topicIds: ids, newTopics: ["Neu"] }, "kid"), /höchstens 10 Themen/);
   assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 10);
 });
+
+test("a goal that cannot be saved takes back the topics just made for it", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-1", subject: "fr", name: "Unité 1", status: "active", created: "2026-01-01" }]);
+  // goals.json is a folder: writing the goal fails after the new topic was made
+  await fs.rm(path.join(home, "kids", KID, "goals.json"), { force: true });
+  await fs.mkdir(path.join(home, "kids", KID, "goals.json"));
+  await assert.rejects(goals.addGoal(KID, { title: "X", subject: "fr", kind: "topic", newTopics: ["Unité 9"] }, "kid"));
+  assert.deepEqual((await storage.readKidFile(KID, "topics.json", [])).map((t) => t.name), ["Unité 1"]);
+  await fs.rm(path.join(home, "kids", KID, "goals.json"), { recursive: true, force: true });
+});

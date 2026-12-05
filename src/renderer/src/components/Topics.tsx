@@ -115,7 +115,7 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
         {others.length > 0 && (
           <Chips aria-label="Weitere Themen dieses Fachs">
             {others.map((t) => (
-              <SuggestChip key={t.id} type="button" disabled={full} onClick={() => choose({ id: t.id, name: t.name })}>
+              <SuggestChip key={t.id} type="button" disabled={full} onClick={() => add(t.id)}>
                 <Icon of={Plus} size={14} />{t.name}
               </SuggestChip>
             ))}

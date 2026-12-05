@@ -102,3 +102,13 @@ export const sameTopic = (topics: TopicLike[], a: string | undefined, b: string 
   const x = canonicalTopic(topics, a);
   return !!x && x.id === canonicalTopic(topics, b)?.id;
 };
+
+// ---------- A practice start (PracticeStart) and where it practises ----------
+// Every place that names a practice uses these, so a step, a goal, a topic and the whole subject never get mixed up.
+export type StartLike = { subjectId?: string; stepId?: string; goalId?: string; topicId?: string };
+// The practice page for the same scope (#practice/<subject>/<step, goal or topic>): to go on without Ibis.
+export const practicePage = (start: StartLike, subjectId: string): string =>
+  "practice/" + subjectId + (start.stepId ? "/" + start.stepId : start.goalId ? "/" + start.goalId : start.topicId ? "/" + start.topicId : "");
+// The start that repeats a practice: the one it was started with, else what an older version saved.
+export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartLike & { wholeSubject?: boolean } }): StartLike & { wholeSubject?: boolean } =>
+  p.again ?? (p.stepId ? { stepId: p.stepId } : p.topicIds?.length === 1 ? { topicId: p.topicIds[0] } : p.goalId ? { goalId: p.goalId } : p.subjectId ? { subjectId: p.subjectId } : {});
