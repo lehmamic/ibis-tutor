@@ -13,7 +13,7 @@ import { newId, pushEvent } from "./learning.ts";
 import { KidError } from "./errors.ts";
 import { fallbackSteps, homeworkStep, validatePlan } from "../shared/plan.ts";
 import { addDays, today } from "../shared/dates.ts";
-import { MAX_GOAL_TOPICS, canonicalTopic, goalLevels, liveScope } from "../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, goalLevels, liveScope, liveTopics, sameName } from "../shared/topics.ts";
 import type { Appointment, DayTimes, Goal, PlanStep, Profile, StepKind, Topic, TopicLevel } from "../shared/types.ts";
 
 export type Actor = "kid" | "ibis" | "app";
@@ -53,19 +53,25 @@ const locked = <T>(kidId: string, work: () => Promise<T>): Promise<T> => lockedK
 // closed without saving leaves no empty topic. Making a topic needs the content lock, and the lock order is always
 // content, then plan: so a change with new topics takes both, in that order.
 const cleanNames = (names: unknown[] | undefined) => (names ?? []).map((n) => cleanTopicName(n))
-  .filter((n, i, all) => n && all.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i).slice(0, MAX_GOAL_TOPICS); // the first spelling wins
+  .filter((n, i, all) => n && all.findIndex((m) => sameName(m, n)) === i).slice(0, MAX_GOAL_TOPICS); // the first spelling wins
 const lockedWith = <T>(kidId: string, names: string[], work: () => Promise<T>): Promise<T> =>
   names.length ? lockedKey(practiceLock(kidId), () => locked(kidId, work)) : locked(kidId, work);
-// Ids for the new names: an existing topic of the subject with that name, else a new one (owned by the kid).
-async function newTopicIds(kidId: string, subject: string, names: string[]): Promise<{ ids: string[]; made: string[] }> {
-  const ids: string[] = [], made: string[] = [];
-  const had = new Set((await readKidFile(kidId, "topics.json", [])).map((t) => t.id));
-  for (const name of names) {
+// The topics of a goal from the form: the picked ids and the typed names. A name of a topic the subject has
+// already counts as that topic, so the limit is checked on what the goal really gets. Only then are the names
+// that are really new made (owned by the kid). Callers hold the content lock when there are names.
+async function withNames(kidId: string, subject: string, ids: string[], names: string[]): Promise<{ ids: string[]; made: string[] }> {
+  const live = liveTopics(await readKidFile(kidId, "topics.json", [])).filter((t) => t.subject === subject);
+  const known = names.map((n) => live.find((t) => sameName(t.name, n))?.id);
+  const fresh = names.filter((_, i) => !known[i]);
+  const all = [...new Set([...ids, ...known.filter((id): id is string => !!id)])];
+  if (all.length + fresh.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
+  const made: string[] = [];
+  for (const name of fresh) {
     const t = await findOrMakeTopic(kidId, subject, name);
-    ids.push(t.id);
-    if (!had.has(t.id)) made.push(`«${t.name}» (${t.id})`);
+    all.push(t.id);
+    made.push(`«${t.name}» (${t.id})`);
   }
-  return { ids, made };
+  return { ids: all, made };
 }
 
 async function rules(kidId: string) {
@@ -87,10 +93,8 @@ export function addGoal(kidId: string, input: { title: string; subject: string; 
     if (kind === "exam" && (!date || date <= today())) throw new KidError("Eine Prüfung braucht ein Datum in der Zukunft.");
     const title = text(input.title, 80) || (kind === "exam" ? "Prüfung" : "Thema");
     const goal: Goal = { id: newId("g"), title, subject: input.subject, kind, targetDate: date, topics: cleanTopics(input.topics || []), status: "active", created: new Date().toISOString() };
-    let topicIds = await goalTopics(kidId, goal.subject, input.topicIds || [], by);
-    if (topicIds.length + names.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
-    const fresh = await newTopicIds(kidId, goal.subject, names); // last: only when everything else is fine
-    topicIds = [...new Set([...topicIds, ...fresh.ids])].slice(0, MAX_GOAL_TOPICS);
+    const fresh = await withNames(kidId, goal.subject, await goalTopics(kidId, goal.subject, input.topicIds || [], by), names); // last: only when everything else is fine
+    const topicIds = fresh.ids;
     if (topicIds.length) goal.topicIds = topicIds;
     if (kind === "exam") {
       const appointments = await readKidFile(kidId, "appointments.json", []);
@@ -123,11 +127,10 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     if (change.topics) goal.topics = cleanTopics(change.topics);
     if (change.subject) goal.subject = change.subject;
     // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
-    let topicIds = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds, by)
+    const given = change.topicIds ? await goalTopics(kidId, goal.subject, change.topicIds, by)
       : liveIds(await readKidFile(kidId, "topics.json", []), goal.subject, goal.topicIds ?? []);
-    if (topicIds.length + names.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
-    const fresh = await newTopicIds(kidId, goal.subject, names);
-    topicIds = [...new Set([...topicIds, ...fresh.ids])];
+    const fresh = await withNames(kidId, goal.subject, given, names);
+    const topicIds = fresh.ids;
     const all = await readKidFile(kidId, "topics.json", []);
     if (topicIds.length) goal.topicIds = topicIds; else delete goal.topicIds;
     if (change.date !== undefined) { if (change.date) goal.targetDate = change.date; else delete goal.targetDate; }

@@ -4,7 +4,7 @@
 //   useTopicsOf(ids, subject)                       the picks that count: the live topics of this subject
 //   useTopic(id)                                    the live topic an id stands for (merged ids lead on)
 import { useId, useRef, useState } from "react";
-import { MAX_GOAL_TOPICS, canonicalTopic } from "../../../shared/topics.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, sameName } from "../../../shared/topics.ts";
 import type { Goal, Topic } from "../../../shared/types.ts";
 import { useKid } from "../store.tsx";
 import { Dot, Muted, Stack } from "./ui.styled.tsx";
@@ -53,7 +53,7 @@ export const newTopicsOf = (fresh: NewTopic[], subject: string): string[] => fre
 export function TopicPicker({ subject, value, onChange, fresh, onFresh }: {
   subject: string; value: string[]; onChange: (ids: string[]) => void; fresh: NewTopic[]; onFresh: (fresh: NewTopic[]) => void;
 }) {
-  const { topics } = useKid();
+  const { topics, allTopics } = useKid();
   const label = useId();
   const box = useRef<HTMLDivElement>(null);
   const [field, setField] = useState(0); // a new key empties the place to type after each choice
@@ -66,12 +66,16 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh }: {
   const full = count >= MAX_GOAL_TOPICS; // more are not saved (goals.ts)
   const focusField = () => box.current?.querySelector("input")?.focus();
   const add = (id: string) => { if (!full && !picked.includes(id)) onChange([...value, id]); };
-  const remove = (id: string) => { onChange(value.filter((x) => canonicalTopic(topics, x)?.id !== id)); focusField(); };
-  const choose = ({ id, name }: ComboChoice) => {
+  // an old id of a merged topic counts as the topic it went into, as for the chips (useTopicsOf)
+  const remove = (id: string) => { onChange(value.filter((x) => canonicalTopic(allTopics, x)?.id !== id)); focusField(); };
+  // A typed name is first matched with the subject's topics, the chosen ones too (shared/topics.ts, sameName):
+  // only a name the subject does not have yet becomes a new topic.
+  const choose = ({ id, name }: ComboChoice, refocus = true) => {
     setField((n) => n + 1);
-    requestAnimationFrame(focusField); // keep typing: the next topic goes right after
-    if (id) return add(id);
-    if (!full && !names.some((n) => n.toLowerCase() === name.toLowerCase())) onFresh([...fresh, { subject, name }]);
+    if (refocus) requestAnimationFrame(focusField); // keep typing: the next topic goes right after
+    const known = id ?? own.find((t) => sameName(t.name, name))?.id;
+    if (known) return add(known);
+    if (!full && !names.some((n) => sameName(n, name))) onFresh([...fresh, { subject, name }]);
   };
   const drop = (name: string) => { onFresh(fresh.filter((n) => !(n.subject === subject && n.name === name))); focusField(); };
   return (
@@ -96,7 +100,7 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh }: {
           ))}
           {full
             ? <Muted $small>Mehr Themen gehen nicht.</Muted>
-            : <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema"
+            : <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema" onLeave={(name) => choose({ name }, false)}
                 placeholder={count ? "Noch ein Thema …" : own.length ? "Thema wählen oder neu eingeben …" : "Name eines neuen Themas …"}
                 options={others.map((t) => ({ value: t.id, label: t.name }))} onChange={choose} />}
         </TopicField>

@@ -143,3 +143,10 @@ export const TileAction = styled.span<{ $muted?: boolean }>`
   font-weight: 600;
   color: ${({ $muted }) => ($muted ? "var(--muted)" : "var(--blue)")};
 `;
+
+// The title of a goal, topic or step to practise, with the subject's dot.
+export const FocusTitle = styled.h1`
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+`;

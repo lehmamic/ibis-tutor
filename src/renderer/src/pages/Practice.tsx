@@ -17,7 +17,7 @@ import { TitleDot, TopicRow } from "./subjects.styled.tsx";
 import { Fold } from "../components/Fold.tsx";
 import { useGoalTopics } from "../components/Topics.tsx";
 import { useTopicStats, type TopicStats } from "../topicStats.ts";
-import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
+import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, FocusTitle, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
 import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
 import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
@@ -72,7 +72,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
       <Stack>
         <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Üben"}</a>
         <div>
-          <h1 style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}><TitleDot $color={subject.color} />{title}</h1>
+          <FocusTitle><TitleDot $color={subject.color} />{title}</FocusTitle>
           {(step || goal || topic) && <Muted>{where}</Muted>}
         </div>
         <Grid $min="220px">

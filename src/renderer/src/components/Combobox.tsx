@@ -5,11 +5,14 @@
 // Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
 // Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
+// Except in a tag field (onLeave): there the field only adds, the chip shows what was taken and ✕ takes it back,
+// so text left in it is taken rather than lost when the form is saved.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { css, styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { Check, ChevronDown, Icon, Plus } from "./Icon.tsx";
 import type { SelectOption } from "./Select.tsx";
+import { sameName } from "../../../shared/topics.ts";
 
 export type ComboChoice = { id?: string; name: string }; // id: an existing entry; without: a new name
 
@@ -62,12 +65,13 @@ type Props = {
   placeholder?: string;
   small?: boolean;
   bare?: boolean;           // no border and no arrow: it sits inside another field
+  onLeave?: (name: string) => void; // a tag field: text still typed when the field is left is taken (else it is dropped)
   "aria-label"?: string;
 };
 
-const same = (a: string, b: string) => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
+const same = sameName;
 
-export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, ...rest }: Props) {
+export function Combobox({ value, text, options, onChange, newLabel, placeholder, small, bare, onLeave, ...rest }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pop = usePopover(input);
   useFieldName(input, rest["aria-label"]);
@@ -115,7 +119,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
           value={typed} placeholder={placeholder} style={pop.field.style}
           onFocus={() => { setActive(0); pop.show(); }}
           onChange={(e) => { setTyped(e.target.value); setFilter(e.target.value.trim()); setActive(0); pop.show(); }}
-          onBlur={(e) => { if (!document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) undo(); }}
+          onBlur={(e) => {
+            if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
+            if (onLeave && name) { pop.hide(); setFilter(""); onLeave(name); } else undo();
+          }}
           onKeyDown={onKeyDown} />
         <Icon of={ChevronDown} size={small ? 16 : 18} />
       </Wrap>

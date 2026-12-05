@@ -11,6 +11,10 @@ type TopicLike = { id: string; mergedInto?: string };
 // A learning goal is about at most this many topics (goals.ts checks it, the goal form stops there).
 export const MAX_GOAL_TOPICS = 10;
 
+// Two names of a subject or topic are the same when they differ only in capitals or accents («unité» = «Unite»).
+// The one rule for every place that matches a typed name: making a topic, the goal form, the material approval.
+export const sameName = (a: string, b: string): boolean => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
+
 // The live topic for an id (following merges), or undefined when there is none.
 export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;
