@@ -41,11 +41,15 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
   const [mode, setMode] = useState<"mixed" | "flashcards" | null>(null);
   const [error, setError] = useState("");
   const [wide, setWide] = useState(false); // the kid chose the whole subject this once, for the ways that are too thin
-  const subject = subjects.find((s) => s.id === subjectId);
-  const step = focus ? plan.find((s) => s.id === focus && s.subject === subjectId) : undefined;
-  const goal = focus && !step ? goals.find((g) => g.id === focus && g.subject === subjectId && g.status === "active") : undefined;
-  const found = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined; // a merged topic leads to the one that took over
-  const topic = found?.subject === subjectId ? found : undefined;
+  // The focus is looked up in every subject: a goal moved to another subject, or a merged topic, leads on to where
+  // it is now. A focus that is gone says so: it never becomes the whole subject by itself.
+  const step = focus ? plan.find((s) => s.id === focus) : undefined;
+  const goal = focus && !step ? goals.find((g) => g.id === focus && g.status === "active") : undefined;
+  const topic = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined; // a merged topic leads to the one that took over
+  const at = step?.subject ?? goal?.subject ?? topic?.subject ?? subjectId;
+  const here = step?.id ?? goal?.id ?? topic?.id;
+  useEffect(() => { if (here && (at !== subjectId || here !== focus)) goTo(`practice/${at}/${here}`); }, [at, here, subjectId, focus]);
+  const subject = subjects.find((s) => s.id === at);
   const scope = step ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)))
     : goal ? liveScope(allTopics, practiceScope(undefined, goal)) : topic ? [topic.id] : [];
   const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) => (subject ? scopeItems(allTopics, subject.id, s, items).length : 0);
@@ -58,6 +62,12 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
   const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
   const withIbis = async (start: PracticeStart) => setError((await startWith(profile.id, start)) || "");
   const tickable = !!step && ALONE_KINDS.includes(step.kind);
+  if (focus && !here) return (
+    <Stack>
+      <a href="#practice">← Üben</a>
+      <Notice $tone="warm">Das gibt es nicht mehr: Das Ziel ist erledigt oder gelöscht, oder das Thema wurde entfernt. <a href="#practice">Wähl auf «Üben» etwas Neues.</a></Notice>
+    </Stack>
+  );
   if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
 
   if (subject) {

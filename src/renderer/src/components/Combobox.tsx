@@ -77,12 +77,15 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   useFieldName(input, rest["aria-label"]);
   const listId = useId();
   const [typed, setTyped] = useState(text);
-  const [filter, setFilter] = useState(""); // what the kid typed since opening ("" shows all)
+
   const [active, setActive] = useState(0);
   useEffect(() => setTyped(text), [text]);
   useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
+  // The list is filtered by what was typed, as long as it differs from the chosen entry (so opening shows all).
+  // Derived, never kept apart: the field and the list always agree (also in a tag field, where text stays).
+  const filter = name === text.trim() ? "" : name;
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
   const offerNew = !!name && !options.some((o) => same(o.label, name));
   const count = shown.length + (offerNew ? 1 : 0);
@@ -91,12 +94,11 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
 
   const choose = (choice: ComboChoice) => {
     pop.hide();
-    setFilter("");
     setTyped(choice.name);
     if (choice.id ? choice.id !== value : !same(choice.name, text) || !!value) onChange(choice);
   };
   const chooseAt = (i: number) => (i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name }));
-  const undo = () => { setTyped(text); setFilter(""); pop.hide(); };
+  const undo = () => { setTyped(text); pop.hide(); };
   // Enter without a list: the entry with exactly that name, else the new name.
   const commit = () => {
     if (!name) return undo();
@@ -119,10 +121,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
           aria-activedescendant={pop.open && count ? optionId(active) : undefined} aria-label={rest["aria-label"]}
           value={typed} placeholder={placeholder} style={pop.field.style}
           onFocus={() => { setActive(0); pop.show(); }}
-          onChange={(e) => { setTyped(e.target.value); setFilter(e.target.value.trim()); setActive(0); pop.show(); }}
+          onChange={(e) => { setTyped(e.target.value); setActive(0); pop.show(); }}
           onBlur={(e) => {
             if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
-            if (onTyped) { pop.hide(); setFilter(""); } else undo();
+            if (onTyped) pop.hide(); else undo();
           }}
           onKeyDown={onKeyDown} />
         <Icon of={ChevronDown} size={small ? 16 : 18} />
