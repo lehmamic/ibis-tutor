@@ -261,6 +261,10 @@ export function updateStep(kidId: string, stepId: string, change: { status?: Pla
       step.status = change.status;
       if (change.status === "done") step.doneAt = new Date().toISOString(); else delete step.doneAt;
       const goal = reopened && step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
+      // the rule of updateGoal for open steps: none on or after the exam (it may have moved since)
+      if (goal?.kind === "exam" && goal.targetDate && step.date >= goal.targetDate) {
+        throw by === "kid" ? new KidError("Dieser Schritt liegt nach der Prüfung. Verschieb ihn zuerst oder lass ihn erledigt.") : new Error(`Step ${step.id} is on or after the exam date ${goal.targetDate}. Move it first (date) or leave it.`);
+      }
       if (goal) alignStep(await readKidFile(kidId, "topics.json", []), goal, step);
     }
     if (change.result) step.result = { right: Math.max(0, Number(change.result.right) || 0), total: Math.max(0, Number(change.result.total) || 0), sessionFile: change.result.sessionFile, worksheetId: change.result.worksheetId };

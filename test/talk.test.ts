@@ -177,12 +177,11 @@ test("start_practice hands the panel to the practice, also for one topic", async
   assert.equal(host.view().practice?.topicId, undefined);
   await assert.rejects(host.startPractice({ goalId: "g-x" }), /Lernziel gibt es nicht mehr/);
   await assert.rejects(host.startPractice({ goalId: "g-t", subjectId: "ma" }), /anderen Fach/);
-  // One topic for a goal: the topic is practised, the goal is what it counts for
-  await host.startPractice({ goalId: "g-w", topicId: "tp-a" });
+  // A topic wins over a goal given with it (no special case): a finished goal does not matter then
+  await host.startPractice({ goalId: "g-x", topicId: "tp-a" });
   assert.equal(host.view().practice?.topicId, "tp-a");
-  assert.match(practiceStart(), /learning goal "Alles"\. Only the topics "Unité 2"/);
-  await host.startPractice({ goalId: "g-x", topicId: "tp-a" }); // the goal is over: the topic is still practised
-  assert.equal(host.view().practice?.topicId, "tp-a");
+  assert.match(practiceStart(), /Only the topics "Unité 2"/);
+  assert.doesNotMatch(practiceStart(), /learning goal/);
   await client.close();
   host.close();
   server.stop();

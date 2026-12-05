@@ -260,3 +260,13 @@ test("a step opened again belongs to its goal as it is now: subject and topic fo
   step = await goals.updateStep(KID, steps[0].id, { status: "open" }, "kid");
   assert.equal(step.subject, "ma");
 });
+
+test("a step done after the exam was moved earlier is not opened again after the exam", async () => {
+  await setUp();
+  const { goal, steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: schoolDay(14) }, "kid");
+  const last = steps.sort((a, b) => b.date.localeCompare(a.date))[0];
+  await goals.updateStep(KID, last.id, { status: "done" }, "kid");
+  await goals.updateGoal(KID, goal.id, { date: schoolDay(2) }, "kid");
+  if (last.date >= schoolDay(2)) await assert.rejects(goals.updateStep(KID, last.id, { status: "open" }, "kid"), /nach der Prüfung/);
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === last.id)?.status, "done");
+});

@@ -268,11 +268,10 @@ export class IbisHost {
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
     if (step) subjectId = step.subject;
-    // A learning goal: its topics, mixed. With a topic too (one topic for this exam), the topic is the scope and the
-    // goal is what the result counts for. The order everywhere: step, topic, goal (shared/topics.ts, practicePage).
+    // A learning goal: its topics, mixed. The order everywhere: step, topic, goal (shared/topics.ts, practicePage).
+    // A topic wins over a goal given with it (as on the practice page, which knows one of them): no special case.
     const goals = await readKidFile(this.kidId, "goals.json", []);
-    // With a topic the goal is only what it counts for: a goal finished meanwhile drops out, the topic is practised.
-    const goal = input.goalId && !step ? goals.find((g) => g.id === input.goalId && g.status === "active") : undefined;
+    const goal = input.goalId && !step && !topic ? goals.find((g) => g.id === input.goalId && g.status === "active") : undefined;
     if (input.goalId && !step && !topic && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     if (goal && subjectId && goal.subject !== subjectId) throw new KidError("Dieses Lernziel gehört zu einem anderen Fach.");
     if (goal) subjectId = goal.subject;
