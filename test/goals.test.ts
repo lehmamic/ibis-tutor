@@ -237,3 +237,36 @@ test("a typed name of a topic the goal has already counts once, also at the limi
   assert.equal((await storage.readKidFile(KID, "topics.json", [])).length, 10);
 });
 
+
+test("a step opened again belongs to its goal as it is now: subject and topic follow", async () => {
+  await setUp();
+  await storage.writeKidFile(KID, "subjects.json", [
+    { id: "fr", name: "Französisch", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 },
+    { id: "ma", name: "Mathe", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 }]);
+  await storage.writeKidFile(KID, "topics.json", [
+    { id: "tp-a", subject: "fr", name: "Unité 1", status: "active", created: "2026-01-01" },
+    { id: "tp-b", subject: "fr", name: "Unité 2", status: "active", created: "2026-01-01" },
+    { id: "tp-m", subject: "ma", name: "Brüche", status: "active", created: "2026-01-01" }]);
+  const { goal, steps } = await goals.addGoal(KID, { title: "Test", subject: "fr", kind: "topic", topicIds: ["tp-a", "tp-b"] }, "kid");
+  const plan = await storage.readKidFile(KID, "plan.json", []);
+  plan[0].topicId = "tp-a";
+  await storage.writeKidFile(KID, "plan.json", plan);
+  await goals.updateStep(KID, steps[0].id, { status: "done" }, "kid");
+  await goals.updateGoal(KID, goal.id, { topicIds: ["tp-b"] }, "kid"); // A is no longer a topic of the goal
+  let step = await goals.updateStep(KID, steps[0].id, { status: "open" }, "kid");
+  assert.equal(step.topicId, undefined); // practises the goal's topics now, not the old A
+  await goals.updateStep(KID, steps[0].id, { status: "done" }, "kid");
+  await goals.updateGoal(KID, goal.id, { subject: "ma", topicIds: ["tp-m"] }, "kid");
+  step = await goals.updateStep(KID, steps[0].id, { status: "open" }, "kid");
+  assert.equal(step.subject, "ma");
+});
+
+test("a step done after the exam was moved earlier is not opened again after the exam", async () => {
+  await setUp();
+  const { goal, steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: schoolDay(14) }, "kid");
+  const last = steps.sort((a, b) => b.date.localeCompare(a.date))[0];
+  await goals.updateStep(KID, last.id, { status: "done" }, "kid");
+  await goals.updateGoal(KID, goal.id, { date: schoolDay(2) }, "kid");
+  if (last.date >= schoolDay(2)) await assert.rejects(goals.updateStep(KID, last.id, { status: "open" }, "kid"), /nach der Prüfung/);
+  assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === last.id)?.status, "done");
+});

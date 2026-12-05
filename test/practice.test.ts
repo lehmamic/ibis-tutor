@@ -259,6 +259,8 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   assert.equal((await call("show_task", { wordId: "w-2" })).error, true);
   assert.equal((await call("show_task", { taskId: "t-1" })).error, false);
   assert.match((await call("get_learner")).text, /"onlyTopics":\["Unité 2"\]/);
+  const fr = JSON.parse((await call("get_learner")).text).subjects.find((x: { id: string }) => x.id === "fr");
+  assert.deepEqual([fr.tasks, fr.words, fr.dueWords], [1, 1, 1]); // counted like list_tasks and list_due_words: only the topic
 
   await client.close();
   await server.stop();

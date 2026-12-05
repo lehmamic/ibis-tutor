@@ -9,7 +9,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { failed, type Goal, type Subject, type Topic } from "../../../shared/types.ts";
 import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
-import { canonicalTopic, sheetTopic } from "../../../shared/topics.ts";
+import { canonicalTopic, scopeEnough, sheetTopic } from "../../../shared/topics.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
@@ -199,7 +199,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
       <Sheet>
         <Spread>
           <h2>Gemischtes Arbeitsblatt</h2>
-          <Button $variant="ghost" $small disabled={making || n.tasks < 4} onClick={makeSheet}><Icon of={Printer} size={16} /> {making ? "Wird erstellt …" : "Neues Blatt"}</Button>
+          <Button $variant="ghost" $small disabled={making || !scopeEnough("sheet", n.tasks, 0)} onClick={makeSheet}><Icon of={Printer} size={16} /> {making ? "Wird erstellt …" : "Neues Blatt"}</Button>
         </Spread>
         <Muted $small>Aufgaben aus dem ganzen Fach. Ein Blatt zu einem Thema machst du auf der Seite des Themas.</Muted>
         {sheetError && <ErrorText role="alert"><Icon of={TriangleAlert} size={14} /> {sheetError}</ErrorText>}
@@ -325,7 +325,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
         </div>
         <Row>
           <Button onClick={practise} disabled={!tasks.length && !words.length}><Icon of={Sparkles} size={18} /> Mit Ibis üben</Button>
-          <Button $variant="ghost" onClick={sheet} disabled={busy || tasks.length < 4}><Icon of={Printer} size={18} /> Arbeitsblatt</Button>
+          <Button $variant="ghost" onClick={sheet} disabled={busy || !scopeEnough("sheet", tasks.length, 0)}><Icon of={Printer} size={18} /> Arbeitsblatt</Button>
           <Menu label={`Mehr zu ${topic.name}`} items={[
             { label: making ? "Ibis macht schon neue Übungen" : "Neue Übungen machen", icon: WandSparkles, onSelect: exercises, disabled: busy || making || (!tasks.length && !words.length) },
             { label: "Umbenennen", icon: Pencil, onSelect: () => setDialog("rename") },

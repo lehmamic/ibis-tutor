@@ -199,8 +199,18 @@ handle("kids:delete", async (id: string) => {
 
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
 // A practice by itself (Practice page) is over: session, stars, flashcards and level (see practiceResult.ts).
-handle("session:save", (id: string, session: Session, level?: number) =>
-  recordPractice(storage.checkId(id), session, typeof level === "number" ? level : undefined));
+// A practice done alone: saved, and Ibis hears it like every other thing the kid does by hand.
+handle("session:save", async (id: string, session: Session, level?: number) => {
+  const kid = storage.checkId(id);
+  // goal and topic are only names to look up: anything that is not an id of this kid falls away
+  const goals = await storage.readKidFile(kid, "goals.json", []), all = await topics.readTopics(kid);
+  const clean: Session = { ...session, goalId: goals.some((g) => g.id === session.goalId) ? session.goalId : undefined, topicId: all.some((t) => t.id === session.topicId) ? session.topicId : undefined };
+  const done = await recordPractice(kid, clean, typeof level === "number" ? level : undefined);
+  const subject = (await storage.readKidFile(kid, "subjects.json", [])).find((s) => s.id === session.subject);
+  const covers = topics.scopeText(all, goals, clean), n = (x: unknown) => Math.max(0, Math.floor(Number(x) || 0));
+  if (subject) await pushEvent(kid, `Kid practised alone (${session.mode === "flashcards" ? "flashcards" : "mixed"}, ${subject.name}${covers ? ", " + covers : ""}): ${n(session.correct)} of ${n(session.total)} right.`);
+  return done;
+});
 // The kid adds a subject on the Fächer page (see subjects.ts).
 handle("subjects:add", async (id: string, d: { name: string; book: string; color: string }) => {
   const kid = storage.checkId(id);

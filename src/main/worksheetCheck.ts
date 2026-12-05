@@ -5,8 +5,7 @@
 //  2. mergeCheck compares that with the solutions saved with the sheet (check.ts, like in a practice).
 //     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
 //  3. applyCheck saves the result like a practice session and ticks off the plan step.
-//     A free sheet (made without a step) ticks off the next open step that practises the same:
-//     same subject (and goal), the sheet's topic, a tag of the sheet in the step's focus, or a mixed step for a mixed sheet.
+//     A free sheet (made without a step) ticks off the next open step whose scope holds all its tasks (stepForSheet).
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -81,7 +80,7 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
   const taskTopics = sheetTaskTopics(sheet, kid.tasks); // the topics its tasks have now, not when it was printed
   const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId));
   const kinds: PlanStep["kind"][] = sheet.test ? ["practiceTest"] : ["practice", "review", "worksheet"];
-  const scopeOf = (s: PlanStep) => liveScope(allTopics, practiceScope(s, goals.find((g) => g.id === s.goalId)));
+  const scopeOf = (s: PlanStep) => practiceScope(allTopics, s, goals.find((g) => g.id === s.goalId));
   const width = (s: PlanStep) => scopeOf(s).length || Infinity;
   return plan
     .filter((s) => s.status === "open" && s.subject === sheet.subject && kinds.includes(s.kind) && !taken.has(s.id) && (!sheet.goalId || s.goalId === sheet.goalId))

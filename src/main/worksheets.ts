@@ -58,7 +58,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   const goalId = step?.goalId ?? input.goalId;
   const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
   if (goalId && goal?.subject !== subject.id) throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`); // only Ibis can pass a wrong one
-  const outer = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const outer = input.wholeSubject ? [] : practiceScope(topics, step, goal);
   const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
   // The topic given (only Ibis passes one that can be wrong; the app passes checked ones): a live topic of this
   // subject inside the step's or goal's scope (a merged id leads on). The errors are for Ibis.
@@ -106,7 +106,7 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Unknown subject");
   const topics = await readTopics(kidId);
-  const scope = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const scope = input.wholeSubject ? [] : practiceScope(topics, step, goal);
   let pool = scopeItems(topics, subject.id, scope, await readKidFile(kidId, "tasks.json", []));
   if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(scope.length
     ? `Zu «${scope.map((id) => topics.find((t) => t.id === id)?.name).join(", ")}» gibt es noch zu wenig Aufgaben für ein Blatt.`

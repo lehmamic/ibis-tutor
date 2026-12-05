@@ -15,7 +15,7 @@ import { Bar, Button, Dot, Eyebrow, Grid, Muted, Notice, Pill, Row, Sheet, Sprea
 import { LevelBoxes, PlanHead, SubjectCard } from "./pages.styled.tsx";
 import { TitleDot, TopicRow } from "./subjects.styled.tsx";
 import { Fold } from "../components/Fold.tsx";
-import { useGoalTopics } from "../components/Topics.tsx";
+import { ScopePath, scopeHref, useGoalTopics } from "../components/Topics.tsx";
 import { useTopicStats, type TopicStats } from "../topicStats.ts";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, FocusTitle, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
 import { checkNumber, checkWord, type CheckResult } from "../../../shared/check.ts";
@@ -23,7 +23,7 @@ import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { dueWords, nextDifficulty, starsFor } from "../../../shared/progress.ts";
 import { pickTasks, wordTask } from "../../../shared/content.ts";
 import { startWith } from "./Tutor.tsx";
-import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems } from "../../../shared/topics.ts";
+import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from "../../../shared/topics.ts";
 import { ALONE_KINDS } from "../../../shared/plan.ts";
 import { Archive, ArrowRight, CalendarDays, ClipboardCheck, Icon, Layers, Lightbulb, MessageCircleQuestion, Sparkles, Star, Target } from "../components/Icon.tsx";
 
@@ -50,15 +50,14 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
   const here = step?.id ?? goal?.id ?? topic?.id;
   useEffect(() => { if (here && (at !== subjectId || here !== focus)) goTo(`practice/${at}/${here}`); }, [at, here, subjectId, focus]);
   const subject = subjects.find((s) => s.id === at);
-  const scope = step ? liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)))
-    : goal ? liveScope(allTopics, practiceScope(undefined, goal)) : topic ? [topic.id] : [];
+  const scope = step ? practiceScope(allTopics, step, goals.find((g) => g.id === step.goalId))
+    : goal ? practiceScope(allTopics, undefined, goal) : topic ? [topic.id] : [];
   const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) => (subject ? scopeItems(allTopics, subject.id, s, items).length : 0);
-  // Each way by the same rule as its start (scopeEnough): with Ibis (the step's way), mixed (tasks), flashcards (words).
+  // Each way by the same rule as its start and as the step card (shared/topics.ts, scopeWays): with Ibis (the step's
+  // way), mixed (tasks), flashcards (words). «ganzes Fach» is offered and widens only where the subject has enough.
   const use = step?.kind === "flashcards" ? "flashcards" : "screen";
-  // A way is thin when its topics have too little but the whole subject has enough: only then does widening help.
-  const enough = (s: string[]) => ({ ibis: scopeEnough(use, n(s, tasks), n(s, words)), mixed: n(s, tasks) > 0, flashcards: n(s, words) > 0 });
-  const inTopics = enough(scope), inSubject = enough([]);
-  const thin = { ibis: !inTopics.ibis && inSubject.ibis, mixed: !inTopics.mixed && inSubject.mixed, flashcards: !inTopics.flashcards && inSubject.flashcards };
+  const check = scopeWays(allTopics, at ?? "", scope, { ibis: use, mixed: "mixed", flashcards: "flashcards" }, tasks, words);
+  const thin = { ibis: check.ibis.widen, mixed: check.mixed.widen, flashcards: check.flashcards.widen };
   const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
   const withIbis = async (start: PracticeStart) => setError((await startWith(profile.id, start)) || "");
   const tickable = !!step && ALONE_KINDS.includes(step.kind);
@@ -68,23 +67,23 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
       <Notice $tone="warm">Das gibt es nicht mehr: Das Ziel ist erledigt oder gelöscht, oder das Thema wurde entfernt. <a href="#practice">Wähl auf «Üben» etwas Neues.</a></Notice>
     </Stack>
   );
-  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
+  if (subject && mode) return <Round key={subject.id + mode} subject={subject} mode={mode} stepId={tickable ? step!.id : undefined} goalId={wide && thin[mode] ? undefined : step?.goalId ?? goal?.id} scope={scopeFor(mode)} onEnd={() => setMode(null)} />;
 
   if (subject) {
     const hasTasks = n(scopeFor("mixed"), tasks) > 0, hasWords = n(scopeFor("flashcards"), words) > 0;
     const ibisOk = scopeEnough(use, n(scopeFor("ibis"), tasks), n(scopeFor("ibis"), words)); // the same rule as the start (host.ts)
     const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
-    const anyThin = scope.length > 0 && (thin.ibis || thin.mixed || thin.flashcards);
+    const anyThin = thin.ibis || thin.mixed || thin.flashcards;
+    const subjectEmpty = !scopeEnough(use, n([], tasks), n([], words)); // the whole subject has nothing for this way either
     const ibisStart: PracticeStart = step ? { stepId: step.id, mode: step.kind === "practiceTest" ? "test" : "learn" }
       : goal ? { goalId: goal.id } : topic ? { topicId: topic.id } : { subjectId: subject.id };
     const title = step ? step.title : goal ? goal.title : topic ? topic.name : subject.name + " üben";
-    const where = topic ? subject.name : `${subject.name}${names ? " › " + names : goal || step ? " · ganzes Fach" : ""}`;
     return (
       <Stack>
         <a href={step ? "#overview" : "#practice"}>{step ? "← Heute" : "← Üben"}</a>
         <div>
           <FocusTitle><TitleDot $color={subject.color} />{title}</FocusTitle>
-          {(step || goal || topic) && <Muted>{where}</Muted>}
+          {(step || goal || topic) && <Muted><ScopePath subject={subject} scope={topic ? [] : scope} whole={!topic} /></Muted>}
         </div>
         <Grid $min="220px">
           <SubjectCard disabled={!ibisOk} onClick={() => withIbis({ ...ibisStart, ...(wide && thin.ibis ? { wholeSubject: true } : {}) })}><h3><Icon of={Sparkles} size={20} /> Mit Ibis üben</h3><Muted $small>Ibis führt dich durch die Übung und hilft, wenn du feststeckst.</Muted></SubjectCard>
@@ -95,8 +94,8 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
         {/* every way the page shows has its own check (thin); «ganzes Fach» widens only the thin ones (scopeFor) */}
         {anyThin && (wide
           ? <Muted $small role="status">{thin.ibis ? "Diesmal übst du das ganze Fach." : "Was zu den Themen fehlt, übst du diesmal im ganzen Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
-          : <Notice $tone="warm">Zu «{names}» gibt es noch {thin.mixed && thin.flashcards ? "nichts zum Üben" : thin.mixed ? "keine Aufgaben" : "keine Wörter für die Lernkartei"}. Lass auf der <a href={`#subjects/${subject.id}/${scope[0]}`}>Themenseite</a> neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>)}
-        {!inSubject.ibis && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
+          : <Notice $tone="warm">Zu «{names}» gibt es noch {thin.mixed && thin.flashcards ? "nichts zum Üben" : thin.mixed ? "keine Aufgaben" : "keine Wörter für die Lernkartei"}. Lass auf der <a href={scopeHref(subject.id, scope)}>{scope.length === 1 ? "Themenseite" : "Fachseite"}</a> neue Übungen machen, oder <Button $small $variant="ghost" onClick={() => setWide(true)}>übe diesmal das ganze Fach</Button></Notice>)}
+        {subjectEmpty && <Notice $tone="warm">Für dieses Fach gibt es noch nichts zum Üben. <a href="#material">Lade Material hoch</a>.</Notice>}
       </Stack>
     );
   }
@@ -216,7 +215,7 @@ function EarlierTopic({ topic, stats }: { topic: Topic; stats: TopicStats }) {
   );
 }
 
-function Round({ subject, mode, stepId, scope, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; scope: string[]; onEnd: () => void }) {
+function Round({ subject, mode, stepId, goalId, scope, onEnd }: { subject: Subject; mode: "mixed" | "flashcards"; stepId?: string; goalId?: string; scope: string[]; onEnd: () => void }) {
   const { profile, setProfile, tasks, words, cards, allTopics, reload } = useKid();
   // Only the step's scope (never widened by itself: the page offers the whole subject when the scope is empty).
   const pool = <T extends { subject: string; topicId?: string }>(all: T[]): T[] => scopeItems(allTopics, subject.id, scope, all);
@@ -244,6 +243,7 @@ function Round({ subject, mode, stepId, scope, onEnd }: { subject: Subject; mode
   const save = (all: SessionTask[], whole: boolean) => ibis.saveSession(profile.id, {
     subject: subject.id, mode: mode === "flashcards" ? "flashcards" : "mixed", date: new Date().toISOString(),
     total: all.length, correct: all.filter((r) => r.correct).length, stars, tasks: all, ...(stepId && whole ? { stepId } : {}),
+    ...(goalId ? { goalId } : {}), ...(scope.length === 1 ? { topicId: scope[0] } : {}), // as a practice with Ibis saves it (practice.ts, saveRuns)
   }, level !== subject.level ? level : undefined);
   const unsaved = useRef<null | (() => void)>(null);
   unsaved.current = results.length && !saved ? () => { void save(results, false).then(() => reload()); } : null;

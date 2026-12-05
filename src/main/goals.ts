@@ -37,6 +37,14 @@ const stepTopicOf = (topics: Topic[], goal: Goal, id: string | undefined): strin
   const t = canonicalTopic(topics, id);
   return t && (goal.topicIds ?? []).some((g) => canonicalTopic(topics, g)?.id === t.id) ? t.id : undefined;
 };
+// An open step belongs to its goal as it is now: the goal's subject, and a topic only if the goal still has it
+// (else the goal's topics are practised). The one rule for every way a step is open: the goal changes, or a done or
+// skipped step is opened again. Done steps stay as they were done (history).
+const alignStep = (topics: Topic[], goal: Goal, step: PlanStep): void => {
+  step.subject = goal.subject;
+  const topicId = stepTopicOf(topics, goal, step.topicId);
+  if (topicId) step.topicId = topicId; else delete step.topicId;
+};
 async function goalTopics(kidId: string, subject: string, ids: unknown[], by: Actor): Promise<string[]> {
   const topics = await readKidFile(kidId, "topics.json", []);
   const found = ids.map((id) => canonicalTopic(topics, typeof id === "string" ? id : undefined));
@@ -148,11 +156,7 @@ export function updateGoal(kidId: string, goalId: string, change: { title?: stri
     const removed = plan.filter(late).length;
     // Open steps go along: a topic the goal no longer has is dropped (the step then practises the goal's topics,
     // the whole subject when it has none; shared/topics.ts, practiceScope).
-    for (const s of plan) if (s.goalId === goalId && s.status === "open") {
-      s.subject = goal.subject;
-      const topicId = stepTopicOf(all, goal, s.topicId);
-      if (topicId) s.topicId = topicId; else delete s.topicId;
-    }
+    for (const s of plan) if (s.goalId === goalId && s.status === "open") alignStep(all, goal, s);
     await writeKidFile(kidId, "plan.json", plan.filter((s) => !late(s)));
     const what = [before.title !== goal.title && `title "${before.title}" → "${goal.title}"`, before.date !== goal.targetDate && `date ${before.date ?? "none"} → ${goal.targetDate ?? "none"}`,
       before.topicIds.join() !== topicIds.join() && `topicIds [${before.topicIds.join(", ")}] → [${topicIds.join(", ")}]`,
@@ -253,8 +257,15 @@ export function updateStep(kidId: string, stepId: string, change: { status?: Pla
       step.date = change.date;
     }
     if (change.status && ["open", "done", "skipped"].includes(change.status)) {
+      const reopened = change.status === "open" && step.status !== "open";
       step.status = change.status;
       if (change.status === "done") step.doneAt = new Date().toISOString(); else delete step.doneAt;
+      const goal = reopened && step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
+      // the rule of updateGoal for open steps: none on or after the exam (it may have moved since)
+      if (goal?.kind === "exam" && goal.targetDate && step.date >= goal.targetDate) {
+        throw by === "kid" ? new KidError("Dieser Schritt liegt nach der Prüfung. Verschieb ihn zuerst oder lass ihn erledigt.") : new Error(`Step ${step.id} is on or after the exam date ${goal.targetDate}. Move it first (date) or leave it.`);
+      }
+      if (goal) alignStep(await readKidFile(kidId, "topics.json", []), goal, step);
     }
     if (change.result) step.result = { right: Math.max(0, Number(change.result.right) || 0), total: Math.max(0, Number(change.result.total) || 0), sessionFile: change.result.sessionFile, worksheetId: change.result.worksheetId };
     if (change.medium === "paper" || change.medium === "screen") step.medium = change.medium;
