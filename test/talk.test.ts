@@ -172,6 +172,7 @@ test("start_practice hands the panel to the practice, also for one topic", async
   await host.startPractice({ goalId: "g-w" });
   assert.equal(host.view().practice?.topicId, undefined);
   await assert.rejects(host.startPractice({ goalId: "g-x" }), /Lernziel gibt es nicht mehr/);
+  await assert.rejects(host.startPractice({ goalId: "g-t", subjectId: "ma" }), /anderen Fach/);
   await client.close();
   host.close();
   server.stop();

@@ -4,6 +4,7 @@
 //
 // Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
 // Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
+// In a tag field nothing is marked until the arrow keys move: Enter then takes what was typed, never another entry.
 // Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
 // In a tag field (onTyped) the text stays when the field is left, but is not taken either: the field reports it,
 // and the form asks the kid to press Enter or clear it before saving. Nothing is decided for the kid.
@@ -78,7 +79,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   const listId = useId();
   const [typed, setTyped] = useState(text);
 
-  const [active, setActive] = useState(0);
+  // In a tag field no entry is marked until the kid moves with the arrow keys (-1): Enter takes the marked entry,
+  // and without one what was typed (the entry with exactly that name, else the new name), as the hint below says.
+  const none = onTyped ? -1 : 0;
+  const [active, setActive] = useState(none);
   useEffect(() => setTyped(text), [text]);
   useEffect(() => onTyped?.(typed.trim()), [typed]);
 
@@ -99,7 +103,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   };
   const chooseAt = (i: number) => (i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name }));
   const undo = () => { setTyped(text); pop.hide(); };
-  // Enter without a list: the entry with exactly that name, else the new name.
+  // Enter without a marked entry: the entry with exactly that name, else the new name. Empty: nothing.
   const commit = () => {
     if (!name) return undo();
     const exact = options.find((o) => same(o.label, name));
@@ -107,10 +111,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const move = (i: number) => { e.preventDefault(); if (!pop.open) pop.show(); setActive(Math.min(Math.max(i, 0), count - 1)); };
+    const move = (i: number) => { e.preventDefault(); if (!pop.open) pop.show(); setActive(Math.min(Math.max(i, none), count - 1)); };
     if (e.key === "ArrowDown") move(pop.open ? active + 1 : 0);
     else if (e.key === "ArrowUp") move(active - 1);
-    else if (e.key === "Enter") { e.preventDefault(); if (pop.open && count) chooseAt(active); else commit(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (pop.open && count && active >= 0) chooseAt(active); else commit(); }
     else if (e.key === "Escape") undo();
   };
 
@@ -118,10 +122,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
     <>
       <Wrap $small={small} $bare={bare}>
         <input ref={input} role="combobox" aria-autocomplete="list" aria-expanded={pop.open} aria-controls={pop.panel.id}
-          aria-activedescendant={pop.open && count ? optionId(active) : undefined} aria-label={rest["aria-label"]}
+          aria-activedescendant={pop.open && count && active >= 0 ? optionId(active) : undefined} aria-label={rest["aria-label"]}
           value={typed} placeholder={placeholder} style={pop.field.style}
-          onFocus={() => { setActive(0); pop.show(); }}
-          onChange={(e) => { setTyped(e.target.value); setActive(0); pop.show(); }}
+          onFocus={() => { setActive(none); pop.show(); }}
+          onChange={(e) => { setTyped(e.target.value); setActive(none); pop.show(); }}
           onBlur={(e) => {
             if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
             if (onTyped) pop.hide(); else undo();

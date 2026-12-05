@@ -270,6 +270,7 @@ export class IbisHost {
     // A learning goal from the practice page: its topics, mixed (a step or a topic wins).
     const goal = input.goalId && !step && !topic ? (await readKidFile(this.kidId, "goals.json", [])).find((g) => g.id === input.goalId && g.status === "active") : undefined;
     if (input.goalId && !step && !topic && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
+    if (goal && subjectId && goal.subject !== subjectId) throw new KidError("Dieses Lernziel gehört zu einem anderen Fach.");
     if (goal) subjectId = goal.subject;
     const mode = input.mode ?? (step?.kind === "practiceTest" ? "test" : "learn");
     const subjects = await readKidFile(this.kidId, "subjects.json", []);

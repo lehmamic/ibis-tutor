@@ -77,13 +77,15 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
   const [typing, setTyping] = useState("");
   useEffect(() => onTyping(typing), [typing]);
   useEffect(() => { setField((n) => n + 1); setTyping(""); }, [subject]); // another subject: the field starts empty
+  // The field is emptied only when the name was taken (or is there already); a full goal keeps the text.
   const choose = ({ id, name }: ComboChoice) => {
+    const known = id ?? own.find((t) => sameName(t.name, name))?.id;
+    const there = known ? picked.includes(known) : names.some((n) => sameName(n, name));
+    if (full && !there) return;
+    if (known) add(known); else if (!there) onFresh([...fresh, { subject, name }]);
     setField((n) => n + 1);
     setTyping("");
     requestAnimationFrame(focusField); // keep typing: the next topic goes right after
-    const known = id ?? own.find((t) => sameName(t.name, name))?.id;
-    if (known) return add(known);
-    if (!full && !names.some((n) => sameName(n, name))) onFresh([...fresh, { subject, name }]);
   };
   const drop = (name: string) => { onFresh(fresh.filter((n) => !(n.subject === subject && n.name === name))); focusField(); };
   return (
@@ -106,11 +108,10 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
               <button type="button" aria-label={`Neues Thema «${n}» entfernen`} onClick={() => drop(n)}><Icon of={X} size={14} /></button>
             </PickedChip>
           ))}
-          {full
-            ? <Muted $small>Mehr Themen gehen nicht.</Muted>
-            : <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema" onTyped={setTyping}
-                placeholder={count ? "Noch ein Thema …" : own.length ? "Thema wählen oder neu eingeben …" : "Name eines neuen Themas …"}
-                options={others.map((t) => ({ value: t.id, label: t.name }))} onChange={choose} />}
+          {/* the field stays when the goal is full: text typed in it can still be cleared (never stuck) */}
+          <Combobox key={field} bare aria-label="Thema hinzufügen" value="" text="" newLabel="neues Thema" onTyped={setTyping}
+            placeholder={full ? "Mehr Themen gehen nicht" : count ? "Noch ein Thema …" : own.length ? "Thema wählen oder neu eingeben …" : "Name eines neuen Themas …"}
+            options={full ? [] : others.map((t) => ({ value: t.id, label: t.name }))} onChange={choose} />
         </TopicField>
         {others.length > 0 && (
           <Chips aria-label="Weitere Themen dieses Fachs">
@@ -121,7 +122,8 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
             ))}
           </Chips>
         )}
-        {typing ? <Muted $small aria-live="polite">Drück Enter, dann kommt «{typing}» dazu{own.some((t) => sameName(t.name, typing)) ? "" : " (neues Thema)"}. Oder lösch den Text.</Muted>
+        {typing ? <Muted $small aria-live="polite">{full ? `Mehr als ${MAX_GOAL_TOPICS} Themen gehen nicht. Lösch «${typing}» oder nimm oben ein Thema weg.`
+          : <>Drück Enter, dann kommt «{typing}» dazu{own.some((t) => sameName(t.name, typing)) ? "" : " (neues Thema)"}. Oder lösch den Text.</>}</Muted>
           : !count && <Muted $small>Ohne Thema übt das Ziel das ganze Fach.</Muted>}
       </Stack>
     </div>
