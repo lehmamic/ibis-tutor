@@ -149,6 +149,7 @@ function NewSheet({ goal }: { goal: Goal }) {
     const r = await ibis.createWorksheet(profile.id, whole ? { subjectId: goal.subject } : { goalId: goal.id, ...(choice ? { topicId: choice } : {}) });
     setBusy(false);
     setError(failed(r) ? r.error : "");
+    if (!failed(r)) setWide(false); // «ganzes Fach» was for this one sheet
     reload();
   };
   return (

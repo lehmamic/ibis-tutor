@@ -72,7 +72,8 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   // The sheet's topic: the one topic of its scope (so a sheet and its step never disagree), else the one all its tasks come from.
   const topic = scope.length === 1 ? canonicalTopic(topics, scope[0]) : oneTopic(topics, tasks.map((t) => t.topicId));
   const sheet: WorksheetRecord = {
-    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
+    // widened to the whole subject by the kid: it counts for no goal, as a widened practice (the step still links it)
+    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.wholeSubject ? undefined : goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
     ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
