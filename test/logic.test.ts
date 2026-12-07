@@ -99,3 +99,15 @@ test("ago says how long ago in short words", () => {
   assert.equal(ago(at(new Date(2025, 10, 3, 8, 0)), now), "3. Nov 2025");
   assert.equal(ago("kaputt", now), "");
 });
+
+test("material uploaded from a page goes only to a subject and topic that are still there", async () => {
+  const { uploadPlace } = await import("../src/shared/material.ts");
+  const subjects = [{ id: "ma", name: "Mathe", color: "", book: "", level: 1, stumblingBlocks: [], material: 0 }];
+  const topics = [{ id: "tp-1", subject: "ma", name: "Brüche", status: "active" as const, created: "" }, { id: "tp-old", subject: "ma", name: "Alt", status: "active" as const, created: "", mergedInto: "tp-1" },
+    { id: "tp-fr", subject: "fr", name: "Unité 2", status: "active" as const, created: "" }];
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-old")?.context, { subjectId: "ma", topicId: "tp-1" }); // merged: where it went
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-gone")?.context, { subjectId: "ma" });                 // gone: the subject only
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-fr")?.context, { subjectId: "ma" });                   // another subject's topic
+  assert.equal(uploadPlace(subjects, topics, "gone", "tp-1"), null);
+  assert.equal(uploadPlace(subjects, topics, undefined), null);
+});

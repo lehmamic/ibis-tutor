@@ -3,7 +3,8 @@
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { goTo, ibis, ibisPageName, useHashRoute, useIbisView, useKid } from "../store.tsx";
-import { failed } from "../../../shared/types.ts";
+import { uploadPlace } from "../../../shared/material.ts";
+import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { Ibis } from "./Pictures.tsx";
 import { Icon, PencilLine, Send, X } from "./Icon.tsx";
 import { PlanForm } from "./PlanForms.tsx";
@@ -18,11 +19,11 @@ const STATUS: Record<string, string> = {
 };
 
 export function IbisPanel({ page }: { page: string }) {
-  const { profile } = useKid();
+  const { profile, subjects, allTopics } = useKid();
   const view = useIbisView();
   const [route, detail, extra] = useHashRoute();
   // Dropped on a subject or topic page (or on the Material page opened from one): the material goes there.
-  const context = (route === "subjects" || route === "material") && detail ? { subjectId: detail, ...(extra ? { topicId: extra } : {}) } : undefined;
+  const place = route === "subjects" || route === "material" ? uploadPlace(subjects, allTopics, detail, extra) : null;
   const [dropError, setDropError] = useState("");
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
@@ -49,12 +50,9 @@ export function IbisPanel({ page }: { page: string }) {
           // Photos or PDFs dropped on Ibis are material: all of them together are one material.
           // Ibis reads them and finds subject and topic (on a subject or topic page: that one).
           e.preventDefault();
-          const files = Array.from(e.dataTransfer.files).filter((f) => /\.(jpe?g|png|heic|pdf)$/i.test(f.name));
-          if (!files.length) return;
-          const r = await ibis.uploadMaterial(profile.id, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() }))), context);
-          if (failed(r)) return setDropError(r.error);
-          setDropError("");
-          send(`Ich habe Material hochgeladen: ${files.map((f) => f.name).join(", ")}`);
+          const r = await uploadFiles(profile.id, Array.from(e.dataTransfer.files), place?.context);
+          setDropError(r.error);
+          if (r.sent.length) send(`Ich habe Material hochgeladen: ${r.sent.join(", ")}`);
         }}>
         <PanelHead>
           <Ibis size={40} />

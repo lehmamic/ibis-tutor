@@ -23,6 +23,7 @@ import { recoverPractice } from "./ibis/practice.ts";
 import { toJournal } from "./ibis/transcript.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
+import { MATERIAL_FILE, MAX_MATERIAL_FILES } from "../shared/material.ts";
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
@@ -374,7 +375,6 @@ handle("claude:avatar", (description: string) => jobs.drawAvatar(text(descriptio
 // Material: no subject to choose first, Claude finds it. A text works like a photo.
 // All files of one upload are one material (one job, one approval). From a subject or topic page the
 // upload carries it as context: the material keeps that subject and topic (checked in jobs.ts).
-const MAX_FILES = 30;
 const materialContext = (c: unknown): MaterialContext | undefined => {
   const x = c && typeof c === "object" ? (c as MaterialContext) : undefined;
   if (!x?.subjectId) return undefined;
@@ -383,9 +383,9 @@ const materialContext = (c: unknown): MaterialContext | undefined => {
 handle("material:upload", async (id: string, files: { name: string; bytes: ArrayBuffer }[], context?: MaterialContext) => {
   const kid = storage.checkId(id);
   if (!Array.isArray(files) || !files.length) throw new KidError("Wähl mindestens eine Datei.");
-  if (files.length > MAX_FILES) throw new KidError(`Höchstens ${MAX_FILES} Dateien auf einmal.`);
+  if (files.length > MAX_MATERIAL_FILES) throw new KidError(`Höchstens ${MAX_MATERIAL_FILES} Dateien auf einmal.`);
   const names = files.map((f) => path.basename(String(f?.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80));
-  const wrong = names.find((n) => !/\.(jpe?g|png|heic|pdf)$/i.test(n));
+  const wrong = names.find((n) => !MATERIAL_FILE.test(n)); // the pages filter first: this is only the check
   if (wrong !== undefined) throw new KidError(`Nur Fotos (JPG, PNG, HEIC) oder PDF: «${wrong}» geht nicht.`);
   const folder = path.join(storage.kidFolder(kid), "material");
   await fs.mkdir(folder, { recursive: true });

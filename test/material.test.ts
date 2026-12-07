@@ -124,3 +124,8 @@ test("the parents' overview groups material by subject and topic and shows how w
   assert.equal(fr.topics[0].entries[0].id, id);
   assert.equal(fr.topics[0].entries[0].solveRate, 0.5);
 });
+
+test("Claude gets more time for each more page of one material", () => {
+  assert.equal(jobs.materialTime(1), 120_000);
+  assert.equal(jobs.materialTime(4), 120_000 + 3 * jobs.PAGE_TIME_MS);
+});

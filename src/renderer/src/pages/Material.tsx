@@ -5,8 +5,9 @@
 // Opened from a subject or topic page (#material/<subject>/<topic>), the upload goes there: Ibis keeps it.
 // Everything first goes to the inbox. Only after a parent approves it, it shows up for practising (adults: right away).
 import { useState } from "react";
-import { failed, type MaterialContext } from "../../../shared/types.ts";
-import { canonicalTopic } from "../../../shared/topics.ts";
+import { failed } from "../../../shared/types.ts";
+import { MATERIAL_ACCEPT, uploadPlace } from "../../../shared/material.ts";
+import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { goTo, ibis, useAdults, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Dot, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { DropZone } from "./pages.styled.tsx";
@@ -23,20 +24,20 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
   const [text, setText] = useState("");
 
   // Where the upload goes: the subject (and topic) of the page it came from, if they are still there.
-  const subject = subjects.find((s) => s.id === subjectId);
-  const topic = subject ? canonicalTopic(allTopics, topicId) : undefined; // a merged topic: the one it went into
-  const place = topic?.subject === subject?.id ? topic : undefined;
-  const context: MaterialContext | undefined = subject ? { subjectId: subject.id, ...(place ? { topicId: place.id } : {}) } : undefined;
+  const where = uploadPlace(subjects, allTopics, subjectId, topicId);
+  const subject = where?.subject, place = where?.topic, context = where?.context;
 
   async function upload(list: FileList | File[]) {
     const files = Array.from(list);
     if (!files.length || busy) return;
     setError("");
     setBusy(true);
-    const r = await ibis.uploadMaterial(profile.id, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() }))), context);
-    setBusy(false);
-    if (failed(r)) setError(r.error);
-    reload();
+    try {
+      setError((await uploadFiles(profile.id, files, context)).error);
+    } finally {
+      setBusy(false);
+      reload();
+    }
   }
 
   async function sendText() {
@@ -66,7 +67,7 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
           <h3>{busy ? "Wird hochgeladen …" : "Fotos oder PDF hierher ziehen"}</h3>
           <Muted $small>Lehrmittelseiten, Wörterlisten, ausgefüllte Arbeitsblätter. Was du zusammen hochlädst, ist ein Material: Ibis liest alle Seiten zusammen{subject ? "" : ", erkennt Fach und Thema selbst"} und macht Wörter und Übungen daraus.</Muted>
           <ButtonLabel>Dateien wählen</ButtonLabel>
-          <input type="file" accept="image/*,application/pdf" multiple hidden disabled={busy}
+          <input type="file" accept={MATERIAL_ACCEPT} multiple hidden disabled={busy}
             onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ""; }} />
         </DropZone>
         <form onSubmit={(e) => { e.preventDefault(); sendText(); }}>

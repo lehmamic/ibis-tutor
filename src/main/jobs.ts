@@ -6,7 +6,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, recentSessions, sheetLock, writeJson, readKidFile, writeKidFile } from "./storage.ts";
-import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
+import { TIME_LIMIT_MS, askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { addEntryNow, type MaterialSource } from "./material.ts";
@@ -293,8 +293,13 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
     try { await fs.access(path.join(folder, "material", file)); } catch { throw new KidError(files.length > 1 ? "Eine der Dateien ist nicht mehr da. Lade das Material bitte nochmals hoch." : "Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch."); }
   }
   const list = files.map((f) => "material/" + f).join("\n");
-  return askClaude({ instructions, prompt: files.length > 1 ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}` : `${prompt}File: ${list}`, folder, tools: ["Read", "Skill"] });
+  return askClaude({ instructions, prompt: files.length > 1 ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}` : `${prompt}File: ${list}`,
+    folder, tools: ["Read", "Skill"], timeLimitMs: materialTime(files.length) });
 }
+
+// Claude reads every page and writes the words and exercises of all of them: each more page gets more time.
+export const PAGE_TIME_MS = 90_000;
+export const materialTime = (files: number): number => TIME_LIMIT_MS + Math.max(0, files - 1) * PAGE_TIME_MS;
 
 // The files of a material job: in its entry in material.json; a job from before entries existed has its own file.
 async function materialFiles(kidId: string, job: Job): Promise<string[]> {
