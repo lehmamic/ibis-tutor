@@ -272,11 +272,13 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
-  const topics = liveTopics(await readTopics(kidId)); // merged topics are only pointers: Claude never sees them
+  const all = await readTopics(kidId);
+  const topics = liveTopics(all); // merged topics are only pointers: Claude never sees them
   const context = JSON.stringify({ subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
     topics: topics.map((t) => ({ id: t.id, subject: t.subject, name: t.name, ...(t.status === "done" ? { done: true } : {}) })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate,
       // the goal's topics decide (ids as in topics); an older goal has only free notes
-      ...(g.topicIds?.length ? { topicIds: liveScope(topics, g.topicIds) } : { notes: g.topics }) })) });
+      // resolved on all topics, so a merged id leads on to the topic it went into
+      ...(g.topicIds?.length && liveScope(all, g.topicIds).length ? { topicIds: liveScope(all, g.topicIds) } : { notes: g.topics }) })) });
   const instructions = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
     "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
     "Never copy names, addresses, e-mails or other private details of the kid or the family.";

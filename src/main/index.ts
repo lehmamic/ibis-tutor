@@ -209,7 +209,8 @@ handle("session:save", async (id: string, session: Session, level?: number) => {
   const done = await recordPractice(kid, clean, typeof level === "number" ? level : undefined);
   const subject = (await storage.readKidFile(kid, "subjects.json", [])).find((s) => s.id === session.subject);
   const covers = topics.scopeText(all, goals, clean), n = (x: unknown) => Math.max(0, Math.floor(Number(x) || 0));
-  if (subject) await pushEvent(kid, `Kid practised alone (${session.mode === "flashcards" ? "flashcards" : "mixed"}, ${subject.name}${covers ? ", " + covers : ""}): ${n(session.correct)} of ${n(session.total)} right.`);
+  // the result first, names after it: an event holds 300 characters (learning.ts)
+  if (subject) await pushEvent(kid, `Kid practised alone: ${n(session.correct)} of ${n(session.total)} right (${session.mode === "flashcards" ? "flashcards" : "mixed"}, ${subject.name}${covers ? ", " + covers : ""}).`);
   return done;
 });
 // The kid adds a subject on the Fächer page (see subjects.ts).
