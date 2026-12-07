@@ -10,6 +10,7 @@ import { adultProfile } from "./003-adult-profile.ts";
 import { dropIbisChat } from "./004-drop-ibis-chat.ts";
 import { topics } from "./005-topics.ts";
 import { sheetTopics } from "./006-sheet-topics.ts";
+import { materialFiles } from "./007-material-files.ts";
 
 export const MIGRATIONS: Migration[] = [
   dataFolderIbisTutor,
@@ -18,6 +19,7 @@ export const MIGRATIONS: Migration[] = [
   dropIbisChat,
   topics,
   sheetTopics,
+  materialFiles,
 ];
 
 export { migrate, readVersion } from "./runner.ts";

@@ -524,7 +524,7 @@ test("v6: old goals stay over the whole subject; the task copies on old sheets g
   await write(path.join(home, "kids/kim/worksheets/ws-old.json"), { id: "ws-old", subject: "ma", tasks: [{ id: "t-1" }, { id: "t-1~w1" }, { id: "t-2" }, { id: "t-3", topicId: "tp-x" }] });
   await write(path.join(home, "kids/kim/worksheets/ws-broken.json"), "{ not json");
 
-  const report = await migrate({ home, appVersion: "1.0.0-alpha.7", migrations: MIGRATIONS, log: quiet });
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.7", migrations: MIGRATIONS.slice(0, 6), log: quiet });
   assert.equal(report.failed, undefined);
   assert.equal(report.to, 6);
   assert.deepEqual(await read(home, "goals.json"), goals, "an old goal is not narrowed to «Bisheriger Stoff»");
@@ -540,4 +540,35 @@ test("v6: old goals stay over the whole subject; the task copies on old sheets g
   await write(path.join(broken, "kids/kim/plan.json"), [null, 3]);
   await run(broken);
   await run(await tempDir("v6c")); // no kids folder at all
+});
+
+test("v7: material entries hold a list of files, jobs lose batch and their own file; safe to run twice", async () => {
+  const run = (home: string) => MIGRATIONS[6].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) => JSON.parse(await fs.readFile(path.join(home, "kids/kim", file), "utf8"));
+  const home = await tempDir("v7a");
+  await write(path.join(home, "version.json"), { format: 6, app: "1.0.0-alpha.4", migrations: [] });
+  await write(path.join(home, "kids/kim/material.json"), [{ id: "m1", source: "file", file: "1-a.jpg", jobId: "job-1", created: "2026-10-01" },
+    { id: "m2", source: "text", text: "Brüche", jobId: "job-2", created: "2026-10-02" }, "broken"]);
+  await write(path.join(home, "kids/kim/inbox/job-1.json"), { id: "job-1", kind: "material", materialId: "m1", file: "1-a.jpg", batch: "b-1", subjectId: "ma", subject: "Mathe", title: "A", status: "waiting", created: "2026-10-01" });
+  await write(path.join(home, "kids/kim/inbox/job-2.json"), { id: "job-2", kind: "material", materialId: "m2", file: "", text: "Brüche", subjectId: "ma", subject: "Mathe", title: "B", status: "approved", created: "2026-10-02" });
+  await write(path.join(home, "kids/kim/inbox/job-3.json"), { id: "job-3", file: "3-c.jpg", subjectId: "ma", subject: "Mathe", title: "C", status: "approved", created: "2026-09-01" }); // very old: no kind, no entry
+  await write(path.join(home, "kids/kim/inbox/job-4.json"), { id: "job-4", kind: "worksheet-check", file: "s1-scan.jpg", subjectId: "ma", subject: "ma", title: "Blatt", status: "approved", created: "2026-10-03" });
+
+  const report = await migrate({ home, appVersion: "1.0.0-alpha.5", migrations: MIGRATIONS.slice(0, 7), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 7);
+  await run(home); // twice is fine
+  assert.deepEqual(await read(home, "material.json"), [{ id: "m1", source: "file", files: ["1-a.jpg"], jobId: "job-1", created: "2026-10-01" },
+    { id: "m2", source: "text", text: "Brüche", jobId: "job-2", created: "2026-10-02" }, "broken"]);
+  const one = await read(home, "inbox/job-1.json");
+  assert.deepEqual([one.file, "batch" in one, one.status], ["", false, "waiting"]); // its files are in material.json
+  const three = await read(home, "inbox/job-3.json");
+  assert.deepEqual([three.kind, three.file], ["material", "3-c.jpg"]); // no entry: it keeps its file
+  assert.equal((await read(home, "inbox/job-4.json")).file, "s1-scan.jpg"); // a worksheet scan is no material
+
+  await run(await tempDir("v7b")); // no kids folder at all
+  const broken = await tempDir("v7c");
+  await write(path.join(broken, "kids/kim/material.json"), "{ not json");
+  await write(path.join(broken, "kids/kim/inbox/job-1.json"), "{ not json");
+  await run(broken);
 });

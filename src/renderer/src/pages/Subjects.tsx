@@ -11,6 +11,7 @@ import { failed, type Goal, type Subject, type Topic } from "../../../shared/typ
 import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
 import { canonicalTopic, sheetTopic } from "../../../shared/topics.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
+import { uploadedName } from "../../../shared/material.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, PlanHead, SheetRow, TodayColumns } from "./pages.styled.tsx";
@@ -177,7 +178,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
         </div>
         <Row>
           <Button onClick={() => setAdding(true)}><Icon of={Plus} size={18} /> Thema</Button>
-          <Button $variant="ghost" onClick={() => goTo("material")}><Icon of={Upload} size={18} /> Material</Button>
+          <Button $variant="ghost" onClick={() => goTo(`material/${subject.id}`)}><Icon of={Upload} size={18} /> Material</Button>
         </Row>
       </PlanHead>
 
@@ -352,15 +353,15 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           </Sheet>
 
           <Sheet>
-            <Spread><h2>Material</h2><Button $variant="ghost" $small onClick={() => goTo("material")}><Icon of={Upload} size={16} /> Hochladen</Button></Spread>
+            <Spread><h2>Material</h2><Button $variant="ghost" $small onClick={() => goTo(`material/${subject.id}/${topic.id}`)}><Icon of={Upload} size={16} /> Hochladen</Button></Spread>
             {material.length ? (
               <div>
                 {material.slice().sort((a, b) => b.created.localeCompare(a.created)).map((m) => (
                   <SheetRow key={m.id}>
                     <Icon of={m.source === "text" ? Type : FileText} size={20} />
                     <div>
-                      <b>{title(m.jobId) || m.text?.slice(0, 40) || m.file || "Material"}</b>
-                      <Muted $small>{new Date(m.created).toLocaleDateString("de-CH")} · {plural(m.tasks, "Übung", "Übungen")}{m.words ? " · " + plural(m.words, "Wort", "Wörter") : ""}{m.status === "waiting" ? " · wartet auf Freigabe" : ""}</Muted>
+                      <b>{title(m.jobId) || m.text?.slice(0, 40) || (m.files[0] && uploadedName(m.files[0])) || "Material"}</b>
+                      <Muted $small>{new Date(m.created).toLocaleDateString("de-CH")} · {plural(m.tasks, "Übung", "Übungen")}{m.words ? " · " + plural(m.words, "Wort", "Wörter") : ""}{m.files.length > 1 ? ` · ${m.files.length} Dateien` : ""}{m.status === "waiting" ? " · wartet auf Freigabe" : ""}</Muted>
                     </div>
                     {others.length > 0 && m.status !== "running" && (
                       <div>

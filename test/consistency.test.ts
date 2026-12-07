@@ -23,7 +23,7 @@ const KID = "kim-consistency";
 const bin = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-fake-claude-"));
 const page = (topic: string) => JSON.stringify({ result: JSON.stringify({ title: topic, subject: "fr", suggestedTopic: topic, topics: [], summary: "", kind: "textbook",
   words: [{ question: "die Mutter", answer: "la mère" }], stumblingBlocks: [], goals: [], tasks: [] }) });
-await fs.writeFile(path.join(bin, "claude"), `#!/bin/sh\ncase "$*" in *seite2*) echo '${page("Drôle de famille")}';; *) echo '${page("Unité 2")}';; esac\n`, { mode: 0o755 });
+await fs.writeFile(path.join(bin, "claude"), `#!/bin/sh\ncase "$*" in *seite1*seite2*) echo '${page("Beide Seiten")}';; *seite2*) echo '${page("Drôle de famille")}';; *) echo '${page("Unité 2")}';; esac\n`, { mode: 0o755 });
 process.env.PATH = bin + path.delimiter + process.env.PATH;
 const until = async (check: () => Promise<boolean>) => { for (let i = 0; i < 200 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20)); };
 const result: MaterialResult = {
@@ -137,16 +137,48 @@ test("a practice by itself saves flashcards and level in the engine room, withou
   assert.equal((await storage.readKidFile(KID, "subjects.json", [])).find((s) => s.id === "fr")!.level, 3); // one step at a time
 });
 
-test("files uploaded together go to one topic, files uploaded apart keep their own", async () => {
+test("files uploaded together are one material: one entry, one job, read in one go, approved once", async () => {
   await setUp();
   const folder = path.join(storage.kidFolder(KID), "material");
   await fs.mkdir(folder, { recursive: true });
-  for (const f of ["1-seite1.jpg", "2-seite2.jpg", "3-seite2.jpg"]) await fs.writeFile(path.join(folder, f), "x");
-  await Promise.all([jobs.readMaterial(KID, "1-seite1.jpg", () => {}, "b-1"), jobs.readMaterial(KID, "2-seite2.jpg", () => {}, "b-1"), jobs.readMaterial(KID, "3-seite2.jpg", () => {})]);
+  for (const f of ["1-1-seite1.jpg", "1-2-seite2.jpg", "2-1-seite2.jpg"]) await fs.writeFile(path.join(folder, f), "x");
+  await Promise.all([jobs.readMaterial(KID, ["1-1-seite1.jpg", "1-2-seite2.jpg"], () => {}), jobs.readMaterial(KID, ["2-1-seite2.jpg"], () => {})]);
   await until(async () => (await jobs.inbox(KID)).every((j) => j.status !== "running"));
-  const byFile = new Map((await jobs.inbox(KID)).map((j) => [j.file, j.suggestedTopic]));
-  assert.equal(byFile.get("1-seite1.jpg"), byFile.get("2-seite2.jpg"), "the same upload: one topic");
-  assert.equal(byFile.get("3-seite2.jpg"), "Drôle de famille", "uploaded apart: its own topic");
+  const entries = await material.materialList(KID);
+  assert.deepEqual(entries.map((e) => e.files).sort((a, b) => b.length - a.length), [["1-1-seite1.jpg", "1-2-seite2.jpg"], ["2-1-seite2.jpg"]]);
+  const together = entries.find((e) => e.files.length === 2)!;
+  const job = (await jobs.inbox(KID)).find((j) => j.id === together.jobId)!;
+  assert.equal(job.suggestedTopic, "Beide Seiten", "Claude got both files in one question");
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id !== job.id)!.suggestedTopic, "Drôle de famille", "uploaded apart: its own material");
+  await jobs.decide(KID, job.id, true);
+  assert.equal((await material.materialList(KID)).find((e) => e.id === together.id)!.status, "approved");
+  assert.deepEqual((await storage.readKidFile(KID, "words.json", [])).map((w) => w.materialId), [together.id]);
+  assert.deepEqual(await broken(), []);
+});
+
+test("material uploaded from a subject or topic page keeps that subject and topic", async () => {
+  await setUp();
+  const folder = path.join(storage.kidFolder(KID), "material");
+  await fs.mkdir(folder, { recursive: true });
+  for (const f of ["1-1-a.jpg", "2-1-b.jpg"]) await fs.writeFile(path.join(folder, f), "x");
+  const brueche = await topics.addTopic(KID, "ma", "Brüche");
+  // Claude says Französisch / Unité 2 for every page: the choice of the page wins
+  const fromTopic = await jobs.readMaterial(KID, ["1-1-a.jpg"], () => {}, { subjectId: "ma", topicId: brueche.id });
+  const fromSubject = await jobs.readMaterial(KID, ["2-1-b.jpg"], () => {}, { subjectId: "ma" });
+  assert.deepEqual([fromTopic.subjectId, fromTopic.topicId, fromTopic.chosen], ["ma", brueche.id, "topic"], "set before Claude reads it");
+  await until(async () => (await jobs.inbox(KID)).every((j) => j.status !== "running"));
+  const read = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
+  assert.deepEqual([(await read(fromTopic.id)).subjectId, (await read(fromTopic.id)).topicId], ["ma", brueche.id]);
+  assert.deepEqual([(await read(fromSubject.id)).subjectId, (await read(fromSubject.id)).topicId, (await read(fromSubject.id)).suggestedTopic], ["ma", undefined, "Unité 2"], "the topic is Claude's, in the chosen subject");
+  await jobs.decide(KID, fromSubject.id, true);
+  const approvedTopic = (await read(fromSubject.id)).topicId;
+  assert.equal((await storage.readKidFile(KID, "topics.json", [])).find((t) => t.id === approvedTopic)!.subject, "ma");
+  // a subject or topic that is gone (or of another subject) is an error, and nothing is left behind
+  const before = (await material.materialList(KID)).length;
+  await assert.rejects(jobs.readMaterial(KID, ["1-1-a.jpg"], () => {}, { subjectId: "weg" }), /Fach gibt es nicht/);
+  await assert.rejects(jobs.addMaterialText(KID, "Brüche kürzen und erweitern", () => {}, { subjectId: "fr", topicId: brueche.id }), /Thema gibt es nicht/);
+  assert.equal((await material.materialList(KID)).length, before);
+  assert.deepEqual(await broken(), []);
 });
 
 test("subject and topic can be chosen from the list or typed as a new name", async () => {

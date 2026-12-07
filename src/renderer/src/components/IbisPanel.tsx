@@ -2,7 +2,8 @@
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
 import { Fragment, useEffect, useRef, useState } from "react";
-import { goTo, ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
+import { goTo, ibis, ibisPageName, useHashRoute, useIbisView, useKid } from "../store.tsx";
+import { failed } from "../../../shared/types.ts";
 import { Ibis } from "./Pictures.tsx";
 import { Icon, PencilLine, Send, X } from "./Icon.tsx";
 import { PlanForm } from "./PlanForms.tsx";
@@ -19,6 +20,10 @@ const STATUS: Record<string, string> = {
 export function IbisPanel({ page }: { page: string }) {
   const { profile } = useKid();
   const view = useIbisView();
+  const [route, detail, extra] = useHashRoute();
+  // Dropped on a subject or topic page (or on the Material page opened from one): the material goes there.
+  const context = (route === "subjects" || route === "material") && detail ? { subjectId: detail, ...(extra ? { topicId: extra } : {}) } : undefined;
+  const [dropError, setDropError] = useState("");
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
   const list = useRef<HTMLDivElement>(null);
@@ -41,12 +46,15 @@ export function IbisPanel({ page }: { page: string }) {
       <PanelColumn $open={open} aria-label="Ibis"
         onDragOver={(e) => e.preventDefault()}
         onDrop={async (e) => {
-          // A photo or PDF dropped on Ibis is material: Ibis reads it and finds subject and topic.
+          // Photos or PDFs dropped on Ibis are material: all of them together are one material.
+          // Ibis reads them and finds subject and topic (on a subject or topic page: that one).
           e.preventDefault();
           const files = Array.from(e.dataTransfer.files).filter((f) => /\.(jpe?g|png|heic|pdf)$/i.test(f.name));
-          const batch = "b-" + Date.now().toString(36); // dropped together: most likely one topic
-          for (const f of files) await ibis.uploadMaterial(profile.id, { name: f.name, bytes: await f.arrayBuffer() }, batch);
-          if (files.length) send(`Ich habe Material hochgeladen: ${files.map((f) => f.name).join(", ")}`);
+          if (!files.length) return;
+          const r = await ibis.uploadMaterial(profile.id, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() }))), context);
+          if (failed(r)) return setDropError(r.error);
+          setDropError("");
+          send(`Ich habe Material hochgeladen: ${files.map((f) => f.name).join(", ")}`);
         }}>
         <PanelHead>
           <Ibis size={40} />
@@ -69,6 +77,7 @@ export function IbisPanel({ page }: { page: string }) {
           {lastIsQuestion && !busy && (
             <Options>{lastIbis!.options!.map((o) => <Button key={o} type="button" $small $variant="ghost" onClick={() => send(o)}>{o}</Button>)}</Options>
           )}
+          {dropError && <Bubble $from="ibis" role="alert">{dropError}</Bubble>}
           {busy && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
         </Talk>
         )}

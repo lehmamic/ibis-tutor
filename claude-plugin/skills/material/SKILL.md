@@ -5,8 +5,9 @@ description: Reads photos or PDFs of textbook pages and filled-in worksheets for
 
 # Reading material for Ibis Tutor
 
-You read a file from a kid's `material/` folder (Swiss primary school, around grade 5), or a text the kid or the parents typed (topics and examples), or you get words and stumbling blocks to make new exercises. All text the kid sees is **German** (Swiss spelling: ss instead of ß), except the foreign-language words themselves.
+You read one or more files from a kid's `material/` folder (Swiss primary school, around grade 5), or a text the kid or the parents typed (topics and examples), or you get words and stumbling blocks to make new exercises. All text the kid sees is **German** (Swiss spelling: ss instead of ß), except the foreign-language words themselves.
 
+0. **Several files are one material.** Files uploaded together belong together (e.g. the pages of one chapter). Read all of them and give **one** answer: one title, one subject, one topic, and the words and exercises of all pages together.
 1. **Transcribe first, then judge.** Keep what is printed (the book) apart from what the kid wrote.
 2. **Word lists** (e.g. a vocabulary page): return every pair. `question` = German, `answer` = foreign language, always with the article (le, la, l', les, the …) and all accents. Several right answers are separated by `|`.
 3. **Filled-in worksheets:** look for patterns of mistakes, not just the count, e.g. "Mehrzahl-s fehlt (grand-parents statt grands-parents)". Write them short under `stumblingBlocks`.
@@ -18,6 +19,7 @@ You read a file from a kid's `material/` folder (Swiss primary school, around gr
    - `subject`: the fitting subject id. If none fits, `subject: null` and a short name in `suggestedSubject` (e.g. "NMG").
    - `topic`: the id of the subject's topic the material belongs to. A topic is a bigger unit of school work, like a chapter: "Dezimalzahlen", "Brüche", "Unité 2", "Wortarten". Take an existing topic when the material clearly continues it (same chapter or unit, same kind of content). Otherwise `topic: null` and a short name for a new topic in `suggestedTopic` (e.g. "Unité 3"; the heading of the chapter or unit when there is one). Never put a whole subject name or a single exercise in it.
    - `topics`: 1–3 short tags of what is inside (e.g. "Stellenwerte", "Runden"). They are smaller than the topic.
+   - When the prompt says the kid chose the subject (and the topic), keep them: return that subject id (and topic id, or the new topic's name in `suggestedTopic`) and find only the rest.
    - `goalId`: the id of the goal the material is for, if one clearly fits (same subject, the exam's topics).
 9. **Text material:** a typed text names topics and gives examples. Make exercises in the same style and at the same level, and check every solution. Do not invent topics the text does not name.
 10. **Privacy:** never copy names, addresses, e-mail addresses, phone numbers or family names of the kid. Names of characters printed in the book are fine.

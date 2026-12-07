@@ -23,7 +23,12 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     (t) => ({ ...t, status: t.status === "done" ? "done" : "active", created: typeof t.created === "string" ? t.created : "" }) as unknown as KidFiles["topics.json"][number]),
   "words.json": (v) => list(v, (w) => strings(w, "id", "subject", "question", "answer")),
   "tasks.json": (v) => list(v, (t) => strings(t, "id", "subject") && Array.isArray(t.question) && Array.isArray(t.solutions)),
-  "material.json": (v) => list(v, (m) => strings(m, "id", "jobId", "created")),
+  // files: always a list (an entry from before migration v7 had one "file")
+  "material.json": (v) => list(v, (m) => strings(m, "id", "jobId", "created"), (m) => {
+    const { file, ...rest } = m;
+    const files = textList(m.files);
+    return { ...rest, files: files.length || typeof file !== "string" || !file ? files : [file] } as unknown as KidFiles["material.json"][number];
+  }),
   "goals.json": (v) => list(v, (g) => strings(g, "id", "subject"), (g) => { const { topicIds, ...rest } = g; const ids = textList(topicIds); return { ...rest, topics: textList(g.topics), ...(ids.length ? { topicIds: ids } : {}) } as unknown as KidFiles["goals.json"][number]; }),
   "plan.json": (v) => list(v, (p) => strings(p, "id"), (p) => { const { topicId, ...rest } = p; return (typeof topicId === "string" && topicId ? { ...rest, topicId } : rest) as unknown as KidFiles["plan.json"][number]; }),
   "appointments.json": (v) => list(v, (a) => strings(a, "id")),
