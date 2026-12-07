@@ -171,7 +171,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           ? <Muted $small role="status">{wideSheetOnly ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
           : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {onlySheet ? "zu wenig für ein Blatt" : thin.includes("flashcards") ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}.{" "}
               <a href={scopeHref(step.subject, scope)}>Neue Übungen machen lassen</a>
-              {widen.length > 0 && <> oder <Button $small $variant="quiet" onClick={() => setWide(true)}>{onlySheet ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></>}</Muted>)}
+              {widen.length > 0 && <> oder <Button $small $variant="quiet" onClick={() => setWide(true)}>{wideSheetOnly ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></>}</Muted>)}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>
       {(start || canTick || more.length > 0) && <Side>

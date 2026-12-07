@@ -145,8 +145,8 @@ function NewSheet({ goal }: { goal: Goal }) {
   const whole = wide && way.widen;
   const make = async () => {
     setBusy(true);
-    const pick = whole ? { wholeSubject: true } : choice ? { topicId: choice } : {};
-    const r = await ibis.createWorksheet(profile.id, { goalId: goal.id, ...pick });
+    // widened to the whole subject: a sheet of the subject, not of the goal (as a widened practice counts for no goal)
+    const r = await ibis.createWorksheet(profile.id, whole ? { subjectId: goal.subject } : { goalId: goal.id, ...(choice ? { topicId: choice } : {}) });
     setBusy(false);
     setError(failed(r) ? r.error : "");
     reload();
