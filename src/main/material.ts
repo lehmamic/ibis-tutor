@@ -18,6 +18,7 @@ import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
 import { canonicalTopic, liveTopics } from "../shared/topics.ts";
 import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
+import { uploadedName } from "../shared/material.ts";
 
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
@@ -164,7 +165,7 @@ export async function materialOverview(kidId: string): Promise<object> {
     const done = tasks.filter((t) => t.materialId === e.id).map((t) => record[t.id]).filter(Boolean);
     const all = done.reduce((n, r) => n + r.all, 0);
     const item = {
-      id: e.id, source: e.source, title: jobs.find((j) => j.id === e.jobId)?.title ?? (e.text?.slice(0, 40) || e.files[0] || "Material"),
+      id: e.id, source: e.source, title: jobs.find((j) => j.id === e.jobId)?.title ?? (e.text?.slice(0, 40) || (e.files[0] && uploadedName(e.files[0])) || "Material"),
       created: e.created, status: e.status, words: e.words, tasks: e.tasks, topics: e.topics,
       goal: goals.find((g) => g.id === e.goalId)?.title, solveRate: all ? done.reduce((n, r) => n + r.right, 0) / all : null,
     };

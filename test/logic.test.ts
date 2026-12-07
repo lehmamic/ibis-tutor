@@ -124,3 +124,11 @@ test("each page of one material may bring its words and tasks", async () => {
   assert.equal(clean({ words }).words.length, 200);
   assert.equal(clean({ words }, 3).words.length, 450);
 });
+
+test("a PDF counts its pages, so many pages get more time and room", async () => {
+  const { pdfPages } = await import("../src/main/jobs.ts");
+  const pdf = (n: number) => Buffer.from("%PDF-1.4\n" + "1 0 obj << /Type /Pages /Count " + n + " >>\n" + Array.from({ length: n }, () => "<< /Type /Page /Parent 1 0 R >>").join("\n"));
+  assert.equal(pdfPages(pdf(12)), 12);
+  assert.equal(pdfPages(Buffer.alloc(1_000_000)), 3); // packed away: guessed from the size
+  assert.equal(pdfPages(Buffer.alloc(0)), 1);
+});

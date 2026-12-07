@@ -135,8 +135,8 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     delete job.error;
     await saveJobLocked(kidId, job); // remember the attempt before Claude starts
     if (kind === "worksheet-check") return await runCheck(kidId, job);
-    const pages = kind === "material" && !job.text ? (await materialFiles(kidId, job)).length : 1;
-    const result = kind === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
+    const pages = kind === "material" && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
+    const result = kind === "material" ? await materialAnswer(kidId, job, pages) : await exercisesAnswer(kidId, job);
     const data = result.ok ? jsonFromText(result.text) : null;
     if (data) {
       Object.assign(job, { status: "waiting", title: kind === "material" ? String(data.title || job.title).slice(0, 120) : job.title, result: clean(data, pages) });
@@ -277,7 +277,8 @@ async function runCheck(kidId: string, job: Job): Promise<void> {
   Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
 }
 
-async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
+// pages: how many pages Claude reads (a PDF can have many): its time and how many words and tasks it may bring.
+async function materialAnswer(kidId: string, job: Job, pages: number): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
@@ -295,12 +296,27 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   }
   const list = files.map((f) => "material/" + f).join("\n");
   return askClaude({ instructions, prompt: files.length > 1 ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}` : `${prompt}File: ${list}`,
-    folder, tools: ["Read", "Skill"], timeLimitMs: materialTime(files.length) });
+    folder, tools: ["Read", "Skill"], timeLimitMs: materialTime(pages) });
 }
 
 // Claude reads every page and writes the words and exercises of all of them: each more page gets more time.
 export const PAGE_TIME_MS = 90_000;
-export const materialTime = (files: number): number => TIME_LIMIT_MS + Math.max(0, files - 1) * PAGE_TIME_MS;
+export const MAX_PAGES = 40; // counted at most (time and limits): more is no school material any more
+export const materialTime = (pages: number): number => TIME_LIMIT_MS + (Math.min(MAX_PAGES, Math.max(1, pages)) - 1) * PAGE_TIME_MS;
+
+// How many pages the files of a material have: a photo is one page, a PDF as many as it has.
+async function materialPages(kidId: string, files: string[]): Promise<number> {
+  let pages = 0;
+  for (const f of files) pages += /\.pdf$/i.test(f) ? pdfPages(await fs.readFile(path.join(kidFolder(kidId), "material", f)).catch(() => Buffer.alloc(0))) : 1;
+  return Math.min(MAX_PAGES, Math.max(1, pages));
+}
+
+// The pages of a PDF: its page objects ("/Type /Page"). A PDF that packs them away (object streams) is guessed
+// from its size (a scanned page is about 400 KB). Never less than one.
+export function pdfPages(pdf: Buffer): number {
+  const counted = (pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+  return Math.min(MAX_PAGES, Math.max(1, counted || Math.ceil(pdf.length / 400_000)));
+}
 
 // The files of a material job: in its entry in material.json; a job from before entries existed has its own file.
 async function materialFiles(kidId: string, job: Job): Promise<string[]> {
