@@ -15,7 +15,7 @@ import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "./topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
-import { canonicalTopic, liveTopics } from "../shared/topics.ts";
+import { canonicalTopic, liveTopics, sameName } from "../shared/topics.ts";
 import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 import { uploadedName } from "../shared/material.ts";
@@ -76,7 +76,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   if (change.subjectName !== undefined) {
     const name = text(change.subjectName, 30);
     if (!name) throw new KidError("Gib dem Fach einen Namen.");
-    subject = subjects.find((s) => s.name.toLowerCase() === name.toLowerCase()) ?? (approved ? await findOrMakeSubjectNow(kidId, { name }, true) : undefined);
+    subject = subjects.find((s) => sameName(s.name, name)) ?? (approved ? await findOrMakeSubjectNow(kidId, { name }, true) : undefined);
     if (!subject) newSubject = name;
   }
 
@@ -101,7 +101,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     const name = cleanTopicName(change.topicName);
     const all = await readTopics(kidId);
     const target = change.topicId ? canonicalTopic(all, change.topicId)
-      : liveTopics(all).find((t) => t.subject === job.subjectId && t.name.localeCompare(name, "de", { sensitivity: "base" }) === 0);
+      : liveTopics(all).find((t) => t.subject === job.subjectId && sameName(t.name, name));
     if (change.topicId && (!target || target.subject !== job.subjectId)) throw new KidError(GONE);
     if (!target && !name) throw new KidError("Gib dem Thema einen Namen.");
     if (approved) moveTo = (target ?? (await findOrMakeTopic(kidId, job.subjectId, name, true))).id;
@@ -115,6 +115,9 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   else if (change.subject !== undefined || change.subjectName !== undefined) job.chosen = "subject";
   if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
   if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
+  // The goal belongs to the material's subject: after a move to another subject a goal of the old one falls away
+  // (as for files uploaded together, jobs.ts sameAsBatch), so Ibis never asks about a goal that cannot take it.
+  if (job.goalId && (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === job.goalId)?.subject !== job.subjectId) delete job.goalId;
   await saveJob(kidId, job);
 
   // Approved material: its words and tasks move along (they know the material by its id).
@@ -131,7 +134,8 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     if (moving) await moveMaterialCountNow(kidId, before, job.subjectId, job.id, job.result?.stumblingBlocks ?? []);
   }
   if (moveTo) await moveMaterialNow(kidId, materialId, moveTo);
-  if (moving || newSubject) await dropIfEmpty(kidId, oldTopic?.id); // a topic Ibis made for it in the wrong subject goes away
+  // the topic it left: one rule for every way (topics.ts), told where the material went, so goals and steps follow
+  if (oldTopic && oldTopic.id !== job.topicId) await dropIfEmpty(kidId, oldTopic.id, job.topicId);
   return view(entry, (await inbox(kidId)).find((j) => j.id === job.id) ?? job);
 }
 
@@ -163,7 +167,9 @@ export async function materialOverview(kidId: string): Promise<object> {
   const bySubject = new Map<string, Map<string, object[]>>();
   for (const e of list.slice().sort((a, b) => b.created.localeCompare(a.created))) {
     const subject = subjects.find((s) => s.id === e.subject)?.name ?? "Ohne Fach";
-    const topic = canonicalTopic(topicList, e.topicId)?.name || e.topics[0] || "Allgemein";
+    // as in the inbox: the topic, else the one it will get on approval; tags are no topics
+    const suggested = jobs.find((j) => j.id === e.jobId)?.suggestedTopic;
+    const topic = canonicalTopic(topicList, e.topicId)?.name || (suggested ? suggested + " (neues Thema)" : "Allgemein");
     const done = tasks.filter((t) => t.materialId === e.id).map((t) => record[t.id]).filter(Boolean);
     const all = done.reduce((n, r) => n + r.all, 0);
     const item = {

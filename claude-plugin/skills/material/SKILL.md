@@ -20,7 +20,7 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
    - `topic`: the id of the subject's topic the material belongs to. A topic is a bigger unit of school work, like a chapter: "Dezimalzahlen", "Brüche", "Unité 2", "Wortarten". Take an existing topic when the material clearly continues it (same chapter or unit, same kind of content). Otherwise `topic: null` and a short name for a new topic in `suggestedTopic` (e.g. "Unité 3"; the heading of the chapter or unit when there is one). Never put a whole subject name or a single exercise in it.
    - `topics`: 1–3 short tags of what is inside (e.g. "Stellenwerte", "Runden"). They are smaller than the topic.
    - When the prompt says the kid chose the subject (and the topic), keep them: return that subject id (and topic id, or the new topic's name in `suggestedTopic`) and find only the rest.
-   - `goalId`: the id of the goal the material is for, if one clearly fits (same subject, the exam's topics).
+   - `goalId`: the id of the goal the material is for, if one clearly fits: same subject, and the material's topic is one of the goal's `topicIds` (an older goal has only `notes`, free lines that can help).
 9. **Text material:** a typed text names topics and gives examples. Make exercises in the same style and at the same level, and check every solution. Do not invent topics the text does not name.
 10. **Privacy:** never copy names, addresses, e-mail addresses, phone numbers or family names of the kid. Names of characters printed in the book are fine.
 

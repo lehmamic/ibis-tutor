@@ -16,7 +16,7 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { findTopic, readTopics, stepScope } from "../topics.ts";
+import { findTopic, readTopics, scopeText, stepScope } from "../topics.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -55,6 +55,7 @@ export class IbisHost {
   private talk: TalkEpisode | null = null;
   private warm: TalkEpisode | null = null;
   private practice: PracticeEpisode | null = null;
+  private covers = ""; // what the open practice covers, in words (topics.ts, scopeText): named again when it ends
   private practiceView?: TutorView;
   private owner: "talk" | "practice" | null = null;
   private offSince = 0;          // when Claude was found missing (0 = Claude is there)
@@ -267,8 +268,10 @@ export class IbisHost {
     const step = input.stepId ? (await readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
     if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
     if (step) subjectId = step.subject;
-    // A learning goal from the practice page: its topics, mixed (a step or a topic wins).
-    const goal = input.goalId && !step && !topic ? (await readKidFile(this.kidId, "goals.json", [])).find((g) => g.id === input.goalId && g.status === "active") : undefined;
+    // A learning goal: its topics, mixed. The order everywhere: step, topic, goal (shared/topics.ts, practicePage).
+    // A topic wins over a goal given with it (as on the practice page, which knows one of them): no special case.
+    const goals = await readKidFile(this.kidId, "goals.json", []);
+    const goal = input.goalId && !step && !topic ? goals.find((g) => g.id === input.goalId && g.status === "active") : undefined;
     if (input.goalId && !step && !topic && !goal) throw new KidError("Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.");
     if (goal && subjectId && goal.subject !== subjectId) throw new KidError("Dieses Lernziel gehört zu einem anderen Fach.");
     if (goal) subjectId = goal.subject;
@@ -279,8 +282,8 @@ export class IbisHost {
     // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
     // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
     const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : goal ? await stepScope(this.kidId, { goalId: goal.id }) : [];
+    const all = await readTopics(this.kidId); // read once: everything below is worked out from it, without waiting
     if (scope.length && subject) {
-      const all = await readTopics(this.kidId);
       const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);
       const n = <T extends { subject: string; topicId?: string }>(items: T[]) => scopeItems(all, subject.id, scope, items).length;
       if (!scopeEnough(step?.kind === "flashcards" ? "flashcards" : "screen", n(tasks), n(words))) {
@@ -297,8 +300,9 @@ export class IbisHost {
     const ep: PracticeEpisode = new PracticeEpisode(this.kidId, subject?.id ?? null, {
       onView: (v) => { if (ep === this.practice) { this.practiceView = v; this.changed(); } },
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
-    }, { stepId: step?.id, goalId: step?.goalId ?? goal?.id, topicIds: scope, mode, again: input });
+    }, { stepId: step?.id, goalId: input.wholeSubject ? undefined : step?.goalId ?? goal?.id, topicIds: scope, mode, again: input }); // widened: it counts for no goal
     this.practice = ep;
+    this.covers = input.wholeSubject ? "the whole subject" : scopeText(all, goals, { goalId: step?.goalId ?? goal?.id, topicIds: scope });
     this.owner = "practice";
     this.deps.server.add(ep);
     const conversation = this.deps.start({
@@ -308,7 +312,13 @@ export class IbisHost {
       onExit: (error) => { ep.exited(error); this.deps.server.remove(ep); this.changed(); },
     });
     ep.connect(conversation);
-    const about = !step && topic ? ` Only the topic "${topic.name}": list_tasks and list_due_words show only its tasks and words.` : step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).` : "";
+    // What Ibis hears comes from the scope that is practised, the kid's choice of the whole subject included.
+    const covers = scopeText(all, goals, { topicIds: scope });
+    // widened: it counts for no goal, so Ibis is not told it is for one
+    const about = (step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).`
+      : goal && !input.wholeSubject ? ` It is for the learning goal "${goal.title}".` : "")
+      + (input.wholeSubject ? " The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject."
+        : covers ? ` Only the ${covers}: list_tasks, list_due_words and get_learner show only their tasks and words.` : "");
     const test = mode === "test" ? " This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session." : "";
     ep.tell((subject
       ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
@@ -332,7 +342,7 @@ export class IbisHost {
     this.owner = "talk";
     const ep = this.warm && this.warm.isOpen ? this.warm : null;
     this.warm = null;
-    const message = `[app] Practice finished: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
+    const message = `[app] Practice finished${this.covers ? ` (${this.covers})` : ""}: ${right} of ${total} right on the first try.${summary ? " Summary: " + summary : ""}` +
       " Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.";
     if (this.practice) this.deps.server.remove(this.practice);
     if (this.claudeMissing()) {

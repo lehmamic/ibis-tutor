@@ -133,7 +133,7 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
   await retag(kidId, { material: entry.id, job: job.id }, topic.id);
   const now = await readTopics(kidId);
   const target = canonicalTopic(now, topic.id);
-  if (target) await reopen(kidId, now, target); // material moved in: the topic is current again
+  if (target && job.status === "approved") await reopen(kidId, now, target); // material moved in: current again (waiting material: on approval, as in the inbox)
   await dropIfEmpty(kidId, before, target?.id); // the topic it left: see dropIfEmpty
 }
 
@@ -141,7 +141,16 @@ export async function moveMaterialNow(kidId: string, materialId: string, topicId
 // [] is the whole subject.
 export async function stepScope(kidId: string, step: { topicId?: string; goalId?: string }): Promise<string[]> {
   const goal = step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
-  return liveScope(await readTopics(kidId), practiceScope(step, goal));
+  return practiceScope(await readTopics(kidId), step, goal);
+}
+
+// What a practice covered, in words for Ibis: its goal and topics by name ("" is the whole subject). The one way
+// every message names a practice (the start, the end, the last sessions, a practice done alone), so Ibis never
+// gets a bare id or a scope that differs from what was practised.
+export function scopeText(topics: Topic[], goals: { id: string; title: string }[], p: { goalId?: string; topicId?: string; topicIds?: string[] }): string {
+  const ids = liveScope(topics, p.topicIds ?? (p.topicId ? [p.topicId] : []));
+  const goal = p.goalId ? goals.find((g) => g.id === p.goalId) : undefined;
+  return [goal && `goal "${goal.title}"`, ids.length && `topics ${ids.map((id) => `"${topics.find((t) => t.id === id)?.name}"`).join(", ")}`].filter(Boolean).join(", ");
 }
 
 // What happens to a topic Ibis made for material (fromMaterial) once its material left (moved to another topic,
