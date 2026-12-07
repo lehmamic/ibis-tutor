@@ -319,6 +319,19 @@ test("every way material leaves a topic Ibis made empties it: rejected, or point
   assert.equal(await topics.findTopic(KID, wort.id), undefined);
 });
 
+test("waiting material pointed to another topic: a goal on the topic it left follows it there", async () => {
+  await setUp();
+  const m1 = await waitingJob("job-1", { suggestedTopic: "Brüche" });
+  await jobs.decide(KID, "job-1", true); // Ibis made «Brüche»
+  const a = (await topics.readTopics(KID)).find((t) => t.name === "Brüche")!;
+  const b = await topics.addTopic(KID, "fr", "Rechnen");
+  const m2 = await waitingJob("job-2", { topicId: a.id }); // waits in «Brüche»
+  await material.correctMaterial(KID, m1, { topicId: b.id }, true); // the approved one leaves; the waiting one holds it
+  await storage.writeKidFile(KID, "goals.json", [{ id: "g-1", title: "Test", subject: "fr", kind: "topic", topics: [], topicIds: [a.id], status: "active", created: "2026-01-01" }]);
+  await material.correctMaterial(KID, m2, { topicId: b.id }, false); // now «Brüche» is empty, but the goal chose it
+  assert.deepEqual((await storage.readKidFile(KID, "goals.json", []))[0].topicIds, [b.id]); // merged: the goal follows
+});
+
 test("material moved to another subject loses a goal of the old one", async () => {
   await setUp();
   await storage.writeKidFile(KID, "goals.json", [{ id: "g-fr", title: "Test", subject: "fr", kind: "topic", topics: [], status: "active", created: "2026-01-01" }]);

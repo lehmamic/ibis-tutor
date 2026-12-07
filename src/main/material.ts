@@ -123,7 +123,8 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     if (moving) await moveMaterialCountNow(kidId, before, job.subjectId, job.id, job.result?.stumblingBlocks ?? []);
   }
   if (moveTo) await moveMaterialNow(kidId, materialId, moveTo);
-  if (oldTopic && oldTopic.id !== job.topicId) await dropIfEmpty(kidId, oldTopic.id); // the topic it left: one rule for every way (topics.ts)
+  // the topic it left: one rule for every way (topics.ts), told where the material went, so goals and steps follow
+  if (oldTopic && oldTopic.id !== job.topicId) await dropIfEmpty(kidId, oldTopic.id, job.topicId);
   return view(entry, (await inbox(kidId)).find((j) => j.id === job.id) ?? job);
 }
 

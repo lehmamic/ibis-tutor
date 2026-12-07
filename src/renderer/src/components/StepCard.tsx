@@ -77,6 +77,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const widen = thin.filter((u) => check[u].widen); // … where the whole subject has enough (else no button that fails)
   const wideFor = (use: ScopeUse) => wide && widen.includes(use);
   const onlySheet = thin.length === 1 && thin[0] === "sheet";
+  const wideSheetOnly = widen.length === 1 && widen[0] === "sheet"; // after the click: says what was widened, not what is thin
   const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, wideFor(mode === "test" ? "screen" : onScreen)).then((e) => e || ""));
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
@@ -167,7 +168,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           </Move>
         )}
         {open && thin.length > 0 && !sheet && (wide
-          ? <Muted $small role="status">{onlySheet ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+          ? <Muted $small role="status">{wideSheetOnly ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
           : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {onlySheet ? "zu wenig für ein Blatt" : thin.includes("flashcards") ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}.{" "}
               <a href={scopeHref(step.subject, scope)}>Neue Übungen machen lassen</a>
               {widen.length > 0 && <> oder <Button $small $variant="quiet" onClick={() => setWide(true)}>{onlySheet ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></>}</Muted>)}

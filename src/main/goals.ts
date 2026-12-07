@@ -261,6 +261,8 @@ export function updateStep(kidId: string, stepId: string, change: { status?: Pla
       step.status = change.status;
       if (change.status === "done") step.doneAt = new Date().toISOString(); else delete step.doneAt;
       const goal = reopened && step.goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === step.goalId) : undefined;
+      // an open step belongs to an active goal: a finished or dropped goal takes no open steps
+      if (goal && goal.status !== "active") throw by === "kid" ? new KidError("Dieses Lernziel ist abgeschlossen. Plane neue Schritte in einem neuen Lernziel.") : new Error(`Goal ${goal.id} is ${goal.status}: its steps cannot be opened again.`);
       // the rule of updateGoal for open steps: none on or after the exam (it may have moved since)
       if (goal?.kind === "exam" && goal.targetDate && step.date >= goal.targetDate) {
         throw by === "kid" ? new KidError("Dieser Schritt liegt nach der Prüfung. Verschieb ihn zuerst oder lass ihn erledigt.") : new Error(`Step ${step.id} is on or after the exam date ${goal.targetDate}. Move it first (date) or leave it.`);

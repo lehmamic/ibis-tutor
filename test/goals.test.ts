@@ -270,3 +270,11 @@ test("a step done after the exam was moved earlier is not opened again after the
   if (last.date >= schoolDay(2)) await assert.rejects(goals.updateStep(KID, last.id, { status: "open" }, "kid"), /nach der Prüfung/);
   assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === last.id)?.status, "done");
 });
+
+test("a step of a finished goal is not opened again", async () => {
+  await setUp();
+  const { goal, steps } = await goals.addGoal(KID, { title: "Thema", subject: "fr", kind: "topic" }, "kid");
+  await goals.updateStep(KID, steps[0].id, { status: "done" }, "kid");
+  await goals.dropGoal(KID, goal.id, "kid");
+  await assert.rejects(goals.updateStep(KID, steps[0].id, { status: "open" }, "kid"), /abgeschlossen/);
+});
