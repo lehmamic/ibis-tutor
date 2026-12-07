@@ -14,6 +14,12 @@ export const uploadedName = (file: string): string => (file.includes("~") ? file
 export const MATERIAL_FILE = /\.(jpe?g|png|heic|pdf)$/i;
 export const MATERIAL_ACCEPT = ".jpg,.jpeg,.png,.heic,.pdf"; // for <input type="file">
 export const MAX_MATERIAL_FILES = 20;
+// Size limits, checked by the pages before they read the files and again by the engine room. All files of one
+// upload go in one message to the engine room: the total stays well below what Electron can send at once.
+export const MAX_FILE_BYTES = 25_000_000;
+export const MAX_UPLOAD_BYTES = 100_000_000;
+export const TOO_BIG_FILE = "Eine Datei ist zu gross (höchstens 25 MB).";
+export const TOO_BIG_UPLOAD = "Das sind zu viele Daten auf einmal (höchstens 100 MB). Lade weniger Dateien zusammen hoch.";
 
 // Where material uploaded from a page goes: the subject of the route, if it is still there, and its topic
 // (a merged one: the topic it went into), if that is still in the subject. The Material page and the Ibis

@@ -2,8 +2,7 @@
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
 import { Fragment, useEffect, useRef, useState } from "react";
-import { goTo, ibis, ibisPageName, useHashRoute, useIbisView, useKid } from "../store.tsx";
-import { uploadPlace } from "../../../shared/material.ts";
+import { goTo, ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
 import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { Ibis } from "./Pictures.tsx";
 import { Icon, PencilLine, Send, X } from "./Icon.tsx";
@@ -19,11 +18,8 @@ const STATUS: Record<string, string> = {
 };
 
 export function IbisPanel({ page }: { page: string }) {
-  const { profile, subjects, allTopics } = useKid();
+  const { profile } = useKid();
   const view = useIbisView();
-  const [route, detail, extra] = useHashRoute();
-  // Dropped on a subject or topic page (or on the Material page opened from one): the material goes there.
-  const place = route === "subjects" || route === "material" ? uploadPlace(subjects, allTopics, detail, extra) : null;
   const [dropError, setDropError] = useState("");
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
@@ -49,9 +45,10 @@ export function IbisPanel({ page }: { page: string }) {
         onDragOver={(e) => e.preventDefault()}
         onDrop={async (e) => {
           // Photos or PDFs dropped on Ibis are material: all of them together are one material.
-          // Ibis reads them and finds subject and topic (on a subject or topic page: that one).
+          // Ibis finds subject and topic itself, on every page (the panel shows no place they would go to;
+          // to put material into a subject or topic, the kid uploads it from there).
           e.preventDefault();
-          const r = await uploadFiles(profile.id, Array.from(e.dataTransfer.files), place?.context);
+          const r = await uploadFiles(profile.id, Array.from(e.dataTransfer.files));
           if (r.sent.length) send(`Ich habe Material hochgeladen: ${r.sent.join(", ")}`);
           setDropError(r.error); // after send: it clears older problems, this one stays (also during a practice)
         }}>
