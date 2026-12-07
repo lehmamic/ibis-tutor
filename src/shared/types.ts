@@ -179,14 +179,19 @@ export type IbisEvent = { at: string; text: string };
 export type MaterialTree = { subject: string; topics: { topic: string; entries: { id: string; source: "file" | "text"; title: string; created: string; status: JobStatus; words: number; tasks: number; topics: string[]; goal?: string; solveRate: number | null }[] }[] }[];
 // material.json: the list of everything uploaded. Only where it came from and its job: subject, topic,
 // goal, tags and status live in the job (inbox/<job>.json), one place for each fact.
+// Files uploaded together are one material: one entry, one job, one approval (e.g. the pages of a chapter).
 export type MaterialFile = {
   id: string;
   source: "file" | "text";
-  file?: string;
+  files: string[];          // the files in material/, in the order they were uploaded (empty for a text)
   text?: string;
   jobId: string;
   created: string;
 };
+
+// Where new material goes when it is uploaded from a subject or topic page: Ibis keeps this subject (and topic)
+// instead of finding one itself. Checked by the engine room (jobs.ts, startMaterial).
+export type MaterialContext = { subjectId?: string; topicId?: string };
 
 // A correction of material: a subject or topic by id (an existing one) or by name (an existing one with that
 // name, else a new one), tags, the goal.
@@ -224,11 +229,11 @@ export type Job = {
   suggestedSubject?: string;        // a name, when none of the kid's subjects fits
   topicId?: string;                 // the topic it goes to (an existing one, or made on approval)
   suggestedTopic?: string;          // a name for a new topic, when none of the subject's topics fits
-  batch?: string;                   // files uploaded together (most likely one topic, see jobs.ts finishJob)
+  chosen?: "subject" | "topic";     // what a person chose (upload from a subject or topic page, or a correction): Claude's reading keeps it
   kind?: "material" | "exercises" | "worksheet-check"; // missing in jobs from older versions: then "file" decides
   worksheetId?: string;             // for "worksheet-check"
   attempts?: number;                // how often it was started (a job is started again after a crash)
-  file: string;
+  file: string;                     // the scan of a "worksheet-check"; material keeps its files in material.json (older jobs: here)
   subjectId: SubjectId;
   subject: string;
   title: string;
@@ -425,8 +430,8 @@ export type IbisApi = {
   parentLogout: () => Promise<true>;
   drawAvatar: (description: string) => Promise<AvatarAnswer>;
   makeExercises: (id: string, subjectId: string, topicId: string) => Promise<Maybe<true>>;
-  uploadMaterial: (id: string, file: { name: string; bytes: ArrayBuffer }, batch?: string) => Promise<Maybe<true>>;
-  addMaterialText: (id: string, text: string) => Promise<Maybe<true>>;
+  uploadMaterial: (id: string, files: { name: string; bytes: ArrayBuffer }[], context?: MaterialContext) => Promise<Maybe<true>>; // all files: one material
+  addMaterialText: (id: string, text: string, context?: MaterialContext) => Promise<Maybe<true>>;
   correctMaterial: (id: string, materialId: string, change: MaterialChange) => Promise<Maybe<MaterialEntry>>;
   materialList: (id: string) => Promise<MaterialEntry[]>;
   materialOverview: (id: string) => Promise<Maybe<MaterialTree>>;

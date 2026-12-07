@@ -3,11 +3,12 @@
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { goTo, ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
+import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { Ibis } from "./Pictures.tsx";
 import { Icon, PencilLine, Send, X } from "./Icon.tsx";
 import { PlanForm } from "./PlanForms.tsx";
 import { Button } from "./ui.styled.tsx";
-import { Bubble, Composer, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
+import { Bubble, Composer, DropError, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
 
 const STATUS: Record<string, string> = {
   off: "macht gerade Pause",
@@ -19,6 +20,7 @@ const STATUS: Record<string, string> = {
 export function IbisPanel({ page }: { page: string }) {
   const { profile } = useKid();
   const view = useIbisView();
+  const [dropError, setDropError] = useState("");
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
   const list = useRef<HTMLDivElement>(null);
@@ -32,6 +34,7 @@ export function IbisPanel({ page }: { page: string }) {
   const send = (text: string) => {
     if (!text.trim()) return;
     ibis.ibisSay(profile.id, text, ibisPageName(page));
+    setDropError(""); // the kid went on: an old upload problem is not news any more
     setInput("");
   };
 
@@ -41,12 +44,13 @@ export function IbisPanel({ page }: { page: string }) {
       <PanelColumn $open={open} aria-label="Ibis"
         onDragOver={(e) => e.preventDefault()}
         onDrop={async (e) => {
-          // A photo or PDF dropped on Ibis is material: Ibis reads it and finds subject and topic.
+          // Photos or PDFs dropped on Ibis are material: all of them together are one material.
+          // Ibis finds subject and topic itself, on every page (the panel shows no place they would go to;
+          // to put material into a subject or topic, the kid uploads it from there).
           e.preventDefault();
-          const files = Array.from(e.dataTransfer.files).filter((f) => /\.(jpe?g|png|heic|pdf)$/i.test(f.name));
-          const batch = "b-" + Date.now().toString(36); // dropped together: most likely one topic
-          for (const f of files) await ibis.uploadMaterial(profile.id, { name: f.name, bytes: await f.arrayBuffer() }, batch);
-          if (files.length) send(`Ich habe Material hochgeladen: ${files.map((f) => f.name).join(", ")}`);
+          const r = await uploadFiles(profile.id, Array.from(e.dataTransfer.files));
+          if (r.sent.length) send(`Ich habe Material hochgeladen: ${r.sent.join(", ")}`);
+          setDropError(r.error); // after send: it clears older problems, this one stays (also during a practice)
         }}>
         <PanelHead>
           <Ibis size={40} />
@@ -72,6 +76,7 @@ export function IbisPanel({ page }: { page: string }) {
           {busy && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
         </Talk>
         )}
+        {dropError && <DropError role="alert">{dropError}</DropError>}
         <Composer onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Schreib Ibis …" aria-label="Nachricht an Ibis" maxLength={500} />
           <Button type="submit" $small aria-label="Senden"><Icon of={Send} size={18} /></Button>

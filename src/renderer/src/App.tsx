@@ -165,7 +165,7 @@ function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, onS
     subjects: <Subjects subjectId={detail} topicId={extra} />,
     practice: <Practice subjectId={detail} focus={extra} />,
     tutor: <Tutor />,
-    material: <Material />,
+    material: <Material subjectId={detail} topicId={extra} />, // from a subject or topic page: the upload goes there
     worksheets: <Plan />,
     settings: <SettingsTab onSettingsChanged={onSettingsChanged} />, // adults only
   };

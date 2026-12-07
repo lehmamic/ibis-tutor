@@ -38,11 +38,12 @@ type ClaudeJob = {
   folder: string;       // where Claude may work
   tools?: string[];     // which tools Claude may use ([] = none)
   model?: string;       // e.g. "haiku" for quick answers (default: the model from the settings)
+  timeLimitMs?: number; // more time for bigger work, e.g. many pages of one material (default: TIME_LIMIT_MS)
 };
 
-const TIME_LIMIT_MS = 120_000; // give up after 2 minutes
+export const TIME_LIMIT_MS = 120_000; // give up after 2 minutes
 
-export function askClaude({ instructions, prompt, folder, tools = [], model = claudeModel() }: ClaudeJob): Promise<ClaudeAnswer> {
+export function askClaude({ instructions, prompt, folder, tools = [], model = claudeModel(), timeLimitMs = TIME_LIMIT_MS }: ClaudeJob): Promise<ClaudeAnswer> {
   return new Promise((resolve) => {
     const args = ["-p", prompt, "--output-format", "json", "--system-prompt", instructions, ...commonArgs(tools)];
     if (tools.length) args.push("--allowedTools", tools.join(","));
@@ -56,7 +57,7 @@ export function askClaude({ instructions, prompt, folder, tools = [], model = cl
       return resolve({ ok: false, error: "Claude Code ist nicht installiert." });
     }
     let out = "", err = "";
-    const timer = setTimeout(() => { child.kill(); resolve({ ok: false, error: "Claude hat zu lange gebraucht." }); }, TIME_LIMIT_MS);
+    const timer = setTimeout(() => { child.kill(); resolve({ ok: false, error: "Claude hat zu lange gebraucht." }); }, timeLimitMs);
     child.stdout.on("data", (d) => { out += d; });
     child.stderr.on("data", (d) => { err += d; });
     child.on("error", () => { clearTimeout(timer); resolve({ ok: false, error: "Claude Code ist nicht installiert." }); });

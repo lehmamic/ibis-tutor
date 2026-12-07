@@ -1,7 +1,9 @@
 // material.ts – Material: photos, PDFs and texts, and what became of them.
 //
-// You do not choose a subject before uploading: Claude finds subject and topic (see jobs.ts).
-// The kid can correct that while it waits for approval, the parents any time.
+// Files uploaded together are one material (e.g. the pages of a chapter): one entry, one job, one approval.
+// You do not choose a subject before uploading: Claude finds subject and topic (see jobs.ts). Uploaded from a
+// subject or topic page, the material keeps that subject and topic. The kid can correct it while it waits
+// for approval, the parents any time.
 //
 // One place for each fact: material.json only lists what was uploaded (file or text) and its job.
 // Subject, topic, goal, tags and status live in the job (inbox/<job>.json). materialList puts the two
@@ -16,13 +18,17 @@ import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
 import { canonicalTopic, liveTopics, sameName } from "../shared/topics.ts";
 import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
+import { uploadedName } from "../shared/material.ts";
 
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
-// A new entry for an upload. The caller holds the content lock and writes the job right after (jobs.ts).
-export async function addEntryNow(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string): Promise<MaterialFile> {
+// What was uploaded: files (names in material/) or a text.
+export type MaterialSource = { source: "file" | "text"; files?: string[]; text?: string };
+
+// A new entry for an upload (all its files, or a text). The caller holds the content lock and writes the job right after (jobs.ts).
+export async function addEntryNow(kidId: string, source: MaterialSource, jobId: string): Promise<MaterialFile> {
   const list = await readKidFile(kidId, "material.json", []);
-  const entry: MaterialFile = { id: newId("m"), source: source.source, ...(source.file ? { file: source.file } : {}), ...(source.text ? { text: text(source.text, 4000) } : {}),
+  const entry: MaterialFile = { id: newId("m"), source: source.source, files: source.files ?? [], ...(source.text ? { text: text(source.text, 4000) } : {}),
     jobId, created: new Date().toISOString() };
   await writeKidFile(kidId, "material.json", [...list, entry]);
   return entry;
@@ -34,7 +40,7 @@ export async function materialList(kidId: string): Promise<MaterialEntry[]> {
   return list.map((e) => view(e, jobs.find((j) => j.id === e.jobId)));
 }
 const view = (e: MaterialFile, job: Job | undefined): MaterialEntry => ({
-  id: e.id, source: e.source, ...(e.file ? { file: e.file } : {}), ...(e.text ? { text: e.text } : {}), jobId: e.jobId, created: e.created,
+  id: e.id, source: e.source, files: e.files, ...(e.text ? { text: e.text } : {}), jobId: e.jobId, created: e.created,
   subject: job?.subjectId || null, ...(job?.topicId ? { topicId: job.topicId } : {}), topics: job?.topics ?? [], ...(job?.goalId ? { goalId: job.goalId } : {}),
   status: job?.status ?? "failed", words: job?.result?.words.length ?? 0, tasks: job?.result?.tasks.length ?? 0,
 });
@@ -102,6 +108,11 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     else if (target) { job.topicId = target.id; delete job.suggestedTopic; }
     else { delete job.topicId; job.suggestedTopic = name; }
   }
+  // What a person chose wins over what Claude finds: reading failed material again («Nochmals versuchen») keeps it.
+  // Only the subject chosen: a topic carried along by its name is a suggestion again, so reading it again finds
+  // the topic in the new subject (an earlier chosen topic belonged to the old subject).
+  if (change.topicId !== undefined || change.topicName !== undefined) job.chosen = "topic";
+  else if (change.subject !== undefined || change.subjectName !== undefined) job.chosen = "subject";
   if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
   if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
   // The goal belongs to the material's subject: after a move to another subject a goal of the old one falls away
@@ -162,7 +173,7 @@ export async function materialOverview(kidId: string): Promise<object> {
     const done = tasks.filter((t) => t.materialId === e.id).map((t) => record[t.id]).filter(Boolean);
     const all = done.reduce((n, r) => n + r.all, 0);
     const item = {
-      id: e.id, source: e.source, title: jobs.find((j) => j.id === e.jobId)?.title ?? (e.text?.slice(0, 40) || e.file || "Material"),
+      id: e.id, source: e.source, title: jobs.find((j) => j.id === e.jobId)?.title ?? (e.text?.slice(0, 40) || (e.files[0] && uploadedName(e.files[0])) || "Material"),
       created: e.created, status: e.status, words: e.words, tasks: e.tasks, topics: e.topics,
       goal: goals.find((g) => g.id === e.goalId)?.title, solveRate: all ? done.reduce((n, r) => n + r.right, 0) / all : null,
     };

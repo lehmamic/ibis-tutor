@@ -2,16 +2,18 @@
 // Shown on the Material page (for the kid) and in the parents' profile (tab «Freigaben»).
 // Approving needs the parents' password; on the Material page we ask for it right here.
 // Adults approve nothing: their material is taken over by itself (jobs.ts), so they only see how far it is.
+// Files uploaded together are one material: one row, one approval, one subject and topic for all of them.
 import { useState } from "react";
 import { styled } from "next-yak";
 import { failed, type Job, type MaterialChange } from "../../../shared/types.ts";
 import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
 import { newSubjectName } from "../../../shared/newSubject.ts";
+import { uploadedName } from "../../../shared/material.ts";
 import { canonicalTopic, liveTopics } from "../../../shared/topics.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";
-import { Icon, Lock, TriangleAlert } from "./Icon.tsx";
+import { Icon, Images, Lock, TriangleAlert } from "./Icon.tsx";
 import { Combobox, type ComboChoice } from "./Combobox.tsx";
 
 const Steps = styled.ul`
@@ -35,7 +37,8 @@ const STATUS: Record<Job["status"], { label: string; tone?: "warn" | "good" | "b
 };
 
 export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
-  const { profile, subjects, topics, allTopics, reload } = useKid();
+  const { profile, subjects, topics, allTopics, material, reload } = useKid();
+  const filesOf = (job: Job) => material.find((m) => m.id === job.materialId)?.files ?? [];
   const adults = useAdults();
   // «› Dezimalzahlen», or «› Unité 3 (neues Thema)» when the topic is made on approval
   const topicLabel = (job: Job) => {
@@ -88,6 +91,9 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                   options={liveTopics(topics).filter((t) => t.subject === job.subjectId).map((t) => ({ value: t.id, label: t.name }))}
                   onChange={({ id, name }: ComboChoice) => correct(job, id ? { topicId: id } : { topicName: name })} />
               </Row>
+            )}
+            {filesOf(job).length > 1 && (
+              <Muted $small><Icon of={Images} size={14} /> {filesOf(job).length} Dateien: {filesOf(job).map(uploadedName).join(", ")}</Muted>
             )}
             {job.status === "waiting" && !adults && !job.subjectId && (
               <Muted $small>{job.suggestedSubject ? `Das Fach «${job.suggestedSubject}» wird bei der Freigabe neu angelegt.` : "Kein passendes Fach: Wähl eines oder gib ein neues ein."}</Muted>

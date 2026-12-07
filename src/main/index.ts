@@ -5,6 +5,7 @@
 //  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
 // The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
 
+import { randomBytes } from "node:crypto";
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -23,6 +24,12 @@ import { recoverPractice } from "./ibis/practice.ts";
 import { toJournal } from "./ibis/transcript.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
+import { MATERIAL_FILE, MAX_FILE_BYTES, MAX_MATERIAL_FILES, MAX_UPLOAD_BYTES, TOO_BIG_FILE, TOO_BIG_UPLOAD, savedName } from "../shared/material.ts";
+// A long name is cut before its extension, so «…_Seite_45_bis_47.pdf» stays a PDF.
+const shortName = (name: string, max: number) => {
+  const ext = path.extname(name).slice(0, 10);
+  return name.length <= max ? name : name.slice(0, max - ext.length) + ext;
+};
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
@@ -32,7 +39,7 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
-import type { MaterialChange, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
@@ -384,19 +391,41 @@ function startUpdates(): void {
 handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
 
 // Material: no subject to choose first, Claude finds it. A text works like a photo.
-// Files uploaded together carry the same batch (most likely one topic, see jobs.ts).
-handle("material:upload", async (id: string, file: { name: string; bytes: ArrayBuffer }, batch?: string) => {
-  const name = path.basename(String(file.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80);
-  if (!/\.(jpe?g|png|heic|pdf)$/i.test(name)) throw new KidError("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
-  const target = path.join(storage.kidFolder(id), "material", Date.now() + "-" + name);
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, Buffer.from(file.bytes));
-  // Claude works in the background; the user interface hears about it when something changes.
-  const together = typeof batch === "string" && /^b-[a-z0-9]{1,20}$/.test(batch) ? batch : undefined;
-  jobs.readMaterial(id, path.basename(target), () => win?.webContents.send("news", "inbox"), together).catch(() => {});
+// All files of one upload are one material (one job, one approval). From a subject or topic page the
+// upload carries it as context: the material keeps that subject and topic (checked in jobs.ts).
+const materialContext = (c: unknown): MaterialContext | undefined => {
+  const x = c && typeof c === "object" ? (c as MaterialContext) : undefined;
+  if (!x?.subjectId) return undefined;
+  return { subjectId: text(x.subjectId, 20), ...(x.topicId ? { topicId: text(x.topicId, 60) } : {}) };
+};
+handle("material:upload", async (id: string, files: { name: string; bytes: ArrayBuffer }[], context?: MaterialContext) => {
+  const kid = storage.checkId(id);
+  if (!Array.isArray(files) || !files.length) throw new KidError("Wähl mindestens eine Datei.");
+  if (files.length > MAX_MATERIAL_FILES) throw new KidError(`Höchstens ${MAX_MATERIAL_FILES} Dateien auf einmal.`);
+  if (files.some((f) => !(f?.bytes instanceof ArrayBuffer) || f.bytes.byteLength > MAX_FILE_BYTES)) throw new KidError(TOO_BIG_FILE);
+  if (files.reduce((n, f) => n + f.bytes.byteLength, 0) > MAX_UPLOAD_BYTES) throw new KidError(TOO_BIG_UPLOAD);
+  const names = files.map((f) => shortName(path.basename(String(f?.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_"), 80));
+  const wrong = names.find((n) => !MATERIAL_FILE.test(n)); // the pages filter first: this is only the check
+  if (wrong !== undefined) throw new KidError(`Nur Fotos (JPG, PNG, HEIC) oder PDF: «${wrong}» geht nicht.`);
+  const folder = path.join(storage.kidFolder(kid), "material");
+  await fs.mkdir(folder, { recursive: true });
+  const stamp = `${Date.now()}-${randomBytes(3).toString("hex")}`;
+  const saved = names.map((n, i) => savedName(stamp, i, n)); // the same name twice in one upload stays two files
+  const written: string[] = []; // only these are removed when it fails (never a file of another upload)
+  try {
+    for (const [i, f] of files.entries()) { await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: "wx" }); written.push(saved[i]); } // never over another file
+    // Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude works in the background.
+    await jobs.readMaterial(kid, saved, () => win?.webContents.send("news", "inbox"), materialContext(context));
+  } catch (e) {
+    await Promise.all(written.map((n) => fs.rm(path.join(folder, n), { force: true }))); // no files without their material
+    throw e;
+  }
   return true;
 });
-handle("material:text", async (id: string, value: string) => { await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox")); return true; });
+handle("material:text", async (id: string, value: string, context?: MaterialContext) => {
+  await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox"), materialContext(context));
+  return true;
+});
 // The kid may correct subject, topics and goal while material waits; the parents always.
 handle("material:correct", async (id: string, materialId: string, change: MaterialChange) => {
   const parents = parentsOpen();

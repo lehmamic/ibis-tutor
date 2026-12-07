@@ -1,5 +1,6 @@
 // IbisPanel.styled.tsx – How the Ibis panel looks: a column on the right of every page.
 import { keyframes, styled } from "next-yak";
+import { ErrorText } from "./ui.styled.tsx";
 import { NARROW } from "../theme/breakpoints.ts";
 
 // The three dots while Ibis thinks. (@keyframes must not be inside a styled block: CSS ignores them there.)
@@ -117,4 +118,9 @@ export const PanelToggle = styled.button`
   box-shadow: var(--btn-shadow);
   cursor: pointer;
   @media (max-width: ${NARROW}px) { display: flex; }
+`;
+
+// A problem with files dropped on Ibis (shown also during a practice, until the kid writes again).
+export const DropError = styled(ErrorText)`
+  padding: 0 var(--space-4);
 `;

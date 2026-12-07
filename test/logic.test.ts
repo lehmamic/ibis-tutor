@@ -99,3 +99,38 @@ test("ago says how long ago in short words", () => {
   assert.equal(ago(at(new Date(2025, 10, 3, 8, 0)), now), "3. Nov 2025");
   assert.equal(ago("kaputt", now), "");
 });
+
+test("material uploaded from a page goes only to a subject and topic that are still there", async () => {
+  const { uploadPlace } = await import("../src/shared/material.ts");
+  const subjects = [{ id: "ma", name: "Mathe", color: "", book: "", level: 1, stumblingBlocks: [], material: 0 }];
+  const topics = [{ id: "tp-1", subject: "ma", name: "Brüche", status: "active" as const, created: "" }, { id: "tp-old", subject: "ma", name: "Alt", status: "active" as const, created: "", mergedInto: "tp-1" },
+    { id: "tp-fr", subject: "fr", name: "Unité 2", status: "active" as const, created: "" }];
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-old")?.context, { subjectId: "ma", topicId: "tp-1" }); // merged: where it went
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-gone")?.context, { subjectId: "ma" });                 // gone: the subject only
+  assert.deepEqual(uploadPlace(subjects, topics, "ma", "tp-fr")?.context, { subjectId: "ma" });                   // another subject's topic
+  assert.equal(uploadPlace(subjects, topics, "gone", "tp-1"), null);
+  assert.equal(uploadPlace(subjects, topics, undefined), null);
+});
+
+test("an uploaded file shows the name the kid gave it, also for older uploads", async () => {
+  const { savedName, uploadedName } = await import("../src/shared/material.ts");
+  assert.equal(uploadedName(savedName("1733563200000-a1b2c3", 1, "2024-10-05_seite.jpg")), "2024-10-05_seite.jpg");
+  assert.equal(uploadedName("1733563200000-2024-10-05_seite.jpg"), "2024-10-05_seite.jpg"); // saved before v7: only the time
+});
+
+test("each page of one material may bring its words and tasks", async () => {
+  const { clean } = await import("../src/main/clean.ts");
+  const words = Array.from({ length: 450 }, (_, i) => ({ question: "w" + i, answer: "a" + i }));
+  assert.equal(clean({ words }).words.length, 200);
+  assert.equal(clean({ words }, 3).words.length, 450);
+});
+
+test("a PDF counts its pages, so many pages get more time and room", async () => {
+  const { pdfPages } = await import("../src/main/jobs.ts");
+  const pdf = (n: number) => Buffer.from("%PDF-1.4\n" + "1 0 obj << /Type /Pages /Count " + n + " >>\n" + Array.from({ length: n }, () => "<< /Type /Page /Parent 1 0 R >>").join("\n"));
+  assert.equal(pdfPages(pdf(12)), 12);
+  assert.equal(pdfPages(Buffer.from("%PDF-1.4\n<< /Linearized 1 >>\n<< /Count 7 /Kids [3 0 R] /Type /Pages >>\n<< /Type /Page >>\ntrailer << /Prev 1234 >>")), 7); // the page tree says it
+  assert.equal(pdfPages(Buffer.from("%PDF-1.5\n<< /Type /ObjStm /N 40 >> stream ... << /Type /Page >>")), 10); // packed away: a guess
+  assert.equal(pdfPages(Buffer.from("%PDF-1.4\n<< /Type /Page >>\ntrailer << /Prev 1234 >>")), 10);          // changed later: may hide pages
+  assert.equal(pdfPages(Buffer.alloc(0)), 10);                                                                // nothing readable
+});

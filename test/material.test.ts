@@ -12,7 +12,7 @@ const storage = await import("../src/main/storage.ts");
 const jobs = await import("../src/main/jobs.ts");
 const material = await import("../src/main/material.ts");
 // A material entry as an upload makes it (the job is written by the test).
-const addEntry = (kid: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string) =>
+const addEntry = (kid: string, source: { source: "file" | "text"; files?: string[]; text?: string }, jobId: string) =>
   storage.locked(storage.practiceLock(kid), () => material.addEntryNow(kid, source, jobId));
 
 const KID = "kim-material";
@@ -60,6 +60,25 @@ test("a wrong subject is corrected before approval, and approval uses the correc
   assert.equal((await storage.readKidFile(KID, "tasks.json", []))[0].subject, "fr");
 });
 
+test("what the kid corrects is kept when Ibis reads the material again", async () => {
+  await setUp();
+  const id = await waitingJob("job-7", { status: "failed" });
+  await material.correctMaterial(KID, id, { subject: "ma" }, false);
+  assert.equal((await jobs.inbox(KID))[0].chosen, "subject");
+  await material.correctMaterial(KID, id, { topicName: "Brüche" }, false);
+  assert.equal((await jobs.inbox(KID))[0].chosen, "topic");
+  await material.correctMaterial(KID, id, { subject: "fr" }, false); // another subject: the topic's name goes along, only as a suggestion
+  const job = (await jobs.inbox(KID))[0];
+  assert.deepEqual([job.chosen, job.subjectId, job.suggestedTopic], ["subject", "fr", "Brüche"]);
+});
+
+test("an entry from before migration v7 reads with its file as a list", async () => {
+  await setUp();
+  await storage.writeJson(path.join(storage.kidFolder(KID), "material.json"), [{ id: "m-1", source: "file", file: "1-a.jpg", jobId: "job-1", created: "2026-10-01" },
+    { id: "m-2", source: "text", text: "Brüche", jobId: "job-2", created: "2026-10-02" }]);
+  assert.deepEqual((await storage.readKidFile(KID, "material.json", [])).map((e) => e.files), [["1-a.jpg"], []]);
+});
+
 test("material without a fitting subject needs a new subject from the parents", async () => {
   await setUp();
   await waitingJob("job-3", { subjectId: "", subject: "", suggestedSubject: "NMG" });
@@ -104,4 +123,9 @@ test("the parents' overview groups material by subject and topic and shows how w
   assert.equal(fr.topics[0].topic, "Stellenwerte");
   assert.equal(fr.topics[0].entries[0].id, id);
   assert.equal(fr.topics[0].entries[0].solveRate, 0.5);
+});
+
+test("Claude gets more time for each more page of one material", () => {
+  assert.equal(jobs.materialTime(1), 120_000);
+  assert.equal(jobs.materialTime(4), 120_000 + 3 * jobs.PAGE_TIME_MS);
 });

@@ -219,7 +219,7 @@ test("the topic of a material lives only in its job: moving it changes the job, 
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === "job-1")!.topicId, u.id);
   assert.equal((await entries()).find((e) => e.id === m1)!.topicId, u.id);
   const file = (await storage.readKidFile(KID, "material.json", [])).find((e) => e.id === m1)!;
-  assert.deepEqual(Object.keys(file).sort(), ["created", "id", "jobId", "source", "text"]); // no copy of what the job knows
+  assert.deepEqual(Object.keys(file).sort(), ["created", "files", "id", "jobId", "source", "text"]); // no copy of what the job knows
 });
 
 test("a practice never shows a task of another subject, even one it listed before switching", async () => {

@@ -6,18 +6,19 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, recentSessions, sheetLock, writeJson, readKidFile, writeKidFile } from "./storage.ts";
-import { askClaude, jsonFromText, safeSvg } from "./claude.ts";
+import { TIME_LIMIT_MS, askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
-import { addEntryNow } from "./material.ts";
+import { addEntryNow, type MaterialSource } from "./material.ts";
 import { findOrMakeSubjectNow } from "./subjects.ts";
 import { isAdults } from "./settings.ts";
 import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
+import { uploadedName } from "../shared/material.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
 import { DEFAULT_TOPIC, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, readTopics, reopen } from "./topics.ts";
 import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../shared/topics.ts";
-import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
+import type { AvatarAnswer, ClaudeAnswer, Job, MaterialContext, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
 // ---------- 2. Draw an avatar ----------
@@ -41,30 +42,50 @@ const busy = new Set<string>();   // jobs running right now (never run the same 
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), "inbox", jobId + ".json");
 
-// Material (a photo, a PDF or a text). Nobody chooses a subject first: Claude finds subject and topics.
+// Material (photos, PDFs or a text). Files uploaded together are one material: Claude reads them in one go and
+// the parents approve them once. Nobody has to choose a subject first: Claude finds subject and topic. Uploaded
+// from a subject or topic page (context), the material keeps that subject and topic.
 // The result goes into the inbox. Only after the parents approve do words and tasks go into practising.
-export async function readMaterial(kidId: string, fileName: string, notify: () => void, batch?: string): Promise<void> {
-  await startMaterial(kidId, { source: "file", file: fileName }, notify, batch);
+// Returns once the entry and its job are written; Claude works in the background.
+export async function readMaterial(kidId: string, files: string[], notify: () => void, context?: MaterialContext): Promise<Job> {
+  if (!files.length) throw new KidError("Wähl mindestens eine Datei.");
+  return startMaterial(kidId, { source: "file", files }, notify, context);
 }
 
-export async function addMaterialText(kidId: string, text: string, notify: () => void): Promise<Job> {
+export async function addMaterialText(kidId: string, text: string, notify: () => void, context?: MaterialContext): Promise<Job> {
   const t = String(text ?? "").trim();
   if (t.length < 10 || t.length > 4000) throw new KidError("Schreib zwischen 10 und 4000 Zeichen.");
-  return startMaterial(kidId, { source: "text", text: t }, notify);
+  return startMaterial(kidId, { source: "text", text: t }, notify, context);
 }
 
-async function startMaterial(kidId: string, source: { source: "file" | "text"; file?: string; text?: string }, notify: () => void, batch?: string): Promise<Job> {
+async function startMaterial(kidId: string, source: MaterialSource, notify: () => void, context?: MaterialContext): Promise<Job> {
   const job = await locked(practiceLock(kidId), async () => { // the entry and its job come together
+    const given = await chosenPlace(kidId, context); // checked under the lock: a merge or a deletion comes before or after
     const id = newJobId();
     const entry = await addEntryNow(kidId, source, id);
-    const made: Job = { id, kind: "material", materialId: entry.id, file: source.file || "", ...(source.text ? { text: source.text } : {}), subjectId: "", subject: "",
-      title: source.file || source.text!.slice(0, 40), status: "running", created: entry.created, ...(batch ? { batch } : {}) };
-    await saveJob(kidId, made);
+    const files = entry.files;
+    const drop = () => readKidFile(kidId, "material.json", []).then((list) => writeKidFile(kidId, "material.json", list.filter((e) => e.id !== entry.id)));
+    const title = source.text ? source.text.slice(0, 40) : uploadedName(files[0]) + (files.length > 1 ? ` (+${files.length - 1})` : ""); // until Claude gives it a title
+    const made: Job = { id, kind: "material", materialId: entry.id, file: "", ...(source.text ? { text: source.text } : {}), subjectId: "", subject: "",
+      ...given, title, status: "running", created: entry.created };
+    try { await saveJob(kidId, made); } catch (e) { await drop().catch(() => {}); throw e; } // no entry without its job (the upload removes its files)
     return made;
   });
   notify();
   runJob(kidId, job, notify).catch(() => {});
   return job;
+}
+
+// The subject (and topic) material is uploaded for, as the job keeps it. The topic's name stays as suggestion:
+// if the topic is gone by the approval, it is made again (like a topic Claude found).
+async function chosenPlace(kidId: string, context?: MaterialContext): Promise<Partial<Job>> {
+  if (!context?.subjectId) return {};
+  const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === context.subjectId);
+  if (!subject) throw new KidError("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
+  if (!context.topicId) return { subjectId: subject.id, subject: subject.name, chosen: "subject" };
+  const topic = await findTopic(kidId, context.topicId); // a merged topic leads to the one that took over
+  if (!topic || topic.subject !== subject.id) throw new KidError("Das Thema gibt es nicht mehr. Lade die Seite neu.");
+  return { subjectId: subject.id, subject: subject.name, topicId: topic.id, suggestedTopic: topic.name, chosen: "topic" };
 }
 
 // Job files belong to the content lock (storage.ts): saveJob is for callers that hold it.
@@ -108,17 +129,18 @@ function newJobId(): string {
 async function runJob(kidId: string, job: Job, notify: () => void): Promise<void> {
   if (busy.has(kidId + "/" + job.id)) return;
   busy.add(kidId + "/" + job.id);
-  const kind = job.kind ?? (job.file ? "material" : "exercises");
+  const kind = job.kind ?? (job.file || job.text ? "material" : "exercises"); // jobs from older versions have no kind
   try {
     job.attempts = (job.attempts || 0) + 1;
     job.status = "running";
     delete job.error;
     await saveJobLocked(kidId, job); // remember the attempt before Claude starts
     if (kind === "worksheet-check") return await runCheck(kidId, job);
-    const result = kind === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
+    const pages = kind === "material" && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
+    const result = kind === "material" ? await materialAnswer(kidId, job, pages) : await exercisesAnswer(kidId, job);
     const data = result.ok ? jsonFromText(result.text) : null;
     if (data) {
-      Object.assign(job, { status: "waiting", title: job.file || job.text ? String(data.title || job.title).slice(0, 120) : job.title, result: clean(data) });
+      Object.assign(job, { status: "waiting", title: kind === "material" ? String(data.title || job.title).slice(0, 120) : job.title, result: clean(data, pages) });
       if (kind === "material") await recognise(kidId, job, data);
     } else Object.assign(job, { status: "failed", error: result.ok ? "Claude hat kein lesbares Ergebnis geliefert." : result.error });
   } catch (e) {
@@ -136,7 +158,6 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   if (!(await kidExists(kidId))) return notify();
   // Under the practice lock, like every change of content: a merge or a move waits, or has already run.
   await locked(practiceLock(kidId), async () => {
-    if (kind === "material" && job.status === "waiting") await sameAsBatch(kidId, job);
     if (job.topicId) { // a topic merged meanwhile leads to the one that took over; one of another subject is dropped
       const topic = await findTopic(kidId, job.topicId);
       if (topic && topic.subject === job.subjectId) job.topicId = topic.id;
@@ -149,23 +170,6 @@ async function finishJob(kidId: string, job: Job, kind: string, notify: () => vo
   const approved = auto && (await approveByItself(kidId, job));
   if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`);
   notify();
-}
-
-// Files uploaded together are most likely one topic (pages of the same chapter). The first one Ibis has
-// read gives subject and topic to the others; the kid or the parents can still correct one that differs.
-// Under the content lock, so two pages read at the same time never get two different new topics.
-async function sameAsBatch(kidId: string, job: Job): Promise<void> {
-  if (!job.batch) return;
-  const first = (await inbox(kidId)).filter((j) => j.id !== job.id && j.batch === job.batch && j.subjectId && (j.topicId || j.suggestedTopic)
-    && (j.status === "waiting" || j.status === "approved")).sort((a, b) => a.created.localeCompare(b.created))[0];
-  if (!first || (job.subjectId && job.subjectId !== first.subjectId)) return; // Ibis found another subject: really something else
-  const goal = job.goalId && (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === job.goalId);
-  if (goal && goal.subject !== first.subjectId) delete job.goalId; // a goal Ibis picked for another subject does not fit any more
-  job.subjectId = first.subjectId;
-  job.subject = first.subject;
-  delete job.suggestedSubject;
-  if (first.topicId) { job.topicId = first.topicId; delete job.suggestedTopic; }
-  else { delete job.topicId; job.suggestedTopic = first.suggestedTopic; }
 }
 
 // Adults approve their own material. Material that still waits (the mode was "kids" before, or the app
@@ -195,14 +199,23 @@ async function approveByItself(kidId: string, job: Job): Promise<boolean> {
 export const busyJobs = (): number => busy.size;
 
 // What Claude found out about the material: subject (one of the kid's), topics, the goal it fits.
+// What a person chose (job.chosen: uploaded from a subject or topic page, or corrected) stays as it is.
 async function recognise(kidId: string, job: Job, data: Record<string, unknown>): Promise<void> {
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
-  const subject = subjects.find((s) => s.id === data.subject);
-  job.subjectId = subject?.id ?? "";
-  job.subject = subject?.name ?? "";
+  const keepSubject = !!job.chosen && !!(job.subjectId || job.suggestedSubject); // a chosen new name (or a deleted subject's name) stays as the suggestion
+  const keepTopic = keepSubject && job.chosen === "topic" && !!(job.topicId || job.suggestedTopic);
+  const subject = keepSubject ? subjects.find((s) => s.id === job.subjectId) : subjects.find((s) => s.id === data.subject);
   job.topics = (Array.isArray(data.topics) ? data.topics : []).map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 8);
-  const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
-  if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
+  if (!keepSubject) {
+    job.subjectId = subject?.id ?? "";
+    job.subject = subject?.name ?? "";
+    const suggested = typeof data.suggestedSubject === "string" ? data.suggestedSubject.trim().slice(0, 30) : "";
+    if (!subject && suggested) job.suggestedSubject = suggested; else delete job.suggestedSubject;
+  }
+  const goals = await readKidFile(kidId, "goals.json", []);
+  const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
+  if (goal) job.goalId = goal.id; else delete job.goalId;
+  if (keepTopic) return;
   // The topic: one of the subject's topics (by id, or by the name Claude suggested), or the name of a new
   // one (made when the material is approved).
   const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
@@ -215,9 +228,6 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
     delete job.topicId;
     if (name) job.suggestedTopic = name; else delete job.suggestedTopic;
   }
-  const goals = await readKidFile(kidId, "goals.json", []);
-  const goal = goals.find((g) => g.id === data.goalId && g.status === "active" && (!subject || g.subject === subject.id));
-  if (goal) job.goalId = goal.id; else delete job.goalId;
 }
 
 // ---------- 5. Check a worksheet that came back as a photo ----------
@@ -268,7 +278,8 @@ async function runCheck(kidId: string, job: Job): Promise<void> {
   Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
 }
 
-async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
+// pages: how many pages Claude reads (a PDF can have many): its time and how many words and tasks it may bring.
+async function materialAnswer(kidId: string, job: Job, pages: number): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
@@ -282,10 +293,57 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const instructions = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
     "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
     "Never copy names, addresses, e-mails or other private details of the kid or the family.";
-  if (job.text) return askClaude({ instructions, prompt: `${context}\n\nMaterial as text (typed by the kid or the parents):\n${job.text}`, folder, tools: ["Skill"] });
-  const file = path.basename(job.file);
-  try { await fs.access(path.join(folder, "material", file)); } catch { throw new KidError("Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch."); }
-  return askClaude({ instructions, prompt: `${context}\n\nFile: material/${file}`, folder, tools: ["Read", "Skill"] });
+  const prompt = `${context}${chosenText(job)}\n\n`;
+  if (job.text) return askClaude({ instructions, prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`, folder, tools: ["Skill"] });
+  const files = await materialFiles(kidId, job);
+  for (const file of files) {
+    try { await fs.access(path.join(folder, "material", file)); } catch { throw new KidError(files.length > 1 ? "Eine der Dateien ist nicht mehr da. Lade das Material bitte nochmals hoch." : "Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch."); }
+  }
+  const list = files.map((f) => "material/" + f).join("\n");
+  return askClaude({ instructions, prompt: files.length > 1 ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}` : `${prompt}File: ${list}`,
+    folder, tools: ["Read", "Skill"], timeLimitMs: materialTime(pages) });
+}
+
+// Claude reads every page and writes the words and exercises of all of them: each more page gets more time.
+export const PAGE_TIME_MS = 90_000;
+export const MAX_PAGES = 40; // counted at most (time and limits): more is no school material any more
+export const materialTime = (pages: number): number => TIME_LIMIT_MS + (Math.min(MAX_PAGES, Math.max(1, pages)) - 1) * PAGE_TIME_MS;
+
+// How many pages the files of a material have: a photo is one page, a PDF as many as it has.
+async function materialPages(kidId: string, files: string[]): Promise<number> {
+  let pages = 0;
+  for (const f of files) pages += /\.pdf$/i.test(f) ? pdfPages(await fs.readFile(path.join(kidFolder(kidId), "material", f)).catch(() => Buffer.alloc(0))) : 1;
+  return Math.min(MAX_PAGES, Math.max(1, pages));
+}
+
+// The pages of a PDF, to give Claude enough time and room:
+//  1. the page tree says it ("/Type /Pages … /Count 12"; the biggest count is the root): sure, also in a
+//     linearized or changed PDF, as long as the tree is readable text;
+//  2. a plain PDF (no object streams "/ObjStm", no later update "/Prev"): its page objects ("/Type /Page");
+//  3. else a guess (GUESSED_PAGES): enough for a chapter, without keeping a stuck job running for an hour.
+export const GUESSED_PAGES = 10;
+export function pdfPages(pdf: Buffer): number {
+  const text = pdf.toString("latin1");
+  const trees = [...text.matchAll(/<<(?:(?!>>)[\s\S])*?\/Type\s*\/Pages\b(?:(?!>>)[\s\S])*?>>/g)].map((m) => Number(/\/Count\s+(\d+)/.exec(m[0])?.[1] ?? 0));
+  const tree = Math.max(0, ...trees);
+  const plain = /\/ObjStm\b|\/Prev\s+\d/.test(text) ? 0 : (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+  return Math.min(MAX_PAGES, Math.max(1, tree || plain || GUESSED_PAGES));
+}
+
+// The files of a material job: in its entry in material.json; a job from before entries existed has its own file.
+async function materialFiles(kidId: string, job: Job): Promise<string[]> {
+  const entry = job.materialId ? (await readKidFile(kidId, "material.json", [])).find((e) => e.id === job.materialId) : undefined;
+  const files = (entry?.files.length ? entry.files : job.file ? [job.file] : []).map((f) => path.basename(f));
+  if (!files.length) throw new KidError("Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.");
+  return files;
+}
+
+// What a person chose, for Claude: keep it, find only the rest.
+function chosenText(job: Job): string {
+  if (!job.chosen || !(job.subjectId || job.suggestedSubject)) return "";
+  const subject = job.subjectId ? `subject «${job.subject}» (${job.subjectId})` : `a new subject «${job.suggestedSubject}»`;
+  const topic = job.chosen !== "topic" ? "" : job.topicId ? ` and the topic ${job.topicId}` : job.suggestedTopic ? ` and a new topic «${job.suggestedTopic}»` : "";
+  return `\n\nThe kid chose this for the ${subject}${topic}. Use ${topic ? "them" : "it"} as they are; find only the rest.`;
 }
 
 async function exercisesAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
