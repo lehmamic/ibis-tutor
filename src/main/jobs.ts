@@ -64,10 +64,11 @@ async function startMaterial(kidId: string, source: MaterialSource, notify: () =
     const id = newJobId();
     const entry = await addEntryNow(kidId, source, id);
     const files = entry.files;
+    const drop = () => readKidFile(kidId, "material.json", []).then((list) => writeKidFile(kidId, "material.json", list.filter((e) => e.id !== entry.id)));
     const title = source.text ? source.text.slice(0, 40) : uploadedName(files[0]) + (files.length > 1 ? ` (+${files.length - 1})` : ""); // until Claude gives it a title
     const made: Job = { id, kind: "material", materialId: entry.id, file: "", ...(source.text ? { text: source.text } : {}), subjectId: "", subject: "",
       ...given, title, status: "running", created: entry.created };
-    await saveJob(kidId, made);
+    try { await saveJob(kidId, made); } catch (e) { await drop().catch(() => {}); throw e; } // no entry without its job (the upload removes its files)
     return made;
   });
   notify();
@@ -311,15 +312,18 @@ async function materialPages(kidId: string, files: string[]): Promise<number> {
   return Math.min(MAX_PAGES, Math.max(1, pages));
 }
 
-// The pages of a PDF, to give Claude enough time and room. Counting is only sure in a plain PDF: its page
-// objects ("/Type /Page") are readable text and it was saved once. A PDF that packs objects away (object
-// streams, "/ObjStm") or was changed later (an update with "/Prev") may hide pages: it gets the most (MAX_PAGES),
-// too much time does no harm, too little cuts the material short. Never less than one.
+// The pages of a PDF, to give Claude enough time and room:
+//  1. the page tree says it ("/Type /Pages … /Count 12"; the biggest count is the root): sure, also in a
+//     linearized or changed PDF, as long as the tree is readable text;
+//  2. a plain PDF (no object streams "/ObjStm", no later update "/Prev"): its page objects ("/Type /Page");
+//  3. else a guess (GUESSED_PAGES): enough for a chapter, without keeping a stuck job running for an hour.
+export const GUESSED_PAGES = 10;
 export function pdfPages(pdf: Buffer): number {
   const text = pdf.toString("latin1");
-  if (/\/ObjStm\b|\/Prev\s+\d/.test(text)) return MAX_PAGES;
-  const counted = (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
-  return Math.min(MAX_PAGES, Math.max(1, counted || MAX_PAGES)); // no page found at all: not readable, the most
+  const trees = [...text.matchAll(/<<(?:(?!>>)[\s\S])*?\/Type\s*\/Pages\b(?:(?!>>)[\s\S])*?>>/g)].map((m) => Number(/\/Count\s+(\d+)/.exec(m[0])?.[1] ?? 0));
+  const tree = Math.max(0, ...trees);
+  const plain = /\/ObjStm\b|\/Prev\s+\d/.test(text) ? 0 : (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+  return Math.min(MAX_PAGES, Math.max(1, tree || plain || GUESSED_PAGES));
 }
 
 // The files of a material job: in its entry in material.json; a job from before entries existed has its own file.

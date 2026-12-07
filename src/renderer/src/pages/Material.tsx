@@ -34,7 +34,8 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
     setError("");
     setBusy(true);
     try {
-      setError((await uploadFiles(profile.id, files, context)).error);
+      const r = await uploadFiles(profile.id, files, context);
+      if (r.error) setError(r.error); // an empty answer keeps a warning about files dropped meanwhile
     } finally {
       setBusy(false);
       reload();
