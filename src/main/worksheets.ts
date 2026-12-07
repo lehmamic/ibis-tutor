@@ -58,7 +58,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   const goalId = step?.goalId ?? input.goalId;
   const goal = goalId ? (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === goalId) : undefined;
   if (goalId && goal?.subject !== subject.id) throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`); // only Ibis can pass a wrong one
-  const outer = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const outer = input.wholeSubject ? [] : practiceScope(topics, step, goal);
   const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
   // The topic given (only Ibis passes one that can be wrong; the app passes checked ones): a live topic of this
   // subject inside the step's or goal's scope (a merged id leads on). The errors are for Ibis.
@@ -72,7 +72,8 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   // The sheet's topic: the one topic of its scope (so a sheet and its step never disagree), else the one all its tasks come from.
   const topic = scope.length === 1 ? canonicalTopic(topics, scope[0]) : oneTopic(topics, tasks.map((t) => t.topicId));
   const sheet: WorksheetRecord = {
-    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
+    // widened to the whole subject by the kid: it counts for no goal, as a widened practice (the step still links it)
+    id: newId("ws"), code: await newCode(kidId), subject: subject.id, goalId: input.wholeSubject ? undefined : goalId, stepId: input.stepId, ...(topic ? { topicId: topic.id } : {}),
     title: String(input.title || "").trim().slice(0, 80) || subject.name,
     ...(input.focus?.length ? { focus: input.focus.map((f) => String(f).trim().slice(0, 60)).filter(Boolean).slice(0, 10) } : {}), test: !!input.test, tasks, created: new Date().toISOString(), status: "created",
   };
@@ -106,7 +107,7 @@ export async function fallbackWorksheet(kidId: string, input: { stepId?: string;
   const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
   if (!subject) throw new Error("Unknown subject");
   const topics = await readTopics(kidId);
-  const scope = input.wholeSubject ? [] : liveScope(topics, practiceScope(step, goal));
+  const scope = input.wholeSubject ? [] : practiceScope(topics, step, goal);
   let pool = scopeItems(topics, subject.id, scope, await readKidFile(kidId, "tasks.json", []));
   if (!scopeEnough("sheet", pool.length, 0)) throw new KidError(scope.length
     ? `Zu «${scope.map((id) => topics.find((t) => t.id === id)?.name).join(", ")}» gibt es noch zu wenig Aufgaben für ein Blatt.`

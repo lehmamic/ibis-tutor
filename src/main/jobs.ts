@@ -15,8 +15,8 @@ import { isAdults } from "./settings.ts";
 import { isAdultProfile } from "./adultProfile.ts";
 import { newSubjectName } from "../shared/newSubject.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "./worksheetCheck.ts";
-import { DEFAULT_TOPIC, cleanTopicName, findOrMakeTopic, findTopic, readTopics, reopen } from "./topics.ts";
-import { canonicalTopic, liveTopics, sameTopic } from "../shared/topics.ts";
+import { DEFAULT_TOPIC, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, readTopics, reopen } from "./topics.ts";
+import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../shared/topics.ts";
 import type { AvatarAnswer, ClaudeAnswer, Job, Profile, Subject, Task, Topic, Word } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
@@ -272,9 +272,13 @@ async function materialAnswer(kidId: string, job: Job): Promise<ClaudeAnswer> {
   const folder = kidFolder(kidId);
   const subjects: Subject[] = await readKidFile(kidId, "subjects.json", []);
   const goals = (await readKidFile(kidId, "goals.json", [])).filter((g) => g.status === "active");
-  const topics = liveTopics(await readTopics(kidId)); // merged topics are only pointers: Claude never sees them
+  const all = await readTopics(kidId);
+  const topics = liveTopics(all); // merged topics are only pointers: Claude never sees them
   const context = JSON.stringify({ subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
-    topics: topics.map((t) => ({ id: t.id, subject: t.subject, name: t.name, ...(t.status === "done" ? { done: true } : {}) })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate, topics: g.topics })) });
+    topics: topics.map((t) => ({ id: t.id, subject: t.subject, name: t.name, ...(t.status === "done" ? { done: true } : {}) })), goals: goals.map((g) => ({ id: g.id, title: g.title, subject: g.subject, date: g.targetDate,
+      // the goal's topics decide (ids as in topics); an older goal has only free notes
+      // resolved on all topics, so a merged id leads on to the topic it went into
+      ...(g.topicIds?.length && liveScope(all, g.topicIds).length ? { topicIds: liveScope(all, g.topicIds) } : { notes: g.topics }) })) });
   const instructions = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
     "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
     "Never copy names, addresses, e-mails or other private details of the kid or the family.";
@@ -402,6 +406,7 @@ async function decideNow(kidId: string, jobId: string, approve: boolean, newSubj
     if (hint) await pushEvent(kidId, hint);
   }
   await saveJob(kidId, job); // we hold the content lock
+  if (!approve) await dropIfEmpty(kidId, job.topicId); // rejected: the topic it waited in may be empty now (topics.ts)
   return true;
 }
 

@@ -4,7 +4,7 @@
 //   practice test                → choose «Auf Papier» or «Am Bildschirm»
 //   homework                     → just tick it off
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
-// The meta line names subject and topic («Mathe › Dezimalzahlen»); the topic links to its page.
+// The meta line names subject and the step's scope («Mathe › Brüche, Dezimalzahlen», ScopePath), as the practice page.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
 // Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
 import { useEffect, useRef, useState } from "react";
@@ -20,8 +20,8 @@ import { Fold } from "./Fold.tsx";
 import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardCheck, Clock, SkipForward, FileText, Icon, Layers, Monitor, Paperclip, PencilLine, Printer, RotateCcw, TriangleAlert } from "./Icon.tsx";
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
-import { useTopic } from "./Topics.tsx";
-import { liveScope, practiceScope, scopeEnough, scopeItems, type ScopeUse } from "../../../shared/topics.ts";
+import { ScopePath, scopeHref } from "./Topics.tsx";
+import { practiceScope, scopeWays, type ScopeUse } from "../../../shared/topics.ts";
 import { ALONE_KINDS } from "../../../shared/plan.ts";
 import { TopicPath } from "./Topics.styled.tsx";
 
@@ -42,7 +42,6 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const subject = subjects.find((s) => s.id === step.subject);
-  const topic = useTopic(step.topicId, step.subject);
   const done = step.status === "done";
   const sheet = worksheets.find((w) => w.stepId === step.id);
   const late = step.status === "open" && daysBetween(step.date, today()) > 0;
@@ -66,17 +65,19 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
   // when a way the card offers has too little in the scope (scopeEnough, the same rule as the start and the sheet),
   // it says so and offers «Diesmal ganzes Fach». That click (wide) widens only the ways that are too thin (wideFor):
   // a practice test whose topic is too thin for a sheet still runs on screen inside its topic.
-  const scope = liveScope(allTopics, practiceScope(step, goals.find((g) => g.id === step.goalId)));
+  const scope = practiceScope(allTopics, step, goals.find((g) => g.id === step.goalId));
   const names = scope.map((id) => allTopics.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
-  const inIt = <T extends { subject: string; topicId?: string }>(all: T[]) => scopeItems(allTopics, step.subject, scope, all).length;
   const [wide, setWide] = useState(false);
   const onScreen: ScopeUse = step.kind === "flashcards" ? "flashcards" : "screen";
   const canPrint = !done && step.status !== "skipped" && !onPaper && (step.kind === "practice" || step.kind === "review"); // «Auf Papier machen» in the menu
   // Every way the card offers, the menu included, so no way can fail on a thin scope without the card saying so.
   const ways: ScopeUse[] = step.kind === "homework" ? [] : onPaper ? ["sheet"] : step.kind === "practiceTest" ? (step.medium === "screen" ? ["screen"] : ["sheet", "screen"]) : [onScreen, ...(canPrint ? ["sheet" as const] : [])];
-  const thin = scope.length ? ways.filter((u) => !scopeEnough(u, inIt(tasks), inIt(words))) : []; // the ways with too little
-  const wideFor = (use: ScopeUse) => wide && thin.includes(use);
+  const check = scopeWays(allTopics, step.subject, scope, Object.fromEntries(ways.map((u) => [u, u])) as Record<ScopeUse, ScopeUse>, tasks, words);
+  const thin = ways.filter((u) => check[u].thin); // the ways with too little
+  const widen = thin.filter((u) => check[u].widen); // … where the whole subject has enough (else no button that fails)
+  const wideFor = (use: ScopeUse) => wide && widen.includes(use);
   const onlySheet = thin.length === 1 && thin[0] === "sheet";
+  const wideSheetOnly = widen.length === 1 && widen[0] === "sheet"; // after the click: says what was widened, not what is thin
   const withIbis = (mode: "learn" | "test" = "learn") => run(() => startTutor(profile.id, step.subject, step.id, mode, undefined, wideFor(mode === "test" ? "screen" : onScreen)).then((e) => e || ""));
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor("sheet") }));
   // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
@@ -147,7 +148,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       <Main>
         <h3>{step.title}</h3>
         <Meta>
-          {subject && <TopicPath><Dot $color={subject.color} />{subject.name}{topic && <> › <a href={`#subjects/${topic.subject}/${topic.id}`}>{topic.name}</a></>}</TopicPath>}
+          {subject && <TopicPath><ScopePath subject={subject} scope={scope} whole={step.kind !== "homework"} /* homework practises nothing */ /></TopicPath>}
           {STEP[step.kind].label !== step.title && <span><Icon of={STEP[step.kind].icon} size={14} />{STEP[step.kind].label}</span>}
           <span><Icon of={Clock} size={14} />{step.minutes} Min.</span>
           {(showDate || late) && <span data-late={late}><Icon of={late ? AlarmClock : CalendarDays} size={14} />{late ? "nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
@@ -167,10 +168,10 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
           </Move>
         )}
         {open && thin.length > 0 && !sheet && (wide
-          ? <Muted $small role="status">{onlySheet ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
+          ? <Muted $small role="status">{wideSheetOnly ? "Ein Blatt nimmt diesmal das ganze Fach." : "Diesmal übst du das ganze Fach."} <Button $small $variant="quiet" onClick={() => setWide(false)}>Doch nicht</Button></Muted>
           : <Muted $small role="note"><Icon of={TriangleAlert} size={14} /> Zu «{names}» gibt es noch {onlySheet ? "zu wenig für ein Blatt" : thin.includes("flashcards") ? "keine Wörter für die Lernkartei" : "nichts zum Üben"}.{" "}
-              {scope.length === 1 && <><a href={`#subjects/${step.subject}/${scope[0]}`}>Neue Übungen machen lassen</a> oder </>}
-              <Button $small $variant="quiet" onClick={() => setWide(true)}>{onlySheet ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></Muted>)}
+              <a href={scopeHref(step.subject, scope)}>Neue Übungen machen lassen</a>
+              {widen.length > 0 && <> oder <Button $small $variant="quiet" onClick={() => setWide(true)}>{wideSheetOnly ? "Blatt übers ganze Fach" : "Diesmal ganzes Fach"}</Button></>}</Muted>)}
         {error && <Muted $small role="alert"><Icon of={TriangleAlert} size={14} /> {error}</Muted>}
       </Main>
       {(start || canTick || more.length > 0) && <Side>
