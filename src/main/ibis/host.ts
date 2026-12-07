@@ -282,8 +282,8 @@ export class IbisHost {
     // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
     // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
     const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : goal ? await stepScope(this.kidId, { goalId: goal.id }) : [];
+    const all = await readTopics(this.kidId); // read once: everything below is worked out from it, without waiting
     if (scope.length && subject) {
-      const all = await readTopics(this.kidId);
       const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);
       const n = <T extends { subject: string; topicId?: string }>(items: T[]) => scopeItems(all, subject.id, scope, items).length;
       if (!scopeEnough(step?.kind === "flashcards" ? "flashcards" : "screen", n(tasks), n(words))) {
@@ -302,7 +302,7 @@ export class IbisHost {
       onFinished: (summary, right, total) => { if (ep === this.practice) this.endPractice(summary, right, total); },
     }, { stepId: step?.id, goalId: input.wholeSubject ? undefined : step?.goalId ?? goal?.id, topicIds: scope, mode, again: input }); // widened: it counts for no goal
     this.practice = ep;
-    this.covers = input.wholeSubject ? "the whole subject" : scopeText(await readTopics(this.kidId), goals, { goalId: step?.goalId ?? goal?.id, topicIds: scope });
+    this.covers = input.wholeSubject ? "the whole subject" : scopeText(all, goals, { goalId: step?.goalId ?? goal?.id, topicIds: scope });
     this.owner = "practice";
     this.deps.server.add(ep);
     const conversation = this.deps.start({
@@ -313,10 +313,10 @@ export class IbisHost {
     });
     ep.connect(conversation);
     // What Ibis hears comes from the scope that is practised, the kid's choice of the whole subject included.
-    const all = await readTopics(this.kidId);
     const covers = scopeText(all, goals, { topicIds: scope });
+    // widened: it counts for no goal, so Ibis is not told it is for one
     const about = (step ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ", focus: " + step.focus.join(", ") : ""}).`
-      : goal ? ` It is for the learning goal "${goal.title}".` : "")
+      : goal && !input.wholeSubject ? ` It is for the learning goal "${goal.title}".` : "")
       + (input.wholeSubject ? " The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject."
         : covers ? ` Only the ${covers}: list_tasks, list_due_words and get_learner show only their tasks and words.` : "");
     const test = mode === "test" ? " This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session." : "";

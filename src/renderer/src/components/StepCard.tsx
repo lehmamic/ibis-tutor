@@ -148,7 +148,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       <Main>
         <h3>{step.title}</h3>
         <Meta>
-          {subject && <TopicPath><ScopePath subject={subject} scope={scope} whole /></TopicPath>}
+          {subject && <TopicPath><ScopePath subject={subject} scope={scope} whole={step.kind !== "homework"} /* homework practises nothing */ /></TopicPath>}
           {STEP[step.kind].label !== step.title && <span><Icon of={STEP[step.kind].icon} size={14} />{STEP[step.kind].label}</span>}
           <span><Icon of={Clock} size={14} />{step.minutes} Min.</span>
           {(showDate || late) && <span data-late={late}><Icon of={late ? AlarmClock : CalendarDays} size={14} />{late ? "nachholen · " : ""}{pretty(step.date)} ({inDays(daysBetween(today(), step.date))})</span>}
