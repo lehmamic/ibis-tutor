@@ -111,3 +111,16 @@ test("material uploaded from a page goes only to a subject and topic that are st
   assert.equal(uploadPlace(subjects, topics, "gone", "tp-1"), null);
   assert.equal(uploadPlace(subjects, topics, undefined), null);
 });
+
+test("an uploaded file shows the name the kid gave it, also for older uploads", async () => {
+  const { savedName, uploadedName } = await import("../src/shared/material.ts");
+  assert.equal(uploadedName(savedName(1733563200000, 1, "2024-10-05_seite.jpg")), "2024-10-05_seite.jpg");
+  assert.equal(uploadedName("1733563200000-2024-10-05_seite.jpg"), "2024-10-05_seite.jpg"); // saved before v7: only the time
+});
+
+test("each page of one material may bring its words and tasks", async () => {
+  const { clean } = await import("../src/main/clean.ts");
+  const words = Array.from({ length: 450 }, (_, i) => ({ question: "w" + i, answer: "a" + i }));
+  assert.equal(clean({ words }).words.length, 200);
+  assert.equal(clean({ words }, 3).words.length, 450);
+});

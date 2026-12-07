@@ -29,7 +29,8 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
 
   async function upload(list: FileList | File[]) {
     const files = Array.from(list);
-    if (!files.length || busy) return;
+    if (!files.length) return;
+    if (busy) return setError("Warte, bis das Hochladen fertig ist, dann lade die weiteren Dateien hoch.");
     setError("");
     setBusy(true);
     try {

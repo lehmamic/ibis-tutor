@@ -7,14 +7,16 @@ import { safeSvg } from "./claude.ts";
 import type { Graphic, MaterialResult, Task } from "../shared/types.ts";
 
 // Only keep the fields we expect, and make every text short. Never trust data blindly.
-export function clean(d: Record<string, unknown>): MaterialResult {
+// pages: how many files Claude read for it (one material can have many pages): each page may bring its words and tasks.
+export function clean(d: Record<string, unknown>, pages = 1): MaterialResult {
+  const n = Math.max(1, Math.floor(pages));
   const str = (s: unknown, n: number) => String(s || "").slice(0, n);
   const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
   return {
     summary: str(d.summary, 400),
     kind: d.kind === "worksheet" ? "worksheet" : d.kind === "exercises" ? "exercises" : "textbook",
-    tasks: list(d.tasks).slice(0, 60).map(cleanTask).filter((t): t is Omit<Task, "id" | "subject"> => t !== null),
-    words: list(d.words).slice(0, 200).map((w) => ({ question: str(w.question, 120), answer: str(w.answer, 120) })).filter((w) => w.question && w.answer),
+    tasks: list(d.tasks).slice(0, 60 * n).map(cleanTask).filter((t): t is Omit<Task, "id" | "subject"> => t !== null),
+    words: list(d.words).slice(0, 200 * n).map((w) => ({ question: str(w.question, 120), answer: str(w.answer, 120) })).filter((w) => w.question && w.answer),
     stumblingBlocks: list(d.stumblingBlocks).slice(0, 10).map((s) => str(s, 160)),
     goals: list(d.goals).slice(0, 10).map((s) => str(s, 160)),
   };

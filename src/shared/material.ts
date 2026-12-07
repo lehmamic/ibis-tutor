@@ -3,9 +3,12 @@
 import type { MaterialContext, Subject, Topic } from "./types.ts";
 import { canonicalTopic } from "./topics.ts";
 
-// A file as the kid named it, without the time and number the engine room puts in front when saving it
-// ("1733563200000-2-seite.jpg" → "seite.jpg"; older uploads have only the time).
-export const uploadedName = (file: string): string => file.replace(/^\d+-(\d+-)?/, "") || file;
+// How the engine room saves a file of an upload: time and place in the upload in front, then "~". The name is
+// cleaned before (only letters, digits, ".", "-", "_"), so "~" is never part of it and the kid's own name comes
+// back exactly ("1733563200000-2~seite.jpg").
+export const savedName = (stamp: number, index: number, name: string): string => `${stamp}-${index + 1}~${name}`;
+// A file as the kid named it. Older uploads were saved as "<time>-<name>".
+export const uploadedName = (file: string): string => (file.includes("~") ? file.slice(file.indexOf("~") + 1) : file.replace(/^\d{13}-/, "")) || file;
 
 // What can be uploaded as material, and how many files at once (all of them are one material, read in one go).
 export const MATERIAL_FILE = /\.(jpe?g|png|heic|pdf)$/i;

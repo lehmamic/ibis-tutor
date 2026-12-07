@@ -135,10 +135,11 @@ async function runJob(kidId: string, job: Job, notify: () => void): Promise<void
     delete job.error;
     await saveJobLocked(kidId, job); // remember the attempt before Claude starts
     if (kind === "worksheet-check") return await runCheck(kidId, job);
+    const pages = kind === "material" && !job.text ? (await materialFiles(kidId, job)).length : 1;
     const result = kind === "material" ? await materialAnswer(kidId, job) : await exercisesAnswer(kidId, job);
     const data = result.ok ? jsonFromText(result.text) : null;
     if (data) {
-      Object.assign(job, { status: "waiting", title: kind === "material" ? String(data.title || job.title).slice(0, 120) : job.title, result: clean(data) });
+      Object.assign(job, { status: "waiting", title: kind === "material" ? String(data.title || job.title).slice(0, 120) : job.title, result: clean(data, pages) });
       if (kind === "material") await recognise(kidId, job, data);
     } else Object.assign(job, { status: "failed", error: result.ok ? "Claude hat kein lesbares Ergebnis geliefert." : result.error });
   } catch (e) {

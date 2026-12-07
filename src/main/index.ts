@@ -23,7 +23,8 @@ import { recoverPractice } from "./ibis/practice.ts";
 import { toJournal } from "./ibis/transcript.ts";
 import * as worksheets from "./worksheets.ts";
 import * as material from "./material.ts";
-import { MATERIAL_FILE, MAX_MATERIAL_FILES } from "../shared/material.ts";
+import { MATERIAL_FILE, MAX_MATERIAL_FILES, savedName } from "../shared/material.ts";
+const MAX_FILE_BYTES = 25_000_000, MAX_UPLOAD_BYTES = 200_000_000; // like a returned worksheet; all files of one upload together
 import { listWorksheets, pushEvent } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
@@ -384,13 +385,15 @@ handle("material:upload", async (id: string, files: { name: string; bytes: Array
   const kid = storage.checkId(id);
   if (!Array.isArray(files) || !files.length) throw new KidError("Wähl mindestens eine Datei.");
   if (files.length > MAX_MATERIAL_FILES) throw new KidError(`Höchstens ${MAX_MATERIAL_FILES} Dateien auf einmal.`);
+  if (files.some((f) => !(f?.bytes instanceof ArrayBuffer) || f.bytes.byteLength > MAX_FILE_BYTES)) throw new KidError("Eine Datei ist zu gross (höchstens 25 MB).");
+  if (files.reduce((n, f) => n + f.bytes.byteLength, 0) > MAX_UPLOAD_BYTES) throw new KidError("Das sind zu viele Daten auf einmal (höchstens 200 MB). Lade weniger Dateien zusammen hoch.");
   const names = files.map((f) => path.basename(String(f?.name)).replace(/[^\w.\-äöüÄÖÜ]/g, "_").slice(0, 80));
   const wrong = names.find((n) => !MATERIAL_FILE.test(n)); // the pages filter first: this is only the check
   if (wrong !== undefined) throw new KidError(`Nur Fotos (JPG, PNG, HEIC) oder PDF: «${wrong}» geht nicht.`);
   const folder = path.join(storage.kidFolder(kid), "material");
   await fs.mkdir(folder, { recursive: true });
   const stamp = Date.now();
-  const saved = names.map((n, i) => `${stamp}-${i + 1}-${n}`); // the same name twice in one upload stays two files
+  const saved = names.map((n, i) => savedName(stamp, i, n)); // the same name twice in one upload stays two files
   try {
     for (const [i, f] of files.entries()) await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes));
     // Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude works in the background.
