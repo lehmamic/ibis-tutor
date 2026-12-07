@@ -5,6 +5,7 @@
 //  2. The user interface (folder src/renderer): what you see and click. It is a React web page.
 // The two talk by sending messages (ipcMain.handle here, src/preload on the other side).
 
+import { randomBytes } from "node:crypto";
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -396,14 +397,15 @@ handle("material:upload", async (id: string, files: { name: string; bytes: Array
   if (wrong !== undefined) throw new KidError(`Nur Fotos (JPG, PNG, HEIC) oder PDF: «${wrong}» geht nicht.`);
   const folder = path.join(storage.kidFolder(kid), "material");
   await fs.mkdir(folder, { recursive: true });
-  const stamp = Date.now();
+  const stamp = `${Date.now()}-${randomBytes(3).toString("hex")}`;
   const saved = names.map((n, i) => savedName(stamp, i, n)); // the same name twice in one upload stays two files
+  const written: string[] = []; // only these are removed when it fails (never a file of another upload)
   try {
-    for (const [i, f] of files.entries()) await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes));
+    for (const [i, f] of files.entries()) { await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: "wx" }); written.push(saved[i]); } // never over another file
     // Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude works in the background.
     await jobs.readMaterial(kid, saved, () => win?.webContents.send("news", "inbox"), materialContext(context));
   } catch (e) {
-    await Promise.all(saved.map((n) => fs.rm(path.join(folder, n), { force: true }))); // no files without their material
+    await Promise.all(written.map((n) => fs.rm(path.join(folder, n), { force: true }))); // no files without their material
     throw e;
   }
   return true;

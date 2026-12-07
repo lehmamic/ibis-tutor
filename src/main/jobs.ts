@@ -311,11 +311,15 @@ async function materialPages(kidId: string, files: string[]): Promise<number> {
   return Math.min(MAX_PAGES, Math.max(1, pages));
 }
 
-// The pages of a PDF: its page objects ("/Type /Page"). A PDF that packs them away (object streams) is guessed
-// from its size (a scanned page is about 400 KB). Never less than one.
+// The pages of a PDF, to give Claude enough time and room. Counting is only sure in a plain PDF: its page
+// objects ("/Type /Page") are readable text and it was saved once. A PDF that packs objects away (object
+// streams, "/ObjStm") or was changed later (an update with "/Prev") may hide pages: it gets the most (MAX_PAGES),
+// too much time does no harm, too little cuts the material short. Never less than one.
 export function pdfPages(pdf: Buffer): number {
-  const counted = (pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
-  return Math.min(MAX_PAGES, Math.max(1, counted || Math.ceil(pdf.length / 400_000)));
+  const text = pdf.toString("latin1");
+  if (/\/ObjStm\b|\/Prev\s+\d/.test(text)) return MAX_PAGES;
+  const counted = (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+  return Math.min(MAX_PAGES, Math.max(1, counted || MAX_PAGES)); // no page found at all: not readable, the most
 }
 
 // The files of a material job: in its entry in material.json; a job from before entries existed has its own file.

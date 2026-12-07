@@ -109,8 +109,10 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
     else { delete job.topicId; job.suggestedTopic = name; }
   }
   // What a person chose wins over what Claude finds: reading failed material again («Nochmals versuchen») keeps it.
+  // Only the subject chosen: a topic carried along by its name is a suggestion again, so reading it again finds
+  // the topic in the new subject (an earlier chosen topic belonged to the old subject).
   if (change.topicId !== undefined || change.topicName !== undefined) job.chosen = "topic";
-  else if ((change.subject !== undefined || change.subjectName !== undefined) && job.chosen !== "topic") job.chosen = "subject";
+  else if (change.subject !== undefined || change.subjectName !== undefined) job.chosen = "subject";
   if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
   if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
   await saveJob(kidId, job);

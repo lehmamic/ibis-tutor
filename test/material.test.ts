@@ -67,9 +67,9 @@ test("what the kid corrects is kept when Ibis reads the material again", async (
   assert.equal((await jobs.inbox(KID))[0].chosen, "subject");
   await material.correctMaterial(KID, id, { topicName: "Brüche" }, false);
   assert.equal((await jobs.inbox(KID))[0].chosen, "topic");
-  await material.correctMaterial(KID, id, { subject: "fr" }, false); // another subject: the topic goes along by its name
+  await material.correctMaterial(KID, id, { subject: "fr" }, false); // another subject: the topic's name goes along, only as a suggestion
   const job = (await jobs.inbox(KID))[0];
-  assert.deepEqual([job.chosen, job.subjectId, job.suggestedTopic], ["topic", "fr", "Brüche"]);
+  assert.deepEqual([job.chosen, job.subjectId, job.suggestedTopic], ["subject", "fr", "Brüche"]);
 });
 
 test("an entry from before migration v7 reads with its file as a list", async () => {
