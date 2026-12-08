@@ -188,6 +188,8 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       return result(pythonFake === "missing" ? { state: "missing", xcode: engine.platform === "darwin" } : pythonFake === "noPackages" ? { state: "noPackages", version: "3.9.6" } : { state: "ready", version: "3.9.6" });
     }
     if (engine.platform !== "darwin") return result({ state: "unsupported" }); // the scripts run only in the macOS sandbox (mathShell.ts)
+    // No skill with scripts (or the data folder's drive cannot hold the .venv link, see plugin.ts): nothing to set up.
+    if (!(await py.requirements()).length) return result({ state: "unsupported" });
     // The venv: ready if it runs and was set up for today's requirements.
     const venv = await engine.run(path.join(py.venv, "bin", "python3"), ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
     const [venvVersion, basePrefix] = venv.out.trim().split("\n");
@@ -238,8 +240,8 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       },
       async exit(code, missing) {
         if (running !== handle) return; // cancelled or timed out before
-        running = null;
-        const result = await done(code, missing);
+        const result = await done(code, missing); // still "running" meanwhile: no second job, «Abbrechen» still works
+        if (running !== handle) return;
         finish(result.ok, result.error);
         changed();
       },
@@ -268,7 +270,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     install(): ToolsView {
       const [cmd, args] = engine.platform === "win32"
         ? ["powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", INSTALL.windows]]
-        : ["/bin/bash", ["-c", INSTALL.unix]];
+        : ["/bin/bash", ["-c", `set -o pipefail; ${INSTALL.unix}`]]; // without it a failed download (offline) ends with 0
       return startJob("install", cmd as string, args as string[], async (code) => {
         engine.addToPath(path.join(os.homedir(), ".local", "bin")); // where the installer puts "claude"
         const after = await checkAfterJob();

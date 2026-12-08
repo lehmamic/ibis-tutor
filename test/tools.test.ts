@@ -95,7 +95,7 @@ test("install runs the official installer, adds ~/.local/bin to PATH and checks 
   const v = tools.install();
   assert.equal(v.job?.kind, "install");
   assert.equal(v.job?.running, true);
-  assert.deepEqual([started[0].cmd, ...started[0].args], ["/bin/bash", "-c", INSTALL.unix]);
+  assert.deepEqual([started[0].cmd, ...started[0].args], ["/bin/bash", "-c", `set -o pipefail; ${INSTALL.unix}`]);
   started[0].output("\x1b[32mInstalling Claude Code…\x1b[0m\r\n");
   assert.equal(last().job?.output, "Installing Claude Code…\n"); // no terminal colours in the window
   assert.throws(() => tools.install(), /läuft schon/); // only one at a time
@@ -366,4 +366,20 @@ test("installPython during a running check still finds the Python of the last ch
   const v = await tools.installPython(); // must not say «Zuerst Python installieren»
   assert.equal(v.job?.kind, "python");
   await running;
+});
+
+test("no skill with scripts (or no .venv link): Python is not offered", async () => {
+  const { tools, state } = await fakeComputer();
+  state.python["/opt/homebrew/bin/python3"] = "3.13.0";
+  const engine = { platform: "darwin", run: async () => ({ code: null, out: "", err: "", missing: true }) } as unknown as ToolsEngine;
+  const t = createTools(engine, () => {}, { venv: "/nowhere", requirements: async () => [] }, "", "");
+  assert.deepEqual((await t.check()).python, { state: "unsupported" });
+  await tools.check();
+});
+
+test("the macOS install fails when the download fails (pipefail), not only when bash does", async () => {
+  const { tools, started } = await fakeComputer();
+  await tools.check();
+  tools.install();
+  assert.match(started[0].args[1], /^set -o pipefail; curl /);
 });

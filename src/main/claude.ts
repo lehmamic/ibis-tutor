@@ -13,7 +13,7 @@
 //    messages ("the kid answered …"), and Claude acts through the ibis MCP tools (see tutor/).
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFile } from "node:fs";
+import { appendFile, mkdirSync } from "node:fs";
 import { mathShell } from "./mathShell.ts";
 import { pluginDir, scriptSkills } from "./plugin.ts";
 import { claudeModel } from "./settings.ts";
@@ -32,6 +32,7 @@ export function commonArgs(tools: string[], allowed: string[], folder: string, i
   const shell = tools.includes("Skill") ? mathShell(python, scriptSkills(), plugin, folder) : null;
   const allTools = [...tools, ...(shell?.tools ?? [])];
   const allAllowed = [...allowed, ...(shell?.allowed ?? [])];
+  if (shell) mkdirSync(shell.scratch, { recursive: true });
   return [
     "--system-prompt", shell ? `${instructions}\n\n${shell.note}` : instructions,
     "--tools", allTools.join(","),   // "" = no tools at all
@@ -41,6 +42,7 @@ export function commonArgs(tools: string[], allowed: string[], folder: string, i
     "--setting-sources", "project",  // skip the user's settings, skills, plugins and CLAUDE.md
     "--settings", JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox } : {}) }),
     ...(plugin ? ["--plugin-dir", plugin, "--add-dir", plugin] : []), // --add-dir: Claude may read the skills' extra files
+    ...(shell ? ["--add-dir", shell.scratch] : []),                   // and the pictures the scripts made
   ];
 }
 

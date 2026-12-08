@@ -13,8 +13,13 @@ test("mathShell: Bash only for the scripts, in a sandbox without internet and wi
   assert.deepEqual(shell.allowed, [`Bash("${skill}/.venv/bin/python3" "${skill}/scripts/*)`]);
   assert.deepEqual(shell.sandbox, {
     enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
-    filesystem: { denyRead: ["~/"], allowRead: ["/data/claude-plugin", "/data/kids/levin", "/cfg/python", "/base"] },
+    filesystem: {
+      denyRead: ["~/"], allowRead: ["/data/claude-plugin", "/data/kids/levin", shell.scratch, "/cfg/python", "/base"],
+      denyWrite: ["/data/kids/levin"], allowWrite: [shell.scratch], // the kid's data files stay untouched
+    },
   });
+  assert.ok(!shell.scratch.startsWith("/data/kids/levin")); // denyWrite would win inside the kid's folder
+  assert.match(shell.note, /may not write in the current folder/);
   assert.match(shell.note, /solve-math-rigorously\/scripts\/<script>\.py/);
 });
 
