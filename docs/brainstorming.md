@@ -1,96 +1,96 @@
 # Brainstorming Ibis Studio
 
-Hier sammeln wir Ideen für die App. Beim Brainstorming gibt es keine falschen Ideen: zuerst alles aufschreiben, aussortieren kommt später.
+Here we collect ideas for the app. In a brainstorm there are no wrong ideas: write everything down first, sort it out later.
 
-## Wer benutzt die App?
+## Who uses the app?
 
-- Levin (11 Jahre)
-- Papa
+- Levin (11 years old)
+- Dad
 -
 
-## Was soll die App können?
+## What should the app be able to do?
 
-Schreib alles auf, was dir einfällt, auch verrückte Ideen.
+Write down everything that comes to mind, even crazy ideas.
 
-- ich möchte gezielt für folgende fächer üben können:
-    - Französisch
-    - Mathe
-    - Englisch
-    - NMG (Natur Mensch Geschichte)
-    - Deutsch
-- Ich möchte ein neues Fach bei Bedarf hin zu fügen können
-- Ich möchte mich für Prüfugen und Gymnasium Aufnahmeprüfung üben können
-- Ich möchte meine Termine für Prüfungen und Hausaufgaben verwalten können
-- Ich möchte zusammen mit dem Agent, in der App Übungspläne über alle Termine und Fächer machen können, so dass meine Zeit optimal genutzt ist und es mir auch nicht zu viel wird.
-- Ich möchte dass ich Unterrichts Matieral für die Fächer und Prüfungen hochladen kann
-- Ich möchte dass die App mir gezielte übungen erstellen kann
-- Ich möchte dass dei App gezielt erkennt meien Schwächen erkennt und mich darin fördert
-- Ich möchte dass es ein gezieltes schwierigkeits System gibt , dass wenn ich besser werde , schwierigere aufgaben zu erledigen gibt
-- Ich möchte ein bischen Gamefication drin haben
-- Ich möchte dass der Agent erkennt wenn ich etwas nicht verstehe und mir altersgerecht eine erklährung bietet
-- Ich möchte dass ich den Agent selber in einem mini Chat fregen kann
-- ich möchte die App auch meinen Freunden geben können, die ein anderes Alter, andere Schule, andere Ziele haben können
-- Ich mcöhte auch übungsblätter ausdrucken udn wieder einsannen könne (wie in der lernstation) die ausgefühltten übungsblätter weden direkt im Plan und Status berücksichtigt
-- mit eltern verwaltung passwort geschützt. kinder werden durch die eltern angelegt
+- I want to practise for specific subjects:
+    - French
+    - Maths
+    - English
+    - NMG (Natur Mensch Geschichte, nature, people and history)
+    - German
+- I want to be able to add a new subject when I need one
+- I want to be able to practise for tests and the Gymnasium entrance exam
+- I want to manage my dates for tests and homework
+- I want to make practice plans together with the agent in the app, across all dates and subjects, so that my time is used best and it does not get too much for me
+- I want to be able to upload class material for the subjects and tests
+- I want the app to be able to make targeted exercises for me
+- I want the app to find my weak spots and help me get better at them
+- I want a targeted difficulty system, so that when I get better, I get harder tasks
+- I want a little bit of gamification in it
+- I want the agent to notice when I do not understand something and to explain it in a way that fits my age
+- I want to be able to ask the agent questions myself in a mini chat
+- I want to be able to give the app to my friends, who may have a different age, a different school and different goals
+- I also want to print worksheets and scan them in again (like in the Lernstation), and the filled-in worksheets are counted directly in the plan and status
+- with a parents' area protected by a password. Children are created by the parents
 
-## Was soll ich sehen, wenn ich die App öffne?
+## What should I see when I open the app?
 
-- Eine übersicht über meinen derzeitigen Lehrplan, Stand und Termibe (wie in Schabi)
+- An overview of my current curriculum, status and dates (like in Schabi)
 
-## Was hat mir an der Lernstation gefallen?
+## What did I like about the Lernstation?
 
 - Design
 -
 
-## Was hat mich an der Lernstation gestört?
+## What bothered me about the Lernstation?
 
 -
 -
 
-## Wie soll die App aussehen?
+## What should the app look like?
 
-Farben, Bilder, ein Maskottchen (ein Ibis?), Name der Bildschirme …
+Colours, pictures, a mascot (an ibis?), names of the screens …
 
-- Ähnliches DesignSytem wie die Lernstation
-- Auch die Arbeitsblätter wie diejenigen der Lernstation
+- A design system similar to the Lernstation
+- The worksheets should also look like the ones from the Lernstation
 
-## Wobei soll Claude helfen?
+## What should Claude help with?
 
-- Fotos von Arbeitsblättern auswerten, neue Wörter einlesen, Arbeitsblätter machen …
-- Mich dierkt durch die übungen durchleiten
-- Erklären und fragen beantworten
-- Tipps geben
-- Die Arbeitshefte haben teils graphische übungen drin, claude sollte diese graphiken übernehmen und direkt in der App mit rendern können
+- Read photos of worksheets, read in new words, make worksheets …
+- Guide me directly through the exercises
+- Explain things and answer questions
+- Give tips
+- The workbooks sometimes have graphical exercises in them. Claude should take over these graphics and be able to render them directly in the app
 
-## Was darf die App auf keinen Fall?
-
--
--
-
-## Feedback zum Prototyp
-
-Was wir nach dem Ausprobieren geändert haben (neueste zuerst):
-
-- **Avatar beschreiben:** Man beschreibt ein Profilbild in Worten, und Ibis zeichnet drei Vorschläge. Im Prototyp erkennt Ibis Stichwörter (Tier, Farbe, Zubehör, Ort). In der echten App zeichnet Claude.
-- **Mehr Avatare:** Tiere, Ninja, Piraten und Sonstiges, insgesamt 66. Echte Figuren aus Naruto und One Piece gibt es nicht, weil sie ihren Zeichnern gehören (Urheberrecht). Selbst gezeichnete Figuren kann man als Foto hochladen.
-- **«Wer lernt?» und Profil zusammengelegt:** Unten links gibt es nur noch einen Knopf mit Bild und Nickname. Ein Klick öffnet das Menü zum Wechseln und Bearbeiten.
-- **Profil mit Bild und Nickname:** Eigenes Foto oder Avatar, dazu Nickname, Alter, Klasse und Ziel.
-- **Sterne statt Federn:** Für richtige Antworten gibt es Sterne ⭐.
-
-## Fragen, die wir noch klären müssen
+## What must the app never do?
 
 -
 -
 
-## Skizzen
+## Feedback on the prototype
 
-Hier kommen Fotos von deinen Zeichnungen hin (z.B. `docs/skizzen/startseite.jpg`).
+What we changed after trying it out (newest first):
+
+- **Describe an avatar:** You describe a profile picture in words, and Ibis draws three suggestions. In the prototype, Ibis recognises key words (animal, colour, accessory, place). In the real app, Claude draws.
+- **More avatars:** Animals, ninja, pirates and other, 66 in total. There are no real characters from Naruto and One Piece, because they belong to their artists (copyright). You can upload characters you drew yourself as a photo.
+- **«Wer lernt?» (Who is learning?) and profile merged:** At the bottom left there is now only one button with a picture and nickname. One click opens the menu for switching and editing.
+- **Profile with picture and nickname:** Your own photo or an avatar, plus nickname, age, class and goal.
+- **Stars instead of feathers:** You get stars ⭐ for correct answers.
+
+## Questions we still need to answer
+
+-
+-
+
+## Sketches
+
+Photos of your drawings go here (e.g. `docs/skizzen/startseite.jpg`).
 
 -
 
-## Technsiches
+## Technical
 
-- soll skills wie /tutor und /math-skill eingettet haben
-- soll eine electron app sein
-- soll claude code wie magpie integrieren
-- die daten sind unter ~/.ibis-studio strukturiert abgelegt
+- should have skills like /tutor and /math-skill built in
+- should be an Electron app
+- should integrate Claude Code like Magpie
+- the data is stored in a structured way under ~/.ibis-studio

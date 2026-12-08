@@ -1,12 +1,12 @@
 # Findings
 
-- Beim avatar generieren, sollte besseres visuelles feedback da sein, zB. ein Spinner oder ein schreibender Stift
-- man soll den wochen start festlegen können, Montag ist default
-- zwischen chevron icon und rechter rand von ropdowns gibt es kein margin/padding
-- - wenn man irgendwo anderst hinklickt, soll das profil dropdown zugehen
-- kein standar calender dialog/popup
-- termin was kommt dran ist eine text area und sollte auch ein titel haben
-- dem chat fehlt der context
-- nach der übung, sollte es auto9matisch gespecihert werden und es sollt eine übersicht da sei was falsch eingegeben wurde und was richtig
-- - ~~wenn die app abstürtzt eim materiall generieren solte sie die aufgabe automatisch wieder aufnehmen~~ erledigt: unterbrochene Jobs starten beim nächsten Start neu (`resumeJobs`), höchstens 3 Versuche, danach «Nochmals versuchen»
-- balance sterne punkte, stufen
+- When an avatar is generated, there should be better visual feedback, e.g. a spinner or a writing pen
+- you should be able to set the start of the week, Monday is the default
+- there is no margin/padding between the chevron icon and the right edge of dropdowns
+- - when you click somewhere else, the profile dropdown should close
+- no standard calendar dialog/popup
+- the date field "what is coming up" is a text area and should also have a title
+- the chat lacks context
+- after the exercise, it should be saved automatically and there should be an overview of what was entered wrong and what was right
+- - ~~when the app crashes while generating material, it should pick the task up again automatically~~ done: interrupted jobs restart on the next start (`resumeJobs`), at most 3 tries, then «Nochmals versuchen» (try again)
+- balance stars, points, levels

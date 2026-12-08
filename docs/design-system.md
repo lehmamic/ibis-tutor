@@ -1,68 +1,68 @@
-# Designsystem von Ibis Tutor
+# Design system of Ibis Tutor
 
-Ein ruhiges Heft (feines Punktraster), modern gemacht: Flächen in Ebenen mit weichen Schatten, Glas für die Seitenspalten, ein Verlauf von Tintenblau zu Violett für die Hauptaktion und ein warmes Kupfer als Akzent (Prüfungen, Serien, Sterne). Hell und dunkel.
+A calm notebook (fine dot grid), made modern: surfaces in layers with soft shadows, glass for the side columns, a gradient from ink blue to violet for the main action and a warm copper as the accent (exams, streaks, stars). Light and dark.
 
-## Tokens in drei Schichten (`src/renderer/src/theme/tokens.css`)
+## Tokens in three layers (`src/renderer/src/theme/tokens.css`)
 
-| Schicht | Beispiele | Wann ändern |
+| Layer | Examples | When to change |
 |---|---|---|
-| **1. Primitive**: rohe Werte | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | selten |
-| **2. Semantik**: wofür ein Wert da ist | `--paper` (Hintergrund), `--sheet` (Karte), `--sheet-raised`, `--glass`, `--ink` (Text), `--muted`, `--line`, `--blue` (Hauptaktion), `--orange` (Akzent), `--good`, `--bad`, `--gradient`, `--ring` (Fokus), `--shadow-1/2/pop` | Hell und dunkel tauschen nur diese Schicht |
-| **3. Komponenten**: Werte eines Bausteins | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; Layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); Bedienelemente (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); Kalender und Wochen-Diagramm (`--calendar-day-min`, `--chart-h` …) | wenn ein Baustein anders aussehen soll |
+| **1. Primitives**: raw values | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | rarely |
+| **2. Semantics**: what a value is for | `--paper` (background), `--sheet` (card), `--sheet-raised`, `--glass`, `--ink` (text), `--muted`, `--line`, `--blue` (main action), `--orange` (accent), `--good`, `--bad`, `--gradient`, `--ring` (focus), `--shadow-1/2/pop` | Light and dark swap only this layer |
+| **3. Components**: values of one building block | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); controls (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); calendar and week chart (`--calendar-day-min`, `--chart-h` …) | when a building block should look different |
 
-Regeln:
-- Komponenten benutzen nur Tokens, nie rohe Farben oder Werte. Ausnahmen sind Bildinhalte, zum Beispiel die Farben der Avatar-Zeichnungen (`src/shared/avatars.ts`, `avatarDrawer.ts`).
-- Neue Farben kommen zuerst als Primitive dazu, dann als Semantik-Token. Erst danach dürfen Komponenten sie benutzen.
-- Die Fachfarben (`subject.color`) sind Daten, die Palette steht in `src/shared/subjectColors.ts`. Sie färben Kacheln und Kalender über `color-mix(…)` mit den Flächen.
-- **Breakpoints** stehen in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 für die Container-Query der Schritt-Karte, `SETTING_ROW` 560 für die Zeilen der Einstellungen), weil CSS-Variablen in `@media` und `@container` nicht funktionieren: `@media (max-width: ${NARROW}px)`.
-- Abstände gehen in 4er-Schritten mit Zwischenstufen (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
+Rules:
+- Components use only tokens, never raw colors or values. Exceptions are picture contents, for example the colors of the avatar drawings (`src/shared/avatars.ts`, `avatarDrawer.ts`).
+- New colors are added first as primitives, then as semantic tokens. Only after that may components use them.
+- The subject colors (`subject.color`) are data, the palette is in `src/shared/subjectColors.ts`. They tint tiles and calendars through `color-mix(…)` with the surfaces.
+- **Breakpoints** are in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 for the container query of the step card, `SETTING_ROW` 560 for the rows of the settings), because CSS variables do not work in `@media` and `@container`: `@media (max-width: ${NARROW}px)`.
+- Spacing goes in steps of 4, with in-between steps (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
 
 ## Icons
 
-- **Keine Emojis als Icons.** Icons kommen aus [Lucide](https://lucide.dev) (`lucide-react`, ISC-Lizenz), immer über `src/renderer/src/components/Icon.tsx`:
-  - `<Icon of={Camera} />` neben Text: Screenreader überspringen es (`aria-hidden`).
-  - `<Icon of={X} label="Schliessen" />` allein: Screenreader lesen das Label.
-- Grösse 20 px als Standard, 14–18 px in kleinen Knöpfen und Listen, Strichstärke 2.
-- Neue Icons in `Icon.tsx` aufnehmen (der Export dort ist die Liste aller Icons der App).
-- Emojis bleiben nur als Inhalt erlaubt. Die Profilbilder sind gezeichnete SVG-Tiere (`src/shared/avatars.ts`); alte Emoji-Profilbilder werden weiter angezeigt.
+- **No emojis as icons.** Icons come from [Lucide](https://lucide.dev) (`lucide-react`, ISC license), always through `src/renderer/src/components/Icon.tsx`:
+  - `<Icon of={Camera} />` next to text: screen readers skip it (`aria-hidden`).
+  - `<Icon of={X} label="Schliessen" />` alone: screen readers read the label.
+- Size 20 px as the default, 14–18 px in small buttons and lists, stroke width 2.
+- Add new icons to `Icon.tsx` (the export there is the list of all icons of the app).
+- Emojis are allowed only as content. The profile pictures are drawn SVG animals (`src/shared/avatars.ts`); old emoji profile pictures are still shown.
 
-## App-Icon und Ibis
+## App icon and Ibis
 
-- Das App-Icon ist Ibis mit Doktorhut, der ein Buch liest. Das Bild ist `resources/icon-source.png` (1024 px, generiert). `resources/icon.svg` setzt es aufs macOS-Raster (Kachel 824 px mit runden Ecken und Schatten). `resources/ibis-head.svg` schneidet daraus den Kopf ohne Buch aus (eine nachgezeichnete Maske macht den Hintergrund durchsichtig).
-- `zsh scripts/make-icon.sh` macht daraus `icon.png` (Fenster und Dock), `icon.icns` (verpackte App) sowie in `src/renderer/src/assets/` die Kachel `app-icon.png` und den Kopf `ibis-head.png`.
-- In der App zeigt `AppIcon` (Seitenleiste, Willkommen) die Kachel, `Ibis` den Kopf, beide in `components/Pictures.tsx`. Im dunklen Modus bekommt der Kopf einen feinen hellen Rand (`--ibis-halo`), sonst verschwindet der dunkle Hut.
-- Wer das Icon ändert, ersetzt `icon-source.png`, passt bei einer anderen Zeichnung die Maske in `ibis-head.svg` an und lässt `make-icon.sh` laufen.
+- The app icon is Ibis with a doctor's hat, reading a book. The picture is `resources/icon-source.png` (1024 px, generated). `resources/icon.svg` puts it on the macOS grid (824 px tile with rounded corners and a shadow). `resources/ibis-head.svg` cuts the head without the book out of it (a traced mask makes the background transparent).
+- `zsh scripts/make-icon.sh` makes `icon.png` (window and Dock) and `icon.icns` (packed app) from it, and in `src/renderer/src/assets/` the tile `app-icon.png` and the head `ibis-head.png`.
+- In the app, `AppIcon` (sidebar, welcome) shows the tile and `Ibis` shows the head, both in `components/Pictures.tsx`. In dark mode the head gets a fine light edge (`--ibis-halo`), otherwise the dark hat disappears.
+- To change the icon, replace `icon-source.png`, adjust the mask in `ibis-head.svg` if the drawing is different, and run `make-icon.sh`.
 
-## Bausteine (`components/ui.styled.tsx` und Nachbarn)
+## Building blocks (`components/ui.styled.tsx` and neighbors)
 
-| Baustein | Aussehen |
+| Building block | Look |
 |---|---|
-| `Button` | Hauptaktion: Verlauf, hebt sich beim Zeigen 1 px an, drückt beim Klicken. `ghost`: Rahmen in der Hauptfarbe. `quiet`: ohne Rahmen, Fläche erst beim Zeigen. Mindestens 40 px hoch, `$small` 34 px. |
-| `Sheet` | Karte: `--card-radius` (22 px), feiner Rand, `--card-shadow` |
-| `Select` | Auswahlliste statt des `<select>` vom Browser: Feld wie ein Eingabefeld mit Chevron rechts (Abstand `--input-chevron-gap`), Liste als Popover mit Häkchen beim gewählten Eintrag. Pfeiltasten, Enter, Escape und Anfangsbuchstaben. |
-| `DatePicker` | Datumsfeld statt des Datumsfelds vom Browser: Feld mit Kalender-Icon, Monatskalender als Popover (Montag zuerst, heute mit Kupfer-Rand, gewählter Tag mit Verlauf, Tage vor `min` gesperrt). Pfeiltasten (öffnen und Tage), Bild auf/ab für Monate. `required` und `min` gelten wie bei einem Formularfeld. |
-| `Notice` | Hinweis mit Icon links, in Blau oder Kupfer (`$tone="warm"`) |
-| `Pill` | kleine Marke, Ton: neutral, warn, good, bad, past |
-| `StepCard` | Schritt des Plans als kompakte Zeile: Icon-Kachel, Titel, Fakten-Zeile, Themen in einem `Fold` («Darum geht es (n)»); rechts Start-Knöpfe, runder Haken «erledigt» und «…»-Menü (Auf Papier, Verschieben, Überspringen). Wird die Karte schmal, rutschen die Knöpfe unter den Text (Container-Query) |
-| `Fold` | Aufklappbare Liste mit fester Überschrift und Anzahl («Was kommt dran (5)»), für die Themen von Lernziel und Schritt |
-| `Menu` | «…»-Menü für seltene Aktionen einer Karte, auf dem Popover von Select und DatePicker, mit Pfeiltasten bedienbar |
-| `NavLink` | Navigation: aktive Seite mit getönter Fläche und Akzentbalken links |
-| `AvatarPicker` | Profilbild: grosses Bild mit Verlaufsring, drei Reiter (Avatare, Ibis zeichnet, Foto). Während Claude zeichnet: Papier mit zeichnendem Stift, wechselnder Text, langsamer Balken; Formular und Fenster bleiben gesperrt, bis das Bild fertig ist. |
-| `SettingsGroup` · `SettingRow` | Einstellungen wie in einem Einstellungsfenster: Gruppe mit Titel und kurzer Zeile daneben, darunter eine Karte mit Zeilen (links Name und Hinweis, rechts das Bedienelement, Trennlinie dazwischen). Schmaler als `SETTING_ROW` (560 px, Container-Query): das Bedienelement rutscht unter den Namen. `Segmented` wählt eines von wenigen (Kinder/Erwachsene, System/Hell/Dunkel) als Radiogruppe mit Pfeiltasten. In `pages/parents/parents.styled.tsx`. |
-| `IbisPanel` | Glas-Spalte. Ibis als Karte, Levins Nachrichten im Verlauf, Denk-Punkte animiert |
-| Fächer und Themen (`pages/Subjects.tsx`) | Gleiche Bausteine wie «Heute» und «Lernplan»: Seitenkopf `PlanHead` (Titel, graue Zeile, Knöpfe rechts), Fach- und Themen-Karten wie eine Lernziel-Karte (`CardLink` = `GoalCardBox` zum Anklicken: Icon in der Fachfarbe, `Pill`, `Bar`, Faktenzeile `Meta`), Material als `SheetRow`, zwei Spalten wie «Heute» (`TodayColumns`). Lernziele eines Themas sind die normale `GoalCard`. «Was drin ist» hat einen Balken pro Stichwort (schwächste zuerst, unter 60 % rot). |
+| `Button` | Main action: gradient, lifts 1 px on hover, presses down on click. `ghost`: border in the main color. `quiet`: no border, surface only on hover. At least 40 px high, `$small` 34 px. |
+| `Sheet` | Card: `--card-radius` (22 px), fine border, `--card-shadow` |
+| `Select` | Choice list instead of the browser's `<select>`: field like an input with a chevron on the right (gap `--input-chevron-gap`), list as a popover with a check mark at the chosen entry. Arrow keys, Enter, Escape and first letters. |
+| `DatePicker` | Date field instead of the browser's date field: field with a calendar icon, month calendar as a popover (Monday first, today with a copper border, chosen day with a gradient, days before `min` locked). Arrow keys (open and days), Page Up/Down for months. `required` and `min` work like on a form field. |
+| `Notice` | Hint with an icon on the left, in blue or copper (`$tone="warm"`) |
+| `Pill` | small tag, tone: neutral, warn, good, bad, past |
+| `StepCard` | Step of the plan as a compact row: icon tile, title, facts line, topics in a `Fold` («Darum geht es (n)», meaning "What it is about"); on the right start buttons, a round check mark «erledigt» (done) and a «…» menu (Auf Papier, Verschieben, Überspringen: on paper, move, skip). If the card gets narrow, the buttons slide below the text (container query) |
+| `Fold` | Collapsible list with a fixed heading and a count («Was kommt dran (5)», meaning "What is coming up"), for the topics of a learning goal and a step |
+| `Menu` | «…» menu for rare actions of a card, on the popover of Select and DatePicker, works with arrow keys |
+| `NavLink` | Navigation: active page with a tinted surface and an accent bar on the left |
+| `AvatarPicker` | Profile picture: big picture with a gradient ring, three tabs (Avatare, Ibis zeichnet, Foto: avatars, Ibis draws, photo). While Claude draws: paper with a drawing pen, changing text, slow bar; form and window stay locked until the picture is done. |
+| `SettingsGroup` · `SettingRow` | Settings like in a settings window: a group with a title and a short line beside it, below it a card with rows (name and hint on the left, the control on the right, a divider in between). Narrower than `SETTING_ROW` (560 px, container query): the control slides below the name. `Segmented` picks one of a few (Kinder/Erwachsene, System/Hell/Dunkel: children/adults, system/light/dark) as a radio group with arrow keys. In `pages/parents/parents.styled.tsx`. |
+| `IbisPanel` | Glass column. Ibis as a card, Levin's messages in the gradient, thinking dots animated |
+| Subjects and topics (`pages/Subjects.tsx`) | Same building blocks as «Heute» (today) and «Lernplan» (learning plan): page head `PlanHead` (title, gray line, buttons on the right), subject and topic cards like a learning-goal card (`CardLink` = `GoalCardBox` to click on: icon in the subject color, `Pill`, `Bar`, facts line `Meta`), material as `SheetRow`, two columns like «Heute» (`TodayColumns`). Learning goals of a topic are the normal `GoalCard`. «Was drin ist» (what is inside) has one bar per keyword (weakest first, red under 60 %). |
 
-- Keine Bedienelemente vom Browser für Auswahl und Datum: immer `Select` und `DatePicker` (`components/Popover.styled.tsx` teilt Feld und Popover, Werte über `--popover-*`, `--option-pad`, `--calendar-cell`).
+- No browser controls for choosing and dates: always `Select` and `DatePicker` (`components/Popover.styled.tsx` shares field and popover, values through `--popover-*`, `--option-pad`, `--calendar-cell`).
 
-## Bewegung und Zugänglichkeit
+## Motion and accessibility
 
-- Übergänge: `--dur-fast` (140 ms) für Druck und Rahmen, `--dur` (220 ms) für Flächen; immer mit `--ease-out`.
-- Bei «Bewegung reduzieren» sind alle Übergänge fast null, die Denk-Punkte pulsieren dann nur.
-- Fokus mit der Tastatur: `--ring` (Kupfer-Ring). Nie entfernen.
-- Klickflächen mindestens `--hit` (44 px) in Navigation und Schritt-Karten.
-- Kontrast: `--muted` auf `--sheet` mindestens 4.5:1, in hell und dunkel.
+- Transitions: `--dur-fast` (140 ms) for pressing and borders, `--dur` (220 ms) for surfaces; always with `--ease-out`.
+- With «reduce motion» all transitions are almost zero, and the thinking dots only pulse.
+- Focus with the keyboard: `--ring` (copper ring). Never remove it.
+- Click areas at least `--hit` (44 px) in navigation and step cards.
+- Contrast: `--muted` on `--sheet` at least 4.5:1, in light and dark.
 
-## Prüfen
+## Checking
 
-- Bildschirmfotos im Selbsttest: `IBIS_SMOKE=bild.png IBIS_THEME=light|dark IBIS_SMOKE_SIZE=1600x1000 IBIS_VIEW=plan npx electron .`
-- Fest eingetragene Werte finden: `node <skill ui-ux-pro-max>/design-system/scripts/validate-tokens.cjs --dir src/renderer/src`. Erwartet: keine px- oder rem-Werte; Hex-Farben nur in `avatars.ts` und `avatarDrawer.ts` (Bildinhalt).
+- Screenshots in the self-test: `IBIS_SMOKE=bild.png IBIS_THEME=light|dark IBIS_SMOKE_SIZE=1600x1000 IBIS_VIEW=plan npx electron .`
+- Find hard-coded values: `node <skill ui-ux-pro-max>/design-system/scripts/validate-tokens.cjs --dir src/renderer/src`. Expected: no px or rem values; hex colors only in `avatars.ts` and `avatarDrawer.ts` (picture content).
