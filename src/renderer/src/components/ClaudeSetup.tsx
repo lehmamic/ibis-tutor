@@ -1,6 +1,6 @@
 // ClaudeSetup.tsx – Is Claude Code there and logged in? If not: install it and log in, right here.
 // Rows for a SettingsCard: «Claude Code», «Anmeldung» and «Python» (optional, for the skills' maths scripts). The same rows are on the settings page
-// (group «Claude»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
+// (group «Werkzeuge»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
 // opens from the Ibis panel. The engine room does the work (src/main/tools.ts).
 //
 // Installing and logging in use the parents' Claude account: in the kids mode they need the parents' password.
@@ -22,7 +22,8 @@ export const WITHOUT_CLAUDE = "Ohne Claude Code geht die App trotzdem, aber Ibis
 
 type Which = "claude" | "login" | "python"; // the row an error or the password belongs to
 
-export function ClaudeSetup() {
+// afterLogin: more rows for Claude right after «Anmeldung» (settings: the model).
+export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
   const [view, setView] = useTools();
   const [asking, setAsking] = useState(false);  // «Installieren …» was clicked: the parents agree first
   const [askingPython, setAskingPython] = useState<"packages" | "xcode" | null>(null);
@@ -119,6 +120,7 @@ export function ClaudeSetup() {
             </>
           )} />
       )}
+      {afterLogin}
 
       {python.state !== "unsupported" && (
         <Line name="Python" hint={PYTHON_ABOUT}

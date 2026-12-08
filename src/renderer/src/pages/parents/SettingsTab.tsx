@@ -17,7 +17,7 @@ import {
 } from "./parents.styled.tsx";
 import { useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
-import { CLAUDE_ABOUT, ClaudeSetup } from "../../components/ClaudeSetup.tsx";
+import { ClaudeSetup } from "../../components/ClaudeSetup.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
@@ -34,9 +34,8 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       </Group>
 
-      <Group title="Claude" about={CLAUDE_ABOUT}>
-        <ClaudeSetup />
-        <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
+      <Group title="Werkzeuge" about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist freiwillig.">
+        <ClaudeSetup afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />} />
       </Group>
 
       <Group title="Darstellung" about={mode === "adults" ? "Gilt auf diesem Computer." : "Gilt für alle Profile auf diesem Computer."}>
