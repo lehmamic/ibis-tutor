@@ -1,41 +1,41 @@
-# ADR-001: Clean Architecture mit vier Schichten in `src/main`
+# ADR-001: Clean Architecture with four layers in `src/main`
 
-- **Status:** Akzeptiert
-- **Datum:** 2026-12-08
+- **Status:** Accepted
+- **Date:** 2026-12-08
 
-## Kontext
+## Context
 
-Der Hauptprozess ist flach in Module geschnitten, wie im DM-Tool. Das trägt nicht mehr:
+The main process is cut flat into modules, as in the DM tool. That no longer holds:
 
-- `src/main/index.ts` ist zugleich Composition Root und Sammelstelle für rund 60 IPC-Handler (über 600 Zeilen). Die Datei wird fast bei jedem Feature geändert (16 der letzten 40 Commits) und ist nicht getestet.
-- Ein Use Case liegt verteilt: Prüfung im IPC-Handler, Regeln im Domänenmodul, eine zweite Variante im MCP-Tool. Wer etwas ändert, muss alle Stellen finden.
-- `src/shared/types.ts` mischt Domänentypen, DTOs und View-Modelle.
-- Viel Code schreiben Agents. Sie halten sich an Grenzen, die im Ordnerbaum sichtbar und mit Tests geprüft sind, nicht an Konventionen im Kopf.
+- `src/main/index.ts` is both the composition root and the place for about 60 IPC handlers (over 600 lines). It changes with almost every feature (16 of the last 40 commits) and has no tests.
+- A use case is spread out: checks in the IPC handler, rules in the domain module, a second variant in the MCP tool. Whoever changes something must find every place.
+- `src/shared/types.ts` mixes domain types, DTOs and view models.
+- Agents write much of the code. They keep to boundaries that are visible in the folder tree and checked by tests, not to conventions people remember.
 
-Den flachen Aufbau zu behalten haben wir verworfen: Die Grenzen bleiben dort nur Konvention. Der Aufbau des DM-Tools ist kein Vorbild mehr.
+We rejected keeping the flat structure: there the boundaries stay a convention only. The DM tool's structure is no longer the model.
 
-## Entscheid
+## Decision
 
-Wir teilen `src/main` in vier Schichten, je ein Ordner:
+We split `src/main` into four layers, one folder each:
 
-- `domain/`: Aggregate, Wertobjekte, Regeln und Domain Events. Kein IO, keine Imports aus `node:*`, `electron` oder anderen Schichten.
-- `application/`: Use Cases als Commands und Queries, die Schnittstellen nach aussen (`abstractions/`) und die Behaviors (`behaviors/`). Kennt nur `domain`.
-- `infrastructure/`: setzt die Abstractions um (Dateien und Migrationen, Claude Code, PDF, Updates).
-- `presentation/`: IPC-Kanäle, MCP-Tools und die Composition Root. IPC-Kanäle und MCP-Tools kennen nur den Mediator und die Contracts. Die Composition Root ist die einzige Ausnahme: Sie kennt alle Schichten und verdrahtet sie.
+- `domain/`: aggregates, value objects, rules and domain events. No IO, no imports from `node:*`, `electron` or other layers.
+- `application/`: use cases as commands and queries, the interfaces to the outside (`abstractions/`) and the behaviors (`behaviors/`). Knows only `domain`.
+- `infrastructure/`: implements the abstractions (files and migrations, Claude Code, PDF, updates).
+- `presentation/`: IPC channels, MCP tools and the composition root. IPC channels and MCP tools know only the mediator and the contracts. The composition root is the one exception: it knows all layers and wires them together.
 
-Abhängigkeiten zeigen nur nach innen: Presentation → Application → Domain; Infrastructure → Application. Der Renderer zeigt nur an und importiert aus `src/shared` nur Contracts und View-Modelle.
+Dependencies point inward only: Presentation → Application → Domain; Infrastructure → Application. The renderer only displays and imports from `src/shared` only contracts and view models.
 
-Die Benennung folgt dem world-builder:
+Naming follows world-builder:
 
-- Use Cases liegen unter `application/<aggregat>/commands/<UseCase>` und `application/<aggregat>/queries/<UseCase>`.
-- Typen heissen `XCommand` / `XCommandHandler`, `XQuery` / `XQueryHandler` und `XResponse`.
-- Command (oder Query) und Handler dürfen in einer Datei `<UseCase>.ts` liegen.
-- Ordner schreiben wir klein (`commands/`, `queries/`, `abstractions/`, `behaviors/`), Typen in PascalCase.
+- Use cases live in `application/<aggregate>/commands/<UseCase>` and `application/<aggregate>/queries/<UseCase>`.
+- Types are named `XCommand` / `XCommandHandler`, `XQuery` / `XQueryHandler` and `XResponse`.
+- A command (or query) and its handler may share one file `<UseCase>.ts`.
+- Folders are lower case (`commands/`, `queries/`, `abstractions/`, `behaviors/`), types PascalCase.
 
-## Konsequenzen
+## Consequences
 
-- Ein Use Case steht an einer Stelle. IPC und MCP rufen denselben Handler auf (siehe [ADR-002](002-mediator-mit-behaviors.md)).
-- Die Schichtregeln werden als Test durchgesetzt (`test/architecture.test.ts`, folgt mit CA 4), mit einer Ausnahmeliste für alten Code, die nur schrumpfen darf.
-- Pro Use Case gibt es mehr Zeremonie (Command, Handler, Response). Das nehmen wir für die klaren Grenzen in Kauf.
-- Das ist ein Zielbild. Bestehender Code zieht schrittweise um (CA 4–8). Sobald Mediator und Schichtordner stehen (CA 4/5), entstehen neue Use Cases nur noch dort. Bis dahin gelten die bestehenden Wege. Die Migrationen ziehen unverändert nach `infrastructure/persistence/migrations/`.
-- Alles bleibt TypeScript (siehe [ADR-004](004-kein-rust-vorerst.md)).
+- A use case lives in one place. IPC and MCP call the same handler (see [ADR-002](002-mediator-with-behaviors.md)).
+- The layer rules are enforced by a test (`test/architecture.test.ts`, comes with CA 4), with an exception list for old code that may only shrink.
+- Each use case needs more ceremony (command, handler, response). We accept that for clear boundaries.
+- This is the target state. Existing code moves step by step (CA 4–8). Once the mediator and the layer folders exist (CA 4/5), new use cases are built only there. Until then the current ways stay valid. The migrations move unchanged to `infrastructure/persistence/migrations/`.
+- Everything stays TypeScript (see [ADR-004](004-no-rust-for-now.md)).

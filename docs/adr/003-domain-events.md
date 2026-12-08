@@ -1,28 +1,28 @@
-# ADR-003: Domain Events aus den Aggregaten
+# ADR-003: Domain events from the aggregates
 
-- **Status:** Akzeptiert
-- **Datum:** 2026-12-08
+- **Status:** Accepted
+- **Date:** 2026-12-08
 
-## Kontext
+## Context
 
-Ibis erfährt, was das Kind von Hand tut, über Ereignisse in `events.jsonl`. Die Regel lautet: Jede Aktion wird ein Ereignis. Heute entsteht es an verschiedenen Orten:
+Ibis learns what the child does by hand through events in `events.jsonl`. The rule is: every action becomes an event. Today events are created in different places:
 
-- Lernziele (`goals.ts`) melden ihre Ereignisse in der Domäne.
-- Themen, Fächer, Material und Arbeitsblätter rufen `pushEvent` im IPC-Handler auf, mit frei geschriebenem Text.
+- Goals (`goals.ts`) report their events in the domain.
+- Topics, subjects, material and worksheets call `pushEvent` in the IPC handler, with free text.
 
-Ein neuer Einstieg (etwa ein MCP-Tool) kann das Ereignis vergessen, und derselbe Vorgang klingt je nach Stelle anders.
+A new entry point (such as an MCP tool) can forget the event, and the same action reads differently depending on where it happens.
 
-## Entscheid
+## Decision
 
-Die Aggregate lösen Domain Events selbst aus, als Teil der Änderung: `goal.rename(…)` erzeugt `GoalRenamed`. Handler und Tools rufen kein `pushEvent` mehr auf.
+The aggregates raise domain events themselves, as part of the change: `goal.rename(…)` creates `GoalRenamed`. Handlers and tools no longer call `pushEvent`.
 
-Das `UnitOfWorkBehavior` (siehe [ADR-002](002-mediator-mit-behaviors.md)) holt die Events nach erfolgreichem Speichern aus den Aggregaten, schreibt sie nach `events.jsonl` und macht daraus an einer Stelle den englischen Text für Ibis.
+The `UnitOfWorkBehavior` (see [ADR-002](002-mediator-with-behaviors.md)) collects the events from the aggregates after a successful save, writes them to `events.jsonl` and turns them into the English text for Ibis, in one place.
 
-Aggregate dürfen auf Events anderer Aggregate reagieren, zum Beispiel ziehen Ziele bei `TopicMerged` nach. Das geht über den world-builder hinaus, der Events nur nach aussen meldet.
+Aggregates may react to events of other aggregates, for example goals follow along on `TopicMerged`. This goes beyond world-builder, which only reports events to the outside.
 
-## Konsequenzen
+## Consequences
 
-- Die Regel «jede Aktion wird ein Ereignis» gilt für jeden Einstieg von selbst. Ein Konventionstest prüft, dass jeder schreibende Handler ein Event erzeugt.
-- Event-Typen sind Code und lassen sich testen; der Text für Ibis steht an einer Stelle.
-- Voraussetzung ist ein robustes Lesen und Leeren der Ereignisse (`takeEvents`, CA 3).
-- Sobald Mediator und UnitOfWork stehen (CA 4/5), erzeugt neuer Code nur Domain Events. Bis dahin und im alten Code bleibt `pushEvent`.
+- The rule "every action becomes an event" holds for every entry point by itself. A convention test checks that every writing handler creates an event.
+- Event types are code and can be tested; the text for Ibis lives in one place.
+- It requires robust reading and clearing of events (`takeEvents`, CA 3).
+- Once the mediator and UnitOfWork exist (CA 4/5), new code creates domain events only. Until then, and in old code, `pushEvent` stays.
