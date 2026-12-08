@@ -1,17 +1,22 @@
 // IbisPanel.tsx – Ibis sits next to you on every page.
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
 // What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
+// When Claude Code is missing or not logged in, the panel says so and opens the same setup as the settings (ClaudeSetup).
 import { Fragment, useEffect, useRef, useState } from "react";
 import { goTo, ibis, ibisPageName, useIbisView, useKid } from "../store.tsx";
 import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { Ibis } from "./Pictures.tsx";
-import { Icon, PencilLine, Send, X } from "./Icon.tsx";
+import { Icon, PencilLine, Send, TriangleAlert, Wrench, X } from "./Icon.tsx";
+import { Modal } from "./Modal.tsx";
+import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE, claudeProblem } from "./ClaudeSetup.tsx";
+import { useTools } from "../lib/useTools.ts";
+import { SettingsCard } from "../pages/parents/parents.styled.tsx";
 import { PlanForm } from "./PlanForms.tsx";
-import { Button } from "./ui.styled.tsx";
+import { Button, Muted, Notice, Stack } from "./ui.styled.tsx";
 import { Bubble, Composer, DropError, Options, PanelColumn, PanelHead, PanelToggle, Talk, Typing } from "./IbisPanel.styled.tsx";
 
 const STATUS: Record<string, string> = {
-  off: "macht gerade Pause",
+  off: "kann gerade nicht antworten",
   starting: "kommt gleich …",
   thinking: "denkt nach …",
   waiting: "ist für dich da",
@@ -23,6 +28,18 @@ export function IbisPanel({ page }: { page: string }) {
   const [dropError, setDropError] = useState("");
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
+  const [tools] = useTools();
+  const [setup, setSetup] = useState(false); // the window to set up Claude Code
+  // This is the kid's view: a parents' password typed in the window must not stay open after it.
+  const closeSetup = () => { setSetup(false); ibis.parentLogout(); };
+  const problem = claudeProblem(tools);
+  // Claude Code just became ready (installed or logged in): this panel is on screen, so Ibis greets now.
+  const claudeOk = tools?.claude.state === "ready";
+  const wasOk = useRef<boolean | null>(null); // null: not known yet (no answer, or still checking)
+  useEffect(() => {
+    if (claudeOk && wasOk.current === false && profile) ibis.ibisOpen(profile.id, ibisPageName(page));
+    if (tools && tools.claude.state !== "checking") wasOk.current = claudeOk;
+  }, [claudeOk, tools, profile, page]);
   const list = useRef<HTMLDivElement>(null);
   const messages = view?.messages ?? [];
   const busy = view?.status === "starting" || view?.status === "thinking";
@@ -54,7 +71,7 @@ export function IbisPanel({ page }: { page: string }) {
         }}>
         <PanelHead>
           <Ibis size={40} />
-          <div style={{ flex: 1 }}><h2>Ibis</h2><small>{STATUS[view?.status ?? "starting"]}</small></div>
+          <div style={{ flex: 1 }}><h2>Ibis</h2><small>{problem ? "ist nicht bereit" : STATUS[view?.status ?? "starting"]}</small></div>
           {open && <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}><Icon of={X} size={18} /></Button>}
         </PanelHead>
         {view?.owner === "practice" && view.practice?.status !== "done" ? (
@@ -73,7 +90,16 @@ export function IbisPanel({ page }: { page: string }) {
           {lastIsQuestion && !busy && (
             <Options>{lastIbis!.options!.map((o) => <Button key={o} type="button" $small $variant="ghost" onClick={() => send(o)}>{o}</Button>)}</Options>
           )}
-          {busy && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
+          {busy && !problem && <Typing role="status" aria-label="Ibis denkt nach"><span /><span /><span /></Typing>}
+          {problem && (
+            <Notice $tone="warm" role="status">
+              <Icon of={TriangleAlert} size={18} />
+              <Stack $gap="var(--space-2)">
+                <span>Ibis kann nicht starten: {problem}</span>
+                <div><Button type="button" $small onClick={() => setSetup(true)}><Icon of={Wrench} size={16} /> Einrichten</Button></div>
+              </Stack>
+            </Notice>
+          )}
         </Talk>
         )}
         {dropError && <DropError role="alert">{dropError}</DropError>}
@@ -82,6 +108,13 @@ export function IbisPanel({ page }: { page: string }) {
           <Button type="submit" $small aria-label="Senden"><Icon of={Send} size={18} /></Button>
         </Composer>
       </PanelColumn>
+      {setup && (
+        <Modal title="Ibis einrichten" onClose={closeSetup}>
+          <Muted $small>{CLAUDE_ABOUT} {WITHOUT_CLAUDE}</Muted>
+          <SettingsCard><ClaudeSetup /></SettingsCard>
+          {!problem && <div><Button type="button" onClick={closeSetup}>Fertig</Button></div>}
+        </Modal>
+      )}
     </>
   );
 }

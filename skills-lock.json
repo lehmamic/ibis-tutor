@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "solve-math-rigorously": {
+      "commit": "e71b9f1f1689abd6ee4927292f0ab9e90a75ddcb",
+      "computedHash": "aa0f92568d58665d254a44e9fcb97d4572f74c9de6218070356eb8b7631031ac",
+      "skillPath": "SKILL.md",
+      "source": "googlarz/math-skill",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
+      "computedHash": "e890d5ada762a45cace2d5027809195e20c9df8f8e64db86835d1b913706478b",
+      "skillPath": "skills/productivity/teach/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

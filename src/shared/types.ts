@@ -351,6 +351,38 @@ export type UpdateView = {
   status: UpdateStatus;
 };
 
+// ---------- Claude Code on this computer (src/main/tools.ts) ----------
+export type ClaudeTool =
+  | { state: "checking" }
+  | { state: "missing"; problem?: string }                                    // not installed (or it does not start)
+  | { state: "loggedOut"; version?: string }
+  | { state: "ready"; version?: string; account?: string; loginUnknown?: boolean }; // loginUnknown: an old Claude Code that cannot tell
+// Python for the scripts of the skills (solve-math-rigorously checks its maths with sympy). Optional: without it Ibis works,
+// the skills just do the maths without their scripts.
+export type PythonTool =
+  | { state: "checking" }
+  | { state: "unsupported" }                            // Windows: the sandbox for the scripts does not work there
+  | { state: "missing"; xcode: boolean }                // no Python 3.9 or newer. xcode: macOS can install Apple's command line tools (they bring Python)
+  | { state: "noPackages"; version: string; update?: boolean } // Python is there, the packages of the skills not (update: an older set is there)
+  | { state: "ready"; version: string; claudeTooOld?: boolean }; // claudeTooOld: Claude Code must be updated before Ibis uses the scripts
+// Installing, logging in or setting up Python, started from the window.
+export type ToolsJob = {
+  kind: "install" | "login" | "python";
+  running: boolean;
+  ok?: boolean;          // when it is over
+  error?: string;
+  output: string;        // what the program wrote (the end of it)
+  url?: string;          // login: the page to log in on
+  codeWanted?: boolean;  // login: Claude Code asks for the code from that page
+};
+export type ToolsView = {
+  claude: ClaudeTool;
+  python: PythonTool;
+  job: ToolsJob | null;
+  installCommand: string; // to type in the terminal yourself
+  terminal: boolean;      // the app can open the Terminal with the command (macOS)
+};
+
 // The Claude models the parents can choose from (names Claude Code understands).
 export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
   { id: "sonnet", label: "Sonnet", hint: "empfohlen: schnell und gut" },
@@ -423,6 +455,18 @@ export type IbisApi = {
   setUpdateChannel: (channel: UpdateChannel) => Promise<Maybe<UpdateView>>;
   installUpdate: () => Promise<Maybe<true>>;
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
+  tools: () => Promise<Maybe<ToolsView>>;
+  checkTools: () => Promise<Maybe<ToolsView>>;
+  installClaude: () => Promise<Maybe<ToolsView>>;
+  loginClaude: () => Promise<Maybe<ToolsView>>;
+  sendLoginCode: (code: string) => Promise<Maybe<ToolsView>>;
+  openLoginPage: () => Promise<Maybe<true>>;
+  cancelTools: () => Promise<Maybe<ToolsView>>;
+  toolsInTerminal: (kind: "install" | "login") => Promise<Maybe<ToolsView>>;
+  installPython: () => Promise<Maybe<ToolsView>>;          // the packages of the skills, into the app's own Python folder
+  installXcodeTools: () => Promise<Maybe<ToolsView>>;      // macOS: Apple's window for the command line tools (they bring Python)
+  openPythonDownload: () => Promise<Maybe<true>>;          // python.org
+  onTools: (fn: (view: ToolsView) => void) => () => void;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
   setParentPassword: (password: string) => Promise<Maybe<true>>;

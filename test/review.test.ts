@@ -42,7 +42,7 @@ test("C1: two calls at the same time give the same host", async () => {
   registry.stopAll();
 });
 
-test("C2: Claude not logged in (the first turn fails) → Ibis is taking a break", async () => {
+test("C2: Claude not logged in (the first turn fails) → Ibis cannot answer", async () => {
   const { host, fakes } = makeHost();
   host.open("today");
   fakes[0].job.onTurnEnd(false, "Invalid API key · Please run /login");
@@ -50,7 +50,7 @@ test("C2: Claude not logged in (the first turn fails) → Ibis is taking a break
   assert.equal(host.view().status, "off");
   host.kidSays("Hallo?", "today");
   assert.equal(fakes.length, 1);
-  assert.match(host.view().messages.at(-1)!.text, /Pause/);
+  assert.match(host.view().messages.at(-1)!.text, /nicht antworten/);
   host.close();
 });
 

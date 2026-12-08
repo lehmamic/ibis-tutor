@@ -1,4 +1,4 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, the Claude model, colours,
+// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, Claude Code (installed, logged in), the Claude model, colours,
 // the first day of the week, the data folder and updates.
 // For kids it is a tab in the parents' profile. Adults open it from their menu (App.tsx): then it starts with
 // «Lernen», the settings of their own profile (name, course, goal, time per day).
@@ -17,6 +17,7 @@ import {
 } from "./parents.styled.tsx";
 import { useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
+import { ClaudeSetup } from "../../components/ClaudeSetup.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
@@ -33,8 +34,8 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       </Group>
 
-      <Group title="Claude" about="Ein Wechsel gilt ab dem nächsten Gespräch.">
-        <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
+      <Group title="Werkzeuge" about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist optional.">
+        <ClaudeSetup afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />} />
       </Group>
 
       <Group title="Darstellung" about={mode === "adults" ? "Gilt auf diesem Computer." : "Gilt für alle Profile auf diesem Computer."}>
@@ -292,7 +293,7 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
   }
 
   return (
-    <Setting name="Modell" hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen."
+    <Setting name="Modell" hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Gespräch."
       control={() => (
         <Select aria-label="Modell" disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
           if (v === OTHER) return setOther(true);

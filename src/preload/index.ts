@@ -42,6 +42,23 @@ const api = {
     ipcRenderer.on("update", listener);
     return () => { ipcRenderer.removeListener("update", listener); };
   },
+  // Claude Code on this computer: check, install, log in (see src/main/tools.ts)
+  tools: ask("tools:get"),
+  checkTools: ask("tools:check"),
+  installClaude: ask("tools:install"),      // parents only
+  loginClaude: ask("tools:login"),          // parents only
+  sendLoginCode: ask("tools:code"),         // parents only
+  openLoginPage: ask("tools:openLogin"),    // parents only
+  cancelTools: ask("tools:cancel"),         // parents only
+  toolsInTerminal: ask("tools:terminal"),   // parents only
+  installPython: ask("tools:python"),       // parents only
+  installXcodeTools: ask("tools:xcode"),    // parents only
+  openPythonDownload: ask("tools:pythonDownload"),
+  onTools: (fn: (view: unknown) => void) => {
+    const listener = (_e: unknown, view: unknown) => fn(view);
+    ipcRenderer.on("tools", listener);
+    return () => { ipcRenderer.removeListener("tools", listener); };
+  },
   // parents
   parentsOpen: ask("parents:isOpen"),
   hasParentPassword: ask("parents:hasPassword"),

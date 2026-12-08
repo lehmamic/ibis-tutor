@@ -13,22 +13,37 @@
 //    messages ("the kid answered …"), and Claude acts through the ibis MCP tools (see tutor/).
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFile } from "node:fs";
-import { pluginDir } from "./plugin.ts";
+import { appendFile, mkdirSync } from "node:fs";
+import { mathShell } from "./mathShell.ts";
+import { pluginDir, scriptSkills } from "./plugin.ts";
 import { claudeModel } from "./settings.ts";
+import type { MathPython } from "./tools.ts";
 import type { ClaudeAnswer } from "../shared/types.ts";
+
+// The app's Python folder once it is ready (index.ts sets it from tools.ts). Then jobs with skills may run their scripts.
+let mathPython: MathPython | null = null;
+export function setMathPython(python: MathPython | null): void { mathPython = python; }
 
 // Settings every Claude job gets: our skills, and nothing from the computer's own Claude setup
 // (no user skills, plugins, CLAUDE.md, hooks or MCP servers). A kid's session must not see a parent's work tools.
-function commonArgs(tools: string[]): string[] {
+// Jobs that may use skills also get Bash for the skills' Python scripts, in a sandbox (see mathShell.ts).
+export function commonArgs(tools: string[], allowed: string[], folder: string, instructions: string, python: MathPython | null = mathPython): string[] {
   const plugin = pluginDir();
+  let shell = tools.includes("Skill") ? mathShell(python, scriptSkills(), plugin, folder) : null;
+  // No scratch folder (disk full …): the job runs without the scripts instead of failing.
+  if (shell) try { mkdirSync(shell.scratch, { recursive: true }); } catch { shell = null; }
+  const allTools = [...tools, ...(shell?.tools ?? [])];
+  const allAllowed = [...allowed, ...(shell?.allowed ?? [])];
   return [
-    "--tools", tools.join(","),       // "" = no tools at all
+    "--system-prompt", shell ? `${instructions}\n\n${shell.note}` : instructions,
+    "--tools", allTools.join(","),   // "" = no tools at all
+    ...(allAllowed.length ? ["--allowedTools", allAllowed.join(",")] : []),
     "--no-session-persistence",      // keep nothing afterwards
     "--strict-mcp-config",           // no other MCP servers
     "--setting-sources", "project",  // skip the user's settings, skills, plugins and CLAUDE.md
-    "--settings", JSON.stringify({ disableAllHooks: true }),
+    "--settings", JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox, env: shell.env } : {}) }),
     ...(plugin ? ["--plugin-dir", plugin, "--add-dir", plugin] : []), // --add-dir: Claude may read the skills' extra files
+    ...(shell ? ["--add-dir", shell.scratch] : []),                   // and the pictures the scripts made
   ];
 }
 
@@ -45,8 +60,7 @@ export const TIME_LIMIT_MS = 120_000; // give up after 2 minutes
 
 export function askClaude({ instructions, prompt, folder, tools = [], model = claudeModel(), timeLimitMs = TIME_LIMIT_MS }: ClaudeJob): Promise<ClaudeAnswer> {
   return new Promise((resolve) => {
-    const args = ["-p", prompt, "--output-format", "json", "--system-prompt", instructions, ...commonArgs(tools)];
-    if (tools.length) args.push("--allowedTools", tools.join(","));
+    const args = ["-p", prompt, "--output-format", "json", ...commonArgs(tools, tools, folder, instructions)];
     if (model) args.push("--model", model);
 
     let child: ChildProcessWithoutNullStreams;
@@ -92,10 +106,8 @@ export type Conversation = { send: (text: string) => void; stop: () => void };
 export function startConversation(job: ConversationJob): Conversation {
   const args = [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-    "--system-prompt", job.instructions,
-    ...commonArgs(job.tools),
+    ...commonArgs(job.tools, job.allowed, job.folder, job.instructions),
     "--mcp-config", JSON.stringify(job.mcpConfig),
-    "--allowedTools", ...job.allowed,
   ];
   if (job.model) args.push("--model", job.model);
   let child: ChildProcessWithoutNullStreams | null = null;
