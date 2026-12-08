@@ -6,6 +6,7 @@
 // For adults there is nothing to choose: one profile of their own (settingsView.adultProfile), one menu
 // with all pages and the settings, no profile switch.
 // Before all that, while Claude Code is missing or not logged in, a start screen offers to set it up (ClaudeSetup).
+// At the very first start it also shows when Python is missing (optional: the maths scripts of the skills).
 // «Später» goes on without Ibis until the next start.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { styled } from "next-yak";
@@ -29,7 +30,7 @@ import { NARROW } from "./theme/breakpoints.ts";
 import { Button, Muted, Row, Sheet, Stack } from "./components/ui.styled.tsx";
 import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE } from "./components/ClaudeSetup.tsx";
 import { SettingsCard } from "./pages/parents/parents.styled.tsx";
-import { claudeNotReady, useTools } from "./lib/useTools.ts";
+import { claudeNotReady, pythonNotReady, useTools } from "./lib/useTools.ts";
 
 const Layout = styled.div<{ $panel: boolean }>`
   display: grid;
@@ -57,9 +58,14 @@ export function App() {
   const [parents, setParents] = useState(false); // the parents' profile is open
   const [dialog, setDialog] = useState<Dialog>(null);
   const [tools] = useTools();
-  // The start screen shows when Claude Code was not ready at start, and stays until «Weiter» or «Später».
+  // The start screen shows when Claude Code was not ready at start, or at the very first start (no profile, no password
+  // yet) when Python is not ready. It stays until «Weiter» or «Später».
   const [setup, setSetup] = useState<"unknown" | "show" | "done">("unknown");
-  useEffect(() => { if (tools && setup === "unknown") setSetup(claudeNotReady(tools) ? "show" : "done"); }, [tools, setup]);
+  const firstStart = kids !== null && settings !== null ? kids.length === 0 && !settings.hasPassword : null;
+  useEffect(() => {
+    if (!tools || firstStart === null || setup !== "unknown") return;
+    setSetup(claudeNotReady(tools) || (firstStart && pythonNotReady(tools)) ? "show" : "done");
+  }, [tools, firstStart, setup]);
   // No answer (the engine room cannot tell): never an empty window, the app goes on without the start screen.
   useEffect(() => { const t = setTimeout(() => setSetup((s) => (s === "unknown" ? "done" : s)), 3000); return () => clearTimeout(t); }, []);
 
@@ -107,7 +113,7 @@ export function App() {
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
   if (setup === "unknown") return null; // asks the engine room once (it checked Claude Code before the window opened)
-  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => setSetup("done")} />;
+  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} pythonLater={pythonNotReady(tools)} onDone={() => setSetup("done")} />;
 
   const adults = settings.mode === "adults";
   const learner = adults ? settings.adultProfile : kidId; // who learns now
@@ -133,17 +139,17 @@ export function App() {
   );
 }
 
-// Claude Code is missing or not logged in: what it is for, the two rows to set it up, and «Später».
-function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+// Claude Code (needed) and Python (optional): what they are for, the rows to set them up, and «Weiter» or «Später».
+function SetupScreen({ ready, pythonLater, onDone }: { ready: boolean; pythonLater: boolean; onDone: () => void }) {
   return (
     <Center $wide>
       <Stack>
         <h1>Ibis einrichten</h1>
-        <Muted>{CLAUDE_ABOUT} {WITHOUT_CLAUDE}</Muted>
+        <Muted>{CLAUDE_ABOUT} {WITHOUT_CLAUDE} Python ist freiwillig: Damit prüft Ibis seine Mathe mit einem Rechenprogramm nach.</Muted>
         <SettingsCard><ClaudeSetup /></SettingsCard>
         <Row>
           {ready ? <Button onClick={onDone}>Weiter</Button> : <Button $variant="ghost" onClick={onDone}>Später</Button>}
-          {!ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>}
+          {(!ready || pythonLater) && <Muted $small>{ready ? "Python kannst du auch später einrichten, in den Einstellungen unter «Werkzeuge»." : "In den Einstellungen unter «Werkzeuge» geht es auch später."}</Muted>}
         </Row>
       </Stack>
     </Center>

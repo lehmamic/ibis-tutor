@@ -123,7 +123,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
       {afterLogin}
 
       {python.state !== "unsupported" && (
-        <Line name="Python" hint={PYTHON_ABOUT}
+        <Line name="Python (freiwillig)" hint={PYTHON_ABOUT}
           value={python.state === "checking" ? <RowValue>Wird geprüft …</RowValue>
             : python.state === "missing" ? <RowValue>Nicht installiert</RowValue>
             : python.state === "noPackages" ? <RowValue>Python {python.version}, Rechen-Werkzeuge fehlen</RowValue>

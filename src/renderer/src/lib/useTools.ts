@@ -18,3 +18,6 @@ export function useTools(): [ToolsView | null, (view: ToolsView) => void] {
 
 // Ibis cannot work: Claude Code is missing or not logged in.
 export const claudeNotReady = (view: ToolsView | null) => view?.claude.state === "missing" || view?.claude.state === "loggedOut";
+
+// Python for the skills' maths scripts is not set up yet (optional; nothing to do on Windows).
+export const pythonNotReady = (view: ToolsView | null) => view?.python.state === "missing" || view?.python.state === "noPackages";
