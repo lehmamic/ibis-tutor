@@ -61,7 +61,11 @@ export const PYTHON_CANDIDATES = ["/opt/homebrew/bin/python3", "/usr/local/bin/p
 const MIN_PYTHON = [3, 9];
 // Prints the version and the folder of the Python a venv was made from (the sandbox must be allowed to read it).
 const ABOUT_PYTHON = "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.base_prefix)";
+// In the venv: the hash of the requirements and the Python version it was set up for. The packages belong to one
+// Python version (lib/python3.12/…). When Homebrew or python.org moves python3 to a new version, the venv still
+// starts but finds no packages: the stamp then no longer matches.
 const STAMP = "ibis-ready.txt";
+const stampFor = (hash: string, version: string) => `${hash} ${version.split(".").slice(0, 2).join(".")}`;
 // The oldest Claude Code we tested the sandbox with (sandbox.filesystem.denyRead/allowRead, no way out).
 // Claude gets Bash for the scripts only with this version or newer.
 export const MIN_SANDBOX_CLAUDE = "2.1.337";
@@ -194,7 +198,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     const venv = await engine.run(path.join(py.venv, "bin", "python3"), ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
     const [venvVersion, basePrefix] = venv.out.trim().split("\n");
     const stamp = venv.code === 0 ? await fs.readFile(path.join(py.venv, STAMP), "utf8").catch(() => null) : null;
-    if (venv.code === 0 && stamp !== null && stamp.trim() === await requirementsHash()) {
+    if (venv.code === 0 && stamp !== null && stamp.trim() === stampFor(await requirementsHash(), venvVersion)) {
       return result({ state: "ready", version: venvVersion }, null, { venv: py.venv, readable: [py.venv, basePrefix].filter(Boolean) });
     }
     // Otherwise: a Python to make the venv from.
@@ -293,9 +297,9 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       if (python.state !== "noPackages" || !basePython) throw new KidError(python.state === "ready" ? "Python ist schon bereit." : "Zuerst Python installieren.");
       const requirements = await py.requirements();
       if (!requirements.length) throw new KidError("Kein Skill braucht Python-Pakete.");
-      const hash = await requirementsHash();
+      const stamp = stampFor(await requirementsHash(), python.version); // the venv is made from this Python
       return startJob("python", "/bin/sh", ["-c", PYTHON_SETUP, "sh", basePython, py.venv, ...requirements], async (code) => {
-        if (code === 0) await fs.writeFile(path.join(py.venv, STAMP), hash).catch(() => {});
+        if (code === 0) await fs.writeFile(path.join(py.venv, STAMP), stamp).catch(() => {});
         await checkAfterJob();
         if (python.state === "ready") return { ok: true };
         return { ok: false, error: code === 0 ? "Die Pakete sind installiert, aber Python startet nicht. Versuch es nochmals." : "Die Installation hat nicht geklappt. Ist der Computer mit dem Internet verbunden?" };

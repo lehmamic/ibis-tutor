@@ -30,7 +30,7 @@ async function fakeComputer(platform: NodeJS.Platform = "darwin") {
     async run(cmd, args) {
       const missing = { code: null, out: "", err: "", missing: true };
       if (cmd === "xcode-select") return args[0] === "-p" ? { code: state.xcode ? 0 : 2, out: "", err: "", missing: false } : ok("");
-      if (cmd === path.join(venv, "bin", "python3")) return state.venvRuns ? ok("3.12.1\n/base/python\n") : missing;
+      if (cmd === path.join(venv, "bin", "python3")) return state.venvRuns ? ok(`${Object.values(state.python)[0] ?? "3.12.1"}\n/base/python\n`) : missing; // made from the Python found
       if (state.python[cmd]) {
         if (cmd === "/usr/bin/python3" && !state.xcode) throw new Error("must not ask Apple's python3 without the command line tools");
         return ok(`${state.python[cmd]}\n/base/python\n`);
@@ -252,7 +252,7 @@ test("installPython makes the venv from the found Python, writes the stamp, and 
   await fs.mkdir(venv, { recursive: true });
   state.venvRuns = true;
   await s.exit(0);
-  assert.deepEqual(last().python, { state: "ready", version: "3.12.1" });
+  assert.deepEqual(last().python, { state: "ready", version: "3.13.0" });
   assert.equal(last().job?.ok, true);
   assert.deepEqual(tools.mathPython(), { venv, readable: [venv, "/base/python"] });
 });
@@ -266,7 +266,7 @@ test("Python ready, but Claude Code too old for the sandbox (or not ready): no s
   await fs.mkdir(venv, { recursive: true });
   state.venvRuns = true;
   await started[0].exit(0);
-  assert.deepEqual(tools.view().python, { state: "ready", version: "3.12.1", claudeTooOld: true }); // the window says why
+  assert.deepEqual(tools.view().python, { state: "ready", version: "3.13.0", claudeTooOld: true }); // the window says why
   assert.equal(tools.mathPython(), null);
   state.version = "2.2.0";
   await tools.check();
@@ -328,7 +328,7 @@ test("the data folder moved (the requirements file has another path, same conten
   const moved = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "ibis-moved-")), "claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt");
   await fs.mkdir(path.dirname(moved), { recursive: true });
   await fs.writeFile(moved, "sympy\n");
-  const tools2 = createTools({ platform: "darwin", run: async (cmd: string) => cmd.endsWith("bin/python3") ? { code: 0, out: "3.12.1\n/base\n", err: "", missing: false } : { code: null, out: "", err: "", missing: true } } as unknown as ToolsEngine,
+  const tools2 = createTools({ platform: "darwin", run: async (cmd: string) => cmd.endsWith("bin/python3") ? { code: 0, out: "3.13.0\n/base\n", err: "", missing: false } : { code: null, out: "", err: "", missing: true } } as unknown as ToolsEngine,
     () => {}, { venv, requirements: async () => [moved] }, "", "");
   assert.equal((await tools2.check()).python.state, "ready");
 });
@@ -382,4 +382,18 @@ test("the macOS install fails when the download fails (pipefail), not only when 
   await tools.check();
   tools.install();
   assert.match(started[0].args[1], /^set -o pipefail; curl /);
+});
+
+test("Homebrew moved python3 to a new version: the venv starts, but its packages are gone, so it is not ready", async () => {
+  const { tools, state, started, venv } = await fakeComputer();
+  state.python["/opt/homebrew/bin/python3"] = "3.12.1";
+  await tools.check();
+  await tools.installPython();
+  await fs.mkdir(venv, { recursive: true });
+  state.venvRuns = true; // the fake venv answers 3.12.1
+  await started[0].exit(0);
+  assert.equal(tools.view().python.state, "ready");
+  const stamp = await fs.readFile(path.join(venv, "ibis-ready.txt"), "utf8");
+  await fs.writeFile(path.join(venv, "ibis-ready.txt"), stamp.replace(/ 3\.12$/, " 3.11")); // made with another version
+  assert.equal((await tools.check()).python.state, "noPackages");
 });

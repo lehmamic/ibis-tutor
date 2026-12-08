@@ -30,6 +30,8 @@ export function IbisPanel({ page }: { page: string }) {
   const [open, setOpen] = useState(false); // only matters on small windows (drawer)
   const [tools] = useTools();
   const [setup, setSetup] = useState(false); // the window to set up Claude Code
+  // This is the kid's view: a parents' password typed in the window must not stay open after it.
+  const closeSetup = () => { setSetup(false); ibis.parentLogout(); };
   const problem = claudeProblem(tools);
   const list = useRef<HTMLDivElement>(null);
   const messages = view?.messages ?? [];
@@ -100,10 +102,10 @@ export function IbisPanel({ page }: { page: string }) {
         </Composer>
       </PanelColumn>
       {setup && (
-        <Modal title="Ibis einrichten" onClose={() => setSetup(false)}>
+        <Modal title="Ibis einrichten" onClose={closeSetup}>
           <Muted $small>{CLAUDE_ABOUT} {WITHOUT_CLAUDE}</Muted>
           <SettingsCard><ClaudeSetup /></SettingsCard>
-          {!problem && <div><Button type="button" onClick={() => setSetup(false)}>Fertig</Button></div>}
+          {!problem && <div><Button type="button" onClick={closeSetup}>Fertig</Button></div>}
         </Modal>
       )}
     </>

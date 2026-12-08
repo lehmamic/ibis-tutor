@@ -1,6 +1,7 @@
 // mathShell.test.ts – Claude may run the skills' Python scripts only in the sandbox (src/main/mathShell.ts, claude.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { mathShell } from "../src/main/mathShell.ts";
 import { commonArgs } from "../src/main/claude.ts";
 
@@ -14,7 +15,7 @@ test("mathShell: Bash only for the scripts, in a sandbox without internet and wi
   assert.deepEqual(shell.sandbox, {
     enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
     filesystem: {
-      denyRead: ["~/", "/data"], allowRead: ["/data/claude-plugin", "/data/kids/levin", shell.scratch, "/cfg/python", "/base"],
+      denyRead: ["~/", "/data", path.dirname(shell.scratch)], allowRead: ["/data/claude-plugin", "/data/kids/levin", shell.scratch, "/cfg/python", "/base"],
       denyWrite: ["/data/kids/levin"], allowWrite: [shell.scratch], // the kid's data files stay untouched
     },
   });
