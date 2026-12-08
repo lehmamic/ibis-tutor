@@ -34,7 +34,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       </Group>
 
-      <Group title="Werkzeuge" about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist freiwillig.">
+      <Group title="Werkzeuge" about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist optional.">
         <ClaudeSetup afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />} />
       </Group>
 

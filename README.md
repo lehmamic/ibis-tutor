@@ -14,7 +14,7 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 Ibis braucht [Claude Code](https://claude.com/claude-code) und ein Claude-Konto mit Abo (zum Beispiel Claude Pro). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
 
-Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Homebrew braucht es nicht. Python ist freiwillig: Damit prüft Ibis seine Mathe mit einem Rechenprogramm (siehe [Python für die Mathe-Skripte](#python-für-die-mathe-skripte)).
+Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Homebrew braucht es nicht. Python ist optional: Damit prüft Ibis seine Mathe mit einem Rechenprogramm (siehe [Python für die Mathe-Skripte](#python-für-die-mathe-skripte)).
 
 Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
 
@@ -105,7 +105,7 @@ Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`
 
 ## Python für die Mathe-Skripte
 
-Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Werkzeuge» steht die Zeile «Python (freiwillig)». Beim allerersten Start (noch kein Profil, kein Passwort) zeigt die App «Ibis einrichten» auch dann, wenn nur Python fehlt; «Weiter» geht ohne Python weiter.
+Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Werkzeuge» steht die Zeile «Python (optional)». Beim allerersten Start (noch kein Profil, kein Passwort) zeigt die App «Ibis einrichten» auch dann, wenn nur Python fehlt; «Weiter» geht ohne Python weiter.
 
 - Die App sucht Python 3.9 oder neuer: Homebrew, python.org, dann das Python von Apple. `/usr/bin/python3` fragt sie nur, wenn die Entwickler-Werkzeuge von Apple da sind (`xcode-select -p`), sonst öffnet es Apples Installationsfenster.
 - Fehlt Python: «Werkzeuge von Apple installieren …» öffnet nach einer Rückfrage `xcode-select --install`, oder «python.org öffnen».

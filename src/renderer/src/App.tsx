@@ -113,7 +113,7 @@ export function App() {
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
   if (setup === "unknown") return null; // asks the engine room once (it checked Claude Code before the window opened)
-  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} pythonLater={pythonNotReady(tools)} onDone={() => setSetup("done")} />;
+  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => setSetup("done")} />;
 
   const adults = settings.mode === "adults";
   const learner = adults ? settings.adultProfile : kidId; // who learns now
@@ -140,16 +140,16 @@ export function App() {
 }
 
 // Claude Code (needed) and Python (optional): what they are for, the rows to set them up, and «Weiter» or «Später».
-function SetupScreen({ ready, pythonLater, onDone }: { ready: boolean; pythonLater: boolean; onDone: () => void }) {
+function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   return (
     <Center $wide>
       <Stack>
         <h1>Ibis einrichten</h1>
-        <Muted>{CLAUDE_ABOUT} {WITHOUT_CLAUDE} Python ist freiwillig: Damit prüft Ibis seine Mathe mit einem Rechenprogramm nach.</Muted>
+        <Muted>{CLAUDE_ABOUT} {WITHOUT_CLAUDE} Python ist optional: Damit prüft Ibis seine Mathe mit einem Rechenprogramm nach.</Muted>
         <SettingsCard><ClaudeSetup /></SettingsCard>
         <Row>
           {ready ? <Button onClick={onDone}>Weiter</Button> : <Button $variant="ghost" onClick={onDone}>Später</Button>}
-          {(!ready || pythonLater) && <Muted $small>{ready ? "Python kannst du auch später einrichten, in den Einstellungen unter «Werkzeuge»." : "In den Einstellungen unter «Werkzeuge» geht es auch später."}</Muted>}
+          {!ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>}
         </Row>
       </Stack>
     </Center>
