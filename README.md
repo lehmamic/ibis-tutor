@@ -169,7 +169,7 @@ If the structure of the data folder changes, a migration brings older folders up
 | `claude-plugin/` | our own skills for Claude Code (reading material, guiding an exercise, checking worksheets) |
 | `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update with `npx skills update -p -y` |
 | `test/` | Automatic tests |
-| `docs/` | Brainstorming, architecture, decisions (ADRs in `docs/adr/`), history |
+| `docs/` | Brainstorming, architecture, decisions (ADRs in `docs/adr/`), analyses (`docs/analyses/`), history |
 | `prototype/` | The first clickable prototype (just to look at) |
 | `reference/lernstation/` | Code of the old Lernstation as a template |
 
