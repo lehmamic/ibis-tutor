@@ -16,7 +16,9 @@
 // (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
 
 import { kidFolder, readKidFile } from "../storage.ts";
-import { findTopic, readTopics, scopeText, stepScope } from "../topics.ts";
+import { findTopic, readTopics, scopeText } from "../topics.ts";
+import { mediatorFor } from "../presentation/compositionRoot.ts";
+import { GetPracticeScopeQuery } from "../application/topics/queries/GetPracticeScope.ts";
 import type { Conversation, ConversationJob } from "../claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
@@ -290,7 +292,8 @@ export class IbisHost {
     if (subjectId && !subject) throw new KidError(topic ? "Das Fach dieses Themas gibt es nicht mehr." : "Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
     // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
-    const scope = input.wholeSubject ? [] : step ? await stepScope(this.kidId, step) : topic ? [topic.id] : goal ? await stepScope(this.kidId, { goalId: goal.id }) : [];
+    const scopeOf = async (ask: { stepId: string } | { goalId: string }) => (await mediatorFor("app").send(GetPracticeScopeQuery, { kidId: this.kidId, subjectId: subjectId ?? "", ...ask })) ?? [];
+    const scope = input.wholeSubject ? [] : step ? await scopeOf({ stepId: step.id }) : topic ? [topic.id] : goal ? await scopeOf({ goalId: goal.id }) : [];
     const all = await readTopics(this.kidId); // read once: everything below is worked out from it, without waiting
     if (scope.length && subject) {
       const words = await readKidFile(this.kidId, "words.json", []), tasks = await readKidFile(this.kidId, "tasks.json", []);

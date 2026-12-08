@@ -41,13 +41,13 @@ export const cleanNames = (names: unknown[] | undefined): string[] =>
 // The picked ids and the typed names: a name of a topic the subject has already counts as that topic, so the
 // limit is checked on what the goal really gets. The names that are really new are made by `make`, after
 // every check, so a goal never points to a topic that is not there.
-export async function withNames(
+export function withNames(
   topics: Topic[],
   subject: string,
   ids: string[],
   names: string[],
-  make: (name: string) => Promise<Topic>,
-): Promise<{ ids: string[]; made: { id: string; name: string }[] }> {
+  make: (name: string) => Topic,
+): { ids: string[]; made: { id: string; name: string }[] } {
   const live = liveTopics(topics).filter((t) => t.subject === subject);
   const known = names.map((n) => live.find((t) => sameName(t.name, n))?.id);
   const fresh = names.filter((_, i) => !known[i]);
@@ -55,7 +55,7 @@ export async function withNames(
   if (all.length + fresh.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
   const made: { id: string; name: string }[] = [];
   for (const name of fresh) {
-    const t = await make(name);
+    const t = make(name);
     all.push(t.id);
     made.push({ id: t.id, name: t.name });
   }

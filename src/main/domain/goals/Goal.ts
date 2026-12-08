@@ -119,6 +119,12 @@ export class Goal extends Entity {
     }
   }
 
+  // A topic went into another one: the goal is about the one that took over (topicLevels follow merges when read).
+  followTopicMerge(fromId: string, intoId: string): void {
+    const ids = this.#props.topicIds;
+    if (ids?.includes(fromId)) this.#props.topicIds = [...new Set(ids.map((id) => (id === fromId ? intoId : id)))];
+  }
+
   drop(): void {
     this.#props.status = "dropped";
   }

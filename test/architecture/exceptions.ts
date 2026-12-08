@@ -93,6 +93,5 @@ export const EXCEPTIONS: Exceptions = {
     "src/renderer/src/pages/parents/ProgressTab.tsx",
     "src/renderer/src/pages/parents/SettingsTab.tsx",
     "src/renderer/src/store.tsx",
-    "src/renderer/src/topicStats.ts",
   ],
 };

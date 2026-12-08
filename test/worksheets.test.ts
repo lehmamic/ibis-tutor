@@ -286,10 +286,11 @@ test("a goal with topics: its mixed sheet and the practice of its mixed steps st
   await assert.rejects(sheets.createWorksheet(KID, { subject: "ma", title: "x", goalId: "g-z", taskIds: ["t-1", "t-2", "t-3", "t-12"] }, print), /Goal g-z practises the topics \[tp-z\].*t-12/);
 
   // a mixed step of a goal over two topics: Ibis practises both of them
-  const { stepScope } = await import("../src/main/topics.ts");
+  const { practiceScope } = await import("./fakes/kidTopics.ts");
   await storage.writeKidFile(KID, "goals.json", [{ id: "g-z", subject: "ma", kind: "topic", title: "Zahlen", topics: [], topicIds: ["tp-z", "tp-y"], status: "active", created: "2026-12-01" }]);
-  assert.deepEqual(await stepScope(KID, { ...step, topicId: undefined }), ["tp-z", "tp-y"]);
-  assert.deepEqual(await stepScope(KID, step), ["tp-z"]);
+  await storage.writeKidFile(KID, "plan.json", [step, { ...step, id: "s-mixed", topicId: undefined }]);
+  assert.deepEqual(await practiceScope(KID, "ma", { stepId: "s-mixed" }), ["tp-z", "tp-y"]);
+  assert.deepEqual(await practiceScope(KID, "ma", { stepId: "s-gz" }), ["tp-z"]);
   await storage.writeKidFile(KID, "goals.json", goals);
   await storage.writeKidFile(KID, "tasks.json", tasks);
   await storage.writeKidFile(KID, "plan.json", []);

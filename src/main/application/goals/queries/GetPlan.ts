@@ -44,7 +44,7 @@ export class GetPlanQueryHandler implements RequestHandler<Input, PlanOverview> 
 
   async handle({ kidId }: Input): Promise<PlanOverview> {
     const now = this.deps.clock.today();
-    const [book, topics, settings] = await Promise.all([this.deps.goals.read(kidId), this.deps.topics.list(kidId), this.deps.planSettings.read(kidId)]);
+    const [book, topics, settings] = await Promise.all([this.deps.goals.read(kidId), this.deps.topics.read(kidId).then((b) => b.list()), this.deps.planSettings.read(kidId)]);
     const plan = book.steps.map((s) => s.state);
     const soon = (s: Readonly<PlanStepProps>) => s.status === "open" && s.date >= now && s.date <= addDays(now, 7);
     const short = (s: Readonly<PlanStepProps>) => brief(topics, s);

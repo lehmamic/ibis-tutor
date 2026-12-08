@@ -32,9 +32,10 @@ export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[])
   const today = deps.clock.today();
   const date = input.date && DATE.test(input.date) ? input.date : undefined;
   Goal.checkNew(kind, date, today);
-  const topics = await deps.topics.list(kidId);
+  const topicBook = await deps.topics.load(kidId);
+  const topics = topicBook.list();
   const picked = goalTopics(topics, subject, input.topicIds);
-  const fresh = await withNames(topics, subject, picked, names, (name) => deps.topics.findOrMake(kidId, subject, name));
+  const fresh = withNames(topics, subject, picked, names, (name) => topicBook.findOrAdd(subject, name, "goal", { id: deps.ids.newId("tp"), created: deps.clock.now() }).state);
   const goal = Goal.create(
     { id: deps.ids.newId("g"), title: input.title, subject, kind, date, topics: topicLines(input.topics), topicIds: fresh.ids, created: deps.clock.now() },
     today,

@@ -1,11 +1,20 @@
 // eventText.ts – The one place where a domain event becomes the English sentence Ibis reads (ADR-003).
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import type { GoalEvent, NamedTopic } from "../../domain/goals/events.ts";
+import type { KidEvent } from "../../domain/kids/events.ts";
+import type { MaterialEvent } from "../../domain/material/events.ts";
+import type { SubjectEvent } from "../../domain/subjects/events.ts";
+import type { TopicEvent } from "../../domain/topics/events.ts";
+import type { TopicStatus } from "../../domain/topics/types.ts";
+import type { WorksheetEvent } from "../../domain/worksheets/events.ts";
+
+type KnownEvent = GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(", ");
+const topicNow = (id: string, name: string, status: TopicStatus) => `Kid changed topic ${id}: now «${name}», ${status === "done" ? "done (only for repeating)" : "active"}.`;
 
 export function eventText(event: DomainEvent): string | undefined {
-  const e = event as GoalEvent;
+  const e = event as KnownEvent;
   switch (e.type) {
     case "GoalAdded":
       return `Kid added goal "${e.title}" (${e.goalId})${e.date ? " for " + e.date : ""}${e.newTopics.length ? ` with the new topic(s) ${named(e.newTopics)}` : ""}. A first plan with ${e.steps} steps was made by the fixed rule.`;
@@ -21,12 +30,49 @@ export function eventText(event: DomainEvent): string | undefined {
     }
     case "GoalRemoved":
       return `Kid deleted goal "${e.title}" (${e.goalId}). Its open steps are gone.`;
+    case "PlanWritten":
+      return `The plan of goal "${e.title}" (${e.goalId}) was written: ${e.steps} steps.`;
     case "PlanStepChanged":
       return `Kid ${e.change === "moved" ? "moved to " + e.date : e.change} step "${e.title}" (${e.stepId}).`;
     case "HomeworkAdded":
       return `Kid added homework "${e.title}" for ${e.date}.`;
     case "AppointmentDeleted":
       return `Kid deleted the ${e.kind} "${e.title}" on ${e.date}.`;
+    case "TopicAdded":
+      return `Kid added topic «${e.name}» (${e.topicId}) to subject ${e.subject}.`;
+    case "TopicRenamed":
+      return topicNow(e.topicId, e.name, e.status);
+    case "TopicStatusChanged":
+      return topicNow(e.topicId, e.name, e.status);
+    case "TopicMerged":
+      return e.reason === "kid"
+        ? `Kid merged topic «${e.fromName}» (${e.fromId}) into «${e.intoName}» (${e.intoId}); its material, words and tasks moved along.`
+        : `Topic «${e.fromName}» (${e.fromId}) lost its material and went into «${e.intoName}» (${e.intoId}), where the material went; its goals and steps followed.`;
+    case "MaterialMoved":
+      return `Kid moved material ${e.materialId} to topic ${e.topicId}.`;
+    case "TopicRemoved":
+      return `Topic «${e.name}» (${e.topicId}) was removed: no material is left in it${e.removed.length ? ` (with the topics merged into it: ${e.removed.join(", ")})` : ""}.`;
+    case "ProfileChanged": {
+      const changed = [
+        e.nickname !== undefined && `name "${e.nickname}"`,
+        e.grade !== undefined && `class/course "${e.grade}"`,
+        e.goal !== undefined && `goal "${e.goal}"`,
+        e.maxMinutes !== undefined && `at most ${e.maxMinutes} minutes per day`,
+        e.age !== undefined && `age ${e.age}`,
+      ].filter(Boolean);
+      return "The profile was changed: " + changed.join(", ") + ".";
+    }
+    case "PracticedAlone":
+      // the result first, names after it: an event holds 300 characters (learning.ts)
+      return `Kid practised alone: ${e.right} of ${e.total} right (${e.mode}, ${e.subjectName}${e.covers ? ", " + e.covers : ""}).`;
+    case "SubjectAdded":
+      return `Kid added subject «${e.name}» (${e.subjectId}).`;
+    case "MaterialCorrected":
+      return `Kid corrected material ${e.materialId} (job ${e.jobId}): subject ${e.subject ?? "none"}, topic ${e.topicId ?? "made on approval"}.`;
+    case "ExercisesRequested":
+      return `Kid asked for new exercises for topic ${e.topicId} (job ${e.jobId}).`;
+    case "WorksheetMade":
+      return `Kid made worksheet ${e.code} (${e.sheetId}) «${e.title}» by hand${e.stepId ? " for step " + e.stepId : ""}.`;
     default:
       return undefined;
   }

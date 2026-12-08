@@ -6,7 +6,9 @@ import type { PlanSettings } from "../../src/main/application/abstractions/IPlan
 import type { GoalDeps } from "../../src/main/application/goals/GoalDeps.ts";
 import type { DomainEvent } from "../../src/main/domain/DomainEvent.ts";
 import type { GoalFiles } from "../../src/main/domain/goals/GoalBook.ts";
+import type { TopicFiles } from "../../src/main/domain/topics/TopicBook.ts";
 import { GoalBookSessions, type GoalFileName } from "../../src/main/infrastructure/persistence/GoalBookSessions.ts";
+import { TopicBookSessions } from "../../src/main/infrastructure/persistence/TopicBookSessions.ts";
 import type { Topic } from "../../src/shared/types.ts";
 
 export const TODAY = "2026-12-07"; // a Monday
@@ -35,20 +37,18 @@ export class InMemoryGoalRepository extends GoalBookSessions {
   }
 }
 
-export class FakeTopics {
+// The topics of one kid in memory (topics: the saved file). made counts the topics written that were not there.
+export class InMemoryTopicRepository extends TopicBookSessions {
   readonly topics: Topic[] = [];
   made = 0;
 
-  async list(): Promise<Topic[]> {
-    return copy(this.topics);
+  protected async readFiles(): Promise<TopicFiles> {
+    return { topics: copy(this.topics) };
   }
 
-  async findOrMake(_kidId: string, subject: string, name: string): Promise<Topic> {
-    const found = this.topics.find((t) => t.subject === subject && t.name.toLowerCase() === name.toLowerCase() && !t.mergedInto);
-    if (found) return found;
-    const topic: Topic = { id: `tp-new-${++this.made}`, subject, name, status: "active", created: TODAY };
-    this.topics.push(topic);
-    return topic;
+  protected async writeFile(_kidId: string, _name: "topics", content: TopicFiles["topics"]): Promise<void> {
+    this.made += content.filter((t) => !this.topics.some((x) => x.id === t.id)).length;
+    this.topics.splice(0, this.topics.length, ...copy(content));
   }
 }
 
@@ -103,9 +103,10 @@ export class FakeLocks implements ILockManager {
 
 export function goalDeps(options: { subjects?: string[]; settings?: Partial<PlanSettings> } = {}) {
   const goals = new InMemoryGoalRepository();
-  const topics = new FakeTopics();
+  const topics = new InMemoryTopicRepository();
   const actor = new FakeActor();
   let id = 0;
+  let made = 0;
   const subjects = options.subjects ?? ["fr", "ma"];
   const settings: PlanSettings = { maxMinutes: 40, freeDays: [3, 6], dayLimits: {}, ...options.settings };
   const deps: GoalDeps = {
@@ -114,7 +115,7 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
     planSettings: { read: async () => copy(settings) },
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
-    ids: { newId: (prefix) => `${prefix}-${++id}` },
+    ids: { newId: (prefix) => (prefix === "tp" ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
   return { deps, goals, topics, actor, settings };

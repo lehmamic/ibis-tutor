@@ -35,7 +35,7 @@ function setUp(options: Parameters<typeof goalDeps>[0] = {}) {
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
     ],
-    standardBehaviors({ logger: { debug: () => {}, error: () => {} }, actor: world.actor, folder: { missing: false, moving: false }, locks: new FakeLocks(), participants: [world.goals], events }),
+    standardBehaviors({ logger: { debug: () => {}, error: () => {} }, actor: world.actor, folder: { missing: false, moving: false }, locks: new FakeLocks(), participants: [world.topics, world.goals], events }),
   );
   const as = (actor: Actor) => {
     world.actor.actor = actor;

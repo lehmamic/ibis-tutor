@@ -11,12 +11,11 @@ import { UpdateGoalCommand } from "../application/goals/commands/UpdateGoal.ts";
 import { RemoveGoalCommand } from "../application/goals/commands/RemoveGoal.ts";
 import { PlanGoalCommand } from "../application/goals/commands/PlanGoal.ts";
 import { UpdatePlanStepCommand } from "../application/goals/commands/UpdatePlanStep.ts";
-import { checkTopicFor, findSubject, listDueWords, listTasks } from "./library.ts";
+import { GetPracticeScopeQuery } from "../application/topics/queries/GetPracticeScope.ts";
+import { findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
 import { addMaterialText } from "../jobs.ts";
 import type { TalkEpisode } from "./talk.ts";
-import { readKidFile } from "../storage.ts";
-import { stepScope } from "../topics.ts";
 import type { Subject } from "../../shared/types.ts";
 
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
@@ -64,14 +63,8 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     (a) => ibis.send(UpdatePlanStepCommand, { ...a, kidId: id }));
 
   // The scope asked for: a step's (its topic, else its goal's topics), or one topic, else the whole subject.
-  const scopeOf = async (subject: Subject, a: { stepId?: string; topicId?: string }): Promise<string[] | undefined> => {
-    if (a.stepId) {
-      const step = (await readKidFile(id, "plan.json", [])).find((s) => s.id === a.stepId);
-      if (!step || step.subject !== subject.id) throw new Error(`Unknown step ${a.stepId} for subject ${subject.id}.`);
-      return stepScope(id, step);
-    }
-    return a.topicId ? [await checkTopicFor(id, subject, a.topicId)] : undefined;
-  };
+  const scopeOf = (subject: Subject, a: { stepId?: string; topicId?: string }) =>
+    ibis.send(GetPracticeScopeQuery, { kidId: id, subjectId: subject.id, ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}) });
   tool("list_tasks", "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",
     { subjectId: z.string(), stepId: z.string().optional(), topicId: z.string().optional(), topic: z.string().optional(), level: z.number().int().min(1).max(5).optional(), limit: z.number().int().min(1).max(60).optional() },
     async (a) => { const subject = await findSubject(id, a.subjectId); return listTasks(id, subject, a, await scopeOf(subject, a)); });

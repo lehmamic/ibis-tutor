@@ -91,7 +91,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   if (moving) {
     // Another subject: the topic goes along by its name. Approved material needs it now (its words and
     // tasks move there); waiting material gets it when it is approved.
-    if (approved) job.topicId = (await findOrMakeTopic(kidId, subject!.id, oldTopic?.name || DEFAULT_TOPIC, true)).id;
+    if (approved) job.topicId = (await findOrMakeTopic(kidId, subject!.id, oldTopic?.name || DEFAULT_TOPIC)).id;
     else { delete job.topicId; if (oldTopic) job.suggestedTopic = oldTopic.name; }
   }
 
@@ -104,7 +104,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
       : liveTopics(all).find((t) => t.subject === job.subjectId && sameName(t.name, name));
     if (change.topicId && (!target || target.subject !== job.subjectId)) throw new KidError(GONE);
     if (!target && !name) throw new KidError("Gib dem Thema einen Namen.");
-    if (approved) moveTo = (target ?? (await findOrMakeTopic(kidId, job.subjectId, name, true))).id;
+    if (approved) moveTo = (target ?? (await findOrMakeTopic(kidId, job.subjectId, name))).id;
     else if (target) { job.topicId = target.id; delete job.suggestedTopic; }
     else { delete job.topicId; job.suggestedTopic = name; }
   }

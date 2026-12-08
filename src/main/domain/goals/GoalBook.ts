@@ -112,6 +112,18 @@ export class GoalBook extends Entity {
   replacePlan(goalId: string, steps: PlanStepProps[], today: string): void {
     const keep = this.#steps.filter((s) => s.goalId !== goalId || !s.isOpen || s.date < today);
     this.#steps = [...keep, ...steps.map(PlanStep.restore)].sort((a, b) => a.date.localeCompare(b.date));
+    this.#tell({ type: "PlanWritten", goalId, title: this.goal(goalId)?.title ?? "", steps: steps.length });
+  }
+
+  // A topic went into another one (TopicMerged): goals and plan steps take the id of the topic it went into.
+  followTopicMerge(fromId: string, intoId: string): void {
+    for (const g of this.#goals) g.followTopicMerge(fromId, intoId);
+    for (const s of this.#steps) s.followTopicMerge(fromId, intoId);
+  }
+
+  // Did the kid choose this topic: an active goal or an open step is about it (isHere: an id stands for it)?
+  choosesTopic(isHere: (topicId: string | undefined) => boolean): boolean {
+    return this.#goals.some((g) => g.isActive && g.topicIds.some(isHere)) || this.#steps.some((s) => s.isOpen && isHere(s.topicId));
   }
 
   // A topic goal whose steps are all done or skipped is finished.

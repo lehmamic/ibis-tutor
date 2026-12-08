@@ -488,10 +488,10 @@ async function resolveTopic(kidId: string, job: Job): Promise<void> {
   if (found && found.subject === job.subjectId) {
     job.topicId = found.id;
     delete job.suggestedTopic;
-    await reopen(kidId, topics, found); // new material: a closed topic is current again
+    await reopen(kidId, found.id); // new material: a closed topic is current again
     return;
   }
-  const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || DEFAULT_TOPIC, true);
+  const topic = await findOrMakeTopic(kidId, job.subjectId, job.suggestedTopic || DEFAULT_TOPIC);
   job.topicId = topic.id;
   delete job.suggestedTopic;
 }

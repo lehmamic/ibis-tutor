@@ -5,11 +5,11 @@ import type { IGoalRepository } from "../abstractions/IGoalRepository.ts";
 import type { IIdGenerator } from "../abstractions/IIdGenerator.ts";
 import type { IPlanSettings } from "../abstractions/IPlanSettings.ts";
 import type { ISubjectCatalog } from "../abstractions/ISubjectCatalog.ts";
-import type { ITopicCatalog } from "../abstractions/ITopicCatalog.ts";
+import type { ITopicRepository } from "../abstractions/ITopicRepository.ts";
 
 export type GoalDeps = {
   goals: IGoalRepository;
-  topics: ITopicCatalog;
+  topics: ITopicRepository;
   subjects: ISubjectCatalog;
   planSettings: IPlanSettings;
   clock: IClock;

@@ -3,6 +3,7 @@
 // TypeScript lets us describe the shape of our data. If we then use a field that does not exist,
 // or put a number where text belongs, the editor shows a red line before the app even runs.
 // The engine room (main), the bridge (preload) and the user interface (renderer) all share these types.
+import type { TopicStatsView } from "./views/topicStats.ts";
 
 export type SubjectId = string;
 
@@ -503,6 +504,7 @@ export type IbisApi = {
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
+  topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;
