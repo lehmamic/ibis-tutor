@@ -61,7 +61,7 @@ export class UpdatePlanStepCommandHandler implements RequestHandler<Input, PlanS
       this.deps.clock.now(),
     );
     if (reopened && goal) {
-      const topics = await this.deps.topics.list(kidId);
+      const topics = (await this.deps.topics.load(kidId)).list();
       step.align(goal.subject, stepTopicOf(topics, goal.state, step.topicId));
     }
     book.finishIfDone(step.goalId);

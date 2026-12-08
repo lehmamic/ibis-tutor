@@ -18,7 +18,7 @@ export class GetTodayQueryHandler implements RequestHandler<Input, StepBrief[]> 
   }
 
   async handle({ kidId }: Input): Promise<StepBrief[]> {
-    const [book, topics] = await Promise.all([this.deps.goals.read(kidId), this.deps.topics.list(kidId)]);
+    const [book, topics] = await Promise.all([this.deps.goals.read(kidId), this.deps.topics.read(kidId).then((b) => b.list())]);
     return todaysSteps(topics, book.steps.map((s) => s.state), this.deps.clock.today());
   }
 }

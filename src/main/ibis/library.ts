@@ -16,14 +16,6 @@ async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { to
   return (x) => { const t = canonicalTopic(topics, x.topicId); return !!t && ids.has(t.id); };
 }
 
-// A topic id Ibis gives (list_tasks): a live topic of the subject (a merged id leads on), else an error that says
-// what to use instead. An unknown id would filter out everything, and Ibis would think the topic has no tasks.
-export async function checkTopicFor(kidId: string, subject: Subject, topicId: string): Promise<string> {
-  const topic = canonicalTopic(await readTopics(kidId), topicId);
-  if (!topic || topic.subject !== subject.id) throw new Error(`Unknown topic ${topicId} for subject ${subject.id}. Use a topic id of this subject from get_overview, or leave topicId out.`);
-  return topic.id;
-}
-
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
 
 // Approved tasks, with how often each was answered right or wrong in the last sessions.

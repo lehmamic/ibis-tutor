@@ -30,7 +30,7 @@ const shortName = (name: string, max: number) => {
   const ext = path.extname(name).slice(0, 10);
   return name.length <= max ? name : name.slice(0, max - ext.length) + ext;
 };
-import { listWorksheets, pushEvent } from "./learning.ts";
+import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
 import * as subjects from "./subjects.ts";
@@ -41,14 +41,15 @@ import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
 import { createTools } from "./tools.ts";
 import { toolsEngine } from "./toolsEngine.ts";
-import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 import { parentsLock } from "./infrastructure/auth/ParentsLock.ts";
 import { dataFolder } from "./infrastructure/persistence/DataFolder.ts";
 import { PARENTS_NEEDED } from "./application/behaviors/AuthorizationBehavior.ts";
 import { FOLDER_MISSING, FOLDER_MOVING } from "./application/behaviors/DataFolderBehavior.ts";
-import { mediatorFor } from "./presentation/compositionRoot.ts";
-import { registerGoalChannels } from "./presentation/ipc/goalChannels.ts";
+import { mediatorFor, tellIbis } from "./presentation/compositionRoot.ts";
+import { registerGoalChannels, type Register } from "./presentation/ipc/goalChannels.ts";
+import { registerTopicChannels } from "./presentation/ipc/topicChannels.ts";
 
 // IBIS_CONFIG_DIR (tests, trying things out): the window's own storage goes there too, so a fresh folder is a real first start.
 if (process.env.IBIS_CONFIG_DIR && path.isAbsolute(process.env.IBIS_CONFIG_DIR)) app.setPath("userData", process.env.IBIS_CONFIG_DIR);
@@ -189,11 +190,11 @@ handle("kids:update", (id: string, d: KidChanges) => storage.locked(storage.prof
     }
     await storage.writeKidFile(id, "profile.json", p);
     // Ibis plans with these: it hears about a change.
-    const changed = [
-      old.nickname !== p.nickname && `name "${p.nickname}"`, old.grade !== p.grade && `class/course "${p.grade}"`, old.goal !== p.goal && `goal "${p.goal}"`,
-      old.maxMinutes !== p.maxMinutes && `at most ${p.maxMinutes} minutes per day`, old.age !== p.age && `age ${p.age}`,
-    ].filter(Boolean);
-    if (changed.length) await pushEvent(p.id, "The profile was changed: " + changed.join(", ") + ".");
+    const changed = {
+      ...(old.nickname !== p.nickname ? { nickname: p.nickname } : {}), ...(old.grade !== p.grade ? { grade: p.grade } : {}), ...(old.goal !== p.goal ? { goal: p.goal } : {}),
+      ...(old.maxMinutes !== p.maxMinutes ? { maxMinutes: p.maxMinutes } : {}), ...(old.age !== p.age ? { age: p.age } : {}),
+    };
+    if (Object.keys(changed).length) await tellIbis(p.id, { type: "ProfileChanged", ...changed });
     return p;
 }));
 
@@ -218,15 +219,14 @@ handle("session:save", async (id: string, session: Session, level?: number) => {
   const done = await recordPractice(kid, clean, typeof level === "number" ? level : undefined);
   const subject = (await storage.readKidFile(kid, "subjects.json", [])).find((s) => s.id === session.subject);
   const covers = topics.scopeText(all, goals, clean), n = (x: unknown) => Math.max(0, Math.floor(Number(x) || 0));
-  // the result first, names after it: an event holds 300 characters (learning.ts)
-  if (subject) await pushEvent(kid, `Kid practised alone: ${n(session.correct)} of ${n(session.total)} right (${session.mode === "flashcards" ? "flashcards" : "mixed"}, ${subject.name}${covers ? ", " + covers : ""}).`);
+  if (subject) await tellIbis(kid, { type: "PracticedAlone", right: n(session.correct), total: n(session.total), mode: session.mode === "flashcards" ? "flashcards" : "mixed", subjectName: subject.name, covers });
   return done;
 });
 // The kid adds a subject on the Fächer page (see subjects.ts).
 handle("subjects:add", async (id: string, d: { name: string; book: string; color: string }) => {
   const kid = storage.checkId(id);
   const subject = await subjects.addSubject(kid, { name: text(d?.name, 30), book: text(d?.book, 60), color: text(d?.color, 7) });
-  await pushEvent(kid, `Kid added subject «${subject.name}» (${subject.id}).`);
+  await tellIbis(kid, { type: "SubjectAdded", subjectId: subject.id, name: subject.name });
   return subject;
 });
 handle("session:list", (id: string) => storage.recentSessions(id));
@@ -467,7 +467,7 @@ handle("material:correct", async (id: string, materialId: string, change: Materi
     topics: Array.isArray(change?.topics) ? change.topics.map((t) => text(t, 60)) : undefined,
     goalId: change?.goalId !== undefined ? text(change.goalId, 60) : undefined,
   }, parents);
-  if (!parents) await pushEvent(id, `Kid corrected material ${entry.id} (job ${entry.jobId}): subject ${entry.subject ?? "none"}, topic ${entry.topicId ?? "made on approval"}.`);
+  if (!parents) await tellIbis(id, { type: "MaterialCorrected", materialId: entry.id, jobId: entry.jobId, subject: entry.subject, ...(entry.topicId ? { topicId: entry.topicId } : {}) });
   return entry;
 });
 handle("material:overview", (id: string) => { parentsOnly(); return material.materialOverview(storage.checkId(id)); });
@@ -477,36 +477,7 @@ handle("exercises:make", async (id: string, subjectId: string, topicId: string) 
   // Waits until the job is written: a topic that is gone is an error the page shows. Claude works in the background.
   const kid = storage.checkId(id);
   const job = await jobs.makeExercises(kid, text(subjectId, 20), () => win?.webContents.send("news", "inbox"), text(topicId, 60));
-  await pushEvent(kid, `Kid asked for new exercises for topic ${job.topicId} (job ${job.id}).`);
-  return true;
-});
-// Topics of a subject (see topics.ts). The kid may organise them; the engine room checks every id.
-// Every change is an event, so Ibis hears what the kid did by hand.
-handle("topics:add", async (id: string, subjectId: string, name: string) => {
-  const kid = storage.checkId(id);
-  const t = await topics.addTopic(kid, text(subjectId, 20), text(name, 40));
-  await pushEvent(kid, `Kid added topic «${t.name}» (${t.id}) to subject ${t.subject}.`);
-  return t;
-});
-handle("topics:update", async (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => {
-  const kid = storage.checkId(id);
-  const t = await topics.updateTopic(kid, text(topicId, 60), {
-    name: change?.name !== undefined ? text(change.name, 40) : undefined,
-    status: change?.status === "done" || change?.status === "active" ? change.status : undefined,
-  });
-  await pushEvent(kid, `Kid changed topic ${t.id}: now «${t.name}», ${t.status === "done" ? "done (only for repeating)" : "active"}.`);
-  return t;
-});
-handle("topics:merge", async (id: string, topicId: string, intoId: string) => {
-  const kid = storage.checkId(id), from = text(topicId, 60), into = text(intoId, 60);
-  const done = await topics.mergeTopic(kid, from, into);
-  await pushEvent(kid, `Kid merged topic «${done.from.name}» (${done.from.id}) into «${done.into.name}» (${done.into.id}); its material, words and tasks moved along.`);
-  return true;
-});
-handle("topics:moveMaterial", async (id: string, materialId: string, topicId: string) => {
-  const kid = storage.checkId(id), m = text(materialId, 60), t = text(topicId, 60);
-  await topics.moveMaterial(kid, m, t);
-  await pushEvent(kid, `Kid moved material ${m} to topic ${t}.`);
+  await tellIbis(kid, { type: "ExercisesRequested", ...(job.topicId ? { topicId: job.topicId } : {}), jobId: job.id });
   return true;
 });
 handle("inbox:list", (id: string) => jobs.inbox(id));
@@ -521,13 +492,15 @@ handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSu
   return true;
 });
 
-// Learning goals and the plan: each channel sends its command to the mediator (presentation/ipc/goalChannels.ts).
+// Learning goals, the plan and topics: each channel sends its command to the mediator (presentation/ipc/).
 // The behaviors check the data folder and log; here an error only becomes the message for the window.
-registerGoalChannels((channel, run) => {
+const viaMediator: Register = (channel, run) => {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     try { return await run(...args); } catch (err) { return { error: forKid(err) }; }
   });
-}, mediatorFor("kid"));
+};
+registerGoalChannels(viaMediator, mediatorFor("kid"));
+registerTopicChannels(viaMediator, mediatorFor("kid"));
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({
@@ -580,7 +553,7 @@ handle("worksheets:create", async (id: string, input: { stepId?: string; subject
   const kid = storage.checkId(id);
   const opt = (value: unknown, max: number) => (value ? text(value, max) : undefined);
   const sheet = await worksheets.fallbackWorksheet(kid, { stepId: opt(input?.stepId, 60), subjectId: opt(input?.subjectId, 20), goalId: opt(input?.goalId, 60), topicId: opt(input?.topicId, 60), wholeSubject: input?.wholeSubject === true }, printPdf);
-  await pushEvent(kid, `Kid made worksheet ${sheet.code} (${sheet.id}) «${sheet.title}» by hand${sheet.stepId ? " for step " + sheet.stepId : ""}.`);
+  await tellIbis(kid, { type: "WorksheetMade", sheetId: sheet.id, code: sheet.code, title: sheet.title, ...(sheet.stepId ? { stepId: sheet.stepId } : {}) });
   openFile(worksheets.worksheetPdf(kid, sheet.id));
   return sheet;
 });

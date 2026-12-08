@@ -29,6 +29,13 @@ export interface GoalRemoved extends DomainEvent {
   title: string;
 }
 
+export interface PlanWritten extends DomainEvent {
+  type: "PlanWritten";
+  goalId: string;
+  title: string;
+  steps: number;
+}
+
 export type StepChange = "ticked off" | "skipped" | "moved" | "changed";
 
 export interface PlanStepChanged extends DomainEvent {
@@ -54,4 +61,4 @@ export interface AppointmentDeleted extends DomainEvent {
   date: string;
 }
 
-export type GoalEvent = GoalAdded | GoalChanged | GoalRemoved | PlanStepChanged | HomeworkAdded | AppointmentDeleted;
+export type GoalEvent = GoalAdded | GoalChanged | GoalRemoved | PlanWritten | PlanStepChanged | HomeworkAdded | AppointmentDeleted;

@@ -82,6 +82,7 @@ const api = {
   updateTopic: ask("topics:update"),
   mergeTopic: ask("topics:merge"),
   moveMaterial: ask("topics:moveMaterial"),
+  topicStats: ask("topics:stats"),          // what the pages show per topic (GetTopicStats)
   // worksheet as PDF
   createWorksheet: ask("worksheets:create"),
   listWorksheets: ask("worksheets:list"),

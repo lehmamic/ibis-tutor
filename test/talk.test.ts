@@ -13,7 +13,7 @@ process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
 const { IbisServer } = await import("../src/main/ibis/server.ts");
 const { IbisHost } = await import("../src/main/ibis/host.ts");
-const { addTopic } = await import("../src/main/topics.ts");
+const { addTopic } = await import("./fakes/kidTopics.ts");
 
 const KID = "kim-talk";
 await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [3, 6], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });

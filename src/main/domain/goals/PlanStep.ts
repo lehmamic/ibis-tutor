@@ -63,4 +63,9 @@ export class PlanStep extends Entity {
     if (topicId) this.#props.topicId = topicId;
     else delete this.#props.topicId;
   }
+
+  // A topic went into another one: the step practises the one that took over.
+  followTopicMerge(fromId: string, intoId: string): void {
+    if (this.#props.topicId === fromId) this.#props.topicId = intoId;
+  }
 }

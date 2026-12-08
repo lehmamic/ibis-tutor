@@ -45,7 +45,7 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
     if (!goal || !goal.isActive) throw new KidError(GOAL_GONE);
     const today = this.deps.clock.today();
     const settings = await this.deps.planSettings.read(kidId);
-    const topics = await this.deps.topics.list(kidId);
+    const topics = (await this.deps.topics.load(kidId)).list();
     // A step's topic must be one of the goal's topics (stepTopicOf). Ibis gets both with get_overview.
     const topicOf = (id: unknown): string | undefined => {
       if (id === undefined || id === "") return undefined;

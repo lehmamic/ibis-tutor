@@ -59,27 +59,6 @@ export const deleteAppointment = (kidId: string, appointmentId: string): Promise
 // For Ibis: a short overview (get_overview).
 export const goalsOverview = (kidId: string): Promise<PlanOverview> => mediatorFor("app").send(GetPlanQuery, { kidId });
 
-// A topic was merged into another one (topics.ts, mergeTopic): goals and plan steps take the id of the topic
-// it went into, like words and tasks do. Runs while the merge holds the content lock; lock order is always
-// content, then plan (nothing here ever takes the content lock), so the two cannot wait for each other.
-export function retagTopic(kidId: string, fromId: string, intoId: string): Promise<void> {
-  return locked(kidId, () => retagTopicNow(kidId, fromId, intoId));
-}
-// The same, for a caller that holds the plan lock already (topics.ts, dropIfEmpty).
-export async function retagTopicNow(kidId: string, fromId: string, intoId: string): Promise<void> {
-  {
-    const goals = await readKidFile(kidId, "goals.json", []);
-    const onIt = goals.filter((g) => g.topicIds?.includes(fromId));
-    for (const g of onIt) g.topicIds = [...new Set(g.topicIds!.map((id) => (id === fromId ? intoId : id)))];
-    // topicLevels need no change here: their keys follow merges when read (shared/topics.ts, liveLevels)
-    if (onIt.length) await writeKidFile(kidId, "goals.json", goals);
-    const plan = await readKidFile(kidId, "plan.json", []);
-    const steps = plan.filter((s) => s.topicId === fromId);
-    for (const s of steps) s.topicId = intoId;
-    if (steps.length) await writeKidFile(kidId, "plan.json", plan);
-  }
-}
-
 // ---------- Time per day and how well the kid knows the topics (planning together) ----------
 // The kid tells how many minutes it has on single days (0 = no time). Never more than the parents allow.
 // Days in the past are dropped. Returns the days from today on.

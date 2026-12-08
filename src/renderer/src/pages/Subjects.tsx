@@ -27,7 +27,7 @@ import {
   PencilLine, Plus, Printer, Sparkles, TriangleAlert, Type, Upload, WandSparkles,
 } from "../components/Icon.tsx";
 import { CardGrid, CardLink, PartRow, TitleDot, TopicRow } from "./subjects.styled.tsx";
-import { solveRate, useTopicStats } from "../topicStats.ts";
+import { useTopicStats } from "../topicStats.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
@@ -142,7 +142,7 @@ function NewSubject({ onClose, onSave }: { onClose: () => void; onSave: (s: { na
 }
 
 // ---------- One subject: its topics ----------
-// Topics that are not current (topicStats.ts, RECENT_DAYS) move from the cards to the list «Frühere Themen».
+// Topics that are not current (GetTopicStats, RECENT_DAYS) move from the cards to the list «Frühere Themen».
 const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
 const SUBJECT_PILLS = 3;    // topics named on a subject card
 
@@ -295,7 +295,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))].map((tag) => {
     const own = tasks.filter((t) => t.topic === tag);
-    return { tag, count: own.length, rate: solveRate(own, stats.record) };
+    return { tag, count: own.length, rate: stats.tagRate(topic, tag) };
   }).sort((a, b) => (a.rate ?? 2) - (b.rate ?? 2) || b.count - a.count);
   const title = (jobId: string) => inbox.find((j) => j.id === jobId)?.title;
 

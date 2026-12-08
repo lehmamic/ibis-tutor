@@ -14,6 +14,7 @@ const storage = await import("../src/main/storage.ts");
 const jobs = await import("../src/main/jobs.ts");
 const material = await import("../src/main/material.ts");
 const topics = await import("../src/main/topics.ts");
+const kidTopics = await import("./fakes/kidTopics.ts");
 const subjects = await import("../src/main/subjects.ts");
 const { recordPractice } = await import("../src/main/practiceResult.ts");
 const { canonicalTopic } = await import("../src/shared/topics.ts");
@@ -81,11 +82,11 @@ test("the rules hold after a mixed run of approving, moving, merging, correcting
   await step("approve 2", () => jobs.decide(KID, "job-2", true));
   await step("approve 3 with a new subject", () => jobs.decide(KID, "job-3", true, { name: "Geschichte", color: "" }));
   const [u1, u2] = (await storage.readKidFile(KID, "topics.json", [])).filter((t) => t.subject === "fr");
-  await step("move 1 into Unité 2", () => topics.moveMaterial(KID, m1, u2.id));
+  await step("move 1 into Unité 2", () => kidTopics.moveMaterial(KID, m1, u2.id));
   assert.equal((await storage.readKidFile(KID, "topics.json", [])).some((t) => t.id === u1.id), false, "the empty topic Ibis made, chosen by nothing, went away");
-  const back = await topics.addTopic(KID, "fr", "Unité 1"); // a new topic of the same name: the merged one is not live
-  await step("move 1 back into a new topic", () => topics.moveMaterial(KID, m1, back.id));
-  await step("merge Unité 1 into Unité 2", () => topics.mergeTopic(KID, back.id, u2.id));
+  const back = await kidTopics.addTopic(KID, "fr", "Unité 1"); // a new topic of the same name: the merged one is not live
+  await step("move 1 back into a new topic", () => kidTopics.moveMaterial(KID, m1, back.id));
+  await step("merge Unité 1 into Unité 2", () => kidTopics.mergeTopic(KID, back.id, u2.id));
   await step("correct 3 to Mathe: «Geschichte» was made for it and goes away with its topics", () => material.correctMaterial(KID, m3, { subject: "ma" }, true));
   assert.ok(!(await storage.readKidFile(KID, "subjects.json", [])).some((s) => s.name === "Geschichte"));
   await step("correct 2 to Mathe and back", async () => { await material.correctMaterial(KID, m2, { subject: "ma" }, true); await material.correctMaterial(KID, m2, { subject: "fr" }, true); });
@@ -161,7 +162,7 @@ test("material uploaded from a subject or topic page keeps that subject and topi
   const folder = path.join(storage.kidFolder(KID), "material");
   await fs.mkdir(folder, { recursive: true });
   for (const f of ["1-1-a.jpg", "2-1-b.jpg"]) await fs.writeFile(path.join(folder, f), "x");
-  const brueche = await topics.addTopic(KID, "ma", "Brüche");
+  const brueche = await kidTopics.addTopic(KID, "ma", "Brüche");
   // Claude says Französisch / Unité 2 for every page: the choice of the page wins
   const fromTopic = await jobs.readMaterial(KID, ["1-1-a.jpg"], () => {}, { subjectId: "ma", topicId: brueche.id });
   const fromSubject = await jobs.readMaterial(KID, ["2-1-b.jpg"], () => {}, { subjectId: "ma" });
@@ -184,7 +185,7 @@ test("material uploaded from a subject or topic page keeps that subject and topi
 test("subject and topic can be chosen from the list or typed as a new name", async () => {
   await setUp();
   const m = await waitingJob("job-1", { suggestedTopic: "Unité 2" });
-  const u = await topics.addTopic(KID, "fr", "Unité 1");
+  const u = await kidTopics.addTopic(KID, "fr", "Unité 1");
   await material.correctMaterial(KID, m, { topicId: u.id }, false);
   assert.equal((await jobs.inbox(KID))[0].topicId, u.id);
   await material.correctMaterial(KID, m, { subjectName: "Geschichte" }, false); // waiting: made on approval

@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, MaterialEntry, PlanStep, Profile, Session, SettingsView, Subject, Task, Topic, Word, WorksheetRecord } from "../../shared/types.ts";
 import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
 import { liveTopics } from "../../shared/topics.ts";
+import type { TopicStatsView } from "../../shared/views/topicStats.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.
 export const ibis = window.ibis;
@@ -36,6 +37,7 @@ type KidData = {
   topics: Topic[]; // live topics of the subjects (changed through ibis.addTopic … in the engine room)
   allTopics: Topic[]; // with the merged ones, to find the topic an old id stands for (canonicalTopic)
   material: MaterialEntry[]; // every uploaded material and what became of it
+  stats: TopicStatsView; // what the pages show per topic (GetTopicStats), see topicStats.ts
 };
 
 type KidStore = KidData & {
@@ -55,7 +57,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material] = await Promise.all([
+    const [profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics, material, stats] = await Promise.all([
       ibis.read(kidId, "profile.json", null as unknown as Profile),
       ibis.read(kidId, "subjects.json", []),
       ibis.read(kidId, "appointments.json", []),
@@ -70,9 +72,10 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.read(kidId, "days.json", {}),
       ibis.read(kidId, "topics.json", []),
       ibis.materialList(kidId), // the entries with what their jobs know (material.ts)
+      ibis.topicStats(kidId),
     ]);
     // The engine room checks every file when it reads it (shared/normalize.ts): no checks needed here.
-    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(topics), allTopics: topics, material });
+    setData({ profile, subjects, appointments, cards, words, tasks, sessions, inbox, goals, plan, worksheets, days, topics: liveTopics(topics), allTopics: topics, material, stats: failed(stats) ? {} : stats });
   }, [kidId]);
 
   useEffect(() => {

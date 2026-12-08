@@ -44,10 +44,13 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
     if (input.date !== undefined) goal.checkDate(input.date, this.deps.clock.today());
     const subject = input.subject ?? goal.subject;
     // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
-    let topics = await this.deps.topics.list(kidId);
-    const given = input.topicIds ? goalTopics(topics, subject, input.topicIds) : liveIds(topics, subject, goal.topicIds);
-    const fresh = await withNames(topics, subject, given, namesOf(input, this.deps.actor.actor), (name) => this.deps.topics.findOrMake(kidId, subject, name));
-    if (fresh.made.length) topics = await this.deps.topics.list(kidId);
+    const topicBook = await this.deps.topics.load(kidId);
+    const before = topicBook.list();
+    const given = input.topicIds ? goalTopics(before, subject, input.topicIds) : liveIds(before, subject, goal.topicIds);
+    const fresh = withNames(before, subject, given, namesOf(input, this.deps.actor.actor), (name) =>
+      topicBook.findOrAdd(subject, name, "goal", { id: this.deps.ids.newId("tp"), created: this.deps.clock.now() }).state,
+    );
+    const topics = topicBook.list();
     book.changeGoal(
       goal,
       { title: input.title, topics: input.topics && topicLines(input.topics), subject: input.subject, topicIds: fresh.ids, date: input.date },
