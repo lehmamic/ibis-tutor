@@ -6,7 +6,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, readKidFile } from "./storage.ts";
+import { FSYNC, kidFolder, readKidFile } from "./storage.ts";
 import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
 import { pickTasks } from "../shared/content.ts";
@@ -79,7 +79,7 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print:
   };
   const pdf = await print(worksheetHtml({ title: sheet.title, subject: subject.name, code: sheet.code, tasks, test: sheet.test, minutes: input.minutes }));
   await fs.mkdir(path.dirname(worksheetPdf(kidId, sheet.id)), { recursive: true });
-  await fs.writeFile(worksheetPdf(kidId, sheet.id), pdf);
+  await fs.writeFile(worksheetPdf(kidId, sheet.id), pdf, { flush: FSYNC });
   await writeWorksheet(kidId, sheet);
   return sheet;
 }

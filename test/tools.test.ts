@@ -44,7 +44,7 @@ async function fakeComputer(platform: NodeJS.Platform = "darwin") {
       const s: Started = {
         cmd, args, written: [], killed: false,
         output: (t) => on.output(t),
-        exit: async (code, missing = false) => { on.exit(code, missing); await new Promise((r) => setTimeout(r, 20)); }, // the check after it takes a moment
+        exit: async (code, missing = false) => { await on.exit(code, missing); }, // waits for the check after it
       };
       started.push(s);
       return { write: (t) => s.written.push(t), kill: () => { s.killed = true; } };

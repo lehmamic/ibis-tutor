@@ -24,6 +24,7 @@
 //      ├─ material.json          what was uploaded (photos, PDFs, texts) and its job (the job knows subject, topic, status)
 //      ├─ journal.jsonl          Ibis' notes, one per conversation (its memory)
 //      ├─ events.jsonl           things that happened that Ibis has not heard about yet
+//      ├─ events.taking.jsonl    events being handed to Ibis right now (left only by a crash, read next time)
 //      ├─ sessions/              every practice session as its own file
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
@@ -68,12 +69,14 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 //   plan (goals.ts)          goals, plan, appointments, days
 //   profile (kid/profile)    profile.json (stars, streak, name …)
 //   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
+//   events (learning.ts)     events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it
 // The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
 // Holding two: always content before plan (a topic merge moves goals and steps along), never the other way.
 export const practiceLock = (kidId: string) => kidId + "/decide";
 export const profileLock = (kidId: string) => kidId + "/profile";
 export const planLock = (kidId: string) => kidId + "/plan";
 export const sheetLock = (kidId: string, sheetId: string) => kidId + "/sheet/" + sheetId;
+export const eventsLock = (kidId: string) => kidId + "/events";
 
 // A kid id only contains lowercase letters, digits and dashes.
 export function checkId(id: unknown): string {
@@ -103,18 +106,46 @@ export async function removeLeftoverTemp(kidId: string): Promise<number> {
   return removed;
 }
 
+// Writes wait until the data is on the disk (fsync). IBIS_FSYNC=off skips that, only for the test run (npm test):
+// thousands of writes in parallel test processes would be ten times slower.
+export const FSYNC = process.env.IBIS_FSYNC !== "off";
+
 let tempCount = 0;
 export async function writeJson(file: string, content: unknown): Promise<void> {
+  await writeFileAtomic(file, JSON.stringify(content, null, 2));
+}
+
+// Writes a temporary file, flushes it to the disk, then renames it. That way a crash or power cut leaves
+// either the old or the new file, never a half written one.
+// Its own name per write: two writes of the same file never share a half written temporary file.
+export async function writeFileAtomic(file: string, data: string): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
-  // Write to a temporary file first, then rename it. That way nothing breaks if the power goes out.
-  // Its own name per write: two writes of the same file never share a half written temporary file.
   const temp = `${file}.${process.pid}-${++tempCount}.tmp`;
   try {
-    await fs.writeFile(temp, JSON.stringify(content, null, 2), "utf8");
+    await fs.writeFile(temp, data, { encoding: "utf8", flush: FSYNC });
     await fs.rename(temp, file);
   } catch (e) {
     await fs.rm(temp, { force: true }).catch(() => {}); // a failed write leaves no temporary file behind
     throw e;
+  }
+  await syncFolder(path.dirname(file));
+}
+
+// Adds text to the end of a file and flushes it to the disk before it returns.
+export async function appendDurable(file: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.appendFile(file, text, { encoding: "utf8", flush: FSYNC });
+}
+
+// Makes a rename in the folder survive a power cut. Best effort: some systems (Windows) cannot do it.
+export async function syncFolder(dir: string): Promise<void> {
+  if (!FSYNC) return;
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(dir, "r");
+    await handle.sync();
+  } catch { /* not supported here */ } finally {
+    await handle?.close().catch(() => {});
   }
 }
 

@@ -444,7 +444,8 @@ handle("material:upload", async (id: string, files: { name: string; bytes: Array
   const saved = names.map((n, i) => savedName(stamp, i, n)); // the same name twice in one upload stays two files
   const written: string[] = []; // only these are removed when it fails (never a file of another upload)
   try {
-    for (const [i, f] of files.entries()) { await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: "wx" }); written.push(saved[i]); } // never over another file
+    for (const [i, f] of files.entries()) { await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: "wx", flush: storage.FSYNC }); written.push(saved[i]); } // never over another file
+    await storage.syncFolder(folder);
     // Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude works in the background.
     await jobs.readMaterial(kid, saved, () => win?.webContents.send("news", "inbox"), materialContext(context));
   } catch (e) {

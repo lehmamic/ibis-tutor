@@ -15,7 +15,7 @@
     "dist:nosign": "electron-vite build && electron-builder -c.mac.identity=null -c.mac.notarize=false",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test --env-file=test/test.env test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

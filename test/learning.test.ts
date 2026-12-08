@@ -7,6 +7,7 @@ import path from "node:path";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-learning-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+delete process.env.IBIS_FSYNC; // these tests write to the disk for real (fsync), like the app
 const storage = await import("../src/main/storage.ts");
 const learning = await import("../src/main/learning.ts");
 const KID = "kim-learning";
@@ -28,6 +29,85 @@ test("events are taken once", async () => {
   const events = await learning.takeEvents(KID);
   assert.deepEqual(events.map((e) => e.text), ["Kid added an exam", "Kid ticked off a step"]);
   assert.deepEqual(await learning.takeEvents(KID), []);
+});
+
+test("an event added while events are taken is kept", async () => {
+  const backlog = Array.from({ length: 20000 }, (_, i) => JSON.stringify({ at: "2026-01-01T00:00:00.000Z", text: "old " + i }) + "\n").join("");
+  await fs.writeFile(path.join(storage.kidFolder(KID), "events.jsonl"), backlog);
+  const taken: string[] = [];
+  const take = async () => { for (const e of await learning.takeEvents(KID)) taken.push(e.text); };
+  let taking = true;
+  const first = take().finally(() => { taking = false; });
+  const pushed: string[] = [];
+  while (taking) {
+    pushed.push("new " + pushed.length);
+    await learning.pushEvent(KID, pushed[pushed.length - 1]);
+  }
+  await first;
+  await take();
+  const fresh = taken.filter((t) => t.startsWith("new "));
+  assert.equal(taken.length - fresh.length, 20000);
+  assert.deepEqual(fresh, pushed);
+  assert.deepEqual(await learning.takeEvents(KID), []);
+});
+
+test("events left by a take that crashed are taken first", async () => {
+  const folder = storage.kidFolder(KID);
+  await fs.writeFile(path.join(folder, "events.taking.jsonl"), JSON.stringify({ at: "2026-01-01T00:00:00.000Z", text: "older" }) + "\n");
+  await learning.pushEvent(KID, "newer");
+  assert.deepEqual((await learning.takeEvents(KID)).map((e) => e.text), ["older", "newer"]);
+  await assert.rejects(fs.access(path.join(folder, "events.taking.jsonl")));
+  assert.deepEqual(await learning.takeEvents(KID), []);
+});
+
+test("events left by a crashed take are kept when there are no new ones", async () => {
+  const folder = storage.kidFolder(KID);
+  await fs.writeFile(path.join(folder, "events.taking.jsonl"), JSON.stringify({ at: "2026-01-01T00:00:00.000Z", text: "only old" }) + "\n");
+  assert.deepEqual((await learning.takeEvents(KID)).map((e) => e.text), ["only old"]);
+  assert.deepEqual(await learning.takeEvents(KID), []);
+});
+
+test("a folder named events.jsonl is left alone and the take does not throw", async () => {
+  const kid = "kim-events-folder";
+  const folder = storage.kidFolder(kid);
+  await fs.mkdir(path.join(folder, "events.jsonl"), { recursive: true });
+  assert.deepEqual(await learning.takeEvents(kid), []);
+  assert.deepEqual(await learning.takeEvents(kid), []);
+  assert.ok((await fs.stat(path.join(folder, "events.jsonl"))).isDirectory());
+  await assert.rejects(fs.access(path.join(folder, "events.taking.jsonl")));
+});
+
+test("an unreadable events.taking.jsonl loses no new event", async () => {
+  const kid = "kim-taking-broken";
+  const folder = storage.kidFolder(kid);
+  await fs.mkdir(path.join(folder, "events.taking.jsonl"), { recursive: true });
+  await learning.pushEvent(kid, "kept");
+  assert.deepEqual(await learning.takeEvents(kid), []);
+  await fs.rm(path.join(folder, "events.taking.jsonl"), { recursive: true });
+  assert.deepEqual((await learning.takeEvents(kid)).map((e) => e.text), ["kept"]);
+  assert.deepEqual(await learning.takeEvents(kid), []);
+});
+
+test("writeJson writes the whole file and leaves no temporary file", async () => {
+  const folder = path.join(home, "atomic", "new-folder");
+  const file = path.join(folder, "data.json");
+  await storage.writeJson(file, { a: 1, list: [1, 2, 3] });
+  await storage.writeJson(file, { a: 2 });
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), { a: 2 });
+  assert.deepEqual(await fs.readdir(folder), ["data.json"]);
+});
+
+test("a failed atomic write leaves no temporary file", async () => {
+  const folder = path.join(home, "atomic-fail");
+  await fs.mkdir(path.join(folder, "target"), { recursive: true });
+  await assert.rejects(storage.writeFileAtomic(path.join(folder, "target"), "text"));
+  assert.deepEqual(await fs.readdir(folder), ["target"]);
+});
+
+test("appendDurable adds lines in order", async () => {
+  const file = path.join(home, "append", "lines.jsonl");
+  for (const n of ["one\n", "two\n", "three\n"]) await storage.appendDurable(file, n);
+  assert.equal(await fs.readFile(file, "utf8"), "one\ntwo\nthree\n");
 });
 
 test("worksheets are only read with a safe id", async () => {

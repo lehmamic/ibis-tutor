@@ -5,7 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidExists, kidFolder, listKids, locked, practiceLock, readJson, recentSessions, sheetLock, writeJson, readKidFile, writeKidFile } from "./storage.ts";
+import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readJson, recentSessions, sheetLock, writeJson, readKidFile, writeKidFile } from "./storage.ts";
 import { TIME_LIMIT_MS, askClaude, jsonFromText, safeSvg } from "./claude.ts";
 import { clean } from "./clean.ts";
 import { pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
@@ -242,7 +242,7 @@ export async function returnWorksheet(kidId: string, sheetId: string, file: { na
     if (sheet.status !== "created") throw new KidError(sheet.status === "checked" ? "Dieses Blatt ist schon geprüft." : "Ibis prüft dieses Blatt gerade.");
     sheet.scan = sheet.id + "-scan." + ext;
     sheet.status = "returned";
-    await fs.writeFile(path.join(kidFolder(kidId), "worksheets", sheet.scan), Buffer.from(file.bytes));
+    await fs.writeFile(path.join(kidFolder(kidId), "worksheets", sheet.scan), Buffer.from(file.bytes), { flush: FSYNC });
     await writeWorksheet(kidId, sheet);
     return sheet;
   });

@@ -4,12 +4,13 @@
 // it writes a journal, and the app writes down events Ibis has not heard about yet.
 //   journal.jsonl   one note per conversation, written by Ibis
 //   events.jsonl    "the kid added an exam" … taken by the next conversation
+//   events.taking.jsonl  events being taken right now; a crash leaves them here for the next take
 //   worksheets/     one JSON file per printed worksheet
 // ".jsonl" means one JSON object per line: adding a line never breaks the lines before.
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, readJson, writeJson } from "./storage.ts";
+import { appendDurable, eventsLock, kidFolder, locked, readJson, writeJson } from "./storage.ts";
 import type { IbisEvent, JournalEntry, WorksheetRecord } from "../shared/types.ts";
 
 // Ids like "g-mi8x2k-3": time in base 36 plus a counter, so two ids in the same millisecond differ.
@@ -24,6 +25,10 @@ export function newId(prefix: string): string {
 async function readLines<T>(file: string): Promise<T[]> {
   let text = "";
   try { text = await fs.readFile(file, "utf8"); } catch { return []; }
+  return parseLines<T>(text);
+}
+
+function parseLines<T>(text: string): T[] {
   const out: T[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
@@ -33,8 +38,7 @@ async function readLines<T>(file: string): Promise<T[]> {
 }
 
 async function appendLine(file: string, value: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.appendFile(file, JSON.stringify(value) + "\n", "utf8");
+  await appendDurable(file, JSON.stringify(value) + "\n");
 }
 
 // ---------- Journal ----------
@@ -63,15 +67,49 @@ export async function pushEvent(kidId: string, text: string): Promise<void> {
 // event is safe (ibis/transcript.ts keeps a talk in its file).
 export async function saveEvent(kidId: string, text: string): Promise<void> {
   if (sink?.(kidId, String(text).slice(0, 300))) return;
-  await appendLine(path.join(kidFolder(kidId), "events.jsonl"), { at: new Date().toISOString(), text: String(text).slice(0, 300) });
+  const file = path.join(kidFolder(kidId), "events.jsonl");
+  const line = { at: new Date().toISOString(), text: String(text).slice(0, 300) };
+  await locked(eventsLock(kidId), () => appendLine(file, line));
 }
 
-// Returns the events and empties the file, so each event reaches Ibis once.
+// Returns the events and removes them, so each event reaches Ibis once. The new events are moved to
+// events.taking.jsonl first, so an event added meanwhile goes into a new events.jsonl. A file is removed only
+// after it was read: a crash or a broken file leaves the events on disk for the next take. Never throws.
 export async function takeEvents(kidId: string): Promise<IbisEvent[]> {
-  const file = path.join(kidFolder(kidId), "events.jsonl");
-  const events = await readLines<IbisEvent>(file);
-  if (events.length) await fs.writeFile(file, "", "utf8");
-  return events;
+  const folder = kidFolder(kidId);
+  const file = path.join(folder, "events.jsonl");
+  const taking = path.join(folder, "events.taking.jsonl");
+  return locked(eventsLock(kidId), async () => {
+    try {
+      await moveToTaking(file, taking);
+      let text = "";
+      try { text = await fs.readFile(taking, "utf8"); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
+      await fs.rm(taking, { force: true }).catch((e) => console.error("[events] taken but not removed", e));
+      return parseLines<IbisEvent>(text);
+    } catch (e) {
+      console.error("[events] not taken", e);
+      return [];
+    }
+  });
+}
+
+// A take that crashed left events.taking.jsonl: the new events are added after the old ones, then removed.
+async function moveToTaking(file: string, taking: string): Promise<void> {
+  try {
+    if (!(await fs.lstat(file)).isFile()) { console.error("[events] not a file, left alone:", file); return; }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
+  try {
+    await fs.lstat(taking);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    await fs.rename(file, taking);
+    return;
+  }
+  await appendDurable(taking, "\n" + (await fs.readFile(file, "utf8")));
+  await fs.rm(file);
 }
 
 // ---------- Worksheets ----------

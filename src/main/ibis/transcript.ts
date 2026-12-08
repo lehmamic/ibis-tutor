@@ -19,7 +19,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder } from "../storage.ts";
+import { appendDurable, kidFolder, writeFileAtomic } from "../storage.ts";
 import { appendJournal, saveEvent } from "../learning.ts";
 
 export type TranscriptFrom = "kid" | "ibis" | "app";
@@ -63,9 +63,7 @@ async function readLines(kidId: string): Promise<TranscriptLine[]> {
 async function keepLines(kidId: string, lines: TranscriptLine[]): Promise<void> {
   const file = fileOf(kidId);
   if (!lines.length) { await fs.rm(file, { force: true }); return; }
-  const temp = file + ".tmp";
-  await fs.writeFile(temp, lines.map((l) => JSON.stringify(l)).join("\n") + "\n", "utf8");
-  await fs.rename(temp, file);
+  await writeFileAtomic(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
 }
 
 // The end of a text, at most `max` long (JavaScript length), never cutting an emoji in half.
@@ -99,8 +97,7 @@ export function record(kidId: string, talk: string, from: TranscriptFrom, text: 
   const line: TranscriptLine = { at: new Date().toISOString(), n: ++lastNumber, talk, from, text: String(text).slice(0, 500) };
   return inTurn(kidId, async () => {
     try { await fs.access(kidFolder(kidId)); } catch { return; }
-    await fs.mkdir(path.dirname(fileOf(kidId)), { recursive: true });
-    await fs.appendFile(fileOf(kidId), JSON.stringify(line) + "\n", "utf8");
+    await appendDurable(fileOf(kidId), JSON.stringify(line) + "\n");
   });
 }
 

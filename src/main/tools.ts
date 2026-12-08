@@ -37,7 +37,7 @@ export type Running = { write(text: string): void; kill(): void };
 export interface ToolsEngine {
   platform: NodeJS.Platform;
   run(cmd: string, args: string[], timeoutMs: number): Promise<RunResult>;
-  start(cmd: string, args: string[], on: { output(text: string): void; exit(code: number | null, missing: boolean): void }): Running;
+  start(cmd: string, args: string[], on: { output(text: string): void; exit(code: number | null, missing: boolean): void | Promise<void> }): Running;
   openUrl(url: string): void;
   openTerminal(command: string): Promise<void>;
   addToPath(folder: string): void;
