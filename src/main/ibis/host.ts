@@ -46,6 +46,7 @@ export type HostDeps = {
   print?: (html: string) => Promise<Buffer>;
   openFile?: (file: string) => void;
   news?: () => void;                              // plan or worksheets changed: reload the screen
+  recheckClaude?: () => void;                     // Claude did not answer, or answers again: check it (tools.ts), so the panel says the truth
 };
 
 export class IbisHost {
@@ -131,7 +132,7 @@ export class IbisHost {
   }
 
   private afterTurn(ep: TalkEpisode): void {
-    if (ep.okTurns) this.offSince = 0;
+    if (ep.okTurns && this.offSince) { this.offSince = 0; this.deps.recheckClaude?.(); } // works again (e.g. logged in in the Terminal)
     if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) this.retire(ep);
     else if (ep === this.talk) this.touch();
     this.changed();
@@ -140,7 +141,10 @@ export class IbisHost {
   private talkGone(ep: TalkEpisode): void {
     if (ep.status !== "failed" && ep.status !== "done") ep.exited(); // make sure it counts as ended
     this.deps.server.remove(ep);
-    if (ep.okTurns === 0 && ep.error) this.offSince = Date.now(); // Claude did not even answer once
+    if (ep.okTurns === 0 && ep.error) { // Claude did not even answer once
+      if (!this.claudeMissing()) this.deps.recheckClaude?.(); // ask why only once per failure (this runs twice for one end)
+      this.offSince = Date.now();
+    }
     if (ep === this.talk) this.talk = null;
     if (ep === this.warm) this.warm = null;
     this.keepInJournal(ep);
@@ -184,6 +188,11 @@ export class IbisHost {
   }
 
   setPage(page: string): void { this.page = page; }
+
+  // Claude Code is ready again (installed or logged in from the app): no waiting for RETRY_AFTER_MS.
+  // The talk starts at the next open; the Ibis panel on screen opens at once (IbisPanel.tsx), so only the kid
+  // who is there gets a greeting.
+  claudeBack(): void { this.offSince = 0; }
 
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);

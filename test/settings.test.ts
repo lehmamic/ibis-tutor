@@ -82,10 +82,13 @@ test("data folder: copy the data, check it, and remember the new folder", async 
   await write(path.join(from, "version.json"), { format: 2 });
   await write(path.join(from, "kids/kim/profile.json"), { id: "kim", nickname: "Kim" });
   await write(path.join(from, "kids/kim/material/photo.png"), "png-bytes");
+  await write(path.join(from, "claude-plugin/skills/x/SKILL.md"), "x");
+  await fs.symlink(path.join(dir, "python"), path.join(from, "claude-plugin/skills/x/.venv")); // a link that some drives cannot hold
   const file = path.join(dir, "config/location.json");
 
   const target = await location.changeHome(from, path.join(dir, "new"), "copy", file);
   assert.equal(target, path.join(dir, "new"));
+  assert.equal(await exists(path.join(target, "claude-plugin")), false, "the skills are made again at start, not copied");
   assert.equal(await fs.readFile(path.join(target, "kids/kim/material/photo.png"), "utf8"), "png-bytes");
   assert.ok(await exists(path.join(from, "kids/kim/profile.json")), "the old folder stays as a backup");
   assert.equal(location.resolveHome({}, file).home, target);

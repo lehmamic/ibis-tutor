@@ -25,6 +25,7 @@ type Screen = {
   print: (html: string) => Promise<Buffer>;   // HTML → PDF (an invisible window in the engine room)
   openFile: (file: string) => void;
   news: () => void;                            // data changed: the screen loads again
+  recheckClaude?: () => void;                      // Ibis did not answer or answers again: tools.ts checks
 };
 let screen: Screen = { push: () => {}, openPage: () => {}, print: async () => Buffer.from(""), openFile: () => {}, news: () => {} };
 export function connectScreen(s: Screen): void { screen = s; }
@@ -50,6 +51,7 @@ async function makeHost(kidId: string): Promise<IbisHost> {
     print: (html) => screen.print(html),
     openFile: (file) => screen.openFile(file),
     news: () => screen.news(),
+    recheckClaude: () => screen.recheckClaude?.(),
     server,
     get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
   });
@@ -62,6 +64,11 @@ export function stop(kidId: string): void {
   hosts.get(kidId)?.close();
   hosts.delete(kidId);
   starting.get(kidId)?.then((h) => { h.close(); if (hosts.get(kidId) === h) hosts.delete(kidId); }, () => {});
+}
+
+// Claude Code was just installed or logged in: every Ibis may try again at once (not only after RETRY_AFTER_MS).
+export function claudeReady(): void {
+  for (const h of hosts.values()) h.claudeBack();
 }
 
 export function stopAll(): void {

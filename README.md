@@ -12,9 +12,9 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 ## Installieren
 
-Vorher selbst installieren (Voraussetzung):
+Ibis braucht [Claude Code](https://claude.com/claude-code) und ein Claude-Konto mit Abo (zum Beispiel Claude Pro). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
 
-- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
+Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Homebrew braucht es nicht. Python ist optional: Damit prüft Ibis seine Mathe mit einem Rechenprogramm (siehe [Python für die Mathe-Skripte](#python-für-die-mathe-skripte)).
 
 Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
 
@@ -55,7 +55,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal, oder in der App unter Einstellungen → «Werkzeuge»). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
@@ -91,6 +91,29 @@ Der Release signiert die App mit dem Apple-Zertifikat «Developer ID Application
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 
+## Claude Code einrichten
+
+Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`, `claude auth status --json`; Regeln in `src/main/tools.ts`, die Programme startet `src/main/toolsEngine.ts`):
+
+- Fehlt Claude Code oder ist es nicht angemeldet, kommt vor allem anderen der Bildschirm «Ibis einrichten». «Später» geht ohne Ibis weiter, bis zum nächsten Start. Dieselben zwei Zeilen stehen in den Einstellungen unter «Werkzeuge» und im Fenster, das die Ibis-Spalte mit «Einrichten» öffnet.
+- **Installieren** startet erst nach einem «Ja, installieren»: den offiziellen Installer `curl -fsSL https://claude.ai/install.sh | bash` (Windows: `irm https://claude.ai/install.ps1 | iex`). Er braucht weder Homebrew noch Node noch ein Administrator-Passwort und legt `claude` nach `~/.local/bin`. Wer lieber selbst tippt, bekommt den Befehl zum Kopieren oder öffnet ihn im Terminal (Mac: eine `.command`-Datei).
+- **Anmelden** startet `claude auth login`: Die Anmeldeseite öffnet sich im Browser, danach geht es in der App von selbst weiter. Zeigt die Seite einen Code, wird er in der App eingefügt. Klappt es nicht, geht es auch im Terminal.
+- Installieren und Anmelden brauchen im Modus «Kinder» das Eltern-Passwort (es ist das Claude-Konto der Eltern). Vor dem ersten Passwort, also beim allerersten Start, ist es offen.
+- Antwortet Claude im Gespräch nicht, prüft die App gleich nach. Die Ibis-Spalte sagt dann «Ibis kann nicht starten: Claude Code ist nicht angemeldet» statt nur «Pause» und führt mit «Einrichten» zur Anmeldung. Ist Claude danach bereit, begrüsst Ibis sofort wieder.
+
+`IBIS_TOOLS_FAKE=missing|loggedOut|ready` zeigt einen Zustand, ohne das echte `claude` zu fragen (für Bildschirmfotos).
+
+## Python für die Mathe-Skripte
+
+Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Werkzeuge» steht die Zeile «Python (optional)». Beim ersten Start auf einem Computer zeigt die App «Ibis einrichten» auch dann, wenn nur Python fehlt; «Weiter» geht ohne Python weiter.
+
+- Die App sucht Python 3.9 oder neuer: Homebrew, python.org, dann das Python von Apple. `/usr/bin/python3` fragt sie nur, wenn die Entwickler-Werkzeuge von Apple da sind (`xcode-select -p`), sonst öffnet es Apples Installationsfenster.
+- Fehlt Python: «Werkzeuge von Apple installieren …» öffnet nach einer Rückfrage `xcode-select --install`, oder «python.org öffnen».
+- **Installieren …** macht nach einem «Ja» einen eigenen Python-Ordner (venv) im Konfigurationsordner der App (macOS: `~/Library/Application Support/Ibis Tutor/python`, nicht im Datenordner) und installiert dort die `requirements.txt` der Skills. Ein Stempel mit dem Hash dieser Dateien zeigt, ob der Ordner noch passt. Bringt ein Skill-Update neue Pakete, steht wieder «Installieren …».
+- Ist Python bereit, bekommen die Claude-Aufträge mit Skills das Werkzeug `Bash`, aber nur für `<skill>/.venv/bin/python3 <skill>/scripts/…` und nur in der Sandbox von Claude Code: kein Internet, schreiben nur in einem Rechen-Ordner im Temp-Ordner des Computers (nie im Ordner des Kindes, dessen Dateien sind die Daten des Kindes), lesen nur, was auf einer kurzen Liste steht: das System, Python, die Skills, den Kinderordner und den Rechen-Ordner. Alles andere ist zu, auch andere Benutzer, externe Laufwerke und alte Kopien des Datenordners (`src/main/mathShell.ts`). Die Skripte lesen Formeln mit sympy, und das kann Python-Code ausführen; die Sandbox sorgt dafür, dass eine Formel aus hochgeladenem Material trotzdem nichts anrichten kann. Das gilt nur auf dem Mac und nur mit Claude Code ab Version 2.1.337 (`MIN_SANDBOX_CLAUDE` in `src/main/tools.ts`, damit ist die Sandbox getestet). Ein älteres Claude Code bekommt kein `Bash`, auf Windows und Linux bleibt Python aus.
+
+`IBIS_PYTHON_FAKE=missing|noPackages|ready` zeigt einen Zustand, ohne das echte Python zu fragen.
+
 ## Updates
 
 Die App aktualisiert sich selbst aus den [GitHub-Releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/updates.ts` für die Regeln, `src/main/updateEngine.ts` mit [electron-updater](https://www.electron.build/auto-update) für Download und Installation):
@@ -106,12 +129,14 @@ Zum Testen und Ausprobieren gehen Umgebungsvariablen den Einstellungen vor:
 | Variable | Wirkung |
 |---|---|
 | `IBIS_HOME=<ordner>` | anderer Datenordner |
-| `IBIS_CONFIG_DIR=<ordner>` | anderer Konfigurationsordner (für `location.json`), damit Tests den echten nicht anfassen |
+| `IBIS_CONFIG_DIR=<ordner>` | anderer Konfigurationsordner (für `location.json`, Python und den Speicher des Fensters), damit Tests den echten nicht anfassen |
 | `IBIS_TUTOR_MODEL=<modell>` | festes Claude-Modell |
 | `IBIS_AUTO_UPDATE=on\|off` | automatische Updates fest an oder aus |
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fester Kanal |
 | `IBIS_UPDATE_INTERVAL=<minuten>` | wie oft gesucht wird (Standard 240) |
 | `IBIS_UPDATE_URL=<url>` | Updates aus diesem Ordner statt von GitHub (braucht `latest-mac.yml`); geht auch beim Entwickeln |
+| `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code gilt als fehlend, nicht angemeldet oder bereit (siehe «Claude Code einrichten») |
+| `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python gilt als fehlend, ohne Pakete oder bereit (siehe «Python für die Mathe-Skripte») |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | kein Download, eine vorgetäuschte Release-Seite (für Bildschirmfotos und zum Ausprobieren der Oberfläche) |
 
 Beispiel: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` zeigt nach «Nach Updates suchen» das fertige Update.
@@ -137,11 +162,12 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 
 | Ordner | Was drin ist |
 |---|---|
-| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Einstellungen und Datenordner, Claude Code starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
+| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Einstellungen und Datenordner, Claude Code prüfen, einrichten (`tools.ts`) und starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
 | `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
 | `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |
-| `claude-plugin/` | Skills für Claude Code (Material lesen, Übung führen, unterrichten, Mathe prüfen) |
+| `claude-plugin/` | eigene Skills für Claude Code (Material lesen, Übung führen, Arbeitsblätter prüfen) |
+| `.agents/skills/`, `skills-lock.json` | fremde Skills (unterrichten, Mathe prüfen), mit `npx skills` geholt; aktualisieren mit `npx skills update -p -y` |
 | `test/` | Automatische Tests |
 | `docs/` | Brainstorming, Architektur, Vorgeschichte |
 | `prototype/` | Der erste klickbare Prototyp (nur zum Anschauen) |

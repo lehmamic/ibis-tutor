@@ -116,6 +116,10 @@ async function fileList(folder: string, prefix = ""): Promise<Map<string, number
   return list;
 }
 
+// Not copied: the skills are made again at every start (plugin.ts), and their «.venv» link
+// would break the copy on a drive without links.
+const REBUILT = "claude-plugin";
+
 // "copy": the data comes along (the old folder stays as it is, as a backup).
 // "use":  the app starts with the new folder as it is (empty, or Ibis data from before).
 // Writes location.json only when everything worked. Returns the new folder.
@@ -131,12 +135,12 @@ export async function changeHome(current: string, picked: unknown, mode: "copy" 
       // force: false + errorOnExist: a file that is already there is never overwritten, the copy stops instead.
       // Entry by entry, because the target folder itself may already exist (e.g. with .git in it).
       for (const name of await fs.readdir(current)) {
-        if (name.endsWith(".tmp")) continue;
+        if (name.endsWith(".tmp") || name === REBUILT) continue;
         await fs.cp(path.join(current, name), path.join(target, name), { recursive: true, force: false, errorOnExist: true, filter: (src) => !src.endsWith(".tmp") });
       }
       const after = await fileList(target);
       for (const [file, size] of before) {
-        if (file.endsWith(".tmp")) continue;
+        if (file.endsWith(".tmp") || file.split(path.sep)[0] === REBUILT) continue;
         if (after.get(file) !== size) throw new KidError("Die Kopie ist nicht vollständig: " + file);
       }
     } catch (e) {

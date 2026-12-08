@@ -13,10 +13,10 @@ import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
-import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
+import { LOCATION_FILE, changeHome, configDir, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
 import * as jobs from "./jobs.ts";
-import { safeSvg } from "./claude.ts";
-import { installPlugin } from "./plugin.ts";
+import { safeSvg, setMathPython } from "./claude.ts";
+import { installPlugin, requirementFiles } from "./plugin.ts";
 import { fixPath } from "./shellPath.ts";
 import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
@@ -39,9 +39,13 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
+import { createTools } from "./tools.ts";
+import { toolsEngine } from "./toolsEngine.ts";
 import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
+// IBIS_CONFIG_DIR (tests, trying things out): the window's own storage goes there too, so a fresh folder is a real first start.
+if (process.env.IBIS_CONFIG_DIR && path.isAbsolute(process.env.IBIS_CONFIG_DIR)) app.setPath("userData", process.env.IBIS_CONFIG_DIR);
 const ROOT = app.getAppPath(); // the project folder (where package.json is)
 const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from resources/icon-source.png by scripts/make-icon.sh)
 let win: BrowserWindow | null = null;
@@ -134,7 +138,7 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 const MISSING_FOLDER_OK = new Set(["updates:get", "settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
 // While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
 let moving = false;
-const MOVING_OK = new Set(["updates:get", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
+const MOVING_OK = new Set(["updates:get", "tools:get", "tools:check", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
@@ -375,6 +379,33 @@ handle("updates:install", async () => {
   return true;
 });
 
+// ---------- Claude Code on this computer (see tools.ts) ----------
+// Checking is open to everyone (the Ibis panel says why Ibis is missing). Installing and logging in are for the parents:
+// they use the parents' Claude account. Before the very first password (first start) nobody can unlock, so it is open.
+// Python for the skills' scripts lives in the app's config folder, not in the data folder: it belongs to this
+// computer (about 110 MB), and backups or a move of the data folder should not copy it.
+const PYTHON_VENV = path.join(configDir(), "python");
+const tools = createTools(toolsEngine(), (view) => win?.webContents.send("tools", view), { venv: PYTHON_VENV, requirements: requirementFiles });
+const toolsParentsOnly = async () => { if (await password.hasPassword()) parentsOnly(); };
+let claudeWasReady = false;
+tools.onChange((view) => {
+  setMathPython(tools.mathPython()); // jobs with skills may run the skills' scripts from now on
+  const ready = view.claude.state === "ready";
+  if (ready && !claudeWasReady) ibisHosts.claudeReady(); // just installed or logged in: Ibis may start again at once
+  if (view.claude.state !== "checking") claudeWasReady = ready;
+});
+handle("tools:get", () => tools.view());
+handle("tools:check", () => tools.check());
+handle("tools:install", async () => { await toolsParentsOnly(); return tools.install(); });
+handle("tools:login", async () => { await toolsParentsOnly(); return tools.login(); });
+handle("tools:code", async (code: string) => { await toolsParentsOnly(); return tools.sendCode(text(code, 500)); });
+handle("tools:openLogin", async () => { await toolsParentsOnly(); tools.openLoginPage(); return true; });
+handle("tools:cancel", async () => { await toolsParentsOnly(); return tools.cancel(); });
+handle("tools:python", async () => { await toolsParentsOnly(); return tools.installPython(); });
+handle("tools:xcode", async () => { await toolsParentsOnly(); return tools.xcode(); });
+handle("tools:pythonDownload", () => { tools.openPythonDownload(); return true; });
+handle("tools:terminal", async (kind: string) => { await toolsParentsOnly(); return tools.terminal(kind === "login" ? "login" : "install"); });
+
 function startUpdates(): void {
   const { engine, available } = updateEngine();
   updater = createUpdater({
@@ -514,6 +545,7 @@ ibisHosts.connectScreen({
   print: (html) => printPdf(html),
   openFile: (file) => openFile(file),
   news: () => win?.webContents.send("news", "plan"),
+  recheckClaude: () => { tools.check().catch(() => {}); }, // Ibis did not answer (find out why) or answers again (the panel clears its warning)
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
@@ -591,7 +623,7 @@ app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
   await settings.loadSettings(); // for kids or adults, the Claude model and the colours
   nativeTheme.themeSource = settings.theme();
-  await installPlugin(ROOT, storage.HOME).catch(() => {});
+  await installPlugin(ROOT, storage.HOME, process.platform === "win32" ? null : PYTHON_VENV).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);
@@ -599,6 +631,9 @@ app.whenReady().then(async () => {
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
   }
+  // Usually a moment only: the window knows at once whether Claude Code is ready. At most 3 s (a hanging
+  // `claude auth status`), then the window opens and gets the result when it comes.
+  await Promise.race([tools.check().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
   openWindow();
   startUpdates(); // looks for a newer version on GitHub soon, then every few hours
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
@@ -607,4 +642,4 @@ app.whenReady().then(async () => {
   jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => { updater?.stop(); ibisHosts.stopAll(); });
+app.on("before-quit", () => { updater?.stop(); tools.stop(); ibisHosts.stopAll(); });

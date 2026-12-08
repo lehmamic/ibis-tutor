@@ -22,6 +22,9 @@ reference/lernstation/audio/
 .DS_Store
 out/
 
+# a Python folder made by a skill's own bootstrap_env.sh (the app uses its own, see src/main/tools.ts)
+.agents/skills/*/.venv/
+
 # build caches
 .swc/
 

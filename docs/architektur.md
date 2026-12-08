@@ -128,7 +128,7 @@ Die Skills liegen im Ordner `claude-plugin/` (ein Claude-Code-Plugin namens `ibi
 | `ibis:teach` | wie man gut lernt: abrufen statt nachlesen, verteilt üben, gerade genug schwierig |
 | `ibis:solve-math-rigorously` | Mathe lösen und prüfen, kindgerecht erklären, den ersten Fehler finden |
 
-`teach` und `solve-math-rigorously` haben andere Leute geschrieben (MIT-Lizenz). Woher sie kommen und was wir geändert haben, steht in `claude-plugin/VENDORED.md`.
+`teach` und `solve-math-rigorously` haben andere Leute geschrieben (MIT-Lizenz). Sie liegen unverändert in `.agents/skills/` und werden mit `npx skills update -p -y` aktualisiert. Woher sie kommen und was die App beim Kopieren anpasst, steht in `claude-plugin/VENDORED.md`. Die Python-Skripte von `solve-math-rigorously` darf Claude nur in der Sandbox von Claude Code ausführen (`src/main/mathShell.ts`, README «Python für die Mathe-Skripte»).
 
 ## Die Technologien
 

@@ -11,10 +11,13 @@ directories:
 files:
   - out/**/*
   - claude-plugin/**/*   # the skills, copied into the data folder at every start (src/main/plugin.ts)
+  - .agents/skills/**/*  # skills from other people (npx skills), copied the same way
+  - "!.agents/skills/*/.venv/**"
   - resources/icon.png   # app icon for the Dock and the About window (the other files in resources are only sources)
   - package.json
 asarUnpack:
   - claude-plugin/**/*   # plain files, so the copy at start works like in development
+  - .agents/skills/**/*
 mac:
   target:
     - target: dmg
