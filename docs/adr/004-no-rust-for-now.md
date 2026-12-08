@@ -26,4 +26,4 @@ If Ibis later needs something native (for example full-text search or offline sp
 
 - No second toolchain, no extra signing work, one test run for everything.
 - If performance ever becomes a problem, we measure first and decide with a new ADR.
-- Details and the table of the candidates we checked are in the Rust analysis `docs/analysen/rust-native.md` (comes with CA 2, "Clean Architecture: Rust-Analyse festhalten").
+- Details and the table of the candidates we checked are in the [Rust analysis](../analyses/rust-native.md).
