@@ -39,6 +39,8 @@ import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
+import { createTools } from "./tools.ts";
+import { toolsEngine } from "./toolsEngine.ts";
 import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 
@@ -134,7 +136,7 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 const MISSING_FOLDER_OK = new Set(["updates:get", "settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
 // While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
 let moving = false;
-const MOVING_OK = new Set(["updates:get", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
+const MOVING_OK = new Set(["updates:get", "tools:get", "tools:check", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
     if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
@@ -375,6 +377,26 @@ handle("updates:install", async () => {
   return true;
 });
 
+// ---------- Claude Code on this computer (see tools.ts) ----------
+// Checking is open to everyone (the Ibis panel says why Ibis is missing). Installing and logging in are for the parents:
+// they use the parents' Claude account. Before the very first password (first start) nobody can unlock, so it is open.
+const tools = createTools(toolsEngine(), (view) => win?.webContents.send("tools", view));
+const toolsParentsOnly = async () => { if (await password.hasPassword()) parentsOnly(); };
+let claudeWasReady = false;
+tools.onChange((view) => {
+  const ready = view.claude.state === "ready";
+  if (ready && !claudeWasReady) ibisHosts.claudeReady(); // just installed or logged in: Ibis starts again at once
+  if (view.claude.state !== "checking") claudeWasReady = ready;
+});
+handle("tools:get", () => tools.view());
+handle("tools:check", () => tools.check());
+handle("tools:install", async () => { await toolsParentsOnly(); return tools.install(); });
+handle("tools:login", async () => { await toolsParentsOnly(); return tools.login(); });
+handle("tools:code", async (code: string) => { await toolsParentsOnly(); return tools.sendCode(text(code, 500)); });
+handle("tools:openLogin", async () => { await toolsParentsOnly(); tools.openLoginPage(); return true; });
+handle("tools:cancel", async () => { await toolsParentsOnly(); return tools.cancel(); });
+handle("tools:terminal", async (kind: string) => { await toolsParentsOnly(); return tools.terminal(kind === "login" ? "login" : "install"); });
+
 function startUpdates(): void {
   const { engine, available } = updateEngine();
   updater = createUpdater({
@@ -514,6 +536,7 @@ ibisHosts.connectScreen({
   print: (html) => printPdf(html),
   openFile: (file) => openFile(file),
   news: () => win?.webContents.send("news", "plan"),
+  claudeOff: () => { tools.check().catch(() => {}); }, // Ibis did not answer: find out why (not installed, not logged in …)
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
@@ -599,6 +622,7 @@ app.whenReady().then(async () => {
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
   }
+  await tools.check().catch(() => {}); // takes a moment only: the window knows at once whether Claude Code is ready
   openWindow();
   startUpdates(); // looks for a newer version on GitHub soon, then every few hours
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
@@ -607,4 +631,4 @@ app.whenReady().then(async () => {
   jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => { updater?.stop(); ibisHosts.stopAll(); });
+app.on("before-quit", () => { updater?.stop(); tools.stop(); ibisHosts.stopAll(); });

@@ -12,9 +12,9 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 ## Installieren
 
-Vorher selbst installieren (Voraussetzung):
+Ibis braucht [Claude Code](https://claude.com/claude-code) und ein Claude-Konto mit Abo (zum Beispiel Claude Pro). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
 
-- [Claude Code](https://claude.com/claude-code), installiert und angemeldet (`claude` im Terminal). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
+Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Python oder Homebrew braucht es nicht.
 
 Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
 
@@ -55,7 +55,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal, oder in der App unter Einstellungen → «Werkzeuge»). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
@@ -91,6 +91,18 @@ Der Release signiert die App mit dem Apple-Zertifikat «Developer ID Application
 
 Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Damit sie `claude` trotzdem findet, holt `src/main/shellPath.ts` beim Start den `PATH` der Login-Shell und ergänzt die üblichen Ordner (`~/.local/bin`, Homebrew).
 
+## Claude Code einrichten
+
+Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`, `claude auth status --json`; Regeln in `src/main/tools.ts`, die Programme startet `src/main/toolsEngine.ts`):
+
+- Fehlt Claude Code oder ist es nicht angemeldet, kommt vor allem anderen der Bildschirm «Ibis einrichten». «Später» geht ohne Ibis weiter, bis zum nächsten Start. Dieselben zwei Zeilen stehen in den Einstellungen unter «Werkzeuge» und im Fenster, das die Ibis-Spalte mit «Einrichten» öffnet.
+- **Installieren** startet erst nach einem «Ja, installieren»: den offiziellen Installer `curl -fsSL https://claude.ai/install.sh | bash` (Windows: `irm https://claude.ai/install.ps1 | iex`). Er braucht weder Homebrew noch Node noch ein Administrator-Passwort und legt `claude` nach `~/.local/bin`. Wer lieber selbst tippt, bekommt den Befehl zum Kopieren oder öffnet ihn im Terminal (Mac: eine `.command`-Datei).
+- **Anmelden** startet `claude auth login`: Die Anmeldeseite öffnet sich im Browser, danach geht es in der App von selbst weiter. Zeigt die Seite einen Code, wird er in der App eingefügt. Klappt es nicht, geht es auch im Terminal.
+- Installieren und Anmelden brauchen im Modus «Kinder» das Eltern-Passwort (es ist das Claude-Konto der Eltern). Vor dem ersten Passwort, also beim allerersten Start, ist es offen.
+- Antwortet Claude im Gespräch nicht, prüft die App gleich nach. Die Ibis-Spalte sagt dann «Ibis kann nicht starten: Claude Code ist nicht angemeldet» statt nur «Pause» und führt mit «Einrichten» zur Anmeldung. Ist Claude danach bereit, begrüsst Ibis sofort wieder.
+
+`IBIS_TOOLS_FAKE=missing|loggedOut|ready` zeigt einen Zustand, ohne das echte `claude` zu fragen (für Bildschirmfotos).
+
 ## Updates
 
 Die App aktualisiert sich selbst aus den [GitHub-Releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/updates.ts` für die Regeln, `src/main/updateEngine.ts` mit [electron-updater](https://www.electron.build/auto-update) für Download und Installation):
@@ -112,6 +124,7 @@ Zum Testen und Ausprobieren gehen Umgebungsvariablen den Einstellungen vor:
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fester Kanal |
 | `IBIS_UPDATE_INTERVAL=<minuten>` | wie oft gesucht wird (Standard 240) |
 | `IBIS_UPDATE_URL=<url>` | Updates aus diesem Ordner statt von GitHub (braucht `latest-mac.yml`); geht auch beim Entwickeln |
+| `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code gilt als fehlend, nicht angemeldet oder bereit (siehe «Claude Code einrichten») |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | kein Download, eine vorgetäuschte Release-Seite (für Bildschirmfotos und zum Ausprobieren der Oberfläche) |
 
 Beispiel: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` zeigt nach «Nach Updates suchen» das fertige Update.
@@ -137,7 +150,7 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 
 | Ordner | Was drin ist |
 |---|---|
-| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Einstellungen und Datenordner, Claude Code starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
+| `src/main/` | **Maschinenraum** (Electron-Hauptprozess): Fenster, Dateien speichern, Eltern-Passwort, Einstellungen und Datenordner, Claude Code prüfen, einrichten (`tools.ts`) und starten, Ibis: Gespräche und MCP-Server (`ibis/`), Lernziele und Plan, Arbeitsblätter |
 | `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
 | `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |

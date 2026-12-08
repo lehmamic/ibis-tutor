@@ -46,6 +46,7 @@ export type HostDeps = {
   print?: (html: string) => Promise<Buffer>;
   openFile?: (file: string) => void;
   news?: () => void;                              // plan or worksheets changed: reload the screen
+  claudeOff?: () => void;                         // Claude did not answer: find out why (tools.ts)
 };
 
 export class IbisHost {
@@ -140,7 +141,10 @@ export class IbisHost {
   private talkGone(ep: TalkEpisode): void {
     if (ep.status !== "failed" && ep.status !== "done") ep.exited(); // make sure it counts as ended
     this.deps.server.remove(ep);
-    if (ep.okTurns === 0 && ep.error) this.offSince = Date.now(); // Claude did not even answer once
+    if (ep.okTurns === 0 && ep.error) { // Claude did not even answer once
+      if (!this.claudeMissing()) this.deps.claudeOff?.(); // ask why only once per failure (this runs twice for one end)
+      this.offSince = Date.now();
+    }
     if (ep === this.talk) this.talk = null;
     if (ep === this.warm) this.warm = null;
     this.keepInJournal(ep);
@@ -184,6 +188,13 @@ export class IbisHost {
   }
 
   setPage(page: string): void { this.page = page; }
+
+  // Claude Code is ready again (installed or logged in from the app): Ibis greets at once.
+  claudeBack(): void {
+    if (!this.offSince) return;
+    this.offSince = 0;
+    this.open(this.page);
+  }
 
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);

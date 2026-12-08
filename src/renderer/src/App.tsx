@@ -5,6 +5,8 @@
 // (ParentsProfile), which needs the password (ParentsLogin).
 // For adults there is nothing to choose: one profile of their own (settingsView.adultProfile), one menu
 // with all pages and the settings, no profile switch.
+// Before all that, while Claude Code is missing or not logged in, a start screen offers to set it up (ClaudeSetup).
+// «Später» goes on without Ibis until the next start.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { styled } from "next-yak";
 import { failed, type Profile, type SettingsView } from "../../shared/types.ts";
@@ -25,6 +27,9 @@ import { Material } from "./pages/Material.tsx";
 import { SettingsTab } from "./pages/parents/SettingsTab.tsx";
 import { NARROW } from "./theme/breakpoints.ts";
 import { Button, Muted, Row, Sheet, Stack } from "./components/ui.styled.tsx";
+import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE } from "./components/ClaudeSetup.tsx";
+import { SettingsCard } from "./pages/parents/parents.styled.tsx";
+import { claudeNotReady, useTools } from "./lib/useTools.ts";
 
 const Layout = styled.div<{ $panel: boolean }>`
   display: grid;
@@ -51,6 +56,12 @@ export function App() {
   const [kidId, setKidId] = useState<string | null>(null);
   const [parents, setParents] = useState(false); // the parents' profile is open
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [tools] = useTools();
+  // The start screen shows when Claude Code was not ready at start, and stays until «Weiter» or «Später».
+  const [setup, setSetup] = useState<"unknown" | "show" | "done">("unknown");
+  useEffect(() => { if (tools && setup === "unknown") setSetup(claudeNotReady(tools) ? "show" : "done"); }, [tools, setup]);
+  // No answer (the engine room cannot tell): never an empty window, the app goes on without the start screen.
+  useEffect(() => { const t = setTimeout(() => setSetup((s) => (s === "unknown" ? "done" : s)), 3000); return () => clearTimeout(t); }, []);
 
   const loadKids = useCallback(async () => {
     const list = await ibis.listKids();
@@ -95,6 +106,8 @@ export function App() {
   if (settings === null && loadError) return <LoadFailed error={loadError} onRetry={loadSettings} />;
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
+  if (setup === "unknown") return null; // asks the engine room once (it checked Claude Code before the window opened)
+  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => setSetup("done")} />;
 
   const adults = settings.mode === "adults";
   const learner = adults ? settings.adultProfile : kidId; // who learns now
@@ -120,6 +133,23 @@ export function App() {
   );
 }
 
+// Claude Code is missing or not logged in: what it is for, the two rows to set it up, and «Später».
+function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+  return (
+    <Center $wide>
+      <Stack>
+        <h1>Ibis einrichten</h1>
+        <Muted>{CLAUDE_ABOUT} {WITHOUT_CLAUDE}</Muted>
+        <SettingsCard><ClaudeSetup /></SettingsCard>
+        <Row>
+          {ready ? <Button onClick={onDone}>Weiter</Button> : <Button $variant="ghost" onClick={onDone}>Später</Button>}
+          {!ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>}
+        </Row>
+      </Stack>
+    </Center>
+  );
+}
+
 // The very first answer failed: say so, and try again on a click (never an empty window).
 function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
@@ -134,8 +164,8 @@ function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) 
     </Center>
   );
 }
-const Center = styled.div`
-  max-width: var(--dialog-narrow);
+const Center = styled.div<{ $wide?: boolean }>`
+  max-width: ${({ $wide }) => ($wide ? "var(--settings-max)" : "var(--dialog-narrow)")};
   margin: var(--space-7) auto;
   padding: 0 var(--space-4);
 `;

@@ -22,6 +22,7 @@ await storage.writeKidFile(KID, "subjects.json", [{ id: "fr", name: "Französisc
 type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
 function setUp() {
   const fakes: Fake[] = [];
+  const off: number[] = []; // each time the host asked why Claude did not answer
   const views: IbisView[] = [];
   const pages: string[] = [];
   const server = { add() {}, remove() {}, mcpConfig: () => ({}) };
@@ -30,8 +31,9 @@ function setUp() {
     push: (v) => views.push(v),
     openPage: (p) => pages.push(p),
     server,
+    claudeOff: () => off.push(Date.now()),
   });
-  return { host, fakes, views, pages, last: () => host.view() };
+  return { host, fakes, views, pages, off, last: () => host.view() };
 }
 
 test("opening the app starts a talk episode that greets with the companion skill", () => {
@@ -234,15 +236,30 @@ test("a long talk episode is retired after it wrote its note", async () => {
   host.close();
 });
 
-test("without Claude, the panel says Ibis is taking a break", () => {
-  const { host, fakes, last } = setUp();
+test("without Claude, the panel says Ibis cannot answer, and the app is asked to find out why", () => {
+  const { host, fakes, last, off } = setUp();
   host.open("today");
   fakes[0].job.onExit("Claude Code ist nicht installiert.");
   assert.equal(last().status, "off");
+  assert.equal(off.length, 1); // tools.ts checks Claude Code, the panel shows the reason
   host.kidSays("Hallo?", "today");
   assert.equal(fakes.length, 1); // no new try right away
   assert.equal(last().messages.at(-1)?.from, "app");
-  assert.match(last().messages.at(-1)!.text, /Pause/);
+  assert.match(last().messages.at(-1)!.text, /nicht antworten/);
+  host.close();
+});
+
+test("when Claude Code is ready again (installed or logged in from the app), Ibis greets at once", () => {
+  const { host, fakes, last } = setUp();
+  host.open("plan");
+  fakes[0].job.onExit("Claude Code ist nicht installiert.");
+  assert.equal(last().status, "off");
+  host.claudeBack();
+  assert.equal(fakes.length, 2); // a new talk, without waiting for the retry time
+  assert.match(fakes[1].sent[0], /plan/i);
+  assert.notEqual(last().status, "off");
+  host.claudeBack(); // Claude was there all the time: nothing new starts
+  assert.equal(fakes.length, 2);
   host.close();
 });
 

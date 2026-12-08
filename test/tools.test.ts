@@ -1,0 +1,190 @@
+// tools.test.ts – Is Claude Code there and logged in, and setting it up from the app (src/main/tools.ts).
+// The engine (the real programs) is replaced by a fake one: no installer runs, no browser opens.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { INSTALL, createTools, loginUrl, readAuthStatus, type RunResult, type ToolsEngine } from "../src/main/tools.ts";
+import type { ToolsView } from "../src/shared/types.ts";
+
+type Started = { cmd: string; args: string[]; written: string[]; killed: boolean; output(t: string): void; exit(code: number | null, missing?: boolean): Promise<void> };
+
+// A computer where `claude` answers as the test says.
+function fakeComputer(platform: NodeJS.Platform = "darwin") {
+  const state = { installed: false, loggedIn: false, statusOut: "" as string | null };
+  const started: Started[] = [];
+  const opened: string[] = [];
+  const terminal: string[] = [];
+  const paths: string[] = [];
+  const ok = (out: string): RunResult => ({ code: 0, out, err: "", missing: false });
+  const engine: ToolsEngine = {
+    platform,
+    async run(cmd, args) {
+      if (cmd !== "claude" || !state.installed) return { code: null, out: "", err: "", missing: true };
+      if (args[0] === "--version") return ok("2.1.0 (Claude Code)\n");
+      if (state.statusOut !== "") return ok(state.statusOut ?? "");
+      return ok(JSON.stringify({ loggedIn: state.loggedIn, authMethod: state.loggedIn ? "claude.ai" : "none", ...(state.loggedIn ? { email: "eltern@example.com" } : {}) }));
+    },
+    start(cmd, args, on) {
+      const s: Started = {
+        cmd, args, written: [], killed: false,
+        output: (t) => on.output(t),
+        exit: async (code, missing = false) => { on.exit(code, missing); await new Promise((r) => setTimeout(r, 20)); }, // the check after it takes a moment
+      };
+      started.push(s);
+      return { write: (t) => s.written.push(t), kill: () => { s.killed = true; } };
+    },
+    openUrl: (url) => opened.push(url),
+    openTerminal: async (command) => { terminal.push(command); },
+    addToPath: (folder) => paths.push(folder),
+  };
+  const views: ToolsView[] = [];
+  const tools = createTools(engine, (v) => views.push(v), "");
+  return { tools, state, started, opened, terminal, paths, views, last: () => views.at(-1)! };
+}
+
+test("not installed: the check says missing", async () => {
+  const { tools } = fakeComputer();
+  assert.equal(tools.view().claude.state, "checking");
+  const v = await tools.check();
+  assert.deepEqual(v.claude, { state: "missing", problem: undefined });
+  assert.equal(v.installCommand, INSTALL.unix);
+  assert.equal(v.terminal, true);
+});
+
+test("installed and logged out, then logged in: version and account", async () => {
+  const { tools, state } = fakeComputer();
+  state.installed = true;
+  assert.deepEqual((await tools.check()).claude, { state: "loggedOut", version: "2.1.0" });
+  state.loggedIn = true;
+  assert.deepEqual((await tools.check()).claude, { state: "ready", version: "2.1.0", account: "eltern@example.com" });
+});
+
+test("an old Claude Code without «auth status»: Ibis just tries (ready, login unknown)", async () => {
+  const { tools, state } = fakeComputer();
+  state.installed = true;
+  state.statusOut = "error: unknown command 'auth'";
+  assert.deepEqual((await tools.check()).claude, { state: "ready", version: "2.1.0", loginUnknown: true });
+});
+
+test("two checks at the same time share one", async () => {
+  const { tools } = fakeComputer();
+  const [a, b] = [tools.check(), tools.check()];
+  assert.equal(a, b);
+  await a;
+});
+
+test("install runs the official installer, adds ~/.local/bin to PATH and checks again", async () => {
+  const { tools, state, started, paths, last } = fakeComputer();
+  await tools.check();
+  const v = tools.install();
+  assert.equal(v.job?.kind, "install");
+  assert.equal(v.job?.running, true);
+  assert.deepEqual([started[0].cmd, ...started[0].args], ["/bin/bash", "-c", INSTALL.unix]);
+  started[0].output("\x1b[32mInstalling Claude Code…\x1b[0m\r\n");
+  assert.equal(last().job?.output, "Installing Claude Code…\n"); // no terminal colours in the window
+  assert.throws(() => tools.install(), /läuft schon/); // only one at a time
+  state.installed = true;
+  await started[0].exit(0);
+  assert.match(paths[0], /\.local[\\/]bin$/);
+  assert.equal(last().job?.running, false);
+  assert.equal(last().job?.ok, true);
+  assert.equal(last().claude.state, "loggedOut");
+});
+
+test("a failed install says what to check", async () => {
+  const { tools, started, last } = fakeComputer();
+  tools.install();
+  await started[0].exit(1);
+  assert.equal(last().job?.ok, false);
+  assert.match(last().job!.error!, /Internet/);
+});
+
+test("on Windows the PowerShell installer runs, and there is no Terminal button", async () => {
+  const { tools, started } = fakeComputer("win32");
+  const v = tools.install();
+  assert.equal(started[0].cmd, "powershell.exe");
+  assert.equal(started[0].args.at(-1), INSTALL.windows);
+  assert.equal(v.terminal, false);
+  await assert.rejects(tools.terminal("install"), /nur auf dem Mac/);
+});
+
+test("login: shows the page link, takes a pasted code, and is ready when Claude says so", async () => {
+  const { tools, state, started, opened, last } = fakeComputer();
+  state.installed = true;
+  await tools.check();
+  tools.login();
+  assert.deepEqual([started[0].cmd, ...started[0].args], ["claude", "auth", "login"]);
+  // Claude Code prints the link twice: as a terminal link (OSC 8) and as text
+  started[0].output("Opening browser to sign in…\nIf the browser didn't open, visit:\n\x1b]8;;https://claude.ai/oauth/authorize?code=true&state=abc\x07https://claude.ai/oauth/authorize?code=true&state=abc\x1b]8;;\x07\nPaste code here if prompted > ");
+  assert.equal(last().job?.url, "https://claude.ai/oauth/authorize?code=true&state=abc");
+  assert.equal(last().job?.codeWanted, true);
+  tools.openLoginPage();
+  assert.deepEqual(opened, ["https://claude.ai/oauth/authorize?code=true&state=abc"]);
+  assert.throws(() => tools.sendCode("bad code; rm -rf"), /nicht richtig/);
+  tools.sendCode("  abc-123#xyz  ");
+  assert.deepEqual(started[0].written, ["abc-123#xyz\n"]);
+  state.loggedIn = true;
+  await started[0].exit(0);
+  assert.equal(last().job?.ok, true);
+  assert.equal(last().claude.state, "ready");
+});
+
+test("login needs Claude Code first, and a login that did not arrive says so", async () => {
+  const { tools, state, started, last } = fakeComputer();
+  await tools.check();
+  assert.throws(() => tools.login(), /Zuerst Claude Code installieren/);
+  state.installed = true;
+  await tools.check();
+  tools.login();
+  await started[0].exit(0); // the command ended, but Claude is still logged out
+  assert.equal(last().job?.ok, false);
+  assert.match(last().job!.error!, /nicht angekommen/);
+});
+
+test("cancel stops the running job; a late end changes nothing", async () => {
+  const { tools, state, started, last } = fakeComputer();
+  state.installed = true;
+  await tools.check();
+  tools.login();
+  tools.cancel();
+  assert.equal(started[0].killed, true);
+  assert.equal(last().job?.running, false);
+  assert.equal(last().job?.error, "Abgebrochen.");
+  state.loggedIn = true;
+  await started[0].exit(0);
+  assert.equal(last().job?.error, "Abgebrochen.");
+  assert.throws(() => tools.sendCode("abcdef"), /keine Anmeldung/);
+});
+
+test("the Terminal gets the installer or the login command", async () => {
+  const { tools, terminal } = fakeComputer();
+  await tools.terminal("install");
+  await tools.terminal("login");
+  assert.deepEqual(terminal, [INSTALL.unix, "claude auth login"]);
+});
+
+test("onChange hears every view (index.ts restarts Ibis when Claude becomes ready)", async () => {
+  const { tools, state } = fakeComputer();
+  const seen: string[] = [];
+  tools.onChange((v) => seen.push(v.claude.state));
+  state.installed = true; state.loggedIn = true;
+  await tools.check();
+  assert.deepEqual(seen, ["ready"]);
+});
+
+test("IBIS_TOOLS_FAKE shows a state without asking the real claude", async () => {
+  const engine = { platform: "darwin", run: () => { throw new Error("must not run"); } } as unknown as ToolsEngine;
+  const tools = createTools(engine, () => {}, "loggedOut");
+  assert.equal((await tools.check()).claude.state, "loggedOut");
+});
+
+test("loginUrl only takes Anthropic's pages", () => {
+  assert.equal(loginUrl("visit https://evil.example.com/claude.ai now"), undefined);
+  assert.equal(loginUrl("go to https://console.anthropic.com/oauth?x=1 please"), "https://console.anthropic.com/oauth?x=1");
+});
+
+test("readAuthStatus reads the JSON, also with a line before it, and nothing else", () => {
+  assert.deepEqual(readAuthStatus('{"loggedIn":true,"email":"a@b.ch"}'), { loggedIn: true, account: "a@b.ch" });
+  assert.deepEqual(readAuthStatus('note\n{"loggedIn":false,"email":"a@b.ch"}'), { loggedIn: false, account: undefined });
+  assert.equal(readAuthStatus("not json"), null);
+  assert.equal(readAuthStatus('{"other":1}'), null);
+});

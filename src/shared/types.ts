@@ -351,6 +351,29 @@ export type UpdateView = {
   status: UpdateStatus;
 };
 
+// ---------- Claude Code on this computer (src/main/tools.ts) ----------
+export type ClaudeTool =
+  | { state: "checking" }
+  | { state: "missing"; problem?: string }                                    // not installed (or it does not start)
+  | { state: "loggedOut"; version?: string }
+  | { state: "ready"; version?: string; account?: string; loginUnknown?: boolean }; // loginUnknown: an old Claude Code that cannot tell
+// Installing or logging in, started from the window.
+export type ToolsJob = {
+  kind: "install" | "login";
+  running: boolean;
+  ok?: boolean;          // when it is over
+  error?: string;
+  output: string;        // what the program wrote (the end of it)
+  url?: string;          // login: the page to log in on
+  codeWanted?: boolean;  // login: Claude Code asks for the code from that page
+};
+export type ToolsView = {
+  claude: ClaudeTool;
+  job: ToolsJob | null;
+  installCommand: string; // to type in the terminal yourself
+  terminal: boolean;      // the app can open the Terminal with the command (macOS)
+};
+
 // The Claude models the parents can choose from (names Claude Code understands).
 export const MODEL_CHOICES: { id: string; label: string; hint: string }[] = [
   { id: "sonnet", label: "Sonnet", hint: "empfohlen: schnell und gut" },
@@ -423,6 +446,15 @@ export type IbisApi = {
   setUpdateChannel: (channel: UpdateChannel) => Promise<Maybe<UpdateView>>;
   installUpdate: () => Promise<Maybe<true>>;
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
+  tools: () => Promise<Maybe<ToolsView>>;
+  checkTools: () => Promise<Maybe<ToolsView>>;
+  installClaude: () => Promise<Maybe<ToolsView>>;
+  loginClaude: () => Promise<Maybe<ToolsView>>;
+  sendLoginCode: (code: string) => Promise<Maybe<ToolsView>>;
+  openLoginPage: () => Promise<Maybe<true>>;
+  cancelTools: () => Promise<Maybe<ToolsView>>;
+  toolsInTerminal: (kind: "install" | "login") => Promise<Maybe<ToolsView>>;
+  onTools: (fn: (view: ToolsView) => void) => () => void;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
   setParentPassword: (password: string) => Promise<Maybe<true>>;

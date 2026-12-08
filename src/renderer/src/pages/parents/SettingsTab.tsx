@@ -1,4 +1,4 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, the Claude model, colours,
+// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, Claude Code (installed, logged in), the Claude model, colours,
 // the first day of the week, the data folder and updates.
 // For kids it is a tab in the parents' profile. Adults open it from their menu (App.tsx): then it starts with
 // «Lernen», the settings of their own profile (name, course, goal, time per day).
@@ -17,6 +17,7 @@ import {
 } from "./parents.styled.tsx";
 import { useUpdates } from "../../lib/useUpdates.ts";
 import { Select } from "../../components/Select.tsx";
+import { CLAUDE_ABOUT, ClaudeSetup } from "../../components/ClaudeSetup.tsx";
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
@@ -31,6 +32,10 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <Group title="Zugang" about="Wer Ibis Tutor benutzt und wer etwas ändern darf.">
         <ModeSetting mode={mode} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
+      </Group>
+
+      <Group title="Werkzeuge" about={CLAUDE_ABOUT}>
+        <ClaudeSetup />
       </Group>
 
       <Group title="Claude" about="Ein Wechsel gilt ab dem nächsten Gespräch.">
