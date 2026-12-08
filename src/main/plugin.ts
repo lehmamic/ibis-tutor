@@ -78,11 +78,19 @@ async function sourceHash(src: Source, venv: string | null): Promise<string> {
 
 const isLink = (file: string) => fs.lstat(file).then((st) => st.isSymbolicLink(), () => false);
 
-// The copy is complete: the stamp matches, every skill has its SKILL.md, and (with a venv) every skill with
-// scripts still has its .venv link (a sync service like iCloud may drop links).
+// A hash of the files in the copy itself: a file that was changed or lost there (iCloud, tidying by hand) is noticed.
+async function copyHash(target: string): Promise<string> {
+  const hash = createHash("sha256");
+  for (const file of await filesIn(target)) if (file !== STAMP) hash.update(`${file}\0`).update(await fs.readFile(path.join(target, file))).update("\0");
+  return hash.digest("hex");
+}
+
+// The copy is complete: the stamp matches the sources and the copy as it is now, and (with a venv) every skill
+// with scripts still has its .venv link (a sync service like iCloud may drop links).
 async function upToDate(src: Source, target: string, hash: string, venv: string | null): Promise<boolean> {
   const stamp = await fs.readFile(path.join(target, STAMP), "utf8").catch(() => null);
-  if (stamp?.trim() !== hash) return false;
+  const [source, copy] = (stamp ?? "").trim().split("\n");
+  if (source !== hash || copy !== await copyHash(target)) return false;
   const names = [...await skillNames(path.join(src.ours, "skills")), ...await skillNames(src.others)];
   for (const name of names) {
     try { await fs.access(path.join(target, "skills", name, "SKILL.md")); } catch { return false; }
@@ -140,7 +148,7 @@ export async function installPlugin(appRoot: string, home: string, venv: string 
     await fs.rm(target, { recursive: true, force: true }); // old skills must not stay behind
     await fs.cp(src.ours, target, { recursive: true });
     const linked = await copyOtherSkills(src.others, path.join(target, "skills"), venv);
-    if (linked) await fs.writeFile(path.join(target, STAMP), hash); // last: a copy that stopped halfway is made again
+    if (linked) await fs.writeFile(path.join(target, STAMP), `${hash}\n${await copyHash(target)}`); // last: a copy that stopped halfway is made again
   }
   await fs.rm(path.join(home, ".claude", "skills"), { recursive: true, force: true }); // where older versions put the skills
   withScripts = await findScriptSkills(path.join(target, "skills"));

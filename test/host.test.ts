@@ -263,6 +263,17 @@ test("when Claude Code is ready again (installed or logged in from the app), Ibi
   host.close();
 });
 
+test("when Claude Code is ready again, a kid who is not on screen gets no talk until the panel opens", () => {
+  const { host, fakes } = setUp();
+  host.open("plan");
+  fakes[0].job.onExit("Claude Code ist nicht installiert.");
+  host.claudeBack(false);
+  assert.equal(fakes.length, 1); // nobody is there: no talk
+  host.open("today");
+  assert.equal(fakes.length, 2); // the panel opened: Ibis starts at once, no retry time left
+  host.close();
+});
+
 test("say with options shows buttons, and talk may not speak during a practice", async () => {
   const { host, fakes, last } = setUp();
   host.open("today");

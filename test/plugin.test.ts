@@ -50,15 +50,15 @@ test("a .venv in the repository (from the skill's bootstrap_env.sh) is not copie
   assert.equal(await fs.readlink(path.join(target, "skills/math/.venv")), venv);
   await fs.access(path.join(target, "skills/companion/SKILL.md"));
   // The hash follows the copy: a change in the skipped .venv does not copy again, a change in our own agents/ folder does.
-  const marker = path.join(target, "skills/companion/marker.txt");
-  await fs.writeFile(marker, "x");
+  const stamp = () => fs.readFile(path.join(target, ".installed"), "utf8");
+  const before = await stamp();
   await fs.writeFile(path.join(repo2, ".agents/skills/math/.venv/bin/python3"), "changed");
   await installPlugin(repo2, home, venv);
-  await fs.access(marker);
+  assert.equal(await stamp(), before);
   await fs.mkdir(path.join(repo2, "claude-plugin/agents"), { recursive: true });
   await fs.writeFile(path.join(repo2, "claude-plugin/agents/helper.md"), "new");
   await installPlugin(repo2, home, venv);
-  await assert.rejects(fs.access(marker));
+  assert.notEqual(await stamp(), before);
   await fs.access(path.join(target, "agents/helper.md"));
 });
 
@@ -67,9 +67,14 @@ test("the copy is only made again when something changed or is missing", async (
   const target = await installPlugin(repo, home, null);
   const marker = path.join(target, "skills/companion/marker.txt");
 
-  await fs.writeFile(marker, "x");
   await installPlugin(repo, home, null);
-  await fs.access(marker); // nothing changed: the copy stayed
+  const stamp = await fs.readFile(path.join(target, ".installed"), "utf8");
+  await installPlugin(repo, home, null);
+  assert.equal(await fs.readFile(path.join(target, ".installed"), "utf8"), stamp); // nothing changed: the copy stayed
+
+  await fs.writeFile(marker, "x"); // a file changed in the copy (iCloud, by hand): copied again
+  await installPlugin(repo, home, null);
+  await assert.rejects(fs.access(marker));
 
   await fs.rm(path.join(target, "skills/teach/SKILL.md"));
   await installPlugin(repo, home, null);

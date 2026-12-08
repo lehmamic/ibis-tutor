@@ -388,10 +388,11 @@ const PYTHON_VENV = path.join(configDir(), "python");
 const tools = createTools(toolsEngine(), (view) => win?.webContents.send("tools", view), { venv: PYTHON_VENV, requirements: requirementFiles });
 const toolsParentsOnly = async () => { if (await password.hasPassword()) parentsOnly(); };
 let claudeWasReady = false;
+let kidOnScreen: string | null = null; // whose Ibis panel opened last (ibis:open)
 tools.onChange((view) => {
   setMathPython(tools.mathPython()); // jobs with skills may run the skills' scripts from now on
   const ready = view.claude.state === "ready";
-  if (ready && !claudeWasReady) ibisHosts.claudeReady(); // just installed or logged in: Ibis starts again at once
+  if (ready && !claudeWasReady) ibisHosts.claudeReady(kidOnScreen); // just installed or logged in: Ibis starts again at once
   if (view.claude.state !== "checking") claudeWasReady = ready;
 });
 handle("tools:get", () => tools.view());
@@ -548,7 +549,7 @@ ibisHosts.connectScreen({
   recheckClaude: () => { tools.check().catch(() => {}); }, // Ibis did not answer (find out why) or answers again (the panel clears its warning)
 });
 const page = (p: unknown) => text(p, 20) || "today";
-handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });
+handle("ibis:open", async (id: string, p: string) => { kidOnScreen = storage.checkId(id); const h = await ibisHosts.host(kidOnScreen); h.open(page(p)); return h.view(); });
 handle("ibis:view", async (id: string) => (await ibisHosts.host(storage.checkId(id))).view());
 handle("ibis:say", async (id: string, message: string, p: string) => { (await ibisHosts.host(storage.checkId(id))).kidSays(text(message, 500), page(p)); return true; });
 // A planning form in the Ibis panel (time per day, topics). The host checks the values against the form.

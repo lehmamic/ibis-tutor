@@ -189,11 +189,12 @@ export class IbisHost {
 
   setPage(page: string): void { this.page = page; }
 
-  // Claude Code is ready again (installed or logged in from the app): Ibis greets at once.
-  claudeBack(): void {
+  // Claude Code is ready again (installed or logged in from the app). On screen: Ibis greets at once.
+  // Not on screen: the next open starts a talk (no talk for a kid who is not there).
+  claudeBack(onScreen = true): void {
     if (!this.offSince) return;
     this.offSince = 0;
-    this.open(this.page);
+    if (onScreen) this.open(this.page);
   }
 
   kidSays(text: string, page: string): void {

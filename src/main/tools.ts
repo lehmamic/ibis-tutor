@@ -75,7 +75,7 @@ export function versionAtLeast(version: string, min: string): boolean {
   for (let i = 0; i < b.length; i++) if ((a[i] ?? 0) !== b[i]) return (a[i] ?? 0) > b[i];
   return true;
 }
-const sandboxOk = (claude: ToolsView["claude"]) => claude.state === "ready" && !!claude.version && versionAtLeast(claude.version, MIN_SANDBOX_CLAUDE); // in the venv: the hash of the requirements it was set up for
+const sandboxOk = (claude: ToolsView["claude"]) => claude.state === "ready" && !!claude.version && versionAtLeast(claude.version, MIN_SANDBOX_CLAUDE);
 
 export function pythonVersionOk(version: string): boolean {
   const [a, b] = version.split(".").map(Number);
@@ -138,7 +138,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   const view = (): ToolsView => ({
     claude, job,
     // Python is ready, but Claude Code is too old to get the scripts (see mathPython()): the window says so.
-    python: python.state === "ready" && claude.state === "ready" && !sandboxOk(claude) ? { ...python, claudeTooOld: true } : python,
+    python: python.state === "ready" && claude.state === "ready" && claude.version && !sandboxOk(claude) ? { ...python, claudeTooOld: true } : python,
     installCommand: installCommand(engine.platform),
     terminal: engine.platform === "darwin",
   });

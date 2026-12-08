@@ -120,7 +120,8 @@ export function App() {
   if (kids === null || settings === null) return null; // still loading
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
   if (setup === "unknown") return null; // asks the engine room once (it checked Claude Code before the window opened)
-  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => setSetup("done")} />;
+  // A parents' password typed on the start screen (install, log in) must not stay open for the kid.
+  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => { setSetup("done"); ibis.parentLogout(); }} />;
 
   const adults = settings.mode === "adults";
   const learner = adults ? settings.adultProfile : kidId; // who learns now
