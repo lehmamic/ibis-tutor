@@ -21,7 +21,7 @@ process.env.PATH = bin + path.delimiter + process.env.PATH;
 
 const storage = await import("../src/main/storage.ts");
 const settings = await import("../src/main/settings.ts");
-const jobs = await import("../src/main/jobs.ts");
+const jobs = await import("./fakes/jobs.ts");
 const adult = await import("../src/main/adultProfile.ts");
 const { newSubjectName } = await import("../src/shared/newSubject.ts");
 

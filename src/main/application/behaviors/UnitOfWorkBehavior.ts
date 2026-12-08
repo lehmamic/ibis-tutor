@@ -46,7 +46,7 @@ export class UnitOfWorkBehavior implements Behavior {
     const kidId = kidIdOf(input);
     if (type.kind !== "command" || kidId === undefined) return next(input);
     const actor = this.actor.actor;
-    const scopes: LockScope[] = type.contentLock?.(input, actor) ? ["content", "plan"] : ["plan"];
+    const scopes: LockScope[] = [...(type.contentLock?.(input, actor) ? ["content" as const] : []), "plan", ...(type.profileLock ? ["profile" as const] : [])];
     return this.locks.run(kidId, scopes, async () => {
       for (const p of this.participants) p.begin(kidId);
       try {

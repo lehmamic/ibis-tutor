@@ -28,7 +28,8 @@
 //      ├─ sessions/              every practice session as its own file
 //      ├─ material/              uploaded photos and PDFs
 //      ├─ inbox/                 results from Claude waiting for approval
-//      ├─ tutor/current.json     a practice session that is running right now
+//      ├─ tutor/current.json     a practice with Ibis that is running right now
+//      ├─ tutor/alone.json       a practice alone (Practice page) that is running right now
 //      ├─ tutor/talk.jsonl       what was said in a talk since Ibis' last note (see ibis/transcript.ts)
 //      └─ worksheets/            worksheets: <id>.json (tasks), <id>.pdf, and the scan when it came back
 
@@ -39,6 +40,8 @@ import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts
 import { normalizeKidFile } from "../shared/normalize.ts";
 import { resolveHome } from "./location.ts";
 import { KidError } from "./errors.ts";
+import { Progress } from "./domain/progress/Progress.ts";
+import { today } from "../shared/dates.ts";
 
 // Where the data folder is: IBIS_HOME (for tests: IBIS_HOME=/tmp/test npm start), the folder the parents
 // chose in the settings, or ~/.ibis-tutor (see location.ts). Read once at the start.
@@ -67,11 +70,13 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 // under that lock, so no two changes ever overwrite each other:
 //   content (practiceLock)  subjects, topics, words, tasks, flashcards, material.json, inbox/ jobs
 //   plan (UnitOfWork, goals.ts) goals, plan, appointments, days
-//   profile (kid/profile)    profile.json (stars, streak, name …)
+//   profile (kid/profile)    profile.json (stars, streak, name …); a practice that ends takes it last
+//   running practice         tutor/alone.json, tutor/current.json (in memory, the file is the copy for a crash)
 //   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
 //   events (learning.ts)     events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it
 // The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
-// Holding two: always content before plan (a topic merge moves goals and steps along), never the other way.
+// Holding two: always content before plan (a topic merge moves goals and steps along), never the other way, and
+// the profile last (nothing that holds it takes another one).
 export const practiceLock = (kidId: string) => kidId + "/decide";
 export const profileLock = (kidId: string) => kidId + "/profile";
 export const planLock = (kidId: string) => kidId + "/plan";
@@ -217,13 +222,7 @@ export function addStars(id: string, session: Pick<Session, "stars" | "total" | 
 async function addStarsNow(id: string, session: Pick<Session, "stars" | "total" | "correct">): Promise<Profile> {
   const p = await readKidFile(id, "profile.json", null as unknown as Profile);
   if (!p) throw new KidError("Kind nicht gefunden");
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  if (p.lastDay !== today) p.streak = p.lastDay === yesterday ? (p.streak || 0) + 1 : 1;
-  p.lastDay = today;
-  p.stars = (p.stars || 0) + Math.max(0, Math.min(500, Number(session.stars) || 0));
-  if (p.streak >= 7 && !p.badges.includes("7 Tage am Stück")) p.badges.push("7 Tage am Stück");
-  if (session.total && session.correct === session.total && !p.badges.includes("Alles richtig")) p.badges.push("Alles richtig");
+  Progress.restore(id, p).record(session, today());
   await writeKidFile(id, "profile.json", p);
   return p;
 }

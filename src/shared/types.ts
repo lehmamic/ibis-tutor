@@ -4,6 +4,7 @@
 // or put a number where text belongs, the editor shows a red line before the app even runs.
 // The engine room (main), the bridge (preload) and the user interface (renderer) all share these types.
 import type { TopicStatsView } from "./views/topicStats.ts";
+import type { PracticeAnswerView, PracticeEndView, PracticeView } from "./views/practice.ts";
 
 export type SubjectId = string;
 
@@ -191,7 +192,7 @@ export type MaterialFile = {
 };
 
 // Where new material goes when it is uploaded from a subject or topic page: Ibis keeps this subject (and topic)
-// instead of finding one itself. Checked by the engine room (jobs.ts, startMaterial).
+// instead of finding one itself. Checked by the engine room (infrastructure/jobs/JobRunner.ts, startMaterial).
 export type MaterialContext = { subjectId?: string; topicId?: string };
 
 // A correction of material: a subject or topic by id (an existing one) or by name (an existing one with that
@@ -437,7 +438,6 @@ export type IbisApi = {
   createKid: (kid: NewKid) => Promise<Maybe<Profile>>;
   updateKid: (id: string, changes: KidChanges) => Promise<Maybe<Profile>>;
   read: <N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]) => Promise<KidFiles[N]>;
-  saveSession: (id: string, session: Session, level?: number) => Promise<Maybe<Profile>>;
   addSubject: (id: string, subject: { name: string; book: string; color: string }) => Promise<Maybe<Subject>>;
   recentSessions: (id: string) => Promise<Session[]>;
   deleteKid: (id: string) => Promise<Maybe<true>>;
@@ -500,6 +500,11 @@ export type IbisApi = {
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
   practiceStart: (id: string, input: PracticeStart) => Promise<Maybe<string>>;
+  // A practice alone (Practice page): the engine room runs it, the page shows its screen (views/practice.ts).
+  aloneStart: (id: string, input: { subjectId: string; mode: "mixed" | "flashcards"; stepId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => Promise<Maybe<PracticeView | null>>;
+  aloneAnswer: (id: string, text: string) => Promise<Maybe<PracticeAnswerView>>;
+  aloneNext: (id: string) => Promise<Maybe<PracticeView>>;
+  aloneFinish: (id: string) => Promise<Maybe<PracticeEndView | null>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;

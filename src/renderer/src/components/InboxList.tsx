@@ -1,7 +1,7 @@
 // InboxList.tsx – What Claude made from material, waiting to be approved.
 // Shown on the Material page (for the kid) and in the parents' profile (tab «Freigaben»).
 // Approving needs the parents' password; on the Material page we ask for it right here.
-// Adults approve nothing: their material is taken over by itself (jobs.ts), so they only see how far it is.
+// Adults approve nothing: their material is taken over by itself (ApproveJob), so they only see how far it is.
 // Files uploaded together are one material: one row, one approval, one subject and topic for all of them.
 import { useState } from "react";
 import { styled } from "next-yak";

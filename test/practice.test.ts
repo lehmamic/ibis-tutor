@@ -145,6 +145,23 @@ test("without Claude, stopping still saves what was done", async () => {
   assert.equal((await session.view()).status, "done");
 });
 
+test("an answer that cannot be checked is not swallowed: Ibis is told so", async () => {
+  await setUp();
+  const { mediatorFor } = await import("../src/main/presentation/compositionRoot.ts");
+  const { FinishPracticeCommand } = await import("../src/main/application/practice/commands/FinishPractice.ts");
+  const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} });
+  const sent: string[] = [];
+  session.connect({ send: (text: string) => sent.push(text), stop: () => {} } as never);
+  await session.showTask({ taskId: "t-1" });
+  await mediatorFor("kid").send(FinishPracticeCommand, { kidId: KID, kind: "ibis" }); // the practice is gone
+  session.turnEnded(true);
+  sent.length = 0;
+  await session.act({ type: "answer", text: "le frère" });
+  session.turnEnded(true);
+  assert.match(sent.join("\n"), /\[app\] The answer "le frère" could not be checked\. The app said: "Keine Übung offen\."/);
+  session.exited();
+});
+
 const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {}) => ({ onView: () => {}, onFinished });
 
 test("a practice for a plan step ticks the step off with its result", async () => {
@@ -264,4 +281,39 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
 
   await client.close();
   await server.stop();
+});
+
+test("saving an older practice never touches the crash file of the newer one of the same kind", async () => {
+  await setUp();
+  const { FileRunningPractices, practiceFile } = await import("../src/main/infrastructure/practice/FileRunningPractices.ts");
+  const { Practice } = await import("../src/main/domain/practice/Practice.ts");
+  const running = new FileRunningPractices({ info: () => {}, warn: () => {}, error: () => {} } as never);
+  const info = (startedAt: string) => ({ mode: "learn" as const, subjectId: "fr", topicIds: [], startedAt });
+  const older = Practice.withIbis(KID, info("2026-01-01T10:00:00.000Z"));
+  const newer = Practice.withIbis(KID, info("2026-01-01T11:00:00.000Z"));
+  running.register(older, true);
+  running.register(newer, true);
+  await running.saved(KID, "ibis");
+  await running.save(older); // not done: must not write its state over the newer one's
+  older.finish();
+  await running.save(older); // done: must not remove the newer one's file
+  const file = JSON.parse(await fs.readFile(practiceFile(KID, "ibis"), "utf8"));
+  assert.equal(file.startedAt, newer.info.startedAt);
+  assert.equal(await running.load(KID, "ibis"), newer);
+});
+
+test("an answer for a task that is no longer on the screen is not counted", async () => {
+  await setUp();
+  const { mediatorFor } = await import("../src/main/presentation/compositionRoot.ts");
+  const { SubmitAnswerCommand } = await import("../src/main/application/practice/commands/SubmitAnswer.ts");
+  const session = new PracticeEpisode(KID, "fr", noHooks());
+  await session.showTask({ taskId: "t-1" });
+  const first = (await session.view()).task!.shownId;
+  await session.showTask({ taskId: "t-2" });
+  const startedAt = (session as never as { practice: { info: { startedAt: string } } }).practice.info.startedAt;
+  const { outcome } = await mediatorFor("kid").send(SubmitAnswerCommand, { kidId: KID, kind: "ibis", text: "le frère", startedAt, shownId: first });
+  assert.equal(outcome.counted, false);
+  const view = await session.view();
+  assert.notEqual(view.task?.shownId, first);
+  assert.equal(view.task?.attempts, 0);
 });

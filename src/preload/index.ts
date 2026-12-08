@@ -17,7 +17,6 @@ const api = {
   updateKid: ask("kids:update"),            // parents: everything · kid: nickname and picture
   // data of one kid
   read: ask("data:read"),                  // reading only: every change goes through a checked function below
-  saveSession: ask("session:save"),
   addSubject: ask("subjects:add"),
   recentSessions: ask("session:list"),
   deleteKid: ask("kids:delete"),            // parents only
@@ -102,6 +101,10 @@ const api = {
   ibisPage: ask("ibis:page"),
   ibisForm: ask("ibis:form"),
   practiceStart: ask("ibis:practiceStart"),
+  aloneStart: ask("practice:start"),          // a practice alone: start, answer, «Weiter», end (presentation/ipc/practiceChannels.ts)
+  aloneAnswer: ask("practice:answer"),
+  aloneNext: ask("practice:next"),
+  aloneFinish: ask("practice:finish"),
   practiceAct: ask("ibis:practiceAct"),
   onIbis: (fn: (kidId: string, view: unknown) => void) => {
     const listener = (_e: unknown, kidId: string, view: unknown) => fn(kidId, view);

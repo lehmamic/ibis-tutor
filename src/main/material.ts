@@ -1,7 +1,7 @@
 // material.ts – Material: photos, PDFs and texts, and what became of them.
 //
 // Files uploaded together are one material (e.g. the pages of a chapter): one entry, one job, one approval.
-// You do not choose a subject before uploading: Claude finds subject and topic (see jobs.ts). Uploaded from a
+// You do not choose a subject before uploading: Claude finds subject and topic (see infrastructure/jobs/JobRunner.ts). Uploaded from a
 // subject or topic page, the material keeps that subject and topic. The kid can correct it while it waits
 // for approval, the parents any time.
 //
@@ -12,7 +12,7 @@
 
 import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { newId } from "./learning.ts";
-import { inbox, saveJob } from "./jobs.ts";
+import { inbox, saveJob } from "./infrastructure/jobs/JsonJobRepository.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "./topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
 import { canonicalTopic, liveTopics, sameName } from "../shared/topics.ts";
@@ -25,7 +25,7 @@ const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 // What was uploaded: files (names in material/) or a text.
 export type MaterialSource = { source: "file" | "text"; files?: string[]; text?: string };
 
-// A new entry for an upload (all its files, or a text). The caller holds the content lock and writes the job right after (jobs.ts).
+// A new entry for an upload (all its files, or a text). The caller holds the content lock and writes the job right after (infrastructure/jobs/JobRunner.ts).
 export async function addEntryNow(kidId: string, source: MaterialSource, jobId: string): Promise<MaterialFile> {
   const list = await readKidFile(kidId, "material.json", []);
   const entry: MaterialFile = { id: newId("m"), source: source.source, files: source.files ?? [], ...(source.text ? { text: text(source.text, 4000) } : {}),
@@ -116,7 +116,7 @@ async function correctNow(kidId: string, materialId: string, change: MaterialCha
   if (change.topics) job.topics = change.topics.map((t) => text(t, 60)).filter(Boolean).slice(0, 8);
   if (change.goalId !== undefined) { if (change.goalId) job.goalId = change.goalId; else delete job.goalId; }
   // The goal belongs to the material's subject: after a move to another subject a goal of the old one falls away
-  // (as for files uploaded together, jobs.ts sameAsBatch), so Ibis never asks about a goal that cannot take it.
+  // (as for files uploaded together), so Ibis never asks about a goal that cannot take it.
   if (job.goalId && (await readKidFile(kidId, "goals.json", [])).find((g) => g.id === job.goalId)?.subject !== job.subjectId) delete job.goalId;
   await saveJob(kidId, job);
 

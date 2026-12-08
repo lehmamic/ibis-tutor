@@ -1,10 +1,21 @@
-// check.ts – Is the answer right? And if not: what exactly is wrong?
+// checkAnswer.ts – Is the answer right? And if not: what exactly is wrong? The one check for practising alone, with
+// Ibis and for a returned worksheet.
 //
 // Ibis does not only say "wrong", it helps: "only the accent is missing" or "le and la mixed up".
 // This logic comes from the Lernstation.
+import type { CheckResult, PracticeTask } from "./types.ts";
+
+export type { CheckResult };
+
+export const WRITE_SOMETHING = "Schreib etwas hin, auch wenn du unsicher bist.";
+
+// Checks an answer to a task by its kind: a choice must be the first solution, a number is a number, a word is a word.
+export function checkAnswer(task: Pick<PracticeTask, "kind" | "solutions">, answer: string): CheckResult {
+  if (task.kind === "choice") return { ok: answer === task.solutions[0] };
+  return task.kind === "number" ? checkNumber(answer, task.solutions[0]) : checkWord(answer, task.solutions);
+}
 
 // Simplify an answer: lowercase, the same apostrophe everywhere, "oe" counts as "œ", no punctuation.
-export type CheckResult = { ok: boolean; tag?: string; hint?: string };
 
 export function simplify(s: string): string {
   return String(s || "").toLowerCase().replace(/[’`´‘]/g, "'").replace(/oe/g, "œ").replace(/[.!?,;:…]/g, " ")
@@ -32,7 +43,7 @@ export function distance(a: string, b: string): number {
 // Checks a word answer against a list of correct solutions.
 export function checkWord(answer: string, solutions: string[]): CheckResult {
   const a = simplify(answer), correct = solutions.map(simplify);
-  if (!a) return { ok: false, hint: "Schreib etwas hin, auch wenn du unsicher bist." };
+  if (!a) return { ok: false, hint: WRITE_SOMETHING };
   if (correct.includes(a)) return { ok: true };
   const [articleA, restA] = splitArticle(a);
   let best = correct[0], bestDistance = Infinity;

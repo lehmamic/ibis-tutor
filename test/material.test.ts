@@ -9,7 +9,7 @@ import type { Job, MaterialResult } from "../src/shared/types.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-material-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
-const jobs = await import("../src/main/jobs.ts");
+const jobs = await import("./fakes/jobs.ts");
 const material = await import("../src/main/material.ts");
 // A material entry as an upload makes it (the job is written by the test).
 const addEntry = (kid: string, source: { source: "file" | "text"; files?: string[]; text?: string }, jobId: string) =>

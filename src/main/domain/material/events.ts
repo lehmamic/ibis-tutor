@@ -1,5 +1,5 @@
-// events.ts – What the kid does with material by hand. Raised by the entry points until material moves into the
-// layers (CA 7).
+// events.ts – What happens to material: what the kid does by hand (raised by the entry points until material moves
+// into the layers), and the decision about a job (raised by the job, MaterialJob).
 import type { DomainEvent } from "../DomainEvent.ts";
 
 export interface MaterialCorrected extends DomainEvent {
@@ -17,4 +17,23 @@ export interface ExercisesRequested extends DomainEvent {
   jobId: string;
 }
 
-export type MaterialEvent = MaterialCorrected | ExercisesRequested;
+// The parents (in the adults mode: the learner) approved material: its tasks and words can be practised now.
+export interface MaterialApproved extends DomainEvent {
+  type: "MaterialApproved";
+  title: string;
+  subject: string;
+  tasks: number;
+  words: number;
+  by: "parents" | "learner";
+}
+
+// Material was made for a goal whose topics do not include the material's topic: Ibis asks the kid.
+export interface MaterialNotForGoal extends DomainEvent {
+  type: "MaterialNotForGoal";
+  goalId: string;
+  topicId: string;
+  topicName: string;
+  title: string;
+}
+
+export type MaterialEvent = MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal;

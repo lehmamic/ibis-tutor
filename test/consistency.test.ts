@@ -11,12 +11,16 @@ import type { Job, MaterialResult } from "../src/shared/types.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-consistency-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
-const jobs = await import("../src/main/jobs.ts");
+const jobs = await import("./fakes/jobs.ts");
 const material = await import("../src/main/material.ts");
 const topics = await import("../src/main/topics.ts");
 const kidTopics = await import("./fakes/kidTopics.ts");
 const subjects = await import("../src/main/subjects.ts");
-const { recordPractice } = await import("../src/main/practiceResult.ts");
+const { mediatorFor } = await import("../src/main/presentation/compositionRoot.ts");
+const { StartPracticeCommand } = await import("../src/main/application/practice/commands/StartPractice.ts");
+const { SubmitAnswerCommand } = await import("../src/main/application/practice/commands/SubmitAnswer.ts");
+const { NextTaskCommand } = await import("../src/main/application/practice/commands/NextTask.ts");
+const { FinishPracticeCommand } = await import("../src/main/application/practice/commands/FinishPractice.ts");
 const { canonicalTopic } = await import("../src/shared/topics.ts");
 
 const KID = "kim-consistency";
@@ -125,17 +129,27 @@ test("subjects are made only by the engine room: an id from the name, no name tw
   await assert.rejects(subjects.addSubject(KID, { name: "  ", book: "", color: "" }), /Namen/);
 });
 
-test("a practice by itself saves flashcards and level in the engine room, without losing what changed meanwhile", async () => {
+test("a practice by itself saves flashcards in the engine room, without losing what changed meanwhile", async () => {
   await setUp();
+  await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Mutter", answer: "la mère" }, { id: "w-2", subject: "fr", question: "der Vater", answer: "le père" }]);
   await storage.writeKidFile(KID, "flashcards.json", { "w-other": { box: 3, last: "2026-11-01" } }); // e.g. from a practice with Ibis
-  await recordPractice(KID, {
-    subject: "fr", mode: "flashcards", date: new Date().toISOString(), total: 2, correct: 1, stars: 5,
-    tasks: [{ topic: "x", level: 0, correct: true, attempts: 1, wordId: "w-1" }, { topic: "x", level: 0, correct: false, attempts: 2, wordId: "w-2" }],
-  }, 5);
+  const kid = mediatorFor("kid");
+  let view = await kid.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "flashcards" });
+  for (let i = 0; i < 2 && view?.task; i++) {
+    const big = view.task.question.find((q) => typeof q === "object" && "big" in q) as { big: string };
+    const right = big.big === "die Mutter";
+    for (let t = 0; t < 2; t++) {
+      view = (await kid.send(SubmitAnswerCommand, { kidId: KID, text: right ? "la mère" : "falsch" })).view ?? null;
+      if (view!.task!.state !== "retry") break;
+    }
+    if (view!.hasNext) view = await kid.send(NextTaskCommand, { kidId: KID });
+  }
+  const end = await kid.send(FinishPracticeCommand, { kidId: KID });
+  assert.deepEqual([end?.right, end?.total], [1, 2]);
   const cards = await storage.readKidFile(KID, "flashcards.json", {});
   assert.deepEqual(Object.keys(cards).sort(), ["w-1", "w-2", "w-other"]);
   assert.equal(cards["w-other"].box, 3);
-  assert.equal((await storage.readKidFile(KID, "subjects.json", [])).find((s) => s.id === "fr")!.level, 3); // one step at a time
+  assert.ok(cards["w-1"].box > cards["w-2"].box);
 });
 
 test("files uploaded together are one material: one entry, one job, read in one go, approved once", async () => {

@@ -14,7 +14,6 @@ import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
 import { LOCATION_FILE, changeHome, configDir, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
-import * as jobs from "./jobs.ts";
 import { safeSvg, setMathPython } from "./claude.ts";
 import { installPlugin, requirementFiles } from "./plugin.ts";
 import { fixPath } from "./shellPath.ts";
@@ -34,21 +33,23 @@ import { listWorksheets } from "./learning.ts";
 import * as goals from "./goals.ts";
 import * as topics from "./topics.ts";
 import * as subjects from "./subjects.ts";
-import { recordPractice } from "./practiceResult.ts";
 import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { createUpdater, type Updater } from "./updates.ts";
 import { updateEngine } from "./updateEngine.ts";
 import { createTools } from "./tools.ts";
 import { toolsEngine } from "./toolsEngine.ts";
-import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
+import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, SettingsView, Subject, TopicLevel, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
 import { parentsLock } from "./infrastructure/auth/ParentsLock.ts";
 import { dataFolder } from "./infrastructure/persistence/DataFolder.ts";
 import { PARENTS_NEEDED } from "./application/behaviors/AuthorizationBehavior.ts";
 import { FOLDER_MISSING, FOLDER_MOVING } from "./application/behaviors/DataFolderBehavior.ts";
-import { mediatorFor, tellIbis } from "./presentation/compositionRoot.ts";
+import { jobRunner, mediatorFor, tellIbis } from "./presentation/compositionRoot.ts";
+import { inbox } from "./infrastructure/jobs/JsonJobRepository.ts";
 import { registerGoalChannels, type Register } from "./presentation/ipc/goalChannels.ts";
+import { registerJobChannels } from "./presentation/ipc/jobChannels.ts";
+import { recoverPracticeAlone, registerPracticeChannels } from "./presentation/ipc/practiceChannels.ts";
 import { registerTopicChannels } from "./presentation/ipc/topicChannels.ts";
 
 // IBIS_CONFIG_DIR (tests, trying things out): the window's own storage goes there too, so a fresh folder is a real first start.
@@ -208,20 +209,6 @@ handle("kids:delete", async (id: string) => {
 });
 
 handle("data:read", (id: string, name: KidFileName, fallback: KidFiles[KidFileName]) => storage.readKidFile(id, name, fallback));
-// A practice by itself (Practice page) is over: session, stars, flashcards and level (see practiceResult.ts).
-// A practice done alone: saved, and Ibis hears it like every other thing the kid does by hand.
-handle("session:save", async (id: string, session: Session, level?: number) => {
-  const kid = storage.checkId(id);
-  // goal and topic are only names to look up: anything that is not an id of this kid falls away
-  const goals = await storage.readKidFile(kid, "goals.json", []), all = await topics.readTopics(kid);
-  const ofSubject = (x: { id: string; subject?: string }, id: unknown) => x.id === id && x.subject === session.subject;
-  const clean: Session = { ...session, goalId: goals.some((g) => ofSubject(g, session.goalId) && g.status === "active") ? session.goalId : undefined, topicId: all.some((t) => ofSubject(t, session.topicId)) ? session.topicId : undefined };
-  const done = await recordPractice(kid, clean, typeof level === "number" ? level : undefined);
-  const subject = (await storage.readKidFile(kid, "subjects.json", [])).find((s) => s.id === session.subject);
-  const covers = topics.scopeText(all, goals, clean), n = (x: unknown) => Math.max(0, Math.floor(Number(x) || 0));
-  if (subject) await tellIbis(kid, { type: "PracticedAlone", right: n(session.correct), total: n(session.total), mode: session.mode === "flashcards" ? "flashcards" : "mixed", subjectName: subject.name, covers });
-  return done;
-});
 // The kid adds a subject on the Fächer page (see subjects.ts).
 handle("subjects:add", async (id: string, d: { name: string; book: string; color: string }) => {
   const kid = storage.checkId(id);
@@ -286,7 +273,7 @@ handle("settings:setMode", async (m: AppMode) => {
   if (m === "adults") await adultProfileId(); // adults learn with their own profile (the same as before, if there was one), not as a kid
   await refreshLock(m === "kids" ? await password.readFingerprint() : null);
   if (wasAdults && m === "kids") parentsLock.unlock(); // the parents are still in their area
-  if (m === "adults") jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals
+  if (m === "adults") jobRunner().approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals
   return settingsView();
 });
 handle("settings:setModel", async (model: string) => {
@@ -342,7 +329,7 @@ handle("settings:defaultFolder", async (pw: string) => {
 handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   folderChangeable();
   // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
-  if (how === "copy" && jobs.busyJobs() > 0) throw new KidError("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
+  if (how === "copy" && jobRunner().busyJobs() > 0) throw new KidError("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
   dataFolder.setMoving(true);
   ibisHosts.stopAll();
   try {
@@ -411,17 +398,17 @@ function startUpdates(): void {
     onChange: (view) => win?.webContents.send("update", view),
     canSave: () => !dataFolder.moving, // the old folder is being copied: lastCheck may wait
     // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
-    canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : dataFolder.moving ? FOLDER_MOVING : null),
+    canInstall: () => (jobRunner().busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : dataFolder.moving ? FOLDER_MOVING : null),
     beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
   });
   updater.start().catch((err) => console.error("[updates]", err));
 }
 
-handle("claude:avatar", (description: string) => jobs.drawAvatar(text(description, 300), storage.HOME));
+handle("claude:avatar", (description: string) => jobRunner().drawAvatar(text(description, 300), storage.HOME));
 
 // Material: no subject to choose first, Claude finds it. A text works like a photo.
 // All files of one upload are one material (one job, one approval). From a subject or topic page the
-// upload carries it as context: the material keeps that subject and topic (checked in jobs.ts).
+// upload carries it as context: the material keeps that subject and topic (checked in infrastructure/jobs/JobRunner.ts).
 const materialContext = (c: unknown): MaterialContext | undefined => {
   const x = c && typeof c === "object" ? (c as MaterialContext) : undefined;
   if (!x?.subjectId) return undefined;
@@ -445,7 +432,7 @@ handle("material:upload", async (id: string, files: { name: string; bytes: Array
     for (const [i, f] of files.entries()) { await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: "wx", flush: storage.FSYNC }); written.push(saved[i]); } // never over another file
     await storage.syncFolder(folder);
     // Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude works in the background.
-    await jobs.readMaterial(kid, saved, () => win?.webContents.send("news", "inbox"), materialContext(context));
+    await jobRunner().readMaterial(kid, saved, () => win?.webContents.send("news", "inbox"), materialContext(context));
   } catch (e) {
     await Promise.all(written.map((n) => fs.rm(path.join(folder, n), { force: true }))); // no files without their material
     throw e;
@@ -453,7 +440,7 @@ handle("material:upload", async (id: string, files: { name: string; bytes: Array
   return true;
 });
 handle("material:text", async (id: string, value: string, context?: MaterialContext) => {
-  await jobs.addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox"), materialContext(context));
+  await jobRunner().addMaterialText(storage.checkId(id), text(value, 4000), () => win?.webContents.send("news", "inbox"), materialContext(context));
   return true;
 });
 // The kid may correct subject, topics and goal while material waits; the parents always.
@@ -476,19 +463,13 @@ handle("material:withdraw", async (id: string, materialId: string) => { parentsO
 handle("exercises:make", async (id: string, subjectId: string, topicId: string) => {
   // Waits until the job is written: a topic that is gone is an error the page shows. Claude works in the background.
   const kid = storage.checkId(id);
-  const job = await jobs.makeExercises(kid, text(subjectId, 20), () => win?.webContents.send("news", "inbox"), text(topicId, 60));
+  const job = await jobRunner().makeExercises(kid, text(subjectId, 20), () => win?.webContents.send("news", "inbox"), text(topicId, 60));
   await tellIbis(kid, { type: "ExercisesRequested", ...(job.topicId ? { topicId: job.topicId } : {}), jobId: job.id });
   return true;
 });
-handle("inbox:list", (id: string) => jobs.inbox(id));
+handle("inbox:list", (id: string) => inbox(id));
 handle("inbox:retry", async (id: string, jobId: string) => {
-  jobs.retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
-  return true;
-});
-handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }) => {
-  parentsOnly();
-  await jobs.decide(id, jobId, approve, newSubject ? { name: text(newSubject.name, 30), color: text(newSubject.color, 7) } : undefined);
-  win?.webContents.send("news", "inbox"); // e.g. the number next to «Freigaben»
+  jobRunner().retryJob(storage.checkId(id), String(jobId), () => win?.webContents.send("news", "inbox")).catch(() => {});
   return true;
 });
 
@@ -501,6 +482,8 @@ const viaMediator: Register = (channel, run) => {
 };
 registerGoalChannels(viaMediator, mediatorFor("kid"));
 registerTopicChannels(viaMediator, mediatorFor("kid"));
+registerPracticeChannels(viaMediator, mediatorFor("kid"));
+registerJobChannels(viaMediator, mediatorFor("kid"), () => win?.webContents.send("news", "inbox"));
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({
@@ -562,7 +545,7 @@ handle("worksheets:list", (id: string) => listWorksheets(storage.checkId(id)));
 handle("worksheets:return", async (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => {
   if (!/^ws-[a-z0-9-]+$/.test(String(sheetId))) throw new Error("Invalid worksheet");
   if (!(file?.bytes instanceof ArrayBuffer) || file.bytes.byteLength > 25_000_000) throw new KidError("Das Foto ist zu gross.");
-  await jobs.returnWorksheet(storage.checkId(id), String(sheetId), { name: text(file.name, 80), bytes: file.bytes }, () => win?.webContents.send("news", "worksheets"));
+  await jobRunner().returnWorksheet(storage.checkId(id), String(sheetId), { name: text(file.name, 80), bytes: file.bytes }, () => win?.webContents.send("news", "worksheets"));
   return true;
 });
 handle("worksheets:open", (id: string, sheetId: string) => {
@@ -593,6 +576,7 @@ app.whenReady().then(async () => {
     await goals.syncAppointments(kid.id).catch(() => 0);
     await storage.removeLeftoverTemp(kid.id).catch(() => 0);
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+    await recoverPracticeAlone(mediatorFor("app"), kid.id).catch((e) => { console.error("[practice] recovering a practice alone failed", e); return false; });
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
   }
   // Usually a moment only: the window knows at once whether Claude Code is ready. At most 3 s (a hanging
@@ -601,9 +585,9 @@ app.whenReady().then(async () => {
   openWindow();
   startUpdates(); // looks for a newer version on GitHub soon, then every few hours
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
-  jobs.resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
+  jobRunner().resumeJobs(() => win?.webContents.send("news", "inbox")).catch(() => {});
   // Adults: material that was left waiting (switched from kids, or the app stopped before approving) is approved now.
-  jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
+  jobRunner().approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {});
 });
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => { updater?.stop(); tools.stop(); ibisHosts.stopAll(); });

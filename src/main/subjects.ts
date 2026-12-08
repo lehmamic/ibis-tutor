@@ -1,7 +1,7 @@
 // subjects.ts – Making and removing subjects (subjects.json).
 //
 // A subject is made in three ways: the parents tick it when adding a kid (index.ts), the kid adds one on
-// the Fächer page, or approved material needs a new one (jobs.ts). It is removed in one way only: a
+// the Fächer page, or approved material needs a new one (application/jobs/decide.ts). It is removed in one way only: a
 // subject that was made for material (fromMaterial) goes away when that material moved to another
 // subject and nothing else uses it. Its topics go with it. So no id in a job, a word or a topic ever
 // points to a subject that is gone.
@@ -10,7 +10,7 @@
 // caller to hold it.
 
 import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
-import { inbox } from "./jobs.ts";
+import { inbox } from "./infrastructure/jobs/JsonJobRepository.ts";
 import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
 import { sameName } from "../shared/topics.ts";
 import type { Subject } from "../shared/types.ts";
@@ -49,17 +49,6 @@ export function addSubject(kidId: string, input: { name: string; color?: string;
     if ((await readKidFile(kidId, "subjects.json", [])).some((s) => sameName(s.name, name))) throw new KidError(`Das Fach «${name}» gibt es schon.`);
     return findOrMakeSubjectNow(kidId, input, false);
   });
-}
-
-// The level after a practice (self practice or with Ibis): at most one step up or down at a time.
-export async function setLevelNow(kidId: string, subjectId: string, level: number): Promise<void> {
-  const subjects = await readKidFile(kidId, "subjects.json", []);
-  const s = subjects.find((x) => x.id === subjectId);
-  if (!s || !Number.isFinite(level)) return;
-  const next = Math.min(5, Math.max(1, s.level - 1, Math.min(s.level + 1, Math.round(level))));
-  if (next === s.level) return;
-  s.level = next;
-  await writeKidFile(kidId, "subjects.json", subjects);
 }
 
 // Approved material moved from one subject to another: the count and stumbling blocks move along (blocks that

@@ -3,7 +3,7 @@
 import path from "node:path";
 import { kidFolder, readJson, readKidFile, recentSessions, writeKidFile } from "../../storage.ts";
 import { listWorksheets } from "../../learning.ts";
-import { inbox, saveJob } from "../../jobs.ts";
+import { inbox, saveJob } from "../jobs/JsonJobRepository.ts";
 import { materialList } from "../../material.ts";
 import { sheetTopic } from "../../../shared/topics.ts";
 import type { ContentRetag, ITopicContent, MaterialOfTopic, TopicContent } from "../../application/abstractions/ITopicContent.ts";
@@ -41,14 +41,15 @@ export class FileTopicContent implements ITopicContent {
     // own writers (checking a returned sheet) never race with a merge.
   }
 
-  async usesTopic(kidId: string, topics: TopicProps[], isHere: (topicId: string | undefined) => boolean): Promise<boolean> {
-    const practice = await readJson<{ topicId?: string; topicIds?: string[] } | null>(path.join(kidFolder(kidId), "tutor", "current.json"), null);
+  async usesTopic(kidId: string, topics: TopicProps[], isHere: (topicId: string | undefined) => boolean, leavingJob?: string): Promise<boolean> {
+    type Open = { topicId?: string; topicIds?: string[] } | null;
+    const open = await Promise.all(["current.json", "alone.json"].map((f) => readJson<Open>(path.join(kidFolder(kidId), "tutor", f), null)));
     const [words, tasks, jobs, sheets] = await Promise.all([readKidFile(kidId, "words.json", []), readKidFile(kidId, "tasks.json", []), inbox(kidId), listWorksheets(kidId)]);
     return (
-      [...(practice?.topicIds ?? []), practice?.topicId].some(isHere) ||
+      open.some((practice) => [...(practice?.topicIds ?? []), practice?.topicId].some(isHere)) ||
       words.some((w) => isHere(w.topicId)) ||
       tasks.some((t) => isHere(t.topicId)) ||
-      jobs.some((j) => isHere(j.topicId) && j.status !== "rejected" && j.status !== "failed") ||
+      jobs.some((j) => j.id !== leavingJob && isHere(j.topicId) && j.status !== "rejected" && j.status !== "failed") ||
       sheets.some((w) => isHere(sheetTopic(topics, w, tasks)?.id))
     );
   }

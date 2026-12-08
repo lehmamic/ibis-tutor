@@ -140,3 +140,12 @@ export const repeatStart = (p: StartLike & { topicIds?: string[]; again?: StartL
   const topicId = p.topicId ?? (p.topicIds?.length === 1 ? p.topicIds[0] : undefined); // a view has one topicId, a saved practice topicIds
   return p.stepId ? { stepId: p.stepId } : topicId ? { topicId } : p.goalId ? { goalId: p.goalId } : p.subjectId ? { subjectId: p.subjectId } : {};
 };
+
+// What a practice covered, in words for Ibis: its goal and topics by name ("" is the whole subject). The one way
+// every message names a practice (the start, the end, the last sessions, a practice done alone), so Ibis never
+// gets a bare id or a scope that differs from what was practised.
+export function scopeText(topics: (TopicLike & { name: string })[], goals: { id: string; title: string }[], p: { goalId?: string; topicId?: string; topicIds?: string[] }): string {
+  const ids = liveScope(topics, p.topicIds ?? (p.topicId ? [p.topicId] : []));
+  const goal = p.goalId ? goals.find((g) => g.id === p.goalId) : undefined;
+  return [goal && `goal "${goal.title}"`, ids.length && `topics ${ids.map((id) => `"${topics.find((t) => t.id === id)?.name}"`).join(", ")}`].filter(Boolean).join(", ");
+}
