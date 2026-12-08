@@ -237,7 +237,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     job = { kind, running: true, output: "" };
     const handle = engine.start(cmd, args, {
       output(text) {
-        if (!job || job.kind !== kind) return;
+        if (!job || job.kind !== kind || running !== handle) return; // late output of a cancelled job stays out
         const output = (job.output + stripAnsi(text)).slice(-KEEP_OUTPUT);
         const url = kind === "login" ? loginUrl(output) ?? job.url : undefined; // the old one may have scrolled out of the kept output
         job = { ...job, output, url, codeWanted: kind === "login" && /paste code/i.test(output) };
@@ -245,6 +245,8 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       },
       async exit(code, missing) {
         if (running !== handle) return; // cancelled or timed out before
+        if (timer) clearTimeout(timer); // the process ended: the check after it is no timeout
+        timer = null;
         const result = await done(code, missing); // still "running" meanwhile: no second job, «Abbrechen» still works
         if (running !== handle) return;
         finish(result.ok, result.error);
