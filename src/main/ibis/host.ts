@@ -189,13 +189,10 @@ export class IbisHost {
 
   setPage(page: string): void { this.page = page; }
 
-  // Claude Code is ready again (installed or logged in from the app). On screen: Ibis greets at once.
-  // Not on screen: the next open starts a talk (no talk for a kid who is not there).
-  claudeBack(onScreen = true): void {
-    if (!this.offSince) return;
-    this.offSince = 0;
-    if (onScreen) this.open(this.page);
-  }
+  // Claude Code is ready again (installed or logged in from the app): no waiting for RETRY_AFTER_MS.
+  // The talk starts at the next open; the Ibis panel on screen opens at once (IbisPanel.tsx), so only the kid
+  // who is there gets a greeting.
+  claudeBack(): void { this.offSince = 0; }
 
   kidSays(text: string, page: string): void {
     const t = String(text).trim().slice(0, 500);

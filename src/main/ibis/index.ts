@@ -67,9 +67,8 @@ export function stop(kidId: string): void {
 }
 
 // Claude Code was just installed or logged in: every Ibis may try again at once (not only after RETRY_AFTER_MS).
-// Only the kid on screen gets a greeting now; the others start when their panel opens.
-export function claudeReady(onScreen: string | null): void {
-  for (const [kidId, h] of hosts) h.claudeBack(kidId === onScreen);
+export function claudeReady(): void {
+  for (const h of hosts.values()) h.claudeBack();
 }
 
 export function stopAll(): void {

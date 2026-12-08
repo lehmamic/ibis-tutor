@@ -15,7 +15,7 @@ test("mathShell: Bash only for the scripts, in a sandbox without internet and wi
   assert.deepEqual(shell.sandbox, {
     enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
     filesystem: {
-      denyRead: ["~/", "/data", path.dirname(shell.scratch)], allowRead: ["/data/claude-plugin", "/data/kids/levin", shell.scratch, "/cfg/python", "/base"],
+      denyRead: ["~/", "/Users", "/Volumes", "/data", path.dirname(shell.scratch)], allowRead: ["/data/claude-plugin", "/data/kids/levin", shell.scratch, "/cfg/python", "/base"],
       denyWrite: ["/data", "/data/kids/levin"], allowWrite: [shell.scratch], // the kid's data files stay untouched
     },
   });

@@ -138,11 +138,12 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   const view = (): ToolsView => ({
     claude, job,
     // Python is ready, but Claude Code is too old to get the scripts (see mathPython()): the window says so.
-    python: python.state === "ready" && claude.state === "ready" && claude.version && !sandboxOk(claude) ? { ...python, claudeTooOld: true } : python,
+    python: python.state === "ready" && claude.state === "ready" && !sandboxOk(claude) ? { ...python, claudeTooOld: true } : python,
     installCommand: installCommand(engine.platform),
     terminal: engine.platform === "darwin",
   });
-  const changed = () => { const v = view(); push(v); for (const fn of listeners) fn(v); };
+  // The engine room hears it first (Ibis may start again), then the window (its Ibis panel opens a talk).
+  const changed = () => { const v = view(); for (const fn of listeners) fn(v); push(v); };
 
   async function checkNow(): Promise<ToolsView> {
     await Promise.all([checkClaude(), checkPython()]);

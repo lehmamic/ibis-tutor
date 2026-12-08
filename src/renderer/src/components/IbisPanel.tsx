@@ -33,6 +33,13 @@ export function IbisPanel({ page }: { page: string }) {
   // This is the kid's view: a parents' password typed in the window must not stay open after it.
   const closeSetup = () => { setSetup(false); ibis.parentLogout(); };
   const problem = claudeProblem(tools);
+  // Claude Code just became ready (installed or logged in): this panel is on screen, so Ibis greets now.
+  const claudeOk = tools?.claude.state === "ready";
+  const wasOk = useRef<boolean | null>(null); // null: not known yet (no answer, or still checking)
+  useEffect(() => {
+    if (claudeOk && wasOk.current === false && profile) ibis.ibisOpen(profile.id, ibisPageName(page));
+    if (tools && tools.claude.state !== "checking") wasOk.current = claudeOk;
+  }, [claudeOk, tools, profile, page]);
   const list = useRef<HTMLDivElement>(null);
   const messages = view?.messages ?? [];
   const busy = view?.status === "starting" || view?.status === "thinking";

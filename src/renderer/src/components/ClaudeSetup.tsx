@@ -136,7 +136,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
           )}
           detail={(
             <>
-              {python.state === "ready" && python.claudeTooOld && <Muted $small>Claude Code ist zu alt für die Rechen-Werkzeuge. Aktualisiere es im Terminal mit «claude update», danach «Erneut prüfen».</Muted>}
+              {python.state === "ready" && python.claudeTooOld && <Muted $small>Diese Version von Claude Code kann die Rechen-Werkzeuge nicht sicher ausführen. Aktualisiere es im Terminal mit «claude update», danach «Erneut prüfen».</Muted>}
               {python.state === "missing" && !busy && (
                 <Stack $gap="var(--space-2)">
                   <Muted $small>{python.xcode

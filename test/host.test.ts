@@ -249,28 +249,17 @@ test("without Claude, the panel says Ibis cannot answer, and the app is asked to
   host.close();
 });
 
-test("when Claude Code is ready again (installed or logged in from the app), Ibis greets at once", () => {
+test("when Claude Code is ready again, Ibis may start at once, but only when its panel opens (the kid is there)", () => {
   const { host, fakes, last } = setUp();
   host.open("plan");
   fakes[0].job.onExit("Claude Code ist nicht installiert.");
   assert.equal(last().status, "off");
   host.claudeBack();
+  assert.equal(fakes.length, 1); // nobody asked yet: no talk in the background
+  assert.notEqual(last().status, "off");
+  host.open("plan"); // the panel on screen opens (IbisPanel does this when Claude becomes ready)
   assert.equal(fakes.length, 2); // a new talk, without waiting for the retry time
   assert.match(fakes[1].sent[0], /plan/i);
-  assert.notEqual(last().status, "off");
-  host.claudeBack(); // Claude was there all the time: nothing new starts
-  assert.equal(fakes.length, 2);
-  host.close();
-});
-
-test("when Claude Code is ready again, a kid who is not on screen gets no talk until the panel opens", () => {
-  const { host, fakes } = setUp();
-  host.open("plan");
-  fakes[0].job.onExit("Claude Code ist nicht installiert.");
-  host.claudeBack(false);
-  assert.equal(fakes.length, 1); // nobody is there: no talk
-  host.open("today");
-  assert.equal(fakes.length, 2); // the panel opened: Ibis starts at once, no retry time left
   host.close();
 });
 

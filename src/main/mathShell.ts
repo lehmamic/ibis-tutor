@@ -44,8 +44,9 @@ export function mathShell(python: MathPython | null, skills: string[], plugin: s
       // denyWrite wins over allowWrite, so the scratch folder must be outside the kid's folder.
       // The data folder (parents.json, other kids) is closed too, also when it is not in the home folder.
       // allowRead wins over denyRead: the skills and this kid's folder stay readable.
-      // The scratch folders of the other kids too.
-      filesystem: { denyRead: ["~/", path.dirname(plugin), path.dirname(scratch)], allowRead: [plugin, folder, scratch, ...python.readable], denyWrite: [path.dirname(plugin), folder], allowWrite: [scratch] }, // the whole data folder: the skills every kid uses, too
+      // Closed for reading: all users' folders and external drives (old copies of the data folder, other people's
+      // files), the data folder wherever it is, and the scratch folders of the other kids.
+      filesystem: { denyRead: ["~/", "/Users", "/Volumes", path.dirname(plugin), path.dirname(scratch)], allowRead: [plugin, folder, scratch, ...python.readable], denyWrite: [path.dirname(plugin), folder], allowWrite: [scratch] }, // the whole data folder: the skills every kid uses, too
     },
     note: [
       "You may run the Python scripts of the skills with Bash, and nothing else. Write the command like this, with full paths:",
