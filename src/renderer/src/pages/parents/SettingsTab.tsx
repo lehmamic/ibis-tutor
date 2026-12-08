@@ -34,11 +34,8 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         {(mode === "kids" || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
       </Group>
 
-      <Group title="Werkzeuge" about={CLAUDE_ABOUT}>
+      <Group title="Claude" about={CLAUDE_ABOUT}>
         <ClaudeSetup />
-      </Group>
-
-      <Group title="Claude" about="Ein Wechsel gilt ab dem nächsten Gespräch.">
         <ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />
       </Group>
 
@@ -297,7 +294,7 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
   }
 
   return (
-    <Setting name="Modell" hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen."
+    <Setting name="Modell" hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Gespräch."
       control={() => (
         <Select aria-label="Modell" disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
           if (v === OTHER) return setOther(true);

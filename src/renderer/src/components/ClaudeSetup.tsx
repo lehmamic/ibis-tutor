@@ -1,6 +1,6 @@
 // ClaudeSetup.tsx – Is Claude Code there and logged in? If not: install it and log in, right here.
 // Two rows for a SettingsCard: «Claude Code» and «Anmeldung». The same rows are on the settings page
-// (group «Werkzeuge»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
+// (group «Claude»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
 // opens from the Ibis panel. The engine room does the work (src/main/tools.ts).
 //
 // Installing and logging in use the parents' Claude account: in the kids mode they need the parents' password.

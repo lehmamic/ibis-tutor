@@ -55,7 +55,7 @@ npm run typecheck  # TypeScript prüft alle Dateien
 node scripts/live-ibis.ts  # spielt ein Kind gegen das echte Claude Code (dauert ca. 2 Minuten)
 ```
 
-Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal, oder in der App unter Einstellungen → «Werkzeuge»). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
+Für die Claude-Funktionen muss [Claude Code](https://claude.com/claude-code) installiert und angemeldet sein (`claude` im Terminal, oder in der App unter Einstellungen → «Claude»). Ohne Claude Code startet die App, aber Ibis fehlt (Chat, Lernplan, Übungen, Arbeitsblätter, Material lesen).
 
 Beim Entwickeln läuft die App im Electron-Programm aus `node_modules`. Damit der Mac in der Menüleiste und bei Cmd-Tab «Ibis Tutor» mit unserem Icon zeigt statt «Electron», benennt `scripts/dev-app-name.ts` dieses Programm nach jedem `npm install` um und signiert es neu (nur auf dem Mac, nur in `node_modules`).
 
@@ -95,7 +95,7 @@ Aus dem Finder gestartet, kennt eine App den `PATH` aus dem Terminal nicht. Dami
 
 Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`, `claude auth status --json`; Regeln in `src/main/tools.ts`, die Programme startet `src/main/toolsEngine.ts`):
 
-- Fehlt Claude Code oder ist es nicht angemeldet, kommt vor allem anderen der Bildschirm «Ibis einrichten». «Später» geht ohne Ibis weiter, bis zum nächsten Start. Dieselben zwei Zeilen stehen in den Einstellungen unter «Werkzeuge» und im Fenster, das die Ibis-Spalte mit «Einrichten» öffnet.
+- Fehlt Claude Code oder ist es nicht angemeldet, kommt vor allem anderen der Bildschirm «Ibis einrichten». «Später» geht ohne Ibis weiter, bis zum nächsten Start. Dieselben zwei Zeilen stehen in den Einstellungen unter «Claude» und im Fenster, das die Ibis-Spalte mit «Einrichten» öffnet.
 - **Installieren** startet erst nach einem «Ja, installieren»: den offiziellen Installer `curl -fsSL https://claude.ai/install.sh | bash` (Windows: `irm https://claude.ai/install.ps1 | iex`). Er braucht weder Homebrew noch Node noch ein Administrator-Passwort und legt `claude` nach `~/.local/bin`. Wer lieber selbst tippt, bekommt den Befehl zum Kopieren oder öffnet ihn im Terminal (Mac: eine `.command`-Datei).
 - **Anmelden** startet `claude auth login`: Die Anmeldeseite öffnet sich im Browser, danach geht es in der App von selbst weiter. Zeigt die Seite einen Code, wird er in der App eingefügt. Klappt es nicht, geht es auch im Terminal.
 - Installieren und Anmelden brauchen im Modus «Kinder» das Eltern-Passwort (es ist das Claude-Konto der Eltern). Vor dem ersten Passwort, also beim allerersten Start, ist es offen.

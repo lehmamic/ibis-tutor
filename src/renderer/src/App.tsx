@@ -143,7 +143,7 @@ function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) 
         <SettingsCard><ClaudeSetup /></SettingsCard>
         <Row>
           {ready ? <Button onClick={onDone}>Weiter</Button> : <Button $variant="ghost" onClick={onDone}>Später</Button>}
-          {!ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>}
+          {!ready && <Muted $small>In den Einstellungen unter «Claude» geht es auch später.</Muted>}
         </Row>
       </Stack>
     </Center>
