@@ -27,4 +27,4 @@ Never change the files in `.agents/skills/` by hand: an update would overwrite t
 - The folder `agents/` is left out (settings for other AI tools).
 - A skill with `scripts/` gets a link `.venv` to the app's own Python folder, so its commands (`.venv/bin/python3 scripts/…`) work as written. Claude may run them only in a sandbox (`src/main/mathShell.ts`); the packages come from the skill's `scripts/requirements.txt` (`src/main/tools.ts`).
 
-The copy in the data folder is only made again when a file of the skills changed or a `SKILL.md` is missing (hash in `claude-plugin/.installed`). If you change how `plugin.ts` adapts the skills, raise `ADAPT_VERSION` there.
+The app copies the skills into the data folder again at every start, so the copy always fits the app version.

@@ -41,7 +41,7 @@ export function commonArgs(tools: string[], allowed: string[], folder: string, i
     "--no-session-persistence",      // keep nothing afterwards
     "--strict-mcp-config",           // no other MCP servers
     "--setting-sources", "project",  // skip the user's settings, skills, plugins and CLAUDE.md
-    "--settings", JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox } : {}) }),
+    "--settings", JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox, env: shell.env } : {}) }),
     ...(plugin ? ["--plugin-dir", plugin, "--add-dir", plugin] : []), // --add-dir: Claude may read the skills' extra files
     ...(shell ? ["--add-dir", shell.scratch] : []),                   // and the pictures the scripts made
   ];
