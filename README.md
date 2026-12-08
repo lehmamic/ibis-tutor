@@ -143,7 +143,7 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |
 | `claude-plugin/` | Skills für Claude Code (Material lesen, Übung führen, unterrichten, Mathe prüfen) |
 | `test/` | Automatische Tests |
-| `docs/` | Brainstorming, Architektur, Vorgeschichte |
+| `docs/` | Brainstorming, Architektur, Entscheide (ADRs in `docs/adr/`), Vorgeschichte |
 | `prototype/` | Der erste klickbare Prototyp (nur zum Anschauen) |
 | `reference/lernstation/` | Code der alten Lernstation als Vorlage |
 

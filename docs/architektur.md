@@ -1,5 +1,7 @@
 # Wie Ibis Tutor gebaut ist
 
+Diese Seite beschreibt, wie der Code heute aussieht. Wohin er sich entwickelt (vier Schichten, Mediator, Domain Events), steht in den Entscheiden in [`docs/adr/`](adr/index.md).
+
 ## Das Bild im Kopf
 
 Ibis Tutor ist wie ein Restaurant:

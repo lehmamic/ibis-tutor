@@ -2,14 +2,19 @@
 
 Lern-App für Kinder (Levin, 11, baut mit). Sie folgt dem Magpie-Prinzip: Dateien in `~/.ibis-tutor` sind das System of Record, die Bedienung läuft über gezielte Oberflächen, und der Chat ist nur Support. Claude Code (Ibis) begleitet alles wie ein Nachhilfelehrer: Lernziele, Lernplan, Übungen, Arbeitsblätter. Es sitzt in einer Spalte auf jeder Seite und steuert die Oberfläche über den MCP-Server `ibis` im Hauptprozess (`src/main/ibis/`). Die Arbeit ist in kurze Gespräche geschnitten (talk, practice, Jobs); das Gedächtnis liegt in Dateien (Plan, Lernjournal, Ereignisse). Siehe `README.md` und `docs/architektur.md`.
 
-- Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak. Den Aufbau gleich halten wie im DM-Tool (`~/Data/Repositories/DM-Tool/src/studio`).
+- Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak.
+- Architektur: Die Entscheide stehen als ADRs in `docs/adr/`. Sie gelten und werden nicht neu verhandelt; wer etwas ändern will, schreibt ein neues ADR, das das alte ablöst.
+  - `src/main` hat vier Schichten als Ordner: `domain` (Aggregate, Regeln, Domain Events, kein IO), `application` (`<aggregat>/commands|queries/<UseCase>`, `abstractions`, `behaviors`), `infrastructure` (Dateien, Claude, PDF, Updates), `presentation` (IPC, MCP, Composition Root). Abhängigkeiten zeigen nur nach innen (ADR 001).
+  - IPC-Kanäle und MCP-Tools schicken nur Commands oder Queries an den Mediator; Validierung, Elternrechte, Sperren, Speichern und Events machen die Behaviors (ADR 002, ADR 003).
+  - Kein Rust und keine nativen Module ohne neues ADR (ADR 004).
+  - Das ist das Zielbild. Bestehender Code zieht schrittweise um (CA 4–8). Sobald Mediator und Schichtordner stehen (CA 4/5), entstehen neue Use Cases nur noch dort. Bis dahin gelten die bestehenden Wege (siehe Claude-Integration).
 - Code, Bezeichner, Kommentare, MCP-Tools (Namen, Beschreibungen, Parameter) und Anweisungen an Claude (System-Prompts, Skills) auf Englisch, einfach formuliert (Levin liest mit). Texte in der App und alles, was das Kind von Claude liest, auf Deutsch (Schweizer Schreibweise, ss).
 - Claude-Integration:
   - Die Skills liegen im Plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:teach`, `ibis:solve-math-rigorously`) und gehen mit `--plugin-dir` an jeden Claude-Aufruf. `teach` und `solve-math-rigorously` sind Kopien, Herkunft und Änderungen in `claude-plugin/VENDORED.md`.
   - Jeder Claude-Aufruf läuft mit `--setting-sources project` und `--strict-mcp-config`: keine Skills, Plugins, Hooks, MCP-Server oder `CLAUDE.md` vom Rechner.
   - Claude bestimmt den Ablauf, aber der Hauptprozess prüft die Antworten (`src/shared/check.ts`), zeigt Lösungen erst nach der Aufgabe und nimmt nur freigegebene Aufgaben oder geprüfte Varianten davon (`cleanTask`).
-  - Neue MCP-Tools gehören in `src/main/ibis/talkTools.ts` oder `practiceTools.ts`, mit einem Test in `test/talk.test.ts` oder `test/practice.test.ts`.
-  - Was das Kind von Hand tut, wird ein Ereignis (`pushEvent`), damit Ibis es erfährt. Pläne von Ibis prüft `src/shared/plan.ts`.
+  - Bis zum Umzug (ADR 002): Neue MCP-Tools gehören in `src/main/ibis/talkTools.ts` oder `practiceTools.ts`, mit einem Test in `test/talk.test.ts` oder `test/practice.test.ts`.
+  - Was das Kind von Hand tut, wird ein Ereignis, damit Ibis es erfährt (bis zum Umzug mit `pushEvent`, danach als Domain Event, ADR 003). Pläne von Ibis prüft `src/shared/plan.ts`.
   - Hintergrund-Jobs und laufende Übungen müssen einen Absturz überstehen (Job-Datei vor dem Start, `tutor/current.json`).
   - Live-Test gegen das echte Claude Code: `node scripts/live-ibis.ts` (nicht Teil von `npm test`).
 - Datenordner `~/.ibis-tutor` (bis 1.0.0-alpha.2 `~/.ibis-studio`): Jede Änderung an Dateistruktur oder Dateiformaten wird beim App-Start automatisch migriert. Ibis darf nie abstürzen oder Fehler zeigen, weil der Ordner von einer älteren Version stammt.
