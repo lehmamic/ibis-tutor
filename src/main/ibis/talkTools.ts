@@ -1,11 +1,16 @@
 // talkTools.ts – The tools Claude gets in a talk episode (planning, greeting, questions).
 // Claude sees them as mcp__ibis__get_overview, mcp__ibis__say …
-// Every tool calls a method of the TalkEpisode or of goals.ts, so changes show up at once.
+// Every tool calls a method of the TalkEpisode or sends a command to the mediator, so changes show up at once.
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { toolMaker } from "./toolMaker.ts";
-import { addGoal, dropGoal, planGoal, updateGoal, updateStep } from "../goals.ts";
+import { mediatorFor } from "../presentation/compositionRoot.ts";
+import { AddGoalCommand } from "../application/goals/commands/AddGoal.ts";
+import { UpdateGoalCommand } from "../application/goals/commands/UpdateGoal.ts";
+import { RemoveGoalCommand } from "../application/goals/commands/RemoveGoal.ts";
+import { PlanGoalCommand } from "../application/goals/commands/PlanGoal.ts";
+import { UpdatePlanStepCommand } from "../application/goals/commands/UpdatePlanStep.ts";
 import { checkTopicFor, findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
 import { addMaterialText } from "../jobs.ts";
@@ -30,11 +35,12 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     { page: z.string(), focus: z.string().optional() }, (a) => talk.openPage(a.page, a.focus));
 
   const id = talk.kidId;
+  const ibis = mediatorFor("ibis");
   const stepKind = z.enum(["practice", "flashcards", "worksheet", "practiceTest", "review", "homework"]);
 
   tool("add_goal", "Add a learning goal: an exam (kind exam, needs date YYYY-MM-DD) or a topic to learn (kind topic, date optional). topicIds: the topics of the subject it is about (ids from get_overview); practice and worksheets for it stay inside them. topics: what comes in it, one line each. It gets a first plan by the fixed rule; change it with plan_goal.",
     { title: z.string(), subject: z.string(), kind: z.enum(["exam", "topic"]), date: z.string().optional(), topics: z.array(z.string()).optional(), topicIds: z.array(z.string()).max(10).optional() },
-    (a) => addGoal(id, a, "ibis"));
+    (a) => ibis.send(AddGoalCommand, { ...a, kidId: id }));
 
   tool("ask_days", "Planning together, step 1: show the kid a small form with the days until the exam (or until `to`), where it picks how many minutes it has each day (0 = no time). Its answer is saved and comes back as a [kid] (form) message. Free week days are shown as free.",
     { text: z.string(), goalId: z.string().optional(), to: z.string().optional() }, (a) => talk.askDays(a));
@@ -44,18 +50,18 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
 
   tool("update_goal", "Change a goal when the kid tells you (exam moved, other topics, new title). topicIds replaces the topics it is about. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
     { goalId: z.string(), title: z.string().optional(), date: z.string().optional(), topics: z.array(z.string()).optional(), topicIds: z.array(z.string()).max(10).optional() },
-    (a) => updateGoal(id, a.goalId, a, "ibis"));
+    (a) => ibis.send(UpdateGoalCommand, { ...a, kidId: id }));
 
   tool("drop_goal", "Delete a goal (e.g. the exam was cancelled). Only when the kid clearly wants it. Its open steps go away.",
-    { goalId: z.string() }, async (a) => { await dropGoal(id, a.goalId, "ibis"); return "Deleted."; });
+    { goalId: z.string() }, async (a) => { await ibis.send(RemoveGoalCommand, { kidId: id, goalId: a.goalId }); return "Deleted."; });
 
   tool("plan_goal", "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none).",
     { goalId: z.string(), steps: z.array(z.object({ date: z.string(), minutes: z.number(), kind: stepKind, title: z.string(), focus: z.array(z.string()).optional(), topicId: z.string().optional() })).max(30) },
-    (a) => planGoal(id, a.goalId, a.steps));
+    (a) => ibis.send(PlanGoalCommand, { kidId: id, goalId: a.goalId, steps: a.steps }));
 
   tool("update_step", "Change one plan step: tick it off (done), skip it, open it again, move it to another date, or set the medium of a practice test (paper or screen).",
     { stepId: z.string(), status: z.enum(["open", "done", "skipped"]).optional(), date: z.string().optional(), medium: z.enum(["paper", "screen"]).optional() },
-    (a) => updateStep(id, a.stepId, a, "ibis"));
+    (a) => ibis.send(UpdatePlanStepCommand, { ...a, kidId: id }));
 
   // The scope asked for: a step's (its topic, else its goal's topics), or one topic, else the whole subject.
   const scopeOf = async (subject: Subject, a: { stepId?: string; topicId?: string }): Promise<string[] | undefined> => {
