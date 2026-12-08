@@ -13,10 +13,10 @@ import { DEFAULT_AVATAR } from "../shared/avatars.ts";
 import * as storage from "./storage.ts";
 import * as password from "./password.ts";
 import * as settings from "./settings.ts";
-import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
+import { LOCATION_FILE, changeHome, configDir, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
 import * as jobs from "./jobs.ts";
-import { safeSvg } from "./claude.ts";
-import { installPlugin } from "./plugin.ts";
+import { safeSvg, setMathPython } from "./claude.ts";
+import { installPlugin, requirementFiles } from "./plugin.ts";
 import { fixPath } from "./shellPath.ts";
 import { MIGRATIONS, migrate } from "./migrations/index.ts";
 import * as ibisHosts from "./ibis/index.ts";
@@ -380,10 +380,14 @@ handle("updates:install", async () => {
 // ---------- Claude Code on this computer (see tools.ts) ----------
 // Checking is open to everyone (the Ibis panel says why Ibis is missing). Installing and logging in are for the parents:
 // they use the parents' Claude account. Before the very first password (first start) nobody can unlock, so it is open.
-const tools = createTools(toolsEngine(), (view) => win?.webContents.send("tools", view));
+// Python for the skills' scripts lives in the app's config folder, not in the data folder: it belongs to this
+// computer (about 110 MB), and backups or a move of the data folder should not copy it.
+const PYTHON_VENV = path.join(configDir(), "python");
+const tools = createTools(toolsEngine(), (view) => win?.webContents.send("tools", view), { venv: PYTHON_VENV, requirements: requirementFiles });
 const toolsParentsOnly = async () => { if (await password.hasPassword()) parentsOnly(); };
 let claudeWasReady = false;
 tools.onChange((view) => {
+  setMathPython(tools.mathPython()); // jobs with skills may run the skills' scripts from now on
   const ready = view.claude.state === "ready";
   if (ready && !claudeWasReady) ibisHosts.claudeReady(); // just installed or logged in: Ibis starts again at once
   if (view.claude.state !== "checking") claudeWasReady = ready;
@@ -395,6 +399,9 @@ handle("tools:login", async () => { await toolsParentsOnly(); return tools.login
 handle("tools:code", async (code: string) => { await toolsParentsOnly(); return tools.sendCode(text(code, 500)); });
 handle("tools:openLogin", async () => { await toolsParentsOnly(); tools.openLoginPage(); return true; });
 handle("tools:cancel", async () => { await toolsParentsOnly(); return tools.cancel(); });
+handle("tools:python", async () => { await toolsParentsOnly(); return tools.installPython(); });
+handle("tools:xcode", async () => { await toolsParentsOnly(); return tools.xcode(); });
+handle("tools:pythonDownload", () => { tools.openPythonDownload(); return true; });
 handle("tools:terminal", async (kind: string) => { await toolsParentsOnly(); return tools.terminal(kind === "login" ? "login" : "install"); });
 
 function startUpdates(): void {
@@ -614,7 +621,7 @@ app.whenReady().then(async () => {
   await fs.mkdir(storage.HOME, { recursive: true });
   await settings.loadSettings(); // for kids or adults, the Claude model and the colours
   nativeTheme.themeSource = settings.theme();
-  await installPlugin(ROOT, storage.HOME).catch(() => {});
+  await installPlugin(ROOT, storage.HOME, process.platform === "win32" ? null : PYTHON_VENV).catch(() => {});
   // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await storage.listKids()) {
     await goals.syncAppointments(kid.id).catch(() => 0);

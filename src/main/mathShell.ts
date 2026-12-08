@@ -1,0 +1,43 @@
+// mathShell.ts – Claude may run the Python scripts of the skills, and nothing else.
+//
+// solve-math-rigorously checks its maths with scripts (sympy, numpy, matplotlib). For that Claude gets the tool Bash,
+// but only like this:
+//  • Permission rules allow only «<skill>/.venv/bin/python3 <skill>/scripts/…». Claude Code refuses every other
+//    command (in -p mode nobody can say yes).
+//  • Claude Code's sandbox (macOS: Seatbelt, Linux: bubblewrap) runs every command: no internet, writing only in the
+//    kid's folder, reading in the home folder only where Python, the skills and the kid's folder are.
+//    This matters because the scripts read formulas with sympy, and that can run Python code. A formula written
+//    into uploaded material must not be able to reach the parents' files or the internet.
+//  • allowUnsandboxedCommands: false, so Claude cannot ask to leave the sandbox.
+// Only when the app's Python folder is ready (tools.ts) and only on macOS and Linux (no sandbox on Windows).
+
+import path from "node:path";
+import type { MathPython } from "./tools.ts";
+
+export type MathShell = {
+  tools: string[];          // add to --tools
+  allowed: string[];        // add to --allowedTools
+  sandbox: object;          // the "sandbox" part of --settings
+  note: string;             // add to the instructions: how to run the scripts
+};
+
+// python: the venv once it is ready. skills: skill folders (in the data folder) with Python scripts.
+export function mathShell(python: MathPython | null, skills: string[], plugin: string | null, folder: string, platform: NodeJS.Platform = process.platform): MathShell | null {
+  if (!python || !plugin || !skills.length || (platform !== "darwin" && platform !== "linux")) return null;
+  const commands = skills.map((dir) => `${path.join(dir, ".venv", "bin", "python3")} ${path.join(dir, "scripts")}/`);
+  return {
+    tools: ["Bash"],
+    allowed: commands.map((c) => `Bash(${c}*)`),
+    sandbox: {
+      enabled: true,
+      autoAllowBashIfSandboxed: false,  // the permission rules above still decide what runs
+      allowUnsandboxedCommands: false,  // no way out of the sandbox
+      filesystem: { denyRead: ["~/"], allowRead: [plugin, folder, ...python.readable] },
+    },
+    note: [
+      "You may run the Python scripts of the skills with Bash, and nothing else. Write the command like this, with full paths:",
+      ...commands.map((c) => `  ${c}<script>.py <arguments>`),
+      "One script per call: no cd, no pipes, no other programs. There is no internet. Save files (for example pictures) only in the current folder.",
+    ].join("\n"),
+  };
+}

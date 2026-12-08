@@ -14,7 +14,7 @@ Die App startet **leer**. Alle Inhalte kommen über die App selbst herein:
 
 Ibis braucht [Claude Code](https://claude.com/claude-code) und ein Claude-Konto mit Abo (zum Beispiel Claude Pro). Ibis läuft damit: die Spalte mit dem Chat, der Lernplan, Übungen und Arbeitsblätter, und auch das Lesen von Material (Fotos oder getippte Themen). Ohne Claude Code startet die App zwar, aber Ibis fehlt, und weil alle Inhalte über Ibis hereinkommen, bleibt sie leer.
 
-Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Python oder Homebrew braucht es nicht.
+Vorher installieren muss man nichts: Fehlt Claude Code oder ist es nicht angemeldet, zeigt die App beim Start «Ibis einrichten» (siehe [Claude Code einrichten](#claude-code-einrichten)). Homebrew braucht es nicht. Python ist freiwillig: Damit prüft Ibis seine Mathe mit einem Rechenprogramm (siehe [Python für die Mathe-Skripte](#python-für-die-mathe-skripte)).
 
 Die App selbst kommt aus den [Releases](https://github.com/lehmamic/ibis-tutor/releases). Die neuste Version steht zuoberst; zurzeit sind alle als «Pre-release» markiert, ein «Latest» gibt es noch nicht.
 
@@ -103,6 +103,17 @@ Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`
 
 `IBIS_TOOLS_FAKE=missing|loggedOut|ready` zeigt einen Zustand, ohne das echte `claude` zu fragen (für Bildschirmfotos).
 
+## Python für die Mathe-Skripte
+
+Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Claude» (und auf dem Bildschirm «Ibis einrichten») steht die Zeile «Python»:
+
+- Die App sucht Python 3.9 oder neuer: Homebrew, python.org, dann das Python von Apple. `/usr/bin/python3` fragt sie nur, wenn die Entwickler-Werkzeuge von Apple da sind (`xcode-select -p`), sonst öffnet es Apples Installationsfenster.
+- Fehlt Python: «Werkzeuge von Apple installieren …» öffnet nach einer Rückfrage `xcode-select --install`, oder «python.org öffnen».
+- **Installieren …** macht nach einem «Ja» einen eigenen Python-Ordner (venv) im Konfigurationsordner der App (macOS: `~/Library/Application Support/Ibis Tutor/python`, nicht im Datenordner) und installiert dort die `requirements.txt` der Skills. Ein Stempel mit dem Hash dieser Dateien zeigt, ob der Ordner noch passt. Bringt ein Skill-Update neue Pakete, steht wieder «Installieren …».
+- Ist Python bereit, bekommen die Claude-Aufträge mit Skills das Werkzeug `Bash`, aber nur für `<skill>/.venv/bin/python3 <skill>/scripts/…` und nur in der Sandbox von Claude Code: kein Internet, schreiben nur im Ordner des Kindes, im Home-Ordner lesen nur die Skills, Python und den Kinderordner (`src/main/mathShell.ts`). Die Skripte lesen Formeln mit sympy, und das kann Python-Code ausführen; die Sandbox sorgt dafür, dass eine Formel aus hochgeladenem Material trotzdem nichts anrichten kann. Auf Windows gibt es diese Sandbox nicht, dort bleibt Python aus.
+
+`IBIS_PYTHON_FAKE=missing|noPackages|ready` zeigt einen Zustand, ohne das echte Python zu fragen.
+
 ## Updates
 
 Die App aktualisiert sich selbst aus den [GitHub-Releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/updates.ts` für die Regeln, `src/main/updateEngine.ts` mit [electron-updater](https://www.electron.build/auto-update) für Download und Installation):
@@ -125,6 +136,7 @@ Zum Testen und Ausprobieren gehen Umgebungsvariablen den Einstellungen vor:
 | `IBIS_UPDATE_INTERVAL=<minuten>` | wie oft gesucht wird (Standard 240) |
 | `IBIS_UPDATE_URL=<url>` | Updates aus diesem Ordner statt von GitHub (braucht `latest-mac.yml`); geht auch beim Entwickeln |
 | `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code gilt als fehlend, nicht angemeldet oder bereit (siehe «Claude Code einrichten») |
+| `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python gilt als fehlend, ohne Pakete oder bereit (siehe «Python für die Mathe-Skripte») |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | kein Download, eine vorgetäuschte Release-Seite (für Bildschirmfotos und zum Ausprobieren der Oberfläche) |
 
 Beispiel: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` zeigt nach «Nach Updates suchen» das fertige Update.

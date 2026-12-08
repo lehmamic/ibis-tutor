@@ -1,0 +1,33 @@
+// mathShell.test.ts – Claude may run the skills' Python scripts only in the sandbox (src/main/mathShell.ts, claude.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mathShell } from "../src/main/mathShell.ts";
+import { commonArgs } from "../src/main/claude.ts";
+
+const python = { venv: "/cfg/python", readable: ["/cfg/python", "/base"] };
+const skill = "/data/claude-plugin/skills/solve-math-rigorously";
+
+test("mathShell: Bash only for the scripts, in a sandbox without internet and without the home folder", () => {
+  const shell = mathShell(python, [skill], "/data/claude-plugin", "/data/kids/levin", "darwin")!;
+  assert.deepEqual(shell.tools, ["Bash"]);
+  assert.deepEqual(shell.allowed, [`Bash(${skill}/.venv/bin/python3 ${skill}/scripts/*)`]);
+  assert.deepEqual(shell.sandbox, {
+    enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
+    filesystem: { denyRead: ["~/"], allowRead: ["/data/claude-plugin", "/data/kids/levin", "/cfg/python", "/base"] },
+  });
+  assert.match(shell.note, /solve-math-rigorously\/scripts\/<script>\.py/);
+});
+
+test("mathShell: nothing without Python, without scripts or on Windows", () => {
+  assert.equal(mathShell(null, [skill], "/p", "/k", "darwin"), null);
+  assert.equal(mathShell(python, [], "/p", "/k", "darwin"), null);
+  assert.equal(mathShell(python, [skill], "/p", "/k", "win32"), null);
+});
+
+test("commonArgs: jobs without skills never get Bash, and no sandbox settings", () => {
+  const args = commonArgs([], [], "/k", "Draw.", python);
+  assert.equal(args[args.indexOf("--tools") + 1], "");
+  assert.ok(!args.includes("--allowedTools"));
+  assert.equal(args[args.indexOf("--settings") + 1], JSON.stringify({ disableAllHooks: true }));
+  assert.equal(args[args.indexOf("--system-prompt") + 1], "Draw.");
+});

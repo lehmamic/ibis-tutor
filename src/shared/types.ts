@@ -357,9 +357,17 @@ export type ClaudeTool =
   | { state: "missing"; problem?: string }                                    // not installed (or it does not start)
   | { state: "loggedOut"; version?: string }
   | { state: "ready"; version?: string; account?: string; loginUnknown?: boolean }; // loginUnknown: an old Claude Code that cannot tell
-// Installing or logging in, started from the window.
+// Python for the scripts of the skills (solve-math-rigorously checks its maths with sympy). Optional: without it Ibis works,
+// the skills just do the maths without their scripts.
+export type PythonTool =
+  | { state: "checking" }
+  | { state: "unsupported" }                            // Windows: the sandbox for the scripts does not work there
+  | { state: "missing"; xcode: boolean }                // no Python 3.9 or newer. xcode: macOS can install Apple's command line tools (they bring Python)
+  | { state: "noPackages"; version: string; update?: boolean } // Python is there, the packages of the skills not (update: an older set is there)
+  | { state: "ready"; version: string };
+// Installing, logging in or setting up Python, started from the window.
 export type ToolsJob = {
-  kind: "install" | "login";
+  kind: "install" | "login" | "python";
   running: boolean;
   ok?: boolean;          // when it is over
   error?: string;
@@ -369,6 +377,7 @@ export type ToolsJob = {
 };
 export type ToolsView = {
   claude: ClaudeTool;
+  python: PythonTool;
   job: ToolsJob | null;
   installCommand: string; // to type in the terminal yourself
   terminal: boolean;      // the app can open the Terminal with the command (macOS)
@@ -454,6 +463,9 @@ export type IbisApi = {
   openLoginPage: () => Promise<Maybe<true>>;
   cancelTools: () => Promise<Maybe<ToolsView>>;
   toolsInTerminal: (kind: "install" | "login") => Promise<Maybe<ToolsView>>;
+  installPython: () => Promise<Maybe<ToolsView>>;          // the packages of the skills, into the app's own Python folder
+  installXcodeTools: () => Promise<Maybe<ToolsView>>;      // macOS: Apple's window for the command line tools (they bring Python)
+  openPythonDownload: () => Promise<Maybe<true>>;          // python.org
   onTools: (fn: (view: ToolsView) => void) => () => void;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;

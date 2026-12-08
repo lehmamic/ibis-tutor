@@ -9,14 +9,25 @@
 //  - login():   `claude auth login`. It opens the browser; after logging in there it finishes by itself.
 //               If the browser does not come back, the parents paste the code from the page (sendCode).
 //  - terminal(): the same command in the Terminal app, if something does not work inside the app (macOS only).
+//
+// Python is optional: the skills have Python scripts (solve-math-rigorously checks its maths with sympy).
+//  - checkPython(): the app's own Python folder (a "venv") is ready if its python runs and was set up for the
+//               packages the skills want now (a stamp file with a hash of their requirements.txt).
+//               Otherwise we look for Python 3.9 or newer. On macOS /usr/bin/python3 is only asked when Apple's
+//               command line tools are there: without them it opens Apple's install window.
+//  - installPython(): makes the venv and installs the packages with pip (from pypi.org). Only after the parents agreed.
+//  - xcode(): opens Apple's window for the command line tools (macOS). python.org is the other way.
 // The real programs are started by the engine (tools engine in index.ts). This file has the rules only,
 // so the tests can use a fake engine.
 //
 // IBIS_TOOLS_FAKE=missing|loggedOut|ready shows a state without asking the real "claude" (screenshots, trying things out).
+// IBIS_PYTHON_FAKE=missing|noPackages|ready does the same for Python.
 
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ToolsJob, ToolsView } from "../shared/types.ts";
+import type { PythonTool, ToolsJob, ToolsView } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
 export type RunResult = { code: number | null; out: string; err: string; missing: boolean };
@@ -43,6 +54,37 @@ export const INSTALL = {
 };
 export const installCommand = (platform: NodeJS.Platform) => (platform === "win32" ? INSTALL.windows : INSTALL.unix);
 const LOGIN_COMMAND = "claude auth login";
+export const PYTHON_DOWNLOAD = "https://www.python.org/downloads/macos/";
+
+// Where we look for Python 3 (Homebrew, python.org, then Apple's). The app does not see the PATH of the Terminal.
+export function pythonCandidates(platform: NodeJS.Platform): string[] {
+  if (platform === "darwin") return ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/Library/Frameworks/Python.framework/Versions/Current/bin/python3", "/usr/bin/python3"];
+  return ["python3", "/usr/bin/python3"];
+}
+const MIN_PYTHON = [3, 9];
+// Prints the version and the folder of the Python a venv was made from (the sandbox must be allowed to read it).
+const ABOUT_PYTHON = "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.base_prefix)";
+const STAMP = "ibis-ready.txt"; // in the venv: the hash of the requirements it was set up for
+
+export function pythonVersionOk(version: string): boolean {
+  const [a, b] = version.split(".").map(Number);
+  return a > MIN_PYTHON[0] || (a === MIN_PYTHON[0] && b >= MIN_PYTHON[1]);
+}
+
+// The shell script that sets up the venv: $1 Python, $2 venv folder, then the requirements files.
+export const PYTHON_SETUP = [
+  'py="$1"; venv="$2"; shift 2',
+  'for r do set -- "$@" -r "$r"; shift; done', // every file becomes «-r file»
+  'set -e',
+  '"$py" -m venv --clear "$venv"',
+  '"$venv/bin/python3" -m pip install --disable-pip-version-check --upgrade pip',
+  '"$venv/bin/python3" -m pip install --disable-pip-version-check "$@"',
+].join("\n");
+
+// The venv for the skills' scripts. requirements(): the requirements.txt files of the skills.
+export type PythonOptions = { venv: string; requirements: () => Promise<string[]> };
+// What the sandbox needs to know once Python is ready (see mathShell.ts).
+export type MathPython = { venv: string; readable: string[] };
 
 // Terminal colours and links (ESC [ … m, ESC ] 8 ; ; url ESC \) are not for the window.
 // eslint-disable-next-line no-control-regex
@@ -70,8 +112,11 @@ export function readAuthStatus(out: string): { loggedIn: boolean; account?: stri
   } catch { return null; }
 }
 
-export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void, fake = process.env.IBIS_TOOLS_FAKE) {
+export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void, py: PythonOptions, fake = process.env.IBIS_TOOLS_FAKE, pythonFake = process.env.IBIS_PYTHON_FAKE) {
   let claude: ToolsView["claude"] = { state: "checking" };
+  let python: PythonTool = { state: "checking" };
+  let basePython: string | null = null;      // the Python a new venv is made from
+  let mathPython: MathPython | null = null;  // set when the venv is ready
   let job: ToolsJob | null = null;
   let running: Running | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -79,17 +124,22 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   const listeners: ((view: ToolsView) => void)[] = [];
 
   const view = (): ToolsView => ({
-    claude, job,
+    claude, python, job,
     installCommand: installCommand(engine.platform),
     terminal: engine.platform === "darwin",
   });
   const changed = () => { const v = view(); push(v); for (const fn of listeners) fn(v); };
 
   async function checkNow(): Promise<ToolsView> {
+    await Promise.all([checkClaude(), checkPython()]);
+    changed();
+    return view();
+  }
+
+  async function checkClaude(): Promise<void> {
     if (fake === "missing" || fake === "loggedOut" || fake === "ready") {
       claude = fake === "missing" ? { state: "missing" } : fake === "loggedOut" ? { state: "loggedOut", version: "2.0.0" } : { state: "ready", version: "2.0.0", account: "eltern@example.com" };
-      changed();
-      return view();
+      return;
     }
     const version = await engine.run("claude", ["--version"], CHECK_TIMEOUT_MS);
     if (version.missing || version.code !== 0) {
@@ -103,8 +153,40 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
         : auth.loggedIn ? { state: "ready", version: v, account: auth.account }
         : { state: "loggedOut", version: v };
     }
-    changed();
-    return view();
+  }
+
+  async function requirementsHash(): Promise<string> {
+    const hash = createHash("sha256");
+    for (const file of (await py.requirements()).sort()) hash.update(file + "\0" + await fs.readFile(file, "utf8").catch(() => "") + "\0");
+    return hash.digest("hex");
+  }
+
+  async function checkPython(): Promise<void> {
+    mathPython = null;
+    if (pythonFake === "missing" || pythonFake === "noPackages" || pythonFake === "ready") {
+      python = pythonFake === "missing" ? { state: "missing", xcode: engine.platform === "darwin" } : pythonFake === "noPackages" ? { state: "noPackages", version: "3.9.6" } : { state: "ready", version: "3.9.6" };
+      return;
+    }
+    if (engine.platform === "win32") { python = { state: "unsupported" }; return; }
+    // The venv: ready if it runs and was set up for today's requirements.
+    const venv = await engine.run(path.join(py.venv, "bin", "python3"), ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
+    const [venvVersion, basePrefix] = venv.out.trim().split("\n");
+    const stamp = venv.code === 0 ? await fs.readFile(path.join(py.venv, STAMP), "utf8").catch(() => null) : null;
+    if (venv.code === 0 && stamp !== null && stamp.trim() === await requirementsHash()) {
+      python = { state: "ready", version: venvVersion };
+      mathPython = { venv: py.venv, readable: [py.venv, basePrefix].filter(Boolean) };
+      return;
+    }
+    // Otherwise: a Python to make the venv from.
+    const xcode = engine.platform === "darwin" ? (await engine.run("xcode-select", ["-p"], CHECK_TIMEOUT_MS)).code === 0 : false;
+    basePython = null;
+    for (const candidate of pythonCandidates(engine.platform)) {
+      if (candidate === "/usr/bin/python3" && engine.platform === "darwin" && !xcode) continue; // would open Apple's install window
+      const r = await engine.run(candidate, ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
+      const version = r.code === 0 ? r.out.trim().split("\n")[0] : "";
+      if (version && pythonVersionOk(version)) { basePython = candidate; python = { state: "noPackages", version, update: venv.code === 0 && stamp !== null }; return; }
+    }
+    python = { state: "missing", xcode: engine.platform === "darwin" && !xcode };
   }
 
   // Two checks at the same time share one.
@@ -156,6 +238,8 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     check,
     // Hears every new view (index.ts: when Claude becomes ready, Ibis starts again).
     onChange(fn: (view: ToolsView) => void) { listeners.push(fn); },
+    // The venv and what the sandbox may read, or null while Python is not ready.
+    mathPython: (): MathPython | null => mathPython,
 
     install(): ToolsView {
       const [cmd, args] = engine.platform === "win32"
@@ -177,6 +261,29 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
         return { ok: false, error: missing ? "Claude Code ist nicht zu finden." : code === 0 ? "Die Anmeldung ist nicht angekommen. Versuch es nochmals." : "Die Anmeldung hat nicht geklappt. Versuch es nochmals." };
       });
     },
+
+    // Makes the app's own Python folder and installs the packages of the skills (from pypi.org).
+    async installPython(): Promise<ToolsView> {
+      if (python.state !== "noPackages" || !basePython) throw new KidError(python.state === "ready" ? "Python ist schon bereit." : "Zuerst Python installieren.");
+      const requirements = await py.requirements();
+      if (!requirements.length) throw new KidError("Kein Skill braucht Python-Pakete.");
+      const hash = await requirementsHash();
+      return startJob("python", "/bin/sh", ["-c", PYTHON_SETUP, "sh", basePython, py.venv, ...requirements], async (code) => {
+        if (code === 0) await fs.writeFile(path.join(py.venv, STAMP), hash).catch(() => {});
+        await check();
+        if (python.state === "ready") return { ok: true };
+        return { ok: false, error: code === 0 ? "Die Pakete sind installiert, aber Python startet nicht. Versuch es nochmals." : "Die Installation hat nicht geklappt. Ist der Computer mit dem Internet verbunden?" };
+      });
+    },
+
+    // macOS: Apple's window for the command line tools. Afterwards «Erneut prüfen».
+    async xcode(): Promise<ToolsView> {
+      if (engine.platform !== "darwin") throw new KidError("Das geht nur auf dem Mac.");
+      await engine.run("xcode-select", ["--install"], CHECK_TIMEOUT_MS);
+      return view();
+    },
+
+    openPythonDownload(): void { engine.openUrl(PYTHON_DOWNLOAD); },
 
     // The code from the login page, when the browser could not come back to Claude Code by itself.
     sendCode(code: string): ToolsView {

@@ -1,10 +1,11 @@
 // ClaudeSetup.tsx – Is Claude Code there and logged in? If not: install it and log in, right here.
-// Two rows for a SettingsCard: «Claude Code» and «Anmeldung». The same rows are on the settings page
+// Rows for a SettingsCard: «Claude Code», «Anmeldung» and «Python» (optional, for the skills' maths scripts). The same rows are on the settings page
 // (group «Claude»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
 // opens from the Ibis panel. The engine room does the work (src/main/tools.ts).
 //
 // Installing and logging in use the parents' Claude account: in the kids mode they need the parents' password.
 // Installing only starts after a yes: the window says first what will happen.
+// Python is optional: without it Ibis works, it just does not check its maths with a program.
 import { useId, useState, type ReactNode } from "react";
 import { failed, type ToolsView } from "../../../shared/types.ts";
 import { ibis } from "../store.tsx";
@@ -16,18 +17,20 @@ import { Command, Output, Ready } from "./ClaudeSetup.styled.tsx";
 
 // What Claude Code is for, and what is missing without it (start screen, settings, Ibis panel).
 export const CLAUDE_ABOUT = "Ibis arbeitet mit Claude Code, einem Programm von Anthropic. Es braucht das Programm auf diesem Computer und ein Claude-Konto mit Abo.";
+export const PYTHON_ABOUT = "Damit Ibis Mathe mit einem Rechenprogramm nachprüfen und Graphen zeichnen kann. Ohne Python geht Ibis auch, rechnet dann aber ohne diese Kontrolle.";
 export const WITHOUT_CLAUDE = "Ohne Claude Code geht die App trotzdem, aber Ibis fehlt: kein Chat mit Ibis, kein Lernplan von Ibis, kein Üben mit Ibis, und neues Material wird nicht gelesen.";
 
-type Which = "claude" | "login"; // the row an error or the password belongs to
+type Which = "claude" | "login" | "python"; // the row an error or the password belongs to
 
 export function ClaudeSetup() {
   const [view, setView] = useTools();
   const [asking, setAsking] = useState(false);  // «Installieren …» was clicked: the parents agree first
+  const [askingPython, setAskingPython] = useState<"packages" | "xcode" | null>(null);
   const [manual, setManual] = useState(false);  // show the command for the Terminal
   const [error, setError] = useState<{ row: Which; text: string } | null>(null);
   const [unlock, setUnlock] = useState<{ row: Which; run: () => Promise<unknown> } | null>(null);
   if (!view) return null;
-  const { claude, job } = view;
+  const { claude, python, job } = view;
   const busy = !!job?.running;
 
   // Every action: first the parents' password (if there is one and it is locked), then the engine room.
@@ -48,6 +51,7 @@ export function ClaudeSetup() {
 
   const installJob = job?.kind === "install" ? job : null;
   const loginJob = job?.kind === "login" ? job : null;
+  const pythonJob = job?.kind === "python" ? job : null;
   const installed = claude.state === "loggedOut" || claude.state === "ready";
 
   return (
@@ -112,6 +116,69 @@ export function ClaudeSetup() {
               )}
               {errorIn("login")}
               {unlockIn("login")}
+            </>
+          )} />
+      )}
+
+      {python.state !== "unsupported" && (
+        <Line name="Python" hint={PYTHON_ABOUT}
+          value={python.state === "checking" ? <RowValue>Wird geprüft …</RowValue>
+            : python.state === "missing" ? <RowValue>Nicht installiert</RowValue>
+            : python.state === "noPackages" ? <RowValue>Python {python.version}, Rechen-Werkzeuge fehlen</RowValue>
+            : <Ready><Icon of={CircleCheck} size={18} /> Python {python.version}</Ready>}
+          control={!busy && !askingPython && (
+            <>
+              {python.state === "noPackages" && <Button data-end onClick={() => setAskingPython("packages")}><Icon of={Download} size={18} /> Installieren …</Button>}
+              {python.state === "missing" && <Button $variant="ghost" data-end onClick={() => run("python", () => ibis.checkTools())}><Icon of={RefreshCw} size={18} /> Erneut prüfen</Button>}
+            </>
+          )}
+          detail={(
+            <>
+              {python.state === "missing" && !busy && (
+                <Stack $gap="var(--space-2)">
+                  <Muted $small>{python.xcode
+                    ? "Auf dem Mac bringen die Entwickler-Werkzeuge von Apple Python mit. Oder lade Python von python.org und installiere es."
+                    : "Lade Python von python.org und installiere es. Danach hier «Erneut prüfen»."}</Muted>
+                  {askingPython !== "xcode" && (
+                    <Row>
+                      {python.xcode && <Button $small onClick={() => setAskingPython("xcode")}><Icon of={Download} size={16} /> Werkzeuge von Apple installieren …</Button>}
+                      <Button $small $variant="ghost" onClick={() => run("python", () => ibis.openPythonDownload())}><Icon of={ExternalLink} size={16} /> python.org öffnen</Button>
+                    </Row>
+                  )}
+                </Stack>
+              )}
+              {askingPython === "xcode" && python.state === "missing" && (
+                <Notice $tone="warm">
+                  <Stack $gap="var(--space-2-5)">
+                    <span>Es öffnet sich ein Fenster von Apple. Klicke dort auf «Installieren» und warte, bis es fertig ist (etwa 5 bis 10 Minuten). Danach hier «Erneut prüfen».</span>
+                    <Row>
+                      <Button onClick={() => { setAskingPython(null); act("python", () => ibis.installXcodeTools()); }}>Fenster öffnen</Button>
+                      <Button $variant="quiet" onClick={() => setAskingPython(null)}>Abbrechen</Button>
+                    </Row>
+                  </Stack>
+                </Notice>
+              )}
+              {askingPython === "packages" && !busy && python.state === "noPackages" && (
+                <Notice $tone="warm">
+                  <Stack $gap="var(--space-2-5)">
+                    <span>{python.update ? "Die Skills brauchen neue Rechen-Werkzeuge. " : ""}Ibis Tutor lädt die Python-Pakete sympy, numpy, matplotlib und pillow von pypi.org (etwa 110 MB) und legt sie in einen eigenen Ordner der App. Ein Administrator-Passwort braucht es nicht. Das dauert ein bis zwei Minuten.</span>
+                    <Row>
+                      <Button onClick={() => { setAskingPython(null); act("python", () => ibis.installPython()); }}>Ja, installieren</Button>
+                      <Button $variant="quiet" onClick={() => setAskingPython(null)}>Abbrechen</Button>
+                    </Row>
+                  </Stack>
+                </Notice>
+              )}
+              {pythonJob && (
+                <Stack $gap="var(--space-2)">
+                  {pythonJob.running && <Row><Muted $small role="status">Die Rechen-Werkzeuge werden installiert …</Muted><Button $small $variant="quiet" data-end onClick={() => act("python", () => ibis.cancelTools())}>Abbrechen</Button></Row>}
+                  {!pythonJob.running && pythonJob.ok && <Muted $small role="status">Bereit. Ibis prüft seine Mathe ab dem nächsten Gespräch mit Python.</Muted>}
+                  {!pythonJob.running && !pythonJob.ok && pythonJob.error && <ErrorText role="alert">{pythonJob.error}</ErrorText>}
+                  {(pythonJob.running || !pythonJob.ok) && pythonJob.output.trim() && <Output aria-label="Ausgabe der Installation">{pythonJob.output.trim()}</Output>}
+                </Stack>
+              )}
+              {errorIn("python")}
+              {unlockIn("python")}
             </>
           )} />
       )}

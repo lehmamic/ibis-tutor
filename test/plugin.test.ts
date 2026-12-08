@@ -1,10 +1,10 @@
-// plugin.test.ts – The skills are copied into the data folder at every start (src/main/plugin.ts).
+// plugin.test.ts – The skills are copied into the data folder at start, only when something changed (src/main/plugin.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { adaptSkill, installPlugin } from "../src/main/plugin.ts";
+import { adaptSkill, installPlugin, requirementFiles, scriptSkills } from "../src/main/plugin.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
 
@@ -14,18 +14,48 @@ test("adaptSkill lets Claude load a skill by itself", () => {
   assert.equal(adaptSkill("no front matter"), "no front matter");
 });
 
-test("our skills and the skills from npx skills land in one plugin", async () => {
+test("our skills and the skills from npx skills land in one plugin; the math skill keeps its scripts and gets .venv", async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
-  const target = await installPlugin(repo, home);
+  const venv = path.join(home, "python");
+  const target = await installPlugin(repo, home, venv);
   const skills = (await fs.readdir(path.join(target, "skills"))).sort();
   for (const name of ["companion", "practice-session", "solve-math-rigorously", "teach"]) assert.ok(skills.includes(name), name);
 
   const teach = await fs.readFile(path.join(target, "skills/teach/SKILL.md"), "utf8");
   assert.doesNotMatch(teach, /disable-model-invocation/);
   await assert.rejects(fs.access(path.join(target, "skills/teach/agents")));
-  await assert.rejects(fs.access(path.join(target, "skills/solve-math-rigorously/scripts")));
+  await fs.access(path.join(target, "skills/solve-math-rigorously/scripts/math_verify.py"));
   await fs.access(path.join(target, "skills/solve-math-rigorously/LICENSE")); // MIT: the license goes with the copy
+  assert.equal(await fs.readlink(path.join(target, "skills/solve-math-rigorously/.venv")), venv);
+  await assert.rejects(fs.lstat(path.join(target, "skills/teach/.venv"))); // no scripts, no link
+
+  assert.deepEqual(scriptSkills(), [path.join(target, "skills/solve-math-rigorously")]);
+  assert.deepEqual(await requirementFiles(), [path.join(target, "skills/solve-math-rigorously/scripts/requirements.txt")]);
 
   // The files from npx skills stay as they are, so `npx skills update` sees no changes.
   assert.match(await fs.readFile(path.join(repo, ".agents/skills/teach/SKILL.md"), "utf8"), /disable-model-invocation/);
+});
+
+test("the copy is only made again when something changed or is missing", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
+  const target = await installPlugin(repo, home, null);
+  const marker = path.join(target, "skills/companion/marker.txt");
+
+  await fs.writeFile(marker, "x");
+  await installPlugin(repo, home, null);
+  await fs.access(marker); // nothing changed: the copy stayed
+
+  await fs.rm(path.join(target, "skills/teach/SKILL.md"));
+  await installPlugin(repo, home, null);
+  await assert.rejects(fs.access(marker)); // a SKILL.md was missing: copied again
+  await fs.access(path.join(target, "skills/teach/SKILL.md"));
+
+  await fs.writeFile(marker, "x");
+  await installPlugin(repo, home, path.join(home, "python"));
+  await assert.rejects(fs.access(marker)); // another Python folder: copied again (the .venv links change)
+
+  await fs.writeFile(marker, "x");
+  await fs.writeFile(path.join(target, ".installed"), "old");
+  await installPlugin(repo, home, path.join(home, "python"));
+  await assert.rejects(fs.access(marker)); // another hash (new app version, npx skills update): copied again
 });

@@ -51,6 +51,9 @@ const api = {
   openLoginPage: ask("tools:openLogin"),    // parents only
   cancelTools: ask("tools:cancel"),         // parents only
   toolsInTerminal: ask("tools:terminal"),   // parents only
+  installPython: ask("tools:python"),       // parents only
+  installXcodeTools: ask("tools:xcode"),    // parents only
+  openPythonDownload: ask("tools:pythonDownload"),
   onTools: (fn: (view: unknown) => void) => {
     const listener = (_e: unknown, view: unknown) => fn(view);
     ipcRenderer.on("tools", listener);
