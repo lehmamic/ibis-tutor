@@ -174,6 +174,7 @@ test("an open topic practice keeps its tasks when the topic is merged or its mat
   await topics.moveMaterial(KID, m1, c.id); // and the material moved out of it
   await ep.showTask({ taskId: listed.tasks[0].id }); // listed before: still allowed
   ep.stop();
+  await ep.persisted(); // its last write must not land in the next test's fresh folder
 });
 
 test("new material for a closed topic makes it current again; broken topic entries are left out", async () => {
@@ -208,6 +209,7 @@ test("a topic practice works with a broken topics.json", async () => {
   const learner = (await ep.learner()) as { thisSession: { onlyTopics?: string[] } };
   assert.deepEqual(learner.thisSession.onlyTopics, ["Unité 2"]);
   ep.stop();
+  await ep.persisted(); // its last write must not land in the next test's fresh folder
 });
 
 test("the topic of a material lives only in its job: moving it changes the job, and the list shows it", async () => {
@@ -232,6 +234,7 @@ test("a practice never shows a task of another subject, even one it listed befor
   await ep.chooseSubject("ma");
   await assert.rejects(ep.showTask({ taskId: "t-fr" }), /Not found/);
   ep.stop();
+  await ep.persisted(); // its last write must not land in the next test's fresh folder
 });
 
 test("two batches of new exercises for the same topic are both added on approval", async () => {

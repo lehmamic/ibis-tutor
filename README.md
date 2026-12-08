@@ -137,6 +137,7 @@ For testing and trying out, environment variables win over the settings:
 | `IBIS_UPDATE_URL=<url>` | updates from this folder instead of GitHub (needs `latest-mac.yml`); also works during development |
 | `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code counts as missing, not logged in or ready (see «Setting up Claude Code») |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see «Python for the math scripts») |
+| `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | no download, a pretend release page (for screenshots and for trying out the interface) |
 
 Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the finished update after «Nach Updates suchen».
