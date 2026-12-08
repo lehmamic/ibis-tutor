@@ -64,10 +64,14 @@ export function App() {
   const firstStart = kids !== null && settings !== null ? kids.length === 0 && !settings.hasPassword : null;
   useEffect(() => {
     if (!tools || firstStart === null || setup !== "unknown") return;
+    // Still checking (the window opened before the check was done): wait for the pushed result.
+    if (tools.claude.state === "checking" || (firstStart && tools.python.state === "checking")) return;
     setSetup(claudeNotReady(tools) || (firstStart && pythonNotReady(tools)) ? "show" : "done");
   }, [tools, firstStart, setup]);
   // No answer (the engine room cannot tell): never an empty window, the app goes on without the start screen.
-  useEffect(() => { const t = setTimeout(() => setSetup((s) => (s === "unknown" ? "done" : s)), 3000); return () => clearTimeout(t); }, []);
+  // A check that is still running gets longer (each program may take up to 15 s), but never forever.
+  const answered = !!tools;
+  useEffect(() => { const t = setTimeout(() => setSetup((s) => (s === "unknown" ? "done" : s)), answered ? 30_000 : 3000); return () => clearTimeout(t); }, [answered]);
 
   const loadKids = useCallback(async () => {
     const list = await ibis.listKids();

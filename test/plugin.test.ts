@@ -74,3 +74,17 @@ test("the copy is only made again when something changed or is missing", async (
   await installPlugin(repo, home, path.join(home, "python"));
   await assert.rejects(fs.access(marker)); // another hash (new app version, npx skills update): copied again
 });
+
+test("a drive without links: the skills are still copied, the script skill just has no scripts for Claude", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
+  const realSymlink = fs.symlink;
+  (fs as { symlink: typeof fs.symlink }).symlink = async () => { throw Object.assign(new Error("not supported"), { code: "ENOTSUP" }); };
+  try {
+    const target = await installPlugin(repo, home, path.join(home, "python"));
+    await fs.access(path.join(target, "skills/companion/SKILL.md"));
+    await fs.access(path.join(target, "skills/solve-math-rigorously/SKILL.md"));
+    assert.deepEqual(scriptSkills(), []);
+  } finally {
+    (fs as { symlink: typeof fs.symlink }).symlink = realSymlink;
+  }
+});

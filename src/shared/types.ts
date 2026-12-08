@@ -364,7 +364,7 @@ export type PythonTool =
   | { state: "unsupported" }                            // Windows: the sandbox for the scripts does not work there
   | { state: "missing"; xcode: boolean }                // no Python 3.9 or newer. xcode: macOS can install Apple's command line tools (they bring Python)
   | { state: "noPackages"; version: string; update?: boolean } // Python is there, the packages of the skills not (update: an older set is there)
-  | { state: "ready"; version: string };
+  | { state: "ready"; version: string; claudeTooOld?: boolean }; // claudeTooOld: Claude Code must be updated before Ibis uses the scripts
 // Installing, logging in or setting up Python, started from the window.
 export type ToolsJob = {
   kind: "install" | "login" | "python";

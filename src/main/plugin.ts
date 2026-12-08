@@ -93,17 +93,22 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
     if (text !== null) await fs.writeFile(skillFile, adaptSkill(text));
     if (venv && await exists(path.join(dest, "scripts"))) {
       await fs.rm(path.join(dest, ".venv"), { recursive: true, force: true });
-      await fs.symlink(venv, path.join(dest, ".venv"), "dir");
+      // A drive without links (exFAT, some network shares): the skill works, just without its scripts.
+      await fs.symlink(venv, path.join(dest, ".venv"), "dir").catch(() => {});
     }
   }
 }
 
 const exists = (file: string) => fs.access(file).then(() => true, () => false);
 
-// Skill folders in the copy that have Python scripts.
+// Skill folders in the copy that have Python scripts and the link «.venv» (it may point to a venv that is not made yet).
 async function findScriptSkills(skills: string): Promise<string[]> {
   const out: string[] = [];
-  for (const name of await skillNames(skills)) if (await exists(path.join(skills, name, "scripts"))) out.push(path.join(skills, name));
+  for (const name of await skillNames(skills)) {
+    const dir = path.join(skills, name);
+    const linked = await fs.lstat(path.join(dir, ".venv")).then((st) => st.isSymbolicLink(), () => false);
+    if (linked && await exists(path.join(dir, "scripts"))) out.push(dir);
+  }
   return out;
 }
 

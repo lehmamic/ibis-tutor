@@ -266,7 +266,7 @@ test("Python ready, but Claude Code too old for the sandbox (or not ready): no s
   await fs.mkdir(venv, { recursive: true });
   state.venvRuns = true;
   await started[0].exit(0);
-  assert.equal(tools.view().python.state, "ready");
+  assert.deepEqual(tools.view().python, { state: "ready", version: "3.12.1", claudeTooOld: true }); // the window says why
   assert.equal(tools.mathPython(), null);
   state.version = "2.2.0";
   await tools.check();
@@ -356,4 +356,14 @@ test("installPython without Python is refused; xcode and python.org open Apple's
 test("Windows: Python is not offered (no sandbox for the scripts there)", async () => {
   const { tools } = await fakeComputer("win32");
   assert.deepEqual((await tools.check()).python, { state: "unsupported" });
+});
+
+test("installPython during a running check still finds the Python of the last check", async () => {
+  const { tools, state } = await fakeComputer();
+  state.python["/opt/homebrew/bin/python3"] = "3.13.0";
+  await tools.check();
+  const running = tools.check();
+  const v = await tools.installPython(); // must not say «Zuerst Python installieren»
+  assert.equal(v.job?.kind, "python");
+  await running;
 });

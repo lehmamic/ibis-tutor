@@ -132,7 +132,9 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   const listeners: ((view: ToolsView) => void)[] = [];
 
   const view = (): ToolsView => ({
-    claude, python, job,
+    claude, job,
+    // Python is ready, but Claude Code is too old to get the scripts (see mathPython()): the window says so.
+    python: python.state === "ready" && claude.state === "ready" && !sandboxOk(claude) ? { ...python, claudeTooOld: true } : python,
     installCommand: installCommand(engine.platform),
     terminal: engine.platform === "darwin",
   });
@@ -171,32 +173,37 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     return hash.digest("hex");
   }
 
+  // Works out the new state first and sets it at the end, all at once: a job or an install that starts
+  // during a check still sees the old, complete state.
   async function checkPython(): Promise<void> {
-    mathPython = null;
+    const next = await findPython();
+    python = next.python;
+    basePython = next.base;
+    mathPython = next.math;
+  }
+
+  async function findPython(): Promise<{ python: PythonTool; base: string | null; math: MathPython | null }> {
+    const result = (p: PythonTool, base: string | null = null, math: MathPython | null = null) => ({ python: p, base, math });
     if (pythonFake === "missing" || pythonFake === "noPackages" || pythonFake === "ready") {
-      python = pythonFake === "missing" ? { state: "missing", xcode: engine.platform === "darwin" } : pythonFake === "noPackages" ? { state: "noPackages", version: "3.9.6" } : { state: "ready", version: "3.9.6" };
-      return;
+      return result(pythonFake === "missing" ? { state: "missing", xcode: engine.platform === "darwin" } : pythonFake === "noPackages" ? { state: "noPackages", version: "3.9.6" } : { state: "ready", version: "3.9.6" });
     }
-    if (engine.platform !== "darwin") { python = { state: "unsupported" }; return; } // the scripts run only in the macOS sandbox (mathShell.ts)
+    if (engine.platform !== "darwin") return result({ state: "unsupported" }); // the scripts run only in the macOS sandbox (mathShell.ts)
     // The venv: ready if it runs and was set up for today's requirements.
     const venv = await engine.run(path.join(py.venv, "bin", "python3"), ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
     const [venvVersion, basePrefix] = venv.out.trim().split("\n");
     const stamp = venv.code === 0 ? await fs.readFile(path.join(py.venv, STAMP), "utf8").catch(() => null) : null;
     if (venv.code === 0 && stamp !== null && stamp.trim() === await requirementsHash()) {
-      python = { state: "ready", version: venvVersion };
-      mathPython = { venv: py.venv, readable: [py.venv, basePrefix].filter(Boolean) };
-      return;
+      return result({ state: "ready", version: venvVersion }, null, { venv: py.venv, readable: [py.venv, basePrefix].filter(Boolean) });
     }
     // Otherwise: a Python to make the venv from.
-    const xcode = engine.platform === "darwin" ? (await engine.run("xcode-select", ["-p"], CHECK_TIMEOUT_MS)).code === 0 : false;
-    basePython = null;
+    const xcode = (await engine.run("xcode-select", ["-p"], CHECK_TIMEOUT_MS)).code === 0;
     for (const candidate of PYTHON_CANDIDATES) {
-      if (candidate === "/usr/bin/python3" && engine.platform === "darwin" && !xcode) continue; // would open Apple's install window
+      if (candidate === "/usr/bin/python3" && !xcode) continue; // would open Apple's install window
       const r = await engine.run(candidate, ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
       const version = r.code === 0 ? r.out.trim().split("\n")[0] : "";
-      if (version && pythonVersionOk(version)) { basePython = candidate; python = { state: "noPackages", version, update: venv.code === 0 && stamp !== null }; return; }
+      if (version && pythonVersionOk(version)) return result({ state: "noPackages", version, update: venv.code === 0 && stamp !== null }, candidate);
     }
-    python = { state: "missing", xcode: engine.platform === "darwin" && !xcode };
+    return result({ state: "missing", xcode: !xcode });
   }
 
   // Two checks at the same time share one.

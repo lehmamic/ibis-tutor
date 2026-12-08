@@ -136,6 +136,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
           )}
           detail={(
             <>
+              {python.state === "ready" && python.claudeTooOld && <Muted $small>Claude Code ist zu alt für die Rechen-Werkzeuge. Aktualisiere es im Terminal mit «claude update», danach «Erneut prüfen».</Muted>}
               {python.state === "missing" && !busy && (
                 <Stack $gap="var(--space-2)">
                   <Muted $small>{python.xcode
@@ -174,7 +175,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
               {pythonJob && (
                 <Stack $gap="var(--space-2)">
                   {pythonJob.running && <Row><Muted $small role="status">Die Rechen-Werkzeuge werden installiert …</Muted><Button $small $variant="quiet" data-end onClick={() => act("python", () => ibis.cancelTools())}>Abbrechen</Button></Row>}
-                  {!pythonJob.running && pythonJob.ok && <Muted $small role="status">Bereit. Ibis prüft seine Mathe ab dem nächsten Gespräch mit Python.</Muted>}
+                  {!pythonJob.running && pythonJob.ok && !(python.state === "ready" && python.claudeTooOld) && <Muted $small role="status">Bereit. Ibis prüft seine Mathe ab dem nächsten Gespräch mit Python.</Muted>}
                   {!pythonJob.running && !pythonJob.ok && pythonJob.error && <ErrorText role="alert">{pythonJob.error}</ErrorText>}
                   {(pythonJob.running || !pythonJob.ok) && pythonJob.output.trim() && <Output aria-label="Ausgabe der Installation">{pythonJob.output.trim()}</Output>}
                 </Stack>
