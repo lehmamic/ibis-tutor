@@ -40,11 +40,11 @@ export class InMemoryTopicContent implements ITopicContent {
     for (const j of this.jobs) if ((j.topicId && which.topics?.includes(j.topicId)) || j.id === which.job) j.topicId = topicId;
   }
 
-  async usesTopic(_kidId: string, _topics: TopicProps[], isHere: (id: string | undefined) => boolean): Promise<boolean> {
+  async usesTopic(_kidId: string, _topics: TopicProps[], isHere: (id: string | undefined) => boolean, leavingJob?: string): Promise<boolean> {
     return (
       this.practising.some(isHere) ||
       [...this.words, ...this.tasks].some((x) => isHere(x.topicId)) ||
-      this.jobs.some((j) => isHere(j.topicId) && j.status !== "rejected" && j.status !== "failed")
+      this.jobs.some((j) => j.id !== leavingJob && isHere(j.topicId) && j.status !== "rejected" && j.status !== "failed")
     );
   }
 }

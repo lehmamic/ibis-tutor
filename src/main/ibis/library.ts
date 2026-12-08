@@ -3,7 +3,7 @@
 
 import * as storage from "../storage.ts";
 import { daysBetween, today } from "../../shared/dates.ts";
-import { dueWords } from "../../shared/progress.ts";
+import { dueWords } from "../domain/progress/flashcards.ts";
 import type { QuestionPart, Subject } from "../../shared/types.ts";
 import { readTopics } from "../topics.ts";
 import { canonicalTopic } from "../../shared/topics.ts";

@@ -45,7 +45,7 @@ None of Magpie's reasons applies to Ibis today.
 | --- | --- | --- |
 | Robust saving: atomic append with fsync, `takeEvents` should empty the file by rename (today it truncates it with `writeFile`), fsync before rename | TypeScript is enough | About 30 lines with `FileHandle.sync()` and `rename`. Belongs in `infrastructure/persistence`, can be done now (CA 3). |
 | Shrinking photos, HEIC to JPEG, before they go to Claude (saves tokens) | Rather a JS library | `sharp` is a tested native module itself. Own Rust is not worth it. |
-| Page count of PDFs (`pdfPages` in `src/main/jobs.ts`, a regex today) | Rather a JS library | `pdf-lib` is enough; the number only sets a timeout. |
+| Page count of PDFs (`pdfPages` in `src/main/infrastructure/jobs/pdfPages.ts`, a regex today) | Rather a JS library | `pdf-lib` is enough; the number only sets a timeout. |
 | Full-text search over tasks, words and material, when the content grows a lot | Rust thinkable | Only once a search is really slow. Then as a whole module (for example search with tantivy) behind `ISearchIndex`. |
 | Offline speech (reading aloud, dictation for French) or local handwriting recognition | Rust thinkable | Heavy on the CPU, a real reason. Also then as its own module behind an abstraction in `infrastructure/`. |
 | Domain or use cases in Rust | No | This is where most changes happen and where agents work most often. Two languages only make that harder. |

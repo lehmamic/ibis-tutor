@@ -139,7 +139,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
 
 // ---------- Giving a sheet back ----------
 const check = await import("../src/main/worksheetCheck.ts");
-const jobs = await import("../src/main/jobs.ts");
+const jobs = await import("./fakes/jobs.ts");
 
 async function sheetWithTasks() {
   await storage.writeKidFile(KID, "tasks.json", [

@@ -1,0 +1,70 @@
+// MaterialJob.ts – A job that waits for a decision (material Claude read, or new exercises): the parents approve or
+// reject it, and adults approve their own. Only a waiting job is decided, and only once. Approved, it always has a
+// subject and a topic; it tells Ibis what can be practised now.
+import { Entity } from "../Entity.ts";
+import type { MaterialApproved, MaterialNotForGoal } from "./events.ts";
+
+export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
+
+export type JobProps = {
+  id: string;
+  status: JobStatus;
+  title: string;
+  subjectId: string;
+  subject: string;
+  topicId?: string;
+  suggestedTopic?: string;
+  goalId?: string;
+  result?: { tasks: unknown[]; words: unknown[]; stumblingBlocks: string[] };
+};
+
+export class MaterialJob<P extends JobProps = JobProps> extends Entity {
+  readonly #props: P;
+
+  private constructor(kidId: string, props: P) {
+    super(kidId);
+    this.#props = props;
+  }
+
+  static restore<P extends JobProps>(kidId: string, props: P): MaterialJob<P> {
+    return new MaterialJob(kidId, props);
+  }
+
+  get state(): Readonly<P> {
+    return this.#props;
+  }
+
+  get isWaiting(): boolean {
+    return this.#props.status === "waiting";
+  }
+
+  // Material without a fitting subject gets one from the parents (or the adults' approval).
+  giveSubject(subjectId: string, name: string): void {
+    this.#props.subjectId = subjectId;
+    this.#props.subject = name;
+  }
+
+  // The topic it goes to: the name it suggested is not needed any more.
+  settleTopic(topicId: string): void {
+    this.#props.topicId = topicId;
+    delete this.#props.suggestedTopic;
+  }
+
+  approve(by: MaterialApproved["by"]): void {
+    const p = this.#props;
+    p.status = "approved";
+    if (!p.result) return;
+    const event: MaterialApproved = { type: "MaterialApproved", title: p.title, subject: p.subject, tasks: p.result.tasks.length, words: p.result.words.length, by };
+    this.raise(event);
+  }
+
+  reject(): void {
+    this.#props.status = "rejected";
+  }
+
+  // Nothing is linked by itself (the kid decides what a goal is about): Ibis hears it and can ask the kid.
+  notForGoal(goalId: string, topic: { id: string; name: string }): void {
+    const event: MaterialNotForGoal = { type: "MaterialNotForGoal", goalId, topicId: topic.id, topicName: topic.name, title: this.#props.title };
+    this.raise(event);
+  }
+}

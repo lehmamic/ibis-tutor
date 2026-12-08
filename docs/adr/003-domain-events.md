@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
+- **Amended by:** [ADR-005](005-practice-steps-raise-no-events.md)
 
 ## Context
 

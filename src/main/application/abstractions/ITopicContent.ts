@@ -18,6 +18,7 @@ export interface ITopicContent {
   retag(kidId: string, which: ContentRetag, topicId: string): Promise<void>;
   // Does content still use the topic (isHere: an id stands for it): words, tasks, material (jobs), worksheets, or an
   // open practice (it must find its topic again)? Goals and steps are not content: they are the kid's choice.
-  usesTopic(kidId: string, topics: TopicProps[], isHere: (topicId: string | undefined) => boolean): Promise<boolean>;
+  // leavingJob: a job that leaves the topic in this command but is written only when it commits.
+  usesTopic(kidId: string, topics: TopicProps[], isHere: (topicId: string | undefined) => boolean, leavingJob?: string): Promise<boolean>;
   read(kidId: string): Promise<TopicContent>;
 }

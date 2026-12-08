@@ -1,10 +1,10 @@
-// topics.ts – The topics for the code that is not moved into the layers yet (jobs.ts, material.ts, ibis/).
+// topics.ts – The topics for the code that is not moved into the layers yet (infrastructure/jobs, material.ts, ibis/).
 //
 // The rules live in domain/topics (TopicBook) and the use cases of the window in application/topics (ADR-002).
 // These helpers only load the book, let it decide and save it, for callers that hold the content lock
 // (storage.practiceLock) already: they never send a command (the locks are not re-entrant).
 import { locked, planLock, readKidFile, writeKidFile } from "./storage.ts";
-import { liveScope } from "../shared/topics.ts";
+import { scopeText } from "../shared/topics.ts";
 import type { Topic } from "../shared/types.ts";
 import { GoalBook, type GoalFiles } from "./domain/goals/GoalBook.ts";
 import { TopicBook } from "./domain/topics/TopicBook.ts";
@@ -92,11 +92,4 @@ export function dropIfEmpty(kidId: string, topicId: string | undefined, movedTo?
   return changeTopicsAndGoals(kidId, (book, goals) => leaveTopic(files(), book, goals, topicId, movedTo));
 }
 
-// What a practice covered, in words for Ibis: its goal and topics by name ("" is the whole subject). The one way
-// every message names a practice (the start, the end, the last sessions, a practice done alone), so Ibis never
-// gets a bare id or a scope that differs from what was practised.
-export function scopeText(topics: Topic[], goals: { id: string; title: string }[], p: { goalId?: string; topicId?: string; topicIds?: string[] }): string {
-  const ids = liveScope(topics, p.topicIds ?? (p.topicId ? [p.topicId] : []));
-  const goal = p.goalId ? goals.find((g) => g.id === p.goalId) : undefined;
-  return [goal && `goal "${goal.title}"`, ids.length && `topics ${ids.map((id) => `"${topics.find((t) => t.id === id)?.name}"`).join(", ")}`].filter(Boolean).join(", ");
-}
+export { scopeText };

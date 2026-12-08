@@ -1,0 +1,24 @@
+// prompts.ts – What Claude is told for each job: draw an avatar, read material, make new exercises.
+import type { Job } from "../../../shared/types.ts";
+
+export const AVATAR_INSTRUCTIONS = "Du zeichnest Profilbilder für Kinder als SVG. Antworte NUR mit einem einzigen <svg>-Element, ohne Erklärung. " +
+  'viewBox="0 0 160 160", einfache flache Formen, kräftige Farben, kein Text, keine Bilder, keine Skripte, keine Links. ' +
+  "Zeichne keine Figuren aus Filmen, Animes, Comics oder Spielen nach, sondern eine eigene Figur im gewünschten Stil.";
+
+export const MATERIAL_INSTRUCTIONS = "You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». " +
+  "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
+  "Never copy names, addresses, e-mails or other private details of the kid or the family.";
+
+export const exercisesInstructions = (age: number, topicName: string | undefined): string =>
+  "You make exercises for a learning app (Swiss primary school). Use the skill «ibis:material» for the JSON format. " +
+  `The kid is ${age} years old. Make 15 new, varied exercises with levels 1 to 5, ` +
+  "above all on the stumbling blocks. Stay with the content of the words and earlier tasks" + (topicName ? ` and only with the topic «${topicName}»` : "") +
+  ". Everything the kid reads is German (Swiss spelling, ss). Answer with JSON only (kind = \"exercises\").";
+
+// What a person chose, for Claude: keep it, find only the rest.
+export function chosenText(job: Job): string {
+  if (!job.chosen || !(job.subjectId || job.suggestedSubject)) return "";
+  const subject = job.subjectId ? `subject «${job.subject}» (${job.subjectId})` : `a new subject «${job.suggestedSubject}»`;
+  const topic = job.chosen !== "topic" ? "" : job.topicId ? ` and the topic ${job.topicId}` : job.suggestedTopic ? ` and a new topic «${job.suggestedTopic}»` : "";
+  return `\n\nThe kid chose this for the ${subject}${topic}. Use ${topic ? "them" : "it"} as they are; find only the rest.`;
+}

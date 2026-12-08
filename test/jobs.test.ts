@@ -10,7 +10,7 @@ import type { Job } from "../src/shared/types.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-jobs-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/storage.ts");
-const jobs = await import("../src/main/jobs.ts");
+const jobs = await import("./fakes/jobs.ts");
 
 const KID = "kim-jobs";
 const job = (id: string, over: Partial<Job>): Job => ({ id, file: "", subjectId: "ma", subject: "Mathe", title: id, status: "running", created: new Date().toISOString(), ...over });

@@ -1,8 +1,10 @@
 // logic.test.js – Automatic checks for the "brain" of the app. Run them with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkWord, checkNumber } from "../src/shared/check.ts";
-import { nextDifficulty, updateCard, dueWords, levelFromStars } from "../src/shared/progress.ts";
+import { checkWord, checkNumber } from "../src/main/domain/practice/checkAnswer.ts";
+import { levelFromStars } from "../src/shared/progress.ts";
+import { nextDifficulty } from "../src/main/domain/practice/Practice.ts";
+import { cardAfter as updateCard, dueWords } from "../src/main/domain/progress/flashcards.ts";
 import { addMonths, ago, daysBetween, monthGrid, weekOrder, weekStartOf } from "../src/shared/dates.ts";
 import { pickTasks, wordTask } from "../src/shared/content.ts";
 import type { Task } from "../src/shared/types.ts";
@@ -126,7 +128,7 @@ test("each page of one material may bring its words and tasks", async () => {
 });
 
 test("a PDF counts its pages, so many pages get more time and room", async () => {
-  const { pdfPages } = await import("../src/main/jobs.ts");
+  const { pdfPages } = await import("../src/main/infrastructure/jobs/pdfPages.ts");
   const pdf = (n: number) => Buffer.from("%PDF-1.4\n" + "1 0 obj << /Type /Pages /Count " + n + " >>\n" + Array.from({ length: n }, () => "<< /Type /Page /Parent 1 0 R >>").join("\n"));
   assert.equal(pdfPages(pdf(12)), 12);
   assert.equal(pdfPages(Buffer.from("%PDF-1.4\n<< /Linearized 1 >>\n<< /Count 7 /Kids [3 0 R] /Type /Pages >>\n<< /Type /Page >>\ntrailer << /Prev 1234 >>")), 7); // the page tree says it

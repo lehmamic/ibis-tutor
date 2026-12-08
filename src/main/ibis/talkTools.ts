@@ -5,7 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { toolMaker } from "./toolMaker.ts";
-import { mediatorFor } from "../presentation/compositionRoot.ts";
+import { jobRunner, mediatorFor } from "../presentation/compositionRoot.ts";
 import { AddGoalCommand } from "../application/goals/commands/AddGoal.ts";
 import { UpdateGoalCommand } from "../application/goals/commands/UpdateGoal.ts";
 import { RemoveGoalCommand } from "../application/goals/commands/RemoveGoal.ts";
@@ -14,7 +14,6 @@ import { UpdatePlanStepCommand } from "../application/goals/commands/UpdatePlanS
 import { GetPracticeScopeQuery } from "../application/topics/queries/GetPracticeScope.ts";
 import { findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
-import { addMaterialText } from "../jobs.ts";
 import type { TalkEpisode } from "./talk.ts";
 import type { Subject } from "../../shared/types.ts";
 
@@ -87,7 +86,7 @@ export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
     { worksheetId: z.string(), n: z.number().int().min(1), correct: z.boolean() }, (a) => clarifyItem(id, a.worksheetId, a.n, a.correct));
 
   tool("add_material_text", "The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. 10–4000 characters.",
-    { text: z.string() }, async (a) => { await addMaterialText(id, a.text, talk.newsHook()); return "Sent. You will hear when it is read; then the parents must approve it."; });
+    { text: z.string() }, async (a) => { await jobRunner().addMaterialText(id, a.text, talk.newsHook()); return "Sent. You will hear when it is read; then the parents must approve it."; });
 
   tool("start_practice", "Start a practice session with Ibis. Give the stepId of a plan step (best: it practises the step's topic, else its goal's topics), or a goalId (the goal's topics mixed, the whole subject when it has none), or a topicId (only that topic), or a subjectId. When the step's topics have nothing to practise yet, the start fails: tell the kid; only if the kid wants to practise the whole subject instead, start again with wholeSubject true. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     { stepId: z.string().optional(), goalId: z.string().optional(), topicId: z.string().optional(), subjectId: z.string().optional(), mode: z.enum(["learn", "test"]).optional(), wholeSubject: z.boolean().optional() }, (a) => talk.startPractice(a));

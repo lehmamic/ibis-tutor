@@ -13,6 +13,8 @@ export interface RequestOptions<TInput> {
   readonly access?: "parents";
   // The command also changes content (topics …): the UnitOfWork then takes the content lock before the plan lock.
   readonly contentLock?: (input: TInput, actor: Actor) => boolean;
+  // The command also changes the profile (stars, streak): the UnitOfWork then takes the profile lock last.
+  readonly profileLock?: boolean;
 }
 
 export interface RequestType<TInput, TResponse, TRaw = TInput> extends RequestOptions<TInput> {

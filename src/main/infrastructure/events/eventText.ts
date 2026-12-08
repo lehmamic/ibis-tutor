@@ -3,12 +3,13 @@ import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import type { GoalEvent, NamedTopic } from "../../domain/goals/events.ts";
 import type { KidEvent } from "../../domain/kids/events.ts";
 import type { MaterialEvent } from "../../domain/material/events.ts";
+import type { PracticeEvent } from "../../domain/practice/events.ts";
 import type { SubjectEvent } from "../../domain/subjects/events.ts";
 import type { TopicEvent } from "../../domain/topics/events.ts";
 import type { TopicStatus } from "../../domain/topics/types.ts";
 import type { WorksheetEvent } from "../../domain/worksheets/events.ts";
 
-type KnownEvent = GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent;
+type KnownEvent = GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(", ");
 const topicNow = (id: string, name: string, status: TopicStatus) => `Kid changed topic ${id}: now «${name}», ${status === "done" ? "done (only for repeating)" : "active"}.`;
@@ -62,7 +63,7 @@ export function eventText(event: DomainEvent): string | undefined {
       ].filter(Boolean);
       return "The profile was changed: " + changed.join(", ") + ".";
     }
-    case "PracticedAlone":
+    case "PracticeFinished":
       // the result first, names after it: an event holds 300 characters (learning.ts)
       return `Kid practised alone: ${e.right} of ${e.total} right (${e.mode}, ${e.subjectName}${e.covers ? ", " + e.covers : ""}).`;
     case "SubjectAdded":
@@ -71,6 +72,11 @@ export function eventText(event: DomainEvent): string | undefined {
       return `Kid corrected material ${e.materialId} (job ${e.jobId}): subject ${e.subject ?? "none"}, topic ${e.topicId ?? "made on approval"}.`;
     case "ExercisesRequested":
       return `Kid asked for new exercises for topic ${e.topicId} (job ${e.jobId}).`;
+    case "MaterialApproved":
+      return `${e.by === "learner" ? "The learner approved" : "The parents approved"} material "${e.title}" (${e.subject}): ${e.tasks} tasks and ${e.words} words can be practised now.`;
+    case "MaterialNotForGoal":
+      // the action first, names cut short: an event holds 300 characters
+      return `Ask the kid whether goal ${e.goalId} should practise topic ${e.topicId} ("${e.topicName.slice(0, 40)}") too (update_goal topicIds): material "${e.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
     case "WorksheetMade":
       return `Kid made worksheet ${e.code} (${e.sheetId}) «${e.title}» by hand${e.stepId ? " for step " + e.stepId : ""}.`;
     default:

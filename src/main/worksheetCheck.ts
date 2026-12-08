@@ -2,7 +2,7 @@
 //
 //  1. Claude reads the photo (skill ibis:worksheet-check) and only writes down what the kid wrote
 //     for each task number. It does not judge.
-//  2. mergeCheck compares that with the solutions saved with the sheet (check.ts, like in a practice).
+//  2. mergeCheck compares that with the solutions saved with the sheet (domain/practice/checkAnswer.ts, like in a practice).
 //     Where Claude was not sure what was written, the result is "unsure" (null) and Ibis asks the kid.
 //  3. applyCheck saves the result like a practice session and ticks off the plan step.
 //     A free sheet (made without a step) ticks off the next open step whose scope holds all its tasks (stepForSheet).
@@ -10,11 +10,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as storage from "./storage.ts";
-import { askClaude } from "./claude.ts";
+import type { IClaudeRunner } from "./application/abstractions/IClaudeRunner.ts";
 import { updateStep } from "./goals.ts";
 import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
-import { checkNumber, checkWord, simplify } from "../shared/check.ts";
-import { starsFor } from "../shared/progress.ts";
+import { checkNumber, checkWord, simplify } from "./domain/practice/checkAnswer.ts";
+import { starsFor } from "./domain/practice/Practice.ts";
 import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
 import type { ClaudeAnswer, Goal, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
@@ -147,8 +147,8 @@ async function clarify(kidId: string, sheetId: string, n: number, correct: boole
   return `Task ${n} counts as ${correct ? "right" : "wrong"} now.`;
 }
 
-// ---------- The Claude part (run as a resumable job, see jobs.ts) ----------
-export async function readScan(kidId: string, sheet: WorksheetRecord): Promise<ClaudeAnswer> {
+// ---------- The Claude part (run as a resumable job, see infrastructure/jobs/JobRunner.ts) ----------
+export async function readScan(kidId: string, sheet: WorksheetRecord, claude: IClaudeRunner): Promise<ClaudeAnswer> {
   if (!sheet.scan) throw new KidError("Zu diesem Blatt gibt es noch kein Foto.");
   const scan = path.join(storage.kidFolder(kidId), "worksheets", path.basename(sheet.scan));
   try { await fs.access(scan); } catch { throw new KidError("Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück."); }
@@ -157,5 +157,5 @@ export async function readScan(kidId: string, sheet: WorksheetRecord): Promise<C
     "Never copy names or other private details. Answer with JSON only, in the format of the skill.";
   const tasks = sheet.tasks.map((t, i) => ({ n: i + 1, question: plain(t), kind: t.kind, ...(t.choices ? { choices: t.choices } : {}) }));
   const prompt = JSON.stringify({ sheetCode: sheet.code, title: sheet.title, file: "worksheets/" + path.basename(scan), tasks });
-  return askClaude({ instructions, prompt, folder: storage.kidFolder(kidId), tools: ["Read", "Skill"] });
+  return claude.ask({ instructions, prompt, folder: storage.kidFolder(kidId), tools: ["Read", "Skill"] });
 }

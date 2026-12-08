@@ -157,7 +157,7 @@ test("the old topic code keeps no rule of its own and knows neither goals.ts nor
 test("the events of the entry points that are not moved yet keep the sentences Ibis knows", () => {
   const text = (e: object) => eventText(e as never);
   assert.equal(text({ type: "ProfileChanged", nickname: "Kim", maxMinutes: 40 }), 'The profile was changed: name "Kim", at most 40 minutes per day.');
-  assert.equal(text({ type: "PracticedAlone", right: 3, total: 5, mode: "mixed", subjectName: "Mathe", covers: 'topics "Brüche"' }), 'Kid practised alone: 3 of 5 right (mixed, Mathe, topics "Brüche").');
+  assert.equal(text({ type: "PracticeFinished", right: 3, total: 5, mode: "mixed", subjectName: "Mathe", covers: 'topics "Brüche"' }), 'Kid practised alone: 3 of 5 right (mixed, Mathe, topics "Brüche").');
   assert.equal(text({ type: "SubjectAdded", subjectId: "nmg", name: "NMG" }), "Kid added subject «NMG» (nmg).");
   assert.equal(text({ type: "MaterialCorrected", materialId: "m-1", jobId: "j-1", subject: null }), "Kid corrected material m-1 (job j-1): subject none, topic made on approval.");
   assert.equal(text({ type: "ExercisesRequested", topicId: "tp-1", jobId: "j-2" }), "Kid asked for new exercises for topic tp-1 (job j-2).");
