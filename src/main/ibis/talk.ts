@@ -6,7 +6,8 @@
 // Every message is also written down at once (transcript.ts), in case the talk ends without a note.
 
 import * as storage from "../storage.ts";
-import { goalsOverview } from "../goals.ts";
+import { mediatorFor } from "../presentation/compositionRoot.ts";
+import { GetPlanQuery } from "../application/goals/queries/GetPlan.ts";
 import { readTopics, scopeText } from "../topics.ts";
 import { goalLevels, liveScope, liveTopics, practiceScope, sheetTopic } from "../../shared/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
@@ -57,12 +58,11 @@ export class TalkEpisode extends Episode {
       storage.readKidFile(this.kidId, "tasks.json", []),
     ]);
     return {
-      today: new Date().toISOString().slice(0, 10),
       page: this.hooks.page(),
       kid: { nickname: profile?.nickname, age: profile?.age, grade: profile?.grade, maxMinutes: profile?.maxMinutes, freeDays: profile?.freeDays },
       subjects: subjects.map((s) => ({ id: s.id, name: s.name, level: s.level, stumblingBlocks: s.stumblingBlocks,
         topics: liveTopics(topics).filter((t) => t.subject === s.id).map((t) => ({ id: t.id, name: t.name, status: t.status })) })),
-      ...(await goalsOverview(this.kidId)),
+      ...(await mediatorFor("ibis").send(GetPlanQuery, { kidId: this.kidId })),
       openWorksheets: sheets.filter((w) => w.status !== "checked").map((w) => ({ id: w.id, code: w.code, title: w.title, status: w.status, stepId: w.stepId, goalId: w.goalId, topicId: sheetTopic(topics, w, tasks)?.id })), // as list_worksheets
       lastSessions: sessions.map((s) => ({ date: s.date.slice(0, 10), subject: s.subject, ...(scopeText(topics, goals, s) ? { practised: scopeText(topics, goals, s) } : {}), mode: s.mode, right: s.correct, of: s.total, summary: s.summary })),
       journal: journal.map((j) => `${j.at.slice(0, 10)} ${j.kind}: ${j.text}`),

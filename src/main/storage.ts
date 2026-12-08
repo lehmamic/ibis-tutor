@@ -66,7 +66,7 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 // Every file belongs to exactly one lock. Whoever changes a file reads it, changes it and writes it
 // under that lock, so no two changes ever overwrite each other:
 //   content (practiceLock)  subjects, topics, words, tasks, flashcards, material.json, inbox/ jobs
-//   plan (goals.ts)          goals, plan, appointments, days
+//   plan (UnitOfWork, goals.ts) goals, plan, appointments, days
 //   profile (kid/profile)    profile.json (stars, streak, name …)
 //   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
 //   events (learning.ts)     events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it

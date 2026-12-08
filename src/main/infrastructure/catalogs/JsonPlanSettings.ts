@@ -1,0 +1,12 @@
+// JsonPlanSettings.ts – The parents' limits from profile.json and the kid's time per day from days.json.
+import { readKidFile } from "../../storage.ts";
+import type { IPlanSettings, PlanSettings } from "../../application/abstractions/IPlanSettings.ts";
+import type { Profile } from "../../../shared/types.ts";
+
+export class JsonPlanSettings implements IPlanSettings {
+  async read(kidId: string): Promise<PlanSettings> {
+    const p = await readKidFile(kidId, "profile.json", null as unknown as Profile);
+    const days = await readKidFile(kidId, "days.json", {});
+    return { maxMinutes: p?.maxMinutes || 30, freeDays: p?.freeDays || [], dayLimits: days && typeof days === "object" ? days : {} };
+  }
+}

@@ -43,6 +43,12 @@ import { createTools } from "./tools.ts";
 import { toolsEngine } from "./toolsEngine.ts";
 import type { MaterialChange, MaterialContext, AppMode, IbisFormAnswer, UpdateChannel, KidChanges, KidFileName, KidFiles, NewKid, PracticeStart, Profile, Session, SettingsView, Subject, TopicLevel, TopicStatus, TutorAction } from "../shared/types.ts";
 import { KidError, forKid } from "./errors.ts";
+import { parentsLock } from "./infrastructure/auth/ParentsLock.ts";
+import { dataFolder } from "./infrastructure/persistence/DataFolder.ts";
+import { PARENTS_NEEDED } from "./application/behaviors/AuthorizationBehavior.ts";
+import { FOLDER_MISSING, FOLDER_MOVING } from "./application/behaviors/DataFolderBehavior.ts";
+import { mediatorFor } from "./presentation/compositionRoot.ts";
+import { registerGoalChannels } from "./presentation/ipc/goalChannels.ts";
 
 // IBIS_CONFIG_DIR (tests, trying things out): the window's own storage goes there too, so a fresh folder is a real first start.
 if (process.env.IBIS_CONFIG_DIR && path.isAbsolute(process.env.IBIS_CONFIG_DIR)) app.setPath("userData", process.env.IBIS_CONFIG_DIR);
@@ -51,18 +57,11 @@ const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from r
 let win: BrowserWindow | null = null;
 
 // ---------- Parents' lock ----------
-// After the right password, the parents' area stays open for 15 minutes; every parents' action makes it 15 minutes again.
-// For adults (settings mode "adults") there is no lock: everyone may do everything.
-// It never stays open longer than one hour after the password, so a kid cannot keep it open by clicking.
-const UNLOCKED_MS = 15 * 60_000;
-const UNLOCKED_MAX_MS = 60 * 60_000;
-let parentsUntil = 0;
-let parentsLoginAt = 0;
-const parentsOpen = () => settings.isAdults() || Date.now() < parentsUntil;
-function unlockParents(): void { parentsLoginAt = Date.now(); parentsUntil = parentsLoginAt + UNLOCKED_MS; }
+// The lock itself lives in infrastructure/auth/ParentsLock.ts; the mediator's AuthorizationBehavior uses the same one.
+// The channels that are not moved to the mediator yet call parentsOnly() by hand.
 function parentsOnly(): void {
-  if (!parentsOpen()) throw new KidError("Dafür braucht es das Eltern-Passwort.");
-  if (!settings.isAdults()) parentsUntil = Math.min(Date.now() + UNLOCKED_MS, parentsLoginAt + UNLOCKED_MAX_MS);
+  if (!parentsLock.isOpen()) throw new KidError(PARENTS_NEEDED);
+  parentsLock.touch();
 }
 
 // ---------- Window ----------
@@ -137,12 +136,11 @@ const SUBJECT_TEMPLATES: Record<string, Pick<Subject, "name" | "color">> = {
 // The chosen data folder is missing: only these messages work, so nothing makes a new, empty folder there.
 const MISSING_FOLDER_OK = new Set(["updates:get", "settings:get", "settings:retryFolder", "settings:defaultFolder", "kids:list", "parents:hasPassword", "parents:isOpen"]);
 // While the data folder moves (copy, then restart), only reading works: a change now would stay in the old folder.
-let moving = false;
 const MOVING_OK = new Set(["updates:get", "tools:get", "tools:check", "settings:get", "kids:list", "data:read", "session:list", "inbox:list", "material:list", "worksheets:list", "parents:hasPassword", "parents:isOpen", "ibis:view"]);
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
-    if (storage.HOME_CHOICE.missing && !MISSING_FOLDER_OK.has(channel)) return { error: "Der Datenordner fehlt." };
-    if (moving && !MOVING_OK.has(channel)) return { error: "Ibis Tutor zieht gerade in einen anderen Ordner um." };
+    if (dataFolder.missing && !MISSING_FOLDER_OK.has(channel)) return { error: FOLDER_MISSING };
+    if (dataFolder.moving && !MOVING_OK.has(channel)) return { error: FOLDER_MOVING };
     // The window shows only messages written for people (errors.ts); the others go to the log.
     try { return await fn(...args); } catch (err) {
       if (!(err instanceof KidError)) console.error(`[${channel}]`, err);
@@ -234,20 +232,20 @@ handle("subjects:add", async (id: string, d: { name: string; book: string; color
 handle("session:list", (id: string) => storage.recentSessions(id));
 
 handle("parents:hasPassword", () => password.hasPassword());
-handle("parents:isOpen", () => parentsOpen());
+handle("parents:isOpen", () => parentsLock.isOpen());
 handle("parents:setPassword", async (pw: string) => {
   if (await password.hasPassword()) parentsOnly(); // only a logged-in parent may change an existing password
   await password.setPassword(pw);
   if (!settings.isAdults()) await refreshLock(await password.readFingerprint()); // the copy that guards «Standardordner verwenden»
-  unlockParents();
+  parentsLock.unlock();
   return true;
 });
 handle("parents:login", async (pw: string) => {
   const ok = await password.checkPassword(pw);
-  if (ok) unlockParents();
+  if (ok) parentsLock.unlock();
   return ok;
 });
-handle("parents:logout", () => { parentsUntil = 0; return true; });
+handle("parents:logout", () => { parentsLock.lock(); return true; });
 
 // ---------- Settings (the parents' profile, tab «Einstellungen») ----------
 // No mode saved, but kids or a password are there (e.g. the migration failed): that is a folder for kids.
@@ -271,7 +269,7 @@ async function settingsView(): Promise<SettingsView> {
     // While the folder moves only reading is allowed: then no profile is made.
     // A failure here must not break the settings: the app then shows the first step again.
     adultProfile: !settings.isAdults() || storage.HOME_CHOICE.missing ? null
-      : moving ? settings.getSettings().adultProfile ?? ((await storage.kidExists(ADULT_ID)) ? ADULT_ID : null)
+      : dataFolder.moving ? settings.getSettings().adultProfile ?? ((await storage.kidExists(ADULT_ID)) ? ADULT_ID : null)
       : await adultProfileId().catch((e) => { console.error("[adults] no profile", e); return null; }),
   };
 }
@@ -287,7 +285,7 @@ handle("settings:setMode", async (m: AppMode) => {
   await settings.saveSettings({ mode: m });
   if (m === "adults") await adultProfileId(); // adults learn with their own profile (the same as before, if there was one), not as a kid
   await refreshLock(m === "kids" ? await password.readFingerprint() : null);
-  if (wasAdults && m === "kids") unlockParents(); // the parents are still in their area
+  if (wasAdults && m === "kids") parentsLock.unlock(); // the parents are still in their area
   if (m === "adults") jobs.approveWaiting(() => win?.webContents.send("news", "inbox")).catch(() => {}); // adults need no approvals
   return settingsView();
 });
@@ -345,7 +343,7 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
   folderChangeable();
   // Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done.
   if (how === "copy" && jobs.busyJobs() > 0) throw new KidError("Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.");
-  moving = true;
+  dataFolder.setMoving(true);
   ibisHosts.stopAll();
   try {
     // The fingerprint of the password goes along: it guards «Standardordner verwenden» if the new folder goes missing.
@@ -354,7 +352,7 @@ handle("settings:moveFolder", async (folder: string, how: "copy" | "use") => {
     const lock = how === "use" && target.ibisData ? await folderLock(target.path) : settings.isAdults() ? null : await password.readFingerprint();
     await changeHome(storage.HOME, folder, how === "copy" ? "copy" : "use", LOCATION_FILE, lock);
   } catch (e) {
-    moving = false;
+    dataFolder.setMoving(false);
     throw e;
   }
   // Start again with the new folder (the folder is read once at the start, see location.ts).
@@ -411,9 +409,9 @@ function startUpdates(): void {
   updater = createUpdater({
     engine, available, appVersion: app.getVersion(),
     onChange: (view) => win?.webContents.send("update", view),
-    canSave: () => !moving, // the old folder is being copied: lastCheck may wait
+    canSave: () => !dataFolder.moving, // the old folder is being copied: lastCheck may wait
     // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
-    canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : moving ? "Ibis Tutor zieht gerade in einen anderen Ordner um." : null),
+    canInstall: () => (jobs.busyJobs() > 0 ? "Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals." : dataFolder.moving ? FOLDER_MOVING : null),
     beforeInstall: () => ibisHosts.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
   });
   updater.start().catch((err) => console.error("[updates]", err));
@@ -460,7 +458,7 @@ handle("material:text", async (id: string, value: string, context?: MaterialCont
 });
 // The kid may correct subject, topics and goal while material waits; the parents always.
 handle("material:correct", async (id: string, materialId: string, change: MaterialChange) => {
-  const parents = parentsOpen();
+  const parents = parentsLock.isOpen();
   const entry = await material.correctMaterial(storage.checkId(id), text(materialId, 60), {
     subject: change?.subject !== undefined ? text(change.subject, 20) : undefined,
     subjectName: change?.subjectName !== undefined ? text(change.subjectName, 30) : undefined,
@@ -523,21 +521,13 @@ handle("inbox:decide", async (id: string, jobId: string, approve: boolean, newSu
   return true;
 });
 
-// Learning goals and the plan. Changes by hand become events for Ibis (see goals.ts).
-handle("goals:add", (id: string, d: { title: string; subject: string; kind: "exam" | "topic"; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[] }) =>
-  goals.addGoal(storage.checkId(id), { title: text(d?.title, 80), subject: text(d?.subject, 20), kind: d?.kind === "exam" ? "exam" : "topic", date: d?.date ? text(d.date, 10) : undefined, topics: Array.isArray(d?.topics) ? d.topics.slice(0, 30).map((t) => text(t, 120)) : [], topicIds: Array.isArray(d?.topicIds) ? d.topicIds.slice(0, 20).map((t) => text(t, 60)) : [], newTopics: Array.isArray(d?.newTopics) ? d.newTopics.slice(0, 10).map((t) => text(t, 40)) : [] }, "kid"));
-handle("goals:update", (id: string, goalId: string, c: { title?: string; date?: string; topics?: string[]; topicIds?: string[]; newTopics?: string[]; subject?: string }) =>
-  goals.updateGoal(storage.checkId(id), text(goalId, 60), {
-    title: c?.title !== undefined ? text(c.title, 80) : undefined, date: c?.date !== undefined ? text(c.date, 10) : undefined,
-    topics: Array.isArray(c?.topics) ? c.topics.slice(0, 30).map((t) => text(t, 120)) : undefined,
-    topicIds: Array.isArray(c?.topicIds) ? c.topicIds.slice(0, 20).map((t) => text(t, 60)) : undefined, newTopics: Array.isArray(c?.newTopics) ? c.newTopics.slice(0, 10).map((t) => text(t, 40)) : undefined, subject: c?.subject ? text(c.subject, 20) : undefined,
-  }, "kid"));
-handle("goals:drop", (id: string, goalId: string) => goals.dropGoal(storage.checkId(id), text(goalId, 60), "kid"));
-handle("goals:updateStep", (id: string, stepId: string, change: { status?: "open" | "done" | "skipped"; date?: string; medium?: "paper" | "screen" }) =>
-  goals.updateStep(storage.checkId(id), text(stepId, 60), { status: change?.status, date: change?.date ? text(change.date, 10) : undefined, medium: change?.medium }, "kid"));
-handle("goals:addAppointment", (id: string, a: { type: "exam" | "homework"; subject: string; title: string; date: string; minutes?: number }) =>
-  goals.addAppointment(storage.checkId(id), { type: a?.type === "exam" ? "exam" : "homework", subject: text(a?.subject, 20), title: text(a?.title, 80), date: text(a?.date, 10), minutes: Number(a?.minutes) || undefined }));
-handle("goals:deleteAppointment", (id: string, appointmentId: string) => goals.deleteAppointment(storage.checkId(id), text(appointmentId, 60)));
+// Learning goals and the plan: each channel sends its command to the mediator (presentation/ipc/goalChannels.ts).
+// The behaviors check the data folder and log; here an error only becomes the message for the window.
+registerGoalChannels((channel, run) => {
+  ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
+    try { return await run(...args); } catch (err) { return { error: forKid(err) }; }
+  });
+}, mediatorFor("kid"));
 
 // Ibis: the panel on every page, and practice sessions led by Ibis (see ibis/).
 ibisHosts.connectScreen({

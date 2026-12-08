@@ -1,0 +1,208 @@
+// behaviors.test.ts – Each behavior of the mediator on its own (ADR-002).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { z } from "zod";
+import { defineCommand, defineQuery, type AnyRequestType } from "../src/main/application/abstractions/Mediator.ts";
+import type { IUnitOfWorkParticipant } from "../src/main/application/abstractions/IUnitOfWork.ts";
+import { AuthorizationBehavior, PARENTS_NEEDED } from "../src/main/application/behaviors/AuthorizationBehavior.ts";
+import { DataFolderBehavior, FOLDER_MISSING, FOLDER_MOVING } from "../src/main/application/behaviors/DataFolderBehavior.ts";
+import { RequestLoggingBehavior } from "../src/main/application/behaviors/RequestLoggingBehavior.ts";
+import { UnitOfWorkBehavior } from "../src/main/application/behaviors/UnitOfWorkBehavior.ts";
+import { ValidationBehavior } from "../src/main/application/behaviors/ValidationBehavior.ts";
+import { kidId, text } from "../src/main/application/goals/schemas.ts";
+import { KidError } from "../src/main/domain/KidError.ts";
+import { RuleError } from "../src/main/domain/RuleError.ts";
+import type { ILockManager } from "../src/main/application/abstractions/ILockManager.ts";
+import { FakeActor, FakeLocks, RecordingEventLog } from "./fakes/goals.ts";
+
+process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-behaviors-")); // before storage.ts is loaded
+const storage = await import("../src/main/storage.ts");
+const { StorageLockManager } = await import("../src/main/infrastructure/persistence/StorageLockManager.ts");
+
+const Change = defineCommand()("Change", z.object({ kidId, title: text(5) }));
+const Look = defineQuery<string>()("Look", z.object({ kidId }));
+const ForParents = defineCommand()("ForParents", z.object({}), { access: "parents" });
+const WithTopics = defineCommand()("WithTopics", z.object({ kidId }), { contentLock: () => true });
+
+const done = async (input: unknown) => input;
+const fail = (error: unknown) => async () => { throw error; };
+
+// ---------- RequestLogging ----------
+function logging(actor: FakeActor) {
+  const logged: string[] = [];
+  const behavior = new RequestLoggingBehavior({ debug: (m) => logged.push("debug " + m), error: (m) => logged.push("error " + m) }, actor);
+  return { behavior, logged };
+}
+
+test("RequestLogging logs a bug of the program, not a message for the kid, and passes both on", async () => {
+  const actor = new FakeActor();
+  const { behavior, logged } = logging(actor);
+  const bug = new Error("boom");
+  await assert.rejects(behavior.handle(Change, {}, fail(bug)), (e) => e === bug);
+  await assert.rejects(behavior.handle(Change, {}, fail(new KidError("Nein."))), /Nein\./);
+  assert.equal(logged.filter((l) => l.startsWith("error")).length, 1);
+  assert.match(logged.find((l) => l.startsWith("error"))!, /\[Change\] by kid failed/);
+  assert.equal(await behavior.handle(Change, 7, done), 7);
+  assert.match(logged.at(-1)!, /^debug \[Change\] by kid in \d+ ms$/);
+});
+
+test("RequestLogging turns a broken rule into German for the kid and the app, and into English for Ibis", async () => {
+  const actor = new FakeActor();
+  const { behavior, logged } = logging(actor);
+  const rule = new RuleError("Geht nicht.", "Not allowed.");
+  for (const who of ["kid", "app"] as const) {
+    actor.actor = who;
+    await assert.rejects(behavior.handle(Change, {}, fail(rule)), (e) => e instanceof KidError && e.message === "Geht nicht.");
+  }
+  actor.actor = "ibis";
+  await assert.rejects(behavior.handle(Change, {}, fail(rule)), (e) => !(e instanceof KidError) && (e as Error).message === "Not allowed.");
+  await assert.rejects(behavior.handle(Change, {}, fail(new Error("Unknown topic x."))), /Unknown topic/);
+  assert.equal(logged.filter((l) => l.startsWith("error")).length, 0, "Ibis' wrong calls go back to Claude, they are no bugs");
+});
+
+// ---------- DataFolder ----------
+test("DataFolder: a missing folder blocks everything, a move blocks only changes", async () => {
+  const folder = { missing: true, moving: false };
+  const behavior = new DataFolderBehavior(folder);
+  await assert.rejects(behavior.handle(Look, {}, done), (e) => e instanceof KidError && e.message === FOLDER_MISSING);
+  await assert.rejects(behavior.handle(Change, {}, done), new RegExp(FOLDER_MISSING));
+  folder.missing = false;
+  folder.moving = true;
+  await assert.rejects(behavior.handle(Change, {}, done), (e) => e instanceof KidError && e.message === FOLDER_MOVING);
+  assert.equal(await behavior.handle(Look, "read", done), "read");
+  folder.moving = false;
+  assert.equal(await behavior.handle(Change, "write", done), "write");
+});
+
+// ---------- Validation ----------
+test("Validation hands the handler only the parsed input: clipped, without unknown fields", async () => {
+  const behavior = new ValidationBehavior();
+  assert.deepEqual(await behavior.handle(Change, { kidId: "kim", title: "  Brüche ", extra: 1 }, done), { kidId: "kim", title: "Brüch" });
+});
+
+test("Validation refuses a broken kid id with an English message Claude can read", async () => {
+  const behavior = new ValidationBehavior();
+  let reached = false;
+  await assert.rejects(
+    behavior.handle(Change, { kidId: "../etc", title: "x" }, async () => { reached = true; }),
+    (e) => !(e instanceof KidError) && /^Invalid input for Change: kidId: a kid id has/.test((e as Error).message),
+  );
+  assert.equal(reached, false);
+});
+
+// ---------- Authorization ----------
+test("Authorization: a parents' request needs the open lock, keeps it open, and never runs for Ibis or the app", async () => {
+  const actor = new FakeActor();
+  const behavior = new AuthorizationBehavior(actor);
+  await assert.rejects(behavior.handle(ForParents, {}, done), (e) => e instanceof KidError && e.message === PARENTS_NEEDED);
+  actor.parentsOpen = true;
+  assert.equal(await behavior.handle(ForParents, "ok", done), "ok");
+  assert.equal(actor.touched, 1);
+  for (const who of ["ibis", "app"] as const) {
+    actor.actor = who;
+    await assert.rejects(behavior.handle(ForParents, {}, done), new RegExp(PARENTS_NEEDED));
+  }
+  actor.parentsOpen = false;
+  for (const who of ["kid", "ibis", "app"] as const) {
+    actor.actor = who;
+    assert.equal(await behavior.handle(Change, who, done), who, "other requests run for everyone");
+  }
+});
+
+// ---------- UnitOfWork ----------
+class RecordingParticipant implements IUnitOfWorkParticipant {
+  readonly order: string[];
+  events = [{ type: "Happened" }];
+
+  constructor(order: string[]) {
+    this.order = order;
+  }
+
+  begin(kidId: string) {
+    this.order.push("begin " + kidId);
+  }
+
+  async commit(kidId: string) {
+    this.order.push("save " + kidId);
+    return this.events;
+  }
+
+  end(kidId: string) {
+    this.order.push("end " + kidId);
+  }
+}
+
+function unitOfWork<L extends ILockManager = FakeLocks>(locks: L = new FakeLocks() as unknown as L) {
+  const order: string[] = [];
+  const actor = new FakeActor();
+  const log = new RecordingEventLog(order);
+  const participant = new RecordingParticipant(order);
+  return { behavior: new UnitOfWorkBehavior(locks, [participant], log, actor), order, actor, log, participant, locks };
+}
+
+const step = (order: string[], name: string, ms = 0) => async (input: unknown) => {
+  order.push(name + " start");
+  await new Promise((r) => setTimeout(r, ms));
+  order.push(name + " end");
+  return input;
+};
+
+test("UnitOfWork saves after the handler and only then writes the events", async () => {
+  const { behavior, order, log } = unitOfWork();
+  await behavior.handle(Change, { kidId: "kim" }, step(order, "handler"));
+  assert.deepEqual(order, ["begin kim", "handler start", "handler end", "save kim", "events", "end kim"]);
+  assert.deepEqual(log.written, [{ kidId: "kim", events: [{ type: "Happened" }] }]);
+});
+
+test("UnitOfWork: a failed command saves nothing and tells nothing", async () => {
+  const { behavior, order, log } = unitOfWork();
+  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, fail(new KidError("Nein."))), /Nein/);
+  assert.deepEqual(order, ["begin kim", "end kim"]);
+  assert.deepEqual(log.written, []);
+});
+
+test("UnitOfWork: Ibis' own changes are saved but are no news for Ibis", async () => {
+  const { behavior, order, log, actor } = unitOfWork();
+  actor.actor = "ibis";
+  await behavior.handle(Change, { kidId: "kim" }, done);
+  assert.deepEqual(order, ["begin kim", "save kim", "end kim"]);
+  assert.deepEqual(log.written, []);
+});
+
+test("UnitOfWork: commands of one kid run one after the other, two kids at the same time; queries take no lock", async () => {
+  const { behavior, order, locks } = unitOfWork();
+  await Promise.all([
+    behavior.handle(Change, { kidId: "kim" }, step(order, "kim-1", 20)),
+    behavior.handle(Change, { kidId: "kim" }, step(order, "kim-2")),
+    behavior.handle(Change, { kidId: "noa" }, step(order, "noa", 5)),
+  ]);
+  const at = (name: string) => order.indexOf(name);
+  assert.ok(at("kim-1 end") < at("kim-2 start"), "the second command of a kid waits for the first");
+  assert.ok(at("noa end") < at("kim-1 end"), "another kid does not wait");
+  const taken = locks.taken.length;
+  await behavior.handle(Look, { kidId: "kim" }, done);
+  assert.equal(locks.taken.length, taken);
+});
+
+test("UnitOfWork takes the content lock before the plan lock when the command makes topics", async () => {
+  const { behavior, locks } = unitOfWork();
+  await behavior.handle(WithTopics, { kidId: "kim" }, done);
+  assert.deepEqual(locks.taken, ["kim/content", "kim/plan"]);
+});
+
+test("UnitOfWork waits for old code that holds the plan lock of storage.ts by hand", async () => {
+  const { behavior, order } = unitOfWork(new StorageLockManager());
+  const legacy = storage.locked(storage.planLock("kim-legacy"), () => step(order, "legacy", 20)(undefined));
+  await Promise.all([legacy, behavior.handle(Change, { kidId: "kim-legacy" }, step(order, "command"))]);
+  assert.ok(order.indexOf("legacy end") < order.indexOf("command start"));
+});
+
+test("UnitOfWork with storage locks: content before plan, as storage.ts requires", async () => {
+  const { behavior, order } = unitOfWork(new StorageLockManager());
+  const content = storage.locked(storage.practiceLock("kim-order"), () => step(order, "content", 20)(undefined));
+  await Promise.all([content, behavior.handle(WithTopics as AnyRequestType, { kidId: "kim-order" }, step(order, "command"))]);
+  assert.ok(order.indexOf("content end") < order.indexOf("command start"));
+});

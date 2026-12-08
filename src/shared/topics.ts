@@ -15,6 +15,9 @@ export const MAX_GOAL_TOPICS = 10;
 // The one rule for every place that matches a typed name: making a topic, the goal form, the material approval.
 export const sameName = (a: string, b: string): boolean => a.localeCompare(b, "de", { sensitivity: "base" }) === 0;
 
+// A topic name as it is saved: one line, single spaces, at most 40 characters.
+export const cleanTopicName = (name: unknown): string => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+
 // The live topic for an id (following merges), or undefined when there is none.
 export function canonicalTopic<T extends TopicLike>(topics: T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;

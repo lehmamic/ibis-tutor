@@ -18,7 +18,7 @@ import { kidFolder, locked, planLock, practiceLock, readJson, readKidFile, write
 import { listWorksheets, newId } from "./learning.ts";
 import { inbox, saveJob } from "./jobs.ts";
 import { retagTopic, retagTopicNow } from "./goals.ts";
-import { canonicalTopic, liveScope, liveTopics, practiceScope, sameName, sheetTopic } from "../shared/topics.ts";
+import { canonicalTopic, cleanTopicName, liveScope, liveTopics, practiceScope, sameName, sheetTopic } from "../shared/topics.ts";
 import type { Topic, TopicStatus } from "../shared/types.ts";
 import { KidError } from "./errors.ts";
 
@@ -27,7 +27,7 @@ export const DEFAULT_TOPIC = "Bisheriger Stoff";
 
 // The kid reads these messages on the topic page: German.
 export const GONE = "Dieses Thema gibt es nicht mehr. Lade die Seite neu.";
-export const cleanTopicName = (name: unknown): string => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+export { cleanTopicName };
 const same = sameName;
 const checkTopicId = (id: unknown): string => {
   if (typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) throw new KidError("Dieses Thema gibt es nicht.");
