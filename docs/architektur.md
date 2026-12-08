@@ -1,6 +1,6 @@
 # Wie Ibis Tutor gebaut ist
 
-Diese Seite beschreibt, wie der Code heute aussieht. Wohin er sich entwickelt (vier Schichten, Mediator, Domain Events), steht in den Entscheiden in [`docs/adr/`](adr/index.md).
+This page describes the code as it is today. Where it is heading (four layers, mediator, domain events) is in the decisions in [`docs/adr/`](adr/index.md).
 
 ## Das Bild im Kopf
 

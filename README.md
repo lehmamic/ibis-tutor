@@ -169,7 +169,7 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 | `claude-plugin/` | eigene Skills für Claude Code (Material lesen, Übung führen, Arbeitsblätter prüfen) |
 | `.agents/skills/`, `skills-lock.json` | fremde Skills (unterrichten, Mathe prüfen), mit `npx skills` geholt; aktualisieren mit `npx skills update -p -y` |
 | `test/` | Automatische Tests |
-| `docs/` | Brainstorming, Architektur, Entscheide (ADRs in `docs/adr/`), Vorgeschichte |
+| `docs/` | Brainstorming, Architektur, decisions (ADRs in `docs/adr/`), Vorgeschichte |
 | `prototype/` | Der erste klickbare Prototyp (nur zum Anschauen) |
 | `reference/lernstation/` | Code der alten Lernstation als Vorlage |
 
