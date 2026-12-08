@@ -154,7 +154,8 @@ Die App-Version steht in `package.json` und folgt [Semantic Versioning](https://
 | `src/preload/` | **Brücke**: die einzigen Funktionen, die die Oberfläche aufrufen darf |
 | `src/renderer/` | **Oberfläche** in React: Seiten (`pages/`), Fenster (`dialogs/`), Bausteine (`components/`), Logik (`lib/`), Design-Tokens (`theme/`) |
 | `src/shared/types.ts` | Wie die Daten aussehen (TypeScript-Typen), für alle drei Teile |
-| `claude-plugin/` | Skills für Claude Code (Material lesen, Übung führen, unterrichten, Mathe prüfen) |
+| `claude-plugin/` | eigene Skills für Claude Code (Material lesen, Übung führen, Arbeitsblätter prüfen) |
+| `.agents/skills/`, `skills-lock.json` | fremde Skills (unterrichten, Mathe prüfen), mit `npx skills` geholt; aktualisieren mit `npx skills update -p -y` |
 | `test/` | Automatische Tests |
 | `docs/` | Brainstorming, Architektur, Vorgeschichte |
 | `prototype/` | Der erste klickbare Prototyp (nur zum Anschauen) |

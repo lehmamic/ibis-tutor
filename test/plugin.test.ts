@@ -1,0 +1,31 @@
+// plugin.test.ts – The skills are copied into the data folder at every start (src/main/plugin.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { adaptSkill, installPlugin } from "../src/main/plugin.ts";
+
+const repo = path.resolve(import.meta.dirname, "..");
+
+test("adaptSkill lets Claude load a skill by itself", () => {
+  const text = "---\nname: teach\ndescription: Teach.\ndisable-model-invocation: true\nargument-hint: \"What?\"\n---\n\nargument-hint: stays in the text\n";
+  assert.equal(adaptSkill(text), "---\nname: teach\ndescription: Teach.\n---\n\nargument-hint: stays in the text\n");
+  assert.equal(adaptSkill("no front matter"), "no front matter");
+});
+
+test("our skills and the skills from npx skills land in one plugin", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
+  const target = await installPlugin(repo, home);
+  const skills = (await fs.readdir(path.join(target, "skills"))).sort();
+  for (const name of ["companion", "practice-session", "solve-math-rigorously", "teach"]) assert.ok(skills.includes(name), name);
+
+  const teach = await fs.readFile(path.join(target, "skills/teach/SKILL.md"), "utf8");
+  assert.doesNotMatch(teach, /disable-model-invocation/);
+  await assert.rejects(fs.access(path.join(target, "skills/teach/agents")));
+  await assert.rejects(fs.access(path.join(target, "skills/solve-math-rigorously/scripts")));
+  await fs.access(path.join(target, "skills/solve-math-rigorously/LICENSE")); // MIT: the license goes with the copy
+
+  // The files from npx skills stay as they are, so `npx skills update` sees no changes.
+  assert.match(await fs.readFile(path.join(repo, ".agents/skills/teach/SKILL.md"), "utf8"), /disable-model-invocation/);
+});
