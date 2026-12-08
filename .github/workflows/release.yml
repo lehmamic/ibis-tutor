@@ -3,7 +3,7 @@
 # with v<version> and publishes a GitHub release with the installers.
 # The release also carries the files for the updates in the app (zip, latest-mac.yml, blockmaps): a test version
 # (1.2.0-beta.1) becomes a prerelease and reaches only apps on the channel «Vorabversionen».
-# Raise the version first (see README, "Version und Migrationen"), otherwise the tag already exists.
+# Raise the version first (see README, "Version and migrations"), otherwise the tag already exists.
 name: Release
 
 on:
@@ -44,7 +44,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       sign: true
-    secrets: inherit   # certificate and App Store Connect key, see docs/signieren.md
+    secrets: inherit   # certificate and App Store Connect key, see docs/signing.md
 
   release:
     needs: [version, build]

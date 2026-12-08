@@ -12,7 +12,7 @@
 
 **Tech Stack:** Electron, React, TypeScript (strict, erasable syntax only), electron-vite, next-yak, `@modelcontextprotocol/sdk` + zod, Node test runner, Claude Code CLI (stream-json).
 
-**Spec:** `docs/superpowers/specs/2026-11-30-ibis-begleitet-alles-design.md`
+**Spec:** `docs/superpowers/specs/2026-11-30-ibis-guides-everything-design.md`
 
 ## Global Constraints
 
@@ -407,7 +407,7 @@ Use `ui-ux-pro-max` for the visual direction within the existing tokens. Keep it
 ### Task 13: Live test, docs
 
 **Files:**
-- Modify: `docs/architektur.md`, `AGENTS.md` (paths `src/main/ibis/`, the episode model), `README.md`
+- Modify: `docs/architecture.md`, `AGENTS.md` (paths `src/main/ibis/`, the episode model), `README.md`
 - Create: `scripts/live-ibis.ts` (not run by `npm test`)
 
 The live script runs against the real Claude:

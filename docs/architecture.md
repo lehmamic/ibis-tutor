@@ -1,0 +1,176 @@
+# How Ibis Tutor is built
+
+This page describes the code as it is today. Where it is heading (four layers, mediator, domain events) is in the decisions in [`docs/adr/`](adr/index.md).
+
+## The picture in your head
+
+Ibis Tutor is like a restaurant:
+
+- **The user interface** (`src/renderer`) is the dining room. You sit there, look at the menu and order.
+- **The bridge** (`src/preload`) is the serving hatch to the kitchen. Only what fits through it gets into the kitchen.
+- **The engine room** (`src/main`) is the kitchen. This is where things are saved, checked and cooked.
+- **Claude Code** is the host (Ibis). She sits at your table (the Ibis column on the right) and goes with you through the whole meal. She plans with you what comes when (learning goals and study plan), decides during practice what comes next, and asks how it tasted. For this she has an order tablet. With it she can show straight into the dining room what is coming: the **MCP server** `ibis`. For special jobs she also goes into the kitchen, for example «Read this photo and make exercises from it».
+- **The folder `~/.ibis-tutor`** is the pantry. Everything lies there as files. At the start, the app first tidies them up to the newest state (migrations, see `README.md`).
+
+```
+ User interface (React)     Bridge (preload)         Engine room (Electron main)          Claude Code
+ ┌──────────────────┐      ┌──────────────┐       ┌───────────────────────────────┐     ┌──────────────┐
+ │ Pages, windows   │ ───▶ │ window.ibis  │ ───▶  │ checks, saves, parents' lock, │ ──▶ │ reads photos,│
+ │ Practice, plan … │ ◀─── │ (only these  │ ◀───  │ starts Claude jobs            │ ◀── │ makes        │
+ └──────────────────┘      │  functions)  │       └───────────────┬───────────────┘     │ exercises,   │
+                           └──────────────┘                       ▼                     │ answers      │
+                                                      ~/.ibis-tutor/kids/<id>/*.json    └──────────────┘
+```
+
+## Ibis guides everything: goals, plan, practice, worksheets
+
+Ibis sits on the right of every page (`components/IbisPanel.tsx`). You can do everything yourself too; Ibis notices and reacts.
+
+```
+ Occasion                  Learning goal (goals.json)     Plan (plan.json)                   Result
+ «Test on 4 Dec.» ──▶     Test or topic           ──▶   Steps with a date:           ──▶  ticked off, with «7 of 9»
+  (by hand or              first plan by a fixed          Practice · Flashcards · Sheet ·   ──▶ Ibis adjusts the plan
+   in the chat)            rule, then Ibis asks:          Mock test · Revise
+                           «together or you do it?»
+```
+
+**Cutting conversations into pieces («episodes»).** Ibis does not have one endless conversation. Every activity is a short Claude conversation of its own (`src/main/ibis/`):
+
+| Episode | When | End |
+|---|---|---|
+| **talk** (`talk.ts`, skill `ibis:companion`) | when the app opens, when you write to Ibis | after 15 minutes of quiet or 30 turns |
+| **practice** (`practice.ts`, skill `ibis:practice-session`) | an exercise or mock test on the screen | `finish_session` |
+| **Jobs** (`jobs.ts`) | read material, text material, check the scan of a sheet | one answer |
+
+- The **memory** is in files, not in the conversation. At the end of a talk episode, Ibis writes a note into the learning journal (`journal.jsonl`). Every new episode fetches goals, plan, results, journal and the new events with `get_overview`. That is why the column starts empty with the greeting at every app start: the chat is not saved, only the journal carries the knowledge on.
+- **Conversation without a note**: Every message of a conversation is written at once to `tutor/talk.jsonl` (`ibis/transcript.ts`). When Ibis writes the note, it is removed from there. If a conversation ends without a note (app closed, crash, update, Claude does not answer), the app writes the last messages word for word into the journal itself: at the end of the conversation or at the next start. So when closing, the app never waits for Claude.
+- **Events** (`events.jsonl`): What you do by hand (enter a test, tick off a step …) goes to Ibis at once, if Ibis is there right now. Otherwise it comes with the next summary (`learning.ts`, `goals.ts`).
+- During an exercise, Ibis speaks **right at the task**: one single speech bubble above the task that always shows the newest message, and a question field below it. The chat column steps aside for that time, and messages of the exercise do not go into the chat. If Ibis starts an exercise from the chat, the app jumps straight to the exercise. Ibis mostly does not comment on correct answers (the app shows «Richtig!», meaning «Correct!»), but it does comment on mistakes, help and questions.
+- During an exercise, the column belongs to the exercise. At the same time, the next talk conversation already starts in the background («warmed up»). So after the exercise Ibis is there at once, hears the result and adjusts the plan (`host.ts`).
+- **Planning together**: Ibis asks with two small forms right in the column how much time Levin has on each day until the test (`days.json`, 0 = no time) and how well he already knows each topic («kann ich» (I can do it), «unsicher» (unsure), «neu» (new), `topicLevels` on the learning goal). Then Ibis spreads the material over the days: new things first, unsure things more often, and at the end mixed with a mock test. The limit set by the parents stays the upper bound.
+- **Ibis plans, the app checks**: `plan_goal` is checked with fixed rules (`shared/plan.ts`): no date in the past or after the test, free days stay free, at most as many minutes per day as the parents allow.
+- **Worksheets** (`worksheets.ts`): Ibis puts them together from approved tasks. Every practice and revision step also works «Auf Papier» (on paper), mixed practice too. There are also free sheets: in the study plan per learning goal on one topic or mixed, on the subject page mixed from the whole subject. Every sheet is saved and has a code (e.g. `A7K`). Open sheets are shown under «Heute» (Today), all sheets at the learning goal, and a finished step keeps the link to its sheet.
+- **Handing a sheet back**: If a sheet comes back as a photo, Claude only reads off what you wrote (skill `ibis:worksheet-check`). Whether it is right is checked by the app itself (`worksheetCheck.ts`). The result counts exactly like an exercise (same session, stumbling blocks, stars) and ticks off the step. A free sheet ticks off the next open step with the same topic, a mixed sheet first ticks off a mixed step (`stepForSheet`). If no step fits, it counts as an extra exercise.
+- **Mock test**: You choose «Auf Papier» (a sheet in test style) or «Am Bildschirm» (on the screen: an exercise in test mode: one try, no tips, solution at the end).
+- **Nothing is left hanging**: Jobs are in the inbox as a file before Claude starts, and carry on after a crash at the next start (`resumeJobs`). A running exercise is in `tutor/current.json` and is saved after a crash (`recoverPractice`). A running conversation is in `tutor/talk.jsonl` and goes into the journal after a crash.
+- **Without Claude** the column shows «Ibis macht gerade Pause» (Ibis is taking a break right now). Everything still works by hand: the plan by a fixed rule, worksheets by a fixed rule, practising alone.
+
+## A photo (or a text) becomes an exercise
+
+1. On the **Material** page you drag photos in or write down what you have to learn (`pages/Material.tsx`). You do not have to choose a subject. What you upload together is **one** material (e.g. all pages of a chapter): one entry in `material.json` with all the files (`files`), one job, one approval, one subject and one topic. If you come from a subject or topic page (`#material/<fach>/<thema>`; files put on Ibis are always sorted by Ibis itself), the material goes there: The job keeps subject and topic (`chosen`), and Claude only finds the rest. What the child or the parents correct counts as chosen too and stays when it is read again.
+2. The user interface calls `window.ibis.uploadMaterial(…)` with all files at once. The bridge passes this on to the engine room.
+3. The engine room checks the file names and subject and topic, saves the files in `material/` and starts `readMaterial` (`main/jobs.ts`). Claude reads all files of one material in one call.
+4. `readMaterial` (or `addMaterialText`) starts Claude Code with a fixed job and the skill `ibis:material`. Claude may only read (`Read`) and use skills. It recognises subject, topic (one of the topics of the subject or a name for a new one), key words and the matching learning goal; before approval you can correct subject and key words (adults after taking it over, on the Material page).
+5. Claude answers with JSON. `clean()` and `cleanTask()` throw away everything that does not fit, for example a multiple-choice task where the right answer is missing.
+6. The result lands in the **inbox** (`inbox/`). The user interface gets the message «news» and reloads.
+7. A parent approves with the password (`decide`). Only then do words and exercises go into `words.json` and `tasks.json`, each with its topic (`topicId`). A new topic is only created at approval; a topic with the same name in the subject is reused. If no subject fits, the parents create a new one at that point. In the parents' profile there is an overview by subject and topic (`material.ts`). For adults (mode «Erwachsene», meaning «Adults»), the engine room approves the result itself at once. Without a matching subject it creates one (Claude's suggestion, otherwise the first topic); a subject with the same name is reused.
+8. On the **Üben** (Practice) page, Ibis (Claude) leads through the exercise, see below. Without Claude, `pickTasks` chooses fitting exercises, and `nextDifficulty` adjusts the level.
+
+## Subjects and topics
+
+Every subject has topics (`topics.json`), for example «Dezimalzahlen» (decimal numbers) in maths or «Unité 2» in French. Material, words, exercises and worksheets belong to exactly one topic (`topicId`). Below that there are small key words (`Task.topic`, e.g. «Runden» (rounding)), as before.
+
+```
+ Subject (subjects.json)     Topic (topics.json)              inside (topicId)
+ Maths              ──▶     Decimal numbers   current  ──▶   Material · Words · Exercises · Sheets
+                     ──▶     Fractions         current         Key words: place value, rounding …
+                     ──▶     Angles            finished        (only for revising now)
+```
+
+- **Why:** Ibis no longer has to read everything of a subject and decide for itself what belongs together. An exercise, a sheet or new exercises that start on the page of a topic stay in this topic (`practiceStart` with `topicId`; `list_tasks` and `list_due_words` then show only this topic).
+- **Who changes topics:** Claude suggests the topic when reading. On the subject page, the child can create topics, rename them, finish them, merge two, and move material into another topic (`src/main/topics.ts`). Exercises and words always go along, and when merging, so do learning goals and plan steps (`goals.ts`, `retagTopic`, under the plan lock; order always content before plan).
+- **Safe while Ibis works:** see «Rules for data» below. A merged topic is never deleted, it stays with `mergedInto` as a pointer. An old id that a running job, an open exercise or a saved exercise still holds leads to the new topic this way (`shared/topics.ts`, `canonicalTopic`). An exercise may show what it has already listed, even if the material has been moved in the meantime.
+- **Who belongs to which topic:** Every question has exactly one rule in `src/shared/topics.ts` (or `goals.ts`), and all pages, Ibis tools and checks use it. Whoever builds something new with topics uses these rules and does not invent their own.
+  - Word, task, material: their `topicId` (the material through its job).
+  - Learning goal: its `topicIds`. Without `topicIds` it is about the whole subject. New material never links itself to a goal: If its topic is not at the goal, Ibis is told (`goalHint` in `jobs.ts`) and asks the child (`update_goal`). Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`).
+  - Plan step: its `topicId`, always one of the topics of its goal (`stepTopicOf`).
+  - What is practised: the learning area `practiceScope`, that is the topic of the step, otherwise the topics of its goal, otherwise the whole subject. If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. Whether it is enough for a way is told by `scopeEnough` (sheet, screen, flashcards, mixed); `scopeWays` tells, for every way of a page, whether it is too thin and whether the whole subject would have enough. Step card, goal card and Practice page ask the same rule and show the area the same way (`ScopePath`: «Subject › Topic, Topic» or «Subject · whole subject», in the app «Fach › Thema, Thema» or «Fach · ganzes Fach»). It is never widened silently; only a click by the child practises the whole subject this time (`wholeSubject`), only for the way that is too thin, and only offered if the subject has enough.
+  - Sheet: `sheetTopic`, the one topic its tasks come from now (read from `tasks.json`, `sheetTaskTopics`); if they are all deleted, the topic from the print.
+  - Which step a returned sheet finishes: its `stepId`, otherwise `stepForSheet` (the next open step whose area contains all the tasks, the narrowest first; a sheet on one topic only finishes a step over the whole subject if it was made for its goal). A free sheet on one topic contains only tasks of this topic.
+  - Topic that Ibis created (`fromMaterial`): if its material leaves it, `dropIfEmpty` decides (it stays, it merges into the new topic, or it is removed). As soon as the child decides about a topic (rename, finish, or put a topic of their own into it, even in an older version), it belongs to the child and is never removed on its own again.
+- **Old folders:** Migration v5 creates a topic «Bisheriger Stoff» (material so far) for every subject with content and attaches everything to it. You can rename it or split it.
+- **Several files:** Migration v7 turns `file` of a material entry into the list `files` and tidies up the jobs (no more `batch`, material jobs without a file of their own). Files that were uploaded together earlier stay single materials: They were already read one by one and perhaps approved.
+- **Many topics:** Levin gets a new topic per subject about every two weeks. A topic only appears as a card while it is current: new material or an exercise in the last 3 weeks, or a test is still coming up (`RECENT_DAYS` in `renderer/src/topicStats.ts`, the same for «Fächer» (Subjects) and «Üben» (Practice)). The others stand folded away under «Frühere Themen» (Earlier topics), one line per topic, with a search field from 8 on. Nothing is saved for this; whoever practises a topic again brings the card back. «Abschliessen» (Finish) moves a topic into the list by hand.
+- **The pages:** `#subjects` (all subjects), `#subjects/<fach>` (topics of the subject), `#subjects/<fach>/<thema>` (one topic: how well it sticks, what is in it, stumbling blocks, material, sheets, learning goals).
+- **Learning goals and plan:** A learning goal points to topics of its subject (`Goal.topicIds`). In the form, the chosen topics stand as chips in one field; there the child chooses a topic from the list or types the name of a new one (`newTopics`), and the other topics of the subject stand below as suggestions. A typed name counts as the topic of the subject with this name (`sameName`: ignoring upper/lower case and accents), otherwise as a new one. Text that the child has not yet accepted with Enter stays put: The form only saves when the child presses Enter or deletes the text, so nothing is lost silently and nothing is created silently. In the field no line of the list is marked until the child chooses with the arrow keys: Enter takes what was typed (the topic with exactly this name, otherwise a new one), and in an empty field nothing. The field stays even with 10 topics, so that text in it can be deleted. A new topic is only created when the goal is saved (content lock before plan lock), belongs to the child and is never removed when empty. The topic is written first, then the goal that points to it: This way a goal never points to a topic that is missing; if a later step fails, at most an unused topic stays, which the child can merge. Ibis does not create topics this way. An open step belongs to its goal as it is now (`alignStep` in `goals.ts`): same subject, a topic only if the goal still has it. This applies when the goal changes, and when a finished or skipped step is opened again; finished steps stay as they were done. A topic goal that was only finished because no step was open anymore becomes active again on reopening; a deleted goal or a past test takes no open steps. A sheet that the child widens to the whole subject belongs to no goal, like a widened exercise. The page «Üben» (Practice) shows the active learning goals at the top and below them, per subject, the current topics as cards (how much is in it, how much was right on the first try, the next test), earlier topics folded away (if none is current, the three most recently worked on stand there as cards). A click opens `#practice/<Fach>/<Ziel oder Thema>` with the three ways only in this area; a goal practises its topics mixed (`PracticeStart.goalId`), without topics the whole subject. Where «Ohne Ibis üben» (Practise without Ibis), «Nochmals versuchen» (Try again) and the note after an interrupted exercise lead comes from the start of the exercise (`repeatStart`, `practicePage` in `shared/topics.ts`): same step, same topic, same goal, never wider (the order is everywhere step, topic, goal; a topic wins over a goal that comes along, as on the Practice page, which only knows one; an exercise that the child widened to the whole subject counts for no goal). A goal only practises topics of its subject (`practiceScope`). What Ibis hears about an exercise, at the start, at the end, in `lastSessions` (`practised`) and after an exercise alone, comes from `scopeText` (`main/topics.ts`): goal and topics by name, the same as what is practised, even if the child chose «whole subject». `get_learner` counts, in the subject of the exercise, only its area, like `list_tasks` and `list_due_words`. If the goal or topic no longer exists, the page says so; if it now lies in another subject, the page follows it. The numbers per topic are calculated by `renderer/src/topicStats.ts`, the same for «Üben» and «Fächer». The free lines (`Goal.topics`) are only notes and decide nothing. Every step can have a topic (`PlanStep.topicId`), the card shows its area like the Practice page (`ScopePath`). What a step practises is its **learning area** (`practiceScope` in `shared/topics.ts`): its topic, otherwise the topics of its goal, otherwise the whole subject. Practising with Ibis, alone, on paper, and `list_tasks`/`list_due_words` with `stepId` all ask the same area. It is never widened silently: If it has too little content, the card says so (or the start tells Ibis), and only a click by the child practises the whole subject this time (`wholeSubject`). A free sheet ticks off the next open step whose area contains all its tasks, the narrowest first (`stepForSheet`). The tasks on a sheet are copies from the print: Their topic is always read from `tasks.json` as it is now (`sheetTaskTopics`, `sheetTopic`), so a printed sheet follows material that was moved. Ratings of a goal only count for its current topics (`goalLevels`). When reading in, Claude sees the topics of the goals (`topicIds`), not their notes. If material changes the subject, a goal of the old subject falls away. Ibis does not link new material to a goal itself: The approval message tells Ibis when the topic is not yet at the goal, and Ibis asks the child (`update_goal`). If material leaves a topic that Ibis created, whichever way (moved, other subject, withdrawn, rejected, changed while waiting), one rule applies (`dropIfEmpty`): If content still uses the topic, it stays. If a learning goal or open step hangs on it, it merges into the new topic if that is in the same subject (goals and steps follow), otherwise it stays. Otherwise it is removed, together with the topics that earlier merged into it. Migration v6 only gives the tasks of old worksheets their topic; old goals stay without topics, so with the whole subject.
+
+## An exercise with Ibis in detail
+
+When practising, Claude Code is there the whole time. The user interface decides nothing itself, it is only the face of Ibis.
+
+```
+ User interface (Tutor.tsx)            Engine room (src/main/ibis/)                        Claude Code
+ ┌─────────────────────┐  Answer,     ┌──────────────────────────────┐  «[app] Answer     ┌──────────────────┐
+ │ Ibis speech bubbles │  help,       │ PracticeEpisode              │   wrong, accent»   │ Skill            │
+ │ Task, input         │ ───────────▶ │  • checks the answer itself  │ ─────────────────▶ │ ibis:practice-   │
+ │ Progress, stars     │  question    │  • remembers everything      │                    │ session          │
+ │                     │ ◀─────────── │  • sends the view            │ ◀───────────────── │ (+ teach, maths) │
+ └─────────────────────┘  View        │ MCP server «ibis» (HTTP)     │  show_task, say,   └──────────────────┘
+                                      └──────────────────────────────┘  finish_session …
+```
+
+1. «Mit Ibis» (With Ibis) on a step calls `window.ibis.practiceStart(…)`. The engine room starts Claude Code and keeps it open as long as the exercise lasts (`startConversation` in `claude.ts`, format «stream-json»).
+2. Claude gets the skill `ibis:practice-session` and only the tools of the MCP server `ibis`. The server runs in the engine room (`ibis/server.ts`), only on this computer and only with a secret key per conversation.
+3. Claude calls the tools (`ibis/practiceTools.ts`): `get_learner` (profile, subjects, tests, last exercises), `list_tasks`, `list_due_words`, `show_task`, `show_variant`, `say`, `show_solution` and `finish_session`. Every call changes at once what you see.
+4. You answer. The engine room checks the answer itself (`checkWord`, `checkNumber`) and shows «Richtig» (Correct) or «Noch nicht ganz» (Not quite yet) at once. Then it tells Claude what happened. Claude answers with a tip or the next task.
+5. Claude may only show approved tasks, or **variants** of them (same kind, new numbers). `cleanTask` checks variants, just like exercises from the material.
+6. At the end, `finish_session` saves the exercise like any other (stars, flashcards, level at most one level different) and a short summary for the parents.
+7. If Claude does not answer or Claude Code is missing, the page shows this. You can carry on practising without Ibis, and «Fertig für heute» (Done for today) saves what you have already done.
+
+### The skills
+
+The skills are in the folder `claude-plugin/` (a Claude Code plugin called `ibis`). At the start, the app copies them to `~/.ibis-tutor/claude-plugin/` and gives them to every Claude call with `--plugin-dir`. So nothing has to be installed on the computer.
+
+| Skill | What for |
+|---|---|
+| `ibis:material` | read photos, PDFs and texts, recognise subject, topic and key words, make exercises from them |
+| `ibis:companion` | the tutor next door: greet, plan goals, react to results |
+| `ibis:practice-session` | lead an exercise: flow, tools, rules, test mode |
+| `ibis:worksheet-check` | read off a filled-in sheet from a photo (without grading it) |
+| `ibis:teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
+| `ibis:solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |
+
+`teach` and `solve-math-rigorously` were written by other people (MIT licence). They lie unchanged in `.agents/skills/` and are updated with `npx skills update -p -y`. Where they come from and what the app changes when copying is in `claude-plugin/VENDORED.md`. Claude may only run the Python scripts of `solve-math-rigorously` in the sandbox of Claude Code (`src/main/mathShell.ts`, README "Python for the math scripts").
+
+## The technologies
+
+| Technology | What for | Explained simply |
+|---|---|---|
+| **Electron** | turns a web page into a real program | Electron packs a browser (Chromium) and Node.js together. This way the app looks like a web page, but it may save files and start other programs. VS Code and Discord are also built with Electron. |
+| **React** | builds the user interface | The interface is made of **components**: small building blocks like `<Sidebar>` or `<Practice>` that you put together like Lego. When the data (the **state**) changes, React redraws the affected parts by itself. |
+| **TypeScript** | JavaScript with types | You also write down what data looks like, for example «`stars` is a number». If you make a typo, the editor shows it in red before the app even runs. |
+| **Vite** | builds and starts the user interface | Vite turns TypeScript and JSX into normal JavaScript that the browser understands. While developing, it reloads changes at once (hot reload). |
+| **electron-vite** | Vite for all three parts | One tool builds engine room, bridge and user interface at the same time and starts Electron. |
+| **next-yak** | styling | You write normal CSS right next to the component: ``styled.button`…` ``. When building, next-yak turns it into a real CSS file, which is why it is fast. Colours come from the **design tokens** (`theme/tokens.css`), just like in the DM tool. |
+| **Claude Code** | the «brain» of Ibis | The app starts `claude -p` with a fixed job and tightly limited tools. When practising, Claude stays open and leads through the whole exercise. Besides that, it reads photos, makes exercises, draws avatars and answers questions. |
+| **MCP** | tools for Claude | The Model Context Protocol is a shared language that lets Claude use the tools of other programs. Ibis Tutor offers tools of its own (`show_task`, `say` …), built with `@modelcontextprotocol/sdk` and `zod`, as in Magpie. |
+| **Skills** | instructions for Claude | A skill is an instruction in Markdown (`claude-plugin/skills/…/SKILL.md`). Claude reads it before getting started, like you read a recipe before cooking. |
+| **Node Test Runner** | automatic tests | `npm test` checks the logic, for example whether «la soeur» counts as right or whether the study plan keeps the daily limit. |
+
+## Rules for data
+
+Five rules apply in the whole code. They replace special cases in single places; whoever builds something new keeps to them.
+
+1. **Only the engine room writes.** The user interface reads files (`data:read`), but never changes a whole file. Every change is a checked function (`addSubject`, `saveSession`, `moveMaterial` …) that reads the file fresh. Every file belongs to exactly one lock (`storage.ts`): content (`practiceLock`: subjects, topics, words, exercises, flashcards, material, inbox), plan (`planLock`: goals, plan, dates, days), profile (`profileLock`) and a sheet (`sheetLock`). A subject is removed in only one place (`subjects.ts`), together with its topics; that is why no id points to a subject that does not exist.
+2. **Origin instead of title.** Every word and every exercise knows the job it came from (`jobId`) and its material (`materialId`). Nothing is looked up by a title. Older folders get the ids once in migration v5.
+3. **One source for every piece of information.** Subject, topic, learning goal, key words and status of a material are only in its job (`inbox/<job>.json`). `material.json` only lists what was uploaded. `materialList` puts both together for the pages.
+4. **Check when reading.** `readKidFile` checks every file once (`shared/normalize.ts`): broken entries are dropped, missing fields get their default value, an unusable file gives the empty default. `jobs.ts` checks jobs in the same way when reading (a waiting job without an existing subject counts as a job without a subject). After that, no code checks any more whether something is a list.
+5. **The reader decides the language.** Messages for the child and parents are `KidError` in German (`errors.ts`). Everything else is a bug in the program or a wrong input from Claude: English, for Claude and the log; the window shows «Das hat nicht geklappt …» (That did not work …) for it. An event for Ibis (`pushEvent`) never throws: The change is already saved.
+
+`test/consistency.test.ts` lets approving, moving, merging, correcting, withdrawing and new exercises run mixed together and checks after every step that the rules hold (every word has a living topic of its subject and knows its job, every material job has exactly one entry …).
+
+## Security
+
+- **Separate worlds:** The user interface runs with `contextIsolation` and `sandbox`. It can only call the functions in `window.ibis`.
+- **Everything is checked:** The engine room checks IDs, file names and images. An SVG from Claude is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`.
+- **Parents' lock:**
+  - The password is only saved as a **hash** (`scrypt`). That is a fingerprint from which you cannot calculate the password back.
+  - Creating children, approving content and changing settings only works after the password. The parents' profile only opens with it.
+  - After unlocking, the lock stays open for 15 minutes, and every parents' action extends it.
+  - In mode «Erwachsene» (Adults) (`settings.json`) there is no lock and no parents' profile. Adults learn with a profile of their own (`adultProfile.ts`): `settings.json` → `adultProfile` names it, new folders get `kids/default`, older ones keep the profile they used last (migration v3, the others appear again in children's mode). The list of children leaves it out. Approvals run one after the other per profile (`decide` with `locked`). Only the parents may switch the mode, except at the very first start (no profiles yet, no password).
+- **Claude on a leash:**
+  - Every job has a fixed system prompt, few tools and the child's folder as its place to work. The jobs forbid giving away solutions or asking for private details.
+  - Claude sees nothing of the Claude setup of the computer (`--setting-sources project`, `--strict-mcp-config`): no foreign skills, plugins, hooks, MCP servers and no `CLAUDE.md` of the parents.
+  - When practising, the engine room decides whether an answer is right, not Claude. The user interface only gets the solution once the task is over.
+  - The MCP server only listens on `127.0.0.1` and only with the secret key of the running exercise.
+- **Content Security Policy:** In the finished app, the page may only load its own code.

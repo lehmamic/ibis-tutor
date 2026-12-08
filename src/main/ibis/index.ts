@@ -4,7 +4,7 @@
 //         ▲                                        ▲                       │
 //         └────────────(panel view, page)──────────┴──(MCP tools, HTTP)────┘
 //
-// See host.ts for how conversations ("episodes") are cut, and docs/architektur.md.
+// See host.ts for how conversations ("episodes") are cut, and docs/architecture.md.
 
 import { startConversation } from "../claude.ts";
 import { claudeModel } from "../settings.ts";
