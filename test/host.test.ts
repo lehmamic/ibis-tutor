@@ -31,7 +31,7 @@ function setUp() {
     push: (v) => views.push(v),
     openPage: (p) => pages.push(p),
     server,
-    claudeOff: () => off.push(Date.now()),
+    recheckClaude: () => off.push(Date.now()),
   });
   return { host, fakes, views, pages, off, last: () => host.view() };
 }

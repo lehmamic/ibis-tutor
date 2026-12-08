@@ -543,7 +543,7 @@ ibisHosts.connectScreen({
   print: (html) => printPdf(html),
   openFile: (file) => openFile(file),
   news: () => win?.webContents.send("news", "plan"),
-  claudeOff: () => { tools.check().catch(() => {}); }, // Ibis did not answer: find out why (not installed, not logged in …)
+  recheckClaude: () => { tools.check().catch(() => {}); }, // Ibis did not answer (find out why) or answers again (the panel clears its warning)
 });
 const page = (p: unknown) => text(p, 20) || "today";
 handle("ibis:open", async (id: string, p: string) => { const h = await ibisHosts.host(storage.checkId(id)); h.open(page(p)); return h.view(); });

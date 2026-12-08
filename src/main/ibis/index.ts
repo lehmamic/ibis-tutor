@@ -25,7 +25,7 @@ type Screen = {
   print: (html: string) => Promise<Buffer>;   // HTML → PDF (an invisible window in the engine room)
   openFile: (file: string) => void;
   news: () => void;                            // data changed: the screen loads again
-  claudeOff?: () => void;                      // Ibis did not answer: tools.ts finds out why
+  recheckClaude?: () => void;                      // Ibis did not answer or answers again: tools.ts checks
 };
 let screen: Screen = { push: () => {}, openPage: () => {}, print: async () => Buffer.from(""), openFile: () => {}, news: () => {} };
 export function connectScreen(s: Screen): void { screen = s; }
@@ -51,7 +51,7 @@ async function makeHost(kidId: string): Promise<IbisHost> {
     print: (html) => screen.print(html),
     openFile: (file) => screen.openFile(file),
     news: () => screen.news(),
-    claudeOff: () => screen.claudeOff?.(),
+    recheckClaude: () => screen.recheckClaude?.(),
     server,
     get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
   });

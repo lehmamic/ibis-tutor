@@ -42,7 +42,9 @@ export function mathShell(python: MathPython | null, skills: string[], plugin: s
       autoAllowBashIfSandboxed: false,  // the permission rules above still decide what runs
       allowUnsandboxedCommands: false,  // no way out of the sandbox
       // denyWrite wins over allowWrite, so the scratch folder must be outside the kid's folder.
-      filesystem: { denyRead: ["~/"], allowRead: [plugin, folder, scratch, ...python.readable], denyWrite: [folder], allowWrite: [scratch] },
+      // The data folder (parents.json, other kids) is closed too, also when it is not in the home folder.
+      // allowRead wins over denyRead: the skills and this kid's folder stay readable.
+      filesystem: { denyRead: ["~/", path.dirname(plugin)], allowRead: [plugin, folder, scratch, ...python.readable], denyWrite: [folder], allowWrite: [scratch] },
     },
     note: [
       "You may run the Python scripts of the skills with Bash, and nothing else. Write the command like this, with full paths:",

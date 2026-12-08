@@ -46,7 +46,7 @@ export type HostDeps = {
   print?: (html: string) => Promise<Buffer>;
   openFile?: (file: string) => void;
   news?: () => void;                              // plan or worksheets changed: reload the screen
-  claudeOff?: () => void;                         // Claude did not answer: find out why (tools.ts)
+  recheckClaude?: () => void;                     // Claude did not answer, or answers again: check it (tools.ts), so the panel says the truth
 };
 
 export class IbisHost {
@@ -132,7 +132,7 @@ export class IbisHost {
   }
 
   private afterTurn(ep: TalkEpisode): void {
-    if (ep.okTurns) this.offSince = 0;
+    if (ep.okTurns && this.offSince) { this.offSince = 0; this.deps.recheckClaude?.(); } // works again (e.g. logged in in the Terminal)
     if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) this.retire(ep);
     else if (ep === this.talk) this.touch();
     this.changed();
@@ -142,7 +142,7 @@ export class IbisHost {
     if (ep.status !== "failed" && ep.status !== "done") ep.exited(); // make sure it counts as ended
     this.deps.server.remove(ep);
     if (ep.okTurns === 0 && ep.error) { // Claude did not even answer once
-      if (!this.claudeMissing()) this.deps.claudeOff?.(); // ask why only once per failure (this runs twice for one end)
+      if (!this.claudeMissing()) this.deps.recheckClaude?.(); // ask why only once per failure (this runs twice for one end)
       this.offSince = Date.now();
     }
     if (ep === this.talk) this.talk = null;

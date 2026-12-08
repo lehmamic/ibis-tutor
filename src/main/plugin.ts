@@ -42,13 +42,18 @@ export function adaptSkill(text: string): string {
 
 type Source = { ours: string; others: string };
 
+// Left out of another person's skill: the path inside the skill starts with a folder in SKIP_FOLDERS.
+// The copy and the hash both use this rule.
+const skipped = (insideSkill: string) => SKIP_FOLDERS.has(insideSkill.split(path.sep)[0]);
+
 // All files below a folder, as paths relative to it, sorted (the same order on every computer).
-async function filesIn(dir: string, base = dir): Promise<string[]> {
+// skip: folders (relative paths) not to go into.
+async function filesIn(dir: string, skip: (rel: string) => boolean = () => false, base = dir): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   const out: string[] = [];
   for (const e of entries) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) { if (!SKIP_FOLDERS.has(e.name)) out.push(...await filesIn(full, base)); }
+    if (e.isDirectory()) { if (!skip(path.relative(base, full))) out.push(...await filesIn(full, skip, base)); }
     else if (e.isFile()) out.push(path.relative(base, full));
   }
   return out.sort();
@@ -64,7 +69,9 @@ async function sourceHash(src: Source, venv: string | null): Promise<string> {
   const hash = createHash("sha256");
   hash.update(`adapt ${ADAPT_VERSION}\0venv ${venv ?? ""}\0`);
   for (const [name, dir] of [["ours", src.ours], ["others", src.others]] as const) {
-    for (const file of await filesIn(dir)) hash.update(`${name}/${file}\0`).update(await fs.readFile(path.join(dir, file))).update("\0");
+    // In other people's skills (others/<skill>/…) the same folders as in the copy are left out.
+    const skip = name === "ours" ? undefined : (rel: string) => skipped(rel.split(path.sep).slice(1).join(path.sep));
+    for (const file of await filesIn(dir, skip)) hash.update(`${name}/${file}\0`).update(await fs.readFile(path.join(dir, file))).update("\0");
   }
   return hash.digest("hex");
 }
@@ -86,7 +93,7 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
     const dest = path.join(to, name);
     await fs.cp(src, dest, {
       recursive: true,
-      filter: (file) => !SKIP_FOLDERS.has(path.relative(src, file).split(path.sep)[0]),
+      filter: (file) => !skipped(path.relative(src, file)),
     });
     const skillFile = path.join(dest, "SKILL.md");
     const text = await fs.readFile(skillFile, "utf8").catch(() => null);
