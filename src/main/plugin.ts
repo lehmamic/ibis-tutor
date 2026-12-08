@@ -76,13 +76,22 @@ async function sourceHash(src: Source, venv: string | null): Promise<string> {
   return hash.digest("hex");
 }
 
-// The copy is complete: the stamp matches, and every skill has its SKILL.md.
-async function upToDate(src: Source, target: string, hash: string): Promise<boolean> {
+const isLink = (file: string) => fs.lstat(file).then((st) => st.isSymbolicLink(), () => false);
+
+// The copy is complete: the stamp matches, every skill has its SKILL.md, and (with a venv) every skill with
+// scripts still has its .venv link (a sync service like iCloud may drop links).
+async function upToDate(src: Source, target: string, hash: string, venv: string | null): Promise<boolean> {
   const stamp = await fs.readFile(path.join(target, STAMP), "utf8").catch(() => null);
   if (stamp?.trim() !== hash) return false;
   const names = [...await skillNames(path.join(src.ours, "skills")), ...await skillNames(src.others)];
   for (const name of names) {
     try { await fs.access(path.join(target, "skills", name, "SKILL.md")); } catch { return false; }
+  }
+  if (venv) {
+    for (const name of await skillNames(src.others)) {
+      const dir = path.join(target, "skills", name);
+      if (await exists(path.join(dir, "scripts")) && !(await isLink(path.join(dir, ".venv")))) return false;
+    }
   }
   return true;
 }
@@ -117,8 +126,7 @@ async function findScriptSkills(skills: string): Promise<string[]> {
   const out: string[] = [];
   for (const name of await skillNames(skills)) {
     const dir = path.join(skills, name);
-    const linked = await fs.lstat(path.join(dir, ".venv")).then((st) => st.isSymbolicLink(), () => false);
-    if (linked && await exists(path.join(dir, "scripts"))) out.push(dir);
+    if (await isLink(path.join(dir, ".venv")) && await exists(path.join(dir, "scripts"))) out.push(dir);
   }
   return out;
 }
@@ -128,7 +136,7 @@ export async function installPlugin(appRoot: string, home: string, venv: string 
   const src: Source = { ours: path.join(appRoot, "claude-plugin"), others: path.join(appRoot, ".agents", "skills") };
   const target = path.join(home, "claude-plugin");
   const hash = await sourceHash(src, venv);
-  if (!(await upToDate(src, target, hash))) {
+  if (!(await upToDate(src, target, hash, venv))) {
     await fs.rm(target, { recursive: true, force: true }); // old skills must not stay behind
     await fs.cp(src.ours, target, { recursive: true });
     const linked = await copyOtherSkills(src.others, path.join(target, "skills"), venv);

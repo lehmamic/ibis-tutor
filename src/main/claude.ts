@@ -29,10 +29,11 @@ export function setMathPython(python: MathPython | null): void { mathPython = py
 // Jobs that may use skills also get Bash for the skills' Python scripts, in a sandbox (see mathShell.ts).
 export function commonArgs(tools: string[], allowed: string[], folder: string, instructions: string, python: MathPython | null = mathPython): string[] {
   const plugin = pluginDir();
-  const shell = tools.includes("Skill") ? mathShell(python, scriptSkills(), plugin, folder) : null;
+  let shell = tools.includes("Skill") ? mathShell(python, scriptSkills(), plugin, folder) : null;
+  // No scratch folder (disk full …): the job runs without the scripts instead of failing.
+  if (shell) try { mkdirSync(shell.scratch, { recursive: true }); } catch { shell = null; }
   const allTools = [...tools, ...(shell?.tools ?? [])];
   const allAllowed = [...allowed, ...(shell?.allowed ?? [])];
-  if (shell) mkdirSync(shell.scratch, { recursive: true });
   return [
     "--system-prompt", shell ? `${instructions}\n\n${shell.note}` : instructions,
     "--tools", allTools.join(","),   // "" = no tools at all

@@ -81,6 +81,12 @@ test("the copy is only made again when something changed or is missing", async (
   await assert.rejects(fs.access(marker)); // another Python folder: copied again (the .venv links change)
 
   await fs.writeFile(marker, "x");
+  await fs.rm(path.join(target, "skills/solve-math-rigorously/.venv")); // a sync service dropped the link
+  await installPlugin(repo, home, path.join(home, "python"));
+  await assert.rejects(fs.access(marker)); // the link was missing: copied again
+  assert.ok((await fs.lstat(path.join(target, "skills/solve-math-rigorously/.venv"))).isSymbolicLink());
+
+  await fs.writeFile(marker, "x");
   await fs.writeFile(path.join(target, ".installed"), "old");
   await installPlugin(repo, home, path.join(home, "python"));
   await assert.rejects(fs.access(marker)); // another hash (new app version, npx skills update): copied again
