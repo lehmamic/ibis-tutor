@@ -30,6 +30,7 @@ test("mathShell: nothing without Python, without scripts or on Windows", () => {
   assert.equal(mathShell(null, [skill], "/p", "/k", "darwin"), null);
   assert.equal(mathShell(python, [], "/p", "/k", "darwin"), null);
   assert.equal(mathShell(python, [skill], "/p", "/k", "win32"), null);
+  assert.equal(mathShell(python, [skill], "/p", "/k", "linux"), null); // the sandbox was only tested on macOS
 });
 
 test("commonArgs: jobs without skills never get Bash, and no sandbox settings", () => {

@@ -4,12 +4,13 @@
 // but only like this:
 //  • Permission rules allow only «<skill>/.venv/bin/python3 <skill>/scripts/…». Claude Code refuses every other
 //    command (in -p mode nobody can say yes).
-//  • Claude Code's sandbox (macOS: Seatbelt, Linux: bubblewrap) runs every command: no internet, writing only in the
+//  • Claude Code's sandbox (macOS: Seatbelt) runs every command: no internet, writing only in the
 //    kid's folder, reading in the home folder only where Python, the skills and the kid's folder are.
 //    This matters because the scripts read formulas with sympy, and that can run Python code. A formula written
 //    into uploaded material must not be able to reach the parents' files or the internet.
 //  • allowUnsandboxedCommands: false, so Claude cannot ask to leave the sandbox.
-// Only when the app's Python folder is ready (tools.ts) and only on macOS and Linux (no sandbox on Windows).
+// Only when the app's Python folder is ready and Claude Code is new enough (tools.ts), and only on macOS
+// (Linux would need bubblewrap, Windows has no sandbox: we tested only macOS).
 
 import path from "node:path";
 import type { MathPython } from "./tools.ts";
@@ -23,7 +24,7 @@ export type MathShell = {
 
 // python: the venv once it is ready. skills: skill folders (in the data folder) with Python scripts.
 export function mathShell(python: MathPython | null, skills: string[], plugin: string | null, folder: string, platform: NodeJS.Platform = process.platform): MathShell | null {
-  if (!python || !plugin || !skills.length || (platform !== "darwin" && platform !== "linux")) return null;
+  if (!python || !plugin || !skills.length || platform !== "darwin") return null;
   // Always in double quotes: the data folder may have a space in its path. Claude Code compares the command as text,
   // so the rule and the note must quote the same way.
   const commands = skills.map((dir) => `"${path.join(dir, ".venv", "bin", "python3")}" "${path.join(dir, "scripts")}/`);

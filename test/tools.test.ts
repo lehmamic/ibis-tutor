@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { INSTALL, PYTHON_DOWNLOAD, createTools, pythonVersionOk, loginUrl, readAuthStatus, type RunResult, type ToolsEngine } from "../src/main/tools.ts";
+import { INSTALL, MIN_SANDBOX_CLAUDE, PYTHON_DOWNLOAD, createTools, pythonVersionOk, versionAtLeast, loginUrl, readAuthStatus, type RunResult, type ToolsEngine } from "../src/main/tools.ts";
 import type { ToolsView } from "../src/shared/types.ts";
 
 type Started = { cmd: string; args: string[]; written: string[]; killed: boolean; output(t: string): void; exit(code: number | null, missing?: boolean): Promise<void> };
@@ -19,7 +19,7 @@ async function fakeComputer(platform: NodeJS.Platform = "darwin") {
   const requirements = path.join(dir, "claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt"); // like the copy in the data folder
   await fs.mkdir(path.dirname(requirements), { recursive: true });
   await fs.writeFile(requirements, "sympy\n");
-  const state = { installed: false, loggedIn: false, statusOut: "" as string | null, python: {} as Record<string, string>, xcode: false, venvRuns: false };
+  const state = { installed: false, loggedIn: false, version: "2.1.0", statusOut: "" as string | null, python: {} as Record<string, string>, xcode: false, venvRuns: false };
   const started: Started[] = [];
   const opened: string[] = [];
   const terminal: string[] = [];
@@ -36,7 +36,7 @@ async function fakeComputer(platform: NodeJS.Platform = "darwin") {
         return ok(`${state.python[cmd]}\n/base/python\n`);
       }
       if (cmd !== "claude" || !state.installed) return missing;
-      if (args[0] === "--version") return ok("2.1.0 (Claude Code)\n");
+      if (args[0] === "--version") return ok(`${state.version} (Claude Code)\n`);
       if (state.statusOut !== "") return ok(state.statusOut ?? "");
       return ok(JSON.stringify({ loggedIn: state.loggedIn, authMethod: state.loggedIn ? "claude.ai" : "none", ...(state.loggedIn ? { email: "eltern@example.com" } : {}) }));
     },
@@ -241,6 +241,7 @@ test("a Python that is too old does not count; Homebrew's comes first", async ()
 
 test("installPython makes the venv from the found Python, writes the stamp, and then Python is ready", async () => {
   const { tools, state, started, venv, requirements, last } = await fakeComputer();
+  Object.assign(state, { installed: true, loggedIn: true, version: MIN_SANDBOX_CLAUDE });
   state.python["/opt/homebrew/bin/python3"] = "3.13.0";
   await tools.check();
   const v = await tools.installPython();
@@ -254,6 +255,50 @@ test("installPython makes the venv from the found Python, writes the stamp, and 
   assert.deepEqual(last().python, { state: "ready", version: "3.12.1" });
   assert.equal(last().job?.ok, true);
   assert.deepEqual(tools.mathPython(), { venv, readable: [venv, "/base/python"] });
+});
+
+test("Python ready, but Claude Code too old for the sandbox (or not ready): no scripts for Claude", async () => {
+  const { tools, state, started, venv } = await fakeComputer();
+  Object.assign(state, { installed: true, loggedIn: true, version: "2.1.0" });
+  state.python["/opt/homebrew/bin/python3"] = "3.13.0";
+  await tools.check();
+  await tools.installPython();
+  await fs.mkdir(venv, { recursive: true });
+  state.venvRuns = true;
+  await started[0].exit(0);
+  assert.equal(tools.view().python.state, "ready");
+  assert.equal(tools.mathPython(), null);
+  state.version = "2.2.0";
+  await tools.check();
+  assert.notEqual(tools.mathPython(), null);
+  state.loggedIn = false;
+  await tools.check();
+  assert.equal(tools.mathPython(), null);
+});
+
+test("versionAtLeast compares numbers, not text", () => {
+  assert.equal(versionAtLeast("2.1.337", "2.1.337"), true);
+  assert.equal(versionAtLeast("2.10.0", "2.9.0"), true);
+  assert.equal(versionAtLeast("2.1.99", "2.1.337"), false);
+  assert.equal(versionAtLeast("3.0.0-beta", "2.1.337"), true);
+});
+
+test("a job that ends while an older check runs gets a fresh check, not the old answer", async () => {
+  const { tools, state, started, last } = await fakeComputer();
+  await tools.check();
+  tools.install();
+  const old = tools.check(); // runs while claude is still missing
+  state.installed = true; state.loggedIn = true;
+  await started[0].exit(0);
+  await old;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(last().job?.ok, true);
+  assert.equal(last().claude.state, "ready");
+});
+
+test("loginUrl takes a link only once it is whole (a space or line end after it)", () => {
+  assert.equal(loginUrl("open https://claude.ai/oauth/authorize?x=1&state=ab"), undefined);
+  assert.equal(loginUrl("open https://claude.ai/oauth/authorize?x=1&state=abcd\n"), "https://claude.ai/oauth/authorize?x=1&state=abcd");
 });
 
 test("the skills want other packages (a skill update): the venv must be set up again", async () => {

@@ -629,7 +629,9 @@ app.whenReady().then(async () => {
     await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
     await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
   }
-  await tools.check().catch(() => {}); // takes a moment only: the window knows at once whether Claude Code is ready
+  // Usually a moment only: the window knows at once whether Claude Code is ready. At most 3 s (a hanging
+  // `claude auth status`), then the window opens and gets the result when it comes.
+  await Promise.race([tools.check().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
   openWindow();
   startUpdates(); // looks for a newer version on GitHub soon, then every few hours
   // Jobs that were interrupted (crash, app closed while Claude was reading) start again.

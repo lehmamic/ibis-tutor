@@ -56,15 +56,22 @@ export const installCommand = (platform: NodeJS.Platform) => (platform === "win3
 const LOGIN_COMMAND = "claude auth login";
 export const PYTHON_DOWNLOAD = "https://www.python.org/downloads/macos/";
 
-// Where we look for Python 3 (Homebrew, python.org, then Apple's). The app does not see the PATH of the Terminal.
-export function pythonCandidates(platform: NodeJS.Platform): string[] {
-  if (platform === "darwin") return ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/Library/Frameworks/Python.framework/Versions/Current/bin/python3", "/usr/bin/python3"];
-  return ["python3", "/usr/bin/python3"];
-}
+// Where we look for Python 3 on the Mac (Homebrew, python.org, then Apple's). The app does not see the PATH of the Terminal.
+export const PYTHON_CANDIDATES = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/Library/Frameworks/Python.framework/Versions/Current/bin/python3", "/usr/bin/python3"];
 const MIN_PYTHON = [3, 9];
 // Prints the version and the folder of the Python a venv was made from (the sandbox must be allowed to read it).
 const ABOUT_PYTHON = "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.base_prefix)";
-const STAMP = "ibis-ready.txt"; // in the venv: the hash of the requirements it was set up for
+const STAMP = "ibis-ready.txt";
+// The oldest Claude Code we tested the sandbox with (sandbox.filesystem.denyRead/allowRead, no way out).
+// Claude gets Bash for the scripts only with this version or newer.
+export const MIN_SANDBOX_CLAUDE = "2.1.337";
+
+export function versionAtLeast(version: string, min: string): boolean {
+  const a = version.split(/[.-]/).map((x) => parseInt(x, 10) || 0), b = min.split(".").map(Number);
+  for (let i = 0; i < b.length; i++) if ((a[i] ?? 0) !== b[i]) return (a[i] ?? 0) > b[i];
+  return true;
+}
+const sandboxOk = (claude: ToolsView["claude"]) => claude.state === "ready" && !!claude.version && versionAtLeast(claude.version, MIN_SANDBOX_CLAUDE); // in the venv: the hash of the requirements it was set up for
 
 export function pythonVersionOk(version: string): boolean {
   const [a, b] = version.split(".").map(Number);
@@ -91,9 +98,10 @@ export type MathPython = { venv: string; readable: string[] };
 const stripAnsi = (s: string) => s.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "");
 
 // The login page the login command prints. Only links to Anthropic's own pages count.
+// Only a whole link counts: one that a space or a line end follows (the output arrives in pieces).
 export function loginUrl(text: string): string | undefined {
   // eslint-disable-next-line no-control-regex
-  for (const m of text.matchAll(/https:\/\/[^\s\x07\x1b"'<>]+/g)) {
+  for (const m of text.matchAll(/https:\/\/[^\s\x07\x1b"'<>]+(?=[\s\x07\x1b"'<>])/g)) {
     try {
       const host = new URL(m[0]).hostname;
       if (host === "claude.ai" || host === "claude.com" || host.endsWith(".anthropic.com")) return m[0];
@@ -169,7 +177,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       python = pythonFake === "missing" ? { state: "missing", xcode: engine.platform === "darwin" } : pythonFake === "noPackages" ? { state: "noPackages", version: "3.9.6" } : { state: "ready", version: "3.9.6" };
       return;
     }
-    if (engine.platform === "win32") { python = { state: "unsupported" }; return; }
+    if (engine.platform !== "darwin") { python = { state: "unsupported" }; return; } // the scripts run only in the macOS sandbox (mathShell.ts)
     // The venv: ready if it runs and was set up for today's requirements.
     const venv = await engine.run(path.join(py.venv, "bin", "python3"), ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
     const [venvVersion, basePrefix] = venv.out.trim().split("\n");
@@ -182,7 +190,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     // Otherwise: a Python to make the venv from.
     const xcode = engine.platform === "darwin" ? (await engine.run("xcode-select", ["-p"], CHECK_TIMEOUT_MS)).code === 0 : false;
     basePython = null;
-    for (const candidate of pythonCandidates(engine.platform)) {
+    for (const candidate of PYTHON_CANDIDATES) {
       if (candidate === "/usr/bin/python3" && engine.platform === "darwin" && !xcode) continue; // would open Apple's install window
       const r = await engine.run(candidate, ["-c", ABOUT_PYTHON], CHECK_TIMEOUT_MS);
       const version = r.code === 0 ? r.out.trim().split("\n")[0] : "";
@@ -195,6 +203,12 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   function check(): Promise<ToolsView> {
     if (!checking) checking = checkNow().finally(() => { checking = null; });
     return checking;
+  }
+
+  // After a job: a check that starts now. One that is already running started before the job ended (old PATH, no stamp yet).
+  async function checkAfterJob(): Promise<ToolsView> {
+    await checking?.catch(() => {});
+    return check();
   }
 
   function finish(ok: boolean, error?: string) {
@@ -211,7 +225,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       output(text) {
         if (!job || job.kind !== kind) return;
         const output = (job.output + stripAnsi(text)).slice(-KEEP_OUTPUT);
-        const url = kind === "login" ? job.url ?? loginUrl(output) : undefined;
+        const url = kind === "login" ? loginUrl(output) ?? job.url : undefined; // the old one may have scrolled out of the kept output
         job = { ...job, output, url, codeWanted: kind === "login" && /paste code/i.test(output) };
         changed();
       },
@@ -241,7 +255,8 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     // Hears every new view (index.ts: when Claude becomes ready, Ibis starts again).
     onChange(fn: (view: ToolsView) => void) { listeners.push(fn); },
     // The venv and what the sandbox may read, or null while Python is not ready.
-    mathPython: (): MathPython | null => mathPython,
+    // Only with a Claude Code that is known to enforce the sandbox settings (an older one might ignore them).
+    mathPython: (): MathPython | null => (mathPython && sandboxOk(claude) ? mathPython : null),
 
     install(): ToolsView {
       const [cmd, args] = engine.platform === "win32"
@@ -249,7 +264,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
         : ["/bin/bash", ["-c", INSTALL.unix]];
       return startJob("install", cmd as string, args as string[], async (code) => {
         engine.addToPath(path.join(os.homedir(), ".local", "bin")); // where the installer puts "claude"
-        const after = await check();
+        const after = await checkAfterJob();
         if (after.claude.state !== "missing") return { ok: true };
         return { ok: false, error: code === 0 ? "Die Installation lief durch, aber Claude Code ist nicht zu finden. Starte Ibis Tutor neu." : "Die Installation hat nicht geklappt. Ist der Computer mit dem Internet verbunden?" };
       });
@@ -258,7 +273,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
     login(): ToolsView {
       if (claude.state === "missing") throw new KidError("Zuerst Claude Code installieren.");
       return startJob("login", "claude", ["auth", "login"], async (code, missing) => {
-        const after = await check();
+        const after = await checkAfterJob();
         if (after.claude.state === "ready") return { ok: true };
         return { ok: false, error: missing ? "Claude Code ist nicht zu finden." : code === 0 ? "Die Anmeldung ist nicht angekommen. Versuch es nochmals." : "Die Anmeldung hat nicht geklappt. Versuch es nochmals." };
       });
@@ -272,7 +287,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
       const hash = await requirementsHash();
       return startJob("python", "/bin/sh", ["-c", PYTHON_SETUP, "sh", basePython, py.venv, ...requirements], async (code) => {
         if (code === 0) await fs.writeFile(path.join(py.venv, STAMP), hash).catch(() => {});
-        await check();
+        await checkAfterJob();
         if (python.state === "ready") return { ok: true };
         return { ok: false, error: code === 0 ? "Die Pakete sind installiert, aber Python startet nicht. Versuch es nochmals." : "Die Installation hat nicht geklappt. Ist der Computer mit dem Internet verbunden?" };
       });
