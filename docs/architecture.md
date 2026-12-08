@@ -212,11 +212,11 @@ Goals are the first aggregate that runs through the mediator (ADR-002, ADR-003).
    Validation      the zod schema of the command: clips and defaults like the window always did
    Authorization   access "parents": only from the window, with the parents' lock open (ParentsLock)
    UnitOfWork      per kid: content lock (when the command makes topics), then plan lock;
-                   handler ─▶ save the changed files (atomic) ─▶ write the domain events (none for Ibis)
+                   handler ─▶ save the changed files (each atomic) ─▶ write the domain events (none for Ibis)
    Handler         application/goals/commands|queries, against IGoalRepository and the other abstractions
 ```
 
 - **Domain**: `domain/goals/` holds `Goal`, `PlanStep` and `GoalBook` (a kid's goals, steps and appointments, and the changes that span them). They raise the domain events (`events.ts`); `infrastructure/events/eventText.ts` turns each into the one English sentence Ibis reads.
-- **Repository**: `JsonGoalRepository` reads `goals.json`, `plan.json` and `appointments.json` as one `GoalBook`. Inside a command it hands out the same book every time and writes only the files that changed; a query gets a fresh copy (`read`).
+- **Repository**: `JsonGoalRepository` reads `goals.json`, `plan.json` and `appointments.json` as one `GoalBook`. Inside a command it hands out the same book every time and writes only the files that changed; a query gets a fresh copy (`read`). A handler that throws saves nothing and writes no events. Each file is written atomically, but the files are written one after the other: a save that fails partway can leave the files already written (as before the move).
 - **Old code next to it**: `goals.ts` keeps `setDayTimes`, `setTopicLevels`, `retagTopic` and `syncAppointments` (CA 6+), and its other functions are wrappers that send the command. They all take the same plan lock (`storage.planLock`) as the UnitOfWork, so old and new code never write the plan at the same time. The locks are not re-entrant: a handler never sends another request.
 - **Tests**: handlers run against in-memory fakes (`test/fakes/goals.ts`, `test/goalHandlers.test.ts`), each behavior on its own (`test/behaviors.test.ts`), the domain and the event sentences in `test/goalDomain.test.ts`.

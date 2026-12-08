@@ -102,7 +102,9 @@ export class GoalBook extends Entity {
     if (!goal || goal.status === "dropped") return;
     goal.drop();
     this.#steps = this.#steps.filter((s) => !(s.goalId === goalId && s.isOpen));
-    if (goal.appointmentId) this.#appointments = this.#appointments.filter((a) => a.id !== goal.appointmentId);
+    const { appointmentId } = goal;
+    const shared = this.#goals.some((g) => g.appointmentId === appointmentId && g.status !== "dropped");
+    if (appointmentId && !shared) this.#appointments = this.#appointments.filter((a) => a.id !== appointmentId);
     this.#tell({ type: "GoalRemoved", goalId, title: goal.title });
   }
 

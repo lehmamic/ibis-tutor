@@ -82,6 +82,14 @@ test("removing a goal drops it once, with its open steps and its exam", () => {
   assert.deepEqual(b.takeEvents().map((e) => e.type), ["GoalRemoved"]);
 });
 
+test("removing an exam goal keeps its appointment while another goal still uses it", () => {
+  const b = book({ goals: [goal(), goal({ id: "g2" })], appointments: [{ id: "a1", type: "exam", subject: "fr", title: "Prüfung", date: "2026-12-17" }] });
+  b.removeGoal("g1");
+  assert.deepEqual(b.appointments.map((a) => a.id), ["a1"]);
+  b.removeGoal("g2");
+  assert.deepEqual(b.appointments, []);
+});
+
 test("a new plan replaces the open steps from today on and keeps the rest, sorted by date", () => {
   const b = book({ goals: [goal()], plan: [step({ date: "2026-12-12" }), step({ id: "old", date: "2026-12-01" }), step({ id: "done", date: "2026-12-09", status: "done" }), step({ id: "other", goalId: "g2", date: "2026-12-08" })] });
   b.replacePlan("g1", [step({ id: "new", date: "2026-12-11" })], TODAY);

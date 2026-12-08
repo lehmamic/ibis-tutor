@@ -11,16 +11,11 @@ export class ParentsLock {
   #loginAt = 0;
 
   private readonly adults: () => boolean;
-
   private readonly now: () => number;
 
-
   constructor(adults: () => boolean = isAdults, now: () => number = Date.now) {
-
     this.adults = adults;
-
     this.now = now;
-
   }
 
   isOpen(): boolean {

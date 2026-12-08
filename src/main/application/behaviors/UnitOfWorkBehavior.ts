@@ -1,6 +1,7 @@
 // UnitOfWorkBehavior.ts – A command for a kid runs alone: it takes the kid's locks, lets the handler change what it
-// loads, saves the changed files and only then writes the domain events (ADR-003). A failed command saves nothing
-// and tells nothing. Ibis' own changes are no news for Ibis. Queries take no lock.
+// loads, saves the changed files (each one atomically) and only then writes the domain events (ADR-003). A handler
+// that throws saves nothing and tells nothing; a save that fails partway can leave the files already written. Ibis'
+// own changes are no news for Ibis. Queries take no lock.
 import type { ICurrentActor } from "../abstractions/ICurrentActor.ts";
 import type { IEventLog } from "../abstractions/IEventLog.ts";
 import type { ILockManager, LockScope } from "../abstractions/ILockManager.ts";
