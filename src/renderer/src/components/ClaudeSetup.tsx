@@ -13,7 +13,7 @@ import { useTools } from "../lib/useTools.ts";
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from "./ui.styled.tsx";
 import { CircleCheck, Copy, Download, ExternalLink, Icon, KeyRound, Lock, RefreshCw, SquareTerminal } from "./Icon.tsx";
 import { RowControl, RowDetail, RowLabel, RowValue, SettingRow } from "../pages/parents/parents.styled.tsx";
-import { Command, Output, Ready } from "./ClaudeSetup.styled.tsx";
+import { CodeField, Command, Output, Ready, UnlockForm } from "./ClaudeSetup.styled.tsx";
 
 // What Claude Code is for, and what is missing without it (start screen, settings, Ibis panel).
 export const CLAUDE_ABOUT = "Ibis arbeitet mit Claude Code, einem Programm von Anthropic. Es braucht das Programm auf diesem Computer und ein Claude-Konto mit Abo.";
@@ -210,7 +210,7 @@ function LoginRunning({ job, terminal, act }: { job: NonNullable<ToolsView["job"
         {job.codeWanted && (
           <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) act(() => ibis.sendLoginCode(code)); }}>
             <Row>
-              <Field style={{ flex: 1 }}>Zeigt die Seite einen Code? Hier einfügen:<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} /></Field>
+              <CodeField>Zeigt die Seite einen Code? Hier einfügen:<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} /></CodeField>
               <Button type="submit" $small disabled={!code.trim()}>Senden</Button>
             </Row>
           </form>
@@ -248,7 +248,7 @@ function ParentUnlock({ onUnlocked, onCancel }: { onUnlocked: () => void; onCanc
   const [wrong, setWrong] = useState(false);
   return (
     <Notice $tone="warm">
-      <form style={{ flex: 1 }} onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
+      <UnlockForm onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
         <Stack $gap="var(--space-2)">
           <Field><span><Icon of={Lock} size={16} /> Das machen die Eltern. Eltern-Passwort:</span><input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
           <Row>
@@ -257,7 +257,7 @@ function ParentUnlock({ onUnlocked, onCancel }: { onUnlocked: () => void; onCanc
             {wrong && <ErrorText role="alert">Falsches Passwort.</ErrorText>}
           </Row>
         </Stack>
-      </form>
+      </UnlockForm>
     </Notice>
   );
 }

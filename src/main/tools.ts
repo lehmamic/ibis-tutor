@@ -157,7 +157,9 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
 
   async function requirementsHash(): Promise<string> {
     const hash = createHash("sha256");
-    for (const file of (await py.requirements()).sort()) hash.update(file + "\0" + await fs.readFile(file, "utf8").catch(() => "") + "\0");
+    // By skill name, not by full path: the copy moves with the data folder, the packages stay the same.
+    const files = (await py.requirements()).map((file) => ({ file, key: path.relative(path.resolve(file, "../../.."), file) }));
+    for (const { file, key } of files.sort((a, b) => a.key.localeCompare(b.key))) hash.update(key + "\0" + await fs.readFile(file, "utf8").catch(() => "") + "\0");
     return hash.digest("hex");
   }
 

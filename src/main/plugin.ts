@@ -29,8 +29,9 @@ const STAMP = ".installed";
 
 // Lines in a skill's front matter that would stop Claude from loading the skill by itself.
 const DROP_FRONT_MATTER = /^(disable-model-invocation|argument-hint):.*\n/gm;
-// Folders of other people's skills that are not for Claude Code (settings for other AI tools).
-const SKIP_FOLDERS = new Set(["agents"]);
+// Folders of other people's skills that are not copied: settings for other AI tools, and a Python folder someone
+// made in the repository with the skill's own bootstrap_env.sh (the copy gets a link to the app's Python instead).
+const SKIP_FOLDERS = new Set(["agents", ".venv"]);
 
 // Makes a SKILL.md from another person fit Ibis: Claude may load it by itself.
 export function adaptSkill(text: string): string {
@@ -47,7 +48,7 @@ async function filesIn(dir: string, base = dir): Promise<string[]> {
   const out: string[] = [];
   for (const e of entries) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...await filesIn(full, base));
+    if (e.isDirectory()) { if (!SKIP_FOLDERS.has(e.name)) out.push(...await filesIn(full, base)); }
     else if (e.isFile()) out.push(path.relative(base, full));
   }
   return out.sort();
@@ -90,7 +91,10 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
     const skillFile = path.join(dest, "SKILL.md");
     const text = await fs.readFile(skillFile, "utf8").catch(() => null);
     if (text !== null) await fs.writeFile(skillFile, adaptSkill(text));
-    if (venv && await exists(path.join(dest, "scripts"))) await fs.symlink(venv, path.join(dest, ".venv"), "dir");
+    if (venv && await exists(path.join(dest, "scripts"))) {
+      await fs.rm(path.join(dest, ".venv"), { recursive: true, force: true });
+      await fs.symlink(venv, path.join(dest, ".venv"), "dir");
+    }
   }
 }
 

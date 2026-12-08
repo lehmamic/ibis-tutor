@@ -36,6 +36,21 @@ test("our skills and the skills from npx skills land in one plugin; the math ski
   assert.match(await fs.readFile(path.join(repo, ".agents/skills/teach/SKILL.md"), "utf8"), /disable-model-invocation/);
 });
 
+test("a .venv in the repository (from the skill's bootstrap_env.sh) is not copied and does not break the link", async () => {
+  const repo2 = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-repo-"));
+  await fs.mkdir(path.join(repo2, "claude-plugin/skills/companion"), { recursive: true });
+  await fs.writeFile(path.join(repo2, "claude-plugin/skills/companion/SKILL.md"), "---\nname: companion\n---\n");
+  await fs.mkdir(path.join(repo2, ".agents/skills/math/scripts"), { recursive: true });
+  await fs.mkdir(path.join(repo2, ".agents/skills/math/.venv/bin"), { recursive: true });
+  await fs.writeFile(path.join(repo2, ".agents/skills/math/SKILL.md"), "---\nname: math\n---\n");
+  await fs.writeFile(path.join(repo2, ".agents/skills/math/.venv/bin/python3"), "");
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
+  const venv = path.join(home, "python");
+  const target = await installPlugin(repo2, home, venv);
+  assert.equal(await fs.readlink(path.join(target, "skills/math/.venv")), venv);
+  await fs.access(path.join(target, "skills/companion/SKILL.md"));
+});
+
 test("the copy is only made again when something changed or is missing", async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-plugin-"));
   const target = await installPlugin(repo, home, null);

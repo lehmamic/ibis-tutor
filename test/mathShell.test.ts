@@ -10,12 +10,20 @@ const skill = "/data/claude-plugin/skills/solve-math-rigorously";
 test("mathShell: Bash only for the scripts, in a sandbox without internet and without the home folder", () => {
   const shell = mathShell(python, [skill], "/data/claude-plugin", "/data/kids/levin", "darwin")!;
   assert.deepEqual(shell.tools, ["Bash"]);
-  assert.deepEqual(shell.allowed, [`Bash(${skill}/.venv/bin/python3 ${skill}/scripts/*)`]);
+  assert.deepEqual(shell.allowed, [`Bash("${skill}/.venv/bin/python3" "${skill}/scripts/*)`]);
   assert.deepEqual(shell.sandbox, {
     enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false,
     filesystem: { denyRead: ["~/"], allowRead: ["/data/claude-plugin", "/data/kids/levin", "/cfg/python", "/base"] },
   });
   assert.match(shell.note, /solve-math-rigorously\/scripts\/<script>\.py/);
+});
+
+test("mathShell: a data folder with a space: rule and note quote the paths the same way", () => {
+  const spaced = "/Users/x/Mobile Documents/Ibis/claude-plugin/skills/solve-math-rigorously";
+  const shell = mathShell(python, [spaced], "/p", "/k", "darwin")!;
+  const command = `"${spaced}/.venv/bin/python3" "${spaced}/scripts/`;
+  assert.deepEqual(shell.allowed, [`Bash(${command}*)`]);
+  assert.ok(shell.note.includes(`${command}<script>.py" <arguments>`));
 });
 
 test("mathShell: nothing without Python, without scripts or on Windows", () => {

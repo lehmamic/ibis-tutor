@@ -24,7 +24,9 @@ export type MathShell = {
 // python: the venv once it is ready. skills: skill folders (in the data folder) with Python scripts.
 export function mathShell(python: MathPython | null, skills: string[], plugin: string | null, folder: string, platform: NodeJS.Platform = process.platform): MathShell | null {
   if (!python || !plugin || !skills.length || (platform !== "darwin" && platform !== "linux")) return null;
-  const commands = skills.map((dir) => `${path.join(dir, ".venv", "bin", "python3")} ${path.join(dir, "scripts")}/`);
+  // Always in double quotes: the data folder may have a space in its path. Claude Code compares the command as text,
+  // so the rule and the note must quote the same way.
+  const commands = skills.map((dir) => `"${path.join(dir, ".venv", "bin", "python3")}" "${path.join(dir, "scripts")}/`);
   return {
     tools: ["Bash"],
     allowed: commands.map((c) => `Bash(${c}*)`),
@@ -36,8 +38,8 @@ export function mathShell(python: MathPython | null, skills: string[], plugin: s
     },
     note: [
       "You may run the Python scripts of the skills with Bash, and nothing else. Write the command like this, with full paths:",
-      ...commands.map((c) => `  ${c}<script>.py <arguments>`),
-      "One script per call: no cd, no pipes, no other programs. There is no internet. Save files (for example pictures) only in the current folder.",
+      ...commands.map((c) => `  ${c}<script>.py" <arguments>`),
+      "Keep the double quotes around both paths exactly like this. One script per call: no cd, no pipes, no other programs. There is no internet. Save files (for example pictures) only in the current folder.",
     ].join("\n"),
   };
 }

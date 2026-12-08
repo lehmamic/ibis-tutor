@@ -16,7 +16,8 @@ type Started = { cmd: string; args: string[]; written: string[]; killed: boolean
 async function fakeComputer(platform: NodeJS.Platform = "darwin") {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-tools-"));
   const venv = path.join(dir, "venv");
-  const requirements = path.join(dir, "requirements.txt");
+  const requirements = path.join(dir, "claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt"); // like the copy in the data folder
+  await fs.mkdir(path.dirname(requirements), { recursive: true });
   await fs.writeFile(requirements, "sympy\n");
   const state = { installed: false, loggedIn: false, statusOut: "" as string | null, python: {} as Record<string, string>, xcode: false, venvRuns: false };
   const started: Started[] = [];
@@ -267,6 +268,24 @@ test("the skills want other packages (a skill update): the venv must be set up a
   await fs.writeFile(requirements, "sympy\nscipy\n");
   assert.deepEqual((await tools.check()).python, { state: "noPackages", version: "3.13.0", update: true });
   assert.equal(tools.mathPython(), null);
+});
+
+test("the data folder moved (the requirements file has another path, same content): Python stays ready", async () => {
+  const { tools, state, started, venv } = await fakeComputer();
+  state.python["/opt/homebrew/bin/python3"] = "3.13.0";
+  await tools.check();
+  await tools.installPython();
+  await fs.mkdir(venv, { recursive: true });
+  state.venvRuns = true;
+  await started[0].exit(0);
+  assert.equal(tools.view().python.state, "ready");
+  // The same skill in a new data folder.
+  const moved = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "ibis-moved-")), "claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt");
+  await fs.mkdir(path.dirname(moved), { recursive: true });
+  await fs.writeFile(moved, "sympy\n");
+  const tools2 = createTools({ platform: "darwin", run: async (cmd: string) => cmd.endsWith("bin/python3") ? { code: 0, out: "3.12.1\n/base\n", err: "", missing: false } : { code: null, out: "", err: "", missing: true } } as unknown as ToolsEngine,
+    () => {}, { venv, requirements: async () => [moved] }, "", "");
+  assert.equal((await tools2.check()).python.state, "ready");
 });
 
 test("a failed pip install: no stamp, an error, Python not ready", async () => {
