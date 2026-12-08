@@ -95,6 +95,7 @@ test("a drive without links: the skills are still copied, the script skill just 
     await fs.access(path.join(target, "skills/companion/SKILL.md"));
     await fs.access(path.join(target, "skills/solve-math-rigorously/SKILL.md"));
     assert.deepEqual(scriptSkills(), []);
+    await assert.rejects(fs.access(path.join(target, ".installed"))); // no stamp: the next start tries the link again
   } finally {
     (fs as { symlink: typeof fs.symlink }).symlink = realSymlink;
   }

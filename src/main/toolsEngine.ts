@@ -53,10 +53,11 @@ export function toolsEngine(): ToolsEngine {
       if (problem) throw new Error(problem);
     },
 
+    // At the front: the "claude" just installed there wins over an older one elsewhere in the PATH.
     addToPath(folder) {
       const sep = process.platform === "win32" ? ";" : ":";
-      const parts = (process.env.PATH || "").split(sep);
-      if (!parts.includes(folder)) process.env.PATH = [...parts, folder].filter(Boolean).join(sep);
+      const parts = (process.env.PATH || "").split(sep).filter((p) => p && p !== folder);
+      process.env.PATH = [folder, ...parts].join(sep);
     },
   };
 }

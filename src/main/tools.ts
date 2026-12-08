@@ -272,7 +272,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
         ? ["powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", INSTALL.windows]]
         : ["/bin/bash", ["-c", `set -o pipefail; ${INSTALL.unix}`]]; // without it a failed download (offline) ends with 0
       return startJob("install", cmd as string, args as string[], async (code) => {
-        engine.addToPath(path.join(os.homedir(), ".local", "bin")); // where the installer puts "claude"
+        engine.addToPath(path.join(os.homedir(), ".local", "bin")); // where the installer puts "claude" (at the front of the PATH)
         const after = await checkAfterJob();
         if (after.claude.state !== "missing") return { ok: true };
         return { ok: false, error: code === 0 ? "Die Installation lief durch, aber Claude Code ist nicht zu finden. Starte Ibis Tutor neu." : "Die Installation hat nicht geklappt. Ist der Computer mit dem Internet verbunden?" };

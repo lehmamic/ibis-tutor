@@ -87,7 +87,10 @@ async function upToDate(src: Source, target: string, hash: string): Promise<bool
   return true;
 }
 
-async function copyOtherSkills(from: string, to: string, venv: string | null): Promise<void> {
+// Returns false when a .venv link could not be made (a drive without links): then the stamp is not written,
+// so the next start tries again (e.g. after the data folder moved to a normal drive).
+async function copyOtherSkills(from: string, to: string, venv: string | null): Promise<boolean> {
+  let linked = true;
   for (const name of await skillNames(from)) {
     const src = path.join(from, name);
     const dest = path.join(to, name);
@@ -101,9 +104,10 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
     if (venv && await exists(path.join(dest, "scripts"))) {
       await fs.rm(path.join(dest, ".venv"), { recursive: true, force: true });
       // A drive without links (exFAT, some network shares): the skill works, just without its scripts.
-      await fs.symlink(venv, path.join(dest, ".venv"), "dir").catch(() => {});
+      await fs.symlink(venv, path.join(dest, ".venv"), "dir").catch(() => { linked = false; });
     }
   }
+  return linked;
 }
 
 const exists = (file: string) => fs.access(file).then(() => true, () => false);
@@ -127,8 +131,8 @@ export async function installPlugin(appRoot: string, home: string, venv: string 
   if (!(await upToDate(src, target, hash))) {
     await fs.rm(target, { recursive: true, force: true }); // old skills must not stay behind
     await fs.cp(src.ours, target, { recursive: true });
-    await copyOtherSkills(src.others, path.join(target, "skills"), venv);
-    await fs.writeFile(path.join(target, STAMP), hash); // last: a copy that stopped halfway is made again
+    const linked = await copyOtherSkills(src.others, path.join(target, "skills"), venv);
+    if (linked) await fs.writeFile(path.join(target, STAMP), hash); // last: a copy that stopped halfway is made again
   }
   await fs.rm(path.join(home, ".claude", "skills"), { recursive: true, force: true }); // where older versions put the skills
   withScripts = await findScriptSkills(path.join(target, "skills"));

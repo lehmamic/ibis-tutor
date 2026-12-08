@@ -48,6 +48,7 @@ const Main = styled.main`
 `;
 
 const LAST_KID = "ibis-last-kid"; // remember who learned last (only a convenience)
+const SETUP_SEEN = "ibis-setup-seen"; // the first start on this computer is over (Python is only offered then)
 
 type Dialog = "profile" | "parents-login" | null;
 
@@ -58,16 +59,18 @@ export function App() {
   const [parents, setParents] = useState(false); // the parents' profile is open
   const [dialog, setDialog] = useState<Dialog>(null);
   const [tools] = useTools();
-  // The start screen shows when Claude Code was not ready at start, or at the very first start (no profile, no password
-  // yet) when Python is not ready. It stays until «Weiter» or «Später».
+  // The start screen shows when Claude Code was not ready at start, or at the first start on this computer
+  // when Python is not ready. It stays until «Weiter» or «Später».
   const [setup, setSetup] = useState<"unknown" | "show" | "done">("unknown");
-  const firstStart = kids !== null && settings !== null ? kids.length === 0 && !settings.hasPassword : null;
+  // The first start on this computer: the start screen was never closed here (Python belongs to the computer too).
+  const [firstStart] = useState(() => { try { return !localStorage.getItem(SETUP_SEEN); } catch { return true; } });
   useEffect(() => {
-    if (!tools || firstStart === null || setup !== "unknown") return;
+    if (!tools || setup !== "unknown") return;
     // Still checking (the window opened before the check was done): wait for the pushed result.
     if (tools.claude.state === "checking" || (firstStart && tools.python.state === "checking")) return;
     setSetup(claudeNotReady(tools) || (firstStart && pythonNotReady(tools)) ? "show" : "done");
   }, [tools, firstStart, setup]);
+  useEffect(() => { if (setup === "done" && tools && tools.python.state !== "checking") try { localStorage.setItem(SETUP_SEEN, "1"); } catch { /* asked again next time */ } }, [setup, tools]);
   // No answer (the engine room cannot tell): never an empty window, the app goes on without the start screen.
   // A check that is still running gets longer (each program may take up to 15 s), but never forever.
   const answered = !!tools;

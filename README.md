@@ -105,7 +105,7 @@ Die App prüft beim Start, ob `claude` da und angemeldet ist (`claude --version`
 
 ## Python für die Mathe-Skripte
 
-Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Werkzeuge» steht die Zeile «Python (optional)». Beim allerersten Start (noch kein Profil, kein Passwort) zeigt die App «Ibis einrichten» auch dann, wenn nur Python fehlt; «Weiter» geht ohne Python weiter.
+Der Skill `solve-math-rigorously` prüft Rechnungen mit Python-Skripten (sympy, numpy, matplotlib, pillow) und zeichnet Graphen. Ohne Python geht alles, der Skill rechnet dann ohne Skripte. In den Einstellungen unter «Werkzeuge» steht die Zeile «Python (optional)». Beim ersten Start auf einem Computer zeigt die App «Ibis einrichten» auch dann, wenn nur Python fehlt; «Weiter» geht ohne Python weiter.
 
 - Die App sucht Python 3.9 oder neuer: Homebrew, python.org, dann das Python von Apple. `/usr/bin/python3` fragt sie nur, wenn die Entwickler-Werkzeuge von Apple da sind (`xcode-select -p`), sonst öffnet es Apples Installationsfenster.
 - Fehlt Python: «Werkzeuge von Apple installieren …» öffnet nach einer Rückfrage `xcode-select --install`, oder «python.org öffnen».
@@ -129,7 +129,7 @@ Zum Testen und Ausprobieren gehen Umgebungsvariablen den Einstellungen vor:
 | Variable | Wirkung |
 |---|---|
 | `IBIS_HOME=<ordner>` | anderer Datenordner |
-| `IBIS_CONFIG_DIR=<ordner>` | anderer Konfigurationsordner (für `location.json`), damit Tests den echten nicht anfassen |
+| `IBIS_CONFIG_DIR=<ordner>` | anderer Konfigurationsordner (für `location.json`, Python und den Speicher des Fensters), damit Tests den echten nicht anfassen |
 | `IBIS_TUTOR_MODEL=<modell>` | festes Claude-Modell |
 | `IBIS_AUTO_UPDATE=on\|off` | automatische Updates fest an oder aus |
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fester Kanal |
