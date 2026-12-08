@@ -1,6 +1,6 @@
 # How Ibis Tutor is built
 
-This page describes the code as it is today. Where it is heading (four layers, mediator, domain events) is in the decisions in [`docs/adr/`](adr/index.md).
+This page describes the code as it is today. Where it is heading (four layers, mediator, domain events) is in the decisions in [`docs/adr/`](adr/index.md). The rules for the layers are checked by a test, see [Architecture rules](#architecture-rules).
 
 ## The picture in your head
 
@@ -155,7 +155,7 @@ Five rules apply in the whole code. They replace special cases in single places;
 2. **Origin instead of title.** Every word and every exercise knows the job it came from (`jobId`) and its material (`materialId`). Nothing is looked up by a title. Older folders get the ids once in migration v5.
 3. **One source for every piece of information.** Subject, topic, learning goal, key words and status of a material are only in its job (`inbox/<job>.json`). `material.json` only lists what was uploaded. `materialList` puts both together for the pages.
 4. **Check when reading.** `readKidFile` checks every file once (`shared/normalize.ts`): broken entries are dropped, missing fields get their default value, an unusable file gives the empty default. `jobs.ts` checks jobs in the same way when reading (a waiting job without an existing subject counts as a job without a subject). After that, no code checks any more whether something is a list.
-5. **The reader decides the language.** Messages for the child and parents are `KidError` in German (`errors.ts`). Everything else is a bug in the program or a wrong input from Claude: English, for Claude and the log; the window shows «Das hat nicht geklappt …» (That did not work …) for it. An event for Ibis (`pushEvent`) never throws: The change is already saved.
+5. **The reader decides the language.** Messages for the child and parents are `KidError` in German (`domain/KidError.ts`, re-exported by `errors.ts`). Everything else is a bug in the program or a wrong input from Claude: English, for Claude and the log; the window shows «Das hat nicht geklappt …» (That did not work …) for it. An event for Ibis (`pushEvent`) never throws: The change is already saved.
 
 `test/consistency.test.ts` lets approving, moving, merging, correcting, withdrawing and new exercises run mixed together and checks after every step that the rules hold (every word has a living topic of its subject and knows its job, every material job has exactly one entry …).
 
@@ -174,3 +174,29 @@ Five rules apply in the whole code. They replace special cases in single places;
   - When practising, the engine room decides whether an answer is right, not Claude. The user interface only gets the solution once the task is over.
   - The MCP server only listens on `127.0.0.1` and only with the secret key of the running exercise.
 - **Content Security Policy:** In the finished app, the page may only load its own code.
+
+## Architecture rules
+
+`src/main` is split into four layers, one folder each (ADR-001): `domain`, `application`, `infrastructure` and `presentation`. `test/architecture.test.ts` reads the imports of every file in `src/` and checks the rules below. A rule that is only written down is forgotten; a rule in a test fails the moment someone breaks it, person or agent.
+
+| Rule | Test (rule id) | Why |
+|---|---|---|
+| Every file of the main process lives in a layer. Only the entry point `src/main/index.ts` stays outside. | `main-in-layer` | Its folder says what a file may know. The old flat files are on the exception list; it shows how far the move (CA 5–8) has come. |
+| The domain imports no `node:*` module (with or without the prefix) and no `electron`. | `domain-no-io` | The domain holds the rules only. Without files and Electron it runs and is tested anywhere. |
+| The domain imports nothing from another layer, from old `src/main` code or from `src/shared`. | `domain-no-layers` | The domain is the centre. A change outside can never break a rule. |
+| The application imports only the domain, itself and `src/shared`: no `node:*` module and not `electron`. | `application-inward` | Use cases name what they need as interfaces in `application/abstractions/`. Files, Claude and IPC are plugged in from outside, so handlers can be tested with fakes. |
+| Infrastructure imports nothing from presentation, the entry point, the preload or the renderer. | `infrastructure-no-presentation` | Infrastructure does what the application asks for. It never calls the entry points. |
+| Presentation imports only the mediator (`application/abstractions/Mediator.ts`), command and query types (`application/<aggregate>/commands\|queries/…`), `src/shared/contracts`, `src/shared/views` and itself. From a use case file it names only the request type, never a `…Handler`, never the default export (`import H from`, `{ default as H }`) and never the whole module (`import * as`, `import()`). `presentation/compositionRoot.ts` is the one exception: it wires all layers together and is the only place that names a handler. | `presentation-mediator-only` | IPC channels and MCP tools only send requests to the mediator. So nobody can skip the checks, the parents' password, the lock or the event (ADR-002). |
+| The renderer imports from outside `src/renderer` only `src/shared/contracts` and `src/shared/views`. | `renderer-contracts-only` | The window only displays. It sees data as contracts and view models, never the code behind them. |
+| `src/shared` imports nothing from `src/main`, `src/preload` or `src/renderer`. | `shared-standalone` | Shared code is used by the window and the main process alike, so it may not pull either side in. |
+| Every use case in `application/<aggregate>/commands/<X>` exports `XCommand` and `XCommandHandler`; in `queries/<X>` it exports `XQuery` and `XQueryHandler`. `XCommand.schema` is a zod schema, and `XCommand.name` is `X`. | "use cases follow the naming conventions" | One name leads to the request, its handler and its check. The Validation behavior needs the schema (ADR-002). |
+
+**Where does new code go?** A new use case is a file `application/<aggregate>/commands/<UseCase>.ts` (or `queries/`), or a folder `<UseCase>/` with `<UseCase>.ts`. Build the request type with `defineCommand` or `defineQuery` from `application/abstractions/Mediator.ts`, so it carries its name, kind and zod schema. Rules and domain events go into the aggregate in `domain/` (base class `Entity`, `raise`, `takeEvents`, ADR-003). Reading and writing files, calling Claude and so on go into `infrastructure/`, behind an interface in `application/abstractions/`. IPC channels and MCP tools go into `presentation/`.
+
+**The exception list.** Old code that still breaks a rule is listed in `test/architecture/exceptions.ts`, per rule, one line per file that still breaks it. An entry is always the file, never the import target, so it cannot excuse another file. This list may only shrink:
+
+- When code moves into a layer, remove its entry. The test fails on an entry that no longer breaks its rule ("remove it from the exception list"), so the list cannot hold dead entries.
+- New code never gets an entry. A new file that breaks a rule fails the test with the file, the import, the rule and why, even when an old file imports the same target.
+- The test does not compare the list against `main` (git in tests is fragile). A growing list shows up in the diff of the pull request; the review rejects it.
+
+**How the test works.** `test/architecture/imports.ts` is a small text scanner, not the TypeScript compiler (TypeScript 7 has no stable JS API). It masks comments, strings and regular expressions first, then finds `import … from`, `import type`, `export … from`, `import "x"` and `import("x")`, multi-line too. `import type` counts: a type is a dependency as well. Fixtures in `test/fixtures/architecture/` prove that every rule catches its violation and that the convention check fails a broken use case, so no rule can pass by accident. Run it alone with `node --test --env-file=test/test.env test/architecture.test.ts`.

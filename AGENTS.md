@@ -4,7 +4,7 @@ A learning app for children (Levin, 11, helps build it). It follows the Magpie p
 
 - Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak.
 - Architecture: the decisions are ADRs in `docs/adr/`. They apply and are not renegotiated; to change one, write a new ADR that supersedes the old one.
-  - `src/main` has four layers as folders: `domain` (aggregates, rules, domain events, no IO), `application` (`<aggregate>/commands|queries/<UseCase>`, `abstractions`, `behaviors`), `infrastructure` (files, Claude, PDF, updates), `presentation` (IPC, MCP, composition root). Dependencies point inward only (ADR 001).
+  - `src/main` has four layers as folders: `domain` (aggregates, rules, domain events, no IO), `application` (`<aggregate>/commands|queries/<UseCase>`, `abstractions`, `behaviors`), `infrastructure` (files, Claude, PDF, updates), `presentation` (IPC, MCP, composition root). Dependencies point inward only (ADR 001). `test/architecture.test.ts` checks the layers; its exception list `test/architecture/exceptions.ts` may only shrink (see "Architecture rules" in `docs/architecture.md`).
   - IPC channels and MCP tools only send commands or queries to the mediator; validation, parent permissions, locks, saving and events are done by the behaviors (ADR 002, ADR 003).
   - No Rust and no native modules without a new ADR (ADR 004).
   - This is the target state. Existing code moves step by step (CA 4–8). Once the mediator and the layer folders exist (CA 4/5), new use cases are built only there. Until then the current ways stay valid (see Claude integration).
