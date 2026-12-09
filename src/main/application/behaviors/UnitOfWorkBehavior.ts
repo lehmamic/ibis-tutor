@@ -6,7 +6,8 @@
 // aggregates are saved once the after-commit reactions run, so one that fails is logged, the others still run, the
 // events are written and the command succeeds (an old topic id still leads to the new topic through `mergedInto`).
 // Until content is an aggregate (CA 7), MoveMaterial retags the content itself before the save. Ibis' own changes
-// are no news for Ibis. Queries take no lock.
+// are no news for Ibis. Queries and requests with unitOfWork false (they only drive a running Ibis conversation,
+// which sends its own commands) take no lock.
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import type { ICurrentActor } from "../abstractions/ICurrentActor.ts";
 import type { IDomainEventReaction } from "../abstractions/IDomainEventReaction.ts";
@@ -44,7 +45,7 @@ export class UnitOfWorkBehavior implements Behavior {
 
   handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
     const kidId = kidIdOf(input);
-    if (type.kind !== "command" || kidId === undefined) return next(input);
+    if (type.kind !== "command" || type.unitOfWork === false || kidId === undefined) return next(input);
     const actor = this.actor.actor;
     const scopes: LockScope[] = [...(type.contentLock?.(input, actor) ? ["content" as const] : []), "plan", ...(type.profileLock ? ["profile" as const] : [])];
     return this.locks.run(kidId, scopes, async () => {

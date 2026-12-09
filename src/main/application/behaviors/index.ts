@@ -1,4 +1,5 @@
 // index.ts – The behaviors in the order of ADR-002. The composition root builds the mediator with this chain.
+import type { IAccessContext } from "../abstractions/IAccessContext.ts";
 import type { ICurrentActor } from "../abstractions/ICurrentActor.ts";
 import type { IDataFolder } from "../abstractions/IDataFolder.ts";
 import type { IDomainEventReaction } from "../abstractions/IDomainEventReaction.ts";
@@ -21,12 +22,13 @@ export type BehaviorDeps = {
   participants: IUnitOfWorkParticipant[];
   events: IEventLog;
   reactions?: IDomainEventReaction[];
+  access?: IAccessContext;
 };
 
 export const standardBehaviors = (deps: BehaviorDeps): Behavior[] => [
   new RequestLoggingBehavior(deps.logger, deps.actor),
   new DataFolderBehavior(deps.folder),
   new ValidationBehavior(),
-  new AuthorizationBehavior(deps.actor),
+  new AuthorizationBehavior(deps.actor, deps.access),
   new UnitOfWorkBehavior(deps.locks, deps.participants, deps.events, deps.actor, deps.logger, deps.reactions),
 ];

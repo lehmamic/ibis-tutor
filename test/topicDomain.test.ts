@@ -149,7 +149,7 @@ test("every topic event has its sentence for Ibis", () => {
 });
 
 test("the old topic code keeps no rule of its own and knows neither goals.ts nor the composition root", () => {
-  const source = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "main", "topics.ts"), "utf8");
+  const source = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "main", "infrastructure", "content", "topics.ts"), "utf8");
   assert.doesNotMatch(source, /from "\.\/goals\.ts"|compositionRoot/);
   assert.doesNotMatch(source, /new KidError|throw /);
 });

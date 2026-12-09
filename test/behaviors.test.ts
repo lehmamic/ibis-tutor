@@ -27,6 +27,10 @@ const Change = defineCommand()("Change", z.object({ kidId, title: text(5) }));
 const Look = defineQuery<string>()("Look", z.object({ kidId }));
 const ForParents = defineCommand()("ForParents", z.object({}), { access: "parents" });
 const WithTopics = defineCommand()("WithTopics", z.object({ kidId }), { contentLock: () => true });
+const Settings = defineCommand()("Settings", z.object({}), { folder: "none" });
+const Rename = defineCommand()("Rename", z.object({ age: z.number().optional() }), { access: (input) => (input.age !== undefined ? "parents" : undefined) });
+const FirstPassword = defineCommand()("FirstPassword", z.object({}), { access: async (_input, context) => ((await context.hasPassword()) ? "parents" : undefined) });
+const Drive = defineCommand()("Drive", z.object({ kidId }), { unitOfWork: false });
 
 const done = async (input: unknown) => input;
 const fail = (error: unknown) => async () => { throw error; };
@@ -78,6 +82,15 @@ test("DataFolder: a missing folder blocks everything, a move blocks only changes
   assert.equal(await behavior.handle(Change, "write", done), "write");
 });
 
+test("DataFolder: a request that does not touch the folder runs while it is missing or moving", async () => {
+  const folder = { missing: true, moving: false };
+  const behavior = new DataFolderBehavior(folder);
+  assert.equal(await behavior.handle(Settings, "missing", done), "missing");
+  folder.missing = false;
+  folder.moving = true;
+  assert.equal(await behavior.handle(Settings, "moving", done), "moving");
+});
+
 // ---------- Validation ----------
 test("Validation hands the handler only the parsed input: clipped, without unknown fields", async () => {
   const behavior = new ValidationBehavior();
@@ -111,6 +124,32 @@ test("Authorization: a parents' request needs the open lock, keeps it open, and 
     actor.actor = who;
     assert.equal(await behavior.handle(Change, who, done), who, "other requests run for everyone");
   }
+});
+
+test("Authorization: a rule may ask for the parents only for some inputs", async () => {
+  const actor = new FakeActor();
+  const behavior = new AuthorizationBehavior(actor);
+  assert.deepEqual(await behavior.handle(Rename, {}, done), {});
+  await assert.rejects(behavior.handle(Rename, { age: 12 }, done), new RegExp(PARENTS_NEEDED));
+  actor.parentsOpen = true;
+  assert.deepEqual(await behavior.handle(Rename, { age: 12 }, done), { age: 12 });
+  assert.equal(actor.touched, 1);
+});
+
+test("Authorization: a rule may ask the context, e.g. open until the first password", async () => {
+  const actor = new FakeActor();
+  let password = false;
+  const behavior = new AuthorizationBehavior(actor, { hasPassword: async () => password, isFirstStart: async () => !password });
+  assert.equal(await behavior.handle(FirstPassword, "first", done), "first");
+  password = true;
+  await assert.rejects(behavior.handle(FirstPassword, {}, done), new RegExp(PARENTS_NEEDED));
+  actor.parentsOpen = true;
+  assert.equal(await behavior.handle(FirstPassword, "again", done), "again");
+});
+
+test("Authorization without a context treats a conditional rule strictly", async () => {
+  const behavior = new AuthorizationBehavior(new FakeActor());
+  await assert.rejects(behavior.handle(FirstPassword, {}, done), new RegExp(PARENTS_NEEDED));
 });
 
 // ---------- UnitOfWork ----------
@@ -193,6 +232,16 @@ test("UnitOfWork: commands of one kid run one after the other, two kids at the s
   const taken = locks.taken.length;
   await behavior.handle(Look, { kidId: "kim" }, done);
   assert.equal(locks.taken.length, taken);
+});
+
+test("UnitOfWork: a request that only drives Ibis takes no lock, and a command sent inside it still locks", async () => {
+  const { behavior, order, locks } = unitOfWork();
+  await behavior.handle(Drive, { kidId: "kim" }, async () => {
+    assert.equal(locks.taken.length, 0, "no lock while Ibis works");
+    return behavior.handle(Change, { kidId: "kim" }, step(order, "inner"));
+  });
+  assert.equal(locks.taken.length, 1, "the inner command takes its lock");
+  assert.ok(order.includes("save kim"), "the inner command saves");
 });
 
 test("UnitOfWork takes the content lock before the plan lock when the command makes topics", async () => {
