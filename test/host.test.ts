@@ -13,6 +13,7 @@ const storage = await import("../src/main/infrastructure/persistence/storage.ts"
 const learning = await import("../src/main/infrastructure/events/learning.ts");
 const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const transcript = await import("../src/main/infrastructure/ibis/transcript.ts");
+await import("../src/main/presentation/compositionRoot.ts"); // plugs the mediator in (a practice saves through it)
 
 const KID = "kim-host";
 await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });

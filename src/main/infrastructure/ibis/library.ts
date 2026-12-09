@@ -8,6 +8,7 @@ import type { QuestionPart } from "../../../shared/views/content.ts";
 import type { Subject } from "../../../shared/views/kids.ts";
 import { readTopics } from "../content/topics.ts";
 import { canonicalTopic } from "../../../shared/views/topics.ts";
+import type { IContentLibrary } from "../../application/abstractions/IContentLibrary.ts";
 
 // Does an item belong to one of the topics (none given: everything)? A merged topic counts as the one it went into.
 async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { topicId?: string }) => boolean> {
@@ -54,3 +55,8 @@ export async function findSubject(kidId: string, subjectId: string): Promise<Sub
   if (!s) throw new Error("Unknown subject: " + subjectId);
   return s;
 }
+
+export const contentLibrary: IContentLibrary = {
+  listTasks: async (kidId, subjectId, filter, topicIds) => listTasks(kidId, await findSubject(kidId, subjectId), filter, topicIds),
+  listDueWords: async (kidId, subjectId, limit, topicIds) => listDueWords(kidId, (await findSubject(kidId, subjectId)).id, limit, topicIds),
+};

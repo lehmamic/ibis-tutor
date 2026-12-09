@@ -2,26 +2,40 @@
 //
 // Claude Code connects to it over HTTP, but only from this computer (127.0.0.1) and only with the
 // secret token of a running session. Because the server lives in the engine room, a tool call
-// changes the screen directly, with nothing in between.
+// changes the screen directly, with nothing in between. Which tools there are comes from the composition root
+// (presentation/mcp): they send requests to the mediator, which finds the episode again by its token (episodeFor).
 
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { registerPracticeTools } from "../../presentation/mcp/practiceTools.ts";
-import { registerTalkTools } from "../../presentation/mcp/talkTools.ts";
 import type { PracticeEpisode } from "./practice.ts";
 import type { TalkEpisode } from "./talk.ts";
 
 type AnyEpisode = TalkEpisode | PracticeEpisode;
 
+// The tools of one request: talk or practice, for the kid and token of the episode.
+export type ToolSession = { kind: "talk" | "practice"; kidId: string; token: string };
+export type RegisterTools = (mcp: McpServer, session: ToolSession) => void;
+
 const MAX_BODY = 1_000_000;
+
+// token → episode, over every server (the app has one; tests make their own).
+const running = new Map<string, AnyEpisode>();
+
+export function episodeFor(token: string): AnyEpisode | undefined {
+  return running.get(token);
+}
 
 export class IbisServer {
   private http: http.Server | null = null;
   private starting: Promise<void> | null = null;
   private port = 0;
-  private sessions = new Map<string, AnyEpisode>(); // token → episode
+  private readonly tools: RegisterTools;
+
+  constructor(tools: RegisterTools) {
+    this.tools = tools;
+  }
 
   start(): Promise<void> {
     this.starting ??= this.listen(); // started once, even when two callers ask at the same time
@@ -37,8 +51,8 @@ export class IbisServer {
 
   stop(): void { this.http?.close(); this.http = null; this.starting = null; }
 
-  add(episode: AnyEpisode): void { this.sessions.set(episode.token, episode); }
-  remove(episode: AnyEpisode): void { this.sessions.delete(episode.token); }
+  add(episode: AnyEpisode): void { running.set(episode.token, episode); }
+  remove(episode: AnyEpisode): void { running.delete(episode.token); }
 
   // What Claude Code gets with --mcp-config: only this one server.
   mcpConfig(session: AnyEpisode): object {
@@ -47,14 +61,14 @@ export class IbisServer {
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const token = /^Bearer (\w+)$/.exec(req.headers.authorization || "")?.[1];
-    const session = token ? this.sessions.get(token) : undefined;
+    const session = token ? running.get(token) : undefined;
     if (!session || req.url !== "/mcp") { res.writeHead(401).end(); return; }
     if (req.method !== "POST") { res.writeHead(405).end(); return; } // no server-sent event stream needed
     const body = await readBody(req);
     if (body === null) { res.writeHead(413).end(); return; }
     // Stateless: a fresh MCP server for each request. All state lives in the episode.
     const mcp = new McpServer({ name: "ibis", version: "1.0.0" });
-    if (session.kind === "talk") registerTalkTools(mcp, session); else registerPracticeTools(mcp, session);
+    this.tools(mcp, { kind: session.kind, kidId: session.kidId, token: session.token });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => { transport.close(); mcp.close(); });
     await mcp.connect(transport);

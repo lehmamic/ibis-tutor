@@ -24,8 +24,6 @@ export interface ITalkEpisode {
   createWorksheet(input: object): Promise<object>;
   worksheets(): Promise<object>;
   startPractice(input: PracticeStart): Promise<unknown>;
-  // The window loads again when material Ibis sent is read.
-  newsHook(): () => void;
 }
 
 // What a practice led by Ibis does for its tools.
@@ -42,6 +40,8 @@ export interface IPracticeEpisode {
 }
 
 export interface IIbisSessions {
+  // Claude Code was just installed or logged in: every Ibis may try again at once.
+  claudeReady(): void;
   host(kidId: string): Promise<IIbisHost>;
   // The episode of a tool call: its token, and the kid it must belong to. Throws when it is not running.
   talk(token: string, kidId: string): ITalkEpisode;

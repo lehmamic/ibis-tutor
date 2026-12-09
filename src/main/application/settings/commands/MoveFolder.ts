@@ -8,7 +8,7 @@ import { KidError } from "../../../domain/KidError.ts";
 import { checkChangeable } from "../folderRules.ts";
 import type { SettingsDeps } from "../SettingsDeps.ts";
 
-const schema = z.object({ folder: z.string().min(1), how: z.enum(["copy", "use"]).catch("copy") });
+const schema = z.object({ folder: z.string().min(1), how: z.unknown().transform((v) => (v === "copy" ? "copy" : "use")) });
 type Input = z.output<typeof schema>;
 
 export const MoveFolderCommand = defineCommand<true>()("MoveFolder", schema, { access: "parents" });

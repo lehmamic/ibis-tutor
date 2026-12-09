@@ -22,17 +22,17 @@ export class RunSetupStepCommandHandler implements RequestHandler<Input, ToolsVi
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<ToolsView | true> {
+  async handle(input: Input): Promise<ToolsView | true> {
     const setup = this.deps.setup;
     switch (input.step) {
       case "install": return setup.install();
       case "login": return setup.login();
       case "code": return setup.sendCode(input.code);
-      case "openLogin": setup.openLoginPage(); return Promise.resolve(true);
+      case "openLogin": setup.openLoginPage(); return true;
       case "cancel": return setup.cancel();
       case "python": return setup.installPython();
       case "xcode": return setup.xcode();
-      case "pythonDownload": setup.openPythonDownload(); return Promise.resolve(true);
+      case "pythonDownload": setup.openPythonDownload(); return true;
       case "terminal": return setup.terminal(input.kind === "login" ? "login" : "install");
     }
   }

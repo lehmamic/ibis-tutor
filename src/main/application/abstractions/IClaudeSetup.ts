@@ -4,11 +4,11 @@ import type { ToolsView } from "../../../shared/views/setup.ts";
 export interface IClaudeSetup {
   view(): ToolsView;
   check(): Promise<ToolsView>;
-  install(): Promise<ToolsView>;
-  login(): Promise<ToolsView>;
-  sendCode(code: string): Promise<ToolsView>;
+  install(): ToolsView;
+  login(): ToolsView;
+  sendCode(code: string): ToolsView;
   openLoginPage(): void;
-  cancel(): Promise<ToolsView>;
+  cancel(): ToolsView;
   installPython(): Promise<ToolsView>;
   xcode(): Promise<ToolsView>;
   openPythonDownload(): void;

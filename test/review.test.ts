@@ -36,7 +36,8 @@ function makeHost() {
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
 test("C1: two calls at the same time give the same host", async () => {
-  const registry = await import("../src/main/infrastructure/ibis/index.ts");
+  const { IbisSessions } = await import("../src/main/infrastructure/ibis/IbisSessions.ts");
+  const registry = new IbisSessions(() => {}, { push() {}, openPage() {}, print: async () => Buffer.from(""), openFile() {}, news() {}, recheckClaude() {} });
   const [a, b] = await Promise.all([registry.host(KID), registry.host(KID)]);
   assert.equal(a, b);
   registry.stopAll();

@@ -15,6 +15,7 @@ process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
 const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
+const { ibisTools } = await import("../src/main/presentation/compositionRoot.ts");
 
 const KID = "kim-test";
 const task = (id: string, over: Partial<Task>): Task => ({ id, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Was heisst ", { big: "Bruder" }, "?"], solutions: ["le frère"], explain: "le frère", hint: "le …", ...over });
@@ -49,7 +50,7 @@ test("Claude leads a session through the ibis tools", async () => {
   let finished = "";
   const session = new PracticeEpisode(KID, "fr", { onView: (v) => views.push(v), onFinished: (s, right, total) => { finished = `${s} ${right}/${total}`; } });
   session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   server.add(session);
   const { client, call } = await connect(server, session);
@@ -125,7 +126,7 @@ test("Claude leads a session through the ibis tools", async () => {
 });
 
 test("the MCP server only answers with the right token", async () => {
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} });
   server.add(session);
@@ -264,7 +265,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   await storage.writeKidFile(KID, "tasks.json", [task("t-1", { topicId: "tp-a" }), task("t-2", { topicId: "tp-b", topic: "Zahlen" })]);
   await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Schwester", answer: "la sœur", topicId: "tp-a" }, { id: "w-2", subject: "fr", question: "eins", answer: "un", topicId: "tp-b" }]);
   await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-01-01" }]);
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: ["tp-a"] });
   server.add(session);

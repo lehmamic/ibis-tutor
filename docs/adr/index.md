@@ -8,6 +8,7 @@ Accepted ADRs apply and are not renegotiated. An ADR is not changed afterwards: 
 | --- | --- | --- | --- |
 | [001](001-clean-architecture.md) | Clean Architecture with four layers in `src/main` | Accepted | 2026-12-08 |
 | [002](002-mediator-with-behaviors.md) | One mediator with behaviors for IPC and MCP | Accepted | 2026-12-08 |
-| [003](003-domain-events.md) | Domain events from the aggregates | Accepted, amended by ADR-005 | 2026-12-08 |
+| [003](003-domain-events.md) | Domain events from the aggregates | Accepted, amended by ADR-005 and ADR-006 | 2026-12-08 |
 | [004](004-no-rust-for-now.md) | No native Rust part for now | Accepted | 2026-12-08 |
 | [005](005-practice-steps-raise-no-events.md) | The steps of a running practice raise no events | Accepted | 2026-12-08 |
+| [006](006-commands-outside-learning-raise-no-events.md) | Commands outside the kid's learning raise no events | Accepted | 2026-12-09 |

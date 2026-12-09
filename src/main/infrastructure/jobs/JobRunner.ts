@@ -19,6 +19,7 @@ import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/wor
 import { cleanTopicName, findTopic, readTopics } from "../content/topics.ts";
 import { KidError, messageFor } from "../../domain/KidError.ts";
 import type { IAppMode } from "../../application/abstractions/IAppMode.ts";
+import type { IJobs } from "../../application/abstractions/IJobs.ts";
 import type { ClaudeReply, IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
 import { uploadedName } from "../../../shared/contracts/material.ts";
 import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../../../shared/views/topics.ts";
@@ -52,7 +53,7 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
   return { subject, topic };
 }
 
-export class JobRunner {
+export class JobRunner implements IJobs {
   readonly #busy = new Set<string>(); // jobs running right now (never run the same job twice at once)
   private readonly deps: JobRunnerDeps;
 
@@ -138,6 +139,10 @@ export class JobRunner {
   }
 
   // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
+  inbox(kidId: string): Promise<Job[]> {
+    return inbox(kidId);
+  }
+
   busyJobs(): number {
     return this.#busy.size;
   }

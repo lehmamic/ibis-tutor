@@ -7,7 +7,7 @@ import type { WorksheetMade } from "../../../domain/worksheets/events.ts";
 import type { MaterialDeps } from "../../material/MaterialDeps.ts";
 import { filledText, kidId } from "../../schemas.ts";
 
-const schema = z.object({ kidId, stepId: filledText(60), subjectId: filledText(20), goalId: filledText(60), topicId: filledText(60), wholeSubject: z.unknown().transform((v) => v === true) });
+const schema = z.object({ kidId, stepId: filledText(60), subjectId: filledText(20), goalId: filledText(60), topicId: filledText(60), wholeSubject: z.unknown().optional().transform((v) => v === true) });
 type Input = z.output<typeof schema>;
 
 export const CreateWorksheetCommand = defineCommand<WorksheetRecord>()("CreateWorksheet", schema, { unitOfWork: false });

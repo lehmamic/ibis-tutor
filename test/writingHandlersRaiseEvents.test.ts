@@ -2,7 +2,7 @@
 // application/*/commands runs once on a happy path and raises at least one domain event. A new command without a
 // case here fails the test, so nothing the kid does by hand stays hidden from Ibis. The steps inside a running
 // practice (SILENT) only change the practice: Ibis hears about it when it ends (FinishPractice, PracticeFinished).
-// ADR-005 records this exception to ADR-003.
+// ADR-005 records this exception to ADR-003. Commands outside the kid's learning (QUIET) raise none: ADR-006.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -29,6 +29,15 @@ import { NextTaskCommand, NextTaskCommandHandler } from "../src/main/application
 import { StartPracticeCommand, StartPracticeCommandHandler } from "../src/main/application/practice/commands/StartPractice.ts";
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from "../src/main/application/practice/commands/SubmitAnswer.ts";
 import type { Mediator } from "../src/main/application/abstractions/Mediator.ts";
+import { SyncAppointmentsCommand, SyncAppointmentsCommandHandler } from "../src/main/application/goals/commands/SyncAppointments.ts";
+import { UpdateProfileCommand, UpdateProfileCommandHandler } from "../src/main/application/kids/commands/UpdateProfile.ts";
+import { AddSubjectCommand, AddSubjectCommandHandler } from "../src/main/application/subjects/commands/AddSubject.ts";
+import { CorrectMaterialCommand, CorrectMaterialCommandHandler } from "../src/main/application/material/commands/CorrectMaterial.ts";
+import { MakeExercisesCommand, MakeExercisesCommandHandler } from "../src/main/application/material/commands/MakeExercises.ts";
+import { CreateWorksheetCommand, CreateWorksheetCommandHandler } from "../src/main/application/worksheets/commands/CreateWorksheet.ts";
+import type { KidDeps } from "../src/main/application/kids/KidDeps.ts";
+import type { MaterialDeps } from "../src/main/application/material/MaterialDeps.ts";
+import type { Profile } from "../src/shared/views/kids.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
 import { addDays } from "../src/shared/contracts/dates.ts";
 import { findUseCases } from "./architecture/conventions.ts";
@@ -62,6 +71,8 @@ function world() {
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
+      register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
+      ...outsideGoals(w, events),
     ],
     standardBehaviors({
       logger: { debug: () => {}, error: () => {} },
@@ -86,6 +97,32 @@ function world() {
   return { mediator, events, w };
 }
 
+// The kid's profile, subjects, material and worksheets: stores that answer like after a save, so only the event
+// of the command counts.
+function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEventLog) {
+  const profile: Profile = { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 30, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: TODAY };
+  const unused = () => { throw new Error("not used here"); };
+  const kidDeps = {
+    kids: { read: async () => ({ ...profile }), writeProfile: async () => {} },
+    mode: { isAdults: () => false, isAdultProfile: () => false },
+    events, clock: w.deps.clock,
+  } as unknown as KidDeps;
+  const materialDeps = {
+    material: { correct: async (_k: string, materialId: string) => ({ id: materialId, jobId: "job-1", subject: "fr", topicId: "tp-a" }) },
+    subjects: { add: async (_k: string, input: { name: string }) => ({ id: "ma", name: input.name }) },
+    worksheets: { fallback: async () => ({ id: "ws-1", code: "A1B2", title: "Blatt" }), pdf: () => "ws-1.pdf" },
+    jobs: { makeExercises: async () => ({ id: "job-2", topicId: "tp-a" }) },
+    window: { news() {} }, files: { open() {} }, events, actor: w.actor, ibis: { host: unused },
+  } as unknown as MaterialDeps;
+  return [
+    register(UpdateProfileCommand, new UpdateProfileCommandHandler(kidDeps)),
+    register(AddSubjectCommand, new AddSubjectCommandHandler(materialDeps)),
+    register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
+    register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
+    register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(materialDeps)),
+  ];
+}
+
 type World = ReturnType<typeof world>;
 
 // What must be there before the command runs (its events are not counted).
@@ -96,10 +133,62 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   },
   "jobs/DecideJob": ({ w }) => { w.actor.parentsOpen = true; },
   "jobs/ApproveJob": ({ w }) => { w.mode.adults = true; w.mode.adultProfile = KID; },
+  "goals/SyncAppointments": ({ w }) => { w.goals.seed(KID, { goals: [], plan: [], appointments: [{ id: "a-2", type: "exam", subject: "fr", title: "Prüfung", date: addDays(TODAY, 9) }] }); },
 };
 
 // Steps inside a running practice: no event of their own.
 const SILENT = new Set(["practice/StartPractice", "practice/SubmitAnswer", "practice/NextTask"]);
+
+// Commands outside the kid's learning (ADR-006), with their group.
+const QUIET: Record<string, "app and parents" | "Ibis' own action" | "handed to a job" | "no change" | "parents take material back"> = {
+  "kids/AddKid": "app and parents",
+  "kids/RemoveKid": "app and parents",
+  "kids/DrawAvatar": "app and parents",
+  "parents/SetPassword": "app and parents",
+  "parents/LogIn": "app and parents",
+  "parents/LogOut": "app and parents",
+  "settings/SetMode": "app and parents",
+  "settings/SetModel": "app and parents",
+  "settings/SetTheme": "app and parents",
+  "settings/SetWeekStart": "app and parents",
+  "settings/PickFolder": "app and parents",
+  "settings/RetryFolder": "app and parents",
+  "settings/UseDefaultFolder": "app and parents",
+  "settings/MoveFolder": "app and parents",
+  "updates/CheckForUpdates": "app and parents",
+  "updates/SetAutoUpdates": "app and parents",
+  "updates/SetUpdateChannel": "app and parents",
+  "updates/InstallUpdate": "app and parents",
+  "setup/RunSetupStep": "app and parents",
+  "goals/SetDayTimes": "Ibis' own action",
+  "goals/SetTopicLevels": "Ibis' own action",
+  "worksheets/ClarifyWorksheetItem": "Ibis' own action",
+  "ibis/OpenIbis": "Ibis' own action",
+  "ibis/KidSays": "Ibis' own action",
+  "ibis/AnswerIbisForm": "Ibis' own action",
+  "ibis/SetIbisPage": "Ibis' own action",
+  "ibis/StartIbisPractice": "Ibis' own action",
+  "ibis/ActInPractice": "Ibis' own action",
+  "ibis/TalkSay": "Ibis' own action",
+  "ibis/WriteNote": "Ibis' own action",
+  "ibis/OpenPage": "Ibis' own action",
+  "ibis/AskDays": "Ibis' own action",
+  "ibis/AskTopics": "Ibis' own action",
+  "ibis/StartPracticeFromTalk": "Ibis' own action",
+  "ibis/CreateIbisWorksheet": "Ibis' own action",
+  "ibis/ChooseSubject": "Ibis' own action",
+  "ibis/ShowTask": "Ibis' own action",
+  "ibis/ShowVariant": "Ibis' own action",
+  "ibis/PracticeSay": "Ibis' own action",
+  "ibis/ShowSolution": "Ibis' own action",
+  "ibis/FinishSession": "Ibis' own action",
+  "material/UploadMaterial": "handed to a job",
+  "material/AddMaterialText": "handed to a job",
+  "material/RetryJob": "handed to a job",
+  "worksheets/ReturnWorksheet": "handed to a job",
+  "worksheets/OpenWorksheet": "no change",
+  "material/WithdrawMaterial": "parents take material back",
+};
 
 // One happy path per command, by "<aggregate>/<name>".
 const CASES: Record<string, Record<string, unknown>> = {
@@ -118,13 +207,19 @@ const CASES: Record<string, Record<string, unknown>> = {
   "practice/FinishPractice": {},
   "jobs/DecideJob": { jobId: "job-1", approve: true },
   "jobs/ApproveJob": { jobId: "job-1" },
+  "goals/SyncAppointments": {},
+  "kids/UpdateProfile": { nickname: "Kimi" },
+  "subjects/AddSubject": { name: "Mathe", book: "", color: "#000000" },
+  "material/CorrectMaterial": { materialId: "m-1", change: { subject: "fr" } },
+  "material/MakeExercises": { subjectId: "fr", topicId: "tp-a" },
+  "worksheets/CreateWorksheet": { subjectId: "fr" },
 };
 
 const commands = findUseCases(APPLICATION).filter((u) => u.kind === "command");
 
 test("the table has a case for every command and no case for a command that is gone", () => {
   const found = commands.map((c) => `${c.aggregate}/${c.name}`).sort();
-  assert.deepEqual([...Object.keys(CASES), ...SILENT].sort(), found);
+  assert.deepEqual([...Object.keys(CASES), ...SILENT, ...Object.keys(QUIET)].sort(), found);
 });
 
 test("the silent steps of a practice raise no event", async () => {
@@ -137,7 +232,7 @@ test("the silent steps of a practice raise no event", async () => {
 
 for (const command of commands) {
   const key = `${command.aggregate}/${command.name}`;
-  if (SILENT.has(key)) continue;
+  if (SILENT.has(key) || QUIET[key]) continue;
   test(`${key} raises a domain event with a sentence for Ibis`, async () => {
     const input = CASES[key];
     assert.ok(input, `no case for ${key} in writingHandlersRaiseEvents.test.ts`);

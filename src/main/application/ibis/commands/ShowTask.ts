@@ -4,7 +4,7 @@ import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.
 import type { IbisDeps } from "../IbisDeps.ts";
 import { kidId, token, toolArgs } from "../../schemas.ts";
 
-const schema = z.object({ kidId, token, args: toolArgs<{ taskId?: string; wordId?: string }>().refine((a) => !!a.taskId !== !!a.wordId, "Give either taskId or wordId.") });
+const schema = z.object({ kidId, token, args: toolArgs<{ taskId?: string; wordId?: string }>() });
 type Input = z.output<typeof schema>;
 
 export const ShowTaskCommand = defineCommand<object>()("ShowTask", schema, { unitOfWork: false });
@@ -17,6 +17,7 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, object> {
   }
 
   handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).showTask(input.args));
+    if (!!input.args.taskId === !!input.args.wordId) return Promise.reject(new Error("Give either taskId or wordId."));
+    return this.deps.ibis.practice(input.token, input.kidId).showTask(input.args);
   }
 }
