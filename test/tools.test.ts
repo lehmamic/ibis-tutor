@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { INSTALL, MIN_SANDBOX_CLAUDE, PYTHON_DOWNLOAD, createTools, pythonVersionOk, versionAtLeast, loginUrl, readAuthStatus, type RunResult, type ToolsEngine } from "../src/main/tools.ts";
+import { INSTALL, MIN_SANDBOX_CLAUDE, PYTHON_DOWNLOAD, createTools, pythonVersionOk, versionAtLeast, loginUrl, readAuthStatus, type RunResult, type ToolsEngine } from "../src/main/infrastructure/setup/tools.ts";
 import type { ToolsView } from "../src/shared/views/setup.ts";
 
 type Started = { cmd: string; args: string[]; written: string[]; killed: boolean; output(t: string): void; exit(code: number | null, missing?: boolean): Promise<void> };

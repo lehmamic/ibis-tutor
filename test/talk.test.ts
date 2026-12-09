@@ -10,9 +10,9 @@ import { addDays, today, toDate } from "../src/shared/contracts/dates.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-talk-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const { IbisServer } = await import("../src/main/ibis/server.ts");
-const { IbisHost } = await import("../src/main/ibis/host.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
+const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const { addTopic } = await import("./fakes/kidTopics.ts");
 
 const KID = "kim-talk";

@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ConversationJob } from "../src/main/claude.ts";
+import type { ConversationJob } from "../src/main/infrastructure/claude/claude.ts";
 import type { IbisView } from "../src/shared/views/ibis.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-host-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const learning = await import("../src/main/learning.ts");
-const { IbisHost } = await import("../src/main/ibis/host.ts");
-const transcript = await import("../src/main/ibis/transcript.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const learning = await import("../src/main/infrastructure/events/learning.ts");
+const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
+const transcript = await import("../src/main/infrastructure/ibis/transcript.ts");
 
 const KID = "kim-host";
 await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });

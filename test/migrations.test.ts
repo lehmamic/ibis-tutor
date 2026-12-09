@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { MIGRATIONS } from "../src/main/migrations/index.ts";
-import { checkMigrations, migrate, readVersion, type Migration } from "../src/main/migrations/runner.ts";
+import { MIGRATIONS } from "../src/main/infrastructure/persistence/migrations/index.ts";
+import { checkMigrations, migrate, readVersion, type Migration } from "../src/main/infrastructure/persistence/migrations/runner.ts";
 
 const quiet = () => {};
 const tempDir = (name: string) => fs.mkdtemp(path.join(os.tmpdir(), `ibis-mig-${name}-`));

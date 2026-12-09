@@ -20,7 +20,7 @@ import type { ILockManager } from "../src/main/application/abstractions/ILockMan
 import { FakeActor, FakeLocks, RecordingEventLog } from "./fakes/goals.ts";
 
 process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-behaviors-")); // before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const { StorageLockManager } = await import("../src/main/infrastructure/persistence/StorageLockManager.ts");
 
 const Change = defineCommand()("Change", z.object({ kidId, title: text(5) }));

@@ -8,10 +8,10 @@ import path from "node:path";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-transcript-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const learning = await import("../src/main/learning.ts");
-const transcript = await import("../src/main/ibis/transcript.ts");
+const learning = await import("../src/main/infrastructure/events/learning.ts");
+const transcript = await import("../src/main/infrastructure/ibis/transcript.ts");
 
-const storage = await import("../src/main/storage.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 let n = 0;
 const newKid = () => { const id = "kid-" + n++; return id; };
 const makeKid = async () => { const id = newKid(); await fs.mkdir(storage.kidFolder(id), { recursive: true }); return id; };

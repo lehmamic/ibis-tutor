@@ -12,9 +12,9 @@ import type { TutorView } from "../src/shared/views/ibis.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-tutor-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
-const { IbisServer } = await import("../src/main/ibis/server.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
+const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
 
 const KID = "kim-test";
 const task = (id: string, over: Partial<Task>): Task => ({ id, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Was heisst ", { big: "Bruder" }, "?"], solutions: ["le frère"], explain: "le frère", hint: "le …", ...over });
@@ -167,7 +167,7 @@ const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {
 
 test("a practice for a plan step ticks the step off with its result", async () => {
   await setUp();
-  const goals = await import("../src/main/goals.ts");
+  const goals = await import("../src/main/infrastructure/goals/goals.ts");
   const { addDays, today } = await import("../src/shared/contracts/dates.ts");
   await storage.writeKidFile(KID, "goals.json", []);
   await storage.writeKidFile(KID, "plan.json", []);
@@ -213,8 +213,8 @@ test("test mode: one try, no feedback until the end, saved as practice test", as
 
 test("an interrupted practice is saved at the next start", async () => {
   await setUp();
-  const learning = await import("../src/main/learning.ts");
-  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks());
   await session.showTask({ taskId: "t-1" });
@@ -232,8 +232,8 @@ test("an interrupted practice is saved at the next start", async () => {
 
 test("after an interruption Ibis is told to go on in the same scope: a goal stays a goal", async () => {
   await setUp();
-  const learning = await import("../src/main/learning.ts");
-  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks(), { goalId: "g-1", again: { goalId: "g-1" } }); // a goal without topics: the whole subject, but still the goal
   await session.showTask({ taskId: "t-1" });

@@ -1,6 +1,6 @@
 // JsonProgressRepository.ts – The kid's progress in profile.json (the whole profile is kept and written back,
 // atomically). Loaded only by commands that take the profile lock, like kids:update and storage.addStars.
-import { readKidFile, writeKidFile } from "../../storage.ts";
+import { readKidFile, writeKidFile } from "../persistence/storage.ts";
 import type { IProgressRepository } from "../../application/abstractions/IProgressRepository.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { Progress } from "../../domain/progress/Progress.ts";

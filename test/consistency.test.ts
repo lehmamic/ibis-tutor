@@ -10,12 +10,12 @@ import type { Job, MaterialResult } from "../src/shared/views/material.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-consistency-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const jobs = await import("./fakes/jobs.ts");
-const material = await import("../src/main/material.ts");
-const topics = await import("../src/main/topics.ts");
+const material = await import("../src/main/infrastructure/material/material.ts");
+const topics = await import("../src/main/infrastructure/content/topics.ts");
 const kidTopics = await import("./fakes/kidTopics.ts");
-const subjects = await import("../src/main/subjects.ts");
+const subjects = await import("../src/main/infrastructure/content/subjects.ts");
 const { mediatorFor } = await import("../src/main/presentation/compositionRoot.ts");
 const { StartPracticeCommand } = await import("../src/main/application/practice/commands/StartPractice.ts");
 const { SubmitAnswerCommand } = await import("../src/main/application/practice/commands/SubmitAnswer.ts");

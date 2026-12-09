@@ -56,7 +56,7 @@ test("pickTasks prefers the current level", () => {
 
 test("every gallery avatar is a safe, small SVG with its own id", async () => {
   const { AVATAR_GALLERY, DEFAULT_AVATAR, avatarUrl } = await import("../src/shared/views/avatars.ts");
-  const { safeSvg } = await import("../src/main/claude.ts");
+  const { safeSvg } = await import("../src/main/infrastructure/claude/claude.ts");
   const all = AVATAR_GALLERY.flatMap((g) => g.avatars);
   assert.ok(all.length >= 12);
   assert.equal(new Set(all.map((a) => a.id)).size, all.length);
@@ -121,7 +121,7 @@ test("an uploaded file shows the name the kid gave it, also for older uploads", 
 });
 
 test("each page of one material may bring its words and tasks", async () => {
-  const { clean } = await import("../src/main/clean.ts");
+  const { clean } = await import("../src/main/infrastructure/claude/clean.ts");
   const words = Array.from({ length: 450 }, (_, i) => ({ question: "w" + i, answer: "a" + i }));
   assert.equal(clean({ words }).words.length, 200);
   assert.equal(clean({ words }, 3).words.length, 450);

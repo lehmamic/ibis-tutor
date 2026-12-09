@@ -17,8 +17,8 @@ import { EXCEPTIONS } from "./architecture/exceptions.ts";
 import { checkConventions } from "./architecture/conventions.ts";
 import { Entity } from "../src/main/domain/Entity.ts";
 import type { DomainEvent } from "../src/main/domain/DomainEvent.ts";
-import { KidError as DomainKidError } from "../src/main/domain/KidError.ts";
-import { FALLBACK, forKid, KidError } from "../src/main/errors.ts";
+import { FALLBACK as DOMAIN_FALLBACK, KidError, messageFor } from "../src/main/domain/KidError.ts";
+import { FALLBACK, forKid } from "../src/main/presentation/ipc/errors.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "architecture");
@@ -219,8 +219,11 @@ test("entities are equal by type and id", () => {
   assert.equal(new Goal("a").equals(undefined), false);
 });
 
-test("KidError is one class in the domain, and forKid still shows its message", () => {
-  assert.equal(KidError, DomainKidError);
-  assert.equal(forKid(new DomainKidError("Wähle ein Datum in der Zukunft.")), "Wähle ein Datum in der Zukunft.");
+test("the window shows a domain KidError's message and FALLBACK for other errors", () => {
+  assert.equal(FALLBACK, DOMAIN_FALLBACK);
+  assert.equal(forKid(new KidError("Wähle ein Datum in der Zukunft.")), "Wähle ein Datum in der Zukunft.");
   assert.equal(forKid(new Error("boom")), FALLBACK);
+  assert.equal(forKid({ forKid: true, message: "not an error" }), FALLBACK);
+  assert.equal(messageFor(new KidError("Kind nicht gefunden")), "Kind nicht gefunden");
+  assert.equal(messageFor(new Error("boom")), FALLBACK);
 });

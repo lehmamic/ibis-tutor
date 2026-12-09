@@ -8,9 +8,9 @@ import path from "node:path";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-updates-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const updates = await import("../src/main/updates.ts");
-const settings = await import("../src/main/settings.ts");
-type Engine = import("../src/main/updates.ts").UpdateEngine;
+const updates = await import("../src/main/infrastructure/updates/updates.ts");
+const settings = await import("../src/main/infrastructure/settings/settings.ts");
+type Engine = import("../src/main/infrastructure/updates/updates.ts").UpdateEngine;
 
 // A fake engine: «latest» is what the release page has for each channel.
 function fakeEngine(latest: { stable?: string; prerelease?: string } = {}) {

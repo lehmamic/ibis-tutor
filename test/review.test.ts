@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ConversationJob } from "../src/main/claude.ts";
+import type { ConversationJob } from "../src/main/infrastructure/claude/claude.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-review-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const learning = await import("../src/main/learning.ts");
-const goals = await import("../src/main/goals.ts");
-const { IbisHost } = await import("../src/main/ibis/host.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const learning = await import("../src/main/infrastructure/events/learning.ts");
+const goals = await import("../src/main/infrastructure/goals/goals.ts");
+const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const { addDays, today } = await import("../src/shared/contracts/dates.ts");
 
 const KID = "kim-review";
@@ -36,7 +36,7 @@ function makeHost() {
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
 test("C1: two calls at the same time give the same host", async () => {
-  const registry = await import("../src/main/ibis/index.ts");
+  const registry = await import("../src/main/infrastructure/ibis/index.ts");
   const [a, b] = await Promise.all([registry.host(KID), registry.host(KID)]);
   assert.equal(a, b);
   registry.stopAll();
@@ -78,8 +78,8 @@ test("I2: starting a new practice saves the answers of the one before", async ()
 });
 
 test("I3+I4: a check without usable answers fails, and the sheet can be given back again", async () => {
-  const sheets = await import("../src/main/worksheets.ts");
-  const check = await import("../src/main/worksheetCheck.ts");
+  const sheets = await import("../src/main/infrastructure/worksheets/worksheets.ts");
+  const check = await import("../src/main/infrastructure/worksheets/worksheetCheck.ts");
   const sheet = await sheets.createWorksheet(KID, { subject: "ma", title: "B", taskIds: ["t-0", "t-1", "t-2", "t-3"] }, async () => Buffer.from(""));
   assert.throws(() => check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 9, read: "1" }] }), /keine Antworten/);
   const items = check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: "1" }] });
@@ -96,7 +96,7 @@ test("I5: exam goals whose date is over are finished at start", async () => {
 });
 
 test("I6: the kid cannot correct material while Claude is still reading it", async () => {
-  const material = await import("../src/main/material.ts");
+  const material = await import("../src/main/infrastructure/material/material.ts");
   const entry = await storage.locked(storage.practiceLock(KID), () => material.addEntryNow(KID, { source: "text", text: "Dezimalzahlen" }, "job-500"));
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-500.json"),
     { id: "job-500", kind: "material", materialId: entry.id, file: "", subjectId: "", subject: "", title: "Dezimalzahlen", status: "running", created: new Date().toISOString() });

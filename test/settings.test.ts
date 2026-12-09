@@ -8,8 +8,8 @@ import path from "node:path";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-settings-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 delete process.env.IBIS_TUTOR_MODEL;
-const settings = await import("../src/main/settings.ts");
-const location = await import("../src/main/location.ts");
+const settings = await import("../src/main/infrastructure/settings/settings.ts");
+const location = await import("../src/main/infrastructure/persistence/location.ts");
 
 const tempDir = (name: string) => fs.mkdtemp(path.join(os.tmpdir(), `ibis-loc-${name}-`));
 const exists = (p: string) => fs.access(p).then(() => true, () => false);
@@ -146,7 +146,7 @@ test("data folder: a failed copy removes only what it copied, never what was in 
 });
 
 test("data folder: the password fingerprint goes along, so only parents can go back to the default folder", async () => {
-  const password = await import("../src/main/password.ts");
+  const password = await import("../src/main/infrastructure/auth/password.ts");
   await password.setPassword("geheim");
   const lock = await password.readFingerprint();
   const dir = await tempDir("lock");

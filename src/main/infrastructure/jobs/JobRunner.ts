@@ -8,14 +8,14 @@
 // result is decided elsewhere: the parents approve it (DecideJob), adults approve their own (approve, ApproveJob).
 import fs from "node:fs/promises";
 import path from "node:path";
-import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../../storage.ts";
-import { jsonFromText, safeSvg } from "../../claude.ts";
-import { clean } from "../../clean.ts";
-import { pushEvent, readWorksheet, writeWorksheet } from "../../learning.ts";
-import { addEntryNow, type MaterialSource } from "../../material.ts";
-import { applyCheck, checkFailed, mergeCheck, readScan } from "../../worksheetCheck.ts";
-import { cleanTopicName, findTopic, readTopics } from "../../topics.ts";
-import { KidError, forKid } from "../../errors.ts";
+import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../persistence/storage.ts";
+import { jsonFromText, safeSvg } from "../claude/claude.ts";
+import { clean } from "../claude/clean.ts";
+import { pushEvent, readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { addEntryNow, type MaterialSource } from "../material/material.ts";
+import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/worksheetCheck.ts";
+import { cleanTopicName, findTopic, readTopics } from "../content/topics.ts";
+import { KidError, messageFor } from "../../domain/KidError.ts";
 import type { IAppMode } from "../../application/abstractions/IAppMode.ts";
 import type { ClaudeReply, IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
 import { uploadedName } from "../../../shared/contracts/material.ts";
@@ -211,7 +211,7 @@ export class JobRunner {
     } catch (e) {
       // The inbox shows the error: only a message written for people (errors.ts), the rest goes to the log.
       if (!(e instanceof KidError)) console.error("[jobs]", job.id, e);
-      Object.assign(job, { status: "failed", error: forKid(e) });
+      Object.assign(job, { status: "failed", error: messageFor(e) });
     } finally {
       // The job counts as busy until its result is saved (moving the data folder waits for that).
       try { await this.#finish(kidId, job, kind, notify); } finally { this.#busy.delete(key); }

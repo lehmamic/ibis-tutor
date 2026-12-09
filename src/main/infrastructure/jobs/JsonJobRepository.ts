@@ -8,7 +8,7 @@
 // once when read, never again where the job is used.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, readJson, readKidFile, writeJson } from "../../storage.ts";
+import { kidFolder, readJson, readKidFile, writeJson } from "../persistence/storage.ts";
 import type { IJobContent } from "../../application/abstractions/IJobContent.ts";
 import type { IJobRepository } from "../../application/abstractions/IJobRepository.ts";
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
