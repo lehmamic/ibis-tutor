@@ -83,7 +83,7 @@ function world() {
       locks: new FakeLocks(),
       participants: [w.topics, w.goals, w.progress, w.jobs, w.practices, profiles],
       events,
-      reactions: w.reactions,
+      eventHandlers: w.eventHandlers,
     }),
   );
   w.topics.topics.push(topic("tp-a"), topic("tp-b"));

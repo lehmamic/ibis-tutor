@@ -2,7 +2,7 @@
 import type { IAccessContext } from "../abstractions/IAccessContext.ts";
 import type { ICurrentActor } from "../abstractions/ICurrentActor.ts";
 import type { IDataFolder } from "../abstractions/IDataFolder.ts";
-import type { IDomainEventReaction } from "../abstractions/IDomainEventReaction.ts";
+import type { IDomainEventHandler } from "../abstractions/IDomainEventHandler.ts";
 import type { IEventLog } from "../abstractions/IEventLog.ts";
 import type { ILockManager } from "../abstractions/ILockManager.ts";
 import type { ILogger } from "../abstractions/ILogger.ts";
@@ -21,7 +21,7 @@ export type BehaviorDeps = {
   locks: ILockManager;
   participants: IUnitOfWorkParticipant[];
   events: IEventLog;
-  reactions?: IDomainEventReaction[];
+  eventHandlers?: IDomainEventHandler[];
   access?: IAccessContext;
 };
 
@@ -30,5 +30,5 @@ export const standardBehaviors = (deps: BehaviorDeps): Behavior[] => [
   new DataFolderBehavior(deps.folder),
   new ValidationBehavior(),
   new AuthorizationBehavior(deps.actor, deps.access),
-  new UnitOfWorkBehavior(deps.locks, deps.participants, deps.events, deps.actor, deps.logger, deps.reactions),
+  new UnitOfWorkBehavior(deps.locks, deps.participants, deps.events, deps.actor, deps.logger, deps.eventHandlers),
 ];

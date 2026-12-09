@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-08
 - **Amended by:** [ADR-005](005-practice-steps-raise-no-events.md)
+- **Updated:** 2026-12-09: the subscribers are called domain event handlers; both kinds described (CA 9)
 
 ## Context
 
@@ -19,7 +20,10 @@ The aggregates raise domain events themselves, as part of the change: `goal.rena
 
 The `UnitOfWorkBehavior` (see [ADR-002](002-mediator-with-behaviors.md)) collects the events from the aggregates after a successful save, writes them to `events.jsonl` and turns them into the English text for Ibis, in one place.
 
-Aggregates may react to events of other aggregates, for example goals follow along on `TopicMerged`. This goes beyond world-builder, which only reports events to the outside.
+Other aggregates may follow events of an aggregate, for example goals follow along on `TopicMerged`. This goes beyond world-builder, which only reports events to the outside. What follows an event is a domain event handler: a class that implements `IDomainEventHandler<E>` with `handle(kidId, event)`, lives in `application/<aggregate>/eventHandlers/` and is registered in the composition root. Its name says what follows, for example `GoalsFollowTopicMerge`. There are two kinds:
+
+- **Before the save** (the default): the handler changes another participant of the UnitOfWork (an aggregate). It is part of the command: the UnitOfWork runs it before it saves, its change is saved together with the command, and when it throws nothing is saved and no event is written. Events it raises are handled in the next round; after a fixed number of rounds the command fails instead of looping.
+- **After the save** (`afterCommit`): the handler writes outside the participants (content that is no aggregate yet). It runs once per event after all participants are saved and before the events are written. This is best effort with no guarantee: a failure is only logged, the other handlers still run and the command succeeds; there is no retry, and the handler must not raise events. Raising one is a programming error: the command then fails after the save, and its events are not written to `events.jsonl`. An outbox or a retry comes only when there are more such handlers.
 
 ## Consequences
 
