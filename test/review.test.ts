@@ -111,3 +111,17 @@ test("I7: the user interface never writes a file: every change goes through a ch
   assert.ok(!/data:write/.test(preload) && !/data:write/.test(main), "no channel to write a whole file");
   assert.ok(!/ibis\.write\(/.test(await fs.readFile(path.join(root, "src/renderer/src/store.tsx"), "utf8")));
 });
+
+test("an MCP tool finds only the running conversation of its token, and only for its own kid", async () => {
+  const { IbisSessions } = await import("../src/main/infrastructure/ibis/IbisSessions.ts");
+  const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
+  const sessions = new IbisSessions(() => {}, { push() {}, openPage() {}, print: async () => Buffer.from(""), openFile() {}, news() {}, recheckClaude() {} });
+  const server = new IbisServer(() => {});
+  const talk = { kind: "talk", kidId: KID, token: "abc123" } as unknown as Parameters<typeof server.add>[0];
+  server.add(talk);
+  assert.equal(sessions.talk("abc123", KID), talk);
+  assert.throws(() => sessions.talk("abc123", "other-kid"), /This conversation has ended/);
+  assert.throws(() => sessions.practice("abc123", KID), /This conversation has ended/);
+  server.remove(talk);
+  assert.throws(() => sessions.talk("abc123", KID), /This conversation has ended/);
+});
