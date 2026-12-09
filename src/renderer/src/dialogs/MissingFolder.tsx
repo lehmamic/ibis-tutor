@@ -2,7 +2,7 @@
 // The app shows only this message and touches no files, so nothing looks like a first start.
 import { useState } from "react";
 import { styled } from "next-yak";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { AppIcon } from "../components/Pictures.tsx";
 import { Button, Field, Muted, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { FolderPath } from "../pages/parents/parents.styled.tsx";

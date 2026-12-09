@@ -3,7 +3,9 @@
 import { kidExists, readKidFile, writeKidFile } from "../../storage.ts";
 import { findOrMakeSubjectNow } from "../../subjects.ts";
 import type { IJobContent } from "../../application/abstractions/IJobContent.ts";
-import type { Job, Subject, Task, Word } from "../../../shared/types.ts";
+import type { Job } from "../../../shared/views/material.ts";
+import type { Subject } from "../../../shared/views/kids.ts";
+import type { Task, Word } from "../../../shared/views/content.ts";
 
 export class FileJobContent implements IJobContent {
   kidExists(kidId: string): Promise<boolean> {

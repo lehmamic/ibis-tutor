@@ -9,13 +9,14 @@ import * as storage from "../storage.ts";
 import { mediatorFor } from "../presentation/compositionRoot.ts";
 import { GetPlanQuery } from "../application/goals/queries/GetPlan.ts";
 import { readTopics, scopeText } from "../topics.ts";
-import { goalLevels, liveScope, liveTopics, practiceScope, sheetTopic } from "../../shared/topics.ts";
+import { goalLevels, liveScope, liveTopics, practiceScope, sheetTopic } from "../../shared/views/topics.ts";
 import { appendJournal, listWorksheets, readJournal, takeEvents } from "../learning.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
 import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets.ts";
-import { IBIS_PAGES, type IbisForm, type IbisPage, type PracticeStart } from "../../shared/types.ts";
-import { addDays, toDate, today } from "../../shared/dates.ts";
+import { IBIS_PAGES, type IbisPage, type PracticeStart } from "../../shared/contracts/inputs.ts";
+import { type IbisForm } from "../../shared/views/ibis.ts";
+import { addDays, toDate, today } from "../../shared/contracts/dates.ts";
 
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 

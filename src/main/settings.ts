@@ -14,7 +14,8 @@
 
 import path from "node:path";
 import { HOME, readJson, writeJson } from "./storage.ts";
-import { DEFAULT_MODEL, DEFAULT_WEEK_START, type AppMode, type AppSettings, type AppTheme, type UpdateSettings, type WeekStart } from "../shared/types.ts";
+import { DEFAULT_MODEL, DEFAULT_WEEK_START, type AppMode, type AppTheme, type WeekStart } from "../shared/contracts/settings.ts";
+import { type AppSettings, type UpdateSettings } from "./application/abstractions/ISettings.ts";
 
 const FILE = () => path.join(HOME, "settings.json");
 let current: AppSettings = {};

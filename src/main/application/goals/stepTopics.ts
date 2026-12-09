@@ -1,6 +1,6 @@
 // stepTopics.ts – The rules for the topics of a goal and its steps.
-import { MAX_GOAL_TOPICS, canonicalTopic, cleanTopicName, liveTopics, sameName } from "../../../shared/topics.ts";
-import type { Topic } from "../../../shared/types.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, cleanTopicName, liveTopics, sameName } from "../../../shared/views/topics.ts";
+import type { Topic } from "../../../shared/views/topics.ts";
 import { RuleError } from "../../domain/RuleError.ts";
 import { KidError } from "../../domain/KidError.ts";
 

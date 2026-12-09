@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Profile, Subject } from "../src/shared/types.ts";
+import type { Profile, Subject } from "../src/shared/views/kids.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-adults-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -23,7 +23,7 @@ const storage = await import("../src/main/storage.ts");
 const settings = await import("../src/main/settings.ts");
 const jobs = await import("./fakes/jobs.ts");
 const adult = await import("../src/main/adultProfile.ts");
-const { newSubjectName } = await import("../src/shared/newSubject.ts");
+const { newSubjectName } = await import("../src/shared/views/newSubject.ts");
 
 const KID = "sam-adults";
 async function setUp() {

@@ -1,7 +1,7 @@
 // PlanGoal.ts – Ibis writes the plan of one goal from today on. Done and skipped steps stay. The plan rules
 // (shared/plan.ts) are checked first; their English text goes back to Claude.
 import { z } from "zod";
-import { validatePlan } from "../../../../shared/plan.ts";
+import { validatePlan } from "../planRules.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import { GOAL_GONE } from "../../../domain/goals/Goal.ts";

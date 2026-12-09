@@ -6,8 +6,10 @@
 //   <ScopePath subject={s} scope={ids} whole />     where something practises: «Fach › Thema, Thema» or «Fach · ganzes Fach»
 //   scopeHref(subject, scope)                       where new exercises for a scope are made: its topic page, else the subject
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { MAX_GOAL_TOPICS, canonicalTopic, sameName } from "../../../shared/topics.ts";
-import type { Goal, Subject, Topic } from "../../../shared/types.ts";
+import { MAX_GOAL_TOPICS, canonicalTopic, sameName } from "../../../shared/views/topics.ts";
+import type { Goal } from "../../../shared/views/goals.ts";
+import type { Subject } from "../../../shared/views/kids.ts";
+import type { Topic } from "../../../shared/views/topics.ts";
 import { useKid } from "../store.tsx";
 import { Dot, Muted, Stack } from "./ui.styled.tsx";
 import { Combobox, type ComboChoice } from "./Combobox.tsx";

@@ -9,11 +9,13 @@ import path from "node:path";
 import { FSYNC, kidFolder, readKidFile } from "./storage.ts";
 import { listWorksheets, newId, writeWorksheet } from "./learning.ts";
 import { makeVariant, type VariantInput } from "./clean.ts";
-import { pickTasks } from "../shared/content.ts";
+import { pickTasks } from "./application/content/pick.ts";
 import { readTopics } from "./topics.ts";
-import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from "../shared/topics.ts";
-import { MIN_SHEET_TASKS, worksheetHtml } from "../shared/worksheet.ts";
-import type { Task, WorksheetRecord } from "../shared/types.ts";
+import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from "../shared/views/topics.ts";
+import { MIN_SHEET_TASKS } from "../shared/views/topics.ts";
+import { worksheetHtml } from "./infrastructure/worksheets/worksheetHtml.ts";
+import type { Task } from "../shared/views/content.ts";
+import type { WorksheetRecord } from "../shared/views/worksheets.ts";
 import { KidError } from "./errors.ts";
 
 export type Print = (html: string) => Promise<Buffer>;

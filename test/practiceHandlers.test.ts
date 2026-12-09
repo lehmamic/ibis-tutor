@@ -9,7 +9,7 @@ import { SubmitAnswerCommand } from "../src/main/application/practice/commands/S
 import { Practice } from "../src/main/domain/practice/Practice.ts";
 import type { PracticeTask } from "../src/main/domain/practice/types.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
-import { addDays } from "../src/shared/dates.ts";
+import { addDays } from "../src/shared/contracts/dates.ts";
 import { TODAY } from "./fakes/goals.ts";
 import { practiceMediator } from "./fakes/practice.ts";
 import { topic } from "./fakes/topics.ts";

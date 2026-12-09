@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addDays, today, toDate } from "../src/shared/dates.ts";
+import { addDays, today, toDate } from "../src/shared/contracts/dates.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-goals-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded

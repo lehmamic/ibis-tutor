@@ -26,7 +26,8 @@ const { addDays, today } = await import(repo + "/src/shared/dates.ts");
 const { startConversation } = await import(repo + "/src/main/claude.ts");
 const { IbisServer } = await import(repo + "/src/main/ibis/server.ts");
 const { IbisHost } = await import(repo + "/src/main/ibis/host.ts");
-import type { IbisView, Task } from "../src/shared/types.ts";
+import type { IbisView } from "../src/shared/views/ibis.ts";
+import type { Task } from "../src/shared/views/content.ts";
 
 const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
 const KID = "kim-live";

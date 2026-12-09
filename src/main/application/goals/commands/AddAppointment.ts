@@ -1,7 +1,7 @@
 // AddAppointment.ts – The kid enters an exam or homework by hand. An exam becomes a goal with a first plan;
 // homework becomes a step on the day before it is due.
 import { z } from "zod";
-import { homeworkStep } from "../../../../shared/plan.ts";
+import { homeworkStep } from "../planRules.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import { DATE, type AppointmentProps } from "../../../domain/goals/types.ts";

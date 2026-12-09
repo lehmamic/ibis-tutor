@@ -11,10 +11,10 @@
 import { locked as lockedKey, planLock, readKidFile, writeKidFile } from "./storage.ts";
 import { pushEvent, newId } from "./learning.ts";
 import { KidError } from "./errors.ts";
-import { fallbackSteps, homeworkStep } from "../shared/plan.ts";
-import { today } from "../shared/dates.ts";
-import { canonicalTopic, goalLevels, liveScope } from "../shared/topics.ts";
-import type { Appointment, DayTimes, Goal, PlanStep, TopicLevel } from "../shared/types.ts";
+import { fallbackSteps, homeworkStep } from "./application/goals/planRules.ts";
+import { today } from "../shared/contracts/dates.ts";
+import { canonicalTopic, goalLevels, liveScope } from "../shared/views/topics.ts";
+import type { Appointment, DayTimes, Goal, PlanStep, TopicLevel } from "../shared/views/goals.ts";
 import type { Actor } from "./application/abstractions/ICurrentActor.ts";
 import { mediatorFor } from "./presentation/compositionRoot.ts";
 import { AddGoalCommand } from "./application/goals/commands/AddGoal.ts";

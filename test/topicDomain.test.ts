@@ -10,7 +10,7 @@ import type { GoalProps, PlanStepProps } from "../src/main/domain/goals/types.ts
 import { DEFAULT_TOPIC, canonical, cleanName, sameName } from "../src/main/domain/topics/Topic.ts";
 import { TopicBook } from "../src/main/domain/topics/TopicBook.ts";
 import type { TopicEvent } from "../src/main/domain/topics/events.ts";
-import { canonicalTopic, cleanTopicName, sameName as sharedSameName } from "../src/shared/topics.ts";
+import { canonicalTopic, cleanTopicName, sameName as sharedSameName } from "../src/shared/views/topics.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
 import { topic } from "./fakes/topics.ts";
 

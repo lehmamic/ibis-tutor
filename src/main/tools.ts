@@ -27,7 +27,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { PythonTool, ToolsJob, ToolsView } from "../shared/types.ts";
+import type { PythonTool, ToolsJob, ToolsView } from "../shared/views/setup.ts";
 import { KidError } from "./errors.ts";
 
 export type RunResult = { code: number | null; out: string; err: string; missing: boolean };

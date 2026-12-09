@@ -4,7 +4,7 @@ import { readKidFile, writeKidFile } from "../../storage.ts";
 import type { IProgressRepository } from "../../application/abstractions/IProgressRepository.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { Progress } from "../../domain/progress/Progress.ts";
-import type { Profile } from "../../../shared/types.ts";
+import type { Profile } from "../../../shared/views/kids.ts";
 import { AggregateSessions } from "../persistence/AggregateSessions.ts";
 
 type ProfileFiles = { profile: Profile };

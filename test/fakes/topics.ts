@@ -5,7 +5,9 @@ import type { TopicDeps } from "../../src/main/application/topics/TopicDeps.ts";
 import { ContentFollowsTopicMerge } from "../../src/main/application/topics/reactions/ContentFollowsTopicMerge.ts";
 import { GoalsFollowTopicMerge } from "../../src/main/application/topics/reactions/GoalsFollowTopicMerge.ts";
 import type { TopicProps } from "../../src/main/domain/topics/types.ts";
-import type { Job, MaterialEntry, Session, Subject, Task, Word } from "../../src/shared/types.ts";
+import type { Job, MaterialEntry } from "../../src/shared/views/material.ts";
+import type { Session, Subject } from "../../src/shared/views/kids.ts";
+import type { Task, Word } from "../../src/shared/views/content.ts";
 import { TODAY, goalDeps } from "./goals.ts";
 
 type Item = { id: string; topicId?: string; materialId?: string };

@@ -1,7 +1,7 @@
 // Pictures.tsx – The Ibis mascot, profile pictures and the graphics from the workbooks.
 import { styled } from "next-yak";
-import type { Profile } from "../../../shared/types.ts";
-import type { Graphic as GraphicData } from "../../../shared/types.ts";
+import type { Profile } from "../../../shared/views/kids.ts";
+import type { Graphic as GraphicData } from "../../../shared/views/content.ts";
 import appIconUrl from "../assets/app-icon.png"; // made by scripts/make-icon.sh
 import ibisHeadUrl from "../assets/ibis-head.png"; // made by scripts/make-icon.sh
 

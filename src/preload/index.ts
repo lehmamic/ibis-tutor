@@ -6,7 +6,7 @@
 // you hand in a note and get an answer, but you may not walk into the storage room.
 
 import { contextBridge, ipcRenderer } from "electron";
-import type { IbisApi } from "../shared/types.ts";
+import type { IbisApi } from "../shared/contracts/api.ts";
 
 const ask = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 

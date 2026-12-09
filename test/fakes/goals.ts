@@ -9,7 +9,7 @@ import type { GoalFiles } from "../../src/main/domain/goals/GoalBook.ts";
 import type { TopicFiles } from "../../src/main/domain/topics/TopicBook.ts";
 import { GoalBookSessions, type GoalFileName } from "../../src/main/infrastructure/persistence/GoalBookSessions.ts";
 import { TopicBookSessions } from "../../src/main/infrastructure/persistence/TopicBookSessions.ts";
-import type { Topic } from "../../src/shared/types.ts";
+import type { Topic } from "../../src/shared/views/topics.ts";
 
 export const TODAY = "2026-12-07"; // a Monday
 

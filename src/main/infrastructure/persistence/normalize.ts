@@ -5,7 +5,7 @@
 // a list is a list, broken entries are left out, missing fields get their default. A file that is not
 // usable at all gives the fallback. So no page and no function crashes because of a broken file.
 
-import type { KidFileName, KidFiles } from "./types.ts";
+import type { KidFileName, KidFiles } from "../../../shared/contracts/kidFiles.ts";
 
 type Entry = Record<string, unknown>;
 const isObject = (x: unknown): x is Entry => !!x && typeof x === "object" && !Array.isArray(x);

@@ -1,7 +1,8 @@
 // useTools.ts – Is Claude Code there and logged in (see src/main/tools.ts)?
 // Loads it once and then hears about every change (a check, installing, logging in).
 import { useEffect, useState } from "react";
-import { failed, type ToolsView } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type ToolsView } from "../../../shared/views/setup.ts";
 import { ibis } from "../store.tsx";
 
 export function useTools(): [ToolsView | null, (view: ToolsView) => void] {

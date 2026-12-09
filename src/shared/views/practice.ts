@@ -1,6 +1,6 @@
 // practice.ts – What the window shows of a practice alone (PracticeView). Made in the main process from the running
 // practice; it never holds the solution of a task that is still open.
-import type { Graphic, QuestionPart } from "../types.ts";
+import type { Graphic, QuestionPart } from "./content.ts";
 
 export type PracticeTaskView = {
   topic: string;

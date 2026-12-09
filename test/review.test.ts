@@ -12,7 +12,7 @@ const storage = await import("../src/main/storage.ts");
 const learning = await import("../src/main/learning.ts");
 const goals = await import("../src/main/goals.ts");
 const { IbisHost } = await import("../src/main/ibis/host.ts");
-const { addDays, today } = await import("../src/shared/dates.ts");
+const { addDays, today } = await import("../src/shared/contracts/dates.ts");
 
 const KID = "kim-review";
 await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });

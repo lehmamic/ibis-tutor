@@ -5,9 +5,17 @@
 // React "context". Every page can then call useKid() and gets everything it needs.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Appointment, Cards, DayTimes, Goal, IbisView, Job, MaterialEntry, PlanStep, Profile, Session, SettingsView, Subject, Task, Topic, Word, WorksheetRecord } from "../../shared/types.ts";
-import { DEFAULT_WEEK_START, failed } from "../../shared/types.ts";
-import { liveTopics } from "../../shared/topics.ts";
+import type { Appointment, DayTimes, Goal, PlanStep } from "../../shared/views/goals.ts";
+import type { Cards, Profile, Session, Subject } from "../../shared/views/kids.ts";
+import type { IbisView } from "../../shared/views/ibis.ts";
+import type { Job, MaterialEntry } from "../../shared/views/material.ts";
+import type { SettingsView } from "../../shared/views/settings.ts";
+import type { Task, Word } from "../../shared/views/content.ts";
+import type { Topic } from "../../shared/views/topics.ts";
+import type { WorksheetRecord } from "../../shared/views/worksheets.ts";
+import { DEFAULT_WEEK_START } from "../../shared/contracts/settings.ts";
+import { failed } from "../../shared/contracts/api.ts";
+import { liveTopics } from "../../shared/views/topics.ts";
 import type { TopicStatsView } from "../../shared/views/topicStats.ts";
 
 // window.ibis is the bridge from src/preload. It talks to the engine room.

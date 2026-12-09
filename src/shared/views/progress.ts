@@ -1,6 +1,6 @@
 // progress.ts – What the pages show of the progress: the kid's level from its stars, and the stumbling blocks.
 
-import type { Session } from "./types.ts";
+import type { Session } from "./kids.ts";
 
 // Every 400 stars = one level up (the rules for stars, the level of a subject and the flashcard boxes live in
 // src/main/domain: practice and progress).

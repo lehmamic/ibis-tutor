@@ -1,8 +1,8 @@
 // GetPlan.ts – A short overview of a kid's goals and plan for Ibis (get_overview): active goals with progress,
 // the next and missed steps, homework, the kid's time per day and today's steps.
 import { z } from "zod";
-import { addDays } from "../../../../shared/dates.ts";
-import { goalLevels, liveScope } from "../../../../shared/topics.ts";
+import { addDays } from "../../../../shared/contracts/dates.ts";
+import { goalLevels, liveScope } from "../../../../shared/views/topics.ts";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
 import type { PlanStepProps, TopicLevel } from "../../../domain/goals/types.ts";
 import type { GoalDeps } from "../GoalDeps.ts";

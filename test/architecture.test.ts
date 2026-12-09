@@ -60,6 +60,7 @@ test("every layer rule catches its violation in the fixture tree", () => {
     "presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/infrastructure/Files.ts",
     "renderer-contracts-only: src/renderer/src/App.ts -> src/main/domain/Topic.ts",
     "renderer-contracts-only: src/renderer/src/App.ts -> src/shared/types.ts",
+    "shared-in-folder: src/shared/types.ts",
     "shared-standalone: src/shared/types.ts -> src/main/domain/Topic.ts",
   ]);
 });

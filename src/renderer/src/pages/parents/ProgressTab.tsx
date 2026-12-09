@@ -4,7 +4,7 @@ import { useKid } from "../../store.tsx";
 import { Bar, Muted, Pill, Sheet, Spread, Stack } from "../../components/ui.styled.tsx";
 import { ListRow, Stat, Stats } from "../pages.styled.tsx";
 import { Award, Flame, Icon, Star } from "../../components/Icon.tsx";
-import type { Session } from "../../../../shared/types.ts";
+import type { Session } from "../../../../shared/views/kids.ts";
 
 const MODES: Record<Session["mode"], string> = { mixed: "Übung", flashcards: "Lernkartei", practiceTest: "Probeprüfung", tutor: "mit Ibis", worksheet: "Arbeitsblatt" };
 const day = (iso: string) => new Date(iso).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });

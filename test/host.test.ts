@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ConversationJob } from "../src/main/claude.ts";
-import type { IbisView } from "../src/shared/types.ts";
+import type { IbisView } from "../src/shared/views/ibis.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-host-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded

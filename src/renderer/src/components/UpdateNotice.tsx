@@ -3,7 +3,7 @@
 // a running practice is saved and goes on after the restart.
 // A version that is only found (auto updates off) is not shown here: the parents decide in the settings.
 import { useEffect, useState } from "react";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { ibis } from "../store.tsx";
 import { useUpdates } from "../lib/useUpdates.ts";
 import { Bar, Button, ErrorText } from "./ui.styled.tsx";

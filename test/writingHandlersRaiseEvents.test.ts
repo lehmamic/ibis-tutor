@@ -30,7 +30,7 @@ import { StartPracticeCommand, StartPracticeCommandHandler } from "../src/main/a
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from "../src/main/application/practice/commands/SubmitAnswer.ts";
 import type { Mediator } from "../src/main/application/abstractions/Mediator.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
-import { addDays } from "../src/shared/dates.ts";
+import { addDays } from "../src/shared/contracts/dates.ts";
 import { findUseCases } from "./architecture/conventions.ts";
 import { FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
 import { practiceWorld, waitingJob } from "./fakes/practice.ts";

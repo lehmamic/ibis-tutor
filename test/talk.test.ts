@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { addDays, today, toDate } from "../src/shared/dates.ts";
+import { addDays, today, toDate } from "../src/shared/contracts/dates.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-talk-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded

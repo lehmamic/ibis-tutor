@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Task, TutorView } from "../src/shared/types.ts";
+import type { Task } from "../src/shared/views/content.ts";
+import type { TutorView } from "../src/shared/views/ibis.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-tutor-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -167,7 +168,7 @@ const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {
 test("a practice for a plan step ticks the step off with its result", async () => {
   await setUp();
   const goals = await import("../src/main/goals.ts");
-  const { addDays, today } = await import("../src/shared/dates.ts");
+  const { addDays, today } = await import("../src/shared/contracts/dates.ts");
   await storage.writeKidFile(KID, "goals.json", []);
   await storage.writeKidFile(KID, "plan.json", []);
   const { steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(today(), 10) }, "ibis");

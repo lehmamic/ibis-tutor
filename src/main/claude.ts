@@ -18,7 +18,7 @@ import { mathShell } from "./mathShell.ts";
 import { pluginDir, scriptSkills } from "./plugin.ts";
 import { claudeModel } from "./settings.ts";
 import type { MathPython } from "./tools.ts";
-import type { ClaudeAnswer } from "../shared/types.ts";
+import type { ClaudeAnswer } from "../shared/views/setup.ts";
 
 // The app's Python folder once it is ready (index.ts sets it from tools.ts). Then jobs with skills may run their scripts.
 let mathPython: MathPython | null = null;

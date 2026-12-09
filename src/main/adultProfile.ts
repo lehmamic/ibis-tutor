@@ -4,8 +4,8 @@
 // and the kids' list leaves it out (in the kids mode only kids/default, see kids:list).
 import { kidExists, locked, writeKidFile } from "./storage.ts";
 import { getSettings, saveSettings } from "./settings.ts";
-import { DEFAULT_AVATAR } from "../shared/avatars.ts";
-import type { Profile } from "../shared/types.ts";
+import { DEFAULT_AVATAR } from "../shared/views/avatars.ts";
+import type { Profile } from "../shared/views/kids.ts";
 
 export const ADULT_ID = "default";
 

@@ -4,10 +4,11 @@
 // and sends what you do back: your answer, «Hilfe» or «Fertig für heute». Questions go to the Ibis panel.
 // Whether an answer is right is checked by the engine room, not by Claude.
 import { useEffect, useState } from "react";
-import type { PracticeStart, TutorAction, TutorView } from "../../../shared/types.ts";
-import { failed } from "../../../shared/types.ts";
+import type { PracticeStart, TutorAction } from "../../../shared/contracts/inputs.ts";
+import type { TutorView } from "../../../shared/views/ibis.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { goTo, ibis, useIbisView, useKid } from "../store.tsx";
-import { practicePage, repeatStart } from "../../../shared/topics.ts";
+import { practicePage, repeatStart } from "../../../shared/views/topics.ts";
 import { Graphic, Ibis } from "../components/Pictures.tsx";
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes } from "./pages.styled.tsx";

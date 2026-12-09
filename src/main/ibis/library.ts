@@ -2,11 +2,12 @@
 // Used by both kinds of conversations (talk and practice).
 
 import * as storage from "../storage.ts";
-import { daysBetween, today } from "../../shared/dates.ts";
+import { daysBetween, today } from "../../shared/contracts/dates.ts";
 import { dueWords } from "../domain/progress/flashcards.ts";
-import type { QuestionPart, Subject } from "../../shared/types.ts";
+import type { QuestionPart } from "../../shared/views/content.ts";
+import type { Subject } from "../../shared/views/kids.ts";
 import { readTopics } from "../topics.ts";
-import { canonicalTopic } from "../../shared/topics.ts";
+import { canonicalTopic } from "../../shared/views/topics.ts";
 
 // Does an item belong to one of the topics (none given: everything)? A merged topic counts as the one it went into.
 async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { topicId?: string }) => boolean> {

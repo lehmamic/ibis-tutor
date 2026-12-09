@@ -1,7 +1,7 @@
 // ParentsLogin.tsx – Choosing the parents' profile asks for the password first.
 // (If there is no password yet, for example after switching from «Erwachsene», the parents set one here.)
 import { useEffect, useState } from "react";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { Modal } from "../components/Modal.tsx";
 import { Button, Field, Muted, Row, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { ibis } from "../store.tsx";

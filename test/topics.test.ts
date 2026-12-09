@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Job, MaterialResult } from "../src/shared/types.ts";
+import type { Job, MaterialResult } from "../src/shared/views/material.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-topics-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -384,7 +384,7 @@ test("material of a deleted subject keeps the old subject name as suggestion, an
   await assert.rejects(jobs.decide(KID, "job-1", true), /braucht ein Fach/);
   const job = (await jobs.inbox(KID)).find((j) => j.id === "job-1")!;
   assert.equal(job.suggestedSubject, "Mathe"); // the inbox offers the old name, not the tag «Stellenwerte»
-  const { newSubjectName } = await import("../src/shared/newSubject.ts");
+  const { newSubjectName } = await import("../src/shared/views/newSubject.ts");
   await jobs.decide(KID, "job-1", true, { name: newSubjectName(job), color: "" });
   const subjects = await storage.readKidFile(KID, "subjects.json", []);
   assert.equal(subjects.filter((s) => s.name === "Mathe").length, 1); // «Mathe» (made again in setUp as «ma») is used, no second one
@@ -529,11 +529,11 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
 });
 
 test("a practice is repeated in the same scope, also when only one topic is known", async () => {
-  const { repeatStart } = await import("../src/shared/topics.ts");
+  const { repeatStart } = await import("../src/shared/views/topics.ts");
   assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a" }), { topicId: "tp-a" }); // a view of a topic practice
   assert.deepEqual(repeatStart({ subjectId: "fr", topicIds: ["tp-a"] }), { topicId: "tp-a" }); // a saved practice
   assert.deepEqual(repeatStart({ subjectId: "fr", goalId: "g-1", topicIds: ["tp-a", "tp-b"] }), { goalId: "g-1" });
   assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a", again: { goalId: "g-1" } }), { goalId: "g-1" }); // the start as asked wins
-  const { practicePage } = await import("../src/shared/topics.ts");
+  const { practicePage } = await import("../src/shared/views/topics.ts");
   assert.equal(practicePage({ goalId: "g-1", topicId: "tp-a" }, "fr"), "practice/fr/tp-a"); // one topic for a goal: never the wider goal
 });

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Job, MaterialResult } from "../src/shared/types.ts";
+import type { Job, MaterialResult } from "../src/shared/views/material.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-consistency-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -21,7 +21,7 @@ const { StartPracticeCommand } = await import("../src/main/application/practice/
 const { SubmitAnswerCommand } = await import("../src/main/application/practice/commands/SubmitAnswer.ts");
 const { NextTaskCommand } = await import("../src/main/application/practice/commands/NextTask.ts");
 const { FinishPracticeCommand } = await import("../src/main/application/practice/commands/FinishPractice.ts");
-const { canonicalTopic } = await import("../src/shared/topics.ts");
+const { canonicalTopic } = await import("../src/shared/views/topics.ts");
 
 const KID = "kim-consistency";
 // A fake "claude": each page of a chapter gets another topic name, like Claude often does.

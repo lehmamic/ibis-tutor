@@ -1,6 +1,7 @@
 // KidsTab.tsx – Tab «Kinder»: add, edit and delete, or start learning as one of them.
 import { useState } from "react";
-import { failed, type Profile } from "../../../../shared/types.ts";
+import { failed } from "../../../../shared/contracts/api.ts";
+import { type Profile } from "../../../../shared/views/kids.ts";
 import { ibis } from "../../store.tsx";
 import { Avatar } from "../../components/Pictures.tsx";
 import { Button, Muted, Row, Sheet, Spread, Stack, ErrorText } from "../../components/ui.styled.tsx";

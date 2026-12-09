@@ -11,9 +11,9 @@
 
 import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from "./storage.ts";
 import { inbox } from "./infrastructure/jobs/JsonJobRepository.ts";
-import { SUBJECT_COLORS } from "../shared/subjectColors.ts";
-import { sameName } from "../shared/topics.ts";
-import type { Subject } from "../shared/types.ts";
+import { SUBJECT_COLORS } from "../shared/views/subjectColors.ts";
+import { sameName } from "../shared/views/topics.ts";
+import type { Subject } from "../shared/views/kids.ts";
 import { KidError } from "./errors.ts";
 
 const COLOR = /^#[0-9a-f]{6}$/i;

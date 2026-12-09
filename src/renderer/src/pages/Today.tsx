@@ -7,9 +7,9 @@ import { StepCard } from "../components/StepCard.tsx";
 import { GoalCard, WorksheetRow } from "./Plan.tsx";
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } from "./pages.styled.tsx";
-import { WEEKDAYS, pretty, toDate, today } from "../../../shared/dates.ts";
-import { daySummary } from "../../../shared/plan.ts";
-import { levelFromStars } from "../../../shared/progress.ts";
+import { WEEKDAYS, pretty, toDate, today } from "../../../shared/contracts/dates.ts";
+import { daySummary } from "../../../shared/views/plan.ts";
+import { levelFromStars } from "../../../shared/views/progress.ts";
 import { Award, Flame, Hand, Icon, Inbox } from "../components/Icon.tsx";
 
 export function Today() {

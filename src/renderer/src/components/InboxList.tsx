@@ -5,11 +5,13 @@
 // Files uploaded together are one material: one row, one approval, one subject and topic for all of them.
 import { useState } from "react";
 import { styled } from "next-yak";
-import { failed, type Job, type MaterialChange } from "../../../shared/types.ts";
-import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
-import { newSubjectName } from "../../../shared/newSubject.ts";
-import { uploadedName } from "../../../shared/material.ts";
-import { canonicalTopic, liveTopics } from "../../../shared/topics.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type Job } from "../../../shared/views/material.ts";
+import { type MaterialChange } from "../../../shared/contracts/inputs.ts";
+import { SUBJECT_COLORS } from "../../../shared/views/subjectColors.ts";
+import { newSubjectName } from "../../../shared/views/newSubject.ts";
+import { uploadedName } from "../../../shared/contracts/material.ts";
+import { canonicalTopic, liveTopics } from "../../../shared/views/topics.ts";
 import { ibis, useAdults, useKid } from "../store.tsx";
 import { Button, Field, Grid, Muted, Notice, Pill, Row, Stack, ErrorText } from "./ui.styled.tsx";
 import { ListRow } from "../pages/pages.styled.tsx";

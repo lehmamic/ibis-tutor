@@ -4,8 +4,8 @@
 // These helpers only load the book, let it decide and save it, for callers that hold the content lock
 // (storage.practiceLock) already: they never send a command (the locks are not re-entrant).
 import { locked, planLock, readKidFile, writeKidFile } from "./storage.ts";
-import { scopeText } from "../shared/topics.ts";
-import type { Topic } from "../shared/types.ts";
+import { scopeText } from "../shared/views/topics.ts";
+import type { Topic } from "../shared/views/topics.ts";
 import { GoalBook, type GoalFiles } from "./domain/goals/GoalBook.ts";
 import { TopicBook } from "./domain/topics/TopicBook.ts";
 import type { TopicEvent, TopicMerged } from "./domain/topics/events.ts";

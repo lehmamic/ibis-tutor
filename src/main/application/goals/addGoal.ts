@@ -1,6 +1,6 @@
 // addGoal.ts – Adding a goal, shared by AddGoal and AddAppointment (an exam entered as an appointment is a goal).
 // It runs inside the caller's unit of work.
-import { fallbackSteps } from "../../../shared/plan.ts";
+import { fallbackSteps } from "./planRules.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { Goal } from "../../domain/goals/Goal.ts";
 import { DATE, type GoalKind, type GoalProps, type PlanStepProps } from "../../domain/goals/types.ts";

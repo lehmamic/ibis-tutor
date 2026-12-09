@@ -4,7 +4,7 @@
 // like building with Lego. If Claude Code is available, Claude draws a real picture as well.
 // The kid's text itself never goes into the picture, only the recognised building blocks.
 
-import { avatarUrl as svgToUrl } from "../../../shared/avatars.ts";
+import { avatarUrl as svgToUrl } from "../../../shared/views/avatars.ts";
 
 type Rule = [RegExp, string];
 const RULES: Record<"figure" | "colours" | "extras" | "scene", Rule[]> = {

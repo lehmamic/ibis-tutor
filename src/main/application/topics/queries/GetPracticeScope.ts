@@ -2,7 +2,7 @@
 // step's topic, else its goal's topics; one topic; a goal's topics. Live ids; [] is the whole subject, and so is
 // undefined (nothing asked for). The errors are English: they go back to Claude, which can fix its tool call.
 import { z } from "zod";
-import { practiceScope } from "../../../../shared/topics.ts";
+import { practiceScope } from "../../../../shared/views/topics.ts";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { filledText, kidId, text } from "../../goals/schemas.ts";
 import type { TopicDeps } from "../TopicDeps.ts";

@@ -26,9 +26,11 @@ import { pushEvent } from "../learning.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
 import { setDayTimes, setTopicLevels } from "../goals.ts";
-import { WEEKDAYS, toDate } from "../../shared/dates.ts";
-import { canonicalTopic, scopeEnough, scopeItems } from "../../shared/topics.ts";
-import type { DayTimes, IbisFormAnswer, PracticeStart, IbisMessage, IbisPage, IbisView, TutorAction, TutorView } from "../../shared/types.ts";
+import { WEEKDAYS, toDate } from "../../shared/contracts/dates.ts";
+import { canonicalTopic, scopeEnough, scopeItems } from "../../shared/views/topics.ts";
+import type { DayTimes } from "../../shared/views/goals.ts";
+import type { IbisFormAnswer, PracticeStart, IbisPage, TutorAction } from "../../shared/contracts/inputs.ts";
+import type { IbisMessage, IbisView, TutorView } from "../../shared/views/ibis.ts";
 import { KidError } from "../errors.ts";
 
 export const TALK_IDLE_MS = 15 * 60_000;

@@ -15,8 +15,13 @@ import { updateStep } from "./goals.ts";
 import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "./learning.ts";
 import { checkNumber, checkWord, simplify } from "./domain/practice/checkAnswer.ts";
 import { starsFor } from "./domain/practice/Practice.ts";
-import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/topics.ts";
-import type { ClaudeAnswer, Goal, PlanStep, Session, SessionTask, Task, Topic, WorksheetItemResult, WorksheetRecord } from "../shared/types.ts";
+import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../shared/views/topics.ts";
+import type { ClaudeAnswer } from "../shared/views/setup.ts";
+import type { Goal, PlanStep } from "../shared/views/goals.ts";
+import type { Session, SessionTask } from "../shared/views/kids.ts";
+import type { Task } from "../shared/views/content.ts";
+import type { Topic } from "../shared/views/topics.ts";
+import type { WorksheetItemResult, WorksheetRecord } from "../shared/views/worksheets.ts";
 import { KidError } from "./errors.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");

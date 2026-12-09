@@ -2,7 +2,7 @@
 // and the topic of a worksheet (sheetTopic).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { goalLevels, inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays, sheetTaskTopics, sheetTopic } from "../src/shared/topics.ts";
+import { goalLevels, inScope, liveLevels, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays, sheetTaskTopics, sheetTopic } from "../src/shared/views/topics.ts";
 
 const topics = [{ id: "tp-a", subject: "fr" }, { id: "tp-old", subject: "fr", mergedInto: "tp-a" }, { id: "tp-b", subject: "fr" }, { id: "tp-m", subject: "ma" }];
 const items = [

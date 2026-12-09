@@ -3,9 +3,9 @@
 // flashcard boxes and the subject its level. A plan step is ticked off by a practice with Ibis, and by a practice
 // alone only when every task of the round was answered. Only what the practice itself counted is saved: nothing
 // the window sends. Runs inside the command's unit of work (content, plan and profile locks).
-import { ALONE_KINDS } from "../../../shared/plan.ts";
-import { scopeText } from "../../../shared/topics.ts";
-import type { Profile } from "../../../shared/types.ts";
+import { ALONE_KINDS } from "../../../shared/contracts/plan.ts";
+import { scopeText } from "../../../shared/views/topics.ts";
+import type { Profile } from "../../../shared/views/kids.ts";
 import { rightFirstTry } from "../../domain/practice/Practice.ts";
 import type { Practice } from "../../domain/practice/Practice.ts";
 import type { PracticeInfo } from "../../domain/practice/types.ts";

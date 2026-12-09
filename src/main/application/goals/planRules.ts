@@ -1,12 +1,12 @@
-// plan.ts – The rules every study plan must follow, and the fixed rule for when Ibis is not there.
+// planRules.ts – The rules every study plan must follow, and the fixed rule for when Ibis is not there.
 //
 // Ibis (Claude) writes the plan, but the engine room checks it with validatePlan first.
 // Study trick "spread it out instead of cramming": several short steps before an exam, a practice
 // test two days before, a short review the day before. Free days stay free, and a day never gets
 // more minutes than the parents allow (maxMinutes), counted over all goals together.
 
-import { addDays, daysBetween, toDate } from "./dates.ts";
-import type { Appointment, Goal, PlanStep, StepKind } from "./types.ts";
+import { addDays, daysBetween, toDate } from "../../../shared/contracts/dates.ts";
+import type { Appointment, Goal, PlanStep, StepKind } from "../../../shared/views/goals.ts";
 
 export const MAX_STEPS = 30;
 export const STEP_MINUTES = { min: 5, max: 60 };
@@ -38,10 +38,6 @@ export function validatePlan(input: Rules & { steps: PlanStep[]; otherSteps: Pla
   }
   return [...new Set(errors)];
 }
-
-// The steps the kid can also do alone in the app (a practice round or the flashcards); doing them alone ticks
-// them off. A practice test needs Ibis or paper, a worksheet paper, homework is just ticked off.
-export const ALONE_KINDS: StepKind[] = ["practice", "review", "flashcards"];
 
 // ---------- The fixed rule (used when Ibis is not there, and as the first plan of a new goal) ----------
 const EXAM_STEPS: [before: number, kind: StepKind, title: string, minutes: number][] = [
@@ -97,13 +93,4 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
 // Homework is a step without a goal, on the day before it is due.
 export function homeworkStep(a: Appointment): PlanStep {
   return { id: "hw-" + a.id, subject: a.subject, date: addDays(a.date, -1), minutes: Math.min(60, Math.max(5, Number(a.minutes) || 15)), kind: "homework", title: a.title, focus: [], status: "open" };
-}
-
-// The steps of the next days, day by day (for the screens).
-export function daySummary(steps: PlanStep[], from: string, days: number): { date: string; steps: PlanStep[]; minutes: number }[] {
-  return Array.from({ length: days }, (_, i) => {
-    const date = addDays(from, i);
-    const list = steps.filter((s) => s.date === date && s.status !== "skipped");
-    return { date, steps: list, minutes: list.reduce((n, s) => n + s.minutes, 0) };
-  });
 }

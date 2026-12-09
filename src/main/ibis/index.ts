@@ -12,7 +12,8 @@ import { kidExists } from "../storage.ts";
 import { setEventSink } from "../learning.ts";
 import { IbisServer } from "./server.ts";
 import { IbisHost } from "./host.ts";
-import type { IbisPage, IbisView } from "../../shared/types.ts";
+import type { IbisPage } from "../../shared/contracts/inputs.ts";
+import type { IbisView } from "../../shared/views/ibis.ts";
 import { KidError } from "../errors.ts";
 
 const server = new IbisServer();

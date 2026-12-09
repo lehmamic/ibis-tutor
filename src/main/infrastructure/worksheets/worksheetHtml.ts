@@ -1,9 +1,9 @@
-// worksheet.ts – Builds a printable worksheet (A4) from exercises, in the design of the Lernstation sheets:
+// worksheetHtml.ts – Builds a printable worksheet (A4) from exercises, in the design of the Lernstation sheets:
 // ink-blue text, copper lines, round blue task numbers, "Wie sicher? ○○○", and a separate solution page.
 // The engine room prints this HTML to a PDF (see src/main/worksheets.ts).
 // The sheet has a short code (e.g. "A7K"). When the kid sends a photo of the filled-in sheet, Ibis
 // knows which tasks it was. There is no name on the sheet, only an empty line to write it.
-import type { Task } from "./types.ts";
+import type { Task } from "../../../shared/views/content.ts";
 
 // Texts go into HTML, so we must escape < > & " ' (otherwise a word like "<b>" would become bold).
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -34,8 +34,6 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .code { font: 800 14pt "Avenir Next", Arial, sans-serif; letter-spacing: .15em; border: 2px solid #1b2747; border-radius: 6px; padding: 1px 8px; align-self: flex-end; }
 `;
 
-// A worksheet has this many tasks at least (worksheets.ts checks it; the step card says when a scope has fewer).
-export const MIN_SHEET_TASKS = 4;
 
 export function worksheetHtml({ title, subject, code, tasks, test = false, minutes }: { title: string; subject: string; code: string; tasks: Task[]; test?: boolean; minutes?: number }): string {
   const sure = test ? "" : '<span class="sure">Wie sicher? ○○○</span>';

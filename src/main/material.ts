@@ -15,10 +15,11 @@ import { newId } from "./learning.ts";
 import { inbox, saveJob } from "./infrastructure/jobs/JsonJobRepository.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "./topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "./subjects.ts";
-import { canonicalTopic, liveTopics, sameName } from "../shared/topics.ts";
-import type { Job, MaterialChange, MaterialEntry, MaterialFile } from "../shared/types.ts";
+import { canonicalTopic, liveTopics, sameName } from "../shared/views/topics.ts";
+import type { Job, MaterialEntry, MaterialFile } from "../shared/views/material.ts";
+import type { MaterialChange } from "../shared/contracts/inputs.ts";
 import { KidError } from "./errors.ts";
-import { uploadedName } from "../shared/material.ts";
+import { uploadedName } from "../shared/contracts/material.ts";
 
 const text = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 

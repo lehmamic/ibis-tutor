@@ -4,7 +4,7 @@
 // what Ibis is doing, and the rest of the form is locked (onBusyChange), so nobody saves or closes
 // the window before the picture is done.
 import { useEffect, useState } from "react";
-import { AVATAR_GALLERY, avatarUrl } from "../../../shared/avatars.ts";
+import { AVATAR_GALLERY, avatarUrl } from "../../../shared/views/avatars.ts";
 import { ibis } from "../store.tsx";
 import { Avatar } from "./Pictures.tsx";
 import { Button, ButtonLabel, Muted, Notice, Row, Stack } from "./ui.styled.tsx";

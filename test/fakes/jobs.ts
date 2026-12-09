@@ -4,7 +4,7 @@
 import { DecideJobCommand } from "../../src/main/application/jobs/commands/DecideJob.ts";
 import { parentsLock } from "../../src/main/infrastructure/auth/ParentsLock.ts";
 import { jobRunner, mediatorFor } from "../../src/main/presentation/compositionRoot.ts";
-import type { MaterialContext } from "../../src/shared/types.ts";
+import type { MaterialContext } from "../../src/shared/contracts/inputs.ts";
 
 export { inbox } from "../../src/main/infrastructure/jobs/JsonJobRepository.ts";
 export { checkExercises } from "../../src/main/infrastructure/jobs/JobRunner.ts";

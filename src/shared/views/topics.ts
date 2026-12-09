@@ -4,7 +4,26 @@
 // So an id that something still holds (a running job, an open practice, a saved session) never points
 // into nothing: it leads to the topic that took over. Everything that compares topics uses these helpers.
 
-import { MIN_SHEET_TASKS } from "./worksheet.ts";
+import type { SubjectId } from "./kids.ts";
+
+// A topic of a subject, e.g. "Dezimalzahlen" in Mathe or "Unité 2" in Französisch (topics.json).
+// Material, words and exercises belong to one topic (topicId), so Ibis only reads what fits.
+// The short tags inside a topic ("Stellenwerte", "Runden") stay in Task.topic and MaterialEntry.topics.
+// "done": finished in school, only used for repeating.
+export type TopicStatus = "active" | "done";
+
+export type Topic = {
+  id: string;
+  subject: SubjectId;
+  name: string;
+  status: TopicStatus;
+  created: string;
+  fromMaterial?: boolean; // made when material was approved (Claude suggested the name)
+  mergedInto?: string;    // merged into this topic: kept only so old ids lead there (see shared/topics.ts)
+};
+
+// A worksheet has this many tasks at least (worksheets.ts checks it; the step card says when a scope has fewer).
+export const MIN_SHEET_TASKS = 4;
 
 type TopicLike = { id: string; mergedInto?: string; subject?: string };
 

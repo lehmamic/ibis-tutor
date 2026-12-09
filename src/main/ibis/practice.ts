@@ -14,8 +14,8 @@
 import * as storage from "../storage.ts";
 import { pushEvent } from "../learning.ts";
 import { makeVariant } from "../clean.ts";
-import { wordTask } from "../../shared/content.ts";
-import { daysBetween, today } from "../../shared/dates.ts";
+import { wordTask } from "../application/content/pick.ts";
+import { daysBetween, today } from "../../shared/contracts/dates.ts";
 import { isDue } from "../domain/progress/flashcards.ts";
 import { Practice, rightFirstTry } from "../domain/practice/Practice.ts";
 import { mediatorFor, runningPractices } from "../presentation/compositionRoot.ts";
@@ -26,8 +26,11 @@ import { KidError } from "../domain/KidError.ts";
 import { consoleLogger } from "../infrastructure/system/ConsoleLogger.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics, scopeText } from "../topics.ts";
-import { canonicalTopic, repeatStart, sameTopic, scopeItems } from "../../shared/topics.ts";
-import type { QuestionPart, Subject, Task, TutorAction, TutorView, PracticeStart } from "../../shared/types.ts";
+import { canonicalTopic, repeatStart, sameTopic, scopeItems } from "../../shared/views/topics.ts";
+import type { QuestionPart, Task } from "../../shared/views/content.ts";
+import type { Subject } from "../../shared/views/kids.ts";
+import type { TutorAction, PracticeStart } from "../../shared/contracts/inputs.ts";
+import type { TutorView } from "../../shared/views/ibis.ts";
 
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === "string" ? p : p.big)).join("");
 const short = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);

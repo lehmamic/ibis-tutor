@@ -2,7 +2,8 @@
 // and how well the kid solves its tasks. Parents can move material to another subject or take it back.
 import { useEffect, useState } from "react";
 import { styled } from "next-yak";
-import { failed, type MaterialTree } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type MaterialTree } from "../../../shared/views/material.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button, Muted, Pill, Row, Stack } from "../components/ui.styled.tsx";
 import { Camera, Icon, PencilLine, TriangleAlert } from "../components/Icon.tsx";

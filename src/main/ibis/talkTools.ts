@@ -15,7 +15,7 @@ import { GetPracticeScopeQuery } from "../application/topics/queries/GetPractice
 import { findSubject, listDueWords, listTasks } from "./library.ts";
 import { clarifyItem } from "../worksheetCheck.ts";
 import type { TalkEpisode } from "./talk.ts";
-import type { Subject } from "../../shared/types.ts";
+import type { Subject } from "../../shared/views/kids.ts";
 
 export function registerTalkTools(server: McpServer, talk: TalkEpisode): void {
   const tool = toolMaker(server);

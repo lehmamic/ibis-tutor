@@ -5,7 +5,7 @@ import { kidFolder, readJson, readKidFile, recentSessions, writeKidFile } from "
 import { listWorksheets } from "../../learning.ts";
 import { inbox, saveJob } from "../jobs/JsonJobRepository.ts";
 import { materialList } from "../../material.ts";
-import { sheetTopic } from "../../../shared/topics.ts";
+import { sheetTopic } from "../../../shared/views/topics.ts";
 import type { ContentRetag, ITopicContent, MaterialOfTopic, TopicContent } from "../../application/abstractions/ITopicContent.ts";
 import type { TopicProps } from "../../domain/topics/types.ts";
 

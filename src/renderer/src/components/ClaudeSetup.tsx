@@ -7,7 +7,8 @@
 // Installing only starts after a yes: the window says first what will happen.
 // Python is optional: without it Ibis works, it just does not check its maths with a program.
 import { useId, useState, type ReactNode } from "react";
-import { failed, type ToolsView } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type ToolsView } from "../../../shared/views/setup.ts";
 import { ibis } from "../store.tsx";
 import { useTools } from "../lib/useTools.ts";
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from "./ui.styled.tsx";

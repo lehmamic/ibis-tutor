@@ -19,7 +19,9 @@
 //   IBIS_UPDATE_URL, IBIS_UPDATE_FAKE: see updateEngine.ts
 
 import * as settings from "./settings.ts";
-import type { UpdateChannel, UpdateSettings, UpdateStatus, UpdateView } from "../shared/types.ts";
+import type { UpdateChannel } from "../shared/contracts/settings.ts";
+import type { UpdateSettings } from "./application/abstractions/ISettings.ts";
+import type { UpdateStatus, UpdateView } from "../shared/views/settings.ts";
 import { KidError } from "./errors.ts";
 
 export const FIRST_CHECK_MS = 10_000;          // the first look, soon after the start

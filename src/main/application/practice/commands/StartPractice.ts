@@ -4,9 +4,9 @@
 // flashcards the FLASHCARDS words that are due. A practice alone that was still running is saved first, once the new
 // one passed its checks. Returns the first screen; null when the scope has nothing to practise.
 import { z } from "zod";
-import { pickTasks, wordTask } from "../../../../shared/content.ts";
-import { daysBetween } from "../../../../shared/dates.ts";
-import { practiceScope, scopeItems } from "../../../../shared/topics.ts";
+import { pickTasks, wordTask } from "../../content/pick.ts";
+import { daysBetween } from "../../../../shared/contracts/dates.ts";
+import { practiceScope, scopeItems } from "../../../../shared/views/topics.ts";
 import type { PracticeView } from "../../../../shared/views/practice.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import { Practice } from "../../../domain/practice/Practice.ts";

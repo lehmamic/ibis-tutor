@@ -10,7 +10,7 @@
 import { currentNumber } from "./transcript.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Conversation } from "../claude.ts";
-import type { TutorStatus } from "../../shared/types.ts";
+import type { TutorStatus } from "../../shared/views/ibis.ts";
 
 const TURN_LIMIT_MS = 120_000; // Claude must finish a turn within 2 minutes
 

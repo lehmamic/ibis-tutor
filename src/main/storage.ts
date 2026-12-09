@@ -36,12 +36,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import type { KidFileName, KidFiles, Profile, Session } from "../shared/types.ts";
-import { normalizeKidFile } from "../shared/normalize.ts";
+import type { KidFileName, KidFiles } from "../shared/contracts/kidFiles.ts";
+import type { Profile, Session } from "../shared/views/kids.ts";
+import { normalizeKidFile } from "./infrastructure/persistence/normalize.ts";
 import { resolveHome } from "./location.ts";
 import { KidError } from "./errors.ts";
 import { Progress } from "./domain/progress/Progress.ts";
-import { today } from "../shared/dates.ts";
+import { today } from "../shared/contracts/dates.ts";
 
 // Where the data folder is: IBIS_HOME (for tests: IBIS_HOME=/tmp/test npm start), the folder the parents
 // chose in the settings, or ~/.ibis-tutor (see location.ts). Read once at the start.

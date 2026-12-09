@@ -1,10 +1,10 @@
 // GetTopicStats.ts – What the subject and practice pages show about each live topic (shared/views/topicStats.ts).
 // The one place for these rules: the window only looks them up.
 import { z } from "zod";
-import { addDays } from "../../../../shared/dates.ts";
-import { stumblingBlocks } from "../../../../shared/progress.ts";
-import { canonicalTopic, liveTopics } from "../../../../shared/topics.ts";
-import type { Session } from "../../../../shared/types.ts";
+import { addDays } from "../../../../shared/contracts/dates.ts";
+import { stumblingBlocks } from "../../../../shared/views/progress.ts";
+import { canonicalTopic, liveTopics } from "../../../../shared/views/topics.ts";
+import type { Session } from "../../../../shared/views/kids.ts";
 import type { TopicStat, TopicStatsView } from "../../../../shared/views/topicStats.ts";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { kidId } from "../../goals/schemas.ts";
