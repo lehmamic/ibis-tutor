@@ -1,7 +1,7 @@
 // ListWorksheets.ts – The kid's worksheets, newest first.
 import { z } from "zod";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { WorksheetRecord } from "../../../../shared/views/worksheets.ts";
+import type { WorksheetRecord } from "../../../domain/worksheets/types.ts";
 import type { MaterialDeps } from "../../material/MaterialDeps.ts";
 import { kidId } from "../../schemas.ts";
 

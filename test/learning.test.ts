@@ -123,3 +123,12 @@ test("new ids are unique even in the same millisecond", () => {
   assert.equal(ids.size, 1000);
   assert.match([...ids][0], /^g-[a-z0-9-]+$/);
 });
+
+test("telling an event never throws, also when it cannot be saved", async () => {
+  const { JsonlEventLog } = await import("../src/main/infrastructure/events/JsonlEventLog.ts");
+  const errors: unknown[] = [];
+  const log = new JsonlEventLog({ debug: () => {}, error: (...args: unknown[]) => { errors.push(args); } });
+  await log.tell("../not-a-kid", { type: "ProfileChanged", nickname: "Kim" });
+  await log.tell("kim", { type: "NoSuchEvent" } as never);
+  assert.equal(errors.length, 1, "an event without a text is logged");
+});

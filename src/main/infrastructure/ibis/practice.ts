@@ -28,8 +28,8 @@ import { consoleLogger } from "../system/ConsoleLogger.ts";
 import { listDueWords, listTasks } from "./library.ts";
 import { readTopics, scopeText } from "../content/topics.ts";
 import { canonicalTopic, repeatStart, sameTopic, scopeItems } from "../../../shared/views/topics.ts";
-import type { QuestionPart, Task } from "../../../shared/views/content.ts";
-import type { Subject } from "../../../shared/views/kids.ts";
+import type { QuestionPart, Task } from "../../domain/content/types.ts";
+import type { Subject } from "../../domain/kids/types.ts";
 import type { TutorAction, PracticeStart } from "../../../shared/contracts/inputs.ts";
 import type { TutorView } from "../../../shared/views/ibis.ts";
 

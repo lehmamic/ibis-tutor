@@ -15,6 +15,5 @@ export const fileKidStore: IKidStore = {
     await storage.deleteKid(kidId);
   },
   read: (kidId, name, fallback) => storage.readKidFile(kidId, name, fallback),
-  writeProfile: (profile) => storage.writeKidFile(profile.id, "profile.json", profile),
   recentSessions: (kidId) => storage.recentSessions(kidId),
 };

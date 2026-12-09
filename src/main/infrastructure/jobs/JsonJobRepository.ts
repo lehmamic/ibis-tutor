@@ -14,7 +14,7 @@ import type { IJobRepository } from "../../application/abstractions/IJobReposito
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { MaterialJob } from "../../domain/material/MaterialJob.ts";
-import type { Job } from "../../../shared/views/material.ts";
+import type { Job } from "../../domain/material/types.ts";
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), "inbox", jobId + ".json");
 

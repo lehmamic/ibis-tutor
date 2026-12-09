@@ -1,6 +1,6 @@
 // IWorksheets.ts – Printed worksheets (worksheets/): a sheet by the fixed rule, the list, its PDF, and an item the
 // photo left unsure that the kid told Ibis about.
-import type { WorksheetRecord } from "../../../shared/views/worksheets.ts";
+import type { WorksheetRecord } from "../../domain/worksheets/types.ts";
 
 export type SheetFor = { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject: boolean };
 

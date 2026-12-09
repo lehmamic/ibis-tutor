@@ -4,8 +4,8 @@
 // make every text short and throw away exercises that cannot work (e.g. the right answer is missing).
 
 import { safeSvg } from "../../domain/svg.ts";
-import type { Graphic, Task } from "../../../shared/views/content.ts";
-import type { MaterialResult } from "../../../shared/views/material.ts";
+import type { Graphic, Task } from "../../domain/content/types.ts";
+import type { MaterialResult } from "../../domain/material/types.ts";
 
 // Only keep the fields we expect, and make every text short. Never trust data blindly.
 // pages: how many files Claude read for it (one material can have many pages): each page may bring its words and tasks.

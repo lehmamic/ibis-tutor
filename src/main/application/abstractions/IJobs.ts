@@ -2,7 +2,7 @@
 // drawing an avatar. A method returns once its job is written (an error the page shows); Claude works after.
 // notify: the window loads again when the job is done.
 import type { MaterialContext } from "../../../shared/contracts/inputs.ts";
-import type { Job } from "../../../shared/views/material.ts";
+import type { Job } from "../../domain/material/types.ts";
 import type { AvatarAnswer } from "../../../shared/views/setup.ts";
 
 export interface IJobs {

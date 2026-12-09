@@ -33,6 +33,7 @@ import { FOLDER_MISSING } from "../src/main/application/behaviors/DataFolderBeha
 import { TOO_BIG_UPLOAD } from "../src/shared/contracts/material.ts";
 import type { Profile } from "../src/shared/views/kids.ts";
 import { FakeActor, FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
+import { InMemoryProfileRepository } from "./fakes/kids.ts";
 
 const profile = (id: string, over: Partial<Profile> = {}): Profile =>
   ({ id, nickname: "Kim", avatar: "🦉", age: 11, grade: "5", goal: "", maxMinutes: 30, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: TODAY, ...over });
@@ -50,9 +51,9 @@ function world() {
     create: async (p, subjects) => { created.push({ profile: p, subjects }); profiles.set(p.id, p); },
     remove: async (id) => { profiles.delete(id); },
     read: (async (id: string, _name: string, fallback: unknown) => (profiles.has(id) ? { ...profiles.get(id)! } : fallback)) as IKidStore["read"],
-    writeProfile: async (p) => { profiles.set(p.id, p); },
     recentSessions: async () => [],
   };
+  const profileRepo = new InMemoryProfileRepository(profiles);
   const mode = { adults: false, settingsMode: "kids" as "kids" | "adults" | null };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
@@ -84,7 +85,7 @@ function world() {
     returnWorksheet: async () => ({}),
   };
   const deps = {
-    kids, mode: appMode, ibis, jobs, location: {
+    kids, profiles: profileRepo, mode: appMode, ibis, jobs, location: {
       ...folder,
       setMoving: (m: boolean) => { folder.moving = m; },
       chosenLock: () => null, refreshLock: async () => {}, forgetChosen: async () => {},
@@ -130,7 +131,7 @@ function world() {
       register(TalkSayCommand, new TalkSayCommandHandler(i)),
       register(ShowTaskCommand, new ShowTaskCommandHandler(i)),
     ],
-    standardBehaviors({ logger: deps.logger, actor, folder: deps.location, locks: new FakeLocks(), participants: [], events, access }),
+    standardBehaviors({ logger: deps.logger, actor, folder: deps.location, locks: new FakeLocks(), participants: [profileRepo], events, access }),
   );
   return { mediator, actor, events, profiles, created, stopped, state, mode, folder };
 }
@@ -161,6 +162,27 @@ test("a profile change with parents' fields needs the parents and saves nothing 
   await w.mediator.send(UpdateProfileCommand, { kidId: "kim", grade: "6", age: 3 });
   assert.equal(w.profiles.get("kim")!.grade, "6");
   assert.equal(w.profiles.get("kim")!.age, 11, "an age below 6 is ignored");
+});
+
+test("a profile change goes through the unit of work: saved, a bad minute value keeps the old one", async () => {
+  const w = world();
+  w.actor.parentsOpen = true;
+  await w.mediator.send(UpdateProfileCommand, { kidId: "kim", maxMinutes: "abc" });
+  assert.equal(w.profiles.get("kim")!.maxMinutes, 30);
+  assert.deepEqual(fired(w), []);
+  await w.mediator.send(UpdateProfileCommand, { kidId: "kim", maxMinutes: 45 });
+  assert.equal(w.profiles.get("kim")!.maxMinutes, 45);
+  assert.deepEqual(fired(w), [{ type: "ProfileChanged", maxMinutes: 45 }], "the unit of work writes the profile's event");
+  await assert.rejects(w.mediator.send(UpdateProfileCommand, { kidId: "nobody", nickname: "X" }), { message: "Kind nicht gefunden" });
+});
+
+test("the adults may leave their own name empty", async () => {
+  const w = world();
+  w.mode.adults = true;
+  await w.mediator.send(UpdateProfileCommand, { kidId: "default", nickname: "" });
+  await w.mediator.send(UpdateProfileCommand, { kidId: "kim", nickname: "" });
+  assert.equal(w.profiles.get("default")!.nickname, "");
+  assert.equal(w.profiles.get("kim")!.nickname, "Kim");
 });
 
 test("the kid list leaves the adults' profile out, also while the data folder is missing", async () => {

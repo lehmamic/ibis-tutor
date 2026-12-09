@@ -245,7 +245,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const jobs = new JsonJobRepository(jobContent);
   const jobDeps: JobDeps = { jobs, content: jobContent, topics, topicContent: content, goals, mode: appMode, clock: systemClock, ids: idGenerator };
   const access = accessContext(updates);
-  const kidDeps: KidDeps = { kids: fileKidStore, mode: appMode, ibis, jobs: runner, location: dataFolder, events: eventLog, clock: systemClock };
+  const kidDeps: KidDeps = { kids: fileKidStore, profiles: progress, mode: appMode, ibis, jobs: runner, location: dataFolder, clock: systemClock };
   const settingsDeps: SettingsDeps = {
     settings: jsonSettings, password: parentsPassword, lock: parentsLock, location: dataFolder, app: screen, mode: appMode, kids: fileKidStore,
     jobs: runner, window: screen, ibis, access, updates, setup, logger: consoleLogger,

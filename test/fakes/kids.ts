@@ -1,0 +1,32 @@
+// kids.ts – An in-memory stand-in for the profiles (profile.json per kid), as a unit of work participant.
+import type { IProfileRepository } from "../../src/main/application/abstractions/IProfileRepository.ts";
+import { KidError } from "../../src/main/domain/KidError.ts";
+import { KidProfile } from "../../src/main/domain/kids/KidProfile.ts";
+import type { Profile } from "../../src/main/domain/kids/types.ts";
+import { AggregateSessions } from "../../src/main/infrastructure/persistence/AggregateSessions.ts";
+
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+export class InMemoryProfileRepository extends AggregateSessions<{ profile: Profile | null }, KidProfile> implements IProfileRepository {
+  readonly files: Map<string, Profile>;
+  protected readonly fileNames: readonly "profile"[] = ["profile"];
+
+  constructor(files: Map<string, Profile> = new Map()) {
+    super();
+    this.files = files;
+  }
+
+  protected async readFiles(kidId: string): Promise<{ profile: Profile | null }> {
+    const p = this.files.get(kidId);
+    return { profile: p ? copy(p) : null };
+  }
+
+  protected async writeFile(kidId: string, _name: "profile", content: Profile | null): Promise<void> {
+    if (content) this.files.set(kidId, copy(content));
+  }
+
+  protected restore(kidId: string, files: { profile: Profile | null }): KidProfile {
+    if (!files.profile) throw new KidError("Kind nicht gefunden");
+    return KidProfile.of(kidId, files.profile);
+  }
+}

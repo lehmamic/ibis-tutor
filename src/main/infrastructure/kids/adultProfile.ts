@@ -5,7 +5,7 @@
 import { kidExists, locked, writeKidFile } from "../persistence/storage.ts";
 import { getSettings, saveSettings } from "../settings/settings.ts";
 import { DEFAULT_AVATAR } from "../../../shared/views/avatars.ts";
-import type { Profile } from "../../../shared/views/kids.ts";
+import type { Profile } from "../../domain/kids/types.ts";
 
 export const ADULT_ID = "default";
 

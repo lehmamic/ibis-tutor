@@ -3,7 +3,7 @@
 // The engine room prints this HTML to a PDF (see src/main/worksheets.ts).
 // The sheet has a short code (e.g. "A7K"). When the kid sends a photo of the filled-in sheet, Ibis
 // knows which tasks it was. There is no name on the sheet, only an empty line to write it.
-import type { Task } from "../../../shared/views/content.ts";
+import type { Task } from "../../domain/content/types.ts";
 
 // Texts go into HTML, so we must escape < > & " ' (otherwise a word like "<b>" would become bold).
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

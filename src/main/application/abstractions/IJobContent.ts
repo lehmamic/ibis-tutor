@@ -1,7 +1,7 @@
 // IJobContent.ts – What an approved job changes outside itself: the subject it needs, and the words and tasks it
 // brings into practising (with the subject's count of material and stumbling blocks). Written under the content
 // lock: the subject at once, the words and tasks by the job repository when the command commits.
-import type { Job } from "../../../shared/views/material.ts";
+import type { Job } from "../../domain/material/types.ts";
 
 export interface IJobContent {
   kidExists(kidId: string): Promise<boolean>;

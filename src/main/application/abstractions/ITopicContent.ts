@@ -1,8 +1,8 @@
 // ITopicContent.ts – What belongs to a topic but is no aggregate: words, tasks, material and its jobs,
 // worksheets, an open practice and the sessions. Changes here are written at once, under the content lock.
-import type { Job, JobStatus, MaterialEntry } from "../../../shared/views/material.ts";
-import type { Session, Subject } from "../../../shared/views/kids.ts";
-import type { Task, Word } from "../../../shared/views/content.ts";
+import type { Job, JobStatus, MaterialEntry } from "../../domain/material/types.ts";
+import type { Session, Subject } from "../../domain/kids/types.ts";
+import type { Task, Word } from "../../domain/content/types.ts";
 import type { TopicProps } from "../../domain/topics/types.ts";
 
 // What a retag moves: everything with one of these topics (a merge), or one material with what was made from it (a move).

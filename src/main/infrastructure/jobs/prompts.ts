@@ -1,5 +1,5 @@
 // prompts.ts – What Claude is told for each job: draw an avatar, read material, make new exercises.
-import type { Job } from "../../../shared/views/material.ts";
+import type { Job } from "../../domain/material/types.ts";
 
 export const AVATAR_INSTRUCTIONS = "Du zeichnest Profilbilder für Kinder als SVG. Antworte NUR mit einem einzigen <svg>-Element, ohne Erklärung. " +
   'viewBox="0 0 160 160", einfache flache Formen, kräftige Farben, kein Text, keine Bilder, keine Skripte, keine Links. ' +

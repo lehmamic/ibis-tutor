@@ -20,10 +20,10 @@ import { starsFor } from "../../domain/practice/Practice.ts";
 import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../../../shared/views/topics.ts";
 import type { ClaudeAnswer } from "../../../shared/views/setup.ts";
 import type { Goal, PlanStep } from "../../../shared/views/goals.ts";
-import type { Session, SessionTask } from "../../../shared/views/kids.ts";
-import type { Task } from "../../../shared/views/content.ts";
+import type { Session, SessionTask } from "../../domain/kids/types.ts";
+import type { Task } from "../../domain/content/types.ts";
 import type { Topic } from "../../../shared/views/topics.ts";
-import type { WorksheetItemResult, WorksheetRecord } from "../../../shared/views/worksheets.ts";
+import type { WorksheetItemResult, WorksheetRecord } from "../../domain/worksheets/types.ts";
 import { KidError } from "../../domain/KidError.ts";
 
 const plain = (t: Task) => t.question.map((p) => (typeof p === "string" ? p : p.big)).join("");

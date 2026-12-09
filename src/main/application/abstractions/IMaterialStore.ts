@@ -1,7 +1,8 @@
 // IMaterialStore.ts – Uploaded material (material.json, material/) and what its job knows. Each change keeps the
 // content lock of its own (approving at the same time rewrites the same files).
 import type { MaterialChange } from "../../../shared/contracts/inputs.ts";
-import type { MaterialEntry, MaterialTree } from "../../../shared/views/material.ts";
+import type { MaterialEntry } from "../../domain/material/types.ts";
+import type { MaterialTree } from "../../../shared/views/material.ts";
 
 export interface IMaterialStore {
   list(kidId: string): Promise<MaterialEntry[]>;

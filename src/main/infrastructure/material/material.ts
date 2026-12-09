@@ -16,7 +16,7 @@ import { inbox, saveJob } from "../jobs/JsonJobRepository.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "../content/topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "../content/subjects.ts";
 import { canonicalTopic, liveTopics, sameName } from "../../../shared/views/topics.ts";
-import type { Job, MaterialEntry, MaterialFile } from "../../../shared/views/material.ts";
+import type { Job, MaterialEntry, MaterialFile } from "../../domain/material/types.ts";
 import type { MaterialChange } from "../../../shared/contracts/inputs.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { uploadedName } from "../../../shared/contracts/material.ts";

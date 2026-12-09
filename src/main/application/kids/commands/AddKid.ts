@@ -2,10 +2,10 @@
 // content comes from uploaded material).
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { Profile, Subject } from "../../../../shared/views/kids.ts";
+import type { Profile, Subject } from "../../../domain/kids/types.ts";
 import { checkAvatar } from "../avatar.ts";
 import { SUBJECT_TEMPLATES } from "../subjectTemplates.ts";
-import { clampMinutes } from "../profileRules.ts";
+import { clampMinutes } from "../../../domain/kids/KidProfile.ts";
 import type { KidDeps } from "../KidDeps.ts";
 import { text } from "../../schemas.ts";
 

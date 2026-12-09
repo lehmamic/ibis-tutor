@@ -2,7 +2,7 @@
 // The subject store keeps the content lock of its own; Ibis hears about the new subject.
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { Subject } from "../../../../shared/views/kids.ts";
+import type { Subject } from "../../../domain/kids/types.ts";
 import type { SubjectAdded } from "../../../domain/subjects/events.ts";
 import type { MaterialDeps } from "../../material/MaterialDeps.ts";
 import { kidId, text } from "../../schemas.ts";

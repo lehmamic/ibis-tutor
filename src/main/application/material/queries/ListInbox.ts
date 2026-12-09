@@ -1,7 +1,7 @@
 // ListInbox.ts – Claude's jobs of a kid: running, waiting for approval, done.
 import { z } from "zod";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { Job } from "../../../../shared/views/material.ts";
+import type { Job } from "../../../domain/material/types.ts";
 import type { MaterialDeps } from "../MaterialDeps.ts";
 import { kidId } from "../../schemas.ts";
 

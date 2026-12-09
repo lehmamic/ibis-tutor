@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { materialChange } from "../materialSchemas.ts";
-import type { MaterialEntry } from "../../../../shared/views/material.ts";
+import type { MaterialEntry } from "../../../domain/material/types.ts";
 import type { MaterialCorrected } from "../../../domain/material/events.ts";
 import type { MaterialDeps } from "../MaterialDeps.ts";
 import { kidId, text } from "../../schemas.ts";

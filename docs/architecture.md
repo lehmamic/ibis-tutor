@@ -207,11 +207,11 @@ Five rules apply in the whole code. They replace special cases in single places;
 | Folder | What is in it |
 | --- | --- |
 | `src/main/index.ts` | The entry point: plugs Electron (window, folder dialog, PDF printer, updater engine, tools engine) into the composition root, registers the channels, and starts the app. |
-| `src/main/domain` | Aggregates and their rules (`goals`, `topics`, `practice`, `progress`), domain events per area (`kids`, `subjects`, `material`, `worksheets` …), `KidError`, `svg.ts` (`safeSvg`). No IO. |
+| `src/main/domain` | Aggregates and their rules (`goals`, `topics`, `practice`, `progress`, `kids/KidProfile`), the saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets), domain events per area (`kids`, `subjects`, `material`, `worksheets` …), `KidError`, `svg.ts` (`safeSvg`). No IO. |
 | `src/main/application` | `abstractions/` (the interfaces: repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IIbisSessions`, `IWindow` …), `behaviors/`, and one folder per area with `commands/` and `queries/`: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `material`, `worksheets`, `ibis`. |
 | `src/main/infrastructure` | Files (`persistence/`: `storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`), settings, the parents' password, kids, content, material, worksheets, jobs (`JobRunner`), Claude (`claude/`), Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`), updates, setting up Claude Code (`setup/`), events (`JsonlEventLog`, `eventText.ts`, `learning.ts`), and Electron (`electron/ElectronShell.ts`: window, smoke test, dialog, PDF, opening files). |
 | `src/main/presentation` | `ipc/*Channels.ts` (one request per channel), `mcp/` (Ibis' tools, one request per tool), `compositionRoot.ts` (wires everything, `startApp`, `stopApp`). |
-| `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows. |
+| `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows. A view that has the same shape as a domain type is written twice (shared code may not import the main process); `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift. Application and infrastructure use the domain types. |
 
 ## Mediator and behaviors
 

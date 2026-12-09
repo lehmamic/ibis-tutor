@@ -13,7 +13,7 @@ import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from 
 import { inbox } from "../jobs/JsonJobRepository.ts";
 import { SUBJECT_COLORS } from "../../../shared/views/subjectColors.ts";
 import { sameName } from "../../../shared/views/topics.ts";
-import type { Subject } from "../../../shared/views/kids.ts";
+import type { Subject } from "../../domain/kids/types.ts";
 import { KidError } from "../../domain/KidError.ts";
 
 const COLOR = /^#[0-9a-f]{6}$/i;

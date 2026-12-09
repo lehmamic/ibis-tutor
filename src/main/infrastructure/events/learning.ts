@@ -13,7 +13,7 @@ import path from "node:path";
 import { appendDurable, eventsLock, kidFolder, locked, readJson, writeJson } from "../persistence/storage.ts";
 import type { IbisEvent } from "../../application/abstractions/IEventLog.ts";
 import type { JournalEntry } from "../../application/abstractions/IJournal.ts";
-import type { WorksheetRecord } from "../../../shared/views/worksheets.ts";
+import type { WorksheetRecord } from "../../domain/worksheets/types.ts";
 
 // Ids like "g-mi8x2k-3": time in base 36 plus a counter, so two ids in the same millisecond differ.
 let lastTime = 0, counter = 0;

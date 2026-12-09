@@ -37,7 +37,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import type { KidFileName, KidFiles } from "../../../shared/contracts/kidFiles.ts";
-import type { Profile, Session } from "../../../shared/views/kids.ts";
+import type { Profile, Session } from "../../domain/kids/types.ts";
 import { normalizeKidFile } from "./normalize.ts";
 import { resolveHome } from "./location.ts";
 import { KidError } from "../../domain/KidError.ts";

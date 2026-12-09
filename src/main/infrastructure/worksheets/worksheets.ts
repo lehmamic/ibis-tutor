@@ -14,8 +14,8 @@ import { readTopics } from "../content/topics.ts";
 import { canonicalTopic, inScope, liveScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from "../../../shared/views/topics.ts";
 import { MIN_SHEET_TASKS } from "../../../shared/views/topics.ts";
 import { worksheetHtml } from "./worksheetHtml.ts";
-import type { Task } from "../../../shared/views/content.ts";
-import type { WorksheetRecord } from "../../../shared/views/worksheets.ts";
+import type { Task } from "../../domain/content/types.ts";
+import type { WorksheetRecord } from "../../domain/worksheets/types.ts";
 import { KidError } from "../../domain/KidError.ts";
 
 export type Print = (html: string) => Promise<Buffer>;

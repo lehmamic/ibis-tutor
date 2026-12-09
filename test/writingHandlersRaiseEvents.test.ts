@@ -42,6 +42,7 @@ import { eventText } from "../src/main/infrastructure/events/eventText.ts";
 import { addDays } from "../src/shared/contracts/dates.ts";
 import { findUseCases } from "./architecture/conventions.ts";
 import { FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
+import { InMemoryProfileRepository } from "./fakes/kids.ts";
 import { practiceWorld, waitingJob } from "./fakes/practice.ts";
 import { addMaterial, topic } from "./fakes/topics.ts";
 
@@ -51,6 +52,7 @@ const APPLICATION = path.resolve(import.meta.dirname, "..", "src", "main", "appl
 function world() {
   const w = practiceWorld();
   const events = new RecordingEventLog();
+  const profiles = new InMemoryProfileRepository();
   const mediator = createMediator(
     [
       register(AddGoalCommand, new AddGoalCommandHandler(w.deps)),
@@ -72,14 +74,14 @@ function world() {
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
-      ...outsideGoals(w, events),
+      ...outsideGoals(w, events, profiles),
     ],
     standardBehaviors({
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.topics, w.goals, w.progress, w.jobs, w.practices],
+      participants: [w.topics, w.goals, w.progress, w.jobs, w.practices, profiles],
       events,
       reactions: w.reactions,
     }),
@@ -99,13 +101,14 @@ function world() {
 
 // The kid's profile, subjects, material and worksheets: stores that answer like after a save, so only the event
 // of the command counts.
-function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEventLog) {
+function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEventLog, profiles: InMemoryProfileRepository) {
   const profile: Profile = { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 30, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: TODAY };
+  profiles.files.set(KID, profile);
   const unused = () => { throw new Error("not used here"); };
   const kidDeps = {
-    kids: { read: async () => ({ ...profile }), writeProfile: async () => {} },
+    profiles,
     mode: { isAdults: () => false, isAdultProfile: () => false },
-    events, clock: w.deps.clock,
+    clock: w.deps.clock,
   } as unknown as KidDeps;
   const materialDeps = {
     material: { correct: async (_k: string, materialId: string) => ({ id: materialId, jobId: "job-1", subject: "fr", topicId: "tp-a" }) },

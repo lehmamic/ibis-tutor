@@ -24,9 +24,9 @@ import type { ClaudeReply, IClaudeRunner } from "../../application/abstractions/
 import { uploadedName } from "../../../shared/contracts/material.ts";
 import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../../../shared/views/topics.ts";
 import type { AvatarAnswer } from "../../../shared/views/setup.ts";
-import type { Job } from "../../../shared/views/material.ts";
+import type { Job } from "../../domain/material/types.ts";
 import type { MaterialContext } from "../../../shared/contracts/inputs.ts";
-import type { Profile, Subject } from "../../../shared/views/kids.ts";
+import type { Profile, Subject } from "../../domain/kids/types.ts";
 import type { Topic } from "../../../shared/views/topics.ts";
 import { inbox, newJobId, readJob, saveJob } from "./JsonJobRepository.ts";
 import { materialPages, materialTime } from "./pdfPages.ts";
@@ -138,11 +138,11 @@ export class JobRunner implements IJobs {
     return job;
   }
 
-  // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
   inbox(kidId: string): Promise<Job[]> {
     return inbox(kidId);
   }
 
+  // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
   busyJobs(): number {
     return this.#busy.size;
   }

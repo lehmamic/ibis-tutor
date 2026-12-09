@@ -21,7 +21,7 @@ export const dayBefore = (day: string): string => {
 export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
   readonly #props: P;
 
-  private constructor(kidId: string, props: P) {
+  protected constructor(kidId: string, props: P) {
     super(kidId);
     this.#props = props;
   }
@@ -31,6 +31,10 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
   }
 
   get state(): Readonly<P> {
+    return this.#props;
+  }
+
+  protected get props(): P {
     return this.#props;
   }
 

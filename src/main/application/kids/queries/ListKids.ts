@@ -2,7 +2,7 @@
 // Answers while the data folder is missing (an empty list).
 import { z } from "zod";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { Profile } from "../../../../shared/views/kids.ts";
+import type { Profile } from "../../../domain/kids/types.ts";
 import type { KidDeps } from "../KidDeps.ts";
 
 const schema = z.object({});

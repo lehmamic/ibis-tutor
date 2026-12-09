@@ -4,8 +4,8 @@
 import * as storage from "../persistence/storage.ts";
 import { daysBetween, today } from "../../../shared/contracts/dates.ts";
 import { dueWords } from "../../domain/progress/flashcards.ts";
-import type { QuestionPart } from "../../../shared/views/content.ts";
-import type { Subject } from "../../../shared/views/kids.ts";
+import type { QuestionPart } from "../../domain/content/types.ts";
+import type { Subject } from "../../domain/kids/types.ts";
 import { readTopics } from "../content/topics.ts";
 import { canonicalTopic } from "../../../shared/views/topics.ts";
 import type { IContentLibrary } from "../../application/abstractions/IContentLibrary.ts";

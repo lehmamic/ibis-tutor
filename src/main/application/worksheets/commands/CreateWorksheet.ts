@@ -2,7 +2,7 @@
 // for the kid, and Ibis hears about it. Ibis makes its own sheets with its tool create_worksheet.
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { WorksheetRecord } from "../../../../shared/views/worksheets.ts";
+import type { WorksheetRecord } from "../../../domain/worksheets/types.ts";
 import type { WorksheetMade } from "../../../domain/worksheets/events.ts";
 import type { MaterialDeps } from "../../material/MaterialDeps.ts";
 import { filledText, kidId } from "../../schemas.ts";

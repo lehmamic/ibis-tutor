@@ -22,8 +22,12 @@ export class JsonlEventLog implements IEventLog {
   }
 
   // One event the app itself raises outside a command (Ibis, a job, the start). Never throws.
-  tell(kidId: string, event: KnownEvent): Promise<void> {
-    return this.write(kidId, [event]);
+  async tell(kidId: string, event: KnownEvent): Promise<void> {
+    try {
+      await this.write(kidId, [event]);
+    } catch (error) {
+      this.logger.error(`[events] could not save ${event.type} for ${kidId}`, error);
+    }
   }
 
   // The same for one event, but it throws when the event could not be saved: for a caller that keeps its data
