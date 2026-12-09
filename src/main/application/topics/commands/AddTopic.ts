@@ -4,7 +4,7 @@ import { KidError } from "../../../domain/KidError.ts";
 import { NAME_NEEDED, cleanName } from "../../../domain/topics/Topic.ts";
 import type { TopicProps } from "../../../domain/topics/types.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, text } from "../../goals/schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 
 const schema = z.object({ kidId, subjectId: text(20), name: text(40) });

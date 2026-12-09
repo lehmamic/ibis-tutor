@@ -9,9 +9,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../persistence/storage.ts";
-import { jsonFromText, safeSvg } from "../claude/claude.ts";
+import { jsonFromText } from "../claude/claude.ts";
+import { safeSvg } from "../../domain/svg.ts";
 import { clean } from "../claude/clean.ts";
-import { pushEvent, readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { eventLog } from "../events/JsonlEventLog.ts";
 import { addEntryNow, type MaterialSource } from "../material/material.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/worksheetCheck.ts";
 import { cleanTopicName, findTopic, readTopics } from "../content/topics.ts";
@@ -234,7 +236,7 @@ export class JobRunner {
     const { mode } = this.deps;
     const auto = kind !== "worksheet-check" && job.status === "waiting" && mode.isAdults() && mode.isAdultProfile(kidId); // a kid's material still waits for the parents
     const approved = auto && (await this.#approve(kidId, job.id));
-    if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${mode.isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`);
+    if (!approved && job.kind === "material" && job.status === "waiting") await eventLog.tell(kidId, { type: "MaterialRead", title: job.title, subject: job.subject, topics: job.topics ?? [], tasks: job.result?.tasks.length ?? 0, adults: mode.isAdults() });
     notify();
   }
 

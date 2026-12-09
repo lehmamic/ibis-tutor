@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { practiceScope } from "../../../../shared/views/topics.ts";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { filledText, kidId, text } from "../../goals/schemas.ts";
+import { filledText, kidId, text } from "../../schemas.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 
 const schema = z.object({ kidId, subjectId: text(20), stepId: filledText(60), topicId: filledText(60), goalId: filledText(60) });

@@ -7,7 +7,7 @@ import { KidError } from "../../../domain/KidError.ts";
 import { RuleError } from "../../../domain/RuleError.ts";
 import type { PlanStepProps } from "../../../domain/goals/types.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { filledText, kidId, oneOf, text } from "../schemas.ts";
+import { filledText, kidId, oneOf, text } from "../../schemas.ts";
 import { stepTopicOf } from "../stepTopics.ts";
 
 const schema = z.object({

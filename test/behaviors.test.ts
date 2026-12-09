@@ -13,7 +13,7 @@ import { RequestLoggingBehavior } from "../src/main/application/behaviors/Reques
 import { MAX_REACTION_ROUNDS, UnitOfWorkBehavior } from "../src/main/application/behaviors/UnitOfWorkBehavior.ts";
 import type { IDomainEventReaction } from "../src/main/application/abstractions/IDomainEventReaction.ts";
 import { ValidationBehavior } from "../src/main/application/behaviors/ValidationBehavior.ts";
-import { kidId, text } from "../src/main/application/goals/schemas.ts";
+import { kidId, text } from "../src/main/application/schemas.ts";
 import { KidError } from "../src/main/domain/KidError.ts";
 import { RuleError } from "../src/main/domain/RuleError.ts";
 import type { ILockManager } from "../src/main/application/abstractions/ILockManager.ts";
@@ -139,7 +139,7 @@ test("Authorization: a rule may ask for the parents only for some inputs", async
 test("Authorization: a rule may ask the context, e.g. open until the first password", async () => {
   const actor = new FakeActor();
   let password = false;
-  const behavior = new AuthorizationBehavior(actor, { hasPassword: async () => password, isFirstStart: async () => !password });
+  const behavior = new AuthorizationBehavior(actor, { hasPassword: async () => password, isFirstStart: async () => !password, updateReady: () => false });
   assert.equal(await behavior.handle(FirstPassword, "first", done), "first");
   password = true;
   await assert.rejects(behavior.handle(FirstPassword, {}, done), new RegExp(PARENTS_NEEDED));

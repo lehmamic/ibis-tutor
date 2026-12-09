@@ -1,0 +1,24 @@
+// SetIbisPage.ts – The kid moved to another page: Ibis knows where the kid is.
+import { z } from "zod";
+import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
+import { page } from "../ibisSchemas.ts";
+import type { IbisDeps } from "../IbisDeps.ts";
+import { kidId } from "../../schemas.ts";
+
+const schema = z.object({ kidId, page });
+type Input = z.output<typeof schema>;
+
+export const SetIbisPageCommand = defineCommand<true>()("SetIbisPage", schema, { unitOfWork: false });
+
+export class SetIbisPageCommandHandler implements RequestHandler<Input, true> {
+  private readonly deps: IbisDeps;
+
+  constructor(deps: IbisDeps) {
+    this.deps = deps;
+  }
+
+  async handle(input: Input): Promise<true> {
+    (await this.deps.ibis.host(input.kidId)).setPage(input.page);
+    return true;
+  }
+}

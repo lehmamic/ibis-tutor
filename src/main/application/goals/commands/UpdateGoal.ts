@@ -8,7 +8,7 @@ import { GOAL_GONE } from "../../../domain/goals/Goal.ts";
 import type { GoalProps } from "../../../domain/goals/types.ts";
 import { SUBJECT_GONE, topicLines } from "../addGoal.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { filledText, kidId, optionalList, optionalText, text } from "../schemas.ts";
+import { filledText, kidId, optionalList, optionalText, text } from "../../schemas.ts";
 import { cleanNames, goalTopics, liveIds, stepTopicOf, withNames } from "../stepTopics.ts";
 
 const schema = z.object({

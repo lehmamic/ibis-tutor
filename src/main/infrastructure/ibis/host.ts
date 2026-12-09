@@ -17,15 +17,16 @@
 
 import { kidFolder, readKidFile } from "../persistence/storage.ts";
 import { findTopic, readTopics, scopeText } from "../content/topics.ts";
-import { mediatorFor } from "../../presentation/compositionRoot.ts";
+import { mediatorFor } from "../system/mediator.ts";
 import { GetPracticeScopeQuery } from "../../application/topics/queries/GetPracticeScope.ts";
 import type { Conversation, ConversationJob } from "../claude/claude.ts";
 import { TalkEpisode } from "./talk.ts";
 import { currentNumber, record, toJournal, type TranscriptFrom } from "./transcript.ts";
-import { pushEvent } from "../events/learning.ts";
+import { eventLog } from "../events/JsonlEventLog.ts";
 import { PracticeEpisode } from "./practice.ts";
 import { PAUSE_TEXT, PRACTICE_INSTRUCTIONS, TALK_INSTRUCTIONS, freshPrompt, greetPrompt, notePrompt, warmPrompt } from "./prompts.ts";
-import { setDayTimes, setTopicLevels } from "../goals/goals.ts";
+import { SetDayTimesCommand } from "../../application/goals/commands/SetDayTimes.ts";
+import { SetTopicLevelsCommand } from "../../application/goals/commands/SetTopicLevels.ts";
 import { WEEKDAYS, toDate } from "../../../shared/contracts/dates.ts";
 import { canonicalTopic, scopeEnough, scopeItems } from "../../../shared/views/topics.ts";
 import type { DayTimes } from "../../../shared/views/goals.ts";
@@ -218,7 +219,7 @@ export class IbisHost {
   // Claude is not there: the kid sees the pause, and the next talk hears what the kid wrote (an event).
   private pausedMessage(text: string): void {
     this.add({ from: "app", text: PAUSE_TEXT });
-    pushEvent(this.kidId, "While Ibis was away, the kid wrote: " + text);
+    eventLog.tell(this.kidId, { type: "KidWroteWhileAway", text }).catch(() => {});
   }
 
   // The kid filled in a planning form in the panel. Saved first, then Ibis hears what was chosen.
@@ -229,7 +230,7 @@ export class IbisHost {
     if (answer.kind === "days" && message.form.kind === "days") {
       const allowed = new Set(message.form.days.filter((d) => !d.free).map((d) => d.date));
       const chosen = Object.fromEntries(Object.entries(answer.days || {}).filter(([d]) => allowed.has(d)));
-      const saved = await setDayTimes(this.kidId, chosen, "ibis"); // "ibis": no extra event, Ibis gets the message below
+      const saved = await mediatorFor("ibis").send(SetDayTimesCommand, { kidId: this.kidId, days: chosen }); // Ibis gets the message below
       message.form.answered = Object.fromEntries(Object.entries(saved).filter(([d]) => allowed.has(d)));
       const form = message.form, answered = form.answered ?? {};
       const open = form.days.filter((d) => !d.free);
@@ -237,7 +238,7 @@ export class IbisHost {
       const day = (date: string) => `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
       shown = open.map((d) => `${day(d.date)} ${(answered[d.date] ?? form.max) === 0 ? "keine Zeit" : (answered[d.date] ?? form.max) + " Min."}`).join(" · ");
     } else if (answer.kind === "topics" && message.form.kind === "topics") {
-      const saved = await setTopicLevels(this.kidId, answer.goalId, answer.levels || {}, "ibis");
+      const saved = await mediatorFor("ibis").send(SetTopicLevelsCommand, { kidId: this.kidId, goalId: answer.goalId, levels: answer.levels || {} });
       message.form.answered = saved;
       const label = { known: "kann ich", unsure: "unsicher", new: "neu" };
       // the topics of the form, in its order; a key that was merged meanwhile is saved under the topic it went into

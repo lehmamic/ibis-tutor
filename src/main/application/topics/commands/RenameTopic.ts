@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { TopicProps } from "../../../domain/topics/types.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, text } from "../../goals/schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 import { checkTopicId } from "../topicId.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 

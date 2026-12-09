@@ -3,7 +3,7 @@
 // Claude is clever, but we never trust its answers blindly: we only keep the fields we expect,
 // make every text short and throw away exercises that cannot work (e.g. the right answer is missing).
 
-import { safeSvg } from "./claude.ts";
+import { safeSvg } from "../../domain/svg.ts";
 import type { Graphic, Task } from "../../../shared/views/content.ts";
 import type { MaterialResult } from "../../../shared/views/material.ts";
 

@@ -6,7 +6,7 @@ import type { Actor } from "../../abstractions/ICurrentActor.ts";
 import type { GoalKind } from "../../../domain/goals/types.ts";
 import { addGoal, type AddedGoal } from "../addGoal.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { filledText, kidId, list, text } from "../schemas.ts";
+import { filledText, kidId, list, text } from "../../schemas.ts";
 import { cleanNames } from "../stepTopics.ts";
 
 const schema = z.object({

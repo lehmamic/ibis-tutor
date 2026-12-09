@@ -12,13 +12,14 @@
 //  • The end goes to the command FinishPractice (as the app): session, stars, flashcards, level and the step.
 
 import * as storage from "../persistence/storage.ts";
-import { pushEvent } from "../events/learning.ts";
+import { eventLog } from "../events/JsonlEventLog.ts";
 import { makeVariant } from "../claude/clean.ts";
 import { wordTask } from "../../application/content/pick.ts";
 import { daysBetween, today } from "../../../shared/contracts/dates.ts";
 import { isDue } from "../../domain/progress/flashcards.ts";
 import { Practice, rightFirstTry } from "../../domain/practice/Practice.ts";
-import { mediatorFor, runningPractices } from "../../presentation/compositionRoot.ts";
+import { mediatorFor } from "../system/mediator.ts";
+import { runningPractices } from "../practice/FileRunningPractices.ts";
 import { SubmitAnswerCommand } from "../../application/practice/commands/SubmitAnswer.ts";
 import { FinishPracticeCommand } from "../../application/practice/commands/FinishPractice.ts";
 import { Episode } from "./episode.ts";
@@ -64,7 +65,7 @@ export class PracticeEpisode extends Episode {
       ...(options.stepId ? { stepId: options.stepId } : {}), ...(options.goalId ? { goalId: options.goalId } : {}),
     }, options.again ? { again: options.again } : {});
     // On disk from the start: an open practice keeps its topic (topics.ts, dropIfEmpty), also before the first task.
-    runningPractices().register(this.practice, topicIds.length > 0);
+    runningPractices.register(this.practice, topicIds.length > 0);
   }
 
   get subjectId(): string | null { return this.practice.info.subjectId; }
@@ -280,11 +281,11 @@ export class PracticeEpisode extends Episode {
   }
 
   // Resolves when the state is on disk (for tests).
-  persisted(): Promise<void> { return runningPractices().saved(this.kidId, "ibis"); }
+  persisted(): Promise<void> { return runningPractices.saved(this.kidId, "ibis"); }
 
   // After every change the state goes to tutor/current.json. If the app crashes, recoverPractice saves it.
   private persist(): void {
-    runningPractices().save(this.practice).catch(() => {});
+    runningPractices.save(this.practice).catch(() => {});
   }
 
   // ---------- The view for the user interface ----------
@@ -328,6 +329,6 @@ export async function recoverPractice(kidId: string): Promise<boolean> {
   if (!done?.total) return false;
   const { info, extra } = done;
   const start = repeatStart({ subjectId: info.subjectId ?? undefined, stepId: info.stepId, goalId: info.goalId, topicIds: info.topicIds, again: extra.again as PracticeStart | undefined }); // the same scope as before
-  await pushEvent(kidId, `Practice was interrupted after ${done.total} tasks (${done.right} right on the first try). It was saved. Offer to continue with a new practice in the same scope: start_practice with ${JSON.stringify(start)}.`);
+  await eventLog.tell(kidId, { type: "PracticeInterrupted", right: done.right, total: done.total, start });
   return true;
 }

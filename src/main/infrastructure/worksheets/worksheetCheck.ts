@@ -11,8 +11,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import * as storage from "../persistence/storage.ts";
 import type { IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
-import { updateStep } from "../goals/goals.ts";
-import { listWorksheets, pushEvent, readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { listWorksheets, readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { eventLog } from "../events/JsonlEventLog.ts";
+import { mediatorFor } from "../system/mediator.ts";
+import { UpdatePlanStepCommand } from "../../application/goals/commands/UpdatePlanStep.ts";
 import { checkNumber, checkWord, simplify } from "../../domain/practice/checkAnswer.ts";
 import { starsFor } from "../../domain/practice/Practice.ts";
 import { inScope, liveScope, oneTopic, practiceScope, sheetTaskTopics, sheetTopic } from "../../../shared/views/topics.ts";
@@ -65,7 +67,7 @@ export async function checkFailed(kidId: string, sheetId: string, error: string)
     return sheet;
   });
   if (!sheet) return;
-  await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) could not be checked: ${error} Tell the kid kindly and ask for a new photo («Blatt zurückgeben»).`);
+  await eventLog.tell(kidId, { type: "WorksheetCheckFailed", sheetId: sheet.id, code: sheet.code, error });
 }
 
 function sessionTasks(sheet: WorksheetRecord, items: WorksheetItemResult[]): SessionTask[] {
@@ -98,7 +100,7 @@ export function stepForSheet(sheet: WorksheetRecord, plan: PlanStep[], sheets: W
 
 // Saves the result: the sheet, a session (stars, stumbling blocks), and the plan step.
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]): Promise<{ right: number; total: number; unsure: number }> {
-  let matched = "";
+  let matched: { id: string; title: string } | undefined;
   const topics = await storage.readKidFile(kidId, "topics.json", []);
   if (!sheet.stepId) {
     const step = stepForSheet(sheet, await storage.readKidFile(kidId, "plan.json", []), await listWorksheets(kidId),
@@ -106,7 +108,7 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
     if (step) {
       sheet.stepId = step.id;
       sheet.goalId ??= step.goalId;
-      matched = ` It did plan step "${step.title}" (${step.id}), which is ticked off now.`;
+      matched = { id: step.id, title: step.title };
     }
   }
   const topic = sheetTopic(topics, sheet, await storage.readKidFile(kidId, "tasks.json", [])); // the session counts for the sheet's topic (shared/topics.ts)
@@ -119,10 +121,9 @@ export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: W
   const { file } = await storage.recordSessionFile(kidId, session);
   Object.assign(sheet, { status: "checked", check: items, sessionFile: file });
   await writeWorksheet(kidId, sheet);
-  if (sheet.stepId) await updateStep(kidId, sheet.stepId, { status: "done", result: { right, total: tasks.length, worksheetId: sheet.id } }, "app").catch(() => {});
+  if (sheet.stepId) await mediatorFor("app").send(UpdatePlanStepCommand, { kidId, stepId: sheet.stepId, status: "done", result: { right, total: tasks.length, worksheetId: sheet.id } }).catch(() => {});
   const unsure = items.filter((i) => i.correct === null);
-  await pushEvent(kidId, `Worksheet ${sheet.code} (${sheet.id}) checked: ${right} of ${tasks.length} right` +
-    (unsure.length ? `, ${unsure.length} unsure (task ${unsure.map((u) => u.n).join(", ")}: ask the kid, then resolve_unsure)` : "") + "." + matched);
+  await eventLog.tell(kidId, { type: "WorksheetChecked", sheetId: sheet.id, code: sheet.code, right, total: tasks.length, unsure: unsure.map((u) => u.n), ...(matched ? { step: matched } : {}) });
   return { right, total: tasks.length, unsure: unsure.length };
 }
 

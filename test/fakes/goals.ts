@@ -113,7 +113,7 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
     goals,
     topics,
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
-    planSettings: { read: async () => copy(settings) },
+    planSettings: { read: async () => copy(settings), saveDays: async (_kidId: string, days: Record<string, number>) => { settings.dayLimits = { ...days }; } },
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
     ids: { newId: (prefix) => (prefix === "tp" ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,

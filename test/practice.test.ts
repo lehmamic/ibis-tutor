@@ -167,7 +167,7 @@ const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {
 
 test("a practice for a plan step ticks the step off with its result", async () => {
   await setUp();
-  const goals = await import("../src/main/infrastructure/goals/goals.ts");
+  const goals = await import("./helpers/goals.ts");
   const { addDays, today } = await import("../src/shared/contracts/dates.ts");
   await storage.writeKidFile(KID, "goals.json", []);
   await storage.writeKidFile(KID, "plan.json", []);

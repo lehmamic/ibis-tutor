@@ -1,4 +1,4 @@
-// schemas.ts – The pieces of the goal schemas. They clip and default like the window always did, instead of
+// schemas.ts – The pieces of the request schemas. They clip and default like the window always did, instead of
 // refusing: a long title is cut, a missing list is empty. Only a broken kid id is refused.
 import { z } from "zod";
 
@@ -21,3 +21,8 @@ export const list = (max: number, n: number) => optionalList(max, n).transform((
 // One of the allowed values, else left out (an unknown value was always ignored).
 export const oneOf = <const T extends readonly string[]>(values: T) =>
   z.unknown().optional().transform((v): T[number] | undefined => (values.includes(v as string) ? (v as T[number]) : undefined));
+
+// The arguments of an MCP tool: the MCP server checked them against the tool's shape already. The request checks
+// who sends them (the kid and the token of the running conversation).
+export const toolArgs = <T extends object>() => z.custom<T>((v) => typeof v === "object" && v !== null && !Array.isArray(v));
+export const token = z.string().regex(/^\w{1,100}$/, "a token is a word");

@@ -3,7 +3,7 @@
 // Saves only what the practice counted (finishPractice.ts). null: there was no practice of this kind.
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { filledText, kidId, text } from "../../goals/schemas.ts";
+import { filledText, kidId, text } from "../../schemas.ts";
 import type { PracticeDeps } from "../PracticeDeps.ts";
 import { finishPractice, type PracticeResult } from "../finishPractice.ts";
 import { practiceKind } from "./SubmitAnswer.ts";

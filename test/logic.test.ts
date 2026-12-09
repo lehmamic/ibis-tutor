@@ -56,7 +56,7 @@ test("pickTasks prefers the current level", () => {
 
 test("every gallery avatar is a safe, small SVG with its own id", async () => {
   const { AVATAR_GALLERY, DEFAULT_AVATAR, avatarUrl } = await import("../src/shared/views/avatars.ts");
-  const { safeSvg } = await import("../src/main/infrastructure/claude/claude.ts");
+  const { safeSvg } = await import("../src/main/domain/svg.ts");
   const all = AVATAR_GALLERY.flatMap((g) => g.avatars);
   assert.ok(all.length >= 12);
   assert.equal(new Set(all.map((a) => a.id)).size, all.length);

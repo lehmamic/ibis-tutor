@@ -7,7 +7,7 @@ import { KidError } from "../../../domain/KidError.ts";
 import { GOAL_GONE } from "../../../domain/goals/Goal.ts";
 import type { PlanStepProps, StepKind } from "../../../domain/goals/types.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { kidId, text } from "../schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 import { stepTopicOf } from "../stepTopics.ts";
 
 const KINDS: StepKind[] = ["practice", "flashcards", "worksheet", "practiceTest", "review", "homework"];

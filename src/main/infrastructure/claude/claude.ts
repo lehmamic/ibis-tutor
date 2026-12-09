@@ -158,13 +158,3 @@ export function jsonFromText(text: string): Record<string, unknown> | null {
   if (a < 0 || b < a) return null;
   try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; }
 }
-
-// Check an SVG drawing before it goes into the app: no scripts, no links to the outside.
-export function safeSvg(text: string | undefined): string | null {
-  const match = /<svg[\s\S]*<\/svg>/i.exec(text || "");
-  if (!match) return null;
-  const svg = match[0];
-  const forbidden = /<script|<foreignObject|<iframe|<image|\son\w+\s*=|javascript:|(?:href|src)\s*=\s*["'](?!#)|url\(\s*["']?(?!#)|@import/i;
-  if (forbidden.test(svg) || svg.length > 60_000) return null;
-  return svg;
-}

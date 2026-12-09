@@ -7,7 +7,7 @@ import { canonicalTopic, liveTopics } from "../../../../shared/views/topics.ts";
 import type { Session } from "../../../../shared/views/kids.ts";
 import type { TopicStat, TopicStatsView } from "../../../../shared/views/topicStats.ts";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId } from "../../goals/schemas.ts";
+import { kidId } from "../../schemas.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 
 // Levin gets a new topic about every two weeks: a topic nobody touched for three weeks is not current any more

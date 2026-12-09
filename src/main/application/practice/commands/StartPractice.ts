@@ -13,7 +13,7 @@ import { Practice } from "../../../domain/practice/Practice.ts";
 import type { PracticeTask } from "../../../domain/practice/types.ts";
 import { dueWords } from "../../../domain/progress/flashcards.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { filledText, kidId, text } from "../../goals/schemas.ts";
+import { filledText, kidId, text } from "../../schemas.ts";
 import type { PracticeDeps } from "../PracticeDeps.ts";
 import { finishPractice } from "../finishPractice.ts";
 import { practiceView } from "../view.ts";

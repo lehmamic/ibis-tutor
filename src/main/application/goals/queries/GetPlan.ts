@@ -7,7 +7,7 @@ import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts
 import type { PlanStepProps, TopicLevel } from "../../../domain/goals/types.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
 import { brief, todaysSteps, type StepBrief } from "../overview.ts";
-import { kidId } from "../schemas.ts";
+import { kidId } from "../../schemas.ts";
 
 export type PlanOverview = {
   goals: {

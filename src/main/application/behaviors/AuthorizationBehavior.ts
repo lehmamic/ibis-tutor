@@ -8,7 +8,7 @@ import type { AnyRequestType } from "../abstractions/Mediator.ts";
 import type { Behavior, Next } from "./Behavior.ts";
 
 // Without a context: a password exists and it is not the first start, so conditional rules are strict.
-const OPEN: IAccessContext = { hasPassword: async () => true, isFirstStart: async () => false };
+const OPEN: IAccessContext = { hasPassword: async () => true, isFirstStart: async () => false, updateReady: () => false };
 
 export const PARENTS_NEEDED = "Dafür braucht es das Eltern-Passwort.";
 

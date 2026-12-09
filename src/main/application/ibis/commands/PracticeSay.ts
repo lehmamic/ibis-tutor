@@ -1,0 +1,22 @@
+// PracticeSay.ts – Ibis' tool say in a practice: a message in the speech bubble next to the task.
+import { z } from "zod";
+import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
+import type { IbisDeps } from "../IbisDeps.ts";
+import { kidId, token, toolArgs } from "../../schemas.ts";
+
+const schema = z.object({ kidId, token, args: toolArgs<{ text: string }>() });
+type Input = z.output<typeof schema>;
+
+export const PracticeSayCommand = defineCommand<unknown>()("PracticeSay", schema, { unitOfWork: false });
+
+export class PracticeSayCommandHandler implements RequestHandler<Input, unknown> {
+  private readonly deps: IbisDeps;
+
+  constructor(deps: IbisDeps) {
+    this.deps = deps;
+  }
+
+  handle(input: Input): Promise<unknown> {
+    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).say(input.args.text));
+  }
+}

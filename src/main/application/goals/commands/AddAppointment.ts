@@ -7,7 +7,7 @@ import { KidError } from "../../../domain/KidError.ts";
 import { DATE, type AppointmentProps } from "../../../domain/goals/types.ts";
 import { addGoal } from "../addGoal.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { kidId, text } from "../schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 
 const schema = z.object({
   kidId,

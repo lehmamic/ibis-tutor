@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PracticeView } from "../../../../shared/views/practice.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId } from "../../goals/schemas.ts";
+import { kidId } from "../../schemas.ts";
 import type { PracticeDeps } from "../PracticeDeps.ts";
 import { practiceView } from "../view.ts";
 import { NO_PRACTICE } from "./SubmitAnswer.ts";

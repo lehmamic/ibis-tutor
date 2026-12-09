@@ -129,7 +129,13 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const jobContent = new InMemoryJobContent();
   const jobs = new InMemoryJobRepository(jobContent);
   const mode = { adults: false, adultProfile: "" };
-  const appMode: IAppMode = { isAdults: () => mode.adults, isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile };
+  const appMode: IAppMode = {
+    isAdults: () => mode.adults,
+    isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile,
+    hiddenFromList: (kidId) => mode.adults && kidId === mode.adultProfile,
+    adultProfileId: async () => mode.adultProfile,
+    knownAdultProfile: async () => mode.adultProfile || null,
+  };
   const jobDeps: JobDeps = { jobs, content: jobContent, topics: world.topics, topicContent: world.content, goals: world.goals, mode: appMode, clock: world.deps.clock, ids: world.deps.ids };
   return { ...world, practices, record, progress, practiceDeps, jobs, jobContent, mode, jobDeps };
 }
