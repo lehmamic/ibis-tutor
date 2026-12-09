@@ -237,7 +237,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       locks: new FakeLocks(),
       participants: [w.topics, w.goals, w.progress, w.jobs, w.practices],
       events,
-      reactions: w.reactions,
+      eventHandlers: w.eventHandlers,
     }),
   );
   const raised = () => events.written.flatMap((e) => e.events);

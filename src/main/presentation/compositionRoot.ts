@@ -23,8 +23,8 @@ import type { KidDeps } from "../application/kids/KidDeps.ts";
 import type { SettingsDeps } from "../application/settings/SettingsDeps.ts";
 import type { MaterialDeps } from "../application/material/MaterialDeps.ts";
 import type { IbisDeps } from "../application/ibis/IbisDeps.ts";
-import { ContentFollowsTopicMerge } from "../application/topics/reactions/ContentFollowsTopicMerge.ts";
-import { GoalsFollowTopicMerge } from "../application/topics/reactions/GoalsFollowTopicMerge.ts";
+import { ContentFollowsTopicMerge } from "../application/topics/eventHandlers/ContentFollowsTopicMerge.ts";
+import { GoalsFollowTopicMerge } from "../application/topics/eventHandlers/GoalsFollowTopicMerge.ts";
 import { AddAppointmentCommand, AddAppointmentCommandHandler } from "../application/goals/commands/AddAppointment.ts";
 import { AddGoalCommand, AddGoalCommandHandler } from "../application/goals/commands/AddGoal.ts";
 import { DeleteAppointmentCommand, DeleteAppointmentCommandHandler } from "../application/goals/commands/DeleteAppointment.ts";
@@ -264,7 +264,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     // never points to a topic that is not saved
     participants: [topics, goals, progress, jobs, runningPractices],
     events: eventLog,
-    reactions: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals)],
+    eventHandlers: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals)],
     access,
   });
   const mediator = createMediator(

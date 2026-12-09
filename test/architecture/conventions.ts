@@ -1,6 +1,7 @@
 // conventions.ts – Naming rules for use cases (ADR-001): application/<aggregate>/commands/<X> exports
 // XCommand and XCommandHandler, queries/<X> exports XQuery and XQueryHandler, and the request type carries
-// a zod schema for the Validation behavior (ADR-002).
+// a zod schema for the Validation behavior (ADR-002). Domain event handlers live in
+// application/<aggregate>/eventHandlers/ (ADR-003).
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -59,4 +60,29 @@ export async function checkUseCase(useCase: UseCase): Promise<string[]> {
 export async function checkConventions(applicationDir: string): Promise<string[]> {
   const problems = await Promise.all(findUseCases(applicationDir).map(checkUseCase));
   return problems.flat();
+}
+
+const HANDLER_CLASS = /\bclass\s+(\w+)[^{]*\bimplements\b[^{]*\bIDomainEventHandler\b/g;
+const HANDLER_PLACE = /^application\/[^/]+\/eventHandlers\/[^/]+\.ts$/;
+
+function tsFiles(dir: string, root = dir): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return tsFiles(full, root);
+    return e.name.endsWith(".ts") && !e.name.endsWith(".d.ts") ? [path.relative(root, full).split(path.sep).join("/")] : [];
+  });
+}
+
+export function checkEventHandlers(mainDir: string): { handlers: string[]; problems: string[] } {
+  const handlers: string[] = [];
+  const problems: string[] = [];
+  for (const file of tsFiles(mainDir)) {
+    const names = [...fs.readFileSync(path.join(mainDir, file), "utf8").matchAll(HANDLER_CLASS)].map((m) => m[1]);
+    for (const name of names) {
+      handlers.push(name);
+      if (!HANDLER_PLACE.test(file)) problems.push(`${file}: ${name} implements IDomainEventHandler but is not in application/<aggregate>/eventHandlers/`);
+    }
+    if (!names.length && file.split("/").includes("eventHandlers")) problems.push(`${file}: lives in eventHandlers/ but implements no IDomainEventHandler`);
+  }
+  return { handlers, problems };
 }

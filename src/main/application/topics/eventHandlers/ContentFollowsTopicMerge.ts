@@ -3,10 +3,10 @@
 // the old id (a running job, an open practice, a worksheet, or content when this fails) finds the new topic through
 // the pointer.
 import type { TopicMerged } from "../../../domain/topics/events.ts";
-import type { IDomainEventReaction } from "../../abstractions/IDomainEventReaction.ts";
+import type { IDomainEventHandler } from "../../abstractions/IDomainEventHandler.ts";
 import type { ITopicContent } from "../../abstractions/ITopicContent.ts";
 
-export class ContentFollowsTopicMerge implements IDomainEventReaction<TopicMerged> {
+export class ContentFollowsTopicMerge implements IDomainEventHandler<TopicMerged> {
   readonly type = "TopicMerged";
   readonly afterCommit = true;
   private readonly content: ITopicContent;
@@ -15,7 +15,7 @@ export class ContentFollowsTopicMerge implements IDomainEventReaction<TopicMerge
     this.content = content;
   }
 
-  async react(kidId: string, event: TopicMerged): Promise<void> {
+  async handle(kidId: string, event: TopicMerged): Promise<void> {
     await this.content.retag(kidId, { topics: [event.fromId] }, event.intoId);
   }
 }

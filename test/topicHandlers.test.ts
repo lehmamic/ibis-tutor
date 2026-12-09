@@ -42,7 +42,7 @@ function setUp() {
       locks,
       participants: [world.topics, world.goals],
       events,
-      reactions: world.reactions,
+      eventHandlers: world.eventHandlers,
     }),
   );
   const as = (actor: Actor) => {

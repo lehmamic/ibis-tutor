@@ -1,5 +1,5 @@
 // MergeTopics.ts – The kid merges a topic into another one of the same subject. The old topic stays as a pointer;
-// words, tasks, jobs, goals and plan steps follow TopicMerged (reactions/), so the files stay tidy.
+// words, tasks, jobs, goals and plan steps follow TopicMerged (eventHandlers/), so the files stay tidy.
 import { z } from "zod";
 import type { TopicProps } from "../../../domain/topics/types.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";

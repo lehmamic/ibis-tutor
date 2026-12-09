@@ -14,7 +14,7 @@ import {
   RULES,
 } from "./architecture/imports.ts";
 import { EXCEPTIONS } from "./architecture/exceptions.ts";
-import { checkConventions } from "./architecture/conventions.ts";
+import { checkConventions, checkEventHandlers } from "./architecture/conventions.ts";
 import { Entity } from "../src/main/domain/Entity.ts";
 import type { DomainEvent } from "../src/main/domain/DomainEvent.ts";
 import { FALLBACK as DOMAIN_FALLBACK, KidError, messageFor } from "../src/main/domain/KidError.ts";
@@ -183,6 +183,21 @@ test("the convention check passes a good command and query and fails broken ones
   assert.deepEqual(await check("wrong-request-name"), ['goals/commands/RenameGoal.ts: RenameGoalCommand.name must be "RenameGoal"']);
   assert.deepEqual(await check("wrong-kind"), ['goals/queries/GoalList.ts: GoalListQuery.kind must be "query"']);
   assert.deepEqual(await check("no-entry"), ["goals/commands/RenameGoal: the folder needs RenameGoal.ts or index.ts"]);
+});
+
+test("domain event handlers live in application/<aggregate>/eventHandlers/", () => {
+  const { handlers, problems } = checkEventHandlers(path.join(ROOT, "src", "main"));
+  assert.deepEqual(problems, []);
+  assert.ok(handlers.includes("GoalsFollowTopicMerge") && handlers.includes("ContentFollowsTopicMerge"), `found ${handlers.join(", ")}`);
+});
+
+test("the event handler check catches a misplaced handler and a file that is no handler", () => {
+  const check = (name: string) => checkEventHandlers(path.join(FIXTURES, "eventHandlers", name)).problems;
+  assert.deepEqual(check("good"), []);
+  assert.deepEqual(check("misplaced"), [
+    "application/topics/commands/GoalsFollowTopicMerge.ts: GoalsFollowTopicMerge implements IDomainEventHandler but is not in application/<aggregate>/eventHandlers/",
+  ]);
+  assert.deepEqual(check("not-a-handler"), ["application/topics/eventHandlers/helper.ts: lives in eventHandlers/ but implements no IDomainEventHandler"]);
 });
 
 class Goal extends Entity {

@@ -10,8 +10,8 @@ import type { IUnitOfWorkParticipant } from "../src/main/application/abstraction
 import { AuthorizationBehavior, PARENTS_NEEDED } from "../src/main/application/behaviors/AuthorizationBehavior.ts";
 import { DataFolderBehavior, FOLDER_MISSING, FOLDER_MOVING } from "../src/main/application/behaviors/DataFolderBehavior.ts";
 import { RequestLoggingBehavior } from "../src/main/application/behaviors/RequestLoggingBehavior.ts";
-import { MAX_REACTION_ROUNDS, UnitOfWorkBehavior } from "../src/main/application/behaviors/UnitOfWorkBehavior.ts";
-import type { IDomainEventReaction } from "../src/main/application/abstractions/IDomainEventReaction.ts";
+import { MAX_HANDLER_ROUNDS, UnitOfWorkBehavior } from "../src/main/application/behaviors/UnitOfWorkBehavior.ts";
+import type { IDomainEventHandler } from "../src/main/application/abstractions/IDomainEventHandler.ts";
 import { ValidationBehavior } from "../src/main/application/behaviors/ValidationBehavior.ts";
 import { kidId, text } from "../src/main/application/schemas.ts";
 import { KidError } from "../src/main/domain/KidError.ts";
@@ -264,60 +264,60 @@ test("UnitOfWork with storage locks: content before plan, as storage.ts requires
   assert.ok(order.indexOf("content end") < order.indexOf("command start"));
 });
 
-// ---------- UnitOfWork: reactions to domain events ----------
-// A participant whose handler raises events on demand; a reaction may raise more through it.
+// ---------- UnitOfWork: domain event handlers ----------
+// A participant whose handler raises events on demand; an event handler may raise more through it.
 class RaisingParticipant extends RecordingParticipant {
   raise(type: string) {
     this.events.push({ type });
   }
 }
 
-function withReactions(reactions: IDomainEventReaction[], participant = new RaisingParticipant([])) {
+function withEventHandlers(eventHandlers: IDomainEventHandler[], participant = new RaisingParticipant([])) {
   participant.events = [];
   const log = new RecordingEventLog(participant.order);
   const errors: string[] = [];
   const logger = { debug: () => {}, error: (m: string) => errors.push(m) };
-  const behavior = new UnitOfWorkBehavior(new FakeLocks(), [participant], log, new FakeActor(), logger, reactions);
+  const behavior = new UnitOfWorkBehavior(new FakeLocks(), [participant], log, new FakeActor(), logger, eventHandlers);
   return { behavior, participant, log, errors, order: participant.order };
 }
 
-test("UnitOfWork runs the reactions of each event before it saves, and writes their events too", async () => {
+test("UnitOfWork runs the event handlers of each event before it saves, and writes their events too", async () => {
   const participant = new RaisingParticipant([]);
   const followed: string[] = [];
-  const { behavior, order, log } = withReactions(
+  const { behavior, order, log } = withEventHandlers(
     [
-      { type: "TopicMerged", react: async () => { followed.push("goals"); participant.order.push("react"); participant.raise("GoalsFollowed"); } },
-      { type: "Other", react: async () => { followed.push("never"); } },
+      { type: "TopicMerged", handle: async () => { followed.push("goals"); participant.order.push("handle"); participant.raise("GoalsFollowed"); } },
+      { type: "Other", handle: async () => { followed.push("never"); } },
     ],
     participant,
   );
   await behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; });
   assert.deepEqual(followed, ["goals"]);
-  assert.deepEqual(order, ["begin kim", "react", "save kim", "events", "end kim"]);
+  assert.deepEqual(order, ["begin kim", "handle", "save kim", "events", "end kim"]);
   assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged", "GoalsFollowed"]);
 });
 
-test("UnitOfWork: a reaction that throws saves nothing and tells nothing", async () => {
+test("UnitOfWork: an event handler that throws saves nothing and tells nothing", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, order, log } = withReactions([{ type: "TopicMerged", react: async () => { throw new Error("boom"); } }], participant);
+  const { behavior, order, log } = withEventHandlers([{ type: "TopicMerged", handle: async () => { throw new Error("boom"); } }], participant);
   await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /boom/);
   assert.deepEqual(order, ["begin kim", "end kim"]);
   assert.deepEqual(log.written, []);
 });
 
-test("UnitOfWork stops reactions that raise events again and again", async () => {
+test("UnitOfWork stops event handlers that raise events again and again", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, log } = withReactions([{ type: "Ping", react: async () => participant.raise("Ping") }], participant);
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("Ping"); return input; }), new RegExp(`after ${MAX_REACTION_ROUNDS} rounds`));
+  const { behavior, log } = withEventHandlers([{ type: "Ping", handle: async () => participant.raise("Ping") }], participant);
+  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("Ping"); return input; }), new RegExp(`after ${MAX_HANDLER_ROUNDS} rounds`));
   assert.deepEqual(log.written, []);
 });
 
-test("UnitOfWork runs after-commit reactions after the save and before the events", async () => {
+test("UnitOfWork runs after-commit event handlers after the save and before the events", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, order, log } = withReactions(
+  const { behavior, order, log } = withEventHandlers(
     [
-      { type: "TopicMerged", afterCommit: true, react: async () => { participant.order.push("content"); } },
-      { type: "TopicMerged", react: async () => { participant.order.push("goals"); } },
+      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
+      { type: "TopicMerged", handle: async () => { participant.order.push("goals"); } },
     ],
     participant,
   );
@@ -326,12 +326,12 @@ test("UnitOfWork runs after-commit reactions after the save and before the event
   assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged"]);
 });
 
-test("UnitOfWork: when a reaction before the save throws, after-commit reactions never run", async () => {
+test("UnitOfWork: when an event handler before the save throws, after-commit event handlers never run", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, order, log } = withReactions(
+  const { behavior, order, log } = withEventHandlers(
     [
-      { type: "TopicMerged", afterCommit: true, react: async () => { participant.order.push("content"); } },
-      { type: "TopicMerged", react: async () => { throw new Error("boom"); } },
+      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
+      { type: "TopicMerged", handle: async () => { throw new Error("boom"); } },
     ],
     participant,
   );
@@ -340,12 +340,12 @@ test("UnitOfWork: when a reaction before the save throws, after-commit reactions
   assert.deepEqual(log.written, []);
 });
 
-test("UnitOfWork: an after-commit reaction that throws is logged, the others run and the events are written", async () => {
+test("UnitOfWork: an after-commit event handler that throws is logged, the others run and the events are written", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, order, log, errors } = withReactions(
+  const { behavior, order, log, errors } = withEventHandlers(
     [
-      { type: "TopicMerged", afterCommit: true, react: async () => { throw new Error("boom"); } },
-      { type: "TopicMerged", afterCommit: true, react: async () => { participant.order.push("content"); } },
+      { type: "TopicMerged", afterCommit: true, handle: async () => { throw new Error("boom"); } },
+      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
     ],
     participant,
   );
@@ -357,9 +357,9 @@ test("UnitOfWork: an after-commit reaction that throws is logged, the others run
   assert.match(errors[0], /TopicMerged/);
 });
 
-test("UnitOfWork: an after-commit reaction must not raise events", async () => {
+test("UnitOfWork: an after-commit event handler must not raise events", async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, log } = withReactions([{ type: "TopicMerged", afterCommit: true, react: async () => participant.raise("Sneaky") }], participant);
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /after-commit reaction raised/);
+  const { behavior, log } = withEventHandlers([{ type: "TopicMerged", afterCommit: true, handle: async () => participant.raise("Sneaky") }], participant);
+  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /after-commit event handler raised/);
   assert.deepEqual(log.written, []);
 });

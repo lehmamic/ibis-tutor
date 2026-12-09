@@ -2,8 +2,8 @@
 // tasks, material entries and jobs), and a world with goals and topics wired like the composition root.
 import type { ContentRetag, ITopicContent, MaterialOfTopic, TopicContent } from "../../src/main/application/abstractions/ITopicContent.ts";
 import type { TopicDeps } from "../../src/main/application/topics/TopicDeps.ts";
-import { ContentFollowsTopicMerge } from "../../src/main/application/topics/reactions/ContentFollowsTopicMerge.ts";
-import { GoalsFollowTopicMerge } from "../../src/main/application/topics/reactions/GoalsFollowTopicMerge.ts";
+import { ContentFollowsTopicMerge } from "../../src/main/application/topics/eventHandlers/ContentFollowsTopicMerge.ts";
+import { GoalsFollowTopicMerge } from "../../src/main/application/topics/eventHandlers/GoalsFollowTopicMerge.ts";
 import type { TopicProps } from "../../src/main/domain/topics/types.ts";
 import type { Job, MaterialEntry } from "../../src/shared/views/material.ts";
 import type { Session, Subject } from "../../src/shared/views/kids.ts";
@@ -65,6 +65,6 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const world = goalDeps(options);
   const content = new InMemoryTopicContent();
   const deps: TopicDeps = { topics: world.topics, goals: world.goals, content, subjects: world.deps.subjects, clock: world.deps.clock, ids: world.deps.ids };
-  const reactions = [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(world.goals)];
-  return { ...world, content, topicDeps: deps, reactions };
+  const eventHandlers = [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(world.goals)];
+  return { ...world, content, topicDeps: deps, eventHandlers };
 }
