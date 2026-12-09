@@ -7,11 +7,14 @@
 // Practising, worksheets and new exercises started on a topic page stay inside that topic.
 // Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
 import { useEffect, useState, type FormEvent } from "react";
-import { failed, type Goal, type Subject, type Topic } from "../../../shared/types.ts";
-import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
-import { canonicalTopic, scopeEnough, sheetTopic } from "../../../shared/topics.ts";
-import { SUBJECT_COLORS } from "../../../shared/subjectColors.ts";
-import { uploadedName } from "../../../shared/material.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type Goal } from "../../../shared/views/goals.ts";
+import { type Subject } from "../../../shared/views/kids.ts";
+import { type Topic } from "../../../shared/views/topics.ts";
+import { daysBetween, inDays, pretty, today } from "../../../shared/contracts/dates.ts";
+import { canonicalTopic, scopeEnough, sheetTopic } from "../../../shared/views/topics.ts";
+import { SUBJECT_COLORS } from "../../../shared/views/subjectColors.ts";
+import { uploadedName } from "../../../shared/contracts/material.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { Bar, Button, Dot, ErrorText, Field, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
 import { LevelBoxes, PlanHead, SheetRow, TodayColumns } from "./pages.styled.tsx";

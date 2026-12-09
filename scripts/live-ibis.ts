@@ -16,17 +16,18 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-live-"));
 process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, "claude.log");
 const repo = path.resolve(import.meta.dirname, "..");
-const storage = await import(repo + "/src/main/storage.ts");
-const { installPlugin } = await import(repo + "/src/main/plugin.ts");
-const goals = await import(repo + "/src/main/goals.ts");
-const jobs = await import(repo + "/src/main/jobs.ts");
-const learning = await import(repo + "/src/main/learning.ts");
-const { worksheetHtml } = await import(repo + "/src/shared/worksheet.ts");
-const { addDays, today } = await import(repo + "/src/shared/dates.ts");
-const { startConversation } = await import(repo + "/src/main/claude.ts");
-const { IbisServer } = await import(repo + "/src/main/ibis/server.ts");
-const { IbisHost } = await import(repo + "/src/main/ibis/host.ts");
-import type { IbisView, Task } from "../src/shared/types.ts";
+const storage = await import(repo + "/src/main/infrastructure/persistence/storage.ts");
+const { installPlugin } = await import(repo + "/src/main/infrastructure/claude/plugin.ts");
+const { AddGoalCommand } = await import(repo + "/src/main/application/goals/commands/AddGoal.ts");
+const { ibisTools, jobRunner, mediatorFor } = await import(repo + "/src/main/presentation/compositionRoot.ts");
+const learning = await import(repo + "/src/main/infrastructure/events/learning.ts");
+const { worksheetHtml } = await import(repo + "/src/main/infrastructure/worksheets/worksheetHtml.ts");
+const { addDays, today } = await import(repo + "/src/shared/contracts/dates.ts");
+const { startConversation } = await import(repo + "/src/main/infrastructure/claude/claude.ts");
+const { IbisServer } = await import(repo + "/src/main/infrastructure/ibis/server.ts");
+const { IbisHost } = await import(repo + "/src/main/infrastructure/ibis/host.ts");
+import type { IbisView } from "../src/shared/views/ibis.ts";
+import type { Task } from "../src/shared/views/content.ts";
 
 const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
 const KID = "kim-live";
@@ -49,7 +50,7 @@ await storage.writeKidFile(KID, "tasks.json", TASKS);
 const answerFor = (q: string) => TASKS.find((t) => q.includes((t.question[1] as { big: string }).big))?.solutions[0] ?? "1";
 
 // ---------- Ibis with the real Claude ----------
-const server = new IbisServer();
+const server = new IbisServer(ibisTools);
 await server.start();
 let view: IbisView | null = null;
 let seen = 0;
@@ -85,7 +86,7 @@ if (!lastIbis()) fail("no greeting");
 
 // 2. The kid adds an exam by hand → Ibis asks how to plan
 log("— 2. kid adds an exam");
-const { goal, steps: first } = await goals.addGoal(KID, { title: "Mathe-Prüfung Zahlenraum bis 2000", subject: "ma", kind: "exam", date: addDays(today(), 9), topics: ["Nachbarzahlen", "Rechnen"] }, "kid");
+const { goal, steps: first } = await mediatorFor("kid").send(AddGoalCommand, { kidId: KID,  title: "Mathe-Prüfung Zahlenraum bis 2000", subject: "ma", kind: "exam", date: addDays(today(), 9), topics: ["Nachbarzahlen", "Rechnen"] });
 await settle("ask how to plan");
 if (!lastIbis()?.options?.length) fail("Ibis did not offer options after the new exam");
 
@@ -139,11 +140,11 @@ const htmlFile = path.join(home, "filled.html"), png = path.join(home, "filled.p
 await fs.writeFile(htmlFile, filled);
 execFileSync(EDGE, ["--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1240,1754", `--screenshot=${png}`, htmlFile], { stdio: "ignore" });
 const bytes = await fs.readFile(png);
-await jobs.returnWorksheet(KID, sheet.id, { name: "blatt.png", bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }, () => {});
+await jobRunner().returnWorksheet(KID, sheet.id, { name: "blatt.png", bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }, () => {});
 const checkUntil = Date.now() + 240_000;
 let checked = await learning.readWorksheet(KID, sheet.id);
 while (checked?.status !== "checked" && Date.now() < checkUntil) { await new Promise((r) => setTimeout(r, 2000)); checked = await learning.readWorksheet(KID, sheet.id); }
-if (checked?.status !== "checked") fail("the worksheet was not checked: " + JSON.stringify((await jobs.inbox(KID)).find((j) => j.kind === "worksheet-check")?.error));
+if (checked?.status !== "checked") fail("the worksheet was not checked: " + JSON.stringify((await jobRunner().inbox(KID)).find((j) => j.kind === "worksheet-check")?.error));
 log("   check:", checked.check?.map((i) => `${i.n}:${i.read}=${i.correct}`).join(" "));
 await settle("after the check");
 

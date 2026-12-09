@@ -1,6 +1,6 @@
 // StorageLockManager.ts – The kid's locks of storage.ts, so old code that still locks by hand and the UnitOfWork
 // wait for each other. Content before plan, the profile last.
-import { locked, planLock, practiceLock, profileLock } from "../../storage.ts";
+import { locked, planLock, practiceLock, profileLock } from "./storage.ts";
 import type { ILockManager, LockScope } from "../../application/abstractions/ILockManager.ts";
 
 const ORDER: LockScope[] = ["content", "plan", "profile"];

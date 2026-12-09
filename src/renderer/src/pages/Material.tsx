@@ -5,8 +5,9 @@
 // Opened from a subject or topic page (#material/<subject>/<topic>), the upload goes there: Ibis keeps it.
 // Everything first goes to the inbox. Only after a parent approves it, it shows up for practising (adults: right away).
 import { useState } from "react";
-import { failed } from "../../../shared/types.ts";
-import { MATERIAL_ACCEPT, uploadPlace } from "../../../shared/material.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { MATERIAL_ACCEPT } from "../../../shared/contracts/material.ts";
+import { uploadPlace } from "../lib/uploadPlace.ts";
 import { uploadFiles } from "../lib/uploadMaterial.ts";
 import { goTo, ibis, useAdults, useKid } from "../store.tsx";
 import { Button, ButtonLabel, Dot, Field, Muted, Notice, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";

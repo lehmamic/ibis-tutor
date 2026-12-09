@@ -2,7 +2,7 @@
 // A topic Ibis made that is empty now goes away, or into the new topic when a goal is about it (leaveTopic.ts).
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, text } from "../../goals/schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 import { moveMaterial } from "../moveMaterial.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 

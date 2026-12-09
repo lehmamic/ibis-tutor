@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Task } from "../src/shared/types.ts";
+import type { Task } from "../src/shared/views/content.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-sheets-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const sheets = await import("../src/main/worksheets.ts");
-const { worksheetHtml } = await import("../src/shared/worksheet.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const sheets = await import("../src/main/infrastructure/worksheets/worksheets.ts");
+const { worksheetHtml } = await import("../src/main/infrastructure/worksheets/worksheetHtml.ts");
 
 const KID = "kim-sheets";
 const task = (i: number, over: Partial<Task> = {}): Task => ({ id: "t-" + i, subject: "ma", topic: i % 2 ? "Nachbarzahlen" : "Stellenwerte", level: 2, kind: "number", question: ["Was kommt nach ", { big: String(i * 100 - 1) }, "?"], solutions: [String(i * 100)], explain: "plus 1", hint: "Zähl weiter", ...over });
@@ -138,7 +138,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
 });
 
 // ---------- Giving a sheet back ----------
-const check = await import("../src/main/worksheetCheck.ts");
+const check = await import("../src/main/infrastructure/worksheets/worksheetCheck.ts");
 const jobs = await import("./fakes/jobs.ts");
 
 async function sheetWithTasks() {
@@ -188,7 +188,7 @@ test("a check that was interrupted is started again at the next start", async ()
   const sheet = await sheetWithTasks();
   sheet.status = "returned";
   sheet.scan = sheet.id + "-scan.jpg"; // the photo is missing: the job ends with a clear error instead of hanging
-  const { writeWorksheet } = await import("../src/main/learning.ts");
+  const { writeWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
   await writeWorksheet(KID, sheet);
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-77.json"), { id: "job-77", kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: "ma", subject: "Mathe", title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() });
   assert.ok((await jobs.resumeJobs(() => {})) >= 1);
@@ -200,7 +200,7 @@ test("a check that was interrupted is started again at the next start", async ()
 });
 
 test("stepForSheet: a free sheet does the next open step whose scope holds all its tasks, the narrowest first", () => {
-  type Step = import("../src/shared/types.ts").PlanStep;
+  type Step = import("../src/shared/views/goals.ts").PlanStep;
   const step = (id: string, over: Partial<Step> = {}) => ({ id, goalId: "g-1", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: id, focus: [], status: "open", ...over }) as Step;
   const topics = [
     { id: "tp-z", subject: "ma", name: "Runden", status: "active" as const, created: "2026-11-01" },
@@ -209,7 +209,7 @@ test("stepForSheet: a free sheet does the next open step whose scope holds all i
   ];
   const goals = [{ id: "g-1", kind: "exam" as const, subject: "ma", title: "x", topics: [], topicIds: ["tp-z", "tp-y"], status: "active" as const, created: "" }];
   const of = (...ids: (string | undefined)[]) => ids.map((id, i) => ({ ...task(i + 1), topicId: id }));
-  const sheet = (tasks: Task[], over = {}) => ({ id: "ws-a", code: "AAA", subject: "ma", goalId: "g-1", title: "x", test: false, tasks, created: "", status: "checked", ...over }) as import("../src/shared/types.ts").WorksheetRecord;
+  const sheet = (tasks: Task[], over = {}) => ({ id: "ws-a", code: "AAA", subject: "ma", goalId: "g-1", title: "x", test: false, tasks, created: "", status: "checked", ...over }) as import("../src/shared/views/worksheets.ts").WorksheetRecord;
   const plan = [
     step("mixed", { kind: "review", date: "2026-12-01" }), // the goal's topics
     step("z-late", { topicId: "tp-z", date: "2026-12-09" }),
@@ -237,12 +237,12 @@ test("stepForSheet: a free sheet does the next open step whose scope holds all i
 });
 
 test("stepForSheet reads the topics its tasks have now: material moved after printing takes the sheet along", () => {
-  type Step = import("../src/shared/types.ts").PlanStep;
+  type Step = import("../src/shared/views/goals.ts").PlanStep;
   const topics = [{ id: "tp-a", subject: "ma", name: "A", status: "active" as const, created: "" }, { id: "tp-b", subject: "ma", name: "B", status: "active" as const, created: "" }];
   const goals = [{ id: "g-b", kind: "topic" as const, subject: "ma", title: "B", topics: [], topicIds: ["tp-b"], status: "active" as const, created: "" }];
   const step = { id: "s-b", goalId: "g-b", subject: "ma", date: "2026-12-05", minutes: 15, kind: "practice", title: "B", focus: [], status: "open" } as Step;
   const printed = [1, 2, 3, 4].map((i) => ({ ...task(i), topicId: "tp-a" }));
-  const sheet = { id: "ws-m", code: "MMM", subject: "ma", title: "x", test: false, tasks: printed, created: "", status: "checked" } as import("../src/shared/types.ts").WorksheetRecord;
+  const sheet = { id: "ws-m", code: "MMM", subject: "ma", title: "x", test: false, tasks: printed, created: "", status: "checked" } as import("../src/shared/views/worksheets.ts").WorksheetRecord;
   assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: printed }), undefined, "on A: not a step on B");
   const moved = printed.map((t) => ({ ...t, topicId: "tp-b" }));
   assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals, tasks: moved })?.id, "s-b");
@@ -263,7 +263,7 @@ test("a free sheet that comes back checked ticks off the matching step", async (
   assert.equal(saved.stepId, "s-free");
   assert.equal(saved.goalId, "g-1");
   assert.equal(saved.tasks.filter((t) => !t.correct).length, 1); // the mistake counts as a stumbling block
-  const { readWorksheet } = await import("../src/main/learning.ts");
+  const { readWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
   assert.equal((await readWorksheet(KID, sheet.id))?.stepId, "s-free");
 });
 

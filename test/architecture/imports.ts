@@ -226,12 +226,18 @@ const isMediatorOrRequest = (i: Extract<Import, { kind: "file" }>) =>
     !i.names.some((name) => name === "*" || name === "default" || name.endsWith("Handler")));
 
 const IN_LAYER_WHY = "Every file of the main process lives in one of the four layers, so its place says what it may know.";
+const SHARED_WHY = "Shared code is either a contract both sides agree on or a view the window shows; its folder says which.";
 
 export const RULES: Rule[] = [
   {
     id: "main-in-layer",
     why: IN_LAYER_WHY,
     check: (source) => (source.area === "legacy-main" ? [{ rule: "main-in-layer", file: source.file, why: IN_LAYER_WHY }] : []),
+  },
+  {
+    id: "shared-in-folder",
+    why: SHARED_WHY,
+    check: (source) => (source.area === "shared-legacy" ? [{ rule: "shared-in-folder", file: source.file, why: SHARED_WHY }] : []),
   },
   layerRule(
     "domain-no-io",

@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Job } from "../src/shared/types.ts";
+import type { Job } from "../src/shared/views/material.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-jobs-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const jobs = await import("./fakes/jobs.ts");
 
 const KID = "kim-jobs";

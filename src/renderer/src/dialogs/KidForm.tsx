@@ -2,8 +2,9 @@
 // Used by Welcome (first kid), the parents' area (add or edit a kid) and "Profil bearbeiten" (the kid itself).
 import { useState } from "react";
 import { styled } from "next-yak";
-import type { NewKid, Profile } from "../../../shared/types.ts";
-import { DEFAULT_AVATAR } from "../../../shared/avatars.ts";
+import type { NewKid } from "../../../shared/contracts/inputs.ts";
+import type { Profile } from "../../../shared/views/kids.ts";
+import { DEFAULT_AVATAR } from "../../../shared/views/avatars.ts";
 import { Avatar } from "../components/Pictures.tsx";
 import { AvatarPicker } from "../components/AvatarPicker.tsx";
 import { HeroRing, ProfileHead } from "../components/AvatarPicker.styled.tsx";

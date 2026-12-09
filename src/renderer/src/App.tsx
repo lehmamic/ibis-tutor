@@ -10,7 +10,9 @@
 // «Später» goes on without Ibis until the next start.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { styled } from "next-yak";
-import { failed, type Profile, type SettingsView } from "../../shared/types.ts";
+import { failed } from "../../shared/contracts/api.ts";
+import { type Profile } from "../../shared/views/kids.ts";
+import { type SettingsView } from "../../shared/views/settings.ts";
 import { IbisContext, KidProvider, SettingsContext, ibis, useAdults, useHashRoute, useIbis, useKid } from "./store.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { IbisPanel } from "./components/IbisPanel.tsx";

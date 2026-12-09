@@ -1,6 +1,6 @@
 // FilePracticeRecord.ts – What a practice reads and writes in the kid's folder besides the profile: subjects.json,
 // tasks.json, words.json, flashcards.json and the session files. The callers hold the content lock.
-import { readKidFile, saveSession, writeKidFile } from "../../storage.ts";
+import { readKidFile, saveSession, writeKidFile } from "../persistence/storage.ts";
 import type { IPracticeRecord, PracticeContent } from "../../application/abstractions/IPracticeRecord.ts";
 import type { PracticeSession } from "../../domain/practice/types.ts";
 import type { Cards } from "../../domain/progress/flashcards.ts";

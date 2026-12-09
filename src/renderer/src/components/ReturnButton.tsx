@@ -1,6 +1,6 @@
 // ReturnButton.tsx – «Blatt zurückgeben»: give a filled-in worksheet back as a photo.
 import { useState } from "react";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { ibis, useKid } from "../store.tsx";
 import { ButtonLabel, Muted } from "./ui.styled.tsx";
 import { Camera, Icon, TriangleAlert } from "./Icon.tsx";

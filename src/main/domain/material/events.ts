@@ -1,5 +1,5 @@
-// events.ts – What happens to material: what the kid does by hand (raised by the entry points until material moves
-// into the layers), and the decision about a job (raised by the job, MaterialJob).
+// events.ts – What happens to material: what the kid does by hand, what Claude read (the app), and the decision
+// about a job (raised by the job, MaterialJob).
 import type { DomainEvent } from "../DomainEvent.ts";
 
 export interface MaterialCorrected extends DomainEvent {
@@ -36,4 +36,14 @@ export interface MaterialNotForGoal extends DomainEvent {
   title: string;
 }
 
-export type MaterialEvent = MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal;
+// Claude read material that now waits: for the parents, or (adults) to be taken over later.
+export interface MaterialRead extends DomainEvent {
+  type: "MaterialRead";
+  title: string;
+  subject: string;
+  topics: string[];
+  tasks: number;
+  adults: boolean;
+}
+
+export type MaterialEvent = MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal | MaterialRead;

@@ -8,7 +8,7 @@ import { NEEDS_SUBJECT } from "../src/main/application/jobs/decide.ts";
 import { PARENTS_NEEDED } from "../src/main/application/behaviors/AuthorizationBehavior.ts";
 import { DEFAULT_TOPIC } from "../src/main/domain/topics/Topic.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
-import type { Job } from "../src/shared/types.ts";
+import type { Job } from "../src/shared/views/material.ts";
 import { TODAY } from "./fakes/goals.ts";
 import { practiceMediator, waitingJob } from "./fakes/practice.ts";
 import { topic } from "./fakes/topics.ts";

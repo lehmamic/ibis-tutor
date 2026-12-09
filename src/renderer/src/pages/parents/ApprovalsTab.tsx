@@ -1,5 +1,5 @@
 // ApprovalsTab.tsx – Tab «Freigaben»: what Claude made from material, for all kids at once.
-import type { Profile } from "../../../../shared/types.ts";
+import type { Profile } from "../../../../shared/views/kids.ts";
 import { KidProvider, useKid } from "../../store.tsx";
 import { Avatar } from "../../components/Pictures.tsx";
 import { Muted, Row, Sheet, Stack } from "../../components/ui.styled.tsx";

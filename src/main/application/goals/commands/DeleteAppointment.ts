@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { kidId, text } from "../schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 
 const schema = z.object({ kidId, appointmentId: text(60) });
 type Input = z.output<typeof schema>;

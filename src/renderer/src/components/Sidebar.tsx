@@ -3,7 +3,7 @@
 // Adults have no profiles to switch: the menu ends with «Einstellungen», and there is no profile button.
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronDown, ChevronUp, Icon, ImageUp, Library, Lock, Pencil, PencilLine, Settings, Sun } from "./Icon.tsx";
-import type { Profile } from "../../../shared/types.ts";
+import type { Profile } from "../../../shared/views/kids.ts";
 import { useAdults, useKid } from "../store.tsx";
 import { AppIcon, Avatar } from "./Pictures.tsx";
 import { useDropdown } from "../lib/useDropdown.ts";

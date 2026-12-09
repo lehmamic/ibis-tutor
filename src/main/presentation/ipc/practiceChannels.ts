@@ -6,12 +6,7 @@ import { NextTaskCommand } from "../../application/practice/commands/NextTask.ts
 import { StartPracticeCommand } from "../../application/practice/commands/StartPractice.ts";
 import { SubmitAnswerCommand } from "../../application/practice/commands/SubmitAnswer.ts";
 import type { PracticeAnswerView, PracticeEndView } from "../../../shared/views/practice.ts";
-import type { Register } from "./goalChannels.ts";
-
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields => (value && typeof value === "object" ? (value as Fields) : {});
-// The kid id is checked by the command's schema (ValidationBehavior); here it only gets its type.
-const id = (value: unknown) => value as string;
+import { fields, id, type Register } from "./channels.ts";
 
 export function registerPracticeChannels(register: Register, mediator: Mediator): void {
   register("practice:start", (kidId, start) => {

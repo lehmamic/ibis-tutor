@@ -3,7 +3,7 @@ import { z } from "zod";
 import { KidError } from "../../../domain/KidError.ts";
 import type { TopicProps } from "../../../domain/topics/types.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, oneOf, text } from "../../goals/schemas.ts";
+import { kidId, oneOf, text } from "../../schemas.ts";
 import { checkTopicId } from "../topicId.ts";
 import type { TopicDeps } from "../TopicDeps.ts";
 

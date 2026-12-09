@@ -46,6 +46,14 @@ export interface PlanStepChanged extends DomainEvent {
   date?: string;
 }
 
+// Raised by the app at start, for an exam that had no goal yet.
+export interface ExamPlannedByRule extends DomainEvent {
+  type: "ExamPlannedByRule";
+  goalId: string;
+  title: string;
+  date: string;
+}
+
 export interface HomeworkAdded extends DomainEvent {
   type: "HomeworkAdded";
   appointmentId: string;
@@ -61,4 +69,5 @@ export interface AppointmentDeleted extends DomainEvent {
   date: string;
 }
 
-export type GoalEvent = GoalAdded | GoalChanged | GoalRemoved | PlanWritten | PlanStepChanged | HomeworkAdded | AppointmentDeleted;
+export type GoalEvent = GoalAdded | GoalChanged | GoalRemoved | PlanWritten | PlanStepChanged | ExamPlannedByRule
+  | HomeworkAdded | AppointmentDeleted;

@@ -2,7 +2,7 @@
 import { Entity } from "../Entity.ts";
 import { KidError } from "../KidError.ts";
 import { RuleError } from "../RuleError.ts";
-import { DATE, type GoalKind, type GoalProps } from "./types.ts";
+import { DATE, type TopicLevel, type GoalKind, type GoalProps } from "./types.ts";
 
 export const GOAL_GONE = "Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.";
 export const EXAM_NEEDS_DATE = "Eine Prüfung braucht ein Datum in der Zukunft.";
@@ -127,6 +127,11 @@ export class Goal extends Entity {
 
   drop(): void {
     this.#props.status = "dropped";
+  }
+
+  // How well the kid knows each topic (planning together). The caller worked out the keys.
+  rateTopics(levels: Record<string, TopicLevel>): void {
+    this.#props.topicLevels = levels;
   }
 
   // A topic goal is done when no step is open any more.

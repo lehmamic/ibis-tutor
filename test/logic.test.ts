@@ -2,12 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkWord, checkNumber } from "../src/main/domain/practice/checkAnswer.ts";
-import { levelFromStars } from "../src/shared/progress.ts";
+import { levelFromStars } from "../src/shared/views/progress.ts";
 import { nextDifficulty } from "../src/main/domain/practice/Practice.ts";
 import { cardAfter as updateCard, dueWords } from "../src/main/domain/progress/flashcards.ts";
-import { addMonths, ago, daysBetween, monthGrid, weekOrder, weekStartOf } from "../src/shared/dates.ts";
-import { pickTasks, wordTask } from "../src/shared/content.ts";
-import type { Task } from "../src/shared/types.ts";
+import { addMonths, ago, daysBetween, monthGrid, weekOrder, weekStartOf } from "../src/shared/contracts/dates.ts";
+import { pickTasks, wordTask } from "../src/main/application/content/pick.ts";
+import type { Task } from "../src/shared/views/content.ts";
 
 test("checkWord recognises typical mistakes", () => {
   assert.equal(checkWord("la soeur", ["la sœur"]).ok, true);
@@ -55,8 +55,8 @@ test("pickTasks prefers the current level", () => {
 });
 
 test("every gallery avatar is a safe, small SVG with its own id", async () => {
-  const { AVATAR_GALLERY, DEFAULT_AVATAR, avatarUrl } = await import("../src/shared/avatars.ts");
-  const { safeSvg } = await import("../src/main/claude.ts");
+  const { AVATAR_GALLERY, DEFAULT_AVATAR, avatarUrl } = await import("../src/shared/views/avatars.ts");
+  const { safeSvg } = await import("../src/main/domain/svg.ts");
   const all = AVATAR_GALLERY.flatMap((g) => g.avatars);
   assert.ok(all.length >= 12);
   assert.equal(new Set(all.map((a) => a.id)).size, all.length);
@@ -103,7 +103,7 @@ test("ago says how long ago in short words", () => {
 });
 
 test("material uploaded from a page goes only to a subject and topic that are still there", async () => {
-  const { uploadPlace } = await import("../src/shared/material.ts");
+  const { uploadPlace } = await import("../src/renderer/src/lib/uploadPlace.ts");
   const subjects = [{ id: "ma", name: "Mathe", color: "", book: "", level: 1, stumblingBlocks: [], material: 0 }];
   const topics = [{ id: "tp-1", subject: "ma", name: "Brüche", status: "active" as const, created: "" }, { id: "tp-old", subject: "ma", name: "Alt", status: "active" as const, created: "", mergedInto: "tp-1" },
     { id: "tp-fr", subject: "fr", name: "Unité 2", status: "active" as const, created: "" }];
@@ -115,13 +115,13 @@ test("material uploaded from a page goes only to a subject and topic that are st
 });
 
 test("an uploaded file shows the name the kid gave it, also for older uploads", async () => {
-  const { savedName, uploadedName } = await import("../src/shared/material.ts");
+  const { savedName, uploadedName } = await import("../src/shared/contracts/material.ts");
   assert.equal(uploadedName(savedName("1733563200000-a1b2c3", 1, "2024-10-05_seite.jpg")), "2024-10-05_seite.jpg");
   assert.equal(uploadedName("1733563200000-2024-10-05_seite.jpg"), "2024-10-05_seite.jpg"); // saved before v7: only the time
 });
 
 test("each page of one material may bring its words and tasks", async () => {
-  const { clean } = await import("../src/main/clean.ts");
+  const { clean } = await import("../src/main/infrastructure/claude/clean.ts");
   const words = Array.from({ length: 450 }, (_, i) => ({ question: "w" + i, answer: "a" + i }));
   assert.equal(clean({ words }).words.length, 200);
   assert.equal(clean({ words }, 3).words.length, 450);

@@ -4,17 +4,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Job, MaterialResult } from "../src/shared/types.ts";
+import type { Job, MaterialResult } from "../src/shared/views/material.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-topics-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const jobs = await import("./fakes/jobs.ts");
-const material = await import("../src/main/material.ts");
+const material = await import("../src/main/infrastructure/material/material.ts");
 // A material entry as an upload makes it (the job is written by the test).
 const addEntry = (kid: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string) =>
   storage.locked(storage.practiceLock(kid), () => material.addEntryNow(kid, source, jobId));
-const topics = await import("../src/main/topics.ts");
+const topics = await import("../src/main/infrastructure/content/topics.ts");
 const kidTopics = await import("./fakes/kidTopics.ts");
 
 const KID = "kim-topics";
@@ -166,7 +166,7 @@ test("an open topic practice keeps its tasks when the topic is merged or its mat
   const [a] = await read("topics.json");
   const b = await kidTopics.addTopic(KID, "fr", "Unité 2");
   const c = await kidTopics.addTopic(KID, "fr", "Unité 3");
-  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
   const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: [a.id] });
   const listed = (await ep.listTasks({})) as { tasks: { id: string }[] };
   assert.equal(listed.tasks.length, 1);
@@ -205,7 +205,7 @@ test("a closed topic Claude picks by id opens again", async () => {
 test("a topic practice works with a broken topics.json", async () => {
   await setUp();
   await storage.writeKidFile(KID, "topics.json", [null, { id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "" }] as never);
-  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
   const ep = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: ["tp-a"] });
   const learner = (await ep.learner()) as { thisSession: { onlyTopics?: string[] } };
   assert.deepEqual(learner.thisSession.onlyTopics, ["Unité 2"]);
@@ -228,7 +228,7 @@ test("the topic of a material lives only in its job: moving it changes the job, 
 test("a practice never shows a task of another subject, even one it listed before switching", async () => {
   await setUp();
   await storage.writeKidFile(KID, "tasks.json", [{ id: "t-fr", subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["x"], solutions: ["y"], explain: "", hint: "" }]);
-  const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
+  const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
   const ep = new PracticeEpisode(KID, null, { onView: () => {}, onFinished: () => {} });
   await ep.chooseSubject("fr");
   await ep.listTasks({});
@@ -254,7 +254,7 @@ test("merging leaves worksheets alone: their old topic id leads to the new topic
   await setUp();
   const a = await kidTopics.addTopic(KID, "fr", "Unité 1");
   const b = await kidTopics.addTopic(KID, "fr", "Unité 2");
-  const { writeWorksheet, readWorksheet } = await import("../src/main/learning.ts");
+  const { writeWorksheet, readWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
   await writeWorksheet(KID, { id: "ws-1", code: "A1B", subject: "fr", title: "Unité 1", topicId: a.id, test: false, tasks: [], created: "2026-12-01", status: "returned" });
   await kidTopics.mergeTopic(KID, a.id, b.id);
   const sheet = (await readWorksheet(KID, "ws-1"))!;
@@ -346,7 +346,7 @@ test("material moved to another subject loses a goal of the old one", async () =
 
 test("subject names are the same with other capitals or accents: no second subject", async () => {
   await setUp();
-  const subjects = await import("../src/main/subjects.ts");
+  const subjects = await import("../src/main/infrastructure/content/subjects.ts");
   await assert.rejects(subjects.addSubject(KID, { name: "franzosisch" }), /gibt es schon/); // «Französisch» is there
 });
 
@@ -384,7 +384,7 @@ test("material of a deleted subject keeps the old subject name as suggestion, an
   await assert.rejects(jobs.decide(KID, "job-1", true), /braucht ein Fach/);
   const job = (await jobs.inbox(KID)).find((j) => j.id === "job-1")!;
   assert.equal(job.suggestedSubject, "Mathe"); // the inbox offers the old name, not the tag «Stellenwerte»
-  const { newSubjectName } = await import("../src/shared/newSubject.ts");
+  const { newSubjectName } = await import("../src/shared/views/newSubject.ts");
   await jobs.decide(KID, "job-1", true, { name: newSubjectName(job), color: "" });
   const subjects = await storage.readKidFile(KID, "subjects.json", []);
   assert.equal(subjects.filter((s) => s.name === "Mathe").length, 1); // «Mathe» (made again in setUp as «ma») is used, no second one
@@ -450,7 +450,7 @@ test("a level the kid gave a topic counts for the topic it went into, also when 
   // as after a merge that stopped halfway: the goal still holds a.id
   await storage.writeKidFile(KID, "goals.json", [{ id: "g-l", subject: "fr", kind: "topic", title: "Ziel", topics: [], topicIds: [a.id], topicLevels: { [a.id]: "new" }, status: "active", created: "2026-12-01" }]);
   await storage.writeKidFile(KID, "topics.json", (await storage.readKidFile(KID, "topics.json", [])).map((t) => (t.id === a.id ? { ...t, mergedInto: b.id } : t)));
-  const goals = await import("../src/main/goals.ts");
+  const goals = await import("./helpers/goals.ts");
   const overview = await goals.goalsOverview(KID) as { goals: { topicLevels: object }[] };
   assert.deepEqual(overview.goals[0].topicLevels, { [b.id]: "new" }, "Ibis sees the level under the live topic");
   // the form shows b.id: the kid's answer for it is kept, and stored under the live id
@@ -495,7 +495,7 @@ test("merging moves learning goals and plan steps to the topic it went into; lat
   await kidTopics.mergeTopic(KID, a.id, b.id);
   assert.deepEqual((await storage.readKidFile(KID, "goals.json", []))[0].topicIds, [b.id], "the goal holds the topic once");
   assert.deepEqual((await storage.readKidFile(KID, "plan.json", [])).map((s) => s.topicId), [b.id, b.id]);
-  const { updateGoal } = await import("../src/main/goals.ts");
+  const { updateGoal } = await import("./helpers/goals.ts");
   await updateGoal(KID, "g-m", { title: "Neuer Titel" }, "ibis");
   assert.equal((await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === "s-open")?.topicId, b.id, "a change without topics keeps the step on its topic");
 });
@@ -529,11 +529,11 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
 });
 
 test("a practice is repeated in the same scope, also when only one topic is known", async () => {
-  const { repeatStart } = await import("../src/shared/topics.ts");
+  const { repeatStart } = await import("../src/shared/views/topics.ts");
   assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a" }), { topicId: "tp-a" }); // a view of a topic practice
   assert.deepEqual(repeatStart({ subjectId: "fr", topicIds: ["tp-a"] }), { topicId: "tp-a" }); // a saved practice
   assert.deepEqual(repeatStart({ subjectId: "fr", goalId: "g-1", topicIds: ["tp-a", "tp-b"] }), { goalId: "g-1" });
   assert.deepEqual(repeatStart({ subjectId: "fr", topicId: "tp-a", again: { goalId: "g-1" } }), { goalId: "g-1" }); // the start as asked wins
-  const { practicePage } = await import("../src/shared/topics.ts");
+  const { practicePage } = await import("../src/shared/views/topics.ts");
   assert.equal(practicePage({ goalId: "g-1", topicId: "tp-a" }, "fr"), "practice/fr/tp-a"); // one topic for a goal: never the wider goal
 });

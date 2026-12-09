@@ -10,7 +10,7 @@
 //   Einstellungen for kids or adults, Claude model, data folder, password
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import type { Profile } from "../../../../shared/types.ts";
+import type { Profile } from "../../../../shared/views/kids.ts";
 import { KidProvider, ibis } from "../../store.tsx";
 import { AppIcon, Avatar } from "../../components/Pictures.tsx";
 import { useDropdown } from "../../lib/useDropdown.ts";

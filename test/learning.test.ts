@@ -8,8 +8,8 @@ import path from "node:path";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-learning-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 delete process.env.IBIS_FSYNC; // these tests write to the disk for real (fsync), like the app
-const storage = await import("../src/main/storage.ts");
-const learning = await import("../src/main/learning.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const learning = await import("../src/main/infrastructure/events/learning.ts");
 const KID = "kim-learning";
 
 test("the journal returns the last entries and skips broken lines", async () => {
@@ -122,4 +122,13 @@ test("new ids are unique even in the same millisecond", () => {
   const ids = new Set(Array.from({ length: 1000 }, () => learning.newId("g")));
   assert.equal(ids.size, 1000);
   assert.match([...ids][0], /^g-[a-z0-9-]+$/);
+});
+
+test("telling an event never throws, also when it cannot be saved", async () => {
+  const { JsonlEventLog } = await import("../src/main/infrastructure/events/JsonlEventLog.ts");
+  const errors: unknown[] = [];
+  const log = new JsonlEventLog({ debug: () => {}, error: (...args: unknown[]) => { errors.push(args); } });
+  await log.tell("../not-a-kid", { type: "ProfileChanged", nickname: "Kim" });
+  await log.tell("kim", { type: "NoSuchEvent" } as never);
+  assert.equal(errors.length, 1, "an event without a text is logged");
 });

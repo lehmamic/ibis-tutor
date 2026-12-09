@@ -4,13 +4,24 @@
 // request type carries the zod schema the Validation behavior checks the input with; the schema may clip or
 // default the raw input, so its output (what the handler gets) can differ from its input (what is sent).
 import type { z } from "zod";
+import type { IAccessContext } from "./IAccessContext.ts";
 import type { Actor } from "./ICurrentActor.ts";
 
 export type RequestKind = "command" | "query";
 
+// Who may send a request, decided per input: "parents" (only after the parents' password, or in the adults mode)
+// or undefined (everyone). See AuthorizationBehavior.
+export type Access = "parents" | undefined;
+export type AccessRule<TInput> = "parents" | ((input: TInput, context: IAccessContext) => Access | Promise<Access>);
+
 export interface RequestOptions<TInput> {
-  // "parents": only after the parents' password (or in the adults mode), see AuthorizationBehavior.
-  readonly access?: "parents";
+  readonly access?: AccessRule<TInput>;
+  // "none": the request does not touch the data folder, so it runs while the folder is missing or moving
+  // (settings, the parents' password, updates). Default "needed", see DataFolderBehavior.
+  readonly folder?: "needed" | "none";
+  // false: the request only drives a running Ibis conversation, which sends its own commands. It takes no kid
+  // lock (the locks are not re-entrant) and saves nothing itself, see UnitOfWorkBehavior.
+  readonly unitOfWork?: false;
   // The command also changes content (topics …): the UnitOfWork then takes the content lock before the plan lock.
   readonly contentLock?: (input: TInput, actor: Actor) => boolean;
   // The command also changes the profile (stars, streak): the UnitOfWork then takes the profile lock last.

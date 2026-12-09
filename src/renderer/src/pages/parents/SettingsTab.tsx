@@ -7,8 +7,10 @@
 // A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { MODEL_CHOICES, failed, type AppMode, type AppTheme, type UpdateChannel, type UpdateView, type WeekStart } from "../../../../shared/types.ts";
-import { ago } from "../../../../shared/dates.ts";
+import { MODEL_CHOICES, type AppMode, type AppTheme, type UpdateChannel, type WeekStart } from "../../../../shared/contracts/settings.ts";
+import { failed } from "../../../../shared/contracts/api.ts";
+import { type UpdateView } from "../../../../shared/views/settings.ts";
+import { ago } from "../../../../shared/contracts/dates.ts";
 import { ibis, useKid, useSettings } from "../../store.tsx";
 import { Button, Field, Muted, Notice, Row, Stack, ErrorText } from "../../components/ui.styled.tsx";
 import { FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from "../../components/Icon.tsx";

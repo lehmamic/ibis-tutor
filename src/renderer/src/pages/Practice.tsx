@@ -8,9 +8,12 @@
 //  • You get 2 tries. After a wrong try, Ibis says what exactly is wrong (accent missing …).
 //  • At the end the session is saved; mistakes show up as stumbling blocks.
 import { useEffect, useRef, useState } from "react";
-import type { Goal, PracticeStart, Subject, Topic } from "../../../shared/types.ts";
+import type { Goal } from "../../../shared/views/goals.ts";
+import type { PracticeStart } from "../../../shared/contracts/inputs.ts";
+import type { Subject } from "../../../shared/views/kids.ts";
+import type { Topic } from "../../../shared/views/topics.ts";
 import type { PracticeEndView, PracticeView } from "../../../shared/views/practice.ts";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { goTo, ibis, ibisPageName, useKid } from "../store.tsx";
 import { Ibis, Graphic } from "../components/Pictures.tsx";
 import { Bar, Button, Dot, Eyebrow, Grid, Muted, Notice, Pill, Row, Sheet, Spread, Stack } from "../components/ui.styled.tsx";
@@ -20,9 +23,9 @@ import { Fold } from "../components/Fold.tsx";
 import { ScopePath, scopeHref, useGoalTopics } from "../components/Topics.tsx";
 import { useTopicStats, type TopicStats } from "../topicStats.ts";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, FocusTitle, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
-import { daysBetween, inDays, pretty, today } from "../../../shared/dates.ts";
+import { daysBetween, inDays, pretty, today } from "../../../shared/contracts/dates.ts";
 import { startWith } from "./Tutor.tsx";
-import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from "../../../shared/topics.ts";
+import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from "../../../shared/views/topics.ts";
 import { Archive, ArrowRight, CalendarDays, ClipboardCheck, Icon, Layers, Lightbulb, MessageCircleQuestion, Sparkles, Star, Target } from "../components/Icon.tsx";
 
 const ROUND = 8;

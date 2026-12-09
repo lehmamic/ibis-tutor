@@ -8,19 +8,26 @@
 // result is decided elsewhere: the parents approve it (DecideJob), adults approve their own (approve, ApproveJob).
 import fs from "node:fs/promises";
 import path from "node:path";
-import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../../storage.ts";
-import { jsonFromText, safeSvg } from "../../claude.ts";
-import { clean } from "../../clean.ts";
-import { pushEvent, readWorksheet, writeWorksheet } from "../../learning.ts";
-import { addEntryNow, type MaterialSource } from "../../material.ts";
-import { applyCheck, checkFailed, mergeCheck, readScan } from "../../worksheetCheck.ts";
-import { cleanTopicName, findTopic, readTopics } from "../../topics.ts";
-import { KidError, forKid } from "../../errors.ts";
+import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../persistence/storage.ts";
+import { jsonFromText } from "../claude/claude.ts";
+import { safeSvg } from "../../domain/svg.ts";
+import { clean } from "../claude/clean.ts";
+import { readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { eventLog } from "../events/JsonlEventLog.ts";
+import { addEntryNow, type MaterialSource } from "../material/material.ts";
+import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/worksheetCheck.ts";
+import { cleanTopicName, findTopic, readTopics } from "../content/topics.ts";
+import { KidError, messageFor } from "../../domain/KidError.ts";
 import type { IAppMode } from "../../application/abstractions/IAppMode.ts";
+import type { IJobs } from "../../application/abstractions/IJobs.ts";
 import type { ClaudeReply, IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
-import { uploadedName } from "../../../shared/material.ts";
-import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../../../shared/topics.ts";
-import type { AvatarAnswer, Job, MaterialContext, Profile, Subject, Topic } from "../../../shared/types.ts";
+import { uploadedName } from "../../../shared/contracts/material.ts";
+import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../../../shared/views/topics.ts";
+import type { AvatarAnswer } from "../../../shared/views/setup.ts";
+import type { Job } from "../../domain/material/types.ts";
+import type { MaterialContext } from "../../../shared/contracts/inputs.ts";
+import type { Profile, Subject } from "../../domain/kids/types.ts";
+import type { Topic } from "../../../shared/views/topics.ts";
 import { inbox, newJobId, readJob, saveJob } from "./JsonJobRepository.ts";
 import { materialPages, materialTime } from "./pdfPages.ts";
 import { AVATAR_INSTRUCTIONS, MATERIAL_INSTRUCTIONS, chosenText, exercisesInstructions } from "./prompts.ts";
@@ -46,7 +53,7 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
   return { subject, topic };
 }
 
-export class JobRunner {
+export class JobRunner implements IJobs {
   readonly #busy = new Set<string>(); // jobs running right now (never run the same job twice at once)
   private readonly deps: JobRunnerDeps;
 
@@ -131,6 +138,10 @@ export class JobRunner {
     return job;
   }
 
+  inbox(kidId: string): Promise<Job[]> {
+    return inbox(kidId);
+  }
+
   // How many jobs Claude is working on right now. Moving the data folder waits until there are none.
   busyJobs(): number {
     return this.#busy.size;
@@ -207,7 +218,7 @@ export class JobRunner {
     } catch (e) {
       // The inbox shows the error: only a message written for people (errors.ts), the rest goes to the log.
       if (!(e instanceof KidError)) console.error("[jobs]", job.id, e);
-      Object.assign(job, { status: "failed", error: forKid(e) });
+      Object.assign(job, { status: "failed", error: messageFor(e) });
     } finally {
       // The job counts as busy until its result is saved (moving the data folder waits for that).
       try { await this.#finish(kidId, job, kind, notify); } finally { this.#busy.delete(key); }
@@ -230,7 +241,7 @@ export class JobRunner {
     const { mode } = this.deps;
     const auto = kind !== "worksheet-check" && job.status === "waiting" && mode.isAdults() && mode.isAdultProfile(kidId); // a kid's material still waits for the parents
     const approved = auto && (await this.#approve(kidId, job.id));
-    if (!approved && job.kind === "material" && job.status === "waiting") await pushEvent(kidId, `Material "${job.title}" was read (${job.subject || "no subject found"}${job.topics?.length ? ": " + job.topics.join(", ") : ""}, ${job.result?.tasks.length ?? 0} tasks). ${mode.isAdults() ? "It could not be taken over yet." : "It waits for the parents' approval."}`);
+    if (!approved && job.kind === "material" && job.status === "waiting") await eventLog.tell(kidId, { type: "MaterialRead", title: job.title, subject: job.subject, topics: job.topics ?? [], tasks: job.result?.tasks.length ?? 0, adults: mode.isAdults() });
     notify();
   }
 

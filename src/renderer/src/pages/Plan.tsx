@@ -1,8 +1,9 @@
 // Plan.tsx – «Lernplan»: your learning goals (exams and topics), the steps to each goal, homework,
 // worksheets and your free days. Ibis plans with you; you can change everything by hand, too.
 import { useEffect, useState } from "react";
-import { failed, type Appointment, type Goal, type PlanStep } from "../../../shared/types.ts";
-import { canonicalTopic, practiceScope, scopeWays } from "../../../shared/topics.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type Appointment, type Goal, type PlanStep } from "../../../shared/views/goals.ts";
+import { canonicalTopic, practiceScope, scopeWays } from "../../../shared/views/topics.ts";
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from "../store.tsx";
 import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
@@ -11,7 +12,7 @@ import { DateBadge, Day, GoalCardBox, GoalGrid, ListRow, PlanHead, SheetRow, She
 import { Modal } from "../components/Modal.tsx";
 import { Fold } from "../components/Fold.tsx";
 import { FocusList } from "../components/StepCard.styled.tsx";
-import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, weekOrder, weekStartOf } from "../../../shared/dates.ts";
+import { MONTHS, WEEKDAYS, addDays, daysBetween, inDays, pretty, toDate, today, weekOrder, weekStartOf } from "../../../shared/contracts/dates.ts";
 import { CalendarOff, Check, ClipboardCheck, FileText, Icon, Paperclip, PartyPopper, Pencil, Plus, Printer, Target, Trash2, TriangleAlert, X } from "../components/Icon.tsx";
 import { Select } from "../components/Select.tsx";
 import { DatePicker } from "../components/DatePicker.tsx";

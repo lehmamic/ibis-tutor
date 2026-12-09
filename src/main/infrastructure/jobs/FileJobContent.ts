@@ -1,9 +1,11 @@
 // FileJobContent.ts – What an approved job changes in the kid's folder: subjects.json (a new subject, the count of
 // material and the stumbling blocks), words.json and tasks.json. The callers hold the content lock.
-import { kidExists, readKidFile, writeKidFile } from "../../storage.ts";
-import { findOrMakeSubjectNow } from "../../subjects.ts";
+import { kidExists, readKidFile, writeKidFile } from "../persistence/storage.ts";
+import { findOrMakeSubjectNow } from "../content/subjects.ts";
 import type { IJobContent } from "../../application/abstractions/IJobContent.ts";
-import type { Job, Subject, Task, Word } from "../../../shared/types.ts";
+import type { Job } from "../../domain/material/types.ts";
+import type { Subject } from "../../domain/kids/types.ts";
+import type { Task, Word } from "../../domain/content/types.ts";
 
 export class FileJobContent implements IJobContent {
   kidExists(kidId: string): Promise<boolean> {

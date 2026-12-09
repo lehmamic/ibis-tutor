@@ -3,8 +3,9 @@
 // writes of one file go one after the other. A broken or unknown file is ignored (logged), never a crash.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, readJson, writeJson } from "../../storage.ts";
+import { kidFolder, readJson, writeJson } from "../persistence/storage.ts";
 import type { ILogger } from "../../application/abstractions/ILogger.ts";
+import { consoleLogger } from "../system/ConsoleLogger.ts";
 import type { IRunningPractices } from "../../application/abstractions/IRunningPractices.ts";
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import { Practice } from "../../domain/practice/Practice.ts";
@@ -99,3 +100,6 @@ export class FileRunningPractices implements IRunningPractices {
     }
   }
 }
+
+// The one store of running practices: the practice episode registers its own, the practice commands use it.
+export const runningPractices = new FileRunningPractices(consoleLogger);

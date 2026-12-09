@@ -11,4 +11,13 @@ export interface PracticeFinished extends DomainEvent {
   covers: string;
 }
 
-export type PracticeEvent = PracticeFinished;
+// A practice with Ibis was still running when the app stopped: it was saved at the next start. start: how to
+// start one in the same scope again (start_practice).
+export interface PracticeInterrupted extends DomainEvent {
+  type: "PracticeInterrupted";
+  right: number;
+  total: number;
+  start: Record<string, unknown>;
+}
+
+export type PracticeEvent = PracticeFinished | PracticeInterrupted;

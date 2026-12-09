@@ -1,13 +1,13 @@
 // UpdatePlanStep.ts – A step is ticked off, skipped, opened again, moved, or gets its result or medium. The kid,
 // Ibis or the app (a practice or a checked sheet ticks off its step) can do it.
 import { z } from "zod";
-import { validatePlan } from "../../../../shared/plan.ts";
+import { validatePlan } from "../planRules.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import { RuleError } from "../../../domain/RuleError.ts";
 import type { PlanStepProps } from "../../../domain/goals/types.ts";
 import type { GoalDeps } from "../GoalDeps.ts";
-import { filledText, kidId, oneOf, text } from "../schemas.ts";
+import { filledText, kidId, oneOf, text } from "../../schemas.ts";
 import { stepTopicOf } from "../stepTopics.ts";
 
 const schema = z.object({

@@ -7,12 +7,7 @@ import { MoveMaterialCommand } from "../../application/topics/commands/MoveMater
 import { RenameTopicCommand } from "../../application/topics/commands/RenameTopic.ts";
 import { SetTopicStatusCommand } from "../../application/topics/commands/SetTopicStatus.ts";
 import { GetTopicStatsQuery } from "../../application/topics/queries/GetTopicStats.ts";
-import type { Register } from "./goalChannels.ts";
-
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields => (value && typeof value === "object" ? (value as Fields) : {});
-// The kid id is checked by the command's schema (ValidationBehavior); here it only gets its type.
-const id = (value: unknown) => value as string;
+import { fields, id, type Register } from "./channels.ts";
 
 export function registerTopicChannels(register: Register, mediator: Mediator): void {
   register("topics:add", (kidId, subjectId, name) => mediator.send(AddTopicCommand, { kidId: id(kidId), subjectId, name }));

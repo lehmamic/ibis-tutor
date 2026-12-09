@@ -5,7 +5,7 @@ import type { PracticeView } from "../../../../shared/views/practice.ts";
 import { KidError } from "../../../domain/KidError.ts";
 import type { AnswerOutcome } from "../../../domain/practice/types.ts";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { filledText, kidId, text } from "../../goals/schemas.ts";
+import { filledText, kidId, text } from "../../schemas.ts";
 import type { PracticeDeps } from "../PracticeDeps.ts";
 import { practiceView } from "../view.ts";
 

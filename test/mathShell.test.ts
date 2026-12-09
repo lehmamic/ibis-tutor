@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mathShell, SYSTEM_READ } from "../src/main/mathShell.ts";
-import { commonArgs } from "../src/main/claude.ts";
+import { mathShell, SYSTEM_READ } from "../src/main/infrastructure/claude/mathShell.ts";
+import { commonArgs } from "../src/main/infrastructure/claude/claude.ts";
 
 const python = { venv: "/cfg/python", readable: ["/cfg/python", "/base"] };
 const skill = "/data/claude-plugin/skills/solve-math-rigorously";

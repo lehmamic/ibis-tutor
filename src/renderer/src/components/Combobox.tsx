@@ -13,7 +13,7 @@ import { css, styled } from "next-yak";
 import { PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { Check, ChevronDown, Icon, Plus } from "./Icon.tsx";
 import type { SelectOption } from "./Select.tsx";
-import { sameName } from "../../../shared/topics.ts";
+import { sameName } from "../../../shared/views/topics.ts";
 
 export type ComboChoice = { id?: string; name: string }; // id: an existing entry; without: a new name
 

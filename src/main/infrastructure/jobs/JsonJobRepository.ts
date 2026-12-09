@@ -8,13 +8,13 @@
 // once when read, never again where the job is used.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder, readJson, readKidFile, writeJson } from "../../storage.ts";
+import { kidFolder, readJson, readKidFile, writeJson } from "../persistence/storage.ts";
 import type { IJobContent } from "../../application/abstractions/IJobContent.ts";
 import type { IJobRepository } from "../../application/abstractions/IJobRepository.ts";
 import type { DomainEvent } from "../../domain/DomainEvent.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { MaterialJob } from "../../domain/material/MaterialJob.ts";
-import type { Job } from "../../../shared/types.ts";
+import type { Job } from "../../domain/material/types.ts";
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), "inbox", jobId + ".json");
 

@@ -13,8 +13,8 @@ import { GetPracticeScopeQuery, GetPracticeScopeQueryHandler } from "../src/main
 import { GetTopicStatsQuery, GetTopicStatsQueryHandler, RECENT_DAYS } from "../src/main/application/topics/queries/GetTopicStats.ts";
 import { KidError } from "../src/main/domain/KidError.ts";
 import type { TopicEvent } from "../src/main/domain/topics/events.ts";
-import { addDays } from "../src/shared/dates.ts";
-import type { Session } from "../src/shared/types.ts";
+import { addDays } from "../src/shared/contracts/dates.ts";
+import type { Session } from "../src/shared/views/kids.ts";
 import { FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
 import { addMaterial, topic, topicDeps } from "./fakes/topics.ts";
 

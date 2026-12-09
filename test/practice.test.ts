@@ -7,13 +7,15 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Task, TutorView } from "../src/shared/types.ts";
+import type { Task } from "../src/shared/views/content.ts";
+import type { TutorView } from "../src/shared/views/ibis.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-tutor-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/storage.ts");
-const { PracticeEpisode } = await import("../src/main/ibis/practice.ts");
-const { IbisServer } = await import("../src/main/ibis/server.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const { PracticeEpisode } = await import("../src/main/infrastructure/ibis/practice.ts");
+const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
+const { ibisTools } = await import("../src/main/presentation/compositionRoot.ts");
 
 const KID = "kim-test";
 const task = (id: string, over: Partial<Task>): Task => ({ id, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Was heisst ", { big: "Bruder" }, "?"], solutions: ["le frère"], explain: "le frère", hint: "le …", ...over });
@@ -48,7 +50,7 @@ test("Claude leads a session through the ibis tools", async () => {
   let finished = "";
   const session = new PracticeEpisode(KID, "fr", { onView: (v) => views.push(v), onFinished: (s, right, total) => { finished = `${s} ${right}/${total}`; } });
   session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   server.add(session);
   const { client, call } = await connect(server, session);
@@ -124,7 +126,7 @@ test("Claude leads a session through the ibis tools", async () => {
 });
 
 test("the MCP server only answers with the right token", async () => {
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} });
   server.add(session);
@@ -166,8 +168,8 @@ const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {
 
 test("a practice for a plan step ticks the step off with its result", async () => {
   await setUp();
-  const goals = await import("../src/main/goals.ts");
-  const { addDays, today } = await import("../src/shared/dates.ts");
+  const goals = await import("./helpers/goals.ts");
+  const { addDays, today } = await import("../src/shared/contracts/dates.ts");
   await storage.writeKidFile(KID, "goals.json", []);
   await storage.writeKidFile(KID, "plan.json", []);
   const { steps } = await goals.addGoal(KID, { title: "Prüfung", subject: "fr", kind: "exam", date: addDays(today(), 10) }, "ibis");
@@ -212,8 +214,8 @@ test("test mode: one try, no feedback until the end, saved as practice test", as
 
 test("an interrupted practice is saved at the next start", async () => {
   await setUp();
-  const learning = await import("../src/main/learning.ts");
-  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks());
   await session.showTask({ taskId: "t-1" });
@@ -231,8 +233,8 @@ test("an interrupted practice is saved at the next start", async () => {
 
 test("after an interruption Ibis is told to go on in the same scope: a goal stays a goal", async () => {
   await setUp();
-  const learning = await import("../src/main/learning.ts");
-  const { recoverPractice } = await import("../src/main/ibis/practice.ts");
+  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks(), { goalId: "g-1", again: { goalId: "g-1" } }); // a goal without topics: the whole subject, but still the goal
   await session.showTask({ taskId: "t-1" });
@@ -263,7 +265,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   await storage.writeKidFile(KID, "tasks.json", [task("t-1", { topicId: "tp-a" }), task("t-2", { topicId: "tp-b", topic: "Zahlen" })]);
   await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Schwester", answer: "la sœur", topicId: "tp-a" }, { id: "w-2", subject: "fr", question: "eins", answer: "un", topicId: "tp-b" }]);
   await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-01-01" }]);
-  const server = new IbisServer();
+  const server = new IbisServer(ibisTools);
   await server.start();
   const session = new PracticeEpisode(KID, "fr", { onView: () => {}, onFinished: () => {} }, { topicIds: ["tp-a"] });
   server.add(session);

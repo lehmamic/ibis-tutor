@@ -134,6 +134,25 @@ export class GoalBook extends Entity {
     if (steps.length && steps.every((s) => !s.isOpen)) goal.finish();
   }
 
+  // An exam entered elsewhere (an older version) gets its goal and a first plan by the fixed rule at start.
+  planExam(goal: Goal, steps: PlanStepProps[], appointment: Readonly<AppointmentProps>): void {
+    this.#goals.push(goal);
+    this.#steps.push(...steps.map(PlanStep.restore));
+    this.#tell({ type: "ExamPlannedByRule", goalId: goal.id, title: appointment.title, date: appointment.date });
+  }
+
+  // Homework entered elsewhere gets its step at start (no news: the kid entered it).
+  addHomeworkStep(step: PlanStepProps): void {
+    this.#steps.push(PlanStep.restore(step));
+  }
+
+  // Exams that are over are finished goals: their open steps stay, but Ibis does not plan for them any more.
+  closePastExams(today: string): number {
+    const past = this.#goals.filter((g) => g.isActive && g.kind === "exam" && g.targetDate !== undefined && g.targetDate < today);
+    for (const g of past) g.finish();
+    return past.length;
+  }
+
   addHomework(appointment: AppointmentProps, step: PlanStepProps): void {
     this.#appointments.push(appointment);
     this.#steps.push(PlanStep.restore(step));

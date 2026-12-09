@@ -4,7 +4,7 @@
 // with that name), else DEFAULT_TOPIC. Material without a fitting subject needs a new one (newSubject). Rejected, the
 // topic it waited in may go away (leaveTopic). Returns false when there was nothing to decide. The job repository
 // writes the words and tasks and the job when the command commits, after the topic.
-import { sameTopic } from "../../../shared/topics.ts";
+import { sameTopic } from "../../../shared/views/topics.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { DEFAULT_TOPIC } from "../../domain/topics/Topic.ts";
 import { leaveTopic } from "../topics/leaveTopic.ts";

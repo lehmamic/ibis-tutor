@@ -2,7 +2,7 @@
 // new subject from them (newSubject). Only after the parents' password (or in the adults mode).
 import { z } from "zod";
 import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, text } from "../../goals/schemas.ts";
+import { kidId, text } from "../../schemas.ts";
 import type { JobDeps } from "../JobDeps.ts";
 import { decideJob } from "../decide.ts";
 import { JOB_ID } from "./ApproveJob.ts";

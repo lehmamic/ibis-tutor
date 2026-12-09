@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { adaptSkill, installPlugin, requirementFiles, scriptSkills } from "../src/main/plugin.ts";
+import { adaptSkill, installPlugin, requirementFiles, scriptSkills } from "../src/main/infrastructure/claude/plugin.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
 

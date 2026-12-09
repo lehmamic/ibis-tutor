@@ -2,8 +2,8 @@
 // tasks it may bring.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { kidFolder } from "../../storage.ts";
-import { TIME_LIMIT_MS } from "../../claude.ts";
+import { kidFolder } from "../persistence/storage.ts";
+import { TIME_LIMIT_MS } from "../claude/claude.ts";
 
 // Claude reads every page and writes the words and exercises of all of them: each more page gets more time.
 export const PAGE_TIME_MS = 90_000;

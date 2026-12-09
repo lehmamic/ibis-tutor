@@ -9,7 +9,7 @@
 // the calendar opens and says why.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { styled, css } from "next-yak";
-import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today, weekOrder, weekStartOf } from "../../../shared/dates.ts";
+import { MONTH_NAMES, WEEKDAYS, addDays, addMonths, monthGrid, monthStart, pretty, prettyLong, toDate, today, weekOrder, weekStartOf } from "../../../shared/contracts/dates.ts";
 import { useWeekStart } from "../store.tsx";
 import { FieldButton, PopoverPanel, useFieldName, usePopover } from "./Popover.styled.tsx";
 import { CalendarDays, ChevronLeft, ChevronRight, Icon, TriangleAlert } from "./Icon.tsx";

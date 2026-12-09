@@ -1,11 +1,11 @@
 // FileTopicContent.ts – Words, tasks, material, jobs, worksheets and the open practice in the kid's folder, as far
 // as topics need them. Callers of retag hold the content lock, so nobody else writes these files in between.
 import path from "node:path";
-import { kidFolder, readJson, readKidFile, recentSessions, writeKidFile } from "../../storage.ts";
-import { listWorksheets } from "../../learning.ts";
+import { kidFolder, readJson, readKidFile, recentSessions, writeKidFile } from "../persistence/storage.ts";
+import { listWorksheets } from "../events/learning.ts";
 import { inbox, saveJob } from "../jobs/JsonJobRepository.ts";
-import { materialList } from "../../material.ts";
-import { sheetTopic } from "../../../shared/topics.ts";
+import { materialList } from "../material/material.ts";
+import { sheetTopic } from "../../../shared/views/topics.ts";
 import type { ContentRetag, ITopicContent, MaterialOfTopic, TopicContent } from "../../application/abstractions/ITopicContent.ts";
 import type { TopicProps } from "../../domain/topics/types.ts";
 

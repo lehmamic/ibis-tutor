@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Profile, Subject } from "../src/shared/types.ts";
+import type { Profile, Subject } from "../src/shared/views/kids.ts";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-adults-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
@@ -19,11 +19,11 @@ const answer = { title: "Zehntel", subject: "ma", topics: ["Dezimalzahlen"], sum
 await fs.writeFile(path.join(bin, "claude"), `#!/bin/sh\necho "$@" > "${bin}/args"\ncat <<'JSON'\n${JSON.stringify({ result: JSON.stringify(answer) })}\nJSON\n`, { mode: 0o755 });
 process.env.PATH = bin + path.delimiter + process.env.PATH;
 
-const storage = await import("../src/main/storage.ts");
-const settings = await import("../src/main/settings.ts");
+const storage = await import("../src/main/infrastructure/persistence/storage.ts");
+const settings = await import("../src/main/infrastructure/settings/settings.ts");
 const jobs = await import("./fakes/jobs.ts");
-const adult = await import("../src/main/adultProfile.ts");
-const { newSubjectName } = await import("../src/shared/newSubject.ts");
+const adult = await import("../src/main/infrastructure/kids/adultProfile.ts");
+const { newSubjectName } = await import("../src/shared/views/newSubject.ts");
 
 const KID = "sam-adults";
 async function setUp() {
@@ -183,7 +183,7 @@ test("adults: a kid's material that finishes after the switch still waits for th
 });
 
 test("adults: correcting the subject after the take-over moves the count and removes the subject made for it", async () => {
-  const material = await import("../src/main/material.ts");
+  const material = await import("../src/main/infrastructure/material/material.ts");
   await setUp();
   await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
   await settings.saveSettings({ mode: "adults", adultProfile: KID });
@@ -247,7 +247,7 @@ test("a half saved approval (only the words were written) gets its tasks and sub
 });
 
 test("a subject made for material stays when a waiting job still uses it", async () => {
-  const material = await import("../src/main/material.ts");
+  const material = await import("../src/main/infrastructure/material/material.ts");
   await setUp();
   await settings.saveSettings({ mode: "kids" });
   await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);

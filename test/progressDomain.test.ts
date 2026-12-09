@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ALL_RIGHT_BADGE, Progress, WEEK_BADGE, dayBefore } from "../src/main/domain/progress/Progress.ts";
 import { cardAfter, isDue } from "../src/main/domain/progress/flashcards.ts";
 import { subjectLevelAfter } from "../src/main/domain/progress/level.ts";
-import { daysBetween } from "../src/shared/dates.ts";
+import { daysBetween } from "../src/shared/contracts/dates.ts";
 
 const fresh = (over = {}) => Progress.restore("kim", { stars: 0, streak: 0, lastDay: null as string | null, badges: [] as string[], ...over });
 const session = (stars: unknown, correct = 1, total = 2) => ({ stars, correct, total });

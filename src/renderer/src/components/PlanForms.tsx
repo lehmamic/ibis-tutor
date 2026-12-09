@@ -4,8 +4,9 @@
 // What the kid chooses is saved by the engine room and goes to Ibis as a message (host.ts → formAnswer).
 import { useState } from "react";
 import { styled } from "next-yak";
-import type { IbisForm, TopicLevel } from "../../../shared/types.ts";
-import { WEEKDAYS, toDate } from "../../../shared/dates.ts";
+import type { IbisForm } from "../../../shared/views/ibis.ts";
+import type { TopicLevel } from "../../../shared/views/goals.ts";
+import { WEEKDAYS, toDate } from "../../../shared/contracts/dates.ts";
 import { ibis, useKid } from "../store.tsx";
 import { Button } from "./ui.styled.tsx";
 import { Check, Icon } from "./Icon.tsx";

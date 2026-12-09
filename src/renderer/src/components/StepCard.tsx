@@ -6,10 +6,11 @@
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
 // The meta line names subject and the step's scope («Mathe › Brüche, Dezimalzahlen», ScopePath), as the practice page.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
-// Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
+// Ticking off, skipping and moving a step also tells Ibis (UpdatePlanStep, src/main/application/goals).
 import { useEffect, useRef, useState } from "react";
-import { failed, type PlanStep, type StepKind } from "../../../shared/types.ts";
-import { inDays, pretty, today, daysBetween } from "../../../shared/dates.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type PlanStep, type StepKind } from "../../../shared/views/goals.ts";
+import { inDays, pretty, today, daysBetween } from "../../../shared/contracts/dates.ts";
 import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
@@ -21,8 +22,8 @@ import { Sparkles, AlarmClock, Check, CalendarClock, CalendarDays, ClipboardChec
 import type { LucideIcon } from "lucide-react";
 import { DatePicker } from "./DatePicker.tsx";
 import { ScopePath, scopeHref } from "./Topics.tsx";
-import { practiceScope, scopeWays, type ScopeUse } from "../../../shared/topics.ts";
-import { ALONE_KINDS } from "../../../shared/plan.ts";
+import { practiceScope, scopeWays, type ScopeUse } from "../../../shared/views/topics.ts";
+import { ALONE_KINDS } from "../../../shared/contracts/plan.ts";
 import { TopicPath } from "./Topics.styled.tsx";
 
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {

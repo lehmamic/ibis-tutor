@@ -15,7 +15,8 @@ import type { PracticeKind, PracticeSession, PracticeState } from "../../src/mai
 import type { Cards } from "../../src/main/domain/progress/flashcards.ts";
 import { Progress, type ProgressProps } from "../../src/main/domain/progress/Progress.ts";
 import { AggregateSessions } from "../../src/main/infrastructure/persistence/AggregateSessions.ts";
-import type { Job, Subject } from "../../src/shared/types.ts";
+import type { Job } from "../../src/shared/views/material.ts";
+import type { Subject } from "../../src/shared/views/kids.ts";
 import { createMediator, register } from "../../src/main/application/behaviors/createMediator.ts";
 import { standardBehaviors } from "../../src/main/application/behaviors/index.ts";
 import { ApproveJobCommand, ApproveJobCommandHandler } from "../../src/main/application/jobs/commands/ApproveJob.ts";
@@ -128,7 +129,13 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const jobContent = new InMemoryJobContent();
   const jobs = new InMemoryJobRepository(jobContent);
   const mode = { adults: false, adultProfile: "" };
-  const appMode: IAppMode = { isAdults: () => mode.adults, isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile };
+  const appMode: IAppMode = {
+    isAdults: () => mode.adults,
+    isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile,
+    hiddenFromList: (kidId) => mode.adults && kidId === mode.adultProfile,
+    adultProfileId: async () => mode.adultProfile,
+    knownAdultProfile: async () => mode.adultProfile || null,
+  };
   const jobDeps: JobDeps = { jobs, content: jobContent, topics: world.topics, topicContent: world.content, goals: world.goals, mode: appMode, clock: world.deps.clock, ids: world.deps.ids };
   return { ...world, practices, record, progress, practiceDeps, jobs, jobContent, mode, jobDeps };
 }

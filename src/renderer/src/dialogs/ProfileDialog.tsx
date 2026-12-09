@@ -1,6 +1,6 @@
 // ProfileDialog.tsx – "Profil bearbeiten": a kid changes nickname and picture (the rest is up to the parents).
 import { useState } from "react";
-import { failed } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
 import { Modal } from "../components/Modal.tsx";
 import { ibis, useKid } from "../store.tsx";
 import { KidForm } from "./KidForm.tsx";

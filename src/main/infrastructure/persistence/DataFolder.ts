@@ -1,11 +1,15 @@
-// DataFolder.ts – The state of the data folder for the DataFolder behavior and for the IPC channels that are not
-// moved to the mediator yet (index.ts, handle()).
-import { HOME_CHOICE } from "../../storage.ts";
-import type { IDataFolder } from "../../application/abstractions/IDataFolder.ts";
+// DataFolder.ts – Where the data folder is (storage.ts reads the choice once at start) and how it moves to another
+// one (location.ts). The DataFolder behavior asks it whether the folder is missing or moving.
+import path from "node:path";
+import { HOME, HOME_CHOICE, readJson } from "./storage.ts";
+import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
+import type { FolderCheck, IDataFolderLocation } from "../../application/abstractions/IDataFolderLocation.ts";
 
 let moving = false;
 
-export const dataFolder: IDataFolder & { setMoving(value: boolean): void } = {
+export const dataFolder: IDataFolderLocation = {
+  home: HOME,
+  fixed: HOME_CHOICE.source === "env",
   get missing() {
     return Boolean(HOME_CHOICE.missing);
   },
@@ -15,4 +19,12 @@ export const dataFolder: IDataFolder & { setMoving(value: boolean): void } = {
   setMoving(value: boolean) {
     moving = value;
   },
+  chosenLock: () => chosenLock(),
+  refreshLock: (fingerprint) => refreshLock(fingerprint),
+  forgetChosen: () => forgetChosenHome(),
+  checkTarget: (folder, confirmed): Promise<FolderCheck> => checkTarget(HOME, folder, confirmed),
+  async change(folder, how, lock) {
+    await changeHome(HOME, folder, how, LOCATION_FILE, lock);
+  },
+  lockIn: (folder) => readJson(path.join(folder, "parents.json"), null),
 };

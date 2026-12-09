@@ -3,7 +3,8 @@
 // 2. Kids: a parent sets a password.  3. The first kid.
 import { useState } from "react";
 import { styled } from "next-yak";
-import { failed, type AppMode } from "../../../shared/types.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type AppMode } from "../../../shared/contracts/settings.ts";
 import { AppIcon } from "../components/Pictures.tsx";
 import { Button, Field, Muted, Row, Sheet, Stack, ErrorText } from "../components/ui.styled.tsx";
 import { ChoiceCard } from "../pages/parents/parents.styled.tsx";

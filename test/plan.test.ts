@@ -1,9 +1,10 @@
 // plan.test.ts – The rules every plan must follow, whoever wrote it (Ibis or the fixed rule).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daySummary, fallbackSteps, homeworkStep, validatePlan } from "../src/shared/plan.ts";
-import { toDate } from "../src/shared/dates.ts";
-import type { Goal, PlanStep } from "../src/shared/types.ts";
+import { daySummary } from "../src/shared/views/plan.ts";
+import { fallbackSteps, homeworkStep, validatePlan } from "../src/main/application/goals/planRules.ts";
+import { toDate } from "../src/shared/contracts/dates.ts";
+import type { Goal, PlanStep } from "../src/shared/views/goals.ts";
 
 // 2026-11-30 is a Monday. Free days: Wednesday (3) and Saturday (6).
 const base = { today: "2026-11-30", maxMinutes: 40, freeDays: [3, 6] };

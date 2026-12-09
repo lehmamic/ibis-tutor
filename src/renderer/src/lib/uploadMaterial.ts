@@ -1,8 +1,9 @@
 // uploadMaterial.ts – Sends the files of one upload to the engine room: together they are one material.
 // Used by the Material page and by the Ibis panel (files dropped on Ibis), so both act the same.
 // Files that cannot be material (e.g. a .webp) are left out and named, the others still go.
-import { failed, type MaterialContext } from "../../../shared/types.ts";
-import { MATERIAL_FILE, MAX_FILE_BYTES, MAX_MATERIAL_FILES, MAX_UPLOAD_BYTES, TOO_BIG_FILE, TOO_BIG_UPLOAD } from "../../../shared/material.ts";
+import { failed } from "../../../shared/contracts/api.ts";
+import { type MaterialContext } from "../../../shared/contracts/inputs.ts";
+import { MATERIAL_FILE, MAX_FILE_BYTES, MAX_MATERIAL_FILES, MAX_UPLOAD_BYTES, TOO_BIG_FILE, TOO_BIG_UPLOAD } from "../../../shared/contracts/material.ts";
 import { ibis } from "../store.tsx";
 
 export async function uploadFiles(kidId: string, files: File[], context?: MaterialContext): Promise<{ sent: string[]; error: string }> {

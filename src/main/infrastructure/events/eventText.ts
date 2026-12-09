@@ -9,7 +9,7 @@ import type { TopicEvent } from "../../domain/topics/events.ts";
 import type { TopicStatus } from "../../domain/topics/types.ts";
 import type { WorksheetEvent } from "../../domain/worksheets/events.ts";
 
-type KnownEvent = GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent;
+export type KnownEvent = GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(", ");
 const topicNow = (id: string, name: string, status: TopicStatus) => `Kid changed topic ${id}: now «${name}», ${status === "done" ? "done (only for repeating)" : "active"}.`;
@@ -35,6 +35,8 @@ export function eventText(event: DomainEvent): string | undefined {
       return `The plan of goal "${e.title}" (${e.goalId}) was written: ${e.steps} steps.`;
     case "PlanStepChanged":
       return `Kid ${e.change === "moved" ? "moved to " + e.date : e.change} step "${e.title}" (${e.stepId}).`;
+    case "ExamPlannedByRule":
+      return `There is an exam "${e.title}" on ${e.date}. A first plan was made by the fixed rule.`;
     case "HomeworkAdded":
       return `Kid added homework "${e.title}" for ${e.date}.`;
     case "AppointmentDeleted":
@@ -66,6 +68,18 @@ export function eventText(event: DomainEvent): string | undefined {
     case "PracticeFinished":
       // the result first, names after it: an event holds 300 characters (learning.ts)
       return `Kid practised alone: ${e.right} of ${e.total} right (${e.mode}, ${e.subjectName}${e.covers ? ", " + e.covers : ""}).`;
+    case "KidWroteWhileAway":
+      return "While Ibis was away, the kid wrote: " + e.text;
+    case "PracticeInterrupted":
+      return `Practice was interrupted after ${e.total} tasks (${e.right} right on the first try). It was saved. Offer to continue with a new practice in the same scope: start_practice with ${JSON.stringify(e.start)}.`;
+    case "WorksheetCheckFailed":
+      return `Worksheet ${e.code} (${e.sheetId}) could not be checked: ${e.error} Tell the kid kindly and ask for a new photo («Blatt zurückgeben»).`;
+    case "WorksheetChecked":
+      return `Worksheet ${e.code} (${e.sheetId}) checked: ${e.right} of ${e.total} right` +
+        (e.unsure.length ? `, ${e.unsure.length} unsure (task ${e.unsure.join(", ")}: ask the kid, then resolve_unsure)` : "") + "." +
+        (e.step ? ` It did plan step "${e.step.title}" (${e.step.id}), which is ticked off now.` : "");
+    case "MaterialRead":
+      return `Material "${e.title}" was read (${e.subject || "no subject found"}${e.topics.length ? ": " + e.topics.join(", ") : ""}, ${e.tasks} tasks). ${e.adults ? "It could not be taken over yet." : "It waits for the parents' approval."}`;
     case "SubjectAdded":
       return `Kid added subject «${e.name}» (${e.subjectId}).`;
     case "MaterialCorrected":

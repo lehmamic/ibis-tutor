@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
-import { fixPath } from "../src/main/shellPath.ts";
+import { fixPath } from "../src/main/infrastructure/claude/shellPath.ts";
 
 test("fixPath keeps the old folders and adds the usual install folders", { skip: process.platform === "win32" }, () => {
   const env: NodeJS.ProcessEnv = { PATH: "/usr/bin:/bin", SHELL: "/bin/sh" };
