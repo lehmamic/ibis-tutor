@@ -59,7 +59,7 @@ For the Claude functions, [Claude Code](https://claude.com/claude-code) must be 
 
 During development the app runs in the Electron program from `node_modules`. So that the Mac shows «Ibis Tutor» with our icon in the menu bar and at Cmd-Tab instead of «Electron», `scripts/dev-app-name.ts` renames this program after every `npm install` and signs it again (only on the Mac, only in `node_modules`).
 
-The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/location.ts`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
+The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
 
 ## Parents profile and settings
 
@@ -89,11 +89,11 @@ Windows comes later: `electron-builder.yml` already has a `win` part, and in the
 
 The release signs the app with the Apple certificate «Developer ID Application» and has Apple notarize it. Certificate and key are stored as secrets on GitHub; how to set them up and renew them is in [docs/signing.md](docs/signing.md).
 
-When started from the Finder, an app does not know the `PATH` from the terminal. So that it still finds `claude`, `src/main/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
+When started from the Finder, an app does not know the `PATH` from the terminal. So that it still finds `claude`, `src/main/infrastructure/claude/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
 
 ## Setting up Claude Code
 
-At the start, the app checks whether `claude` is there and logged in (`claude --version`, `claude auth status --json`; rules in `src/main/tools.ts`, the programs are started by `src/main/toolsEngine.ts`):
+At the start, the app checks whether `claude` is there and logged in (`claude --version`, `claude auth status --json`; rules in `src/main/infrastructure/setup/tools.ts`, the programs are started by `src/main/infrastructure/setup/toolsEngine.ts`):
 
 - If Claude Code is missing or not logged in, the screen «Ibis einrichten» comes before everything else. «Später» (later) goes on without Ibis until the next start. The same two lines are in the settings under «Werkzeuge» (tools) and in the window that the Ibis column opens with «Einrichten» (set up).
 - **Install** starts only after a «Ja, installieren» (yes, install): the official installer `curl -fsSL https://claude.ai/install.sh | bash` (Windows: `irm https://claude.ai/install.ps1 | iex`). It needs no Homebrew, no Node and no administrator password, and puts `claude` into `~/.local/bin`. Whoever prefers to type it themselves gets the command to copy, or opens it in the terminal (Mac: a `.command` file).
@@ -110,13 +110,13 @@ The skill `solve-math-rigorously` checks calculations with Python scripts (sympy
 - The app looks for Python 3.9 or newer: Homebrew, python.org, then the Python from Apple. It asks `/usr/bin/python3` only if Apple's developer tools are there (`xcode-select -p`), otherwise it opens Apple's installation window.
 - If Python is missing: «Werkzeuge von Apple installieren …» (install Apple's tools) opens `xcode-select --install` after a question, or «python.org öffnen» (open python.org).
 - **Installieren …** (Install) makes, after a «Ja», its own Python folder (venv) in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/python`, not in the data folder) and installs the `requirements.txt` of the skills there. A stamp with the hash of these files shows whether the folder still fits. If a skill update brings new packages, «Installieren …» shows again.
-- When Python is ready, the Claude jobs with skills get the tool `Bash`, but only for `<skill>/.venv/bin/python3 <skill>/scripts/…` and only in the sandbox of Claude Code: no internet, writing only in a calculation folder in the temp folder of the computer (never in the child's folder, whose files are the child's data), reading only what is on a short list: the system, Python, the skills, the child's folder and the calculation folder. Everything else is closed, also other users, external drives and old copies of the data folder (`src/main/mathShell.ts`). The scripts read formulas with sympy, and that can run Python code; the sandbox makes sure that a formula from uploaded material still cannot do any harm. This applies only on the Mac and only with Claude Code from version 2.1.337 (`MIN_SANDBOX_CLAUDE` in `src/main/tools.ts`, the sandbox is tested with it). An older Claude Code gets no `Bash`, and on Windows and Linux Python stays off.
+- When Python is ready, the Claude jobs with skills get the tool `Bash`, but only for `<skill>/.venv/bin/python3 <skill>/scripts/…` and only in the sandbox of Claude Code: no internet, writing only in a calculation folder in the temp folder of the computer (never in the child's folder, whose files are the child's data), reading only what is on a short list: the system, Python, the skills, the child's folder and the calculation folder. Everything else is closed, also other users, external drives and old copies of the data folder (`src/main/infrastructure/claude/mathShell.ts`). The scripts read formulas with sympy, and that can run Python code; the sandbox makes sure that a formula from uploaded material still cannot do any harm. This applies only on the Mac and only with Claude Code from version 2.1.337 (`MIN_SANDBOX_CLAUDE` in `src/main/infrastructure/setup/tools.ts`, the sandbox is tested with it). An older Claude Code gets no `Bash`, and on Windows and Linux Python stays off.
 
 `IBIS_PYTHON_FAKE=missing|noPackages|ready` shows a state without asking the real Python.
 
 ## Updates
 
-The app updates itself from the [GitHub releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/updates.ts` for the rules, `src/main/updateEngine.ts` with [electron-updater](https://www.electron.build/auto-update) for download and installation):
+The app updates itself from the [GitHub releases](https://github.com/lehmamic/ibis-tutor/releases) (`src/main/infrastructure/updates/updates.ts` for the rules, `src/main/infrastructure/updates/updateEngine.ts` with [electron-updater](https://www.electron.build/auto-update) for download and installation):
 
 - **Automatic updates** (default: on): Shortly after the start and then every 4 hours, the app looks for a newer version and downloads it in the background. At the bottom left, «Update bereit» (update ready) shows up, and a click on «Jetzt installieren» (install now) restarts the app with the new version. Whoever does not click gets it at the next quit.
 - When switched off, the app only looks when the parents press «Nach Updates suchen»; it downloads found versions only after «Herunterladen und installieren» (download and install).
@@ -146,7 +146,7 @@ Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the
 
 The app version is in `package.json` and follows [Semantic Versioning](https://semver.org) (right now `1.0.0-alpha.5`). The parents see it in the parents profile under «Einstellungen». To bump it: `npm version prerelease --preid alpha --no-git-tag-version` (or `patch`, `minor`, `major`).
 
-If the structure of the data folder changes, a migration brings older folders up to date at the start (`src/main/migrations/`):
+If the structure of the data folder changes, a migration brings older folders up to date at the start (`src/main/infrastructure/persistence/migrations/`):
 
 - `version.json` in the data folder remembers the format (`format`), the last app version (`app`), the app version that created the folder (`since`), and which migrations have run.
 - A new folder (first start, or newly installed without old data) gets the newest format right away. Only the migrations of later versions run on it.
@@ -163,10 +163,10 @@ If the structure of the data folder changes, a migration brings older folders up
 
 | Folder | What is in it |
 |---|---|
-| `src/main/` | **Engine room** (Electron main process): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`tools.ts`) and starting it, Ibis: conversations and MCP server (`ibis/`), learning goals and plan, worksheets |
+| `src/main/` | **Engine room** (Electron main process) in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`infrastructure/setup/`) and starting it, Ibis: conversations and MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), learning goals and plan, worksheets. `index.ts` only plugs Electron in and opens the window. |
 | `src/preload/` | **Bridge**: the only functions the interface may call |
 | `src/renderer/` | **Interface** in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
-| `src/shared/types.ts` | What the data looks like (TypeScript types), for all three parts |
+| `src/shared/contracts/`, `src/shared/views/` | What window and engine room agree on (inputs, settings values, dates) and what the window shows (TypeScript types and small helpers) |
 | `claude-plugin/` | our own skills for Claude Code (reading material, guiding an exercise, checking worksheets) |
 | `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update with `npx skills update -p -y` |
 | `test/` | Automatic tests |

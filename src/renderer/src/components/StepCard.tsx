@@ -6,7 +6,7 @@
 // The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
 // The meta line names subject and the step's scope («Mathe › Brüche, Dezimalzahlen», ScopePath), as the practice page.
 // What the step practises is folded («Darum geht es (3)») and opens with a click.
-// Ticking off, skipping and moving a step also tells Ibis (see src/main/goals.ts).
+// Ticking off, skipping and moving a step also tells Ibis (UpdatePlanStep, src/main/application/goals).
 import { useEffect, useRef, useState } from "react";
 import { failed } from "../../../shared/contracts/api.ts";
 import { type PlanStep, type StepKind } from "../../../shared/views/goals.ts";

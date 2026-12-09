@@ -5,7 +5,7 @@
 // that throws saves nothing and tells nothing; a save that fails partway can leave the files already written. The
 // aggregates are saved once the after-commit reactions run, so one that fails is logged, the others still run, the
 // events are written and the command succeeds (an old topic id still leads to the new topic through `mergedInto`).
-// Until content is an aggregate (CA 7), MoveMaterial retags the content itself before the save. Ibis' own changes
+// Content is no aggregate (ITopicContent): MoveMaterial retags it itself before the save. Ibis' own changes
 // are no news for Ibis. Queries and requests with unitOfWork false (they only drive a running Ibis conversation,
 // which sends its own commands) take no lock.
 import type { DomainEvent } from "../../domain/DomainEvent.ts";

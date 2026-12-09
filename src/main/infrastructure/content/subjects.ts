@@ -1,6 +1,6 @@
 // subjects.ts – Making and removing subjects (subjects.json).
 //
-// A subject is made in three ways: the parents tick it when adding a kid (index.ts), the kid adds one on
+// A subject is made in three ways: the parents tick it when adding a kid (AddKid), the kid adds one on
 // the Fächer page, or approved material needs a new one (application/jobs/decide.ts). It is removed in one way only: a
 // subject that was made for material (fromMaterial) goes away when that material moved to another
 // subject and nothing else uses it. Its topics go with it. So no id in a job, a word or a topic ever

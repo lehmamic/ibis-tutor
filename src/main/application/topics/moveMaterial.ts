@@ -1,6 +1,6 @@
 // moveMaterial.ts – Move one material (its job, words and exercises) to another topic of the same subject. Shared by
 // MoveMaterial and the old code that corrects material (material.ts); runs inside the caller's unit of work. The
-// content is retagged right away, before the unit of work saves the topics, until content is an aggregate (CA 7).
+// content is retagged right away, before the unit of work saves the topics (content is no aggregate, ITopicContent).
 import type { GoalBook } from "../../domain/goals/GoalBook.ts";
 import { KidError } from "../../domain/KidError.ts";
 import { TOPIC_GONE } from "../../domain/topics/Topic.ts";

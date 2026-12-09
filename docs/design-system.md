@@ -11,9 +11,9 @@ A calm notebook (fine dot grid), made modern: surfaces in layers with soft shado
 | **3. Components**: values of one building block | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); controls (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); calendar and week chart (`--calendar-day-min`, `--chart-h` …) | when a building block should look different |
 
 Rules:
-- Components use only tokens, never raw colors or values. Exceptions are picture contents, for example the colors of the avatar drawings (`src/shared/avatars.ts`, `avatarDrawer.ts`).
+- Components use only tokens, never raw colors or values. Exceptions are picture contents, for example the colors of the avatar drawings (`src/shared/views/avatars.ts`, `avatarDrawer.ts`).
 - New colors are added first as primitives, then as semantic tokens. Only after that may components use them.
-- The subject colors (`subject.color`) are data, the palette is in `src/shared/subjectColors.ts`. They tint tiles and calendars through `color-mix(…)` with the surfaces.
+- The subject colors (`subject.color`) are data, the palette is in `src/shared/views/subjectColors.ts`. They tint tiles and calendars through `color-mix(…)` with the surfaces.
 - **Breakpoints** are in `src/renderer/src/theme/breakpoints.ts` (`NARROW` 1100, `WIDE` 1500, `STEP_ROW` 600 for the container query of the step card, `SETTING_ROW` 560 for the rows of the settings), because CSS variables do not work in `@media` and `@container`: `@media (max-width: ${NARROW}px)`.
 - Spacing goes in steps of 4, with in-between steps (`--space-1-5` = 6 px, `--space-2-5` = 10 px, `--space-3-5` = 14 px).
 
@@ -24,7 +24,7 @@ Rules:
   - `<Icon of={X} label="Schliessen" />` alone: screen readers read the label.
 - Size 20 px as the default, 14–18 px in small buttons and lists, stroke width 2.
 - Add new icons to `Icon.tsx` (the export there is the list of all icons of the app).
-- Emojis are allowed only as content. The profile pictures are drawn SVG animals (`src/shared/avatars.ts`); old emoji profile pictures are still shown.
+- Emojis are allowed only as content. The profile pictures are drawn SVG animals (`src/shared/views/avatars.ts`); old emoji profile pictures are still shown.
 
 ## App icon and Ibis
 

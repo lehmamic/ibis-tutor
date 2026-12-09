@@ -1,4 +1,4 @@
-// ITopicContent.ts – What belongs to a topic but is no aggregate yet (CA 7): words, tasks, material and its jobs,
+// ITopicContent.ts – What belongs to a topic but is no aggregate: words, tasks, material and its jobs,
 // worksheets, an open practice and the sessions. Changes here are written at once, under the content lock.
 import type { Job, JobStatus, MaterialEntry } from "../../../shared/views/material.ts";
 import type { Session, Subject } from "../../../shared/views/kids.ts";

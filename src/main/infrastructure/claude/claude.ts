@@ -20,7 +20,7 @@ import { claudeModel } from "../settings/settings.ts";
 import type { MathPython } from "../setup/tools.ts";
 import type { ClaudeAnswer } from "../../../shared/views/setup.ts";
 
-// The app's Python folder once it is ready (index.ts sets it from tools.ts). Then jobs with skills may run their scripts.
+// The app's Python folder once it is ready (the composition root sets it from tools.ts). Then jobs with skills may run their scripts.
 let mathPython: MathPython | null = null;
 export function setMathPython(python: MathPython | null): void { mathPython = python; }
 

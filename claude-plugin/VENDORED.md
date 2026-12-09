@@ -21,10 +21,10 @@ npx skills add <owner/repo> -s <skill> -a codex -y
 
 `-a codex` puts the skill in `.agents/skills/` (without `-a` the CLI asks, with `-a claude-code` it lands in `.claude/skills/`).
 
-Never change the files in `.agents/skills/` by hand: an update would overwrite the change. What Ibis needs differently, `src/main/plugin.ts` does while it copies the skills into the data folder at every start:
+Never change the files in `.agents/skills/` by hand: an update would overwrite the change. What Ibis needs differently, `src/main/infrastructure/claude/plugin.ts` does while it copies the skills into the data folder at every start:
 
 - `disable-model-invocation` and `argument-hint` are removed from the front matter, so Claude may load the skill by itself (`teach`).
 - The folder `agents/` is left out (settings for other AI tools).
-- A skill with `scripts/` gets a link `.venv` to the app's own Python folder, so its commands (`.venv/bin/python3 scripts/…`) work as written. Claude may run them only in a sandbox (`src/main/mathShell.ts`); the packages come from the skill's `scripts/requirements.txt` (`src/main/tools.ts`).
+- A skill with `scripts/` gets a link `.venv` to the app's own Python folder, so its commands (`.venv/bin/python3 scripts/…`) work as written. Claude may run them only in a sandbox (`src/main/infrastructure/claude/mathShell.ts`); the packages come from the skill's `scripts/requirements.txt` (`src/main/infrastructure/setup/tools.ts`).
 
 The app copies the skills into the data folder again at every start, so the copy always fits the app version.

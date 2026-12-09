@@ -17,7 +17,7 @@
 //               command line tools are there: without them it opens Apple's install window.
 //  - installPython(): makes the venv and installs the packages with pip (from pypi.org). Only after the parents agreed.
 //  - xcode(): opens Apple's window for the command line tools (macOS). python.org is the other way.
-// The real programs are started by the engine (tools engine in index.ts). This file has the rules only,
+// The real programs are started by the engine (toolsEngine.ts, plugged in by index.ts). This file has the rules only,
 // so the tests can use a fake engine.
 //
 // IBIS_TOOLS_FAKE=missing|loggedOut|ready shows a state without asking the real "claude" (screenshots, trying things out).
@@ -268,7 +268,7 @@ export function createTools(engine: ToolsEngine, push: (view: ToolsView) => void
   return {
     view,
     check,
-    // Hears every new view (index.ts: when Claude becomes ready, Ibis starts again).
+    // Hears every new view (the composition root: when Claude becomes ready, Ibis starts again).
     onChange(fn: (view: ToolsView) => void) { listeners.push(fn); },
     // The venv and what the sandbox may read, or null while Python is not ready.
     // Only with a Claude Code that is known to enforce the sandbox settings (an older one might ignore them).
