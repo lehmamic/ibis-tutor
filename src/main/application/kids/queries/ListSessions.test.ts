@@ -13,7 +13,11 @@ function sessions() {
     sessions: {
       recent: async (id: string, count: number) => {
         asked.push(`${id}:${count}`);
-        return [{ id: 's1' }];
+        return [
+          { correct: 4, total: 5 },
+          { correct: 1, total: 5 },
+          { correct: 0, total: 0 },
+        ];
       },
     },
   } as unknown as KidDeps;
@@ -32,10 +36,15 @@ function sessions() {
   return { mediator, asked };
 }
 
-test('the recent sessions of the kid come back', async () => {
+test('the recent sessions of the kid come back with their band and the rate over all of them', async () => {
   const w = sessions();
-  assert.deepEqual(await w.mediator.send(ListSessionsQuery, { kidId: 'kim' }), [{ id: 's1' }]);
-  assert.deepEqual(w.asked, ['kim:30']);
+  const recent = await w.mediator.send(ListSessionsQuery, { kidId: 'kim' });
+  assert.deepEqual(
+    recent.sessions.map((s) => s.band),
+    ['good', 'weak', null],
+  );
+  assert.equal(recent.rate, 0.5);
+  assert.deepEqual(w.asked, ['kim:12']);
 });
 
 test('a broken kid id is refused before the store is asked', async () => {

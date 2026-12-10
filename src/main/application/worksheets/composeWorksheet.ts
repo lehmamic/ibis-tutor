@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import { SHEET_FOCUS, SHEET_TITLE_LENGTH } from '../../domain/worksheets/Worksheet.ts';
 import { variantArgs } from '../content/taskArgs.ts';
+import { filledList, optionalText } from '../schemas.ts';
 import { makeWorksheet } from './makeWorksheet.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 
@@ -10,8 +12,8 @@ export const composedSheetArgs = {
   goalId: z.string().optional(),
   topicId: z.string().optional(),
   wholeSubject: z.boolean().optional(),
-  focus: z.array(z.string()).max(10).optional(),
-  title: z.string().optional(),
+  focus: filledList(SHEET_FOCUS.items, SHEET_FOCUS.length),
+  title: optionalText(SHEET_TITLE_LENGTH),
   test: z.boolean().optional(),
   minutes: z.number().optional(),
   taskIds: z.array(z.string()).max(20),
@@ -39,8 +41,11 @@ export async function composeWorksheet(deps: WorksheetDeps, kidId: string, input
     minutes: input.minutes ?? step?.minutes,
     test: input.test ?? step?.kind === 'practiceTest',
   });
-  deps.opener.open(deps.files.pdfPath(kidId, sheet.state.id));
-  deps.window.news('plan');
+  const pdf = deps.files.pdfPath(kidId, sheet.state.id);
+  await deps.afterCommit.run(kidId, () => {
+    deps.opener.open(pdf);
+    deps.window.news('plan');
+  });
   return {
     id: sheet.state.id,
     code: sheet.state.code,

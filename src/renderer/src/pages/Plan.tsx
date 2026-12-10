@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import {
   addDays,
-  daysBetween,
   inDays,
   MONTHS,
   pretty,
@@ -11,9 +10,9 @@ import {
   today,
   WEEKDAYS,
   weekOrder,
-  weekStartOf,
 } from '../../../shared/contracts/dates.ts';
-import { type Appointment, type Goal, type PlanStep } from '../../../shared/views/goals.ts';
+import { type Appointment, type Goal } from '../../../shared/views/goals.ts';
+import type { PlanGoalView, PlanStepView } from '../../../shared/views/plan.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import { Fold } from '../components/Fold.tsx';
 import {
@@ -78,17 +77,14 @@ import {
 } from './pages.styled.tsx';
 
 export function Plan() {
-  const { profile, goals, plan, appointments } = useKid();
+  const { profile, goals, planView } = useKid();
   const [, focus] = useHashRoute();
   const [dialog, setDialog] = useState<'' | 'goal' | 'homework' | 'free'>('');
   const active = goals
     .filter((g) => g.status === 'active')
     .sort((a, b) => (a.targetDate || '9').localeCompare(b.targetDate || '9'));
   const finished = goals.filter((g) => g.status !== 'active');
-  const homework = appointments
-    .filter((a) => a.type === 'homework' && a.date >= today())
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const homeworkSteps = plan.filter((s) => !s.goalId && s.status === 'open');
+  const { homework, freeSteps: homeworkSteps } = planView;
   const close = () => setDialog('');
 
   return (
@@ -161,20 +157,27 @@ export function Plan() {
   );
 }
 
-export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withSteps?: boolean; focus?: string }) {
+export function GoalCard({
+  goal,
+  withSteps = false,
+  focus,
+}: {
+  goal: PlanGoalView;
+  withSteps?: boolean;
+  focus?: string;
+}) {
   const { subjects, plan, worksheets } = useKid();
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState('');
   const subject = subjects.find((s) => s.id === goal.subject);
   const steps = plan.filter((s) => s.goalId === goal.id).sort((a, b) => a.date.localeCompare(b.date));
-  const counted = steps.filter((s) => s.status !== 'skipped');
-  const done = counted.filter((s) => s.status === 'done').length;
+  const { done, total } = goal.progress;
   const sheets = worksheets.filter((w) => w.goalId === goal.id);
   const shown = steps.filter((s) => showDone || s.status === 'open');
   const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
   const [allSheets, setAllSheets] = useState(false);
-  const shownSheets = allSheets ? sheets : sheets.filter((w) => w.status !== 'checked' || w.id === focus);
+  const shownSheets = allSheets ? sheets : sheets.filter((w) => w.open || w.id === focus);
 
   return (
     <GoalCardBox $color={subject?.color || 'var(--line)'} data-focus={goal.id}>
@@ -191,16 +194,14 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
                 {subject.name} ·{' '}
               </>
             )}
-            {goal.targetDate
-              ? `${pretty(goal.targetDate)} (${inDays(daysBetween(today(), goal.targetDate))})`
+            {goal.targetDate && goal.inDays !== undefined
+              ? `${pretty(goal.targetDate)} (${inDays(goal.inDays)})`
               : 'ohne Termin'}
           </Muted>
         </div>
         <Row>
-          <Pill
-            $tone={goal.status === 'active' ? (done === counted.length && counted.length ? 'good' : undefined) : 'past'}
-          >
-            {done} von {counted.length} Schritten
+          <Pill $tone={goal.status === 'active' ? (done === total && total ? 'good' : undefined) : 'past'}>
+            {done} von {total} Schritten
           </Pill>
           {withSteps && goal.status === 'active' && !editing && (
             <Button
@@ -230,7 +231,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
           <Icon of={Check} size={14} /> {saved}
         </Muted>
       )}
-      <Bar percent={counted.length ? (100 * done) / counted.length : 0} color={subject?.color} />
+      <Bar percent={total ? (100 * done) / total : 0} color={subject?.color} />
       <TopicChips goal={goal} color={subject?.color || 'var(--blue)'} />
       {topics.length > 0 && (
         <Fold label="Notizen" count={topics.length}>
@@ -375,8 +376,6 @@ export function WorksheetRow({ id, compact = false }: { id: string; compact?: bo
   const { profile, worksheets, plan } = useKid();
   const w = worksheets.find((x) => x.id === id)!;
   const step = w.stepId ? plan.find((s) => s.id === w.stepId) : undefined;
-  const right = w.check?.filter((i) => i.correct).length ?? 0;
-  const unsure = w.check?.filter((i) => i.correct === null).length ?? 0;
   return (
     <SheetRow data-focus={w.id}>
       <Icon of={w.test ? ClipboardCheck : FileText} size={20} />
@@ -385,8 +384,8 @@ export function WorksheetRow({ id, compact = false }: { id: string; compact?: bo
         <Muted $small>
           Blatt {w.code} · {new Date(w.created).toLocaleDateString('de-CH')}
           {step && !compact ? ` · für «${step.title}»` : ''}
-          {w.status === 'checked'
-            ? ` · ${right} von ${w.tasks.length - unsure} richtig${unsure ? `, ${unsure} unklar` : ''}`
+          {w.score
+            ? ` · ${w.score.right} von ${w.score.total} richtig${w.score.unsure ? `, ${w.score.unsure} unklar` : ''}`
             : w.status === 'returned'
               ? ' · Ibis prüft …'
               : ''}
@@ -545,16 +544,14 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
 }
 
 function Calendar() {
-  const { profile, subjects, plan, goals, appointments, days: dayTimes, allTopics, scopes } = useKid();
-  const topicOf = (s: PlanStep) =>
+  const { profile, subjects, goals, planView, allTopics, scopes } = useKid();
+  const topicOf = (s: PlanStepView) =>
     (scopes.steps[s.id]?.topicIds ?? [])
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ') || undefined;
-  const first = useWeekStart();
-  const now = today();
-  const start = weekStartOf(now, first);
-  const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
+  const { calendar: days, today: todayView } = planView;
+  const now = todayView.date;
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
   const open = (id: string) => {
     goTo('plan/' + id);
@@ -573,17 +570,14 @@ function Calendar() {
         <Muted $small>Diese und nächste Woche · durchgestrichen = erledigt</Muted>
       </Spread>
       <WeekHead aria-hidden="true">
-        {weekOrder(first).map((d) => (
-          <span key={d}>{WEEKDAYS[d]}</span>
+        {days.slice(0, 7).map((d) => (
+          <span key={d.date}>{WEEKDAYS[toDate(d.date).getDay()]}</span>
         ))}
       </WeekHead>
       <Week>
-        {days.map((date) => {
+        {days.map(({ date, steps, minutes, limit, examGoalIds, homework: due }) => {
           const free = profile.freeDays.includes(toDate(date).getDay());
-          const steps = plan.filter((s) => s.date === date && s.status !== 'skipped');
-          const exams = goals.filter((g) => g.status === 'active' && g.kind === 'exam' && g.targetDate === date);
-          const due = appointments.filter((a) => a.type === 'homework' && a.date === date);
-          const minutes = steps.reduce((n, s) => n + s.minutes, 0);
+          const exams = goals.filter((g) => examGoalIds.includes(g.id));
           return (
             <Day
               key={date}
@@ -597,12 +591,12 @@ function Calendar() {
                 <Muted $small>
                   {free
                     ? 'frei'
-                    : dayTimes[date] === 0
+                    : limit === 0
                       ? 'keine Zeit'
                       : minutes
-                        ? minutes + '′' + (dayTimes[date] ? ' / ' + dayTimes[date] + '′' : '')
-                        : dayTimes[date]
-                          ? 'Zeit: ' + dayTimes[date] + '′'
+                        ? minutes + '′' + (limit ? ' / ' + limit + '′' : '')
+                        : limit
+                          ? 'Zeit: ' + limit + '′'
                           : ''}
                 </Muted>
               </Spread>

@@ -1,6 +1,7 @@
-import type { PracticeTaskView, PracticeView } from '../../../shared/views/practice.ts';
+import type { PracticeAnswerView, PracticeTaskView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry, starsOf } from '../../domain/practice/Practice.ts';
+import type { AnswerOutcome } from '../../domain/practice/types.ts';
 
 export function practiceView(practice: Practice): PracticeView {
   const run = practice.current;
@@ -39,5 +40,13 @@ export function practiceView(practice: Practice): PracticeView {
     ...(task ? { task } : {}),
     hasNext: practice.left > 0,
     complete: practice.complete,
+  };
+}
+
+export function practiceAnswerView(practice: Practice, outcome: AnswerOutcome): PracticeAnswerView {
+  return {
+    view: practiceView(practice),
+    ...(outcome.hint && !outcome.counted ? { hint: outcome.hint } : {}),
+    ...(outcome.levelChange ? { levelChange: outcome.levelChange } : {}),
   };
 }

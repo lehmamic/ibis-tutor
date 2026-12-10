@@ -68,6 +68,7 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
       },
     ],
   });
+  w.cards['w-1'] = { box: 2, last: TODAY };
   const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
   assert.deepEqual(Object.keys(stats), ['tp-a', 'tp-rest', 'tp-exam'], 'only live topics');
   const a = stats['tp-a'];
@@ -75,10 +76,23 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
   assert.equal(a.lastActive, TODAY);
   assert.equal(a.current, true);
   assert.equal(a.rate, 1 / 3);
-  assert.deepEqual(a.tagRates, { Tag: 0.5, Other: null });
+  assert.deepEqual(a.parts, [
+    { tag: 'Tag', count: 1, rate: 0.5, band: 'weak' },
+    { tag: 'Other', count: 1, rate: null, band: null },
+  ]);
+  assert.equal(a.band, 'weak');
+  assert.equal(a.knownWords, 1);
+  assert.equal(a.makingExercises, false);
   assert.deepEqual(a.blocks.fromSheets, ['Akzent'], 'only blocks still current in the subject');
   assert.equal(stats['tp-rest'].current, false, 'nobody touched it for weeks');
+  assert.deepEqual(
+    Object.keys(stats).filter((id) => stats[id].tile),
+    ['tp-a', 'tp-exam'],
+    'the current topics are the tiles',
+  );
   assert.equal(stats['tp-rest'].rate, null);
   assert.equal(stats['tp-exam'].current, true, 'an exam ahead keeps it current');
   assert.deepEqual(stats['tp-exam'].goalIds, ['g-e']);
+  assert.deepEqual(stats['tp-exam'].nextExam, { goalId: 'g-e', title: 'E', date: addDays(TODAY, 5), inDays: 5 });
+  assert.equal(stats['tp-a'].nextExam, undefined);
 });

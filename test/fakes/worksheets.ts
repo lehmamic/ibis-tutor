@@ -1,5 +1,8 @@
+import type { IAfterCommit } from '../../src/main/application/abstractions/IAfterCommit.ts';
+import type { IUnitOfWorkParticipant } from '../../src/main/application/abstractions/IUnitOfWork.ts';
 import type { IWorksheetFiles } from '../../src/main/application/abstractions/IWorksheetFiles.ts';
 import type { IWorksheetRepository } from '../../src/main/application/abstractions/IWorksheetRepository.ts';
+import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { StartQueuedJob } from '../../src/main/application/jobs/eventHandlers/StartQueuedJob.ts';
@@ -35,6 +38,8 @@ import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
+
+const runAtOnce: IAfterCommit = { run: async (_kidId, step) => void (await step()) };
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -87,24 +92,47 @@ export class InMemoryWorksheetRepository implements IWorksheetRepository {
   }
 }
 
-export class InMemoryWorksheetFiles implements IWorksheetFiles {
+export class InMemoryWorksheetFiles implements IWorksheetFiles, IUnitOfWorkParticipant {
   readonly pdfs: string[] = [];
   readonly scans: string[] = [];
+  readonly #open = new Map<string, { pdfs: string[]; scans: string[] }>();
 
-  async savePdf(_kidId: string, sheet: WorksheetRecord): Promise<void> {
-    this.pdfs.push(sheet.id);
+  begin(kidId: string): void {
+    this.#open.set(kidId, { pdfs: [], scans: [] });
+  }
+
+  #pending(kidId: string) {
+    const open = this.#open.get(kidId);
+    if (!open) throw new Error('only inside a command');
+    return open;
+  }
+
+  async addPdf(kidId: string, sheet: WorksheetRecord): Promise<void> {
+    this.#pending(kidId).pdfs.push(sheet.id);
   }
 
   pdfPath(_kidId: string, sheetId: string): string {
     return sheetId + '.pdf';
   }
 
-  scanName(sheetId: string): string {
-    return sheetId + '-scan.jpg';
+  addScan(kidId: string, sheetId: string): string {
+    const name = sheetId + '-scan.jpg';
+    this.#pending(kidId).scans.push(name);
+    return name;
   }
 
-  async saveScan(_kidId: string, name: string): Promise<void> {
-    this.scans.push(name);
+  pendingEvents(): DomainEvent[] {
+    return [];
+  }
+
+  async commit(kidId: string): Promise<void> {
+    const open = this.#pending(kidId);
+    this.pdfs.push(...open.pdfs.splice(0));
+    this.scans.push(...open.scans.splice(0));
+  }
+
+  end(kidId: string): void {
+    this.#open.delete(kidId);
   }
 }
 
@@ -122,7 +150,7 @@ export const sheetTask = (i: number, over: Partial<Task> = {}): Task => ({
   ...over,
 });
 
-export function worksheetWorld(w: ReturnType<typeof practiceWorld>) {
+export function worksheetWorld(w: ReturnType<typeof practiceWorld>, afterCommit: IAfterCommit = runAtOnce) {
   const worksheets = new InMemoryWorksheetRepository();
   const files = new InMemoryWorksheetFiles();
   w.content.repository.tasks = [1, 2, 3, 4, 5].map((i) => sheetTask(i));
@@ -136,6 +164,7 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>) {
         opened.push(f);
       },
     },
+    afterCommit,
     window: {
       news: (a) => {
         news.push(a);
@@ -159,7 +188,8 @@ const KID = 'kim';
 
 export function worksheetMediator() {
   const w = practiceWorld();
-  const ws = worksheetWorld(w);
+  const afterCommit = new AfterCommitQueue({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
+  const ws = worksheetWorld(w, afterCommit);
   const events = new RecordingEventLog();
   const started: string[] = [];
   const order: string[] = [];
@@ -197,9 +227,12 @@ export function worksheetMediator() {
         w.progress,
         w.content.repository,
         w.jobs,
+        ws.files,
         ws.worksheets,
         w.practices,
+        afterCommit,
       ],
+      afterCommitSteps: afterCommit,
       events,
       eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, ws.worksheetDeps.window)],
     }),

@@ -9,6 +9,8 @@ import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './ev
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
 export const SHEET_TASKS = { min: 4, max: 20 } as const;
+export const SHEET_TITLE_LENGTH = 80;
+export const SHEET_FOCUS = { items: 10, length: 60 } as const;
 
 // Why no I, O, 0, 1: they look alike in handwriting.
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,6 +33,31 @@ function judge(t: Task, read: string): CheckResult {
 
 export type CheckCount = { right: number; total: number; unsure: number[] };
 
+export function checkCount(items: Pick<WorksheetItemResult, 'n' | 'correct'>[]): CheckCount {
+  const counted = items.filter((i) => i.correct !== null);
+  return {
+    right: counted.filter((i) => i.correct).length,
+    total: counted.length,
+    unsure: items.filter((i) => i.correct === null).map((i) => i.n),
+  };
+}
+
+function clippedFocus(focus: readonly string[] | undefined): string[] {
+  return (focus ?? [])
+    .map((f) => f.trim())
+    .filter(Boolean)
+    .map((f) => f.slice(0, SHEET_FOCUS.length))
+    .slice(0, SHEET_FOCUS.items);
+}
+
+function clipped(sheet: Omit<WorksheetRecord, 'status'>): Omit<WorksheetRecord, 'status'> {
+  const { focus, ...rest } = sheet;
+  const items = clippedFocus(focus);
+  return { ...rest, title: sheet.title.trim().slice(0, SHEET_TITLE_LENGTH), ...(items.length ? { focus: items } : {}) };
+}
+
+export const isOpenSheet = (sheet: { status: string }): boolean => sheet.status !== 'checked';
+
 export class Worksheet extends Entity {
   #sheet: WorksheetRecord;
 
@@ -43,7 +70,8 @@ export class Worksheet extends Entity {
     return new Worksheet(kidId, sheet);
   }
 
-  static create(kidId: string, sheet: Omit<WorksheetRecord, 'status'>, random: () => number = Math.random): Worksheet {
+  static create(kidId: string, given: Omit<WorksheetRecord, 'status'>, random: () => number = Math.random): Worksheet {
+    const sheet = clipped(given);
     const n = sheet.tasks.length;
     if (n < SHEET_TASKS.min || n > SHEET_TASKS.max)
       throw new Error(`A worksheet has ${SHEET_TASKS.min} to ${SHEET_TASKS.max} tasks (now ${n}).`);
@@ -147,9 +175,7 @@ export class Worksheet extends Entity {
 
   recordCheck(items: WorksheetItemResult[], sessionFile: string, step?: { id: string; title: string }): CheckCount {
     const s = this.#sheet;
-    const counted = items.filter((i) => i.correct !== null);
-    const right = counted.filter((i) => i.correct).length;
-    const unsure = items.filter((i) => i.correct === null).map((i) => i.n);
+    const { right, total, unsure } = checkCount(items);
     const formNotes = items.flatMap((i) => (i.correct && i.note ? [{ n: i.n, note: i.note }] : []));
     Object.assign(s, { status: 'checked', check: items, sessionFile });
     const event: WorksheetChecked = {
@@ -157,13 +183,13 @@ export class Worksheet extends Entity {
       sheetId: s.id,
       code: s.code,
       right,
-      total: counted.length,
+      total,
       unsure,
       ...(formNotes.length ? { formNotes } : {}),
       ...(step ? { step } : {}),
     };
     this.raise(event);
-    return { right, total: counted.length, unsure };
+    return { right, total, unsure };
   }
 
   clarify(n: number, correct: boolean): SessionTask {

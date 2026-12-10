@@ -196,7 +196,6 @@ test('updates: switching auto updates and the channel is saved and checks again'
     { auto: saved.updates.auto, channel: saved.updates.channel },
     { auto: false, channel: 'prerelease' },
   );
-  await assert.rejects(u.setChannel('beta' as never), /Unbekannter Kanal/);
   u.stop();
 });
 

@@ -15,7 +15,11 @@ const EMPTY: TopicStat = {
   lastActive: '',
   current: false,
   rate: null,
-  tagRates: {},
+  band: null,
+  parts: [],
+  knownWords: 0,
+  makingExercises: false,
+  tile: false,
 };
 
 const pick = <T extends { id: string }>(items: T[], ids: string[]): T[] => {
@@ -37,7 +41,12 @@ export function useTopicStats() {
       lastActive: (t: TopicRef) => of(t).lastActive,
       isCurrent: (t: TopicRef) => of(t).current,
       rate: (t: TopicRef) => of(t).rate,
-      tagRate: (t: TopicRef, tag: string) => of(t).tagRates[tag] ?? null,
+      band: (t: TopicRef) => of(t).band,
+      parts: (t: TopicRef) => of(t).parts,
+      knownWords: (t: TopicRef) => of(t).knownWords,
+      nextExam: (t: TopicRef) => of(t).nextExam,
+      makingExercises: (t: TopicRef) => of(t).makingExercises,
+      isTile: (t: TopicRef) => of(t).tile,
     };
   }, [stats, tasks, words, material, goals]);
 }

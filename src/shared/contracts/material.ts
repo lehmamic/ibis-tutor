@@ -4,6 +4,10 @@ export const savedName = (stamp: string, index: number, name: string): string =>
 export const uploadedName = (file: string): string =>
   (file.includes('~') ? file.slice(file.indexOf('~') + 1) : file.replace(/^\d{13}-/, '')) || file;
 
+export const MIN_MATERIAL_TEXT = 10;
+export const MAX_MATERIAL_TEXT = 4000;
+export const TOO_SHORT_TEXT = `Schreib mindestens ${MIN_MATERIAL_TEXT} Zeichen.`;
+
 export const MATERIAL_FILE = /\.(jpe?g|png|heic|pdf)$/i;
 export const MATERIAL_ACCEPT = '.jpg,.jpeg,.png,.heic,.pdf';
 export const MAX_MATERIAL_FILES = 20;

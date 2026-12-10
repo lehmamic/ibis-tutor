@@ -48,7 +48,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
 
   const countWaiting = useCallback(async () => {
     const all = await Promise.all(kids.map((k) => ibis.inbox(k.id)));
-    setWaiting(all.flat().filter((j) => j.status === 'waiting' && j.kind !== 'worksheet-check').length);
+    setWaiting(all.flat().filter((j) => j.actions.waitsForParents).length);
   }, [kids]);
   useEffect(() => {
     void countWaiting();

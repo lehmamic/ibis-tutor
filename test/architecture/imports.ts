@@ -255,6 +255,14 @@ const isMediatorOrRequest = (i: Extract<Import, { kind: 'file' }>) =>
   (/^src\/main\/application\/[^/]+\/(commands|queries)\//.test(i.target) &&
     !i.names.some((name) => name === '*' || name === 'default' || name.endsWith('Handler')));
 
+const isCompositionRoot = (file: string) =>
+  file === 'src/main/presentation/compositionRoot.ts' || file.startsWith('src/main/presentation/handlers/');
+
+const isRegistration = (i: Import) =>
+  i.kind === 'file' &&
+  withoutExtension(i.target) === 'src/main/application/behaviors/createMediator' &&
+  i.names.some((name) => name === 'register' || name === 'createMediator' || name === '*');
+
 const IN_LAYER_WHY =
   'Every file of the main process lives in one of the four layers, so its place says what it may know.';
 const SHARED_WHY =
@@ -324,10 +332,16 @@ export const RULES: Rule[] = [
     ['presentation'],
     'IPC channels and MCP tools only send commands and queries, so checks, permissions and saving cannot be skipped (ADR-002).',
     (i, source) =>
-      source.file === 'src/main/presentation/compositionRoot.ts' ||
+      isCompositionRoot(source.file) ||
       i.kind !== 'file' ||
       ['presentation', 'shared-contracts', 'shared-views'].includes(i.area) ||
       isMediatorOrRequest(i),
+  ),
+  layerRule(
+    'register-only-in-presentation',
+    ['domain', 'application', 'infrastructure', 'entry'],
+    'The composition root decides which handler answers which request; a use case never wires the mediator itself.',
+    (i, source) => source.file.startsWith('src/main/application/behaviors/') || !isRegistration(i),
   ),
   layerRule(
     'renderer-contracts-only',
