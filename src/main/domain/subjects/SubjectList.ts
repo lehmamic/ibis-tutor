@@ -119,8 +119,14 @@ export class SubjectList extends Entity {
     this.#subjects = this.#subjects.filter((s) => s.id !== id);
   }
 
-  setLevel(subjectId: string, level: number): void {
+  setLevel(subjectId: string, level: number, sessionId?: string): void {
     const subject = this.#subjects.find((s) => s.id === subjectId);
-    if (subject) subject.level = level;
+    if (!subject) return;
+    subject.level = level;
+    if (sessionId !== undefined) subject.levelSession = sessionId;
+  }
+
+  levelMovedBy(subjectId: string, sessionId: string): boolean {
+    return this.#subjects.find((s) => s.id === subjectId)?.levelSession === sessionId;
   }
 }

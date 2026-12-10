@@ -89,3 +89,12 @@ test('the level of a subject', () => {
   assert.equal(l.byId('fr')?.level, 3);
   assert.deepEqual(l.toFiles().subjects[0].level, 3);
 });
+
+test('a level moved by a session remembers that session, so the same finish does not move it again', () => {
+  const l = list(subject('fr', 'Französisch'));
+  l.setLevel('fr', 2, 'run-1');
+  assert.equal(l.toFiles().subjects[0].levelSession, 'run-1');
+  assert.ok(l.levelMovedBy('fr', 'run-1'));
+  assert.ok(!l.levelMovedBy('fr', 'run-2'));
+  assert.ok(!l.levelMovedBy('mathe', 'run-1'));
+});
