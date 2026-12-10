@@ -1,12 +1,13 @@
 // ListTasks.ts – Approved tasks of a subject for Ibis (list_tasks): with how often they went right or wrong lately.
-// topicIds: only these topics (the scope of a step, a goal or a topic; GetPracticeScope).
+// stepId: only what that step practises; topicId: only that topic (scopeFor.ts).
 import { z } from "zod";
 import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
 import type { TaskFilter } from "../../abstractions/IContentLibrary.ts";
 import type { IbisDeps } from "../IbisDeps.ts";
+import { scopeFor } from "../../topics/scopeFor.ts";
 import { kidId, toolArgs } from "../../schemas.ts";
 
-const schema = z.object({ kidId, subjectId: z.string(), filter: toolArgs<TaskFilter>(), topicIds: z.array(z.string()).optional() });
+const schema = z.object({ kidId, subjectId: z.string(), filter: toolArgs<TaskFilter>(), stepId: z.string().optional(), topicId: z.string().optional() });
 type Input = z.output<typeof schema>;
 
 export const ListTasksQuery = defineQuery<object>()("ListTasks", schema);
@@ -18,7 +19,8 @@ export class ListTasksQueryHandler implements RequestHandler<Input, object> {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return this.deps.library.listTasks(input.kidId, input.subjectId, input.filter, input.topicIds);
+  async handle(input: Input): Promise<object> {
+    const topicIds = await scopeFor(this.deps, input.kidId, input.subjectId, input);
+    return this.deps.library.listTasks(input.kidId, input.subjectId, input.filter, topicIds);
   }
 }

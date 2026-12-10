@@ -86,6 +86,13 @@ test("talk tools: goals, plan, steps", async () => {
   const typo = await call("list_tasks", { subjectId: "fr", topicId: "tp-typo" });
   assert.ok(typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text), "a wrong topic id is an error, not an empty list");
   assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
+  // the scope is found by the query: one topic, or what a step practises (here the whole subject: the goal has no
+  // topics any more)
+  assert.deepEqual((await call("list_tasks", { subjectId: "fr", topicId: topic.id })).json().tasks, [], "t-1 has no topic");
+  const topicStep = (await storage.readKidFile(KID, "plan.json", [])).find((s) => s.goalId === topicGoal.id)!;
+  assert.deepEqual((await call("list_tasks", { subjectId: "fr", stepId: topicStep.id })).json().tasks.map((t: { id: string }) => t.id), ["t-1"]);
+  assert.deepEqual((await call("list_due_words", { subjectId: "fr", stepId: topicStep.id })).json().map((w: { id: string }) => w.id), ["w-1"]);
+  assert.match((await call("list_due_words", { subjectId: "fr", stepId: "s-gone" })).text, /Unknown step s-gone for subject fr/);
 });
 
 test("talk tools: a free worksheet for a goal keeps its goal and focus", async () => {

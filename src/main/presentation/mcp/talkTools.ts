@@ -11,7 +11,6 @@ import { UpdateGoalCommand } from "../../application/goals/commands/UpdateGoal.t
 import { RemoveGoalCommand } from "../../application/goals/commands/RemoveGoal.ts";
 import { PlanGoalCommand } from "../../application/goals/commands/PlanGoal.ts";
 import { UpdatePlanStepCommand } from "../../application/goals/commands/UpdatePlanStep.ts";
-import { GetPracticeScopeQuery } from "../../application/topics/queries/GetPracticeScope.ts";
 import { GetTalkOverviewQuery } from "../../application/ibis/queries/GetTalkOverview.ts";
 import { TalkSayCommand } from "../../application/ibis/commands/TalkSay.ts";
 import { WriteNoteCommand } from "../../application/ibis/commands/WriteNote.ts";
@@ -71,15 +70,13 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
     (a) => ibis.send(UpdatePlanStepCommand, { ...a, kidId: id }));
 
   // The scope asked for: a step's (its topic, else its goal's topics), or one topic, else the whole subject.
-  const scopeOf = (subjectId: string, a: { stepId?: string; topicId?: string }) =>
-    ibis.send(GetPracticeScopeQuery, { kidId: id, subjectId, ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}) });
   tool("list_tasks", "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",
     { subjectId: z.string(), stepId: z.string().optional(), topicId: z.string().optional(), topic: z.string().optional(), level: z.number().int().min(1).max(5).optional(), limit: z.number().int().min(1).max(60).optional() },
-    async (a) => ibis.send(ListTasksQuery, { kidId: id, subjectId: a.subjectId, filter: a, topicIds: await scopeOf(a.subjectId, a) }));
+    (a) => ibis.send(ListTasksQuery, { kidId: id, subjectId: a.subjectId, filter: a, ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}) }));
 
   tool("list_due_words", "Flashcard words of a subject that are due today (spaced repetition). stepId or topicId: only the words of what that step practises, or of that topic.",
     { subjectId: z.string(), stepId: z.string().optional(), topicId: z.string().optional(), limit: z.number().int().min(1).max(30).optional() },
-    async (a) => ibis.send(ListDueWordsQuery, { kidId: id, subjectId: a.subjectId, limit: a.limit, topicIds: await scopeOf(a.subjectId, a) }));
+    (a) => ibis.send(ListDueWordsQuery, { kidId: id, subjectId: a.subjectId, limit: a.limit, ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}) }));
 
   const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
   tool("create_worksheet", "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. What it may hold: a step's sheet only tasks of what the step practises (its topic, else its goal's topics; list_tasks with stepId), a goal's free sheet only tasks of the goal's topics; a goal without topics, the whole subject. topicId: the topic a free sheet is about (else the one all its tasks come from). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",

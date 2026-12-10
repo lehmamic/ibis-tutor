@@ -272,7 +272,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const worksheetDeps: WorksheetDeps = {
     worksheets, files: fileWorksheets(screen), opener: screen, window: screen, subjects, topics, goals, progress, jobs, clock: systemClock, ids: idGenerator, actor: actors,
   };
-  const ibisDeps: IbisDeps = { ibis, library: contentLibrary };
+  const ibisDeps: IbisDeps = { ibis, library: contentLibrary, topics, goals };
   const behaviors = standardBehaviors({
     logger: consoleLogger,
     actor: actors,
