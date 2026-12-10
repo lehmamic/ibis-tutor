@@ -1,6 +1,6 @@
 // IbisPanel.tsx – Ibis sits next to you on every page.
 // Messages from Ibis, your messages, and answer buttons when Ibis asks something.
-// What you write goes to the engine room (src/main/ibis/host.ts), which passes it to Claude.
+// What you write goes to the engine room (src/main/ibis/IbisHost.ts), which passes it to Claude.
 // When Claude Code is missing or not logged in, the panel says so and opens the same setup as the settings (ClaudeSetup).
 import { Fragment, useEffect, useRef, useState } from 'react';
 

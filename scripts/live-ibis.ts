@@ -28,8 +28,8 @@ const learning = {
 const { worksheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
 const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
 const { startConversation } = await import(repo + '/src/main/infrastructure/claude/claude.ts');
-const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/server.ts');
-const { IbisHost } = await import(repo + '/src/main/infrastructure/ibis/host.ts');
+const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
+const { IbisHost } = await import(repo + '/src/main/infrastructure/ibis/IbisHost.ts');
 import type { Task } from '../src/shared/views/content.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
 

@@ -15,10 +15,10 @@ import { startConversation } from '../claude/claude.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
 import { claudeModel } from '../settings/settings.ts';
-import { IbisHost } from './host.ts';
-import type { PracticeEpisode } from './practice.ts';
-import { episodeFor, IbisServer, type RegisterTools } from './server.ts';
-import type { TalkEpisode } from './talk.ts';
+import { IbisHost } from './IbisHost.ts';
+import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
+import type { PracticeEpisode } from './PracticeEpisode.ts';
+import type { TalkEpisode } from './TalkEpisode.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;

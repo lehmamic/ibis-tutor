@@ -11,8 +11,8 @@ import type { AddressInfo } from 'node:net';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
-import type { PracticeEpisode } from './practice.ts';
-import type { TalkEpisode } from './talk.ts';
+import type { PracticeEpisode } from './PracticeEpisode.ts';
+import type { TalkEpisode } from './TalkEpisode.ts';
 
 type AnyEpisode = TalkEpisode | PracticeEpisode;
 

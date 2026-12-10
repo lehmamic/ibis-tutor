@@ -227,7 +227,7 @@ test('an open topic practice keeps its tasks when the topic is merged or its mat
   const [a] = await read('topics.json');
   const b = await kidTopics.addTopic(KID, 'fr', 'Unité 2');
   const c = await kidTopics.addTopic(KID, 'fr', 'Unité 3');
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/practice.ts');
+  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   const ep = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: [a.id] });
   const listed = (await ep.listTasks({})) as { tasks: { id: string }[] };
   assert.equal(listed.tasks.length, 1);
@@ -276,7 +276,7 @@ test('a topic practice works with a broken topics.json', async () => {
     null,
     { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '' },
   ] as never);
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/practice.ts');
+  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   const ep = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: ['tp-a'] });
   const learner = (await ep.learner()) as { thisSession: { onlyTopics?: string[] } };
   assert.deepEqual(learner.thisSession.onlyTopics, ['Unité 2']);
@@ -311,7 +311,7 @@ test('a practice never shows a task of another subject, even one it listed befor
       hint: '',
     },
   ]);
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/practice.ts');
+  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   const ep = new PracticeEpisode(KID, null, { onView: () => {}, onFinished: () => {} });
   await ep.chooseSubject('fr');
   await ep.listTasks({});

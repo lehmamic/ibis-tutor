@@ -17,7 +17,7 @@ const learning = {
   ...(await import('../src/main/infrastructure/system/ids.ts')),
 };
 const goals = await import('./helpers/goals.ts');
-const { IbisHost } = await import('../src/main/infrastructure/ibis/host.ts');
+const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { addDays, today } = await import('../src/shared/contracts/dates.ts');
 
 const KID = 'kim-review';
@@ -193,7 +193,7 @@ test('I7: the user interface never writes a file: every change goes through a ch
 
 test('an MCP tool finds only the running conversation of its token, and only for its own kid', async () => {
   const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
-  const { IbisServer } = await import('../src/main/infrastructure/ibis/server.ts');
+  const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
   const sessions = new IbisSessions(() => {}, {
     push() {},
     openPage() {},

@@ -16,7 +16,7 @@ import { takeEvents } from '../events/eventFile.ts';
 import * as storage from '../persistence/storage.ts';
 import { mediatorFor } from '../system/mediator.ts';
 import { listWorksheets } from '../worksheets/JsonWorksheetRepository.ts';
-import { Episode } from './episode.ts';
+import { Episode } from './Episode.ts';
 import { appendJournal, readJournal } from './FileJournal.ts';
 import { forget } from './transcript.ts';
 

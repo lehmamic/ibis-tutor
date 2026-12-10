@@ -28,7 +28,7 @@ import { findTopic, readTopics, scopeText } from '../content/topics.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import { kidFolder, readKidFile } from '../persistence/storage.ts';
 import { mediatorFor } from '../system/mediator.ts';
-import { PracticeEpisode } from './practice.ts';
+import { PracticeEpisode } from './PracticeEpisode.ts';
 import {
   freshPrompt,
   greetPrompt,
@@ -38,7 +38,7 @@ import {
   TALK_INSTRUCTIONS,
   warmPrompt,
 } from './prompts.ts';
-import { TalkEpisode } from './talk.ts';
+import { TalkEpisode } from './TalkEpisode.ts';
 import { currentNumber, record, toJournal, type TranscriptFrom } from './transcript.ts';
 
 export const TALK_IDLE_MS = 15 * 60_000;

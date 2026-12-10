@@ -141,7 +141,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
 }
 
 // ---------- Ibis ----------
-// The panel view comes from the engine room (src/main/ibis/host.ts) whenever something changes.
+// The panel view comes from the engine room (src/main/ibis/IbisHost.ts) whenever something changes.
 // The app pages have their own names; Ibis uses these (IBIS_PAGES).
 const TO_IBIS: Record<string, string> = {
   overview: 'today',

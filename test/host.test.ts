@@ -17,7 +17,7 @@ const learning = {
   ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
   ...(await import('../src/main/infrastructure/system/ids.ts')),
 };
-const { IbisHost } = await import('../src/main/infrastructure/ibis/host.ts');
+const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const transcript = await import('../src/main/infrastructure/ibis/transcript.ts');
 await import('../src/main/presentation/compositionRoot.ts'); // plugs the mediator in (a practice saves through it)
 

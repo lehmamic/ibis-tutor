@@ -209,7 +209,7 @@ import { FileTopicContent } from '../infrastructure/content/FileTopicContent.ts'
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
 import { contentLibrary } from '../infrastructure/ibis/library.ts';
-import { recoverPractice } from '../infrastructure/ibis/practice.ts';
+import { recoverPractice } from '../infrastructure/ibis/PracticeEpisode.ts';
 import { toJournal } from '../infrastructure/ibis/transcript.ts';
 import { FileJobContent } from '../infrastructure/jobs/FileJobContent.ts';
 import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';

@@ -30,7 +30,7 @@ import * as storage from '../persistence/storage.ts';
 import { runningPractices } from '../practice/FileRunningPractices.ts';
 import { consoleLogger } from '../system/ConsoleLogger.ts';
 import { mediatorFor } from '../system/mediator.ts';
-import { Episode } from './episode.ts';
+import { Episode } from './Episode.ts';
 import { listDueWords, listTasks } from './library.ts';
 
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');

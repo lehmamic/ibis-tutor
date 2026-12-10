@@ -15,8 +15,8 @@ import type { TutorView } from '../src/shared/views/ibis.ts';
 const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tutor-'));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
-const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/practice.ts');
-const { IbisServer } = await import('../src/main/infrastructure/ibis/server.ts');
+const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
+const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
 
 const KID = 'kim-test';
@@ -308,7 +308,7 @@ test('an interrupted practice is saved at the next start', async () => {
     ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
     ...(await import('../src/main/infrastructure/system/ids.ts')),
   };
-  const { recoverPractice } = await import('../src/main/infrastructure/ibis/practice.ts');
+  const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, 'fr', noHooks());
   await session.showTask({ taskId: 't-1' });
@@ -332,7 +332,7 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
     ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
     ...(await import('../src/main/infrastructure/system/ids.ts')),
   };
-  const { recoverPractice } = await import('../src/main/infrastructure/ibis/practice.ts');
+  const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } }); // a goal without topics: the whole subject, but still the goal
   await session.showTask({ taskId: 't-1' });
