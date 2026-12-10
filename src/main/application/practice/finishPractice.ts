@@ -1,4 +1,4 @@
-import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
+import { practisedAlone } from '../../domain/goals/stepRules.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
@@ -52,24 +52,23 @@ export async function finishPractice(
       ? info.topicIds[0]
       : undefined;
   const step = info.stepId && !options.recovered ? goals.step(info.stepId) : undefined;
-  const ticks = !!step && (info.kind === 'ibis' || (practice.complete && ALONE_KINDS.includes(step.state.kind)));
+  const ticks = !!step && (info.kind === 'ibis' || (practice.complete && practisedAlone(step.state.kind)));
   const stepId = info.kind === 'ibis' ? info.stepId : ticks ? step!.id : undefined;
   const session = practice.toSession(deps.clock.now(), { summary: options.summary, stepId, goalId, topicId });
+  const { sessionId } = practice;
   if (session) {
-    deps.sessions.add(kidId, session);
+    deps.sessions.add(kidId, session, sessionId);
     const progress = await deps.progress.load(kidId);
-    progress.record(session, deps.clock.today());
+    progress.record(session, deps.clock.today(), sessionId);
     result.profile = progress.state as Profile;
-    const words = session.tasks.filter((t) => t.wordId);
+    const words = session.tasks.flatMap((t) => (t.wordId ? [{ wordId: t.wordId, correct: t.correct }] : []));
     if (words.length) {
       const deck = await deps.flashcards.load(kidId);
-      for (const t of words) deck.answer(t.wordId!, t.correct, deps.clock.today());
+      if (sessionId === undefined) for (const w of words) deck.answer(w.wordId, w.correct, deps.clock.today());
+      else deck.answerSession(sessionId, words, deps.clock.today());
     }
     const wanted = info.kind === 'alone' ? practice.levelChange : options.level;
-    if (subject && wanted !== undefined) {
-      const level = subjectLevelAfter(subject.level, wanted);
-      if (level !== subject.level) (await deps.subjects.load(kidId)).setLevel(subject.id, level);
-    }
+    if (subject && wanted !== undefined) await moveLevel(deps, kidId, subject.id, wanted, sessionId);
   }
   if (ticks && step) {
     step.update({ status: 'done', result: { right, total: runs.length } }, deps.clock.now());
@@ -82,6 +81,20 @@ export async function finishPractice(
   );
   practice.finish(subject ? { subjectName: subject.name, covers } : undefined, options.recovered);
   return result;
+}
+
+async function moveLevel(
+  deps: PracticeDeps,
+  kidId: string,
+  subjectId: string,
+  wanted: number,
+  sessionId: string | undefined,
+): Promise<void> {
+  const subjects = await deps.subjects.load(kidId);
+  const current = subjects.byId(subjectId);
+  if (!current || (sessionId !== undefined && subjects.levelMovedBy(subjectId, sessionId))) return;
+  const level = subjectLevelAfter(current.level, wanted);
+  if (level !== current.level) subjects.setLevel(subjectId, level, sessionId);
 }
 
 export async function finishOpenPractice(deps: PracticeDeps, kidId: string, kind: PracticeKind): Promise<boolean> {

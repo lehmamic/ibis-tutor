@@ -18,10 +18,10 @@ import { createMediator } from '../../src/main/application/behaviors/createMedia
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { StartIbisPracticeCommand } from '../../src/main/application/ibis/commands/StartIbisPractice.ts';
 import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
-import { ibisHandlers } from '../../src/main/application/ibis/ibisHandlers.ts';
-import { workspaceHandlers } from '../../src/main/application/workspace/workspaceHandlers.ts';
 import type { Profile } from '../../src/main/domain/kids/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
+import { ibisHandlers } from '../../src/main/presentation/handlers/ibisHandlers.ts';
+import { workspaceHandlers } from '../../src/main/presentation/handlers/workspaceHandlers.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { IbisPage } from '../../src/shared/contracts/inputs.ts';
 import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
@@ -334,14 +334,14 @@ type ToolInput<A> = { kidId: string; token: string; args: A };
 export function ibisWorld() {
   const w = practiceWorld();
   seed(w);
-  const ws = worksheetWorld(w);
+  const errors: string[] = [];
+  const afterCommit = new AfterCommitQueue(errorsInto(errors));
+  const ws = worksheetWorld(w, afterCommit);
   const ibis = new FakeIbisSessions();
   const journal: JournalEntry[] = [];
   const ibisEvents: IbisEvent[] = [];
-  const errors: string[] = [];
   const profiles = new InMemoryProfileRepository(new Map([[KID, profile()]]));
   let seconds = 0;
-  const afterCommit = new AfterCommitQueue(errorsInto(errors));
   const commits = new FailingCommit();
   const workspace = workspaceRepositories();
   const deps: IbisDeps = {
@@ -393,6 +393,7 @@ export function ibisWorld() {
         w.content.repository,
         ...workspaceParticipants(workspace),
         w.jobs,
+        ws.files,
         ws.worksheets,
         commits,
         w.practices,

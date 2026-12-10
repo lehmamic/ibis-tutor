@@ -54,7 +54,7 @@ If the app is in another place (for example `~/Applications`), type `xattr -dr c
 
 Or without the terminal: open the app once and close the message, then go to System Settings → Privacy & Security → «Dennoch öffnen» (Open Anyway), confirm with the Mac password and click «Dennoch öffnen» again in the next message. The button only shows up for about an hour after the start attempt; if it is gone, open the app again.
 
-The `.dmg` files from the build runs of the pull requests are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
+The `.dmg` files from the full build runs of the pull requests (label `full-build`) are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
 
 ## Starting
 
@@ -64,7 +64,8 @@ npm run dev        # start the app for development (changes show right away when
 npm start          # build the finished app and start it
 npm run dist       # pack and sign the app: release/Ibis-Tutor-<version>-mac-universal.dmg (on the Mac, stops without a certificate in the keychain)
 npm run dist:unsigned  # the same without an Apple certificate (only signed ad hoc)
-npm run dist:nosign    # without any signature, this is how the build of the pull requests packs (does not start on Apple Silicon)
+npm run dist:nosign    # without any signature, this is how the full build of a pull request packs (does not start on Apple Silicon)
+npm run pack:smoke -- --mac --arm64  # only the app folder for one architecture, how every pull request checks packing
 npm test           # automatic tests of the logic
 npm run typecheck  # TypeScript 7 checks all files (ESLint reads the types through TypeScript 6, see ADR-007)
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
@@ -78,7 +79,7 @@ For the Claude functions, [Claude Code](https://claude.com/claude-code) must be 
 
 During development the app runs in the Electron program from `node_modules`. So that the Mac shows «Ibis Tutor» with our icon in the menu bar and at Cmd-Tab instead of «Electron», `scripts/dev-app-name.ts` renames this program after every `npm install` and signs it again (only on the Mac, only in `node_modules`).
 
-The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. `location.json` also keeps a copy of the parents' password fingerprint: when the chosen folder is missing, the app never makes a new one there, and going back to the standard folder needs the password. Inside the data folder: `version.json` (format version), `backups/` (before migrations), `parents.json`, `settings.json`, `deleted/`, `claude-plugin/`, and per child `kids/<id>/` with `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/` and `worksheets/`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
+The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. `location.json` also keeps a copy of the parents' password fingerprint: when the chosen folder is missing, the app never makes a new one there, and going back to the standard folder needs the password. Inside the data folder: `version.json` (format version), `backups/` (before migrations), `parents.json`, `settings.json`, `deleted/`, `claude-plugin/`, and per child `kids/<id>/` with `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`). To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
 
 ## Parents profile and settings
 
@@ -110,7 +111,9 @@ Anyone using the app can report a bug, a wish or a question as an issue in the p
 
 Two workflows run on GitHub (`.github/workflows/`):
 
-- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `lint`, `format:check`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
+- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). The checks run at the same time, each as its own job on Linux: `Typecheck`, `Lint`, `Format` (`format:check`) and `Test`. Next to them, `Pack (smoke, mac arm64)` packs the app on a Mac for Apple Silicon only, as a folder without `.dmg` and without signing (`npm run pack:smoke -- --mac --arm64`); it only shows that packing works and keeps nothing. A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing (Markdown in `claude-plugin/` and `.agents/` ships in the app and counts as code). `All checks` waits for all jobs and is green when none failed; it is the one check to require before a merge.
+- **Full build**: give the pull request the label `full-build` (or start Actions → Build → Run workflow), also on a pull request that changes only docs. Then `Build (mac)` packs the universal `.dmg` and `.zip` after the checks, without signing, and attaches them to the run under «Artifacts» (`ibis-tutor-mac-unsigned`). They do not start on Apple Silicon; to try the app on the Mac, use `npm run dist:unsigned`.
+- **Warm caches**: after every merge to `main`, `Warm caches` fills the caches for `node_modules` and the Electron downloads, so a new pull request starts with warm caches (a pull request can only read its own caches and those of `main`).
 - **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Bump the version first, otherwise the workflow stops because the tag already exists.
 
 Windows comes later: `electron-builder.yml` already has a `win` part; the build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).

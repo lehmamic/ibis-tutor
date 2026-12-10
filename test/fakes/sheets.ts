@@ -1,4 +1,7 @@
+import type { z } from 'zod';
+
 import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
+import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import {
@@ -21,7 +24,7 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
-import type { ComposedSheet } from '../../src/main/application/worksheets/composeWorksheet.ts';
+import type { composedSheetArgs } from '../../src/main/application/worksheets/composeWorksheet.ts';
 import type { SheetByRule } from '../../src/main/application/worksheets/makeWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
@@ -36,7 +39,7 @@ import { StorageLockManager } from '../../src/main/infrastructure/persistence/St
 import { JsonProgressRepository } from '../../src/main/infrastructure/practice/JsonProgressRepository.ts';
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
-import { fileWorksheets } from '../../src/main/infrastructure/worksheets/FileWorksheets.ts';
+import { FileWorksheets } from '../../src/main/infrastructure/worksheets/FileWorksheets.ts';
 import {
   JsonWorksheetRepository,
   writeWorksheet,
@@ -61,9 +64,12 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
   const jobs = new JsonJobRepository(subjects);
   const sessions = new JsonSessionRepository();
   const content = new JsonContentRepository();
+  const files = new FileWorksheets({ print });
+  const afterCommit = new AfterCommitQueue({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   const deps: WorksheetDeps = {
     worksheets,
-    files: fileWorksheets({ print }),
+    files,
+    afterCommit,
     opener: {
       open: (f) => {
         opened.push(f);
@@ -95,11 +101,14 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
       actor: who,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, sessions, progress, content, jobs, worksheets],
+      participants: [subjects, topics, goals, sessions, progress, content, jobs, files, worksheets, afterCommit],
       events: eventLog,
+      afterCommitSteps: afterCommit,
     }),
   );
 }
+
+type ComposedSheet = z.input<z.ZodObject<typeof composedSheetArgs>>;
 
 export async function createWorksheet(kidId: string, input: ComposedSheet, print?: Print): Promise<WorksheetRecord> {
   const made = await mediator('ibis', print).send(ComposeWorksheetCommand, { kidId, sheet: input });

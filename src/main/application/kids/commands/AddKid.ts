@@ -8,6 +8,8 @@ import { checkAvatar } from '../avatar.ts';
 import type { KidDeps } from '../KidDeps.ts';
 import { SUBJECT_TEMPLATES } from '../subjectTemplates.ts';
 
+const isTemplate = (s: unknown): s is string => typeof s === 'string' && Object.hasOwn(SUBJECT_TEMPLATES, s);
+
 const schema = z.object({
   nickname: text(20),
   avatar: z.unknown().optional(),
@@ -15,7 +17,10 @@ const schema = z.object({
   grade: text(30),
   about: text(200),
   maxMinutes: z.unknown().optional(),
-  subjects: z.unknown().optional(),
+  subjects: z
+    .unknown()
+    .optional()
+    .transform((v) => (Array.isArray(v) ? v.filter(isTemplate) : [])),
 });
 type Input = z.output<typeof schema>;
 
@@ -40,10 +45,14 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
       about: input.about,
       maxMinutes: input.maxMinutes,
     });
-    const ticked = Array.isArray(input.subjects) ? input.subjects : [];
-    const chosen: Subject[] = ticked
-      .filter((s): s is string => typeof s === 'string' && Object.hasOwn(SUBJECT_TEMPLATES, s))
-      .map((s) => ({ id: s, ...SUBJECT_TEMPLATES[s], book: '', level: 1, stumblingBlocks: [], material: 0 }));
+    const chosen: Subject[] = input.subjects.map((s) => ({
+      id: s,
+      ...SUBJECT_TEMPLATES[s],
+      book: '',
+      level: 1,
+      stumblingBlocks: [],
+      material: 0,
+    }));
     await this.deps.profiles.create(profile);
     await this.deps.subjects.create(profile.id, chosen);
     return profile;

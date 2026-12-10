@@ -230,7 +230,6 @@ export function createUpdater(o: UpdaterOptions) {
       return view();
     },
     async setChannel(next: UpdateChannel): Promise<UpdateView> {
-      if (next !== 'stable' && next !== 'prerelease') throw new KidError('Unbekannter Kanal.');
       if (envChannel !== undefined) throw new KidError('Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.');
       await change({ channel: next });
       if (!o.available) return view();

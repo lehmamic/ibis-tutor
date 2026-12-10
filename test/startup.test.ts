@@ -45,7 +45,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
     send() {},
     openWindow() {
       order.push('window');
-      kidAnswer = channels.get('today:summary')!({}, KID).then(() => (preparedBeforeAnswer = kidsPrepared()));
+      kidAnswer = channels.get('plan:view')!({}, KID).then(() => (preparedBeforeAnswer = kidsPrepared()));
     },
     version: () => '9.9.9',
     applyTheme() {},

@@ -1,3 +1,4 @@
+import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
@@ -15,6 +16,7 @@ import type { IWorksheetRepository } from '../abstractions/IWorksheetRepository.
 export type MaterialDeps = {
   materials: IMaterialRepository;
   material: IMaterialStore;
+  mode: Pick<IAppMode, 'isAdults'>;
   jobs: IJobRepository;
   subjects: ISubjectRepository;
   topics: ITopicRepository;

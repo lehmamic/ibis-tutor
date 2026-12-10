@@ -1,0 +1,35 @@
+# Why: caches belong to a ref, and a pull request can restore only its own and main's.
+# build.yml does not run on main, so this fills main's caches for new pull requests. It runs no checks.
+name: Warm caches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cache-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Warm caches (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+  mac:
+    name: Warm caches (mac arm64)
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          electron-cache: 'true'
+      # Why pack: electron-builder downloads its tools only while packing, and a saved cache key never changes.
+      - run: npm run pack:smoke -- --mac --arm64 --publish never

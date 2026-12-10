@@ -44,10 +44,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const menu = useDropdown();
   const openFeedback = useOpenFeedback();
   const giveFeedback = () => openFeedback({ kind: 'idea' });
-  // Why: adults approve nothing by hand, so they only count what could not be taken over or failed.
-  const waiting = inbox.filter((j) =>
-    adults ? j.kind !== 'worksheet-check' && (j.status === 'waiting' || j.status === 'failed') : j.status === 'waiting',
-  ).length;
+  const waiting = inbox.filter((j) => j.actions.waitsForParents).length;
   const choose = (action: () => void) => () => {
     menu.close();
     action();

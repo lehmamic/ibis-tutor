@@ -20,13 +20,9 @@ export function registerPracticeChannels(register: Register, mediator: Mediator)
       wholeSubject: wholeSubject === true,
     });
   });
-  register('practice:answer', async (kidId, text): Promise<PracticeAnswerView> => {
-    const { outcome, view } = await mediator.send(SubmitAnswerCommand, { kidId: id(kidId), kind: 'alone', text });
-    return {
-      view: view!,
-      ...(outcome.hint && !outcome.counted ? { hint: outcome.hint } : {}),
-      ...(outcome.levelChange ? { levelChange: outcome.levelChange } : {}),
-    };
+  register('practice:answer', async (kidId, text): Promise<PracticeAnswerView | undefined> => {
+    const { answer } = await mediator.send(SubmitAnswerCommand, { kidId: id(kidId), kind: 'alone', text });
+    return answer;
   });
   register('practice:next', (kidId) => mediator.send(NextTaskCommand, { kidId: id(kidId) }));
   register('practice:finish', async (kidId): Promise<PracticeEndView | null> => {

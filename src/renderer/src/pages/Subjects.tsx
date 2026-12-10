@@ -1,12 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
-import { daysBetween, inDays, pretty, today } from '../../../shared/contracts/dates.ts';
+import { inDays, pretty } from '../../../shared/contracts/dates.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
-import { type Goal } from '../../../shared/views/goals.ts';
 import { type Subject } from '../../../shared/views/kids.ts';
+import type { NextExamView } from '../../../shared/views/plan.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { type Topic } from '../../../shared/views/topics.ts';
+import type { ResultBand, TopicPart } from '../../../shared/views/topicStats.ts';
 import { type SubjectMissionView } from '../../../shared/views/workspace.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
@@ -59,13 +60,8 @@ import { startTutor } from './Tutor.tsx';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
 
-function nextExam(goals: Goal[], subjectId: string, fits: (g: Goal) => boolean = () => true): Goal | undefined {
-  const now = today();
-  return goals
-    .filter((g) => g.status === 'active' && g.subject === subjectId && g.targetDate && g.targetDate >= now && fits(g))
-    .sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0];
-}
-const examLabel = (g: Goal) => `${g.title} · ${inDays(daysBetween(today(), g.targetDate!))}`;
+const examLabel = (exam: NextExamView) => `${exam.title} · ${inDays(exam.inDays)}`;
+const BAND_TONE: Record<ResultBand, 'good' | 'bad' | undefined> = { good: 'good', ok: undefined, weak: 'bad' };
 
 export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
   const { subjects, topicOf } = useKid();
@@ -87,15 +83,15 @@ const Levels = ({ level }: { level: number }) => (
     ))}
   </LevelBoxes>
 );
-const RatePill = ({ rate }: { rate: number | null }) =>
-  rate === null ? (
+const RatePill = ({ rate, band }: { rate: number | null; band: ResultBand | null }) =>
+  rate === null || band === null ? (
     <Pill $tone="past">noch nicht geübt</Pill>
   ) : (
-    <Pill $tone={rate >= 0.8 ? 'good' : rate < 0.6 ? 'bad' : undefined}>{percent(rate)} % richtig</Pill>
+    <Pill $tone={BAND_TONE[band]}>{percent(rate)} % richtig</Pill>
   );
 
 function Overview() {
-  const { profile, subjects, topics, tasks, words, goals, reload } = useKid();
+  const { profile, subjects, topics, tasks, words, planView, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length;
@@ -122,7 +118,7 @@ function Overview() {
           const current = own
             .filter(stats.isCurrent)
             .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-          const exam = nextExam(goals, s.id);
+          const exam = planView.nextExams[s.id];
           const n = {
             tasks: tasks.filter((t) => t.subject === s.id).length,
             words: words.filter((w) => w.subject === s.id).length,
@@ -430,10 +426,7 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const block = fromPractice[0]?.tag ?? fromSheets[0];
-  const exam = stats
-    .goalsOf(topic)
-    .filter((g) => g.targetDate && g.targetDate >= today())
-    .sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0];
+  const exam = stats.nextExam(topic);
   return (
     <CardLink href={`#subjects/${topic.subject}/${topic.id}`} $color={color} $done={topic.status === 'done'}>
       <Spread>
@@ -444,7 +437,7 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
           </h2>
           <Muted $small>{tags.slice(0, 4).join(' · ') || 'Noch keine Übungen'}</Muted>
         </div>
-        <RatePill rate={rate} />
+        <RatePill rate={rate} band={stats.band(topic)} />
       </Spread>
       <Bar percent={rate === null ? 0 : percent(rate)} color={color} />
       <Spread>
@@ -519,7 +512,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
                       {plural(n, 'Übung', 'Übungen')}
                     </Muted>
                   </div>
-                  <RatePill rate={stats.rate(t)} />
+                  <RatePill rate={stats.rate(t)} band={stats.band(t)} />
                 </TopicRow>
               );
             })}
@@ -532,7 +525,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 }
 
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
-  const { profile, topics, topicOf, cards, worksheets, inbox, scopes, reload } = useKid();
+  const { profile, topics, worksheets, inbox, scopes, reload } = useKid();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<'' | 'rename' | 'merge'>('');
   const [note, setNote] = useState('');
@@ -547,13 +540,8 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const goals = stats.goalsOf(topic);
   const sheets = worksheets.filter((w) => w.currentTopicId === topic.id);
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
-  const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
-  const parts = [...new Set(tasks.map((t) => t.topic))]
-    .map((tag) => {
-      const own = tasks.filter((t) => t.topic === tag);
-      return { tag, count: own.length, rate: stats.tagRate(topic, tag) };
-    })
-    .sort((a, b) => (a.rate ?? 2) - (b.rate ?? 2) || b.count - a.count);
+  const known = stats.knownWords(topic);
+  const parts = stats.parts(topic);
   const title = (jobId: string) => inbox.find((j) => j.id === jobId)?.title;
 
   const run = async (work: () => Promise<unknown>, done?: string) => {
@@ -583,8 +571,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
     )
       setAsked(true);
   };
-  const making =
-    asked || inbox.some((j) => j.kind === 'exercises' && j.status === 'running' && topicOf(j.topicId)?.id === topic.id);
+  const making = asked || stats.makingExercises(topic);
   const setStatus = (status: 'active' | 'done') =>
     run(
       () => ibis.updateTopic(profile.id, topic.id, { status }),
@@ -753,7 +740,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           <Sheet>
             <Spread>
               <h2>Mein Stand</h2>
-              <RatePill rate={rate} />
+              <RatePill rate={rate} band={stats.band(topic)} />
             </Spread>
             <Bar percent={rate === null ? 0 : percent(rate)} color={subject.color} />
             <Muted $small>
@@ -811,14 +798,14 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
 }
 
 const PARTS_SHOWN = 7;
-function Part({ tag, count, rate, color }: { tag: string; count: number; rate: number | null; color: string }) {
+function Part({ tag, count, rate, band, color }: TopicPart & { color: string }) {
   return (
     <PartRow>
       <span>{tag}</span>
       {rate === null ? (
         <Muted $small>noch nicht geübt</Muted>
       ) : (
-        <Bar percent={percent(rate)} color={rate < 0.6 ? 'var(--bad)' : color} />
+        <Bar percent={percent(rate)} color={band === 'weak' ? 'var(--bad)' : color} />
       )}
       <small>{rate === null ? plural(count, 'Übung', 'Übungen') : `${percent(rate)} % · ${count}`}</small>
     </PartRow>

@@ -1,42 +1,46 @@
 import { randomBytes } from 'node:crypto';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { MATERIAL_FILE, savedName } from '../../../shared/contracts/material.ts';
-import type { IMaterialStore } from '../../application/abstractions/IMaterialStore.ts';
-import { KidError } from '../../domain/KidError.ts';
-import { FSYNC, kidFolder, syncFolder } from '../persistence/storage.ts';
+import { savedName } from '../../../shared/contracts/material.ts';
+import type { IMaterialStore, MaterialUpload } from '../../application/abstractions/IMaterialStore.ts';
+import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
 
-// Why cut before the extension: so «…_Seite_45_bis_47.pdf» stays a PDF.
-const shortName = (name: string, max: number) => {
-  const ext = path.extname(name).slice(0, 10);
-  return name.length <= max ? name : name.slice(0, max - ext.length) + ext;
-};
+const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), 'material', path.basename(name));
 
-export const fileMaterialStore: IMaterialStore = {
-  async saveUpload(kidId, files) {
-    const names = files.map((f) => shortName(path.basename(f.name).replace(/[^\w.\-äöüÄÖÜ]/g, '_'), 80));
-    const wrong = names.find((n) => !MATERIAL_FILE.test(n));
-    if (wrong !== undefined) throw new KidError(`Nur Fotos (JPG, PNG, HEIC) oder PDF: «${wrong}» geht nicht.`);
-    const folder = path.join(kidFolder(kidId), 'material');
-    await fs.mkdir(folder, { recursive: true });
+type Pending = Map<string, Uint8Array>;
+
+export class FileMaterialStore implements IMaterialStore, IUnitOfWorkParticipant {
+  readonly #open = new Map<string, Pending>();
+
+  begin(kidId: string): void {
+    this.#open.set(kidId, new Map());
+  }
+
+  addUpload(kidId: string, files: MaterialUpload[]): string[] {
+    const pending = this.#open.get(kidId);
+    if (!pending) throw new Error('Material is added only inside a command (UnitOfWork)');
+    // Why the random part: two uploads in the same millisecond never share a name.
     const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
     // Why the index: the same name twice in one upload stays two files.
-    const saved = names.map((n, i) => savedName(stamp, i, n));
-    const writtenByThisUpload: string[] = [];
-    const remove = () =>
-      Promise.all(writtenByThisUpload.map((n) => fs.rm(path.join(folder, n), { force: true }))).then(() => {});
-    try {
-      for (const [i, f] of files.entries()) {
-        // Why 'wx': never write over another file.
-        await fs.writeFile(path.join(folder, saved[i]), Buffer.from(f.bytes), { flag: 'wx', flush: FSYNC });
-        writtenByThisUpload.push(saved[i]);
-      }
-      await syncFolder(folder);
-    } catch (e) {
-      await remove();
-      throw e;
-    }
-    return { names: saved, remove };
-  },
-};
+    const saved = files.map((f, i) => savedName(stamp, i, path.basename(f.name)));
+    files.forEach((f, i) => pending.set(materialFile(kidId, saved[i]), new Uint8Array(f.bytes.slice(0))));
+    return saved;
+  }
+
+  pendingEvents(): DomainEvent[] {
+    return [];
+  }
+
+  async commit(kidId: string): Promise<void> {
+    const pending = this.#open.get(kidId);
+    if (!pending) return;
+    for (const [file, bytes] of pending) await writeFileAtomic(file, bytes);
+    pending.clear();
+  }
+
+  end(kidId: string): void {
+    this.#open.delete(kidId);
+  }
+}

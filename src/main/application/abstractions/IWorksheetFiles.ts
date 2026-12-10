@@ -1,8 +1,8 @@
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 
+// Why add, not save: the PDF and the photo are written when the command saves, so a failed command leaves no file.
 export interface IWorksheetFiles {
-  savePdf(kidId: string, sheet: WorksheetRecord, print: { subjectName: string; minutes?: number }): Promise<void>;
+  addPdf(kidId: string, sheet: WorksheetRecord, print: { subjectName: string; minutes?: number }): Promise<void>;
   pdfPath(kidId: string, sheetId: string): string;
-  scanName(sheetId: string, uploadedName: string): string;
-  saveScan(kidId: string, scanName: string, bytes: ArrayBuffer): Promise<void>;
+  addScan(kidId: string, sheetId: string, uploadedName: string, bytes: ArrayBuffer): string;
 }

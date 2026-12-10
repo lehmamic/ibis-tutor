@@ -29,6 +29,7 @@ function area({ topics, tasks, words }: Kid, subject: string, topicIds: string[]
     subject,
     topicIds,
     ...counts,
+    empty: counts.tasks + counts.words === 0,
     ways: { sheet: view('sheet'), screen: view('screen'), flashcards: view('flashcards'), mixed: view('mixed') },
   };
 }

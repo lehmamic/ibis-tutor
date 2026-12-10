@@ -159,6 +159,18 @@ export const KID_PATH_OWNERS = {
     owner: 'infrastructure/worksheets/JsonWorksheetRepository.ts',
     write: /\bwriteWorksheet\(|\b(?:writeJson|writeFileAtomic)\([^;]*(?:\bworksheetFile\b|["']worksheets["'])/,
   },
+  'worksheets/*.pdf': {
+    owner: 'infrastructure/worksheets/FileWorksheets.ts',
+    write: /\b(?:writeJson|writeFileAtomic|writeFile)\([^;]*(?:\bworksheetPdf\b|["'][^"'\n]*\.pdf["'])/,
+  },
+  'worksheets/*-scan.*': {
+    owner: 'infrastructure/worksheets/FileWorksheets.ts',
+    write: /\bscanFile\(|\b(?:writeJson|writeFileAtomic|writeFile)\([^;]*-scan\b/,
+  },
+  'material/': {
+    owner: 'infrastructure/material/FileMaterialStore.ts',
+    write: /\bmaterialFile\(|\b(?:writeJson|writeFileAtomic|writeFile)\([^;]*["']material["']/,
+  },
   'tutor/current.json': {
     owner: 'infrastructure/practice/FileRunningPractices.ts',
     write: /\bpracticeFile\(|\b(?:writeJson|writeFileAtomic|rm)\([^;]*["']current\.json["']/,
@@ -497,4 +509,26 @@ export function checkSilentCatches(mainDir: string): string[] {
       return [`${file}:${i + 1}: swallows an error; log it (at least warn) or say why above ("// Why silent: …")`];
     });
   });
+}
+
+// Why: these files hold the plan and the flashcards; their rules (late, progress, known words) live in queries, so
+// the window shows the plan view and the topic stats instead of computing from the raw files.
+export const VIEW_ONLY_FILES = ['plan.json', 'goals.json', 'appointments.json', 'days.json', 'flashcards.json'];
+const RAW_READ = /\bibis\s*\.\s*read\s*\(\s*[^,]+,\s*['"]([\w.]+)['"]/g;
+
+function rendererFiles(dir: string, root = dir): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return rendererFiles(full, root);
+    return /\.tsx?$/.test(e.name) && !TEST.test(e.name) ? [path.relative(root, full).split(path.sep).join('/')] : [];
+  });
+}
+
+export function checkRendererReadsViews(rendererDir: string): string[] {
+  return rendererFiles(rendererDir).flatMap((file) =>
+    [...fs.readFileSync(path.join(rendererDir, file), 'utf8').matchAll(RAW_READ)]
+      .map((m) => m[1])
+      .filter((name) => VIEW_ONLY_FILES.includes(name))
+      .map((name) => `${file}: reads ${name} raw; take the plan view or the topic stats (renderer-reads-views)`),
+  );
 }

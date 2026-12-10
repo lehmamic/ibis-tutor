@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DEFAULT_AGE, DEFAULT_FREE_DAYS, DEFAULT_MINUTES, kidIdPrefix, KidProfile } from './KidProfile.ts';
+import { DAY_MINUTES, KID_AGE } from '../../../shared/contracts/kids.ts';
+import {
+  DEFAULT_AGE,
+  DEFAULT_FREE_DAYS,
+  DEFAULT_MINUTES,
+  kidIdPrefix,
+  KidProfile,
+  MAX_AGE,
+  MAX_DAY_MINUTES,
+  MIN_AGE,
+  MIN_DAY_MINUTES,
+} from './KidProfile.ts';
 import type { Profile } from './types.ts';
 
 const profile = (over: Partial<Profile> = {}): Profile => ({
@@ -95,4 +106,9 @@ test('the id of a kid starts with its nickname in plain letters, cut short, or w
   assert.equal(kidIdPrefix('Lea Müller'), 'lea-mu-ller');
   assert.equal(kidIdPrefix('!!'), 'kid');
   assert.equal(kidIdPrefix('éaéaéaéaéaéaéaéaéaéa').length <= 20, true);
+});
+
+test('the window offers the same age and minute limits the profile keeps', () => {
+  assert.deepEqual(KID_AGE, { min: MIN_AGE, max: MAX_AGE });
+  assert.deepEqual(DAY_MINUTES, { min: MIN_DAY_MINUTES, max: MAX_DAY_MINUTES });
 });

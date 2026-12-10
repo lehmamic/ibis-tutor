@@ -7,6 +7,7 @@ export type PracticeScopeView = {
   topicIds: string[];
   tasks: number;
   words: number;
+  empty: boolean;
   ways: Record<ScopeUse, ScopeWayView>;
 };
 

@@ -15,6 +15,7 @@ import {
   checkMcpShapes,
   checkNoConsole,
   checkOwnersTakePart,
+  checkRendererReadsViews,
   checkSilentCatches,
   checkUnitOfWork,
   checkUseCaseTests,
@@ -88,6 +89,7 @@ test('every layer rule catches its violation in the fixture tree', () => {
     'presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/domain/Topic.ts',
     'presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/infrastructure/Files.ts',
+    'register-only-in-presentation: src/main/application/goals/goalHandlers.ts -> src/main/application/behaviors/createMediator.ts',
     'renderer-contracts-only: src/renderer/src/App.ts -> src/main/domain/Topic.ts',
     'renderer-contracts-only: src/renderer/src/App.ts -> src/shared/types.ts',
     'shared-in-folder: src/shared/types.ts',
@@ -280,7 +282,7 @@ test('the raw read check catches a reader that is no repository and a stale name
     fs.writeFileSync(path.join(dir, file), text);
   };
   const fromStorage = (name: string) => `import { ${name} } from '../persistence/storage.ts';\n`;
-  put('infrastructure/material/FileMaterialStore.ts', fromStorage('kidFolder, readKidFile'));
+  put('infrastructure/material/MaterialPeek.ts', fromStorage('kidFolder, readKidFile'));
   put('infrastructure/kids/FileKidStore.ts', 'export const read = (id) => storage.readKidFile(id, n, f);\n');
   put('infrastructure/content/Usage.ts', fromStorage('recentSessions'));
   put(
@@ -311,9 +313,31 @@ test('the raw read check catches a reader that is no repository and a stale name
       `infrastructure/jobs/Check.ts: ${rule}`,
       'infrastructure/jobs/Gone.ts: reads no raw kid data any more; remove it from RAW_KID_READERS',
       `infrastructure/jobs/Runner.ts: ${rule}`,
-      `infrastructure/material/FileMaterialStore.ts: ${rule}`,
+      `infrastructure/material/MaterialPeek.ts: ${rule}`,
     ],
   );
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the window reads the plan and the flashcards only through views', () => {
+  assert.deepEqual(checkRendererReadsViews(path.join(ROOT, 'src', 'renderer', 'src')), []);
+});
+
+test('the view read check catches a raw read of the plan and lets other files pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-renderer-reads-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put(
+    'store.tsx',
+    "const plan = await ibis.read(kidId, 'plan.json', []);\nconst p = ibis.read(kidId, 'profile.json', null);\n",
+  );
+  put('pages/Words.tsx', 'const cards = ibis.read(\n  kid.id,\n  "flashcards.json",\n  {},\n);\n');
+  assert.deepEqual(checkRendererReadsViews(dir).sort(), [
+    'pages/Words.tsx: reads flashcards.json raw; take the plan view or the topic stats (renderer-reads-views)',
+    'store.tsx: reads plan.json raw; take the plan view or the topic stats (renderer-reads-views)',
+  ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -438,6 +462,12 @@ test('the unit of work check catches hand-written events, a skip without reason 
     "await appendDurable(path.join(kidFolder(kidId), 'tutor', 'talk.jsonl'), t);\n",
   );
   put('infrastructure/practice/FileRunningPractices.ts', 'await writeJson(practiceFile(kidId, kind), state);\n');
+  put('infrastructure/worksheets/PrintNow.ts', 'await fs.writeFile(worksheetPdf(kidId, sheet.id), pdf);\n');
+  put(
+    'infrastructure/worksheets/ScanNow.ts',
+    "await writeFileAtomic(path.join(folder(kidId), sheetId + '-scan.jpg'), bytes);\n",
+  );
+  put('infrastructure/material/UploadNow.ts', "await fs.writeFile(path.join(kidFolder(kidId), 'material', n), b);\n");
   assert.deepEqual(checkUnitOfWork(dir).sort(), [
     'application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)',
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate',
@@ -455,7 +485,10 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
     'infrastructure/kids/Sneaky.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
     'infrastructure/kids/adultProfile.ts: writes profile.json; only infrastructure/practice/JsonProgressRepository.ts may',
+    'infrastructure/material/UploadNow.ts: writes into material/; only infrastructure/material/FileMaterialStore.ts may',
     'infrastructure/worksheets/FileWorksheets.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
+    'infrastructure/worksheets/PrintNow.ts: writes worksheets/*.pdf; only infrastructure/worksheets/FileWorksheets.ts may',
+    'infrastructure/worksheets/ScanNow.ts: writes worksheets/*-scan.*; only infrastructure/worksheets/FileWorksheets.ts may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
