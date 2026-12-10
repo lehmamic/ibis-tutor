@@ -1,8 +1,3 @@
-// ui.styled.tsx – Small building blocks that are used everywhere.
-//
-// We style with next-yak: you write normal CSS inside `styled.div\`...\``, and the result is a React component.
-// Props that start with $ (like $variant) only change the style, they do not end up in the HTML.
-// All values come from the tokens in theme/tokens.css (var(--blue), var(--btn-bg) and so on).
 import { css, styled } from 'next-yak';
 
 export const Sheet = styled.section`
@@ -44,10 +39,6 @@ export const Grid = styled.div<{ $min?: string }>`
   grid-template-columns: repeat(auto-fit, minmax(min(${({ $min }) => $min || '300px'}, 100%), 1fr));
 `;
 
-// The look of a button, shared by <Button> and <ButtonLabel>.
-//   (default)  the main action: gradient, lifts a little when you point at it
-//   ghost      a second action: outline
-//   quiet      small things: no frame until you point at it
 const buttonLook = css<{ $variant?: 'ghost' | 'quiet'; $small?: boolean }>`
   font: 600 0.95rem var(--font-body);
   cursor: pointer;
@@ -115,7 +106,6 @@ export const Button = styled.button<{ $variant?: 'ghost' | 'quiet'; $small?: boo
   ${buttonLook}
 `;
 
-// Looks like a button but is only text, e.g. inside a <label> that opens the file picker.
 export const ButtonLabel = styled.span<{ $variant?: 'ghost' | 'quiet'; $small?: boolean }>`
   ${buttonLook}
 `;
@@ -170,7 +160,6 @@ const BarFill = styled.i<{ $color?: string }>`
   background: ${({ $color }) => $color || 'var(--gradient)'};
   transition: width var(--dur) var(--ease-out);
 `;
-// A progress bar from 0 to 100 percent
 export function Bar({ percent, color }: { percent: number; color?: string }) {
   return (
     <BarTrack aria-hidden="true">
@@ -187,7 +176,6 @@ export const Eyebrow = styled.p`
   color: var(--orange);
 `;
 
-// An error message under a form (always with role="alert", so screen readers say it at once)
 export const ErrorText = styled.p`
   color: var(--bad);
 `;
@@ -205,7 +193,7 @@ export const Field = styled.label`
   font-size: var(--text-sm);
 `;
 
-// Like Field, but for a group of several inputs (a label may only contain one).
+// Why: a <label> may contain only one input, so a group of several needs its own wrapper.
 export const FieldGroup = styled.div`
   display: flex;
   flex-direction: column;

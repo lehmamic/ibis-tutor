@@ -1,9 +1,3 @@
-// decide.ts – The one way a waiting job is approved or rejected, by the parents (DecideJob) or by itself for adults
-// (ApproveJob). On approval the words and tasks go into practising, the stumbling blocks into the subject, and the
-// job always gets a topic: the one Claude found, else the topic it suggested (made now when the subject has none
-// with that name), else DEFAULT_TOPIC. Material without a fitting subject needs a new one (newSubject). Rejected, the
-// topic it waited in may go away (leaveTopic). Returns false when there was nothing to decide. The subjects are saved
-// first; the job repository writes the words and tasks and the job when the command commits, after the topic.
 import { sameTopic } from '../../../shared/views/topics.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
@@ -37,7 +31,7 @@ export async function decideJob(
   }
   const found = book.canonical(job.state.topicId);
   if (found && found.subject === job.state.subjectId) {
-    book.reopen(found.id); // new material: a closed topic is current again
+    book.reopen(found.id);
     job.settleTopic(found.id);
   } else {
     const made = book.findOrAdd(job.state.subjectId, job.state.suggestedTopic || DEFAULT_TOPIC, 'material', {
@@ -47,7 +41,7 @@ export async function decideJob(
     job.settleTopic(made.id);
   }
   job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
-  // The subject counts the material once: not again after a half saved approval that brought all of it already.
+  // Why: the subject counts the material once, not again after a half saved approval that brought all of it.
   if (job.state.result && !(await deps.content.inPractice(kidId, job.state)))
     (await deps.subjects.load(kidId)).materialArrived(job.state.subjectId, job.state.result.stumblingBlocks);
   if (job.state.result) {

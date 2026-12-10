@@ -1,5 +1,3 @@
-// settingsChannels.ts – The parents:*, settings:*, updates:* and tools:* channels of the window (the parents'
-// profile, tab «Einstellungen», and setting up Claude Code). Each one only sends its request.
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { LogInCommand } from '../../application/parents/commands/LogIn.ts';
 import { LogOutCommand } from '../../application/parents/commands/LogOut.ts';

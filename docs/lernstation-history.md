@@ -226,7 +226,7 @@ Due words come first, then new ones (p. 72 before p. 73), then the rest. A word 
 
 ### 6.6 Listening comprehension
 
-`make_audio.sh` gets all texts from `audioTexts()` in `lernstation.html`. To do this, it loads the JS part of the page into Node, with a mini stub for `document`. Then it creates one file per text:
+`make_audio.sh` gets all texts from `audioTexts()` in `lernstation.html`. To do this, it loads the JS part of the page before the marker `/* ---------- Zustand und Datenbank` (keep it) into Node, with a mini stub for `document`. Then it creates one file per text:
 
 ```sh
 say -v Thomas -r 150 -o tmp/w-soeur.aiff -- "la sœur"

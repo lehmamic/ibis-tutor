@@ -1,5 +1,3 @@
-// topicChannels.ts – The topics:* channels of the window. Each one only sends its command or query; checks, locks,
-// saving and events happen in the behaviors (ADR-002).
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddTopicCommand } from '../../application/topics/commands/AddTopic.ts';
 import { MergeTopicsCommand } from '../../application/topics/commands/MergeTopics.ts';
@@ -13,7 +11,7 @@ export function registerTopicChannels(register: Register, mediator: Mediator): v
   register('topics:add', (kidId, subjectId, name) =>
     mediator.send(AddTopicCommand, { kidId: id(kidId), subjectId, name }),
   );
-  // The window sends a new name or a new status, never both (the rename dialog, the status button).
+  // Why: the window sends a new name or a new status, never both, so a name alone decides.
   register('topics:update', (kidId, topicId, change) => {
     const { name, status } = fields(change);
     return name !== undefined

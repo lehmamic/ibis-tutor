@@ -1,5 +1,3 @@
-// MoveMaterial.ts – The kid moves one material (its job, words and exercises) to another topic of the same subject.
-// A topic Ibis made that is empty now goes away, or into the new topic when a goal is about it (leaveTopic.ts).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

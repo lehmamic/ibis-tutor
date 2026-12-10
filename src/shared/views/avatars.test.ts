@@ -1,4 +1,3 @@
-// avatars.test.ts – The gallery avatars are safe, small SVGs with their own ids.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,11 +1,3 @@
-// StepCard.styled.tsx – How a step of the plan looks: one compact row.
-//
-//   [tile]  title                                  [start buttons] [✓] [⋯]
-//           Mathe · Üben · 15 Min. · Di, 1. Dez
-//           › Darum geht es (5)                     (opens the full list)
-//
-// The card measures its own width (container query): when it is narrow, the buttons move into
-// a second row below the text instead of squeezing it.
 import { styled } from 'next-yak';
 
 import { STEP_ROW } from '../theme/breakpoints.ts';
@@ -26,7 +18,6 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
     border-color: color-mix(in srgb, ${({ $color }) => $color} 45%, var(--line));
     box-shadow: var(--card-shadow);
   }
-  /* a thin bar in the subject's colour on the left */
   &::before {
     content: '';
     position: absolute;
@@ -43,7 +34,6 @@ export const Card = styled.article<{ $color: string; $done: boolean; $focus?: bo
 export const Layout = styled.div`
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  /* the buttons get a row of their own only when there are any (no empty row with a gap) */
   gap: var(--space-2-5) var(--space-3);
   align-items: start;
   padding: var(--step-pad);
@@ -52,7 +42,6 @@ export const Layout = styled.div`
   }
 `;
 
-// The kind of step as an icon on a tile in the subject's colour.
 export const Tile = styled.span<{ $color: string }>`
   grid-row: 1;
   grid-column: 1;
@@ -80,7 +69,6 @@ export const Main = styled.div`
   }
 `;
 
-// One line of facts, each with its own little icon. It wraps between the facts, never inside one.
 export const Meta = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -125,7 +113,6 @@ export const FocusList = styled.ul<{ $color: string }>`
   }
 `;
 
-// The buttons on the right (or in a row below the text when the card is narrow).
 export const Side = styled.div`
   grid-column: 1 / -1;
   @container (width >= ${STEP_ROW}px) {
@@ -154,7 +141,6 @@ export const Side = styled.div`
   }
 `;
 
-// The round tick and the … menu always stay together.
 export const Round = styled.div`
   display: flex;
   flex-wrap: nowrap;
@@ -165,7 +151,6 @@ export const Round = styled.div`
   }
 `;
 
-// The round tick: «erledigt».
 export const Done = styled.button`
   display: grid;
   place-items: center;

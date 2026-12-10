@@ -1,4 +1,3 @@
-// topics.test.ts – The old topic code keeps no rule of its own.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

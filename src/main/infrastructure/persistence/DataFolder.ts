@@ -1,5 +1,3 @@
-// DataFolder.ts – Where the data folder is (storage.ts reads the choice once at start) and how it moves to another
-// one (location.ts). The DataFolder behavior asks it whether the folder is missing or moving.
 import path from 'node:path';
 
 import type { FolderCheck, IDataFolderLocation } from '../../application/abstractions/IDataFolderLocation.ts';

@@ -1,5 +1,3 @@
-// MaterialEntry.test.ts – The rules of one material (MaterialEntry), without files: who may correct it when, subject
-// and topic by id or by name, what a person chose wins, a goal of another subject falls away, and a withdrawal.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,8 +1,3 @@
-// Progress.ts – What a kid collects by practising (profile.json): stars, the streak of days in a row, and badges.
-// Every saved practice and every right task on a returned worksheet counts here, by the same rules:
-//  • the streak: the same day keeps it, the day after adds one, a gap starts again at 1,
-//  • a session brings 0 to 500 stars (anything else is cut),
-//  • «7 Tage am Stück» after a streak of 7, «Alles richtig» for a session with every task right; each badge once.
 import { Entity } from '../Entity.ts';
 
 export const MAX_SESSION_STARS = 500;
@@ -12,9 +7,9 @@ export const ALL_RIGHT_BADGE = 'Alles richtig';
 export type ProgressProps = { stars: number; streak: number; lastDay: string | null; badges: string[] };
 export type Counted = { stars: unknown; total: unknown; correct: unknown };
 
-// The day before ("2026-12-01" → "2026-11-30"), as a calendar date.
 export const dayBefore = (day: string): string => {
   const [y, m, d] = day.split('-').map(Number);
+  // Why UTC: the day is a calendar date; local time could shift it across a daylight saving change.
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 };
 

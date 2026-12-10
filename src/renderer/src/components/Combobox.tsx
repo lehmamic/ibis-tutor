@@ -1,13 +1,3 @@
-// Combobox.tsx – A field to type in, with a list to choose from: an existing entry, or a new name.
-//
-//   <Combobox value={subjectId} text={name} options={subjects} onChange={({ id, name }) => …} newLabel="neues Fach" />
-//
-// Typing filters the list. The last entry («Musik» neues Fach) takes what was typed as a new name.
-// Keyboard like Select: arrow keys move, Enter chooses, Escape closes and puts the old text back.
-// In a tag field nothing is marked until the arrow keys move: Enter then takes what was typed, never another entry.
-// Leaving the field changes nothing: half a name typed to filter must not become a new subject or topic.
-// In a tag field (onTyped) the text stays when the field is left, but is not taken either: the field reports it,
-// and the form asks the kid to press Enter or clear it before saving. Nothing is decided for the kid.
 import { css, styled } from 'next-yak';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
@@ -16,7 +6,7 @@ import { Check, ChevronDown, Icon, Plus } from './Icon.tsx';
 import { PopoverPanel, useFieldName, usePopover } from './Popover.styled.tsx';
 import type { SelectOption } from './Select.tsx';
 
-export type ComboChoice = { id?: string; name: string }; // id: an existing entry; without: a new name
+export type ComboChoice = { id?: string; name: string };
 
 const Wrap = styled.span<{ $small?: boolean; $bare?: boolean }>`
   position: relative;
@@ -34,7 +24,7 @@ const Wrap = styled.span<{ $small?: boolean; $bare?: boolean }>`
     color: var(--muted);
     pointer-events: none;
   }
-  /* bare: it sits inside another field (the topic field of a goal), which draws the border and the focus */
+  /* Why: bare sits inside another field (a goal's topic field), which draws the border and the focus */
   ${({ $bare }) =>
     $bare &&
     css`
@@ -86,16 +76,16 @@ const Item = styled.li<{ $active: boolean; $selected: boolean; $new?: boolean }>
 `;
 
 type Props = {
-  value: string; // the id of the chosen entry ("" when none, or a new name that is not made yet)
-  text: string; // what the field shows: the chosen entry's name, or the new name
+  value: string;
+  text: string;
   options: SelectOption[];
   onChange: (choice: ComboChoice) => void;
-  newLabel: string; // e.g. "neues Fach"
+  newLabel: string;
   placeholder?: string;
   small?: boolean;
-  bare?: boolean; // no border and no arrow: it sits inside another field
-  onTyped?: (name: string) => void; // a tag field: what is typed and not chosen yet; it stays when the field is left
-  known?: string[]; // names that are there already but not in the list (a tag field's chips): never offered as new
+  bare?: boolean;
+  onTyped?: (name: string) => void;
+  known?: string[];
   'aria-label'?: string;
 };
 
@@ -119,10 +109,8 @@ export function Combobox({
   useFieldName(input, rest['aria-label']);
   const listId = useId();
   const [typed, setTyped] = useState(text);
-  const [chosen, setChosen] = useState(text); // what the field last held as a choice: the list is not filtered by it
+  const [chosen, setChosen] = useState(text);
 
-  // In a tag field no entry is marked until the kid moves with the arrow keys (-1): Enter takes the marked entry,
-  // and without one what was typed (the entry with exactly that name, else the new name), as the hint below says.
   const none = onTyped ? -1 : 0;
   const [active, setActive] = useState(none);
   useEffect(() => {
@@ -133,8 +121,6 @@ export function Combobox({
   useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
-  // The list is filtered by what was typed, as long as it differs from the chosen entry (so opening shows all).
-  // Derived, never kept apart: the field and the list always agree (also in a tag field, where text stays).
   const filter = name === chosen.trim() ? '' : name;
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
   const offerNew = !!name && !options.some((o) => same(o.label, name)) && !known.some((k) => same(k, name));
@@ -157,7 +143,6 @@ export function Combobox({
     setTyped(text);
     pop.hide();
   };
-  // Enter without a marked entry: the entry with exactly that name, else the new name. Empty: nothing.
   const commit = () => {
     if (!name) return undo();
     const exact = options.find((o) => same(o.label, name));
@@ -202,6 +187,7 @@ export function Combobox({
             setActive(none);
             pop.show();
           }}
+          // Why: leaving changes nothing; half a name typed to filter must not become a new subject or topic.
           onBlur={(e) => {
             if (document.getElementById(pop.panel.id)?.contains(e.relatedTarget as Node | null)) return;
             if (onTyped) pop.hide();

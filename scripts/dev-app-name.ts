@@ -1,9 +1,5 @@
-// dev-app-name.ts – While developing, the app runs inside node_modules/electron/dist/Electron.app.
-// macOS takes the name in the menu bar and the icon in Cmd-Tab from that program, so it says "Electron".
-// This script renames that copy to "Ibis Tutor" and gives it our icon. It runs after every npm install
-// (postinstall) and only changes files in node_modules, never the real app.
-//
-// Only on macOS. It never makes npm install fail: if something goes wrong, it just says so.
+// Why: in development macOS shows the name and icon of node_modules/electron/dist/Electron.app ("Electron").
+// It runs as postinstall, so a failure only warns and never breaks npm install.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,9 +17,10 @@ function run(): void {
   set('CFBundleName', NAME);
   set('CFBundleDisplayName', NAME);
   fs.copyFileSync(path.join(root, 'resources/icon.icns'), path.join(bundle, 'Contents/Resources/electron.icns'));
-  // Changing the files breaks Electron's signature, and macOS would refuse to start it. So we sign it again (ad hoc, only for this computer).
+  // Why: changing the files breaks Electron's signature and macOS would refuse to start it; re-sign ad hoc.
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'ignore' });
-  execFileSync('touch', [bundle]); // tells macOS to read the name and icon again
+  // Why: touching the bundle makes macOS read the name and icon again.
+  execFileSync('touch', [bundle]);
   console.log(`dev-app-name: Electron.app in node_modules is now called "${NAME}"`);
 }
 

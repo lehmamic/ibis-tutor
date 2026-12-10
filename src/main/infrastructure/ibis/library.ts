@@ -1,6 +1,3 @@
-// library.ts – What there is to practise: approved tasks and due flashcard words of a subject.
-// Used by both kinds of conversations (talk and practice).
-
 import { daysBetween, today } from '../../../shared/contracts/dates.ts';
 import { canonicalTopic } from '../../../shared/views/topics.ts';
 import type { IContentLibrary } from '../../application/abstractions/IContentLibrary.ts';
@@ -10,7 +7,6 @@ import { dueWords } from '../../domain/progress/flashcards.ts';
 import { readTopics } from '../content/topics.ts';
 import * as storage from '../persistence/storage.ts';
 
-// Does an item belong to one of the topics (none given: everything)? A merged topic counts as the one it went into.
 async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { topicId?: string }) => boolean> {
   if (!topicIds?.length) return () => true;
   const topics = await readTopics(kidId);
@@ -23,8 +19,6 @@ async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { to
 
 const plain = (q: QuestionPart[]) => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');
 
-// Approved tasks, with how often each was answered right or wrong in the last sessions.
-// topicIds: only the tasks of these topics (topics.json), e.g. a practice started on a topic page or for a step.
 export async function listTasks(
   kidId: string,
   subject: Subject,

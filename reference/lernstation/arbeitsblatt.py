@@ -26,10 +26,11 @@ def neighbours(x, u):
 
 def gen_nachbar(r):
     items = [
-        (3000, 10),                      # Grenze: 2.99 / 3.01
-        (r.randint(11, 89) * 100 - r.randint(1, 9) * 10 + r.randint(1, 9), 100),  # z.B. 2.963 -> Zehntel
+        # Why: count across a boundary (2.99 / 3.01).
+        (3000, 10),
+        (r.randint(11, 89) * 100 - r.randint(1, 9) * 10 + r.randint(1, 9), 100),
         (r.randint(1, 15) * 1000 + r.randint(1, 9) * 100 + r.randint(1, 9) * 10, 10),
-        (r.randint(1, 9) * 100, 1),      # 0.4 -> 0.399 / 0.401
+        (r.randint(1, 9) * 100, 1),
         (r.randint(1, 15) * 1000 + r.randint(1, 9) * 100, 100),
         (r.randint(1, 9) * 1000 + r.randint(10, 99) * 10 + r.randint(1, 9), 10),
     ]
@@ -38,10 +39,10 @@ def gen_nachbar(r):
 
 
 def gen_zwischen(r):
-    a1 = r.randint(1, 9) * 100 - 10          # 0.39 und 0.4
-    a2 = r.randint(1, 15) * 1000 + r.randint(0, 9) * 100   # 2.3 und 2.4
-    a3 = r.randint(1, 9) * 100 + r.randint(1, 8) * 10       # 0.14 und 0.15
-    a4 = r.randint(2, 9) * 1000 - 100                        # 4.9 und 5
+    a1 = r.randint(1, 9) * 100 - 10
+    a2 = r.randint(1, 15) * 1000 + r.randint(0, 9) * 100
+    a3 = r.randint(1, 9) * 100 + r.randint(1, 8) * 10
+    a4 = r.randint(2, 9) * 1000 - 100
     return [(a1, 10), (a2, 100), (a3, 10), (a4, 100)]
 
 
@@ -60,7 +61,7 @@ def gen_zaehlen(r):
 def gen_vergleich(r):
     pairs = [(125, 300), (400, 390), (2050, 2500), (700, 699), (r.randint(1, 9) * 1000 + 80, r.randint(1, 9) * 1000 + 800), (3450, 3450 + 5)]
     pairs = [tuple(r.sample(p, 2)) for p in pairs]
-    order = r.sample([450, 405, 540, 45, 4500 // 10 + 5], 5)  # 0.45 0.405 0.54 0.045 0.455
+    order = r.sample([450, 405, 540, 45, 4500 // 10 + 5], 5)
     return pairs, order
 
 
@@ -90,17 +91,15 @@ def build(seed):
     zw = gen_zwischen(r)
     za = gen_zaehlen(r)
     pairs, order = gen_vergleich(r)
-    # Zahlenstrahlen: (s, e, t, maj)
     L1 = (1300, 1400, 10, 5)
     L2 = (14000, 15000, 50, 5)
     ks1 = sorted(r.sample(range(1, 10), 3))
     ks2 = sorted(r.sample(range(1, 20), 3))
-    put = sorted(r.sample(range(1, 20), 2))  # auf 0.5–0.6 mit 0.005 eintragen
+    put = sorted(r.sample(range(1, 20), 2))
     L3 = (500, 600, 5, 10)
 
     sure = '<span class="sure">Wie sicher? <i></i><i></i><i></i></span>'
     p = []
-    # ----- Seite 1 -----
     p.append('<section class="page">')
     p.append('<header><div><p class="eyebrow">Arbeitsblatt · Dezimalzahlen</p><h1>Nachbarn, Lücken und Sprünge</h1></div>'
              '<div class="meta"><span>Name ____________</span><span>Datum ________</span><span>Zeit ____ Min.</span></div></header>')
@@ -129,7 +128,6 @@ def build(seed):
     p.append(numline(*L3))
     p.append('</section>')
 
-    # ----- Seite 2 -----
     p.append('<section class="page">')
     p.append(f'<h2><span>4</span> Zähle in Schritten. Schreibe die nächsten vier Zahlen. {sure}</h2>')
     p.append('<table class="za">')
@@ -158,7 +156,6 @@ def build(seed):
              '<li>In der Lernstation die Aufgabentypen üben, bei denen du Fehler hattest.</li></ol></div>')
     p.append('</section>')
 
-    # ----- Lösungen -----
     p.append('<section class="page sol">')
     p.append('<header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>')
     p.append('<h3>1 Nachbarzahlen</h3><ul>')

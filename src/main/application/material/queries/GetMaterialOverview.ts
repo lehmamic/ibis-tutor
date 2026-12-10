@@ -1,4 +1,3 @@
-// GetMaterialOverview.ts – For the parents: subject → topic → material, each with how well the kid solves its tasks.
 import { z } from 'zod';
 
 import type { MaterialTree } from '../../../../shared/views/material.ts';

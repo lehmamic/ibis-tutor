@@ -1,6 +1,3 @@
-// jobs.ts – The job entry points as the tests use them: the runner of the composition root (with the real Claude
-// runner, so a fake "claude" on PATH answers), the inbox, and DecideJob sent like the window sends it, with the
-// parents' lock open.
 import { DecideJobCommand } from '../../src/main/application/jobs/commands/DecideJob.ts';
 import { parentsLock } from '../../src/main/infrastructure/auth/ParentsLock.ts';
 import { jobRunner, mediatorFor } from '../../src/main/presentation/compositionRoot.ts';

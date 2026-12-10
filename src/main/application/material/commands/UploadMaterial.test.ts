@@ -1,5 +1,3 @@
-// UploadMaterial.test.ts – An upload through the real behaviors, against in-memory stand-ins: one entry and one
-// running job that Claude starts only after the save.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

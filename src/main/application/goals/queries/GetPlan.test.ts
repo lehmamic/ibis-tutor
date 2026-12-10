@@ -1,4 +1,3 @@
-// GetPlan.test.ts – GetPlan and GetToday through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

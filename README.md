@@ -54,6 +54,7 @@ npm test           # automatic tests of the logic
 npm run typecheck  # TypeScript checks all files
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
+git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 2 minutes)
 ```
 
@@ -61,7 +62,7 @@ For the Claude functions, [Claude Code](https://claude.com/claude-code) must be 
 
 During development the app runs in the Electron program from `node_modules`. So that the Mac shows «Ibis Tutor» with our icon in the menu bar and at Cmd-Tab instead of «Electron», `scripts/dev-app-name.ts` renames this program after every `npm install` and signs it again (only on the Mac, only in `node_modules`).
 
-The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
+The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. `location.json` also keeps a copy of the parents' password fingerprint: when the chosen folder is missing, the app never makes a new one there, and going back to the standard folder needs the password. Inside the data folder: `version.json` (format version), `backups/` (before migrations), `parents.json`, `settings.json`, `deleted/`, `claude-plugin/`, and per child `kids/<id>/` with `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/` and `worksheets/`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
 
 ## Parents profile and settings
 
@@ -87,7 +88,7 @@ Two workflows run on GitHub (`.github/workflows/`):
 - **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `lint`, `format:check`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
 - **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Bump the version first, otherwise the workflow stops because the tag already exists.
 
-Windows comes later: `electron-builder.yml` already has a `win` part, and in the build workflow only the Windows entry in the matrix must be switched on.
+Windows comes later: `electron-builder.yml` already has a `win` part; the build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).
 
 The release signs the app with the Apple certificate «Developer ID Application» and has Apple notarize it. Certificate and key are stored as secrets on GitHub; how to set them up and renew them is in [docs/signing.md](docs/signing.md).
 

@@ -1,5 +1,3 @@
-// KidDeps.ts – What the kid use cases need from outside: the kids' folders, the profiles, the mode, Ibis (stopped for a deleted
-// kid), Claude (an avatar), the clock.
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IDataFolderLocation } from '../abstractions/IDataFolderLocation.ts';

@@ -1,6 +1,3 @@
-// SetTopicLevels.ts – Planning together: how well the kid knows each topic of a goal («kann ich», «unsicher», «neu»).
-// The keys are the goal's live topic ids as the form shows them (a goal without them: its free lines). An answer
-// for a topic that was merged meanwhile counts for the topic it went into.
 import { z } from 'zod';
 
 import { canonicalTopic, goalLevels, liveScope } from '../../../../shared/views/topics.ts';

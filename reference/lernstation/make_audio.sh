@@ -1,7 +1,4 @@
 #!/bin/zsh
-# Erzeugt die französischen Sprachdateien der Lernstation (lernstation/audio/*.mp4)
-# mit einer macOS-Stimme. Die Texte kommen aus audioTexts() in lernstation.html.
-# Aufruf: zsh lernstation/make_audio.sh [Stimme]   (Standard: Thomas)
 set -e
 DIR=${0:A:h}
 VOICE=${1:-Thomas}

@@ -1,6 +1,3 @@
-// InstallUpdate.ts – Restart with the new version. A downloaded update may be installed by everyone; one that was only
-// found (auto updates off) needs the parents. The updater checks right before the restart that no job of Claude
-// is cut off, and stops Ibis (a running practice goes on after the restart).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

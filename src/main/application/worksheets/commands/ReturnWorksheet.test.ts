@@ -1,4 +1,3 @@
-// ReturnWorksheet.test.ts – Giving a sheet back through the real behaviors: the photo, the job and its start after the save.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

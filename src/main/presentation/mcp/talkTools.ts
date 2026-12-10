@@ -1,7 +1,3 @@
-// talkTools.ts – The tools Claude gets in a talk episode (planning, greeting, questions).
-// Claude sees them as mcp__ibis__get_overview, mcp__ibis__say …
-// Every tool only sends its request; the handler finds the talk by the token the tool came with.
-
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
@@ -145,7 +141,6 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
     (a) => ibis.send(UpdatePlanStepCommand, { ...a, kidId: id }),
   );
 
-  // The scope asked for: a step's (its topic, else its goal's topics), or one topic, else the whole subject.
   tool(
     'list_tasks',
     "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",

@@ -1,22 +1,14 @@
-// Topic.ts – One topic of a subject: its name, whether it is current, who made it, and where it went when merged.
-//
-// A merged topic is never deleted: it stays with mergedInto, so an id that a running job, an open practice or a
-// saved session still holds leads to the topic that took over (canonical). The window has the same read helpers
-// in src/shared/views/topics.ts; Topic.test.ts keeps both the same.
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { TopicProps, TopicStatus } from './types.ts';
 
-// The topic for everything from before topics existed (migration v5) and for material without a topic name.
+// Why this topic: content from before topics existed (migration v5) and material without a topic name need one.
 export const DEFAULT_TOPIC = 'Bisheriger Stoff';
-// The kid reads these messages on the topic page: German.
 export const TOPIC_GONE = 'Dieses Thema gibt es nicht mehr. Lade die Seite neu.';
 export const NAME_NEEDED = 'Gib dem Thema einen Namen.';
 
-// Two names are the same when they differ only in capitals or accents («unité» = «Unite»).
 export const sameName = (a: string, b: string): boolean => a.localeCompare(b, 'de', { sensitivity: 'base' }) === 0;
 
-// A topic name as it is saved: one line, single spaces, at most 40 characters.
 export const cleanName = (name: unknown): string =>
   String(name ?? '')
     .replace(/\s+/g, ' ')
@@ -25,10 +17,14 @@ export const cleanName = (name: unknown): string =>
 
 type TopicLike = { id: string; mergedInto?: string };
 
-// The live topic for an id (following merges), or undefined when there is none.
+// Why a limit: a broken file could hold a cycle of mergedInto, and canonical must never loop on it.
+const MAX_MERGE_HOPS = 50;
+
+// Why the same helpers twice: the window has them in src/shared/views/topics.ts; Topic.test.ts keeps both equal.
 export function canonical<T extends TopicLike>(topics: readonly T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;
-  for (let hops = 0; topic?.mergedInto && hops < 50; hops++) topic = topics.find((t) => t.id === topic!.mergedInto); // 50: never loop on a broken file
+  for (let hops = 0; topic?.mergedInto && hops < MAX_MERGE_HOPS; hops++)
+    topic = topics.find((t) => t.id === topic!.mergedInto);
   return topic && !topic.mergedInto ? topic : undefined;
 }
 
@@ -92,12 +88,10 @@ export class Topic extends Entity {
     this.#props.status = status;
   }
 
-  // New material for a closed topic: it is current again.
   reopen(): void {
     if (this.#props.status === 'done') this.#props.status = 'active';
   }
 
-  // The kid decided about it: it is the kid's now and never goes away by itself.
   claim(): void {
     delete this.#props.fromMaterial;
   }

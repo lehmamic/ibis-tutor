@@ -1,4 +1,3 @@
-// ListPracticeTasks.ts – Ibis' tool list_tasks in a practice: the approved tasks of its subject and scope.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

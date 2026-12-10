@@ -1,5 +1,3 @@
-// ClarifyWorksheetItem.ts – After a check with unsure items Ibis asked the kid what was written at task n (resolve_unsure): the item
-// counts now, in the sheet's session and, when right, in the stars. Ibis' own action: no news for Ibis.
 import { z } from 'zod';
 
 import { starsFor } from '../../../domain/practice/Practice.ts';

@@ -1,5 +1,3 @@
-// goalChannels.ts – The goals:* channels of the window. Each one only sends its command; checks, locks, saving
-// and events happen in the behaviors (ADR-002). The window never sends a step's result: that is the app's.
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddAppointmentCommand } from '../../application/goals/commands/AddAppointment.ts';
 import { AddGoalCommand } from '../../application/goals/commands/AddGoal.ts';
@@ -16,6 +14,7 @@ export function registerGoalChannels(register: Register, mediator: Mediator): vo
   );
   register('goals:drop', (kidId, goalId) => mediator.send(RemoveGoalCommand, { kidId: id(kidId), goalId }));
   register('goals:updateStep', (kidId, stepId, change) => {
+    // Why: the window never sends a step's result; that is the app's.
     const { status, date, medium } = fields(change);
     return mediator.send(UpdatePlanStepCommand, { kidId: id(kidId), stepId, status, date, medium });
   });

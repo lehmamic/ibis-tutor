@@ -1,5 +1,4 @@
-// subjectColors.ts – The colours a subject can have. They are saved with the subject (data, not design
-// tokens), and the screens mix them with the surfaces (color-mix) for tiles, the calendar and goal cards.
+// Why hex colours: they are saved with the subject as data, not design tokens.
 export const SUBJECT_COLORS = {
   blue: '#1f4fd1',
   copper: '#b86d22',

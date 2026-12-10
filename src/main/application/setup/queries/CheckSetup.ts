@@ -1,4 +1,3 @@
-// CheckSetup.ts – Checks Claude Code and Python again. Open to everyone: the Ibis panel says why Ibis is missing.
 import { z } from 'zod';
 
 import type { ToolsView } from '../../../../shared/views/setup.ts';
@@ -8,6 +7,7 @@ import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
 const schema = z.object({});
 type Input = z.output<typeof schema>;
 
+// Why open to everyone: the Ibis panel uses it to say why Ibis is missing.
 export const CheckSetupQuery = defineQuery<ToolsView>()('CheckSetup', schema);
 
 export class CheckSetupQueryHandler implements RequestHandler<Input, ToolsView> {

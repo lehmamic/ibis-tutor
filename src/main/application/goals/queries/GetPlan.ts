@@ -1,5 +1,3 @@
-// GetPlan.ts – A short overview of a kid's goals and plan for Ibis (get_overview): active goals with progress,
-// the next and missed steps, homework, the kid's time per day and today's steps.
 import { z } from 'zod';
 
 import { addDays } from '../../../../shared/contracts/dates.ts';
@@ -26,7 +24,6 @@ export type PlanOverview = {
     missed: StepBrief[];
   }[];
   homework: StepBrief[];
-  // Minutes the kid has on single days from today on (0 = none).
   dayTimes: Record<string, number>;
   today: StepBrief[];
 };

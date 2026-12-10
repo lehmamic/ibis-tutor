@@ -1,10 +1,3 @@
-// Select.tsx – Our dropdown, instead of the browser's <select>.
-//
-//   <Select value={subject} onChange={setSubject} options={[{ value: "m", label: "Mathe" }]} />
-//
-// Keyboard (like a normal select): arrow keys open the list and move, Enter or Space choose,
-// Escape closes, typing a letter jumps to the next entry that starts with it.
-// The focus stays on the field; the list shows the active entry (aria-activedescendant).
 import { styled } from 'next-yak';
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
@@ -42,10 +35,10 @@ type Props = {
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
-  placeholder?: string; // shown while no entry is chosen
+  placeholder?: string;
   disabled?: boolean;
   small?: boolean;
-  auto?: boolean; // as wide as its text instead of the full width
+  auto?: boolean;
   'aria-label'?: string;
   style?: CSSProperties;
 };
@@ -69,7 +62,7 @@ export function Select({
   const [active, setActive] = useState(0);
   const optionId = (i: number) => listId + '-' + i;
 
-  const [typed, setTyped] = useState(-1); // an entry found by typing while the list was closed
+  const [typed, setTyped] = useState(-1);
   useEffect(() => {
     if (pop.open) setActive(typed >= 0 ? typed : Math.max(selected, 0));
     else setTyped(-1);
@@ -87,7 +80,6 @@ export function Select({
     button.current?.focus();
   };
 
-  // The next entry after `from` that starts with this letter, or -1
   const byLetter = (key: string, from: number) => {
     const letter = key.toLowerCase();
     for (let step = 1; step <= options.length; step++) {
@@ -104,8 +96,7 @@ export function Select({
         e.preventDefault();
         pop.show();
       } else if (e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        // Typing a letter opens the list at the next matching entry; Enter then chooses it.
-        // (Choosing right away would be risky: some selects act at once, e.g. «Fach ändern».)
+        // Why: a letter only marks the entry; choosing right away is risky, some selects act at once («Fach ändern»).
         const i = byLetter(e.key, selected);
         if (i >= 0) {
           pop.show();

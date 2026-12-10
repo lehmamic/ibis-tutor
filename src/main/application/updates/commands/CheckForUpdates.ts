@@ -1,4 +1,3 @@
-// CheckForUpdates.ts – The parents look for a newer version now.
 import { z } from 'zod';
 
 import type { UpdateView } from '../../../../shared/views/settings.ts';

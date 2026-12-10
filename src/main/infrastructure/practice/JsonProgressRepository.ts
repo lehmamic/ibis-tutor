@@ -1,5 +1,3 @@
-// JsonProgressRepository.ts – The kid's profile.json as one KidProfile (the whole profile is kept and written back,
-// atomically). Loaded only by commands that take the profile lock, like kids:update and storage.addStars.
 import type { IProfileRepository } from '../../application/abstractions/IProfileRepository.ts';
 import type { IProgressRepository } from '../../application/abstractions/IProgressRepository.ts';
 import { KidError } from '../../domain/KidError.ts';
@@ -10,6 +8,7 @@ import { readKidFile, writeKidFile } from '../persistence/storage.ts';
 
 type ProfileFiles = { profile: Profile };
 
+// Why no lock here: only commands that take the profile lock load it.
 export class JsonProgressRepository
   extends AggregateSessions<ProfileFiles, KidProfile>
   implements IProgressRepository<Profile>, IProfileRepository

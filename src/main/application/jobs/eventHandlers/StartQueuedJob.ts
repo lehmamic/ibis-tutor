@@ -1,6 +1,3 @@
-// StartQueuedJob.ts – A job was queued (JobQueued): once the command is saved, Claude starts on it in the
-// background, and the window loads its area again when the job is done. The job file is on disk with status
-// "running" before this runs, so a start that fails is only logged: the next app start resumes the job.
 import type { JobQueued } from '../../../domain/material/events.ts';
 import type { IDomainEventHandler } from '../../abstractions/IDomainEventHandler.ts';
 import type { IJobs } from '../../abstractions/IJobs.ts';
@@ -8,6 +5,8 @@ import type { IWindow } from '../../abstractions/IWindow.ts';
 
 export class StartQueuedJob implements IDomainEventHandler<JobQueued> {
   readonly type = 'JobQueued';
+  // Why after commit: the job file is on disk as "running" first, so a failed start is only logged; the next
+  // app start resumes the job.
   readonly afterCommit = true;
   private readonly jobs: Pick<IJobs, 'start'>;
   private readonly window: IWindow;

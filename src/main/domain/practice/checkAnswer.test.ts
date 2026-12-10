@@ -1,4 +1,3 @@
-// checkAnswer.test.ts – The answer check: a choice, a number, a word and what is wrong with it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

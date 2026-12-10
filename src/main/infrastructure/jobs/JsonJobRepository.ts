@@ -1,11 +1,3 @@
-// JsonJobRepository.ts – The jobs in the kid's inbox: one file per job (inbox/<id>.json), written atomically. Job
-// files belong to the content lock (storage.ts): saveJob is for callers that hold it. A command's jobs are written
-// when it commits (JsonJobRepository).
-//
-// Every job is read through here (inbox, readJob): a broken file is left out, and a job that still waits for its
-// decision while its subject is not there (a hand edit, an older version) counts as one without a subject: the old
-// name becomes the suggestion, so the parents give it one again. Like shared/normalize.ts for the kid files: checked
-// once when read, never again where the job is used.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -21,7 +13,7 @@ const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), 'i
 
 export const saveJob = (kidId: string, job: Job): Promise<void> => writeJson(jobFile(kidId, job.id), job);
 
-// Two jobs started in the same millisecond must not get the same id.
+// Why lastId: two jobs started in the same millisecond must not get the same id.
 let lastId = 0;
 export function newJobId(): string {
   lastId = Math.max(Date.now(), lastId + 1);
@@ -112,8 +104,8 @@ export class JsonJobRepository implements IJobRepository {
     return (this.#loaded.get(kidId) ?? []).flatMap((j) => j.takeEvents());
   }
 
-  // After the topics: an approved job's words and tasks first, the job last, so a job is approved on disk only
-  // once its topic and its content are there. A failed save leaves it waiting, to be decided again.
+  // Why this order (after the topics, content first, the job last): a job is approved on disk only once its topic
+  // and its content are there; a failed save leaves it waiting, to be decided again.
   async commit(kidId: string): Promise<void> {
     for (const job of this.#staged.get(kidId) ?? []) {
       if (job.state.status === 'approved' && job.state.result) await this.#content.addToPractice(kidId, job.state);

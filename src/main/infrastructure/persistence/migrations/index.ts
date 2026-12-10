@@ -1,8 +1,3 @@
-// migrations/index.ts – All migrations of the data folder, in order.
-//
-// A new migration: add a file NNN-what-it-does.ts with version = the next number, put it at the end
-// of this list, and add a test with a folder in the old format to test/migrations.test.ts.
-
 import { dataFolderIbisTutor } from './001-data-folder-ibis-tutor.ts';
 import { settingsModeKids } from './002-settings-mode-kids.ts';
 import { adultProfile } from './003-adult-profile.ts';

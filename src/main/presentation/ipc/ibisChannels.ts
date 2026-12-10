@@ -1,5 +1,3 @@
-// ibisChannels.ts – The ibis:* channels of the window: the panel on every page and a practice led by Ibis.
-// Each one only sends its request.
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { ActInPracticeCommand } from '../../application/ibis/commands/ActInPractice.ts';
 import { AnswerIbisFormCommand } from '../../application/ibis/commands/AnswerIbisForm.ts';

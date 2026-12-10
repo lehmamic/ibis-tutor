@@ -1,6 +1,3 @@
-// adults.test.ts – For adults (settings mode "adults") there are no approvals: material Claude read
-// goes straight into practising, also without a fitting subject. Adults learn with a profile of their own
-// (kids/default). And deleting a profile keeps its folder in deleted/.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -8,12 +5,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import type { Profile, Subject } from '../src/shared/views/kids.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-adults-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+const home = await useTempIbisHome('ibis-adults-');
 delete process.env.IBIS_TUTOR_MODEL;
 
-// A fake "claude" program: it answers every job with the same material result, like Claude Code with --output-format json.
 const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-fake-claude-'));
 const answer = {
   title: 'Zehntel',
@@ -133,7 +129,8 @@ test('adults: material that still waits (from kids mode, or after a crash) is ap
 
 test('adults: material without a fitting subject goes into a new subject', async () => {
   await setUp();
-  await storage.writeKidFile(KID, 'subjects.json', []); // Claude answers "ma", which this profile does not have
+  // Why: the fake Claude answers "ma", which this profile does not have.
+  await storage.writeKidFile(KID, 'subjects.json', []);
   await settings.saveSettings({ mode: 'adults' });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'approved');
@@ -187,11 +184,9 @@ test('adults learn with the profile in the settings: kids/default for a new fold
   assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
   assert.equal(settings.getSettings().adultProfile, adult.ADULT_ID);
   assert.equal((await storage.readKidFile(adult.ADULT_ID, 'profile.json', null as unknown as Profile)).nickname, '');
-  // no subjects.json yet: it reads as no subjects, and the first subject command writes it
   assert.equal(await storage.readKidFile(adult.ADULT_ID, 'subjects.json', null as unknown as Subject[]), null);
   assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, 'subjects.json', []), []);
 
-  // an older folder: migration v3 named Sam's profile. Switching to kids and back keeps it.
   await setUp();
   await settings.saveSettings({ mode: 'adults', adultProfile: KID });
   assert.equal(await adult.adultProfileId(), KID);
@@ -200,7 +195,6 @@ test('adults learn with the profile in the settings: kids/default for a new fold
   await settings.saveSettings({ mode: 'adults' });
   assert.equal(await adult.adultProfileId(), KID, 'no new, empty profile');
 
-  // the named profile was deleted by hand: one new kids/default, also when asked several times at once
   await storage.deleteKid(KID);
   await fs.rm(storage.kidFolder(adult.ADULT_ID), { recursive: true, force: true });
   const [first] = await Promise.all([
@@ -286,7 +280,7 @@ test('taking over again after a half saved approval adds no words or tasks twice
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'waiting');
   const waiting = (await jobs.inbox(KID)).find((j) => j.id === job.id)!;
   await jobs.decide(KID, job.id, true);
-  // the app stopped before the job was saved: it waits again, but its words and tasks are there
+  // Why: as if the app stopped before the job was saved.
   await storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', job.id + '.json'), waiting);
   assert.equal(await jobs.decide(KID, job.id, true), true);
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 1);
@@ -302,7 +296,7 @@ test('new subjects with the same long name get short, different ids', async () =
   for (let i = 0; i < 4; i++) {
     const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel ' + i, () => {});
     await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'waiting');
-    // names differ only after 16 characters
+    // Why: the names differ only after 16 characters, where subject ids are cut.
     await jobs.decide(KID, job.id, true, { name: 'Passe compose mit ' + i, color: '' });
     ids.push((await jobs.inbox(KID)).find((j) => j.id === job.id)!.subjectId);
   }
@@ -320,7 +314,7 @@ test('a half saved approval (only the words were written) gets its tasks and sub
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'waiting');
   const waiting = (await jobs.inbox(KID)).find((j) => j.id === job.id)!;
   await jobs.decide(KID, job.id, true);
-  // the app stopped right after words.json: no tasks, no count, the job still waits
+  // Why: as if the app stopped right after words.json was written.
   await storage.writeKidFile(KID, 'tasks.json', []);
   await storage.writeKidFile(KID, 'subjects.json', [
     { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
@@ -343,7 +337,6 @@ test('a subject made for material stays when a waiting job still uses it', async
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === a.id)?.status === 'waiting');
   await jobs.decide(KID, a.id, true, { name: 'Zahlen', color: '' });
   const made = (await jobs.inbox(KID)).find((j) => j.id === a.id)!;
-  // a second material waits in the same subject
   const b = await jobs.addMaterialText(KID, 'Dezimalzahlen: Tausendstel', () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === b.id)?.status === 'waiting');
   await material.correctMaterial(

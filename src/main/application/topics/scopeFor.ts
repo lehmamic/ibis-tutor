@@ -1,6 +1,3 @@
-// scopeFor.ts – The scope of a practice, a sheet or a list for Ibis (shared/topics.ts, practiceScope): a plan step's
-// topic, else its goal's topics; one topic; a goal's topics. Live ids; [] is the whole subject, and so is undefined
-// (nothing asked for). The errors are English: they go back to Claude, which can fix its tool call.
 import { practiceScope } from '../../../shared/views/topics.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';

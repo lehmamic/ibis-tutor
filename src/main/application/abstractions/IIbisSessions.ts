@@ -1,5 +1,3 @@
-// IIbisSessions.ts – Ibis for every kid: the panel (a host per kid) and the running conversations ("episodes"),
-// found by the secret token their MCP tools come with. Implemented by infrastructure/ibis.
 import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
 
@@ -13,7 +11,6 @@ export interface IIbisHost {
   practiceAct(action: TutorAction): Promise<void>;
 }
 
-// What a talk does for its tools (planning, greeting, questions).
 export interface ITalkEpisode {
   overview(): Promise<object>;
   say(text: string, options?: string[]): unknown;
@@ -26,7 +23,6 @@ export interface ITalkEpisode {
   startPractice(input: PracticeStart): Promise<unknown>;
 }
 
-// What a practice led by Ibis does for its tools.
 export interface IPracticeEpisode {
   learner(): Promise<object>;
   chooseSubject(subjectId: string): Promise<string>;
@@ -48,10 +44,8 @@ export interface IPracticeEpisode {
 }
 
 export interface IIbisSessions {
-  // Claude Code was just installed or logged in: every Ibis may try again at once.
   claudeReady(): void;
   host(kidId: string): Promise<IIbisHost>;
-  // The episode of a tool call: its token, and the kid it must belong to. Throws when it is not running.
   talk(token: string, kidId: string): ITalkEpisode;
   practice(token: string, kidId: string): IPracticeEpisode;
   stop(kidId: string): void;

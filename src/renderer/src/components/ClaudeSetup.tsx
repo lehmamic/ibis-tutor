@@ -1,11 +1,3 @@
-// ClaudeSetup.tsx – Is Claude Code there and logged in? If not: install it and log in, right here.
-// Rows for a SettingsCard: «Claude Code», «Anmeldung» and «Python» (optional, for the skills' maths scripts). The same rows are on the settings page
-// (group «Werkzeuge»), on the start screen when Ibis cannot work yet (App.tsx), and in the window that
-// opens from the Ibis panel. The engine room does the work (src/main/tools.ts).
-//
-// Installing and logging in use the parents' Claude account: in the kids mode they need the parents' password.
-// Installing only starts after a yes: the window says first what will happen.
-// Python is optional: without it Ibis works, it just does not check its maths with a program.
 import { type ReactNode, useId, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -17,7 +9,6 @@ import { CodeField, Command, Output, Ready, UnlockForm } from './ClaudeSetup.sty
 import { CircleCheck, Copy, Download, ExternalLink, Icon, KeyRound, Lock, RefreshCw, SquareTerminal } from './Icon.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
-// What Claude Code is for, and what is missing without it (start screen, settings, Ibis panel).
 export const CLAUDE_ABOUT =
   'Ibis arbeitet mit Claude Code, einem Programm von Anthropic. Es braucht das Programm auf diesem Computer und ein Claude-Konto mit Abo.';
 export const PYTHON_ABOUT =
@@ -25,21 +16,20 @@ export const PYTHON_ABOUT =
 export const WITHOUT_CLAUDE =
   'Ohne Claude Code geht die App trotzdem, aber Ibis fehlt: kein Chat mit Ibis, kein Lernplan von Ibis, kein Üben mit Ibis, und neues Material wird nicht gelesen.';
 
-type Which = 'claude' | 'login' | 'python'; // the row an error or the password belongs to
+type Which = 'claude' | 'login' | 'python';
 
-// afterLogin: more rows for Claude right after «Anmeldung» (settings: the model).
 export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
   const [view, setView] = useTools();
-  const [asking, setAsking] = useState(false); // «Installieren …» was clicked: the parents agree first
+  const [confirmingInstall, setConfirmingInstall] = useState(false);
   const [askingPython, setAskingPython] = useState<'packages' | 'xcode' | null>(null);
-  const [manual, setManual] = useState(false); // show the command for the Terminal
+  const [showCommand, setShowCommand] = useState(false);
   const [error, setError] = useState<{ row: Which; text: string } | null>(null);
   const [unlock, setUnlock] = useState<{ row: Which; run: () => Promise<unknown> } | null>(null);
   if (!view) return null;
   const { claude, python, job } = view;
   const busy = !!job?.running;
 
-  // Every action: first the parents' password (if there is one and it is locked), then the engine room.
+  // Why: installing and logging in use the parents' Claude account, so a locked parents' password is asked first.
   async function act(row: Which, action: () => Promise<unknown>) {
     setError(null);
     if ((await ibis.hasParentPassword()) && !(await ibis.parentsOpen())) return setUnlock({ row, run: action });
@@ -87,14 +77,14 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
         control={
           !busy && (
             <>
-              {claude.state === 'missing' && !asking && (
-                <Button data-end onClick={() => setAsking(true)}>
+              {claude.state === 'missing' && !confirmingInstall && (
+                <Button data-end onClick={() => setConfirmingInstall(true)}>
                   <Icon of={Download} size={18} /> Installieren …
                 </Button>
               )}
               <Button
                 $variant="ghost"
-                data-end={claude.state !== 'missing' || asking ? true : undefined}
+                data-end={claude.state !== 'missing' || confirmingInstall ? true : undefined}
                 onClick={() => run('claude', () => ibis.checkTools())}
               >
                 <Icon of={RefreshCw} size={18} /> Erneut prüfen
@@ -107,7 +97,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
             {claude.state === 'missing' && claude.problem && (
               <Muted $small>Claude Code startet nicht: {claude.problem}</Muted>
             )}
-            {asking && !busy && claude.state === 'missing' && (
+            {confirmingInstall && !busy && claude.state === 'missing' && (
               <Notice $tone="warm">
                 <Stack $gap="var(--space-2-5)">
                   <span>
@@ -117,13 +107,13 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
                   <Row>
                     <Button
                       onClick={() => {
-                        setAsking(false);
+                        setConfirmingInstall(false);
                         void act('claude', () => ibis.installClaude());
                       }}
                     >
                       Ja, installieren
                     </Button>
-                    <Button $variant="quiet" onClick={() => setAsking(false)}>
+                    <Button $variant="quiet" onClick={() => setConfirmingInstall(false)}>
                       Abbrechen
                     </Button>
                   </Row>
@@ -157,11 +147,11 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
             )}
             {claude.state === 'missing' &&
               !busy &&
-              (manual ? (
+              (showCommand ? (
                 <Manual view={view} onTerminal={() => act('claude', () => ibis.toolsInTerminal('install'))} />
               ) : (
                 <Row>
-                  <Button $small $variant="quiet" onClick={() => setManual(true)}>
+                  <Button $small $variant="quiet" onClick={() => setShowCommand(true)}>
                     <Icon of={SquareTerminal} size={16} /> Lieber selbst im Terminal installieren
                   </Button>
                 </Row>
@@ -373,7 +363,6 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
   );
 }
 
-// One row: name and hint left, value and buttons right, more below over the whole width.
 function Line({
   name,
   hint,
@@ -403,7 +392,6 @@ function Line({
   );
 }
 
-// Logging in runs: the browser opened. If it shows a code instead of coming back, it is pasted here.
 function LoginRunning({
   job,
   terminal,
@@ -459,7 +447,6 @@ function LoginRunning({
   );
 }
 
-// The install command to type yourself, to copy, or to open in the Terminal (macOS).
 function Manual({ view, onTerminal }: { view: ToolsView; onTerminal: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -491,7 +478,6 @@ function Manual({ view, onTerminal }: { view: ToolsView; onTerminal: () => void 
   );
 }
 
-// The parents' password, asked right here (kids mode).
 function ParentUnlock({ onUnlocked, onCancel }: { onUnlocked: () => void; onCancel: () => void }) {
   const [pw, setPw] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -532,7 +518,6 @@ function ParentUnlock({ onUnlocked, onCancel }: { onUnlocked: () => void; onCanc
   );
 }
 
-// A short line for places with little room (Ibis panel): what is wrong.
 export function claudeProblem(view: ToolsView | null): string | null {
   if (view?.claude.state === 'missing') return 'Claude Code ist auf diesem Computer nicht installiert.';
   if (view?.claude.state === 'loggedOut') return 'Claude Code ist nicht angemeldet.';

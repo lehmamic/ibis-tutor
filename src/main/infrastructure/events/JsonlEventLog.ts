@@ -1,5 +1,3 @@
-// JsonlEventLog.ts – Domain events go to Ibis: straight into a running talk, else into events.jsonl (eventFile.ts).
-// Events the app raises for itself (INTERNAL_EVENTS) are skipped.
 import type { IEventLog } from '../../application/abstractions/IEventLog.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
@@ -24,7 +22,6 @@ export class JsonlEventLog implements IEventLog {
     }
   }
 
-  // One event the app itself raises outside a command (Ibis, a job, the start). Never throws.
   async tell(kidId: string, event: KnownEvent): Promise<void> {
     try {
       await this.write(kidId, [event]);
@@ -33,15 +30,13 @@ export class JsonlEventLog implements IEventLog {
     }
   }
 
-  // The same for one event, but it throws when the event could not be saved: for a caller that keeps its data
-  // until the event is safe (a talk kept in its transcript).
+  // Why it throws (unlike tell): the caller keeps its data (a talk's transcript) until the event is safely saved.
   async keep(kidId: string, event: DomainEvent): Promise<void> {
     const text = eventText(event);
     if (!text) throw new Error(`[events] no text for ${event.type}`);
     await saveEvent(kidId, text);
   }
 
-  // An event a talk got but never noted goes back for the next talk, as it was.
   requeue(kidId: string, text: string): Promise<void> {
     return saveEvent(kidId, text);
   }

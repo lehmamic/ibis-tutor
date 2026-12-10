@@ -1,5 +1,3 @@
-// tools.test.ts – Is Claude Code there and logged in, and setting it up from the app (tools.ts).
-// The engine (the real programs) is replaced by a fake one: no installer runs, no browser opens.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -29,13 +27,11 @@ type Started = {
   exit(code: number | null, missing?: boolean): Promise<void>;
 };
 
-// A computer where `claude` and Python answer as the test says.
-// python: the Pythons that are installed (path → version). xcode: Apple's command line tools are there.
-// The venv folder and the requirements file are real files in a temp folder (the stamp is read from disk).
 async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tools-'));
   const venv = path.join(dir, 'venv');
-  const requirements = path.join(dir, 'claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt'); // like the copy in the data folder
+  // Why the deep path: the stamp hash keys each file by its skill folder, like the copy in the data folder.
+  const requirements = path.join(dir, 'claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt');
   await fs.mkdir(path.dirname(requirements), { recursive: true });
   await fs.writeFile(requirements, 'sympy\n');
   const state = {
@@ -59,7 +55,7 @@ async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
       if (cmd === 'xcode-select')
         return args[0] === '-p' ? { code: state.xcode ? 0 : 2, out: '', err: '', missing: false } : ok('');
       if (cmd === path.join(venv, 'bin', 'python3'))
-        return state.venvRuns ? ok(`${Object.values(state.python)[0] ?? '3.12.1'}\n/base/python\n`) : missing; // made from the Python found
+        return state.venvRuns ? ok(`${Object.values(state.python)[0] ?? '3.12.1'}\n/base/python\n`) : missing;
       if (state.python[cmd]) {
         if (cmd === '/usr/bin/python3' && !state.xcode)
           throw new Error("must not ask Apple's python3 without the command line tools");
@@ -85,7 +81,7 @@ async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
         output: (t) => on.output(t),
         exit: async (code, missing = false) => {
           await on.exit(code, missing);
-        }, // waits for the check after it
+        },
       };
       started.push(s);
       return {
@@ -145,8 +141,8 @@ test('install runs the official installer, adds ~/.local/bin to PATH and checks 
   assert.equal(v.job?.running, true);
   assert.deepEqual([started[0].cmd, ...started[0].args], ['/bin/bash', '-c', `set -o pipefail; ${INSTALL.unix}`]);
   started[0].output('\x1b[32mInstalling Claude Code…\x1b[0m\r\n');
-  assert.equal(last().job?.output, 'Installing Claude Code…\n'); // no terminal colours in the window
-  assert.throws(() => tools.install(), /läuft schon/); // only one at a time
+  assert.equal(last().job?.output, 'Installing Claude Code…\n');
+  assert.throws(() => tools.install(), /läuft schon/);
   state.installed = true;
   await started[0].exit(0);
   assert.match(paths[0], /\.local[\\/]bin$/);
@@ -178,7 +174,6 @@ test('login: shows the page link, takes a pasted code, and is ready when Claude 
   await tools.check();
   tools.login();
   assert.deepEqual([started[0].cmd, ...started[0].args], ['claude', 'auth', 'login']);
-  // Claude Code prints the link twice: as a terminal link (OSC 8) and as text
   started[0].output(
     "Opening browser to sign in…\nIf the browser didn't open, visit:\n\x1b]8;;https://claude.ai/oauth/authorize?code=true&state=abc\x07https://claude.ai/oauth/authorize?code=true&state=abc\x1b]8;;\x07\nPaste code here if prompted > ",
   );
@@ -202,7 +197,7 @@ test('login needs Claude Code first, and a login that did not arrive says so', a
   state.installed = true;
   await tools.check();
   tools.login();
-  await started[0].exit(0); // the command ended, but Claude is still logged out
+  await started[0].exit(0);
   assert.equal(last().job?.ok, false);
   assert.match(last().job!.error!, /nicht angekommen/);
 });
@@ -276,8 +271,6 @@ test('readAuthStatus reads the JSON, also with a line before it, and nothing els
   assert.equal(readAuthStatus('{"other":1}'), null);
 });
 
-// ---------- Python for the skills' scripts ----------
-
 test('pythonVersionOk: 3.9 or newer', () => {
   assert.equal(pythonVersionOk('3.9.6'), true);
   assert.equal(pythonVersionOk('3.12.1'), true);
@@ -287,7 +280,7 @@ test('pythonVersionOk: 3.9 or newer', () => {
 
 test("no Python and no command line tools: missing, and Apple's python3 is not asked (it would open a window)", async () => {
   const { tools, state } = await fakeComputer();
-  state.python['/usr/bin/python3'] = '3.9.6'; // the stub that only works with the command line tools
+  state.python['/usr/bin/python3'] = '3.9.6';
   assert.deepEqual((await tools.check()).python, { state: 'missing', xcode: true });
   assert.equal(tools.mathPython(), null);
 });
@@ -334,7 +327,7 @@ test('Python ready, but Claude Code too old for the sandbox (or not ready): no s
   await fs.mkdir(venv, { recursive: true });
   state.venvRuns = true;
   await started[0].exit(0);
-  assert.deepEqual(tools.view().python, { state: 'ready', version: '3.13.0', claudeTooOld: true }); // the window says why
+  assert.deepEqual(tools.view().python, { state: 'ready', version: '3.13.0', claudeTooOld: true });
   assert.equal(tools.mathPython(), null);
   state.version = '2.2.0';
   await tools.check();
@@ -355,7 +348,7 @@ test('a job that ends while an older check runs gets a fresh check, not the old 
   const { tools, state, started, last } = await fakeComputer();
   await tools.check();
   tools.install();
-  const old = tools.check(); // runs while claude is still missing
+  const old = tools.check();
   state.installed = true;
   state.loggedIn = true;
   await started[0].exit(0);
@@ -396,7 +389,6 @@ test('the data folder moved (the requirements file has another path, same conten
   state.venvRuns = true;
   await started[0].exit(0);
   assert.equal(tools.view().python.state, 'ready');
-  // The same skill in a new data folder.
   const moved = path.join(
     await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-moved-')),
     'claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt',
@@ -424,7 +416,7 @@ test('a failed pip install: no stamp, an error, Python not ready', async () => {
   state.python['/opt/homebrew/bin/python3'] = '3.13.0';
   await tools.check();
   await tools.installPython();
-  state.venvRuns = true; // the venv was made, but pip failed
+  state.venvRuns = true;
   await started[0].exit(1);
   assert.equal(last().python.state, 'noPackages');
   assert.match(last().job?.error ?? '', /Internet/);
@@ -449,7 +441,7 @@ test('installPython during a running check still finds the Python of the last ch
   state.python['/opt/homebrew/bin/python3'] = '3.13.0';
   await tools.check();
   const running = tools.check();
-  const v = await tools.installPython(); // must not say «Zuerst Python installieren»
+  const v = await tools.installPython();
   assert.equal(v.job?.kind, 'python');
   await running;
 });
@@ -479,10 +471,10 @@ test('Homebrew moved python3 to a new version: the venv starts, but its packages
   await tools.check();
   await tools.installPython();
   await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true; // the fake venv answers 3.12.1
+  state.venvRuns = true;
   await started[0].exit(0);
   assert.equal(tools.view().python.state, 'ready');
   const stamp = await fs.readFile(path.join(venv, 'ibis-ready.txt'), 'utf8');
-  await fs.writeFile(path.join(venv, 'ibis-ready.txt'), stamp.replace(/ 3\.12$/, ' 3.11')); // made with another version
+  await fs.writeFile(path.join(venv, 'ibis-ready.txt'), stamp.replace(/ 3\.12$/, ' 3.11'));
   assert.equal((await tools.check()).python.state, 'noPackages');
 });

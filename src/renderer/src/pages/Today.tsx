@@ -1,5 +1,3 @@
-// Today.tsx – «Heute»: what is due today (and what to catch up), how far you are with each goal, your week.
-// Every step has its start button. Ibis sits on the right and says what comes next.
 import { useMemo } from 'react';
 
 import { pretty, toDate, today, WEEKDAYS } from '../../../shared/contracts/dates.ts';
@@ -25,7 +23,7 @@ export function Today() {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 2);
   const active = goals.filter((g) => g.status === 'active');
-  const openSheets = worksheets.filter((w) => w.status !== 'checked'); // printed, not given back (or being checked)
+  const openSheets = worksheets.filter((w) => w.status !== 'checked');
   const { level, rest } = levelFromStars(profile.stars);
   const waiting = inbox.filter((j) => j.status === 'waiting').length;
   const minutes = todays.filter((s) => s.status === 'open').reduce((n, s) => n + s.minutes, 0);

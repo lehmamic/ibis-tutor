@@ -1,10 +1,3 @@
-// Topics.tsx – The topics (topics.json) of goals and plan steps.
-//   <TopicChips goal={goal} />                     the goal's topics, each a link to its page
-//   <TopicPicker subject={id} value={ids} fresh={…} … />  choose the topics of a goal, or name new ones (form); the picks of every subject are kept
-//   useTopicsOf(ids, subject)                       the picks that count: the live topics of this subject
-//   useTopic(id)                                    the live topic an id stands for (merged ids lead on)
-//   <ScopePath subject={s} scope={ids} whole />     where something practises: «Fach › Thema, Thema» or «Fach · ganzes Fach»
-//   scopeHref(subject, scope)                       where new exercises for a scope are made: its topic page, else the subject
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
 import type { Goal } from '../../../shared/views/goals.ts';
@@ -23,7 +16,6 @@ export function useTopic(id: string | undefined, subject?: string): Topic | unde
   return topic && (!subject || topic.subject === subject) ? topic : undefined;
 }
 
-// The goal's live topics, in its order, without doubles (two may have been merged into one).
 export function useGoalTopics(goal: Goal): Topic[] {
   const { allTopics } = useKid();
   const found = (goal.topicIds ?? [])
@@ -32,8 +24,6 @@ export function useGoalTopics(goal: Goal): Topic[] {
   return found.filter((t, i) => found.findIndex((u) => u.id === t.id) === i);
 }
 
-// Where a step, a goal or a practice practises (its scope, shared/topics.ts practiceScope): the one line for the
-// step card and the practice page, so the same step reads the same everywhere. whole: say «ganzes Fach» for none.
 export function ScopePath({ subject, scope, whole }: { subject: Subject; scope: string[]; whole?: boolean }) {
   const { allTopics } = useKid();
   const topics = scope.map((id) => allTopics.find((t) => t.id === id)).filter((t): t is Topic => !!t);
@@ -61,7 +51,6 @@ export function ScopePath({ subject, scope, whole }: { subject: Subject; scope: 
 export const scopeHref = (subject: string, scope: string[]): string =>
   `#subjects/${subject}${scope.length === 1 ? '/' + scope[0] : ''}`;
 
-// A goal without topics practises the whole subject: the card says so, as the practice page does.
 export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
   const topics = useGoalTopics(goal);
   if (!topics.length) return <Muted $small>Ganzes Fach</Muted>;
@@ -77,11 +66,9 @@ export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
   );
 }
 
-// The picks that count for a goal of this subject. A form keeps the picks of every subject, so choosing another
-// subject by mistake and going back loses nothing; only these are saved.
+// Why: a form keeps the picks of every subject, so choosing another subject by mistake and going back loses nothing.
 export function useTopicsOf(ids: string[], subject: string): string[] {
   const { allTopics } = useKid();
-  // a picked id merged meanwhile counts as the topic it went into
   return [
     ...new Set(
       ids
@@ -92,18 +79,12 @@ export function useTopicsOf(ids: string[], subject: string): string[] {
   ];
 }
 
-// A topic the kid named in the goal form that does not exist yet. It is made when the goal is saved (goals.ts).
 export type NewTopic = { subject: string; name: string };
 export const newTopicsOf = (fresh: NewTopic[], subject: string): string[] =>
   fresh.filter((n) => n.subject === subject).map((n) => n.name);
-// Saving waits while the topic field still holds text the kid has not chosen: it is neither lost nor taken silently.
 export const unchosen = (typing: string): string =>
   typing ? `Im Themenfeld steht noch «${typing}». Drück Enter, damit es dazukommt, oder lösch den Text.` : '';
 
-// The topics of a goal, like a tag field: the chosen ones stand as chips in the field, and right after them the kid
-// types: an existing topic from the list, or the name of a new one (like the material approval). Below, the
-// subject's other topics wait as suggestions; one click adds them. New names stay in the form until the goal is saved.
-// typing: text in the field that is not chosen yet. The form does not save while there is some (unchosen).
 export function TopicPicker({
   subject,
   value,
@@ -122,7 +103,7 @@ export function TopicPicker({
   const { topics, allTopics } = useKid();
   const label = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [field, setField] = useState(0); // a new key empties the place to type after each choice
+  const [field, setField] = useState(0);
   const own = topics
     .filter((t) => t.subject === subject)
     .sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name, 'de') : a.status === 'active' ? -1 : 1));
@@ -131,26 +112,22 @@ export function TopicPicker({
   const others = own.filter((t) => !picked.includes(t.id));
   const names = newTopicsOf(fresh, subject);
   const count = chosen.length + names.length;
-  const full = count >= MAX_GOAL_TOPICS; // more are not saved (goals.ts)
+  const full = count >= MAX_GOAL_TOPICS;
   const focusField = () => box.current?.querySelector('input')?.focus();
   const add = (id: string) => {
     if (!full && !picked.includes(id)) onChange([...value, id]);
   };
-  // an old id of a merged topic counts as the topic it went into, as for the chips (useTopicsOf)
   const remove = (id: string) => {
     onChange(value.filter((x) => canonicalTopic(allTopics, x)?.id !== id));
     focusField();
   };
-  // A typed name is first matched with the subject's topics, the chosen ones too (shared/topics.ts, sameName):
-  // only a name the subject does not have yet becomes a new topic.
   const [typing, setTyping] = useState('');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- tell the parent only when the text changes, not when it passes a new callback
   useEffect(() => onTyping(typing), [typing]);
   useEffect(() => {
     setField((n) => n + 1);
     setTyping('');
-  }, [subject]); // another subject: the field starts empty
-  // The field is emptied only when the name was taken (or is there already); a full goal keeps the text.
+  }, [subject]);
   const choose = ({ id, name }: ComboChoice) => {
     const known = id ?? own.find((t) => sameName(t.name, name))?.id;
     const there = known ? picked.includes(known) : names.some((n) => sameName(n, name));
@@ -159,7 +136,7 @@ export function TopicPicker({
     else if (!there) onFresh([...fresh, { subject, name }]);
     setField((n) => n + 1);
     setTyping('');
-    requestAnimationFrame(focusField); // keep typing: the next topic goes right after
+    requestAnimationFrame(focusField);
   };
   const drop = (name: string) => {
     onFresh(fresh.filter((n) => !(n.subject === subject && n.name === name)));
@@ -199,7 +176,7 @@ export function TopicPicker({
               </button>
             </PickedChip>
           ))}
-          {/* the field stays when the goal is full: text typed in it can still be cleared (never stuck) */}
+          {/* Why: the field stays when the goal is full, so typed text can still be cleared (never stuck) */}
           <Combobox
             key={field}
             bare

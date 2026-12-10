@@ -13,3 +13,4 @@ Accepted ADRs apply and are not renegotiated. An ADR is not changed afterwards: 
 | [005](005-practice-steps-raise-no-events.md) | The steps of a running practice raise no events | Accepted | 2026-12-08 |
 | [006](006-commands-outside-learning-raise-no-events.md) | Commands outside the kid's learning raise no events | Accepted | 2026-12-09 |
 | [007](007-lint-format-and-file-layout.md) | ESLint checks, Prettier formats, one class per file | Accepted | 2026-12-10 |
+| [008](008-no-comments-in-code.md) | No comments in code, only "why" comments | Accepted | 2026-12-10 |

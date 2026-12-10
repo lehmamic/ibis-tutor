@@ -1,5 +1,3 @@
-// SubjectList.test.ts – The rules of subjects, without files: names, ids, colours, the count of material and its
-// stumbling blocks, a subject made for material that goes away, and the level.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -41,7 +39,7 @@ test('find or make: the subject of that name, else a new one with an id from the
   assert.equal(l.findOrMake({ name: ' französisch ' }, true, PALETTE).id, 'fr');
   const nmg = l.findOrMake({ name: 'Natur, Mensch, Gesellschaft und noch mehr' }, true, PALETTE);
   assert.equal(nmg.id, 'natur-mensch-ges');
-  assert.equal(nmg.color, '#222222'); // the second subject: the second colour
+  assert.equal(nmg.color, '#222222');
   assert.equal(nmg.fromMaterial, true);
   const again = l.findOrMake({ name: 'Natur, Mensch, Geschichte' }, false, PALETTE);
   assert.equal(again.id, 'natur-mensch-ges-2');

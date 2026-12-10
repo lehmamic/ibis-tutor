@@ -1,5 +1,3 @@
-// WithdrawMaterial.ts – The parents take material back: its tasks and words leave practising, its job is rejected, and
-// the topic it was in may go away (leaveTopic). Material whose job file is gone just goes.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

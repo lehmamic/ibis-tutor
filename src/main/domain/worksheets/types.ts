@@ -1,8 +1,7 @@
-// types.ts – The saved shape of a printed worksheet and its check (worksheets/<id>.json).
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 
-export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string }; // null = not sure
+export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string };
 
 export type WorksheetRecord = {
   id: string;

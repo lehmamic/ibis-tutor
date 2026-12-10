@@ -1,10 +1,8 @@
-# dependencies and build output
 node_modules/
 dist/
 build/
 .old/
 
-# secrets never go into the repository
 .env*
 *.pem
 *.key
@@ -13,20 +11,16 @@ build/
 *.local.json
 .claude/settings.local.json
 
-# photos from school books stay local
 fotos/
 
-# generated audio (make_audio.sh)
 reference/lernstation/audio/
 
 .DS_Store
 out/
 
-# a Python folder made by a skill's own bootstrap_env.sh (the app uses its own, see src/main/tools.ts)
+# Why: a skill's own bootstrap_env.sh makes this Python folder; the app uses its own.
 .agents/skills/*/.venv/
 
-# build caches
 .swc/
 
-# packed app (npm run dist)
 release/

@@ -1,11 +1,6 @@
-// worksheetHtml.ts – Builds a printable worksheet (A4) from exercises, in the design of the Lernstation sheets:
-// ink-blue text, copper lines, round blue task numbers, "Wie sicher? ○○○", and a separate solution page.
-// The engine room prints this HTML to a PDF (see src/main/worksheets.ts).
-// The sheet has a short code (e.g. "A7K"). When the kid sends a photo of the filled-in sheet, Ibis
-// knows which tasks it was. There is no name on the sheet, only an empty line to write it.
 import type { Task } from '../../domain/content/types.ts';
 
-// Texts go into HTML, so we must escape < > & " ' (otherwise a word like "<b>" would become bold).
+// Why: texts come from material and Claude, so they must never become HTML markup.
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const questionText = (t: Task) =>

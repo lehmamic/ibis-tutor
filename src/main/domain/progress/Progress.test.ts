@@ -1,4 +1,3 @@
-// Progress.test.ts – The rules of what a kid collects: streak, stars and badges. No files, no UI.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

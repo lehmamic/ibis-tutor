@@ -1,4 +1,3 @@
-// GetLearner.ts – Ibis' tool get_learner: the kid, its subjects, exams soon and the last sessions.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

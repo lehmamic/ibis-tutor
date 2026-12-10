@@ -1,4 +1,3 @@
-// LogIn.ts – The parents give their password: the right one opens their area for a while.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

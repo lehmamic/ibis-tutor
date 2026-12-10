@@ -1,8 +1,3 @@
-// compositionRoot.ts – Wires the layers together: the one place that knows them all. mediatorFor(actor) is how an
-// entry point sends a request: the actor goes with it through the behaviors and the handler. The mediator is built
-// on first use, so importing this file runs nothing. What only Electron can do (the window, the dialogs, updating,
-// installing Claude Code) comes in with plugIn() from index.ts; until then it does nothing (tests).
-// startApp() brings the data folder up to date and starts what runs in the background, in the order the app needs.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -249,12 +244,12 @@ import { registerSettingsChannels } from './ipc/settingsChannels.ts';
 import { registerTopicChannels } from './ipc/topicChannels.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 
-// The window and what only Electron can do (infrastructure/electron/ElectronShell.ts).
 export type Shell = IWindow &
   IAppLifecycle &
   IFileOpener &
   IPdfPrinter & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
 
+// Why: tests import this file without Electron; index.ts plugs the real shell in with plugIn().
 const NO_SHELL: Shell = {
   news() {},
   send() {},
@@ -269,7 +264,7 @@ const NO_SHELL: Shell = {
 
 let shell: Shell = NO_SHELL;
 let tools: Tools | null = null;
-let updater: Updater | null = null; // null while the data folder is missing (the settings cannot be saved)
+let updater: Updater | null = null;
 
 const screen: Shell = {
   news: (area) => shell.news(area),
@@ -302,7 +297,6 @@ const setup: IClaudeSetup = {
 };
 const updates: IUpdates = { current: () => updater };
 
-// The tools of Ibis' MCP server: they send their requests as Ibis.
 export const ibisTools = toolsFor(mediatorFor('ibis'));
 
 const ibis = new IbisSessions(ibisTools, {
@@ -313,11 +307,9 @@ const ibis = new IbisSessions(ibisTools, {
   news: () => screen.news('plan'),
   recheckClaude: () => {
     tools?.check().catch(() => {});
-  }, // Ibis did not answer (find out why) or answers again (the panel clears its warning)
+  },
 });
 
-// Adults' material Claude read is approved through ApproveJob.
-// A returned worksheet is saved through RecordWorksheetCheck and FailWorksheetCheck.
 const runner = new JobRunner({
   claude: new CliClaudeRunner(),
   mode: appMode,
@@ -430,13 +422,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // subjects first: a topic or a job never points to a subject that is not saved yet; topics before goals: a goal
-    // never points to a topic that is not saved yet; the running practice last, so a practice is gone from its file
-    // only once what it counted is saved; jobs after topics, so an approved job never points to a topic that is not
-    // saved
-    // material before jobs: an entry whose job was not saved shows as failed and the parents can withdraw it
-    // jobs before worksheets: a crash in between leaves a returned sheet without its job, and the kid gives it back
-    // again (the other way the sheet would stay "returned" with no job)
+    // Why this order: after a crash nothing points to a file that was not saved (subjects, topics, goals, jobs),
+    // a material entry without its job shows as failed, a sheet without its job can be returned again, and
+    // a running practice leaves its file only once what it counted is saved (docs/architecture.md, Repository).
     participants: [subjects, topics, goals, progress, materials, jobs, worksheets, runningPractices],
     events: eventLog,
     eventHandlers: [
@@ -558,6 +546,7 @@ let built: ReturnType<typeof build> | null = null;
 export function mediatorFor(actor: Actor): Mediator {
   return {
     send(type, input) {
+      // Why: built on first use, so importing this file runs nothing.
       built ??= build();
       const { mediator, actors } = built;
       return actors.run(actor, () => mediator.send(type, input));
@@ -567,7 +556,6 @@ export function mediatorFor(actor: Actor): Mediator {
 
 useMediator(mediatorFor);
 
-// Every channel of the window, each sending its request as the kid.
 export function registerChannels(handle: Parameters<typeof viaMediator>[0]): void {
   const register: Register = viaMediator(handle);
   const kid = mediatorFor('kid');
@@ -581,8 +569,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerJobChannels(register, kid, () => screen.news('inbox'));
 }
 
-// Python for the skills' scripts lives in the app's config folder, not in the data folder: it belongs to this
-// computer (about 110 MB), and backups or a move of the data folder should not copy it.
+// Why: Python (about 110 MB) belongs to this computer, so backups or a move of the data folder must not copy it.
 const PYTHON_VENV = path.join(configDir(), 'python');
 
 export type Plugs = {
@@ -593,7 +580,6 @@ export type Plugs = {
 
 let startUpdates = (): void => {};
 
-// What only Electron can do. Called once by index.ts before startApp().
 export function plugIn(plugs: Plugs): void {
   shell = plugs.shell;
   const t = createTools(plugs.toolsEngine, (view) => screen.send('tools', view), {
@@ -603,9 +589,9 @@ export function plugIn(plugs: Plugs): void {
   tools = t;
   let claudeWasReady = false;
   t.onChange((view) => {
-    setMathPython(t.mathPython()); // jobs with skills may run the skills' scripts from now on
+    setMathPython(t.mathPython());
     const ready = view.claude.state === 'ready';
-    if (ready && !claudeWasReady) ibis.claudeReady(); // just installed or logged in: Ibis may start again at once
+    if (ready && !claudeWasReady) ibis.claudeReady();
     if (view.claude.state !== 'checking') claudeWasReady = ready;
   });
   startUpdates = () => {
@@ -615,60 +601,58 @@ export function plugIn(plugs: Plugs): void {
       available,
       appVersion: screen.version(),
       onChange: (view) => screen.send('update', view),
-      canSave: () => !dataFolder.moving, // the old folder is being copied: lastCheck may wait
-      // Asked right before the restart (a download can take minutes): a job of Claude must not be cut off.
+      // Why: while the old data folder is being copied nothing may be saved; lastCheck can wait.
+      canSave: () => !dataFolder.moving,
+      // Why: asked right before the restart, not when the download starts minutes earlier, so no Claude job is cut off.
       canInstall: () =>
         runner.busyJobs() > 0
           ? 'Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.'
           : dataFolder.moving
             ? FOLDER_MOVING
             : null,
-      beforeInstall: () => ibis.stopAll(), // a running practice is saved and goes on after the restart (see recoverPractice)
+      // Why: stopping saves a running practice, so it goes on after the restart (see recoverPractice).
+      beforeInstall: () => ibis.stopAll(),
     });
     updater.start().catch((err) => consoleLogger.error('[updates]', err));
   };
 }
 
-// Ibis stops (a running practice is saved and goes on after a restart).
 export function stopIbis(): void {
   ibis.stopAll();
 }
 
 export async function startApp(root: string): Promise<void> {
-  // The chosen data folder is missing: open only the window with the message, touch no files.
+  // Why: the chosen data folder is missing; touch no files, so no empty folder is created in its place.
   if (dataFolder.missing) return screen.openWindow();
-  // Bring the data folder up to date before anything reads it. A failed migration never stops the app.
+  // Why: migrate before anything reads the data folder; a failed migration must never stop the app.
   await migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }).catch(
     (err) => consoleLogger.error('[migrations]', err),
   );
   await fs.mkdir(HOME, { recursive: true });
-  await loadSettings(); // for kids or adults, the Claude model and the colours
+  await loadSettings();
   screen.applyTheme(theme());
   await installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(() => {});
   const app = mediatorFor('app');
-  // Exams and homework from older versions (or entered elsewhere) get their goal and plan steps.
   for (const kid of await listKids()) {
     await app.send(SyncAppointmentsCommand, { kidId: kid.id }).catch(() => 0);
     await removeLeftoverTemp(kid.id).catch(() => 0);
-    await recoverPractice(kid.id).catch(() => false); // a practice that was running when the app stopped is saved now
+    await recoverPractice(kid.id).catch(() => false);
     await recoverPracticeAlone(app, kid.id).catch((e) => {
       consoleLogger.error('[practice] recovering a practice alone failed', e);
       return false;
     });
-    await toJournal(kid.id).catch(() => 0); // a talk that was running when the app stopped (no note): its last messages go into the journal
+    await toJournal(kid.id).catch(() => 0);
   }
-  // Usually a moment only: the window knows at once whether Claude Code is ready. At most 3 s (a hanging
-  // `claude auth status`), then the window opens and gets the result when it comes.
-  await Promise.race([tools?.check().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+  // Why: the window should open knowing whether Claude Code is ready, but a hanging `claude auth status` must not
+  // keep it closed; the result arrives later then.
+  const maxClaudeCheckWaitMs = 3000;
+  await Promise.race([tools?.check().catch(() => {}), new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs))]);
   screen.openWindow();
-  startUpdates(); // looks for a newer version on GitHub soon, then every few hours
-  // Jobs that were interrupted (crash, app closed while Claude was reading) start again.
+  startUpdates();
   runner.resumeJobs(() => screen.news('inbox')).catch(() => {});
-  // Adults: material that was left waiting (switched from kids, or the app stopped before approving) is approved now.
   runner.approveWaiting(() => screen.news('inbox')).catch(() => {});
 }
 
-// Before the app quits: the updater, the setup and Ibis stop.
 export function stopApp(): void {
   updater?.stop();
   tools?.stop();

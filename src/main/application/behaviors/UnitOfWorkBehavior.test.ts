@@ -1,4 +1,3 @@
-// UnitOfWorkBehavior.test.ts – The unit of work: locks, saving, event handlers and events (ADR-002, ADR-003).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -16,7 +15,8 @@ import { type AnyRequestType, defineCommand, defineQuery } from '../abstractions
 import { kidId, text } from '../schemas.ts';
 import { MAX_HANDLER_ROUNDS, UnitOfWorkBehavior } from './UnitOfWorkBehavior.ts';
 
-process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-behaviors-')); // before storage.ts is loaded
+// Why here: IBIS_HOME must be set before storage.ts is loaded.
+process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-behaviors-'));
 
 const storage = await import('../../infrastructure/persistence/storage.ts');
 
@@ -89,8 +89,6 @@ const step =
     return input;
   };
 
-// ---------- UnitOfWork: domain event handlers ----------
-// A participant whose handler raises events on demand; an event handler may raise more through it.
 class RaisingParticipant extends RecordingParticipant {
   raise(type: string) {
     this.events.push({ type });

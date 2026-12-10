@@ -1,4 +1,3 @@
-// types.ts – The saved shape of uploaded material and Claude's jobs (material.json, inbox/).
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 
@@ -11,7 +10,6 @@ export type MaterialFile = {
   created: string;
 };
 
-// One material with what its job knows.
 export type MaterialEntry = MaterialFile & {
   subject: SubjectId | null;
   topicId?: string;

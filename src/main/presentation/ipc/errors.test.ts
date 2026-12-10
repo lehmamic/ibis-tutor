@@ -1,4 +1,3 @@
-// errors.test.ts – The window shows a KidError's message and FALLBACK for every other error.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

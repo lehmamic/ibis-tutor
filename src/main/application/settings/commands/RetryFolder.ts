@@ -1,4 +1,3 @@
-// RetryFolder.ts – The chosen data folder is missing: try again (e.g. after plugging in the drive). The app starts again.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

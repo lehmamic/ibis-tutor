@@ -1,4 +1,3 @@
-// PlanGoal.test.ts – Ibis' plan for a goal through the mediator: the rules, the goal's topics and the done steps.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

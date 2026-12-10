@@ -1,4 +1,3 @@
-// api.ts – Everything the window may ask the main process (window.ibis, see src/preload/index.ts), and how a failure comes back.
 import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, Session, Subject } from '../views/kids.ts';
@@ -21,7 +20,6 @@ import type {
 import type { KidFileName, KidFiles } from './kidFiles.ts';
 import type { AppMode, AppTheme, UpdateChannel, WeekStart } from './settings.ts';
 
-// When something goes wrong in the engine room, we get { error: "…" } back instead of the result.
 export type Failed = { error: string };
 
 export type Maybe<T> = T | Failed;
@@ -29,7 +27,6 @@ export type Maybe<T> = T | Failed;
 export const failed = (x: unknown): x is Failed =>
   typeof x === 'object' && x !== null && 'error' in x && Object.keys(x).length === 1;
 
-// Everything the user interface may ask the engine room (see src/preload/index.ts).
 export type IbisApi = {
   listKids: () => Promise<Profile[]>;
   createKid: (kid: NewKid) => Promise<Maybe<Profile>>;
@@ -61,9 +58,9 @@ export type IbisApi = {
   openLoginPage: () => Promise<Maybe<true>>;
   cancelTools: () => Promise<Maybe<ToolsView>>;
   toolsInTerminal: (kind: 'install' | 'login') => Promise<Maybe<ToolsView>>;
-  installPython: () => Promise<Maybe<ToolsView>>; // the packages of the skills, into the app's own Python folder
-  installXcodeTools: () => Promise<Maybe<ToolsView>>; // macOS: Apple's window for the command line tools (they bring Python)
-  openPythonDownload: () => Promise<Maybe<true>>; // python.org
+  installPython: () => Promise<Maybe<ToolsView>>;
+  installXcodeTools: () => Promise<Maybe<ToolsView>>;
+  openPythonDownload: () => Promise<Maybe<true>>;
   onTools: (fn: (view: ToolsView) => void) => () => void;
   parentsOpen: () => Promise<boolean>;
   hasParentPassword: () => Promise<boolean>;
@@ -76,7 +73,7 @@ export type IbisApi = {
     id: string,
     files: { name: string; bytes: ArrayBuffer }[],
     context?: MaterialContext,
-  ) => Promise<Maybe<true>>; // all files: one material
+  ) => Promise<Maybe<true>>;
   addMaterialText: (id: string, text: string, context?: MaterialContext) => Promise<Maybe<true>>;
   correctMaterial: (id: string, materialId: string, change: MaterialChange) => Promise<Maybe<MaterialEntry>>;
   materialList: (id: string) => Promise<MaterialEntry[]>;
@@ -138,7 +135,6 @@ export type IbisApi = {
   ibisSay: (id: string, text: string, page: string) => Promise<Maybe<true>>;
   ibisPage: (id: string, page: string) => Promise<Maybe<true>>;
   practiceStart: (id: string, input: PracticeStart) => Promise<Maybe<string>>;
-  // A practice alone (Practice page): the engine room runs it, the page shows its screen (views/practice.ts).
   aloneStart: (
     id: string,
     input: {

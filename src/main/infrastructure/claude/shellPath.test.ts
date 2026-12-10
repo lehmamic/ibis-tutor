@@ -1,4 +1,3 @@
-// shellPath.test.ts – The finished app finds "claude" even when the Finder gave it a short PATH.
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';

@@ -1,5 +1,3 @@
-// FileJobContent.ts – What an approved job brings into the kid's folder: words.json and tasks.json. The callers hold
-// the content lock.
 import type { IJobContent } from '../../application/abstractions/IJobContent.ts';
 import type { Task, Word } from '../../domain/content/types.ts';
 import type { Job } from '../../domain/material/types.ts';
@@ -12,14 +10,13 @@ export class FileJobContent implements IJobContent {
     return kidExists(kidId);
   }
 
-  // Each file is checked on its own: after a half saved approval (the app stopped in between, the job still waits)
-  // a second one adds only what is missing. Every word and task knows the job it came from (jobId; older ones got it
-  // in migration v5), so nothing is ever found by its title.
+  // Why each file is checked on its own (by jobId, never by title): after a half saved approval (the app stopped in
+  // between, the job still waits) a second approval adds only what is missing.
   async addToPractice(kidId: string, job: Readonly<Job>): Promise<void> {
     const result = job.result;
     if (!result) return;
     const stamp = Date.now().toString(36);
-    const source = job.title; // only shown
+    const source = job.title;
     const origin = {
       jobId: job.id,
       ...(job.materialId ? { materialId: job.materialId } : {}),

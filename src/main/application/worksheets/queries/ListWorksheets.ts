@@ -1,4 +1,3 @@
-// ListWorksheets.ts – The kid's worksheets, newest first.
 import { z } from 'zod';
 
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';

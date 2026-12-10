@@ -1,4 +1,3 @@
-// Goal.ts – A learning goal: an exam (with a date in the future) or a topic to learn.
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import { RuleError } from '../RuleError.ts';
@@ -23,7 +22,6 @@ export type GoalChange = {
   topics?: string[];
   subject?: string;
   topicIds: string[];
-  // A new date; "" takes the date away.
   date?: string;
 };
 
@@ -39,7 +37,6 @@ export class Goal extends Entity {
     return new Goal(props);
   }
 
-  // The rule for a new goal: an exam needs a date in the future. Checked before anything else is made for it.
   static checkNew(kind: GoalKind, date: string | undefined, today: string): void {
     if (kind === 'exam' && (!date || date <= today)) throw new KidError(EXAM_NEEDS_DATE);
   }
@@ -59,7 +56,6 @@ export class Goal extends Entity {
     });
   }
 
-  // The rules for a new date of this goal ("" takes the date away).
   checkDate(date: string, today: string): void {
     if (date && !DATE.test(date)) throw new KidError('Dieses Datum gibt es nicht.');
     if (date && date <= today) throw new KidError('Das Datum muss in der Zukunft liegen.');
@@ -119,7 +115,6 @@ export class Goal extends Entity {
     }
   }
 
-  // A topic went into another one: the goal is about the one that took over (topicLevels follow merges when read).
   followTopicMerge(fromId: string, intoId: string): void {
     const ids = this.#props.topicIds;
     if (ids?.includes(fromId)) this.#props.topicIds = [...new Set(ids.map((id) => (id === fromId ? intoId : id)))];
@@ -129,19 +124,15 @@ export class Goal extends Entity {
     this.#props.status = 'dropped';
   }
 
-  // How well the kid knows each topic (planning together). The caller worked out the keys.
   rateTopics(levels: Record<string, TopicLevel>): void {
     this.#props.topicLevels = levels;
   }
 
-  // A topic goal is done when no step is open any more.
   finish(): void {
     this.#props.status = 'done';
   }
 
-  // A step of this goal (on stepDate) is opened again. A topic goal that was done only because no step was open
-  // any more is active again: the same rule, the other way. A dropped goal or an exam that is over stays closed,
-  // and an exam gets no open step on or after its date (it may have moved since the step was done).
+  // Why the exam date: it may have moved since the step was done, and an exam gets no open step on or after it.
   openStep(stepId: string, stepDate: string): void {
     const p = this.#props;
     const reopens = p.status === 'done' && p.kind === 'topic';

@@ -1,4 +1,3 @@
-// JsonSettings.ts – The app's settings in settings.json (settings.ts).
 import path from 'node:path';
 
 import type { ISettings } from '../../application/abstractions/ISettings.ts';

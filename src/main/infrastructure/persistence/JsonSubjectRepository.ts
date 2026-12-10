@@ -1,5 +1,3 @@
-// JsonSubjectRepository.ts – The kid's subjects in subjects.json, written atomically (storage.ts). The only code that
-// writes the file: a missing file reads as no subjects, and the first subject command writes it.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 

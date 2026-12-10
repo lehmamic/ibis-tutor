@@ -1,5 +1,3 @@
-// GetPracticeScope.ts – The scope of a practice, a sheet or a list for Ibis (scopeFor.ts): a plan step's topic, else its
-// goal's topics; one topic; a goal's topics. [] or undefined is the whole subject.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

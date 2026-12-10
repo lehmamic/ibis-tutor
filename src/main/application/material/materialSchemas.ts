@@ -1,5 +1,3 @@
-// materialSchemas.ts – Where material goes (from a subject or topic page) and a correction of it, clipped like the
-// window always sent them.
 import { z } from 'zod';
 
 import type { MaterialChange, MaterialContext } from '../../../shared/contracts/inputs.ts';
@@ -10,7 +8,6 @@ const clip = (v: unknown, n: number) =>
     .slice(0, n);
 const optional = (v: unknown, n: number) => (v !== undefined ? clip(v, n) : undefined);
 
-// Only with a subject; the job runner checks that subject and topic are still there.
 export const materialContext = z
   .unknown()
   .optional()

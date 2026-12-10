@@ -1,6 +1,3 @@
-// AggregateSessions.ts – The unit of work part of a repository: inside a command the same aggregate every time,
-// saved when the command succeeds (only the files that changed, in the order of FILES). Where the files live is up
-// to the subclass.
 import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 
@@ -10,7 +7,6 @@ type Session<A, F> = { aggregate: A; saved: Record<keyof F, string> } | null;
 export abstract class AggregateSessions<F extends object, A extends Aggregate<F>> implements IUnitOfWorkParticipant {
   readonly #sessions = new Map<string, Session<A, F>>();
 
-  // The files of the aggregate, in the order they are written.
   protected abstract readonly fileNames: readonly (keyof F)[];
   protected abstract readFiles(kidId: string): Promise<F>;
   protected abstract writeFile<N extends keyof F>(kidId: string, name: N, content: F[N]): Promise<void>;
@@ -25,7 +21,6 @@ export abstract class AggregateSessions<F extends object, A extends Aggregate<F>
     this.#sessions.set(kidId, null);
   }
 
-  // For a command, inside its unit of work: the same aggregate every time, saved when the command succeeds.
   async load(kidId: string): Promise<A> {
     if (!this.#sessions.has(kidId))
       throw new Error('An aggregate is loaded for a change only inside a command (UnitOfWork)');
@@ -37,7 +32,6 @@ export abstract class AggregateSessions<F extends object, A extends Aggregate<F>
     return session.aggregate;
   }
 
-  // For a query: a fresh copy, never saved.
   async read(kidId: string): Promise<A> {
     return this.restore(kidId, await this.readFiles(kidId));
   }

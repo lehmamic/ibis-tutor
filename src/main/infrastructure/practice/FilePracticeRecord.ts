@@ -1,10 +1,9 @@
-// FilePracticeRecord.ts – What a practice reads and writes in the kid's folder besides the profile: subjects.json
-// (read only), tasks.json, words.json, flashcards.json and the session files. The callers hold the content lock.
 import type { IPracticeRecord, PracticeContent } from '../../application/abstractions/IPracticeRecord.ts';
 import type { PracticeSession } from '../../domain/practice/types.ts';
 import type { Cards } from '../../domain/progress/flashcards.ts';
 import { readKidFile, saveSession, writeKidFile } from '../persistence/storage.ts';
 
+// Why no lock here: the callers hold the content lock.
 export class FilePracticeRecord implements IPracticeRecord {
   async read(kidId: string): Promise<PracticeContent> {
     const [subjects, tasks, words, cards] = await Promise.all([

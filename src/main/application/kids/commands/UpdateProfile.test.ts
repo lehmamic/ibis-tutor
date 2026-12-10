@@ -1,4 +1,3 @@
-// UpdateProfile.test.ts – A profile change through the real behaviors: the parents' fields and the unit of work.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,4 +1,3 @@
-// SetModel.test.ts – The model name and the first day of the week, with the messages the window shows.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,13 +1,13 @@
-// learning.test.ts – Files that remember the learning: journal, events and worksheets.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-learning-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-delete process.env.IBIS_FSYNC; // these tests write to the disk for real (fsync), like the app
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
+
+const home = await useTempIbisHome('ibis-learning-');
+// Why: these tests write to the disk for real (fsync), like the app.
+delete process.env.IBIS_FSYNC;
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const learning = {
   ...(await import('../src/main/infrastructure/events/eventFile.ts')),

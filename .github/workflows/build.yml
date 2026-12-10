@@ -1,10 +1,4 @@
-# build.yml – Checks and packs the app on every pull request. A push to main does not run it again:
-# everything there came through a pull request that this workflow already checked.
-# Accepted: no npm cache is saved on main, so pull requests start without one, and main itself is not built after a merge
-# (the Release builds it fully before it publishes anything).
-# The finished installer is attached to the run as an artifact (Actions tab → run → Artifacts).
-# release.yml calls this workflow too, so both build the app the same way.
-# Only the release signs and notarizes (input "sign"); the other runs do not sign at all.
+# Why no push trigger: main only gets what a pull request already checked here.
 name: Build
 
 on:
@@ -32,21 +26,13 @@ jobs:
       matrix:
         include:
           - name: mac
-            # Intel runner: GitHub often has no free Apple Silicon runner (jobs got cancelled after 15 minutes).
-            # The dmg is universal anyway, so it runs on both kinds of Mac.
+            # Why Intel: GitHub often has no free Apple Silicon runner; the dmg is universal anyway.
             os: macos-15-intel
-            # dmg for new installs; zip, latest-mac.yml and blockmaps for the updates in the app (src/main/updateEngine.ts)
             files: |
               release/*.dmg
               release/*.zip
               release/*.blockmap
               release/latest*.yml
-          # Windows later: electron-builder.yml already has a "win" section (nsis installer).
-          # - name: windows
-          #   os: windows-latest
-          #   files: |
-          #     release/*.exe
-          #     release/latest.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -68,17 +54,14 @@ jobs:
 
       - name: Pack the app (not signed)
         if: ${{ !inputs.sign || runner.os != 'macOS' }}
-        # No signature at all, not even ad hoc: signing is the release's job. The installer only shows that
-        # packing works, it does not start on Apple Silicon. To try a change on a Mac: npm run dist:unsigned there.
         run: npm run dist:nosign -- --publish never
 
-      # Signing and the check below are for macOS only. Windows signing comes with the Windows build.
       - name: Pack the app (signed and notarized)
         if: ${{ inputs.sign && runner.os == 'macOS' }}
         env:
-          CSC_LINK: ${{ secrets.MAC_CERTS }} # .p12 file, base64
+          CSC_LINK: ${{ secrets.MAC_CERTS }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }} # content of AuthKey_<id>.p8
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
@@ -91,7 +74,6 @@ jobs:
           export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
           trap 'rm -f "$APPLE_API_KEY"' EXIT
           printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY"
-          # npm run dist stops with an error instead of shipping an unsigned app (forceCodeSigning)
           npm run dist -- --publish never
 
       - name: Check signature and notarization
@@ -102,8 +84,8 @@ jobs:
           signer=$(codesign -dvv "$app" 2>&1)
           echo "$signer"
           grep -q "Authority=Developer ID Application" <<<"$signer"
-          xcrun stapler validate "$app"   # the notarization ticket is attached
-          # Gatekeeper may be off on the runner; then spctl accepts anything, so only ask it when it is on
+          xcrun stapler validate "$app"
+          # Why: with Gatekeeper off, spctl accepts anything.
           if spctl --status | grep -q "assessments enabled"; then
             verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1)
             echo "$verdict"
@@ -114,7 +96,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          # "-unsigned" whenever this job did not sign, so nobody takes it for an installable app; release.yml takes ibis-tutor-*
+          # Why "-unsigned": nobody may take it for an installable app. release.yml downloads ibis-tutor-*.
           name: ibis-tutor-${{ matrix.name }}${{ (!inputs.sign || runner.os != 'macOS') && '-unsigned' || '' }}
           path: ${{ matrix.files }}
           if-no-files-found: error

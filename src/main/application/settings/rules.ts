@@ -1,4 +1,3 @@
-// rules.ts – Which values the settings take: a Claude model name Claude Code understands, a day of the week.
 import type { WeekStart } from '../../../shared/contracts/settings.ts';
 
 export const validWeekStart = (d: unknown): d is WeekStart =>

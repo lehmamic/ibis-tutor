@@ -1,13 +1,3 @@
-// ParentsProfile.tsx – The parents' profile: a profile of its own with tabs, chosen like a kid.
-//
-// Only for kids (mode "kids"): it opens only with the parents' password, and it locks itself again after
-// 15 minutes without a parents' action. Adults find the settings in their own menu (App.tsx).
-//
-//   Kinder        add, edit, delete kids · start learning as a kid
-//   Freigaben     what Claude made, waiting for approval (all kids)
-//   Material      all material of one kid, by subject and topic
-//   Fortschritt   stars, goals, plan and the last practice sessions of one kid
-//   Einstellungen for kids or adults, Claude model, data folder, password
 import type { LucideIcon } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
@@ -40,9 +30,9 @@ type Tab = 'kids' | 'approvals' | 'material' | 'progress' | 'settings';
 
 type Props = {
   kids: Profile[];
-  kidId: string | null; // the kid chosen last (the per-kid tabs start with it)
-  onLearnAs: (kidId: string) => void; // leave the parents' profile and learn as this kid
-  onLocked: () => void; // the lock closed (no kid to switch to): leave the parents' profile
+  kidId: string | null;
+  onLearnAs: (kidId: string) => void;
+  onLocked: () => void;
   onKidsChanged: () => Promise<void>;
   onSettingsChanged: () => Promise<void>;
 };
@@ -54,7 +44,6 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
   const [waiting, setWaiting] = useState(0);
   const kid = kids.find((k) => k.id === shownKid) ?? kids[0] ?? null;
 
-  // How many results wait for approval, over all kids (the number next to «Freigaben»).
   const countWaiting = useCallback(async () => {
     const all = await Promise.all(kids.map((k) => ibis.inbox(k.id)));
     setWaiting(all.flat().filter((j) => j.status === 'waiting' && j.kind !== 'worksheet-check').length);
@@ -64,7 +53,6 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
     return ibis.onNews(() => void countWaiting());
   }, [countWaiting]);
 
-  // The lock closes after 15 minutes without a parents' action: then the parents' profile closes, too.
   useEffect(() => {
     const timer = setInterval(async () => {
       if (await ibis.parentsOpen()) return;
@@ -82,7 +70,6 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
     ['settings', Settings, 'Einstellungen'],
   ];
 
-  // Tabs about one kid: a row to choose the kid, then the tab with that kid's data.
   const perKid = (content: ReactNode) => (
     <Stack>
       {kids.length > 1 && (

@@ -1,4 +1,3 @@
-// clean.test.ts – What Claude read from material is cleaned and limited.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

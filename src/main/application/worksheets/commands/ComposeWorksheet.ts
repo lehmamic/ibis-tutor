@@ -1,6 +1,3 @@
-// ComposeWorksheet.ts – Ibis' tool create_worksheet: a sheet Ibis puts together from approved tasks and checked
-// variants, for a plan step, or a free one for a goal or subject. The PDF opens for the kid. Ibis' own change: no
-// news for Ibis. The errors are English: they go back to Claude, which can fix its tool call.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

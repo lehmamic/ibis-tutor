@@ -1,6 +1,3 @@
-// consistency.test.ts – The rules that must always hold for a kid's files, checked after mixed runs of
-// everything that changes content (approve, move, merge, correct, withdraw, new exercises), plus the
-// rules that keep them: only the engine room writes, files are checked when read.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -8,9 +5,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import type { Job, MaterialResult } from '../src/shared/views/material.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-consistency-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-consistency-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const jobs = await import('./fakes/jobs.ts');
 const material = await import('./fakes/material.ts');
@@ -24,7 +21,7 @@ const { FinishPracticeCommand } = await import('../src/main/application/practice
 const { canonicalTopic } = await import('../src/shared/views/topics.ts');
 
 const KID = 'kim-consistency';
-// A fake "claude": each page of a chapter gets another topic name, like Claude often does.
+// Why: each page gets another topic name, as the real Claude often does.
 const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-fake-claude-'));
 const page = (topic: string) =>
   JSON.stringify({
@@ -114,7 +111,6 @@ async function waitingJob(id: string, over: Partial<Job> = {}): Promise<string> 
   return entry.id;
 }
 
-// What must always be true. Returns the broken rules (empty: all fine).
 async function broken(): Promise<string[]> {
   const [subjectList, topicList, words, tasks, entries, inbox] = await Promise.all([
     storage.readKidFile(KID, 'subjects.json', []),
@@ -153,7 +149,7 @@ test('the rules hold after a mixed run of approving, moving, merging, correcting
     assert.deepEqual(await broken(), [], 'after: ' + what);
   };
   const m1 = await waitingJob('job-1', { suggestedTopic: 'Unité 1' });
-  const m2 = await waitingJob('job-2', { suggestedTopic: 'Unité 2' }); // the same title as job-1: nothing may mix them up
+  const m2 = await waitingJob('job-2', { suggestedTopic: 'Unité 2' });
   const m3 = await waitingJob('job-3', { subjectId: '', subject: '', suggestedSubject: 'Geschichte' });
   await step('approve 1', () => jobs.decide(KID, 'job-1', true));
   await step('approve 2', () => jobs.decide(KID, 'job-2', true));
@@ -165,7 +161,7 @@ test('the rules hold after a mixed run of approving, moving, merging, correcting
     false,
     'the empty topic Ibis made, chosen by nothing, went away',
   );
-  const back = await kidTopics.addTopic(KID, 'fr', 'Unité 1'); // a new topic of the same name: the merged one is not live
+  const back = await kidTopics.addTopic(KID, 'fr', 'Unité 1');
   await step('move 1 back into a new topic', () => kidTopics.moveMaterial(KID, m1, back.id));
   await step('merge Unité 1 into Unité 2', () => kidTopics.mergeTopic(KID, back.id, u2.id));
   await step('correct 3 to Mathe: «Geschichte» was made for it and goes away with its topics', () =>
@@ -179,7 +175,6 @@ test('the rules hold after a mixed run of approving, moving, merging, correcting
   await step('withdraw 1', () => material.withdrawMaterial(KID, m1));
   const t = (await storage.readKidFile(KID, 'topics.json', [])).find((x) => x.subject === 'fr' && !x.mergedInto)!;
   await step('new exercises for a topic, approved', async () => {
-    // as makeExercises writes it, after Claude answered
     await storage.writeJson(inboxFile('job-4'), {
       id: 'job-4',
       kind: 'exercises',
@@ -194,7 +189,6 @@ test('the rules hold after a mixed run of approving, moving, merging, correcting
     });
     await jobs.decide(KID, 'job-4', true);
   });
-  // each item came from exactly the job that made it, even with equal titles
   const words = await storage.readKidFile(KID, 'words.json', []);
   assert.equal(words.filter((w) => w.jobId === 'job-2').length, 1);
   assert.equal(words.filter((w) => w.jobId === 'job-1').length, 0, 'withdrawn');
@@ -233,7 +227,7 @@ test('a practice by itself saves flashcards in the engine room, without losing w
     { id: 'w-1', subject: 'fr', question: 'die Mutter', answer: 'la mère' },
     { id: 'w-2', subject: 'fr', question: 'der Vater', answer: 'le père' },
   ]);
-  await storage.writeKidFile(KID, 'flashcards.json', { 'w-other': { box: 3, last: '2026-11-01' } }); // e.g. from a practice with Ibis
+  await storage.writeKidFile(KID, 'flashcards.json', { 'w-other': { box: 3, last: '2026-11-01' } });
   const kid = mediatorFor('kid');
   let view = await kid.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   for (let i = 0; i < 2 && view?.task; i++) {
@@ -291,7 +285,6 @@ test('material uploaded from a subject or topic page keeps that subject and topi
   await fs.mkdir(folder, { recursive: true });
   for (const f of ['1-1-a.jpg', '2-1-b.jpg']) await fs.writeFile(path.join(folder, f), 'x');
   const brueche = await kidTopics.addTopic(KID, 'ma', 'Brüche');
-  // Claude says Französisch / Unité 2 for every page: the choice of the page wins
   const fromTopic = await jobs.readMaterial(KID, ['1-1-a.jpg'], () => {}, { subjectId: 'ma', topicId: brueche.id });
   const fromSubject = await jobs.readMaterial(KID, ['2-1-b.jpg'], () => {}, { subjectId: 'ma' });
   assert.deepEqual(
@@ -314,7 +307,6 @@ test('material uploaded from a subject or topic page keeps that subject and topi
   await jobs.decide(KID, fromSubject.id, true);
   const approvedTopic = (await read(fromSubject.id)).topicId;
   assert.equal((await storage.readKidFile(KID, 'topics.json', [])).find((t) => t.id === approvedTopic)!.subject, 'ma');
-  // a subject or topic that is gone (or of another subject) is an error, and nothing is left behind
   const before = (await material.materialList(KID)).length;
   await assert.rejects(
     jobs.readMaterial(KID, ['1-1-a.jpg'], () => {}, { subjectId: 'weg' }),
@@ -334,7 +326,7 @@ test('subject and topic can be chosen from the list or typed as a new name', asy
   const u = await kidTopics.addTopic(KID, 'fr', 'Unité 1');
   await material.correctMaterial(KID, m, { topicId: u.id }, false);
   assert.equal((await jobs.inbox(KID))[0].topicId, u.id);
-  await material.correctMaterial(KID, m, { subjectName: 'Geschichte' }, false); // waiting: made on approval
+  await material.correctMaterial(KID, m, { subjectName: 'Geschichte' }, false);
   let job = (await jobs.inbox(KID))[0];
   assert.deepEqual(
     [job.subjectId, job.suggestedSubject, job.suggestedTopic, job.topicId],
@@ -345,7 +337,6 @@ test('subject and topic can be chosen from the list or typed as a new name', asy
   job = (await jobs.inbox(KID))[0];
   const topic = (await storage.readKidFile(KID, 'topics.json', [])).find((t) => t.id === job.topicId)!;
   assert.deepEqual([job.subject, topic.name], ['Geschichte', 'Römer']);
-  // approved: typing an existing name moves it there, with its words and tasks
   await material.correctMaterial(KID, m, { subjectName: 'mathe' }, true);
   assert.equal((await storage.readKidFile(KID, 'words.json', []))[0].subject, 'ma');
   await material.correctMaterial(KID, m, { topicName: 'Brüche' }, true);

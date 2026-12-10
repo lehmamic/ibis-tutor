@@ -1,4 +1,3 @@
-// GetSetup.ts – Is Claude Code there and logged in, and Python for the skills (the last check).
 import { z } from 'zod';
 
 import type { ToolsView } from '../../../../shared/views/setup.ts';

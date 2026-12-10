@@ -1,4 +1,3 @@
-// RecordWorksheetCheck.test.ts – A checked sheet ticks off its step and counts its stars; a clarified item counts later.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

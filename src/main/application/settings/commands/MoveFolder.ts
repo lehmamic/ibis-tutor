@@ -1,7 +1,3 @@
-// MoveFolder.ts – The data folder moves: copied there, or the data there is used as it is; then the app starts again.
-// Nothing may write into the old folder while it is copied: Ibis stops, and Claude's jobs must be done. The
-// fingerprint of the password goes along (it guards «Standardordner verwenden» if the new folder goes missing):
-// the one of the folder the app will use.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
@@ -27,12 +23,14 @@ export class MoveFolderCommandHandler implements RequestHandler<Input, true> {
   async handle(input: Input): Promise<true> {
     const { location, settings, password } = this.deps;
     checkChangeable(location);
+    // Why: nothing may write into the old folder while it is copied, so Claude's jobs must be done and Ibis stops.
     if (input.how === 'copy' && this.deps.jobs.busyJobs() > 0)
       throw new KidError('Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.');
     location.setMoving(true);
     this.deps.ibis.stopAll();
     try {
       const target = await location.checkTarget(input.folder, true);
+      // Why: the fingerprint guards «Standardordner verwenden» if the target folder goes missing.
       const lock =
         input.how === 'use' && target.ibisData
           ? (await settings.modeIn(target.path)) === 'adults'

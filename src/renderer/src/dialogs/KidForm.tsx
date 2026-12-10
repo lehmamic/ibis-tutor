@@ -1,5 +1,3 @@
-// KidForm.tsx – The form for a kid's profile: nickname, picture, and (for parents) age, class, goal, time and subjects.
-// Used by Welcome (first kid), the parents' area (add or edit a kid) and "Profil bearbeiten" (the kid itself).
 import { useState } from 'react';
 
 import type { NewKid } from '../../../shared/contracts/inputs.ts';
@@ -20,11 +18,11 @@ export const SUBJECT_CHOICES: [string, string][] = [
 ];
 
 type Props = {
-  start?: Profile; // the kid to edit (empty = new kid)
-  parents: boolean; // parents may change everything, the kid only nickname and picture
+  start?: Profile;
+  parents: boolean;
   submitLabel: string;
   onSubmit: (data: NewKid) => Promise<void>;
-  onBusyChange?: (busy: boolean) => void; // true while Ibis draws a picture: the window must stay open
+  onBusyChange?: (busy: boolean) => void;
 };
 
 export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }: Props) {

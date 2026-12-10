@@ -1,4 +1,3 @@
-// Topic.test.ts – The topic helpers of the domain and the window's helpers in shared/views/topics.ts agree.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

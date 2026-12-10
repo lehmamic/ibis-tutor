@@ -1,5 +1,3 @@
-// ibisSchemas.ts – What the window sends to Ibis' panel, clipped like it always was: a page name, a planning form,
-// how a practice starts, an action in a practice.
 import { z } from 'zod';
 
 import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
@@ -15,7 +13,6 @@ const clip = (v: unknown, n: number) =>
     .trim()
     .slice(0, n);
 
-// days: at most 31 days, levels: at most 20 topics. The host checks them against the open form.
 export const formAnswer = z.unknown().transform((v, ctx): IbisFormAnswer => {
   const a = object(v);
   if (a.kind === 'days' && a.days && typeof a.days === 'object')

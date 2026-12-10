@@ -1,5 +1,3 @@
-// MaterialOverview.tsx – For the parents: all material, by subject → topic, with what became of it
-// and how well the kid solves its tasks. Parents can move material to another subject or take it back.
 import { styled } from 'next-yak';
 import { useEffect, useState } from 'react';
 

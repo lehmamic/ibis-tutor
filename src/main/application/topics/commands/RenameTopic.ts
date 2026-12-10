@@ -1,4 +1,3 @@
-// RenameTopic.ts – The kid renames a topic. The name must be new among the live topics of its subject.
 import { z } from 'zod';
 
 import type { TopicProps } from '../../../domain/topics/types.ts';

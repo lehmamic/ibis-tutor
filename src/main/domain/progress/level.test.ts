@@ -1,4 +1,3 @@
-// level.test.ts – The subject level moves at most one step.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

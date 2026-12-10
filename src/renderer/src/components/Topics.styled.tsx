@@ -1,4 +1,3 @@
-// Topics.styled.tsx – Topic chips: on goal cards (links to the topic page) and in the goal form (to choose).
 import { css, styled } from 'next-yak';
 
 export const Chips = styled.div`
@@ -29,7 +28,6 @@ export const ChipLink = styled.a`
   }
 `;
 
-// «Mathe › Dezimalzahlen» in a step's meta line; the topic links to its page.
 export const TopicPath = styled.span`
   > a {
     color: inherit;
@@ -48,7 +46,6 @@ export const PickerLabel = styled.p`
   font-size: var(--text-sm);
 `;
 
-// The goal form's topic field: the chosen topics as chips inside a field, and the place to type after them.
 export const TopicField = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +71,6 @@ export const TopicField = styled.div`
   }
 `;
 
-// A chosen topic: filled, with a button to take it out again. A new one (made on saving) has a dashed edge.
 export const PickedChip = styled.span<{ $new?: boolean }>`
   display: inline-flex;
   align-items: center;
@@ -112,7 +108,6 @@ export const PickedChip = styled.span<{ $new?: boolean }>`
   }
 `;
 
-// A topic of the subject that is not chosen yet: one click adds it.
 export const SuggestChip = styled.button`
   ${chip}
   cursor: pointer;

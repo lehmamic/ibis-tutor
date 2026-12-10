@@ -1,5 +1,3 @@
-// subjectTemplates.ts – Subjects the parents can tick when adding a kid. Only name and colour: the content comes
-// from uploaded material.
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 

@@ -1,4 +1,3 @@
-// AddAppointment.test.ts – Homework entered by hand through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

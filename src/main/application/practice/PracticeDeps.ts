@@ -1,4 +1,3 @@
-// PracticeDeps.ts – What the practice use cases need from outside.
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IPracticeRecord } from '../abstractions/IPracticeRecord.ts';

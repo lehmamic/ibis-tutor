@@ -1,4 +1,3 @@
-// ComposeWorksheet.test.ts – A sheet Ibis puts together, through the real behaviors against in-memory stand-ins.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,6 +1,3 @@
-// Modal.tsx – A window that lies on top of the page (for example "Mein Profil").
-// It uses the browser's own <dialog> element, which already handles the Escape key and focus.
-// While `locked` (for example while Ibis draws a picture) neither Escape nor the X closes it.
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { Icon, X } from './Icon.tsx';

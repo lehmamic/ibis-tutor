@@ -1,5 +1,3 @@
-// JsonWorksheetRepository.ts – The printed worksheets: one JSON file per sheet in worksheets/<id>.json. Inside a
-// command the same sheet every time, written when the command succeeds (only the sheets that changed).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 

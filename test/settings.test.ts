@@ -1,12 +1,12 @@
-// settings.test.ts – App settings (kids or adults, Claude model) and changing the data folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-settings-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
+
+const home = await useTempIbisHome('ibis-settings-');
 delete process.env.IBIS_TUTOR_MODEL;
 const settings = await import('../src/main/infrastructure/settings/settings.ts');
 const location = await import('../src/main/infrastructure/persistence/location.ts');
@@ -37,9 +37,9 @@ test('settings: broken or unknown values are left out, never a crash', async () 
   await write(path.join(home, 'settings.json'), '{ broken');
   assert.deepEqual(await settings.loadSettings(), {});
   assert.equal(settings.mode(), null);
-  assert.equal(settings.claudeModel(), 'sonnet'); // the default
+  assert.equal(settings.claudeModel(), 'sonnet');
   assert.equal(settings.theme(), 'system');
-  assert.equal(settings.weekStart(), 1); // Monday by default
+  assert.equal(settings.weekStart(), 1);
 });
 
 test('settings: the week can start on another day', async () => {
@@ -59,7 +59,7 @@ test('settings: saving keeps fields a newer version wrote, the model counts for 
   assert.deepEqual(file, { mode: 'kids', future: 1, model: 'opus' });
   assert.equal(settings.claudeModel(), 'opus');
   assert.equal(settings.isAdults(), false);
-  process.env.IBIS_TUTOR_MODEL = 'haiku'; // for trying things out it wins
+  process.env.IBIS_TUTOR_MODEL = 'haiku';
   assert.equal(settings.claudeModel(), 'haiku');
   delete process.env.IBIS_TUTOR_MODEL;
   await settings.saveSettings({ mode: 'adults' });
@@ -70,7 +70,7 @@ test('data folder: IBIS_HOME wins, then the chosen folder, then ~/.ibis-tutor', 
   const dir = await tempDir('resolve');
   const file = path.join(dir, 'location.json');
   assert.deepEqual(location.resolveHome({ IBIS_HOME: '/tmp/x' }, file), { home: '/tmp/x', source: 'env' });
-  assert.equal(location.resolveHome({}, file).source, 'default'); // no file
+  assert.equal(location.resolveHome({}, file).source, 'default');
   await write(file, '{ broken');
   assert.equal(location.resolveHome({}, file).source, 'default');
   await write(file, { home: 'relative/path' });
@@ -94,7 +94,8 @@ test('data folder: copy the data, check it, and remember the new folder', async 
   await write(path.join(from, 'kids/kim/profile.json'), { id: 'kim', nickname: 'Kim' });
   await write(path.join(from, 'kids/kim/material/photo.png'), 'png-bytes');
   await write(path.join(from, 'claude-plugin/skills/x/SKILL.md'), 'x');
-  await fs.symlink(path.join(dir, 'python'), path.join(from, 'claude-plugin/skills/x/.venv')); // a link that some drives cannot hold
+  // Why: a link that some drives cannot hold.
+  await fs.symlink(path.join(dir, 'python'), path.join(from, 'claude-plugin/skills/x/.venv'));
   const file = path.join(dir, 'config/location.json');
 
   const target = await location.changeHome(from, path.join(dir, 'new'), 'copy', file);
@@ -109,7 +110,6 @@ test('data folder: copy the data, check it, and remember the new folder', async 
   assert.equal(location.resolveHome({}, file).home, target);
   assert.equal(await exists(path.join(target, '.ibis-write-test')), false);
 
-  // into a folder that already has Ibis data: copying is refused, using it is fine
   await assert.rejects(location.changeHome(target, from, 'copy', file), /schon Ibis-Daten/);
   assert.equal(await location.changeHome(target, from, 'use', file), from);
   assert.equal(location.resolveHome({}, file).home, from);
@@ -131,7 +131,6 @@ test('data folder: a folder with other files gets a sub folder, nesting and the 
   });
   await assert.rejects(location.checkTarget(from, from), /schon der Datenordner/);
   await assert.rejects(location.checkTarget(from, path.join(from, 'inner')), /nicht im alten/);
-  // the folder around the data folder has other things in it: the data goes into a sub folder there
   assert.deepEqual(await location.checkTarget(from, dir), { path: path.join(dir, 'Ibis Tutor'), ibisData: false });
   await assert.rejects(location.checkTarget(from, 'relative'), /Ordner/);
 });
@@ -159,7 +158,7 @@ test(
     await write(path.join(from, 'version.json'), { format: 2 });
     await write(path.join(from, 'kids/kim/profile.json'), { id: 'kim' });
     await write(path.join(from, 'kids/kim/locked.json'), '{}');
-    await fs.chmod(path.join(from, 'kids/kim/locked.json'), 0o000); // cannot be read: the copy fails
+    await fs.chmod(path.join(from, 'kids/kim/locked.json'), 0o000);
     const target = path.join(dir, 'notes');
     await write(path.join(target, '.git/HEAD'), 'ref: refs/heads/main');
     const file = path.join(dir, 'location.json');
@@ -207,7 +206,6 @@ test('data folder: an empty start is marked, the confirmed folder gets no second
   assert.equal(location.resolveHome({}, file).missing, undefined, 'kids/ marks it as an Ibis folder');
   assert.ok(await exists(path.join(empty, 'kids')));
 
-  // the parents confirmed X/Ibis Tutor (which already has a file of its own): the data goes exactly there
   const confirmed = path.join(dir, 'docs', 'Ibis Tutor');
   await write(path.join(confirmed, 'note.txt'), 'mine');
   assert.equal(await location.changeHome(from, confirmed, 'copy', file), confirmed);
@@ -216,7 +214,7 @@ test('data folder: an empty start is marked, the confirmed folder gets no second
   assert.deepEqual(location.chosenLock(file), { salt: 's', hash: 'h' });
   await location.refreshLock(null, file);
   assert.equal(location.chosenLock(file), null);
-  await location.refreshLock({ salt: 's', hash: 'h' }, path.join(dir, 'none.json')); // no chosen folder: nothing to do
+  await location.refreshLock({ salt: 's', hash: 'h' }, path.join(dir, 'none.json'));
   assert.equal(await exists(path.join(dir, 'none.json')), false);
 });
 
@@ -225,7 +223,7 @@ test('data folder: a copy never overwrites a file that is already there, and a f
   const from = path.join(dir, 'data');
   await write(path.join(from, 'version.json'), { format: 2 });
   await write(path.join(from, 'settings.json'), { mode: 'kids' });
-  const target = path.join(dir, 'mine', 'Ibis Tutor'); // confirmed by the parents, already has their own settings.json
+  const target = path.join(dir, 'mine', 'Ibis Tutor');
   await write(path.join(target, 'settings.json'), 'their own');
   await assert.rejects(location.changeHome(from, target, 'copy', path.join(dir, 'location.json')));
   assert.equal(await fs.readFile(path.join(target, 'settings.json'), 'utf8'), 'their own');

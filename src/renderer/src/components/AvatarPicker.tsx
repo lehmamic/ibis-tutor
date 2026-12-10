@@ -1,8 +1,3 @@
-// AvatarPicker.tsx – Choose a profile picture: from the gallery, drawn by Ibis (Claude) or a photo.
-//
-// Drawing takes Claude about half a minute. Meanwhile a pen draws on a little paper, the text says
-// what Ibis is doing, and the rest of the form is locked (onBusyChange), so nobody saves or closes
-// the window before the picture is done.
 import { useEffect, useState } from 'react';
 
 import { AVATAR_GALLERY, avatarUrl } from '../../../shared/views/avatars.ts';
@@ -34,7 +29,6 @@ const IDEAS = [
   'eine Piraten-Katze mit Strohhut auf dem Meer',
   'ein Baby-Drache beim Vulkan',
 ];
-// What Ibis says while it draws, one after the other.
 const STEPS = [
   'Ibis macht eine Skizze …',
   'Ibis mischt die Farben …',
@@ -72,7 +66,6 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
         setDrawn(url);
         onChange(url);
       } else {
-        // Claude could not draw: offer two pictures from our own building kit instead.
         setFallback([0, 1].map((v) => buildAvatar(wish, v).url));
       }
     } finally {
@@ -244,8 +237,6 @@ function Choice({
   );
 }
 
-// The drawing paper: a pen draws a curly line over and over, the text changes every few seconds,
-// and a bar fills up slowly. With "reduce motion" the pen stands still and only the paper glows.
 function DrawingNow({ wish }: { wish: string }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -272,7 +263,7 @@ function DrawingNow({ wish }: { wish: string }) {
           )}
         </path>
         <g transform={still ? 'translate(134 56)' : undefined}>
-          {/* a pencil held at an angle; its tip is at (0,0), so it follows the line exactly */}
+          {/* Why: the pencil tip is at (0,0), so it follows the line exactly */}
           <g transform="rotate(-45)">
             <rect x="9" y="-4.5" width="32" height="9" rx="2" className="pen-body" />
             <polygon points="0,0 9,-4.5 9,4.5" className="pen-wood" />

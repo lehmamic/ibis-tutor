@@ -1,5 +1,3 @@
-// ListKids.ts – The kids for the start page. The adults' own profile is not a kid (IAppMode.hiddenFromList).
-// Answers while the data folder is missing (an empty list).
 import { z } from 'zod';
 
 import type { Profile } from '../../../domain/kids/types.ts';

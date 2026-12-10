@@ -1,4 +1,3 @@
-// SubmitAnswer.test.ts – An answer through the mediator: the main process checks it, the window never holds a solution.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -85,5 +84,5 @@ test('with Ibis: an answer goes only to the practice it was given in', async () 
     [end?.right, end?.total, w.record.sessions[0].mode, w.record.sessions[0].summary],
     [1, 1, 'tutor', 'Gut gemacht.'],
   );
-  assert.equal(w.record.content.subjects[0].level, 3); // Ibis wanted 5: one step at a time
+  assert.equal(w.record.content.subjects[0].level, 3);
 });

@@ -1,4 +1,3 @@
-// AddTopic.test.ts – Adding a topic through the mediator, against in-memory repositories and content.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

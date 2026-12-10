@@ -1,4 +1,3 @@
-// eventText.test.ts – Each domain event is the sentence Ibis reads, word for word.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

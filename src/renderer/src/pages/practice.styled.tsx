@@ -1,4 +1,3 @@
-// practice.styled.tsx – Looks of a practice round, used by Practice.tsx and Tutor.tsx.
 import { keyframes, styled } from 'next-yak';
 
 import { CardLink } from './subjects.styled.tsx';
@@ -70,8 +69,6 @@ export const Accents = styled.div`
 
 export const ACCENTS = ['é', 'è', 'ê', 'à', 'ç', 'œ', 'ë', 'ï', 'ô', 'ü', 'ä', 'ö', "'"];
 
-// ---------- Ibis right next to the task ----------
-// One speech bubble above the task: Ibis' latest message. A new message replaces the old one.
 const popIn = keyframes`
   from { opacity: 0; transform: translateY(4px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -86,7 +83,8 @@ export const CoachRow = styled.div`
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
   align-items: end;
-  min-height: var(--coach-min); /* keeps its place while Ibis thinks, so the task does not jump */
+  /* Why: keeps its place while Ibis thinks, so the task does not jump */
+  min-height: var(--coach-min);
 `;
 
 export const CoachBubble = styled.div`
@@ -128,7 +126,6 @@ export const CoachDots = styled.span`
   }
 `;
 
-// Ask Ibis something about the task, right under it.
 export const AskRow = styled.form`
   display: flex;
   gap: var(--space-2);
@@ -143,13 +140,6 @@ export const AskRow = styled.form`
   }
 `;
 
-// ---------- The practice page: what to practise ----------
-//   Für deine Ziele      [▌Test Unité 3 · Prüfung in 7 Tagen · Unité 2, Wortschatz]
-//   ● Französisch ■■□□□                                   Ganzes Fach →
-//   [Unité 2 ▓▓▓▓░ 70 %] [Unité 3 · noch nicht geübt]
-//   › Frühere Themen (2)
-
-// Goals and topics: as many columns as fit.
 export const TileGrid = styled.div`
   display: grid;
   gap: var(--space-4);
@@ -157,7 +147,6 @@ export const TileGrid = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(min(var(--practice-tile-min), 100%), 1fr));
 `;
 
-// A goal or a topic to practise: a card like a subject card, a bit smaller. The text is never cut.
 export const Tile = styled(CardLink)`
   gap: var(--space-2-5);
   padding: var(--space-4) var(--space-5);
@@ -181,7 +170,6 @@ export const Tile = styled(CardLink)`
   }
 `;
 
-// How well a topic sits: a bar in the subject's colour and «70 % richtig» (or «noch nicht geübt»).
 export const RateLine = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -195,7 +183,6 @@ export const RateLine = styled.div`
   }
 `;
 
-// A subject's band: its name and level on the left, «Ganzes Fach üben» on the right, its topics below.
 export const SubjectBand = styled.section`
   display: flex;
   flex-direction: column;
@@ -218,7 +205,6 @@ export const SubjectBand = styled.section`
   }
 `;
 
-// The last line of a tile that has nothing to practise yet: where to go (or, muted, just what is missing).
 export const TileAction = styled.span<{ $muted?: boolean }>`
   display: inline-flex;
   align-items: center;
@@ -229,7 +215,6 @@ export const TileAction = styled.span<{ $muted?: boolean }>`
   color: ${({ $muted }) => ($muted ? 'var(--muted)' : 'var(--blue)')};
 `;
 
-// The title of a goal, topic or step to practise, with the subject's dot.
 export const FocusTitle = styled.h1`
   display: flex;
   align-items: center;

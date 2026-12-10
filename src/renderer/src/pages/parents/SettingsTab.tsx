@@ -1,10 +1,3 @@
-// SettingsTab.tsx – Tab «Einstellungen»: for kids or adults, the parents' password, Claude Code (installed, logged in), the Claude model, colours,
-// the first day of the week, the data folder and updates.
-// For kids it is a tab in the parents' profile. Adults open it from their menu (App.tsx): then it starts with
-// «Lernen», the settings of their own profile (name, course, goal, time per day).
-//
-// Laid out like a settings window: groups with a title and a short line, each a card with rows.
-// A row has its name and hint on the left and the control on the right (see SettingRow in parents.styled.tsx).
 import type { LucideIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
@@ -88,7 +81,6 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
   );
 }
 
-// ---------- Building blocks of the page ----------
 function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -102,7 +94,6 @@ function Group({ title, about, children }: { title: string; about: string; child
   );
 }
 
-// One row. `name` and `hint` label the control: pass the ids to it with aria-labelledby / aria-describedby.
 function Setting({
   name,
   hint,
@@ -128,8 +119,6 @@ function Setting({
   );
 }
 
-// A few choices side by side (a radio group that looks like one control)
-// `arrowsChoose={false}`: arrow keys only move the focus, Space or Enter chooses (for choices that start work, like the update channel).
 function Choices<T extends string | number>({
   value,
   options,
@@ -145,8 +134,7 @@ function Choices<T extends string | number>({
   ids: { name: string; hint?: string };
   arrowsChoose?: boolean;
 }) {
-  // Arrow keys move the choice, like a radio group. They start from the focused button, not from `value`:
-  // `value` changes only after the main process answered, and a second key press can come before that.
+  // Why from the focused button: `value` changes only after the main process answered, a second key can come first.
   const move = (from: number, step: number) => {
     const next = (from + step + options.length) % options.length;
     if (arrowsChoose) onChange(options[next].value);
@@ -190,13 +178,11 @@ const Fixed = ({ children }: { children: ReactNode }) => (
   </Notice>
 );
 
-// ---------- Learning (adults only: their own profile) ----------
 const MINUTES = [10, 15, 20, 30, 45, 60, 90, 120];
 
 function LearnerSettings() {
-  const { profile, setProfile } = useKid(); // the Shell around the page holds the adults' profile
+  const { profile, setProfile } = useKid();
   const [error, setError] = useState('');
-  // Profiles from before (older adults folders, or kids from the kids mode): they are not lost, only not shown here.
   const [others, setOthers] = useState<string[]>([]);
   useEffect(() => {
     void ibis.listKids().then((kids) => {
@@ -204,7 +190,6 @@ function LearnerSettings() {
     });
   }, []);
 
-  // Returns the saved profile (the field shows what was really saved), or null.
   async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {
     const r = await ibis.updateKid(profile.id, change);
     if (failed(r)) {
@@ -279,7 +264,6 @@ function LearnerSettings() {
   );
 }
 
-// The age, saved when you leave the field. Empty or out of range keeps the old age.
 function AgeInput({
   ids,
   age,
@@ -313,7 +297,6 @@ function AgeInput({
   );
 }
 
-// A text saved when you leave the field or press Enter. onSave answers with the saved text.
 function TextSetting({
   name,
   hint,
@@ -356,7 +339,6 @@ function TextSetting({
   );
 }
 
-// ---------- For kids or for adults ----------
 const MODE_HINT: Record<AppMode, string> = {
   kids: 'Kinder lernen, die Eltern haben ein eigenes Profil mit Passwort. Nur dort lassen sich Kinder anlegen, Material freigeben und Einstellungen ändern.',
   adults:
@@ -442,7 +424,6 @@ function ModeSetting({
   );
 }
 
-// ---------- Parents' password ----------
 function PasswordSetting({ onChanged }: { onChanged: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
@@ -561,11 +542,10 @@ function NewPasswordForm({
   );
 }
 
-// ---------- Claude model ----------
-const OTHER = '__other__'; // the entry «Anderes Modell …» (no Claude model has this name)
+const OTHER = '__other__';
 function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boolean; onChanged: () => Promise<void> }) {
   const known = MODEL_CHOICES.some((m) => m.id === model);
-  const [other, setOther] = useState(!known); // «Anderes Modell …» chosen: a field for the name
+  const [other, setOther] = useState(!known);
   const [custom, setCustom] = useState(known ? '' : model);
   const [error, setError] = useState('');
 
@@ -633,7 +613,6 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
   );
 }
 
-// ---------- Light or dark ----------
 const THEMES: { value: AppTheme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Hell', icon: Sun },
@@ -664,8 +643,7 @@ function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => 
   );
 }
 
-// ---------- First day of the week ----------
-// Day numbers like Date.getDay(): 1 = Monday … 0 = Sunday. Listed Monday first.
+// Why: day numbers as Date.getDay() counts them (0 = Sunday), listed Monday first.
 const WEEK_DAYS: [WeekStart, string][] = [
   [1, 'Montag'],
   [2, 'Dienstag'],
@@ -701,7 +679,6 @@ function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () =>
   );
 }
 
-// ---------- Data folder ----------
 function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
   const [picked, setPicked] = useState<{ path: string; ibisData: boolean } | null>(null);
   const [error, setError] = useState('');
@@ -790,23 +767,20 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
   );
 }
 
-// ---------- Updates (see src/main/updates.ts) ----------
 const CHANNELS: { value: UpdateChannel; label: string }[] = [
   { value: 'stable', label: 'Stabil' },
   { value: 'prerelease', label: 'Vorabversionen' },
 ];
 
-// Which row an error belongs to: it shows below the control that failed.
 type UpdateRow = 'check' | 'install' | 'auto' | 'channel';
 
 function UpdateSettings({ version }: { version: string }) {
   const [view, setView] = useUpdates();
   const [error, setError] = useState<{ row: UpdateRow; text: string } | null>(null);
   const [installing, setInstalling] = useState(false);
-  // The new version found last. If an error comes right after it (no new check in between), the download failed:
-  // that error belongs to the row of the new version, not to «Zuletzt geprüft».
+  // Why: an error right after a found version is a failed download, so it belongs to that version's row.
   const lastFound = useRef<{ version: string; state: 'available' | 'ready' } | null>(null);
-  // «vor 4 Min.» gets older while the page stays open: draw it again every minute.
+  // Why: «vor 4 Min.» gets older while the page stays open, so it is drawn again every minute.
   const [, setTick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setTick((t) => t + 1), 60_000);
@@ -822,7 +796,6 @@ function UpdateSettings({ version }: { version: string }) {
       detail={detail}
     />
   );
-  // Without an answer about updates, the version still shows.
   if (!view)
     return (
       <Group title="Updates" about={about}>
@@ -840,7 +813,6 @@ function UpdateSettings({ version }: { version: string }) {
     if (r && typeof r === 'object' && 'status' in r) setView(r as UpdateView);
   }
 
-  // «vor 4 Min.: aktuell»
   const lastCheck = checking
     ? 'Sucht …'
     : !view.lastCheck
@@ -852,7 +824,7 @@ function UpdateSettings({ version }: { version: string }) {
   if (found) lastFound.current = { version: found.version, state: found.state === 'ready' ? 'ready' : 'available' };
   else if (status.state !== 'error') lastFound.current = null;
   const downloadError = status.state === 'error' && lastFound.current ? status.message : null;
-  const shown = found ?? (downloadError ? lastFound.current : null); // the version the row «Neue Version» is about
+  const shown = found ?? (downloadError ? lastFound.current : null);
 
   return (
     <Group title="Updates" about={about}>

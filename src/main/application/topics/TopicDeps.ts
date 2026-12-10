@@ -1,4 +1,3 @@
-// TopicDeps.ts – What the topic use cases need from outside.
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';

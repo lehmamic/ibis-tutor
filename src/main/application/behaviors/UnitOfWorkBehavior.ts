@@ -1,13 +1,3 @@
-// UnitOfWorkBehavior.ts – A command for a kid runs alone: it takes the kid's locks, lets the handler change what it
-// loads, runs the domain event handlers for the events it raised (another aggregate follows), saves the changed files
-// (each one atomically, in the order of the participants), runs the after-commit event handlers (content outside the
-// participants follows) and only then writes the domain events (ADR-003). A command handler or event handler before
-// the save that throws saves nothing and tells nothing; a save that fails partway can leave the files already written.
-// The aggregates are saved once the after-commit event handlers run, so one that fails is logged, the others still
-// run, the events are written and the command succeeds (an old topic id still leads to the new topic through
-// `mergedInto`). Content is no aggregate (ITopicContent): MoveMaterial retags it itself before the save. Ibis' own
-// changes are no news for Ibis. Queries and requests with unitOfWork false (they only drive a running Ibis
-// conversation, which sends its own commands) take no lock.
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
@@ -18,7 +8,6 @@ import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
 import type { AnyRequestType } from '../abstractions/Mediator.ts';
 import type { Behavior, Next } from './Behavior.ts';
 
-// Event handlers that raise events again and again are a bug: stop instead of looping.
 export const MAX_HANDLER_ROUNDS = 10;
 
 const kidIdOf = (input: unknown): string | undefined => {
@@ -64,8 +53,10 @@ export class UnitOfWorkBehavior implements Behavior {
       try {
         const result = await next(input);
         const events = await this.runHandlers(kidId);
+        // Why no rollback: each file is saved atomically, but a save that fails partway leaves the files written.
         for (const p of this.participants) await p.commit(kidId);
         await this.afterCommit(kidId, events);
+        // Why not for Ibis: Ibis' own changes are no news for Ibis.
         if (events.length && actor !== 'ibis') await this.events.write(kidId, events);
         return result;
       } finally {
@@ -94,6 +85,8 @@ export class UnitOfWorkBehavior implements Behavior {
         try {
           await h.handle(kidId, event);
         } catch (error) {
+          // Why only logged: the aggregates are saved already (an old topic id still leads on through `mergedInto`),
+          // so the other handlers still run and the command succeeds.
           this.logger.error(`After-commit event handler for ${event.type} failed for ${kidId}`, error);
         }
       }

@@ -1,4 +1,3 @@
-// ShowTask.ts – Ibis' tool show_task: an approved task or a flashcard on the kid's screen (either taskId or wordId).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -8,7 +7,7 @@ import type { IbisDeps } from '../IbisDeps.ts';
 const schema = z.object({ kidId, token, args: toolArgs<{ taskId?: string; wordId?: string }>() });
 type Input = z.output<typeof schema>;
 
-// No UnitOfWork: it changes only the running practice, which saves itself to tutor/current.json for a crash
+// Why no UnitOfWork: it changes only the running practice, which saves itself to tutor/current.json for a crash
 // (ADR 005); nothing else of the kid's data is written.
 export const ShowTaskCommand = defineCommand<object>()('ShowTask', schema, { unitOfWork: false });
 

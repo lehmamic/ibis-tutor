@@ -1,5 +1,3 @@
-// AddSubject.ts – The kid adds a subject on the Fächer page (a name that is there already is an error the kid sees).
-// Ibis hears about the new subject (SubjectAdded).
 import { z } from 'zod';
 
 import type { Subject } from '../../../domain/kids/types.ts';

@@ -1,5 +1,3 @@
-// AddKid.ts – The parents add a kid: its profile and the subjects they ticked (name and colour only: the
-// content comes from uploaded material).
 import { z } from 'zod';
 
 import { clampMinutes } from '../../../domain/kids/KidProfile.ts';

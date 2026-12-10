@@ -1,15 +1,11 @@
-// jobs.test.ts – A job that was interrupted (app crash, app closed) must not hang forever.
-// These cases end before Claude would be asked, so the test needs no Claude Code.
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import type { Job } from '../src/shared/views/material.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-jobs-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-jobs-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const jobs = await import('./fakes/jobs.ts');
 
@@ -44,15 +40,15 @@ test('interrupted jobs are started again at the next start, and never hang', asy
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', []);
-  await save(job('job-1', { kind: 'material', file: 'gone.jpg' })); // the photo is missing
-  await save(job('job-2', { kind: 'exercises' })); // the subject was deleted
-  await save(job('job-3', { kind: 'material', file: 'x.jpg', attempts: 3 })); // crashed the app three times
-  await save(job('job-4', { status: 'waiting' })); // done, waits for the parents
+  await save(job('job-1', { kind: 'material', file: 'gone.jpg' }));
+  await save(job('job-2', { kind: 'exercises' }));
+  await save(job('job-3', { kind: 'material', file: 'x.jpg', attempts: 3 }));
+  await save(job('job-4', { status: 'waiting' }));
 
   const news: string[] = [];
   const resumed = await jobs.resumeJobs((kid) => news.push(kid));
   assert.equal(resumed, 2);
-  // The resumed jobs run in the background. Wait until they are done (a slow CI machine needs longer than 50 ms).
+  // Why: the resumed jobs run in the background, and a slow CI machine needs longer than 50 ms.
   for (let i = 0; i < 100 && (news.length < 3 || (await jobs.inbox(KID)).some((j) => j.status === 'running')); i++) {
     await new Promise((r) => setTimeout(r, 20));
   }
@@ -67,6 +63,5 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   assert.equal((await load('job-4')).status, 'waiting');
   assert.ok(news.length >= 3);
 
-  // nothing is "running" any more, so a second start does nothing
   assert.equal(await jobs.resumeJobs(() => {}), 0);
 });

@@ -1,12 +1,3 @@
-// Practice.ts – One running practice of a kid: the tasks it shows, every try on them, and the rules that decide what
-// a try counts for. The same rules for practising alone (Practice page) and with Ibis (Claude picks the tasks):
-//  • a choice, a number or a word is checked by checkAnswer; an empty written answer uses no try,
-//  • tries per task: alone 2, with Ibis 3, in a practice test 1,
-//  • stars: 15 for right on the first try, 8 on the second; «right» means right on the first try,
-//  • the mistake tag of a task is its first tagged wrong try, else its topic (it becomes a stumbling block),
-//  • alone in mixed: the level goes up after 2 right in a row and down after 2 wrong in a row,
-//  • alone with flashcards: a word that was not right comes back once at the end.
-// The practice becomes a session (toSession) and raises PracticeFinished when a practice alone is finished.
 import { Entity } from '../Entity.ts';
 import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
 import type { PracticeFinished } from './events.ts';
@@ -21,14 +12,12 @@ import type {
   SessionTask,
 } from './types.ts';
 
-export const MAX_TASKS = 40; // a practice with Ibis never gets longer than this
+export const MAX_TASKS = 40;
 
 export const triesFor = (mode: PracticeMode): number => (mode === 'test' ? 1 : mode === 'learn' ? 3 : 2);
 
-// Stars: 15 if right on the first try, 8 on the second.
 export const starsFor = (attempt: number): number => (attempt === 1 ? 15 : attempt === 2 ? 8 : 0);
 
-// Difficulty (1–5) adapts: 2 right in a row → harder, 2 wrong in a row → easier.
 export function nextDifficulty(level: number, lastTwo: boolean[]): { level: number; up?: boolean; down?: boolean } {
   if (lastTwo.length === 2 && lastTwo.every(Boolean)) return { level: Math.min(5, level + 1), up: level < 5 };
   if (lastTwo.length === 2 && lastTwo.every((x) => !x)) return { level: Math.max(1, level - 1), down: level > 1 };
@@ -95,20 +84,17 @@ export class Practice extends Entity {
     this.#extra = extra;
   }
 
-  // A practice alone: its tasks are chosen at the start, the first one is on the screen at once.
   static alone(kidId: string, info: Omit<PracticeInfo, 'kind'>, tasks: PracticeTask[], level: number): Practice {
     const practice = new Practice(kidId, { ...info, kind: 'alone' }, { queue: tasks, level, startLevel: level }, {});
     practice.#takeNext();
     return practice;
   }
 
-  // A practice with Ibis: empty, Ibis puts the tasks on the screen one by one (put). extra is kept as it is (again).
   static withIbis(kidId: string, info: Omit<PracticeInfo, 'kind'>, extra: Record<string, unknown> = {}): Practice {
     return new Practice(kidId, { ...info, kind: 'ibis' }, {}, extra);
   }
 
-  // From the file (tutor/alone.json, tutor/current.json). An older file of a practice with Ibis has no kind and
-  // keeps one topic as topicId.
+  // Why: an older file of a practice with Ibis has no kind and keeps one topic as topicId; it must still read back.
   static restore(kidId: string, state: PracticeState): Practice {
     const {
       kind: k,
@@ -167,7 +153,6 @@ export class Practice extends Entity {
     return this.#shown;
   }
 
-  // Alone: the tasks still to come after the one on the screen.
   get left(): number {
     return this.#queue.length;
   }
@@ -176,12 +161,10 @@ export class Practice extends Entity {
     return this.#level;
   }
 
-  // Alone in mixed: the level the subject should get now, when it changed.
   get levelChange(): number | undefined {
     return this.#level !== undefined && this.#level !== this.#startLevel ? this.#level : undefined;
   }
 
-  // Alone: every chosen task was answered to its end.
   get complete(): boolean {
     return (
       this.info.kind === 'alone' &&
@@ -191,14 +174,12 @@ export class Practice extends Entity {
     );
   }
 
-  // The tasks that count: alone the ones that are over, with Ibis also one that was answered and left open.
   get answered(): Run[] {
     const c = this.#current;
     const last = c && (this.info.kind === 'ibis' ? c.attempts.length > 0 : isOver(c, this.tries)) ? [c] : [];
     return [...this.#finished, ...last];
   }
 
-  // The tasks that are over, as the screen shows them (right on the first try?).
   get over(): Run[] {
     const c = this.#current;
     return [...this.#finished, ...(c && isOver(c, this.tries) ? [c] : [])];
@@ -242,7 +223,6 @@ export class Practice extends Entity {
     return outcome;
   }
 
-  // Alone: a task is over. A flashcard that was not right comes back once at the end; in mixed the level adapts.
   #closeAlone(run: Run): { levelChange?: 'up' | 'down' } {
     const word = run.task.wordId;
     if (
@@ -261,7 +241,6 @@ export class Practice extends Entity {
     return change.up ? { levelChange: 'up' } : change.down ? { levelChange: 'down' } : {};
   }
 
-  // Alone: on to the next task, once the one on the screen is over. False when there is none.
   next(): boolean {
     if (this.#done || (this.#current && !isOver(this.#current, this.tries))) return false;
     if (this.#current) this.#finished.push(this.#current);
@@ -276,7 +255,6 @@ export class Practice extends Entity {
     return true;
   }
 
-  // With Ibis: a task on the screen. An answered task that was left open counts as not right.
   put(task: PracticeTask, variantOf?: string): Readonly<Run> {
     if (this.#done) throw new Error('The session is finished.');
     if (this.#shown >= MAX_TASKS) throw new Error('This session is long enough. Call finish_session.');
@@ -291,14 +269,12 @@ export class Practice extends Entity {
     return this.#current;
   }
 
-  // With Ibis: the solution is on the screen, the task is over.
   reveal(): Readonly<Run> {
     if (!this.#current) throw new Error('No task on the screen.');
     this.#current.revealed = true;
     return this.#current;
   }
 
-  // The session it becomes; null when nothing was answered or there is no subject.
   toSession(date: string, extras: SessionExtras = {}): PracticeSession | null {
     const runs = this.answered;
     if (!runs.length || !this.info.subjectId) return null;
@@ -329,7 +305,6 @@ export class Practice extends Entity {
     };
   }
 
-  // The practice is over. A practice alone tells Ibis what came out of it (a practice with Ibis: Ibis was there).
   finish(about?: { subjectName: string; covers: string }): void {
     if (this.#done) return;
     if (this.info.kind === 'ibis') {

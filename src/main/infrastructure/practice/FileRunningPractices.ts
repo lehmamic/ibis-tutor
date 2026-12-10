@@ -1,6 +1,3 @@
-// FileRunningPractices.ts – The running practices in memory, one per kid and kind, each with its copy in the kid's
-// folder for a crash: tutor/alone.json (alone) and tutor/current.json (with Ibis, the same file as before). The
-// writes of one file go one after the other. A broken or unknown file is ignored (logged), never a crash.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -58,21 +55,19 @@ export class FileRunningPractices implements IRunningPractices {
     this.#touched.delete(kidId);
   }
 
-  // Outside a command: a practice with Ibis is made by its episode, and Ibis changes it through its tools.
   register(practice: Practice, save: boolean): void {
     this.#memory.set(this.#key(practice.id, practice.info.kind), practice);
     if (save) this.save(practice).catch(() => {});
   }
 
-  // Writes the practice to its file; a finished one leaves memory and its file goes. An older practice that a newer
-  // one of the same kind replaced in memory leaves the file alone: it belongs to the newer one.
   save(practice: Practice): Promise<void> {
     const kidId = practice.id;
     const { kind } = practice.info;
     const key = this.#key(kidId, kind);
     const file = practiceFile(kidId, kind);
     const inMemory = this.#memory.get(key);
-    if (inMemory && inMemory !== practice) return this.#writes.get(file) ?? Promise.resolve();
+    const replacedByNewer = inMemory && inMemory !== practice;
+    if (replacedByNewer) return this.#writes.get(file) ?? Promise.resolve();
     if (practice.isDone && inMemory === practice) this.#memory.delete(key);
     const state = practice.isDone ? null : practice.toState();
     const write = (this.#writes.get(file) ?? Promise.resolve())
@@ -82,7 +77,6 @@ export class FileRunningPractices implements IRunningPractices {
     return write;
   }
 
-  // Resolves when what was saved so far is on disk (for tests).
   saved(kidId: string, kind: PracticeKind): Promise<void> {
     return this.#writes.get(practiceFile(kidId, kind)) ?? Promise.resolve();
   }
@@ -103,5 +97,4 @@ export class FileRunningPractices implements IRunningPractices {
   }
 }
 
-// The one store of running practices: the practice episode registers its own, the practice commands use it.
 export const runningPractices = new FileRunningPractices(consoleLogger);

@@ -1,5 +1,3 @@
-// FailWorksheetCheck.ts – The check of a returned sheet did not work (wrong sheet, unreadable photo, no Claude): the
-// kid may give the sheet back again, and Ibis hears why. Sent by the job that checks the sheet.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

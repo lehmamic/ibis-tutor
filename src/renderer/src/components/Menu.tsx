@@ -1,9 +1,3 @@
-// Menu.tsx – A small «…» menu for the rare actions of a card (skip, move, print).
-//
-//   <Menu label="Mehr zu Raketenübung" items={[{ label: "Überspringen", icon: SkipForward, onSelect: skip }]} />
-//
-// It uses the same popover as Select and DatePicker: it lies above everything and closes with
-// Escape or a click outside. Keyboard: the arrow keys move between the entries, Enter chooses.
 import type { LucideIcon } from 'lucide-react';
 import { styled } from 'next-yak';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
@@ -79,7 +73,6 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const entries = () => [
     ...(pop.panel.ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
   ];
-  // When it opens, the first entry gets the focus
   useEffect(() => {
     if (pop.open) entries()[0]?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the menu opens

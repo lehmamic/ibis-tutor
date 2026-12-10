@@ -1,4 +1,3 @@
-// KidsTab.tsx – Tab «Kinder»: add, edit and delete, or start learning as one of them.
 import { useState } from 'react';
 
 import { failed } from '../../../../shared/contracts/api.ts';
@@ -14,7 +13,7 @@ type Props = { kids: Profile[]; onLearnAs: (kidId: string) => void; onKidsChange
 
 export function KidsTab({ kids, onLearnAs, onKidsChanged }: Props) {
   const [editing, setEditing] = useState<Profile | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null); // asks once more before deleting
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   if (editing) {

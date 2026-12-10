@@ -1,14 +1,10 @@
-// goals.test.ts – Learning goals, the saved plan and the exams and homework from appointments.json.
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 
 import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-goals-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-goals-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const goals = await import('./helpers/goals.ts');
 const learning = {
@@ -20,7 +16,6 @@ const learning = {
 
 const KID = 'kim-goals';
 const now = today();
-// a school day (not Wednesday or Saturday) a few days from now
 const schoolDay = (from: number) => {
   let d = addDays(now, from);
   while ([3, 6].includes(toDate(d).getDay())) d = addDays(d, 1);
@@ -67,7 +62,6 @@ test('an exam goal added by the kid gets an appointment, a first plan and an eve
   assert.ok(steps.length >= 3);
   assert.equal((await storage.readKidFile(KID, 'plan.json', [])).length, steps.length);
   assert.match((await learning.takeEvents(KID))[0].text, /Kid added goal "Prüfung Unité 2"/);
-  // Ibis adding a goal is no news for Ibis
   await goals.addGoal(KID, { title: 'Dezimalzahlen', subject: 'fr', kind: 'topic' }, 'ibis');
   assert.deepEqual(await learning.takeEvents(KID), []);
 });
@@ -91,7 +85,7 @@ test('planGoal checks the rules and keeps done steps', async () => {
   ]);
   assert.equal(planned.length, 1);
   const plan = await storage.readKidFile(KID, 'plan.json', []);
-  assert.equal(plan.filter((s) => s.goalId === goal.id).length, 2); // the done step and the new one
+  assert.equal(plan.filter((s) => s.goalId === goal.id).length, 2);
   assert.ok(plan.some((s) => s.status === 'done' && s.result?.right === 4 && s.doneAt));
 });
 
@@ -221,7 +215,7 @@ test("the kid's time per day and how well it knows the topics are saved", async 
   const day = schoolDay(2),
     later = schoolDay(4);
   const saved = await goals.setDayTimes(KID, { [day]: 0, [later]: 99, '1999-01-01': 10, nonsense: 5 }, 'kid');
-  assert.deepEqual(saved, { [day]: 0, [later]: 40 }); // past and broken dates are ignored, minutes stop at the parents' limit
+  assert.deepEqual(saved, { [day]: 0, [later]: 40 });
   await assert.rejects(
     goals.planGoal(KID, goal.id, [{ date: day, minutes: 15, kind: 'practice', title: 'Üben' }]),
     /no time/,
@@ -232,7 +226,7 @@ test("the kid's time per day and how well it knows the topics are saved", async 
     { 'Wörter Familie': 'known', 'mon, ma, mes': 'new', Fremd: 'new' },
     'kid',
   );
-  assert.deepEqual(levels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' }); // only the goal's topics
+  assert.deepEqual(levels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' });
   const overview = (await goals.goalsOverview(KID)) as { goals: { topicLevels: object }[]; dayTimes: object };
   assert.deepEqual(overview.goals[0].topicLevels, levels);
   assert.deepEqual(overview.dayTimes, { [day]: 0, [later]: 40 });
@@ -255,7 +249,6 @@ test("a goal on topics: the fixed rule spreads them over the practice steps, oth
     /gibt es nicht mehr/,
   );
 
-  // a merged id leads to the topic that took over, doubles count once
   const { goal, steps } = await goals.addGoal(
     KID,
     { title: 'Test', subject: 'fr', kind: 'exam', date: addDays(now, 10), topicIds: ['tp-1', 'tp-old', 'tp-2'] },
@@ -270,7 +263,6 @@ test("a goal on topics: the fixed rule spreads them over the practice steps, oth
     'a practice test and a review stay mixed',
   );
 
-  // another subject: the topics of the old one go, and the open steps lose them
   const moved = await goals.updateGoal(KID, goal.id, { subject: 'ma' }, 'kid');
   assert.equal(moved.topicIds, undefined);
   assert.ok(
@@ -325,7 +317,6 @@ test('the kid names a new topic in the goal form: it is made on saving, and only
   await storage.writeKidFile(KID, 'topics.json', [
     { id: 'tp-1', subject: 'fr', name: 'Unité 1', status: 'active', created: '2026-01-01' },
   ]);
-  // a goal that fails (exam without a date) makes no topic
   await assert.rejects(
     goals.addGoal(KID, { title: 'X', subject: 'fr', kind: 'exam', newTopics: ['Unité 3'] }, 'kid'),
     /Datum/,
@@ -351,13 +342,11 @@ test('the kid names a new topic in the goal form: it is made on saving, and only
   assert.deepEqual(goal.topicIds, ['tp-1', made.id]);
   assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(' '), /new topic\(s\) «Unité 3»/);
 
-  // a name that exists already takes that topic; a new name in the edit form is made too
   const changed = await goals.updateGoal(KID, goal.id, { topicIds: [], newTopics: ['unité 1', 'Wortschatz'] }, 'kid');
   const now2 = await storage.readKidFile(KID, 'topics.json', []);
   assert.equal(now2.length, 3);
   assert.deepEqual(changed.topicIds, ['tp-1', now2.find((t) => t.name === 'Wortschatz')!.id]);
 
-  // Ibis does not make topics this way
   const byIbis = await goals.addGoal(
     KID,
     { title: 'Y', subject: 'fr', kind: 'topic', newTopics: ['Erfunden'] },
@@ -378,7 +367,6 @@ test('a typed name of a topic the goal has already counts once, also at the limi
   }));
   await storage.writeKidFile(KID, 'topics.json', topics);
   const ids = topics.map((t) => t.id);
-  // ten picked, and «unite 1» typed again: still ten, nothing new is made
   const { goal } = await goals.addGoal(
     KID,
     { title: 'Voll', subject: 'fr', kind: 'topic', topicIds: ids, newTopics: ['unite 1'] },
@@ -386,7 +374,6 @@ test('a typed name of a topic the goal has already counts once, also at the limi
   );
   assert.deepEqual(goal.topicIds, ids);
   assert.equal((await storage.readKidFile(KID, 'topics.json', [])).length, 10);
-  // a really new name at the limit is refused, and nothing is made
   await assert.rejects(
     goals.updateGoal(KID, goal.id, { topicIds: ids, newTopics: ['Neu'] }, 'kid'),
     /höchstens 10 Themen/,
@@ -414,9 +401,9 @@ test('a step opened again belongs to its goal as it is now: subject and topic fo
   plan[0].topicId = 'tp-a';
   await storage.writeKidFile(KID, 'plan.json', plan);
   await goals.updateStep(KID, steps[0].id, { status: 'done' }, 'kid');
-  await goals.updateGoal(KID, goal.id, { topicIds: ['tp-b'] }, 'kid'); // A is no longer a topic of the goal
+  await goals.updateGoal(KID, goal.id, { topicIds: ['tp-b'] }, 'kid');
   let step = await goals.updateStep(KID, steps[0].id, { status: 'open' }, 'kid');
-  assert.equal(step.topicId, undefined); // practises the goal's topics now, not the old A
+  assert.equal(step.topicId, undefined);
   await goals.updateStep(KID, steps[0].id, { status: 'done' }, 'kid');
   await goals.updateGoal(KID, goal.id, { subject: 'ma', topicIds: ['tp-m'] }, 'kid');
   step = await goals.updateStep(KID, steps[0].id, { status: 'open' }, 'kid');
@@ -441,9 +428,9 @@ test('a step done after the exam was moved earlier is not opened again after the
 test('a step opened again opens a topic goal that was done by its steps; a dropped goal stays closed', async () => {
   await setUp();
   const { goal, steps } = await goals.addGoal(KID, { title: 'Thema', subject: 'fr', kind: 'topic' }, 'kid');
-  for (const s of steps) await goals.updateStep(KID, s.id, { status: 'done' }, 'kid'); // the last tick finishes the goal
+  for (const s of steps) await goals.updateStep(KID, s.id, { status: 'done' }, 'kid');
   assert.equal((await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === goal.id)?.status, 'done');
-  await goals.updateStep(KID, steps.at(-1)!.id, { status: 'open' }, 'kid'); // ticked by mistake
+  await goals.updateStep(KID, steps.at(-1)!.id, { status: 'open' }, 'kid');
   assert.equal((await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === goal.id)?.status, 'active');
   await goals.dropGoal(KID, goal.id, 'kid');
   await assert.rejects(goals.updateStep(KID, steps[0].id, { status: 'open' }, 'kid'), /beendet/);

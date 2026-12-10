@@ -1,4 +1,3 @@
-// PickFolder.ts – The parents pick a new data folder in the system's dialog; the answer says whether it holds Ibis data.
 import { z } from 'zod';
 
 import type { FolderCheck } from '../../abstractions/IDataFolderLocation.ts';

@@ -1,12 +1,3 @@
-// live-ibis.ts – Plays a kid against the REAL Claude Code, through the whole flow.
-// Not part of `npm test` (it needs Claude Code, takes a few minutes and costs a little).
-//
-//   node scripts/live-ibis.ts
-//
-// Stages: greeting → the kid adds an exam → Ibis asks how to plan → «Mach du» → plan changed →
-// practice for a step → step done → worksheet → filled-in sheet as a photo → checked.
-// Each stage checks the files in the data folder and stops with an error if something is missing.
-
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -42,7 +33,6 @@ const fail = (what: string): never => {
   process.exit(1);
 };
 
-// ---------- A kid with approved maths tasks ----------
 await installPlugin(repo, home);
 await storage.writeKidFile(KID, 'profile.json', {
   id: KID,
@@ -95,7 +85,6 @@ await storage.writeKidFile(KID, 'tasks.json', TASKS);
 const answerFor = (q: string) =>
   TASKS.find((t) => q.includes((t.question[1] as { big: string }).big))?.solutions[0] ?? '1';
 
-// ---------- Ibis with the real Claude ----------
 const server = new IbisServer(ibisTools);
 await server.start();
 let view: IbisView | null = null;
@@ -128,7 +117,6 @@ const host = new IbisHost(KID, {
 });
 learning.setEventSink((kid, text) => (kid === KID ? host.appEvent(text) : false));
 
-// Wait until Ibis is not busy (and something new happened).
 async function settle(label: string, ms = 180_000): Promise<void> {
   const until = Date.now() + ms;
   await new Promise((r) => setTimeout(r, 1500));
@@ -146,13 +134,11 @@ async function settle(label: string, ms = 180_000): Promise<void> {
 }
 const lastIbis = () => [...((view as IbisView | null)?.messages ?? [])].reverse().find((m) => m.from === 'ibis');
 
-// 1. Greeting
 log('— 1. greeting');
 host.open('today');
 await settle('greeting');
 if (!lastIbis()) fail('no greeting');
 
-// 2. The kid adds an exam by hand → Ibis asks how to plan
 log('— 2. kid adds an exam');
 const { goal, steps: first } = await mediatorFor('kid').send(AddGoalCommand, {
   kidId: KID,
@@ -165,7 +151,6 @@ const { goal, steps: first } = await mediatorFor('kid').send(AddGoalCommand, {
 await settle('ask how to plan');
 if (!lastIbis()?.options?.length) fail('Ibis did not offer options after the new exam');
 
-// 3. «Mach du» → Ibis plans
 log('— 3. kid: Mach du');
 host.kidSays(lastIbis()!.options!.find((o) => /mach/i.test(o)) ?? 'Mach du', 'today');
 await settle('planning');
@@ -175,7 +160,6 @@ const planned = (await storage.readKidFile(KID, 'plan.json', [])).filter(
 if (planned.every((s) => first.some((f) => f.id === s.id))) fail('the plan was not changed by Ibis');
 log('   plan:', planned.map((s) => `${s.date} ${s.kind} ${s.minutes}′`).join(', '));
 
-// 4. Practice for the first practice step
 const step = planned.find((s) => ['practice', 'review', 'flashcards'].includes(s.kind)) ?? planned[0];
 log('— 4. practice for step', step.title);
 await host.startPractice({ stepId: step.id });
@@ -193,7 +177,8 @@ while (Date.now() < until) {
   ) {
     answered.add(p.task.shownId + p.task.attempts);
     const q = p.task.question.map((x) => (typeof x === 'string' ? x : x.big)).join('');
-    const a = answered.size % 4 === 1 ? '5' : answerFor(q); // one wrong answer now and then
+    const answerWrongNowAndThen = answered.size % 4 === 1;
+    const a = answerWrongNowAndThen ? '5' : answerFor(q);
     log('   🧒 answers', a, 'to', q);
     await host.practiceAct({ type: 'answer', text: a });
   }
@@ -208,7 +193,6 @@ const done = (await storage.readKidFile(KID, 'plan.json', [])).find((s) => s.id 
 if (done?.status !== 'done') fail('the practice step was not ticked off');
 log('   step result:', done.result);
 
-// 5. Worksheet: the kid asks Ibis
 log('— 5. kid asks for a worksheet');
 host.kidSays('Kannst du mir ein Arbeitsblatt zum Ausdrucken machen?', 'today');
 await settle('worksheet');
@@ -216,7 +200,6 @@ const [sheet] = await learning.listWorksheets(KID);
 if (!sheet) fail('no worksheet was made');
 log('   sheet', sheet.code, sheet.tasks.length, 'tasks');
 
-// 6. The filled-in sheet comes back as a photo (rendered with the answers written on the lines)
 log('— 6. return the filled-in sheet');
 const filled = worksheetHtml({
   title: sheet.title,

@@ -1,4 +1,3 @@
-// jsonLines.ts – ".jsonl" files: one JSON object per line, so adding a line never breaks the lines before.
 import fs from 'node:fs/promises';
 
 import { appendDurable } from './storage.ts';
@@ -20,7 +19,7 @@ export function parseLines<T>(text: string): T[] {
     try {
       out.push(JSON.parse(line));
     } catch {
-      /* a broken line is skipped, never a crash */
+      /* Why: a broken line is skipped, never a crash. */
     }
   }
   return out;

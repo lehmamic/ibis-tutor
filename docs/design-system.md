@@ -7,7 +7,7 @@ A calm notebook (fine dot grid), made modern: surfaces in layers with soft shado
 | Layer | Examples | When to change |
 |---|---|---|
 | **1. Primitives**: raw values | `--slate-50 … --slate-950`, `--indigo-*`, `--violet-*`, `--copper-*`, `--green-*`, `--red-*`, `--space-1 … 7`, `--radius-sm … xl`, `--text-xs … xl`, `--ease-out`, `--dur`, `--hit` | rarely |
-| **2. Semantics**: what a value is for | `--paper` (background), `--sheet` (card), `--sheet-raised`, `--glass`, `--ink` (text), `--muted`, `--line`, `--blue` (main action), `--orange` (accent), `--good`, `--bad`, `--gradient`, `--ring` (focus), `--shadow-1/2/pop` | Light and dark swap only this layer |
+| **2. Semantics**: what a value is for | `--paper` (background), `--sheet` (card), `--sheet-raised`, `--glass`, `--ink` (text), `--muted`, `--line`, `--blue` (main action), `--orange` (accent), `--good`, `--bad`, `--gradient`, `--ring` (focus), `--shadow-1/2/pop` | Light and dark swap this layer (dark also overrides a few component tokens: button shadow, input border, active nav, Ibis halo) |
 | **3. Components**: values of one building block | `--btn-*`, `--card-*`, `--step-*`, `--input-*`, `--nav-*`, `--panel-*`, `--icon-*`; layout (`--sidebar-width`, `--panel-width`, `--content-max`, `--page-pad-x`); controls (`--control-h`, `--tile-size`, `--check-size`, `--bar-h` …); calendar and week chart (`--calendar-day-min`, `--chart-h` …) | when a building block should look different |
 
 Rules:
@@ -24,12 +24,12 @@ Rules:
   - `<Icon of={X} label="Schliessen" />` alone: screen readers read the label.
 - Size 20 px as the default, 14–18 px in small buttons and lists, stroke width 2.
 - Add new icons to `Icon.tsx` (the export there is the list of all icons of the app).
-- Emojis are allowed only as content. The profile pictures are drawn SVG animals (`src/shared/views/avatars.ts`); old emoji profile pictures are still shown.
+- Emojis are allowed only as content. The profile pictures are drawn SVG animals (`src/shared/views/avatars.ts`); old emoji profile pictures are still shown. Gallery figures are our own (no characters from films, games or comics), 160×160 SVG in the style of the pictures Claude draws.
 
 ## App icon and Ibis
 
 - The app icon is Ibis with a doctor's hat, reading a book. The picture is `resources/icon-source.png` (1024 px, generated). `resources/icon.svg` puts it on the macOS grid (824 px tile with rounded corners and a shadow). `resources/ibis-head.svg` cuts the head without the book out of it (a traced mask makes the background transparent).
-- `zsh scripts/make-icon.sh` makes `icon.png` (window and Dock) and `icon.icns` (packed app) from it, and in `src/renderer/src/assets/` the tile `app-icon.png` and the head `ibis-head.png`.
+- `zsh scripts/make-icon.sh` (needs `rsvg-convert` from `brew install librsvg`) makes `icon.png` (window and Dock) and `icon.icns` (packed app) from it, and in `src/renderer/src/assets/` the tile `app-icon.png` and the head `ibis-head.png`.
 - In the app, `AppIcon` (sidebar, welcome) shows the tile and `Ibis` shows the head, both in `components/Pictures.tsx`. In dark mode the head gets a fine light edge (`--ibis-halo`), otherwise the dark hat disappears.
 - To change the icon, replace `icon-source.png`, adjust the mask in `ibis-head.svg` if the drawing is different, and run `make-icon.sh`.
 
@@ -52,7 +52,8 @@ Rules:
 | `IbisPanel` | Glass column. Ibis as a card, Levin's messages in the gradient, thinking dots animated |
 | Subjects and topics (`pages/Subjects.tsx`) | Same building blocks as «Heute» (today) and «Lernplan» (learning plan): page head `PlanHead` (title, gray line, buttons on the right), subject and topic cards like a learning-goal card (`CardLink` = `GoalCardBox` to click on: icon in the subject color, `Pill`, `Bar`, facts line `Meta`), material as `SheetRow`, two columns like «Heute» (`TodayColumns`). Learning goals of a topic are the normal `GoalCard`. «Was drin ist» (what is inside) has one bar per keyword (weakest first, red under 60 %). |
 
-- No browser controls for choosing and dates: always `Select` and `DatePicker` (`components/Popover.styled.tsx` shares field and popover, values through `--popover-*`, `--option-pad`, `--calendar-cell`).
+- No browser controls for choosing and dates: always `Select` and `DatePicker` (`components/Popover.styled.tsx` shares field and popover, values through `--popover-*`, `--option-pad`, `--calendar-cell`). Browser controls look different on every system and take no tokens. The popover sits in the top layer (above a `<dialog>` too), is placed with CSS anchor positioning and flips above the field when there is no room.
+- next-yak props that start with `$` (`$variant`, `$small`) only change the style and never reach the HTML.
 
 ## Motion and accessibility
 

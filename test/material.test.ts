@@ -1,18 +1,15 @@
-// material.test.ts – Material without choosing a subject first, text material, corrections and the parents' overview.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import type { Job, MaterialResult } from '../src/shared/views/material.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-material-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-material-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const jobs = await import('./fakes/jobs.ts');
 const material = await import('./fakes/material.ts');
-// A material entry as an upload makes it (the job is written by the test).
 const addEntry = (kid: string, source: { source: 'file' | 'text'; files?: string[]; text?: string }, jobId: string) =>
   storage.locked(storage.practiceLock(kid), () => material.addEntryNow(kid, source, jobId));
 
@@ -60,7 +57,6 @@ async function setUp() {
   ]);
 }
 
-// A job as it looks after Claude read the material (waiting for the parents).
 async function waitingJob(id: string, over: Partial<Job> = {}): Promise<string> {
   const entry = await addEntry(KID, { source: 'text', text: 'Dezimalzahlen, Stellenwerte' }, id);
   await storage.writeJson(inboxFile(id), {
@@ -102,7 +98,6 @@ test('a wrong subject is corrected before approval, and approval uses the correc
   assert.deepEqual([word.subject, word.topic, word.materialId], ['ma', 'Dezimalzahlen', id]);
   const [entry] = await material.materialList(KID);
   assert.deepEqual([entry.status, entry.tasks, entry.words], ['approved', 1, 1]);
-  // the kid may not change it any more, the parents may
   await assert.rejects(material.correctMaterial(KID, id, { subject: 'fr' }, false), /Nur die Eltern/);
   await material.correctMaterial(KID, id, { subject: 'fr' }, true);
   assert.equal((await storage.readKidFile(KID, 'tasks.json', []))[0].subject, 'fr');
@@ -115,7 +110,7 @@ test('what the kid corrects is kept when Ibis reads the material again', async (
   assert.equal((await jobs.inbox(KID))[0].chosen, 'subject');
   await material.correctMaterial(KID, id, { topicName: 'Brüche' }, false);
   assert.equal((await jobs.inbox(KID))[0].chosen, 'topic');
-  await material.correctMaterial(KID, id, { subject: 'fr' }, false); // another subject: the topic's name goes along, only as a suggestion
+  await material.correctMaterial(KID, id, { subject: 'fr' }, false);
   const job = (await jobs.inbox(KID))[0];
   assert.deepEqual([job.chosen, job.subjectId, job.suggestedTopic], ['subject', 'fr', 'Brüche']);
 });
@@ -167,7 +162,6 @@ test('withdrawing material removes exactly its tasks and words', async () => {
   assert.equal((await storage.readKidFile(KID, 'words.json', [])).length, 0);
   assert.equal((await material.materialList(KID))[0].status, 'rejected');
 
-  // material whose job file was lost: it shows as failed, and withdrawing still removes its tasks and the entry
   const lost = await waitingJob('job-6');
   await jobs.decide(KID, 'job-6', true);
   await fs.rm(path.join(storage.kidFolder(KID), 'inbox', 'job-6.json'));
@@ -185,7 +179,7 @@ test('withdrawing material removes exactly its tasks and words', async () => {
 
 test("the parents' overview groups material by subject and topic and shows how well it goes", async () => {
   await setUp();
-  const id = await waitingJob('job-5', { suggestedTopic: 'Stellenwerte' }); // as Claude suggests it when reading
+  const id = await waitingJob('job-5', { suggestedTopic: 'Stellenwerte' });
   await jobs.decide(KID, 'job-5', true);
   const [t] = await storage.readKidFile(KID, 'tasks.json', []);
   await storage.saveSession(KID, {

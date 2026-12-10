@@ -1,12 +1,3 @@
-// Practice.tsx – Practise! Choose a learning goal or a topic (or the whole subject), then with Ibis (Claude leads,
-// see Tutor.tsx), or alone: mixed exercises or the flashcards.
-//
-// How practising alone works (also the fallback when Claude Code is not there):
-//  • The engine room runs it (domain/practice, application/practice): it chooses the tasks, checks the answers and
-//    counts stars, level and flashcards. This page only shows the screen it gets back.
-//  • The level adapts: 2 right in a row → harder, 2 wrong in a row → easier.
-//  • You get 2 tries. After a wrong try, Ibis says what exactly is wrong (accent missing …).
-//  • At the end the session is saved; mistakes show up as stumbling blocks.
 import { useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -68,24 +59,16 @@ import { TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startWith } from './Tutor.tsx';
 
 const ROUND = 8;
-const RESTING_TILES = 3; // topics shown as tiles when none of a subject is current
+const RESTING_TILES = 3;
 
-// #practice                     what to practise: the learning goals, then each subject with its topics
-// #practice/<subject>           the whole subject
-// #practice/<subject>/<focus>   a plan step, a learning goal or a topic (the id says which)
-// A focus page practises its scope (shared/topics.ts): a step's topic, else its goal's topics; a goal's topics; a
-// topic. With Ibis or alone; alone ticks a step off when its kind can be done alone (ALONE_KINDS). The scope is
-// never widened by itself: «Diesmal ganzes Fach» is the kid's choice.
 export function Practice({ subjectId, focus }: { subjectId?: string; focus?: string }) {
   const { profile, subjects, tasks, words, plan, goals, allTopics } = useKid();
   const [mode, setMode] = useState<'mixed' | 'flashcards' | null>(null);
   const [error, setError] = useState('');
-  const [wide, setWide] = useState(false); // the kid chose the whole subject this once, for the ways that are too thin
-  // The focus is looked up in every subject: a goal moved to another subject, or a merged topic, leads on to where
-  // it is now. A focus that is gone says so: it never becomes the whole subject by itself.
+  const [wide, setWide] = useState(false);
   const step = focus ? plan.find((s) => s.id === focus) : undefined;
   const goal = focus && !step ? goals.find((g) => g.id === focus && g.status === 'active') : undefined;
-  const topic = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined; // a merged topic leads to the one that took over
+  const topic = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined;
   const at = step?.subject ?? goal?.subject ?? topic?.subject ?? subjectId;
   const here = step?.id ?? goal?.id ?? topic?.id;
   useEffect(() => {
@@ -105,8 +88,6 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
         : [];
   const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) =>
     subject ? scopeItems(allTopics, subject.id, s, items).length : 0;
-  // Each way by the same rule as its start and as the step card (shared/topics.ts, scopeWays): with Ibis (the step's
-  // way), mixed (tasks), flashcards (words). «ganzes Fach» is offered and widens only where the subject has enough.
   const use = step?.kind === 'flashcards' ? 'flashcards' : 'screen';
   const check = scopeWays(
     allTopics,
@@ -117,7 +98,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
     words,
   );
   const thin = { ibis: check.ibis.widen, mixed: check.mixed.widen, flashcards: check.flashcards.widen };
-  const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope); // «ganzes Fach» widens only a thin way
+  const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope);
   const withIbis = async (start: PracticeStart) => setError((await startWith(profile.id, start)) || '');
   if (focus && !here)
     return (
@@ -146,13 +127,13 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
   if (subject) {
     const hasTasks = n(scopeFor('mixed'), tasks) > 0,
       hasWords = n(scopeFor('flashcards'), words) > 0;
-    const ibisOk = scopeEnough(use, n(scopeFor('ibis'), tasks), n(scopeFor('ibis'), words)); // the same rule as the start (host.ts)
+    const ibisOk = scopeEnough(use, n(scopeFor('ibis'), tasks), n(scopeFor('ibis'), words));
     const names = scope
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ');
     const anyThin = thin.ibis || thin.mixed || thin.flashcards;
-    const subjectEmpty = !scopeEnough(use, n([], tasks), n([], words)); // the whole subject has nothing for this way either
+    const subjectEmpty = !scopeEnough(use, n([], tasks), n([], words));
     const ibisStart: PracticeStart = step
       ? { stepId: step.id, mode: step.kind === 'practiceTest' ? 'test' : 'learn' }
       : goal
@@ -195,7 +176,6 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
           </SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}
-        {/* every way the page shows has its own check (thin); «ganzes Fach» widens only the thin ones (scopeFor) */}
         {anyThin &&
           (wide ? (
             <Muted $small role="status">
@@ -233,13 +213,11 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
   return <Overview onIbis={() => withIbis({})} error={error} />;
 }
 
-// ---------- What to practise: the learning goals, then each subject with its topics ----------
 function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
   const { subjects, topics, tasks, words, goals } = useKid();
   const stats = useTopicStats();
   const hasContent = (id: string) => tasks.some((t) => t.subject === id) || words.some((w) => w.subject === id);
   const shown = subjects.filter((s) => hasContent(s.id) || topics.some((t) => t.subject === s.id));
-  // goals soonest first; goals without a date after them
   const active = goals
     .filter((g) => g.status === 'active' && subjects.some((s) => s.id === g.subject))
     .sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
@@ -281,8 +259,6 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
           const recent = own
             .filter(stats.isCurrent)
             .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-          // the current topics as tiles; when none is current (after the holidays), the last few active ones,
-          // so there is always something to choose. Everything else stays in the fold.
           const tiles = recent.length
             ? recent
             : own
@@ -332,7 +308,6 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
   );
 }
 
-// A learning goal: practises its topics mixed (the whole subject when it has none).
 function GoalTile({ goal }: { goal: Goal }) {
   const { subjects, tasks, words, allTopics } = useKid();
   const subject = subjects.find((s) => s.id === goal.subject)!;
@@ -367,8 +342,6 @@ function GoalTile({ goal }: { goal: Goal }) {
   );
 }
 
-// A topic: how much is in it and how well it sits. Without anything to practise, it leads to its topic page,
-// where Ibis can make exercises.
 function TopicTile({ topic, color, stats }: { topic: Topic; color: string; stats: TopicStats }) {
   const nTasks = stats.ofTopic(topic).length,
     nWords = stats.wordsOf(topic).length;
@@ -425,7 +398,6 @@ function TopicTile({ topic, color, stats }: { topic: Topic; color: string; stats
   );
 }
 
-// An earlier topic (not current, or done): one line in the fold.
 function EarlierTopic({ topic, stats }: { topic: Topic; stats: TopicStats }) {
   const n = stats.ofTopic(topic).length + stats.wordsOf(topic).length;
   const rate = stats.rate(topic);
@@ -443,9 +415,6 @@ function EarlierTopic({ topic, stats }: { topic: Topic; stats: TopicStats }) {
   );
 }
 
-// A practice alone: the engine room chooses the tasks, checks every answer and counts stars, level and flashcards
-// (application/practice). This page only shows the screen it gets back and sends what the kid does. Leaving halfway
-// ends the practice too: what was answered counts.
 function Round({
   subject,
   mode,
@@ -468,7 +437,7 @@ function Round({
   const [end, setEnd] = useState<PracticeEndView | null>(null);
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
-  const [note, setNote] = useState(''); // e.g. «Schreib etwas hin …»: no try used
+  const [note, setNote] = useState('');
   const [levelNote, setLevelNote] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -488,7 +457,7 @@ function Round({
         open.current = !!v;
         setView(v);
       });
-    // Closing the window runs no React cleanup: beforeunload ends it as well.
+    // Why: closing the window runs no React cleanup, so beforeunload ends the practice as well.
     const leave = () => {
       if (open.current) {
         open.current = false;

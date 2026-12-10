@@ -1,4 +1,3 @@
-// ReturnButton.tsx – «Blatt zurückgeben»: give a filled-in worksheet back as a photo.
 import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -6,7 +5,6 @@ import { ibis, useKid } from '../store.tsx';
 import { Camera, Icon, TriangleAlert } from './Icon.tsx';
 import { ButtonLabel, Muted } from './ui.styled.tsx';
 
-// «Blatt zurückgeben»: choose the photo of the filled-in sheet. Ibis checks it and tells you in the panel.
 export function ReturnButton({
   sheetId,
   onDone,

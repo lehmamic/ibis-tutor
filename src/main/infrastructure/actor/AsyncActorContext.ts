@@ -1,5 +1,3 @@
-// AsyncActorContext.ts – The actor of the request that runs right now. The entry point sets it with run(); it
-// follows the request through every await (Node's AsyncLocalStorage), so two requests at once never mix.
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import type { Actor, ICurrentActor } from '../../application/abstractions/ICurrentActor.ts';

@@ -1,4 +1,3 @@
-// overview.ts – How Ibis sees a plan step: short, with its live topic.
 import type { Topic } from '../../../shared/views/topics.ts';
 import { canonicalTopic } from '../../../shared/views/topics.ts';
 import type { PlanStepProps } from '../../domain/goals/types.ts';

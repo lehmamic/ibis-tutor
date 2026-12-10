@@ -1,5 +1,3 @@
-// app.ts – The use cases of kids, parents, settings and Ibis' requests wired through the real behaviors, against
-// in-memory stand-ins: profiles, the data folder, the password, updates, setup and Ibis.
 import type { IAccessContext } from '../../src/main/application/abstractions/IAccessContext.ts';
 import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
 import type { IKidStore } from '../../src/main/application/abstractions/IKidStore.ts';
@@ -235,7 +233,6 @@ export function appMediator() {
     files: { open: () => {} },
     library: {},
   };
-  // A sheet that waits to be given back, and the job that will check it.
   const sheets = {
     worksheets: {
       load: async (kidId: string, id: string) =>

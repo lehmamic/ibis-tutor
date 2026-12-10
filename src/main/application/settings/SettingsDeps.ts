@@ -1,5 +1,3 @@
-// SettingsDeps.ts – What the settings and parents' use cases need: the settings, the parents' password and lock,
-// the data folder, the app (version, colours, restart), and what a change of mode or folder touches.
 import type { IAccessContext } from '../abstractions/IAccessContext.ts';
 import type { IAppLifecycle } from '../abstractions/IAppLifecycle.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';

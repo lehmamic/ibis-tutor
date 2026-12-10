@@ -1,5 +1,3 @@
-// SetDayTimes.ts – Planning together: the kid tells how many minutes it has on single days (0 = no time), never
-// more than the parents allow. Days in the past are dropped. Returns the days from today on.
 import { z } from 'zod';
 
 import { DATE } from '../../../domain/goals/types.ts';

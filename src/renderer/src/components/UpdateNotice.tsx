@@ -1,7 +1,3 @@
-// UpdateNotice.tsx – A small card in the sidebar when a new version of the app is there.
-// «Update bereit»: one click restarts the app with the new version. Everyone sees it (kids too):
-// a running practice is saved and goes on after the restart.
-// A version that is only found (auto updates off) is not shown here: the parents decide in the settings.
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -20,16 +16,17 @@ export function UpdateNotice() {
   useEffect(() => {
     setBusy(false);
     setError('');
-  }, [key]); // a new state: old errors and «busy» are gone
+  }, [key]);
   if (!status || (status.state !== 'downloading' && status.state !== 'ready')) return null;
 
   async function install() {
     setBusy(true);
     const r = await ibis.installUpdate();
+    // Why: normally the app has quit within 10 s; if not, the button works again.
     if (failed(r)) {
       setBusy(false);
       setError(r.error);
-    } else setTimeout(() => setBusy(false), 10_000); // normally the app is gone by then; if not, the button works again
+    } else setTimeout(() => setBusy(false), 10_000);
   }
 
   return (

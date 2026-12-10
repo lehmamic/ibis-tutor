@@ -1,5 +1,3 @@
-// SetPassword.ts – The parents set their password. Only a logged-in parent may change one that exists. In the kids mode
-// its fingerprint also guards «Standardordner verwenden» (the location file).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

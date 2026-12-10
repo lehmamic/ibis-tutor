@@ -1,4 +1,3 @@
-// IsParentsOpen.ts – Is the parents' area open (the password lately, or the adults mode)?
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

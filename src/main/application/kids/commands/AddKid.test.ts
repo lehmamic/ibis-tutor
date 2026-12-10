@@ -1,4 +1,3 @@
-// AddKid.test.ts – Adding a kid through the real behaviors.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

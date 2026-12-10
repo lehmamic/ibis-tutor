@@ -1,4 +1,3 @@
-// SetTopicStatus.ts – The kid marks a topic as done (Ibis takes it only for repeating) or current again.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

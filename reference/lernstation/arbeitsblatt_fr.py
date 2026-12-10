@@ -12,9 +12,8 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from arbeitsblatt import CSS  # noqa: E402  gleiches Design wie das Mathe-Blatt
+from arbeitsblatt import CSS  # noqa: E402
 
-# Voci S. 72 (schreiben können): Deutsch -> Französisch
 V72 = [("die Mutter", "la mère"), ("der Vater", "le père"), ("die Eltern", "les parents"), ("die Schwester", "la sœur"),
        ("der Bruder", "le frère"), ("die Grossmutter", "la grand-mère"), ("der Grossvater", "le grand-père"),
        ("die Grosseltern", "les grands-parents"), ("die Tante", "la tante"), ("der Onkel", "l'oncle (un oncle)"),
@@ -22,7 +21,6 @@ V72 = [("die Mutter", "la mère"), ("der Vater", "le père"), ("die Eltern", "le
        ("der Sohn", "le fils"), ("die Familie", "la famille"), ("der Vorname", "le prénom"), ("der Name", "le nom"),
        ("die Sprache", "la langue"), ("der Steckbrief", "la fiche personnelle"), ("wer?", "qui?"), ("das ist", "c'est"),
        ("das sind", "ce sont"), ("er heisst", "il s'appelle"), ("sie heissen", "ils s'appellent / elles s'appellent")]
-# Voci S. 73 (verstehen): Französisch -> Deutsch
 V73 = [("le petit-fils", "der Enkel"), ("la petite-fille", "die Enkelin"), ("le chien", "der Hund"), ("le chat", "die Katze"),
        ("un acteur", "ein Schauspieler"), ("le cinéma muet", "der Stummfilm"), ("marié", "verheiratet"), ("onze", "elf"),
        ("un arbre généalogique", "ein Stammbaum"), ("le pays", "das Land"), ("la signature", "die Unterschrift"),
@@ -102,7 +100,6 @@ def build(seed):
     sure = '<span class="sure">Wie sicher? <i></i><i></i><i></i></span>'
     BL = '<span class="blank wide"></span>'
     p = []
-    # ----- Seite 1 -----
     p.append('<section class="page">')
     p.append('<header><div><p class="eyebrow">Arbeitsblatt · Français · Unité 2</p><h1>Drôle de famille</h1></div>'
              '<div class="meta"><span>Name ____________</span><span>Datum ________</span><span>Zeit ____ Min.</span></div></header>')
@@ -126,7 +123,6 @@ def build(seed):
     p.append('<div class="grid3">' + "".join(f'<div class="vw"><span class="n">{i}.</span><span class="blank wide"></span></div>' for i in range(1, 6)) + '</div>')
     p.append('</section>')
 
-    # ----- Seite 2 -----
     p.append('<section class="page">')
     p.append(f'<h2><span>6</span> La famille de Lionel: Ergänze mit le, la oder l\'. {sure}</h2>')
     p.append(tree_svg())
@@ -140,7 +136,6 @@ def build(seed):
     p.append('<div class="stack">' + "".join(f'<p class="q">{q} <span class="blank xwide"></span></p>' for q, _ in bio_qs) + '</div>')
     p.append('</section>')
 
-    # ----- Seite 3 -----
     p.append('<section class="page">')
     p.append(f'<h2><span>9</span> Lies den Text und fülle Toms Steckbrief aus. {sure}</h2>')
     p.append(f'<div class="box read" lang="fr">{FICHE}</div>')
@@ -157,7 +152,6 @@ def build(seed):
              '<li>In der Lernstation die Lernkartei machen: Die Wörter, die du nicht wusstest, kommen dort wieder.</li></ol></div>')
     p.append('</section>')
 
-    # ----- Lösungen -----
     p.append('<section class="page sol">')
     p.append('<header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Solutions</h1></div></header>')
     p.append('<div class="box warm"><b>Für Papa, Aufgabe 5 (Diktat):</b> Lies jedes Wort zweimal langsam vor, mit Begleiter:<br>'

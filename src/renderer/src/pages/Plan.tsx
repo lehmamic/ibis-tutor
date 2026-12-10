@@ -1,5 +1,3 @@
-// Plan.tsx – «Lernplan»: your learning goals (exams and topics), the steps to each goal, homework,
-// worksheets and your free days. Ibis plans with you; you can change everything by hand, too.
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -82,7 +80,7 @@ import {
 
 export function Plan() {
   const { profile, goals, plan, appointments } = useKid();
-  const [, focus] = useHashRoute(); // #plan/<step or goal id>: Ibis points at something
+  const [, focus] = useHashRoute();
   const [dialog, setDialog] = useState<'' | 'goal' | 'homework' | 'free'>('');
   const active = goals
     .filter((g) => g.status === 'active')
@@ -164,7 +162,6 @@ export function Plan() {
   );
 }
 
-// ---------- One goal ----------
 export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withSteps?: boolean; focus?: string }) {
   const { subjects, plan, worksheets } = useKid();
   const [showDone, setShowDone] = useState(false);
@@ -178,7 +175,6 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   const shown = steps.filter((s) => showDone || s.status === 'open');
   const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
   const [allSheets, setAllSheets] = useState(false);
-  // The sheet Ibis points at stays visible, even when it is checked
   const shownSheets = allSheets ? sheets : sheets.filter((w) => w.status !== 'checked' || w.id === focus);
 
   return (
@@ -295,13 +291,11 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
   );
 }
 
-// A free sheet for the goal: one topic or mixed. When it comes back checked, it ticks off the next open step that practises the same.
-// Too little for a sheet is said before the click, by the same rule and words as the step card (scopeWays).
 function NewSheet({ goal }: { goal: Goal }) {
   const { profile, reload, allTopics, tasks, words } = useKid();
   const topics = useGoalTopics(goal);
-  const [choice, setChoice] = useState(''); // "" mixed over the goal's topics, else one topic of the goal
-  const [wide, setWide] = useState(false); // the kid chose a sheet over the whole subject this once
+  const [choice, setChoice] = useState('');
+  const [wide, setWide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => setWide(false), [choice]);
@@ -309,7 +303,7 @@ function NewSheet({ goal }: { goal: Goal }) {
     { value: '', label: topics.length === 1 ? topics[0].name : 'Gemischt' },
     ...(topics.length > 1 ? topics.map((t) => ({ value: t.id, label: t.name })) : []),
   ];
-  const scope = choice ? [choice] : practiceScope(allTopics, undefined, goal); // the goal's scope, as the server makes the sheet
+  const scope = choice ? [choice] : practiceScope(allTopics, undefined, goal);
   const way = scopeWays(allTopics, goal.subject, scope, { sheet: 'sheet' }, tasks, words).sheet;
   const names = scope
     .map((id) => allTopics.find((t) => t.id === id)?.name)
@@ -318,14 +312,14 @@ function NewSheet({ goal }: { goal: Goal }) {
   const whole = wide && way.widen;
   const make = async () => {
     setBusy(true);
-    // widened to the whole subject: a sheet of the subject, not of the goal (as a widened practice counts for no goal)
+    // Why: a widened sheet belongs to the subject, not the goal, as a widened practice counts for no goal
     const r = await ibis.createWorksheet(
       profile.id,
       whole ? { subjectId: goal.subject } : { goalId: goal.id, ...(choice ? { topicId: choice } : {}) },
     );
     setBusy(false);
     setError(failed(r) ? r.error : '');
-    if (!failed(r)) setWide(false); // «ganzes Fach» was for this one sheet
+    if (!failed(r)) setWide(false);
     void reload();
   };
   return (
@@ -377,7 +371,6 @@ function NewSheet({ goal }: { goal: Goal }) {
   );
 }
 
-// One printed sheet: open it again any time, give it back as a photo, see the result.
 export function WorksheetRow({ id, compact = false }: { id: string; compact?: boolean }) {
   const { profile, worksheets, plan } = useKid();
   const w = worksheets.find((x) => x.id === id)!;
@@ -409,7 +402,6 @@ export function WorksheetRow({ id, compact = false }: { id: string; compact?: bo
   );
 }
 
-// What comes in the exam (or what to practise): one line each.
 const lines = (value: string) =>
   value
     .split('\n')
@@ -443,25 +435,23 @@ function TopicsField({
   );
 }
 
-// ---------- Change or delete a goal ----------
 function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => void }) {
   const { profile, subjects, reload } = useKid();
   const [title, setTitle] = useState(goal.title);
   const [date, setDate] = useState(goal.targetDate ?? '');
   const [subject, setSubject] = useState(goal.subject);
   const [topics, setTopics] = useState(goal.topics.join('\n'));
-  const current = useGoalTopics(goal); // live ids: a merged topic shows (and is saved) as the one that took over
-  const [opened] = useState(() => current.map((t) => t.id)); // the topics when the form opened
-  const [topicIds, setTopicIds] = useState(opened); // picks of every subject (TopicPicker)
-  const [fresh, setFresh] = useState<NewTopic[]>([]); // new topic names, made on saving
-  const [typing, setTyping] = useState(''); // text in the topic field, not chosen yet
+  const current = useGoalTopics(goal);
+  const [opened] = useState(() => current.map((t) => t.id));
+  const [topicIds, setTopicIds] = useState(opened);
+  const [fresh, setFresh] = useState<NewTopic[]>([]);
+  const [typing, setTyping] = useState('');
   const chosen = useTopicsOf(topicIds, subject);
   const newTopics = newTopicsOf(fresh, subject);
-  // Topics are only sent when the kid changed them here (compared with what the form opened with, both resolved
-  // now): a topic added or merged meanwhile is not undone.
+  // Why: topics go only when changed here (both sides resolved now), so a topic added or merged meanwhile stays.
   const openedNow = useTopicsOf(opened, goal.subject);
   const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join() || newTopics.length > 0;
-  const [confirm, setConfirm] = useState(false); // deleting needs a second click
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   return (
     <form
@@ -469,7 +459,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
         e.preventDefault();
         if (typing) return setError(unchosen(typing));
         const dateChanged = date !== (goal.targetDate ?? '');
-        // The date is only sent (and checked) when it changed, so a goal due today can still get a new title
+        // Why: the date is only sent (and checked) when it changed, so a goal due today can still get a new title
         const r = await ibis.updateGoal(profile.id, goal.id, {
           title,
           ...(dateChanged ? { date } : {}),
@@ -525,8 +515,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
             Abbrechen
           </Button>
           <span style={{ flex: 1 }} />
-          {!confirm ? (
-            <Button type="button" $small $variant="quiet" onClick={() => setConfirm(true)}>
+          {!confirmDelete ? (
+            <Button type="button" $small $variant="quiet" onClick={() => setConfirmDelete(true)}>
               <Icon of={Trash2} size={16} /> Ziel löschen
             </Button>
           ) : (
@@ -554,12 +544,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   );
 }
 
-// ---------- The calendar: this week and next week ----------
-// Every step is a small slot in its subject's colour; exams and homework due dates are marked.
-// Click a slot to jump to its step below.
 function Calendar() {
   const { profile, subjects, plan, goals, appointments, days: dayTimes, allTopics } = useKid();
-  // the step's scope by name, as on its card (practiceScope): its topic, else its goal's topics
   const topicOf = (s: PlanStep) =>
     practiceScope(
       allTopics,
@@ -569,7 +555,7 @@ function Calendar() {
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ') || undefined;
-  const first = useWeekStart(); // the week starts on this day (settings, Monday by default)
+  const first = useWeekStart();
   const now = today();
   const start = weekStartOf(now, first);
   const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
@@ -659,7 +645,6 @@ function Calendar() {
   );
 }
 
-// ---------- New goal (exam or topic) ----------
 function NewGoal({ onDone }: { onDone: () => void }) {
   const { profile, subjects, reload } = useKid();
   const [kind, setKind] = useState<'exam' | 'topic'>('exam');
@@ -667,9 +652,9 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(addDays(today(), 7));
   const [topics, setTopics] = useState('');
-  const [topicIds, setTopicIds] = useState<string[]>([]); // picks of every subject (TopicPicker)
-  const [fresh, setFresh] = useState<NewTopic[]>([]); // new topic names, made on saving
-  const [typing, setTyping] = useState(''); // text in the topic field, not chosen yet
+  const [topicIds, setTopicIds] = useState<string[]>([]);
+  const [fresh, setFresh] = useState<NewTopic[]>([]);
+  const [typing, setTyping] = useState('');
   const chosen = useTopicsOf(topicIds, subject);
   const [error, setError] = useState('');
   return (

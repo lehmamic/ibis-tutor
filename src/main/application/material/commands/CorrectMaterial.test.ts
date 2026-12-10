@@ -1,5 +1,3 @@
-// CorrectMaterial.test.ts – Correcting material through the real behaviors: Ibis hears only the kid's corrections,
-// approved material moved to another subject takes its content along.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

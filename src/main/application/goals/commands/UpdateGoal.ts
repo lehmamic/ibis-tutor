@@ -1,5 +1,3 @@
-// UpdateGoal.ts – The kid or Ibis changes a goal (title, date, topics, subject). For an exam, its appointment moves
-// along; open steps on or after a new exam date are removed, and Ibis hears about it and plans again.
 import { z } from 'zod';
 
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
@@ -16,7 +14,6 @@ const schema = z.object({
   kidId,
   goalId: text(60),
   title: optionalText(80),
-  // "" takes the date away (not for an exam).
   date: optionalText(10),
   topics: optionalList(30, 120),
   topicIds: optionalList(20, 60),
@@ -47,7 +44,6 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
       throw new KidError(SUBJECT_GONE);
     if (input.date !== undefined) goal.checkDate(input.date, this.deps.clock.today());
     const subject = input.subject ?? goal.subject;
-    // Topics: the ones given, else the ones that still belong to the (maybe new) subject.
     const topicBook = await this.deps.topics.load(kidId);
     const before = topicBook.list();
     const given = input.topicIds

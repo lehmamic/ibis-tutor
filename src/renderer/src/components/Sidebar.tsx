@@ -1,6 +1,3 @@
-// Sidebar.tsx – The menu on the left: pages, and the button for the profile.
-// The profile menu lists the other kids and the parents' profile.
-// Adults have no profiles to switch: the menu ends with «Einstellungen», and there is no profile button.
 import type { LucideIcon } from 'lucide-react';
 
 import type { Profile } from '../../../shared/views/kids.ts';
@@ -43,7 +40,7 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const { profile, inbox } = useKid();
   const adults = useAdults();
   const menu = useDropdown();
-  // Kids: what waits for the parents. Adults approve nothing by hand: only what could not be taken over or failed.
+  // Why: adults approve nothing by hand, so they only count what could not be taken over or failed.
   const waiting = inbox.filter((j) =>
     adults ? j.kind !== 'worksheet-check' && (j.status === 'waiting' || j.status === 'failed') : j.status === 'waiting',
   ).length;
@@ -74,7 +71,6 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
 
       <UpdateNotice />
 
-      {/* One button shows who is learning. Clicking opens the menu to switch to another profile (also the parents') or to edit. */}
       {!adults && (
         <ProfileArea ref={menu.areaRef}>
           <MeButton ref={menu.buttonRef} type="button" {...menu.buttonProps}>

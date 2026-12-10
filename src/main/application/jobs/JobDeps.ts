@@ -1,4 +1,3 @@
-// JobDeps.ts – What the job use cases need from outside.
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';

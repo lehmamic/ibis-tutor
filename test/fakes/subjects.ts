@@ -1,5 +1,3 @@
-// subjects.ts – An in-memory stand-in for the subject repository. The list lives where the test wants it (get/set),
-// so a world can share it with the practice record or the job content.
 import type { ISubjectRepository } from '../../src/main/application/abstractions/ISubjectRepository.ts';
 import type { Subject } from '../../src/main/domain/kids/types.ts';
 import { type SubjectFiles, SubjectList } from '../../src/main/domain/subjects/SubjectList.ts';

@@ -1,16 +1,3 @@
-// practice.ts – One practice session that Ibis (Claude) leads (a "practice" episode).
-//
-// Who does what:
-//  • Claude decides what happens: it calls the MCP tools (tools.ts), and each tool calls a method here
-//    (showTask, say, finish …). The screen changes at once.
-//  • The kid answers on the screen. The engine room checks the answer itself: the answer goes to the command
-//    SubmitAnswer, the practice (domain/practice) checks and counts it, and the episode tells Claude the result as
-//    a message. Claude never decides alone whether an answer is right.
-//  • The running practice (domain/practice) keeps the tasks and tries; it lives in the store of running practices
-//    (tutor/current.json for a crash). This class sends a "view" of it to the user interface after every change.
-//    The view never contains the solution of an open task.
-//  • The end goes to the command FinishPractice (as the app): session, stars, flashcards, level and the step.
-
 import { daysBetween, today } from '../../../shared/contracts/dates.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TutorView } from '../../../shared/views/ibis.ts';
@@ -40,13 +27,10 @@ const short = (s: unknown, n: number) =>
     .slice(0, n);
 
 export type PracticeHooks = {
-  onView: (view: TutorView) => void; // the task area changed
-  onFinished: (summary: string, right: number, total: number) => void; // the session is saved
+  onView: (view: TutorView) => void;
+  onFinished: (summary: string, right: number, total: number) => void;
 };
 
-// topicIds: the practice stays inside these topics (only their tasks and words): a topic page, or the scope of a
-// plan step (shared/topics.ts, practiceScope). None: the whole subject.
-// again: the start as asked (host.startPractice), so «Nochmals versuchen» repeats it exactly.
 export type PracticeOptions = {
   stepId?: string;
   goalId?: string;
@@ -60,7 +44,6 @@ export class PracticeEpisode extends Episode {
   private readonly again?: PracticeStart;
   private summary?: string;
   private hooks: PracticeHooks;
-  // What Ibis says during a practice belongs to the task, not to the chat: one message next to the task.
   private coach?: { id: number; text: string };
   private kidQuestion?: string;
 
@@ -81,7 +64,7 @@ export class PracticeEpisode extends Episode {
       },
       options.again ? { again: options.again } : {},
     );
-    // On disk from the start: an open practice keeps its topic (topics.ts, dropIfEmpty), also before the first task.
+    // Why: on disk from the start, so an open practice keeps its topic (topics.ts, dropIfEmpty) before the first task.
     runningPractices.register(this.practice, topicIds.length > 0);
   }
 
@@ -107,16 +90,14 @@ export class PracticeEpisode extends Episode {
     return this.practice.info.startedAt;
   }
 
-  // When Claude is gone, the kid can still stop and keep what was done.
   close(): void {
     this.stop();
   }
 
-  // ---------- What the kid does ----------
   async act(action: TutorAction): Promise<void> {
     if (action.type === 'answer') return this.answer(short(action.text, 200));
     if (action.type === 'help') {
-      if (this.mode === 'test') return; // no help in a test
+      if (this.mode === 'test') return;
       const current = this.practice.current;
       if (current && !this.practice.isOver(current))
         this.tell(`[app] The kid pressed «Hilfe» on task ${current.shownId}.`);
@@ -133,7 +114,7 @@ export class PracticeEpisode extends Episode {
     }
     if (action.type === 'stop') {
       if (this.status === 'done') return;
-      // Without Claude we save what is there ourselves.
+      // Why: without Claude nobody calls finish_session, so the app saves what is there.
       if (!this.isOpen) {
         await this.finish({ summary: '' });
         return;
@@ -189,10 +170,10 @@ export class PracticeEpisode extends Episode {
         (r.over ? '. No tries left: the screen shows the solution now.' : '. The task stays open for another try.');
     }
     this.tell(`[app] Answer to task ${r.shownId} (try ${r.attempt} of ${r.tries}): "${text}" → ${note}`);
-    this.changed(); // the kid sees right or wrong at once, before Claude says anything
+    // Why: the kid sees right or wrong at once, before Claude says anything.
+    this.changed();
   }
 
-  // ---------- What Claude can do (called by the MCP tools) ----------
   private async subject(): Promise<Subject> {
     if (!this.subjectId) throw new Error('No subject yet. Call choose_subject first.');
     const subjects = await storage.readKidFile(this.kidId, 'subjects.json', []);
@@ -224,7 +205,7 @@ export class PracticeEpisode extends Episode {
         maxMinutes: profile.maxMinutes,
       },
       subjects: subjects.map((s) => {
-        // this session's subject counts only its scope, as list_tasks and list_due_words show it
+        // Why: this session's subject counts only its scope, as list_tasks and list_due_words show it.
         const mine = <T extends { subject: string; topicId?: string }>(all: T[]) =>
           s.id === this.subjectId
             ? scopeItems(topics, s.id, this.topicIds, all)
@@ -283,14 +264,15 @@ export class PracticeEpisode extends Episode {
     if (this.practice.shownCount) throw new Error('The subject is fixed once a task was shown.');
     if (this.topicIds.length && id !== this.subjectId)
       throw new Error('This practice is about certain topics: the subject is fixed.');
-    if (id !== this.subjectId) this.listed.clear(); // what was listed belongs to the subject before
+    // Why: what was listed belongs to the subject before.
+    if (id !== this.subjectId) this.listed.clear();
     this.practice.chooseSubject(id);
     this.changed();
     return 'Subject set: ' + id;
   }
 
-  // What this practice already listed stays allowed, even when its material is moved or its topic
-  // merged meanwhile: Claude may show what it has seen in list_tasks and list_due_words.
+  // Why: what this practice listed stays allowed even when its material is moved or its topic merged meanwhile:
+  // Claude may show what it has seen in list_tasks and list_due_words.
   private listed = new Set<string>();
 
   async listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object> {
@@ -311,10 +293,8 @@ export class PracticeEpisode extends Episode {
     const topics = await readTopics(this.kidId);
     return this.topicIds.map((id) => canonicalTopic(topics, id)?.name).filter((n): n is string => !!n);
   }
-  // May this task or word be shown? Listed before, or of the subject and (a merged topic counts as the one it went into) the topic.
   private async allowed(subjectId: string): Promise<(x: { id: string; subject: string; topicId?: string }) => boolean> {
     const topics = this.topicIds.length ? await readTopics(this.kidId) : [];
-    // The subject always has to fit; what was listed only skips the topic check.
     return (x) =>
       x.subject === subjectId &&
       (this.listed.has(x.id) || !this.topicIds.length || this.topicIds.some((id) => sameTopic(topics, x.topicId, id)));
@@ -357,7 +337,7 @@ export class PracticeEpisode extends Episode {
 
   private put(task: Task, variantOf?: string): object {
     if (this.status === 'done') throw new Error('The session is finished.');
-    const run = this.practice.put(task, variantOf); // an answered task that was left open counts as not right
+    const run = this.practice.put(task, variantOf);
     this.changed();
     return {
       shownId: run.shownId,
@@ -384,8 +364,6 @@ export class PracticeEpisode extends Episode {
     return 'The solution is on the screen: ' + run.task.solutions[0];
   }
 
-  // Saves the session like a practice alone does (FinishPractice): stars, streak, flashcard boxes, level.
-  // A session for a plan step ticks the step off.
   async finish(input: { summary: string; level?: number }): Promise<string> {
     if (this.status === 'done') return 'Already finished.';
     this.summary = short(input.summary, 600) || undefined;
@@ -396,7 +374,8 @@ export class PracticeEpisode extends Episode {
       level: input.level,
       startedAt: this.startedAt,
     });
-    if (!done) this.practice.finish(); // it was finished already (a newer practice took its place): nothing more to save
+    // Why: no result means a newer practice took its place and finished this one: nothing more to save.
+    if (!done) this.practice.finish();
     const runs = this.practice.answered;
     const right = done?.right ?? runs.filter(rightFirstTry).length,
       total = done?.total ?? runs.length;
@@ -406,17 +385,15 @@ export class PracticeEpisode extends Episode {
     return 'Saved. The kid sees the end screen. Stop now.';
   }
 
-  // Resolves when the state is on disk (for tests).
   persisted(): Promise<void> {
     return runningPractices.saved(this.kidId, 'ibis');
   }
 
-  // After every change the state goes to tutor/current.json. If the app crashes, recoverPractice saves it.
+  // Why: saved after every change, so recoverPractice can save the practice after a crash.
   private persist(): void {
     runningPractices.save(this.practice).catch(() => {});
   }
 
-  // ---------- The view for the user interface ----------
   async view(): Promise<TutorView> {
     const subjects = await storage.readKidFile(this.kidId, 'subjects.json', []);
     const s = subjects.find((x) => x.id === this.subjectId);
@@ -438,6 +415,7 @@ export class PracticeEpisode extends Episode {
         attempts: r.attempts.length,
         state: !over ? (r.attempts.length ? 'retry' : 'ask') : test ? 'answered' : last?.ok ? 'right' : 'shown',
         appHint: last && !last.ok && !test ? last.hint : undefined,
+        // Why: the view never holds the solution of an open task, and none during a test.
         ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
       };
     }
@@ -457,7 +435,6 @@ export class PracticeEpisode extends Episode {
       startedAt: this.startedAt,
       coach: this.coach,
       kidQuestion: this.kidQuestion,
-      // after a test: every task with your answer and the solution
       review:
         test && this.status === 'done'
           ? this.practice.finished.map((x) => ({
@@ -476,8 +453,6 @@ export class PracticeEpisode extends Episode {
   }
 }
 
-// At start: a practice that was still running when the app stopped (crash, closed) is saved now (FinishPractice,
-// no step is ticked), and Ibis hears about it, so it can offer to go on. Returns true when something was saved.
 export async function recoverPractice(kidId: string): Promise<boolean> {
   const done = await mediatorFor('app').send(FinishPracticeCommand, { kidId, kind: 'ibis', recovered: true });
   if (!done?.total) return false;
@@ -488,7 +463,7 @@ export async function recoverPractice(kidId: string): Promise<boolean> {
     goalId: info.goalId,
     topicIds: info.topicIds,
     again: extra.again as PracticeStart | undefined,
-  }); // the same scope as before
+  });
   await eventLog.tell(kidId, { type: 'PracticeInterrupted', right: done.right, total: done.total, start });
   return true;
 }

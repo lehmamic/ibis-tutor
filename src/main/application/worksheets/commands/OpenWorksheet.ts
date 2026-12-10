@@ -1,4 +1,3 @@
-// OpenWorksheet.ts – Opens the PDF of a sheet with the computer's own program. Changes nothing.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

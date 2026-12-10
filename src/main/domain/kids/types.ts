@@ -1,4 +1,3 @@
-// types.ts – The saved shape of a kid's profile, subjects and practice sessions (profile.json, subjects.json, sessions/).
 export type SubjectId = string;
 
 export type Profile = {
@@ -9,7 +8,7 @@ export type Profile = {
   grade: string;
   goal: string;
   maxMinutes: number;
-  freeDays: number[]; // 0 = Sunday … 6 = Saturday
+  freeDays: number[];
   stars: number;
   streak: number;
   lastDay: string | null;

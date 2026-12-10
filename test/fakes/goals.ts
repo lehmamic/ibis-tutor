@@ -1,5 +1,3 @@
-// goals.ts – In-memory stand-ins for what the goal use cases need: no files, no Electron, a fixed day. goalMediator
-// wires the goal use cases through the real behaviors for their tests.
 import type { Actor, ICurrentActor } from '../../src/main/application/abstractions/ICurrentActor.ts';
 import type { IEventLog } from '../../src/main/application/abstractions/IEventLog.ts';
 import type { ILockManager, LockScope } from '../../src/main/application/abstractions/ILockManager.ts';
@@ -33,7 +31,8 @@ import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructu
 import { TopicBookSessions } from '../../src/main/infrastructure/persistence/TopicBookSessions.ts';
 import type { Topic } from '../../src/shared/views/topics.ts';
 
-export const TODAY = '2026-12-07'; // a Monday
+// Why: a Monday, the first day of the week by default.
+export const TODAY = '2026-12-07';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -59,7 +58,6 @@ export class InMemoryGoalRepository extends GoalBookSessions {
   }
 }
 
-// The topics of one kid in memory (topics: the saved file). made counts the topics written that were not there.
 export class InMemoryTopicRepository extends TopicBookSessions {
   readonly topics: Topic[] = [];
   made = 0;
@@ -102,7 +100,6 @@ export class RecordingEventLog implements IEventLog {
   }
 }
 
-// Locks like storage.locked: one after the other per key; records the order the keys are taken in.
 export class FakeLocks implements ILockManager {
   readonly taken: string[] = [];
   readonly #tails = new Map<string, Promise<unknown>>();

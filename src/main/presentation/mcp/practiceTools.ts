@@ -1,11 +1,3 @@
-// practiceTools.ts – The tools Claude gets in a practice session (MCP server "ibis").
-//
-// MCP (Model Context Protocol) is how Claude Code uses tools of other programs. Each tool has
-// a name, a description for Claude and the shape of its input (written with zod).
-// Every tool only sends its request; the handler finds the practice by the token the tool came with, so what Claude
-// does shows up on the screen at once.
-// Claude sees the tools as mcp__ibis__show_task, mcp__ibis__say …
-
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 

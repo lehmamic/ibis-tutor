@@ -1,9 +1,3 @@
-// Material.tsx – Upload photos or PDFs, or type topics and examples. Claude reads them in the background,
-// finds subject and topics itself (you can correct them) and makes words and exercises.
-// Files uploaded together are one material (e.g. the pages of a chapter): Ibis reads them together, and they are
-// approved and sorted into a subject and topic once.
-// Opened from a subject or topic page (#material/<subject>/<topic>), the upload goes there: Ibis keeps it.
-// Everything first goes to the inbox. Only after a parent approves it, it shows up for practising (adults: right away).
 import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -30,13 +24,12 @@ import { DropZone } from './pages.styled.tsx';
 export function Material({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
   const { profile, subjects, allTopics, inbox: allJobs, reload } = useKid();
   const adults = useAdults();
-  const inbox = allJobs.filter((j) => j.kind !== 'worksheet-check'); // returned worksheets are shown with the plan
+  const inbox = allJobs.filter((j) => j.kind !== 'worksheet-check');
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [text, setText] = useState('');
 
-  // Where the upload goes: the subject (and topic) of the page it came from, if they are still there.
   const where = uploadPlace(subjects, allTopics, subjectId, topicId);
   const subject = where?.subject,
     place = where?.topic,
@@ -50,7 +43,8 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
     setBusy(true);
     try {
       const r = await uploadFiles(profile.id, files, context);
-      if (r.error) setError(r.error); // an empty answer keeps a warning about files dropped meanwhile
+      // Why: an empty answer keeps a warning about files dropped meanwhile
+      if (r.error) setError(r.error);
     } finally {
       setBusy(false);
       void reload();

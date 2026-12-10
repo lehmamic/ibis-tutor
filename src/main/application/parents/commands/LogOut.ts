@@ -1,4 +1,3 @@
-// LogOut.ts – The parents close their area.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

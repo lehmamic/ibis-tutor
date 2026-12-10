@@ -1,8 +1,3 @@
-// StartPractice.ts – The kid starts a practice alone on the Practice page: mixed exercises or the flashcards, for a
-// plan step, a learning goal, a topic or the whole subject. The tasks are chosen here, in the scope of what was asked
-// (shared/topics.ts, practiceScope), never by the window: mixed takes ROUND tasks around the subject's level, the
-// flashcards the FLASHCARDS words that are due. A practice alone that was still running is saved first, once the new
-// one passed its checks. Returns the first screen; null when the scope has nothing to practise.
 import { z } from 'zod';
 
 import { daysBetween } from '../../../../shared/contracts/dates.ts';
@@ -29,7 +24,6 @@ const schema = z.object({
   stepId: filledText(60),
   goalId: filledText(60),
   topicId: filledText(60),
-  // The kid chose the whole subject this once, because the scope has too little for this way.
   wholeSubject: z.boolean().optional().default(false),
 });
 type Input = z.output<typeof schema>;
@@ -77,7 +71,8 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
             : [];
     if (before && !before.isDone) {
       await finishPractice(this.deps, before);
-      content = await this.deps.record.read(kidId); // the finish moves the level and the flashcards
+      // Why read again: the finish moved the level and the flashcards.
+      content = await this.deps.record.read(kidId);
     }
     const subject = content.subjects.find((s) => s.id === subjectId) ?? known;
     const today = this.deps.clock.today();

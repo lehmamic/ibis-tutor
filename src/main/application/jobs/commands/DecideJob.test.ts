@@ -1,5 +1,3 @@
-// DecideJob.test.ts – The parents decide a job through the mediator, with in-memory repositories: who may decide,
-// what an approval adds, which topic the job gets, what Ibis hears.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -28,7 +26,7 @@ test('a job id that is no job id fails, a job that is not there decides nothing'
 test('approved: words and tasks go into practising once, and Ibis hears what can be practised', async () => {
   const w = jobMediator({ topicId: 'tp-a' });
   assert.equal(await w.decide(), true);
-  assert.equal(await w.decide(), false); // decided already
+  assert.equal(await w.decide(), false);
   assert.deepEqual(w.jobContent.added, ['job-1']);
   assert.deepEqual([w.job().status, w.job().topicId], ['approved', 'tp-a']);
   assert.deepEqual(w.raised().map(eventText), [

@@ -1,5 +1,3 @@
-// worksheets.ts – In-memory stand-ins for the worksheets and their files, and the worksheet deps of a practice world.
-// worksheetMediator wires the worksheet use cases through the real behaviors for their tests.
 import type { IWorksheetFiles } from '../../src/main/application/abstractions/IWorksheetFiles.ts';
 import type { IWorksheetRepository } from '../../src/main/application/abstractions/IWorksheetRepository.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';

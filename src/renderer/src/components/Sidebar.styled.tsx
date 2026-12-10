@@ -1,4 +1,3 @@
-// Sidebar.styled.tsx – How the sidebar looks. (What it does is in Sidebar.tsx.)
 import { styled } from 'next-yak';
 
 export const Side = styled.aside`
@@ -46,7 +45,6 @@ export const NavLink = styled.a`
     background: var(--nav-active-bg);
     color: var(--nav-active-ink);
   }
-  /* the active page has a small accent bar on the left */
   &[aria-current='page']::before {
     content: '';
     position: absolute;
@@ -71,9 +69,10 @@ export const Badge = styled.span`
 
 export const ProfileArea = styled.div`
   margin-top: auto;
+  /* Why: right below the update notice, which already pushes itself to the bottom */
   section + & {
     margin-top: 0;
-  } /* right below the update notice, which already sits at the bottom */
+  }
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
@@ -102,7 +101,6 @@ export const MeButton = styled.button`
   }
 `;
 
-// An icon in a round picture as big as the kids' pictures in the menu, so the names line up.
 export const MenuPicture = styled.span`
   display: inline-grid;
   place-items: center;

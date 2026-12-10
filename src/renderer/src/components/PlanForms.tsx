@@ -1,7 +1,3 @@
-// PlanForms.tsx – Small forms Ibis shows in its panel while planning together with the kid.
-//   DaysForm    the days until the exam: how many minutes do you have? (0 = no time)
-//   TopicsForm  what comes in the exam: «kann ich», «unsicher» or «neu»?
-// What the kid chooses is saved by the engine room and goes to Ibis as a message (host.ts → formAnswer).
 import { styled } from 'next-yak';
 import { useState } from 'react';
 
@@ -83,7 +79,6 @@ function DaysForm({ form, active }: { form: Extract<IbisForm, { kind: 'days' }>;
     ),
   );
   const [busy, setBusy] = useState(false);
-  // A value from Ibis that is not in the list (e.g. 25) is still shown and can be kept
   for (const m of Object.values(minutes)) if (!choices.includes(m)) choices.push(m);
   choices.sort((a, b) => a - b);
   return (

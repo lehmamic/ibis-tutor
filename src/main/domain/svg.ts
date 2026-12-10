@@ -1,5 +1,5 @@
-// svg.ts – A drawing from Claude (an avatar, a picture in a task) is used only when it is plain SVG: no scripts,
-// no links out, no embedded pages, and not too big.
+// Why: SVG from Claude is untrusted; it is used only when plain (no scripts, no links out, no embedded pages, not
+// too big).
 export function safeSvg(text: string | undefined): string | null {
   const match = /<svg[\s\S]*<\/svg>/i.exec(text || '');
   if (!match) return null;

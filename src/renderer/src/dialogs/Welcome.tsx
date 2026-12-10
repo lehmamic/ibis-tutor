@@ -1,6 +1,3 @@
-// Welcome.tsx – The very first start: nobody is there yet.
-// 1. For kids or for adults?  Adults are done here: they get a profile of their own (adultProfile.ts).
-// 2. Kids: a parent sets a password.  3. The first kid.
 import { styled } from 'next-yak';
 import { useState } from 'react';
 
@@ -20,7 +17,6 @@ const Center = styled.div`
 
 type Step = 'mode' | 'password' | 'kid';
 
-// mode: what was chosen before (null: nothing yet). onSettingsChanged: the mode was saved.
 export function Welcome({
   mode,
   onDone,
@@ -31,7 +27,7 @@ export function Welcome({
   onSettingsChanged: () => Promise<void>;
 }) {
   const [chosen, setChosen] = useState<AppMode>(mode ?? 'kids');
-  const [step, setStep] = useState<Step>(mode === 'kids' ? 'password' : 'mode'); // adults only get here when their profile could not be made: choose again
+  const [step, setStep] = useState<Step>(mode === 'kids' ? 'password' : 'mode');
   const [pw, setPw] = useState('');
   const [repeat, setRepeat] = useState('');
   const [error, setError] = useState('');
@@ -41,7 +37,7 @@ export function Welcome({
     if (failed(r)) return setError(r.error);
     setError('');
     if (chosen === 'kids') setStep('password');
-    await onSettingsChanged(); // adults: the app opens right away
+    await onSettingsChanged();
   }
 
   async function savePassword() {

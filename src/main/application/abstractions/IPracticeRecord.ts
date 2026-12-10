@@ -1,5 +1,3 @@
-// IPracticeRecord.ts – What a practice reads and writes besides the profile: the subjects (read only), the approved tasks
-// and words, the flashcard boxes, and the session files. Written at once, under the content lock.
 import type { PracticeSession, PracticeTask } from '../../domain/practice/types.ts';
 import type { Cards } from '../../domain/progress/flashcards.ts';
 
@@ -14,7 +12,6 @@ export type PracticeContent = {
 
 export interface IPracticeRecord {
   read(kidId: string): Promise<PracticeContent>;
-  // One file per session; returns its name.
   saveSession(kidId: string, session: PracticeSession): Promise<string>;
   writeCards(kidId: string, cards: Cards): Promise<void>;
 }

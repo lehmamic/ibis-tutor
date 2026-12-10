@@ -1,4 +1,3 @@
-// DeleteAppointment.ts – The kid deletes an exam or homework: an exam's goal is dropped, and the open steps go away.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

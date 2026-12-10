@@ -1,4 +1,3 @@
-// PlanStep.ts – One step of the plan: a day, minutes, a kind, and whether it is done.
 import { Entity } from '../Entity.ts';
 import type { PlanStepChanged, StepChange } from './events.ts';
 import type { PlanStepProps, StepMedium, StepResult, StepStatus } from './types.ts';
@@ -41,7 +40,6 @@ export class PlanStep extends Entity {
     return this.#props.status === 'open';
   }
 
-  // The kid, Ibis or the app changed the step. The rules (plan, goal) are checked before.
   update(change: StepUpdate, now: string): void {
     const p = this.#props;
     if (change.date) p.date = change.date;
@@ -70,14 +68,12 @@ export class PlanStep extends Entity {
     this.raise(event);
   }
 
-  // An open step belongs to its goal as it is now: the goal's subject, and a topic only if the goal still has it.
   align(subject: string, topicId: string | undefined): void {
     this.#props.subject = subject;
     if (topicId) this.#props.topicId = topicId;
     else delete this.#props.topicId;
   }
 
-  // A topic went into another one: the step practises the one that took over.
   followTopicMerge(fromId: string, intoId: string): void {
     if (this.#props.topicId === fromId) this.#props.topicId = intoId;
   }

@@ -1,5 +1,3 @@
-// ElectronShell.ts – The app's window and what only Electron can do: the window (and its self test), messages to
-// it, the folder dialog, the colours, a restart, opening a file, printing HTML to a PDF.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -27,34 +25,32 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
       minWidth: 900,
       minHeight: 600,
       title: 'Ibis Tutor',
-      icon: this.#icon, // Windows and Linux show it in the title bar and task bar
+      icon: this.#icon,
       backgroundColor: '#11141c',
       webPreferences: {
         preload: path.join(import.meta.dirname, '../preload/index.cjs'),
-        contextIsolation: true, // user interface and engine room are kept apart
-        nodeIntegration: false, // the user interface may not touch the computer directly
+        contextIsolation: true,
+        nodeIntegration: false,
         sandbox: true,
       },
     });
     this.#win = w;
-    // Open links to the internet in the normal browser, never inside the app.
+    // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
     w.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://')) void shell.openExternal(url);
       return { action: 'deny' };
     });
-    const devUrl = process.env.ELECTRON_RENDERER_URL; // set by electron-vite while developing
+    const devUrl = process.env.ELECTRON_RENDERER_URL;
     w.webContents.on('will-navigate', (e, url) => {
       if (!url.startsWith('file://') && !(devUrl && url.startsWith(devUrl))) e.preventDefault();
     });
 
-    // While developing, Vite serves the page (it updates instantly when you save). Otherwise we load the built files.
     if (devUrl) void w.loadURL(devUrl + '#' + (process.env.IBIS_VIEW || ''));
     else
       void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: process.env.IBIS_VIEW || '' });
     if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
   }
 
-  // A message to the window (the panel view, an update, a page to open …).
   send(channel: string, ...args: unknown[]): void {
     this.#win?.webContents.send(channel, ...args);
   }
@@ -67,7 +63,6 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
     return app.getVersion();
   }
 
-  // Light, dark or like the computer. Electron passes it to the page as prefers-color-scheme (see theme/tokens.css).
   applyTheme(theme: AppTheme): void {
     nativeTheme.themeSource = theme;
   }
@@ -94,7 +89,7 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
     if (!process.env.IBIS_SMOKE) void shell.openPath(file);
   }
 
-  // Worksheets: print HTML in an invisible window to a PDF (no scripts run in it).
+  // Why: no scripts in the print window: the worksheet HTML carries texts written by Claude.
   async print(html: string): Promise<Buffer> {
     const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
     try {
@@ -110,11 +105,10 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
   }
 }
 
-// Self test: IBIS_SMOKE=picture.png npm start → takes a screenshot and quits (IBIS_SMOKE_SIZE=1920x1080 for another window size).
 function smokeTest(w: BrowserWindow, picture: string): void {
   if (process.env.IBIS_THEME === 'light' || process.env.IBIS_THEME === 'dark')
-    nativeTheme.themeSource = process.env.IBIS_THEME; // IBIS_THEME=light|dark
-  const size = /^(\d+)x(\d+)$/.exec(process.env.IBIS_SMOKE_SIZE || ''); // e.g. IBIS_SMOKE_SIZE=1920x1080
+    nativeTheme.themeSource = process.env.IBIS_THEME;
+  const size = /^(\d+)x(\d+)$/.exec(process.env.IBIS_SMOKE_SIZE || '');
   if (size) w.setSize(Number(size[1]), Number(size[2]));
   const errors: string[] = [];
   w.webContents.on('console-message', (e) => {

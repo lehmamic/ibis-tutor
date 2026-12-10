@@ -1,4 +1,3 @@
-// AddMaterialText.test.ts – A text as material, new exercises and a retry through the real behaviors.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

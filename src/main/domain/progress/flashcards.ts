@@ -1,5 +1,3 @@
-// flashcards.ts – The flashcard boxes (Leitner system, flashcards.json): right = one box further (at most the
-// sixth), wrong = back to the first box. How many days a word rests depends on its box.
 export type Card = { box: number; last: string | null };
 export type Cards = Record<string, Card>;
 export type DaysBetween = (from: string, to: string) => number;
@@ -14,7 +12,6 @@ export function cardAfter(cards: Cards, wordId: string, correct: boolean, today:
 export const isDue = (card: Card | undefined, today: string, daysBetween: DaysBetween): boolean =>
   !card || !card.last || daysBetween(card.last, today) >= REST_DAYS[card.box];
 
-// The words to practise now: first the due words from low boxes, then new words, then the rest.
 export function dueWords<W extends { id: string }>(
   words: W[],
   cards: Cards,

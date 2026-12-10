@@ -1,6 +1,3 @@
-// worksheetCheck.ts – A filled-in worksheet comes back as a photo: Claude reads it (skill ibis:worksheet-check) and
-// only writes down what the kid wrote for each task number. It does not judge: the sheet does (Worksheet.read), and
-// RecordWorksheetCheck saves the result. Runs as a resumable job (infrastructure/jobs/JobRunner.ts).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 

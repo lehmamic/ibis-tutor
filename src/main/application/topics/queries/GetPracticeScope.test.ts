@@ -1,4 +1,3 @@
-// GetPracticeScope.test.ts – What a step, a goal or a topic practises, through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

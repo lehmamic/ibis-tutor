@@ -1,4 +1,3 @@
-// ibisTools.ts – The tools of one MCP request: a talk's or a practice's, each sending its requests as Ibis.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { Mediator } from '../../application/abstractions/Mediator.ts';

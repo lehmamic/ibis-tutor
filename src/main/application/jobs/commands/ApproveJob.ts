@@ -1,7 +1,3 @@
-// ApproveJob.ts – Adults approve their own material: when a job is read, and at the start for material that still
-// waits (the mode was «kids» before, or the app stopped in between). Only in the adults mode and only for the adults'
-// profile; a kid's material always waits for the parents. Without a fitting subject it gets a new one: the name
-// Claude suggested, else its first topic (shared/newSubject.ts). Returns false when nothing was approved.
 import { z } from 'zod';
 
 import { newSubjectName } from '../../../../shared/views/newSubject.ts';

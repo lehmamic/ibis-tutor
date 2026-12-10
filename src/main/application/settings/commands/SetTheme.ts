@@ -1,4 +1,3 @@
-// SetTheme.ts – Light, dark or like the computer. The window gets it as prefers-color-scheme (theme/tokens.css).
 import { z } from 'zod';
 
 import type { SettingsView } from '../../../../shared/views/settings.ts';

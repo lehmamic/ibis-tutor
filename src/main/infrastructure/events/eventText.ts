@@ -1,4 +1,3 @@
-// eventText.ts – The one place where a domain event becomes the English sentence Ibis reads (ADR-003).
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { GoalEvent, NamedTopic } from '../../domain/goals/events.ts';
 import type { KidEvent } from '../../domain/kids/events.ts';
@@ -71,7 +70,7 @@ export function eventText(event: DomainEvent): string | undefined {
       return 'The profile was changed: ' + changed.join(', ') + '.';
     }
     case 'PracticeFinished':
-      // the result first, names after it: an event holds 300 characters (learning.ts)
+      // Why: result first, names after it, because an event holds only 300 characters (learning.ts).
       return `Kid practised alone: ${e.right} of ${e.total} right (${e.mode}, ${e.subjectName}${e.covers ? ', ' + e.covers : ''}).`;
     case 'KidWroteWhileAway':
       return 'While Ibis was away, the kid wrote: ' + e.text;
@@ -99,7 +98,7 @@ export function eventText(event: DomainEvent): string | undefined {
     case 'MaterialApproved':
       return `${e.by === 'learner' ? 'The learner approved' : 'The parents approved'} material "${e.title}" (${e.subject}): ${e.tasks} tasks and ${e.words} words can be practised now.`;
     case 'MaterialNotForGoal':
-      // the action first, names cut short: an event holds 300 characters
+      // Why: action first, names cut short, because an event holds only 300 characters.
       return `Ask the kid whether goal ${e.goalId} should practise topic ${e.topicId} ("${e.topicName.slice(0, 40)}") too (update_goal topicIds): material "${e.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
     case 'WorksheetMade':
       return `Kid made worksheet ${e.code} (${e.sheetId}) «${e.title}» by hand${e.stepId ? ' for step ' + e.stepId : ''}.`;
