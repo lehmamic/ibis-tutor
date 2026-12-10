@@ -7,6 +7,7 @@ import { type Goal } from '../../../shared/views/goals.ts';
 import { type Subject } from '../../../shared/views/kids.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { type Topic } from '../../../shared/views/topics.ts';
+import { type SubjectWorkspace } from '../../../shared/views/workspace.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
   Archive,
@@ -39,6 +40,7 @@ import {
   Dot,
   ErrorText,
   Field,
+  Grid,
   Muted,
   Notice,
   Pill,
@@ -51,7 +53,7 @@ import { goTo, ibis, useKid } from '../store.tsx';
 import { useTopicStats } from '../topicStats.ts';
 import { LevelBoxes, PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
 import { GoalCard, WorksheetRow } from './Plan.tsx';
-import { CardGrid, CardLink, PartRow, TitleDot, TopicRow } from './subjects.styled.tsx';
+import { BulletList, CardGrid, CardLink, PartRow, Parts, TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startTutor } from './Tutor.tsx';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -296,6 +298,8 @@ function SubjectPage({ subject }: { subject: Subject }) {
         </Row>
       </PlanHead>
 
+      <MissionAndGaps subject={subject} />
+
       {current.length ? (
         <CardGrid>
           {current.map((t) => (
@@ -351,6 +355,64 @@ function SubjectPage({ subject }: { subject: Subject }) {
       </Sheet>
       {adding && <TopicNameDialog subject={subject} onClose={() => setAdding(false)} />}
     </Stack>
+  );
+}
+
+function useWorkspace(subjectId: string) {
+  const { profile } = useKid();
+  const [ws, setWs] = useState<SubjectWorkspace | null>(null);
+  useEffect(() => {
+    void ibis.workspace(profile.id, subjectId).then((r) => {
+      // Why silent: the mission card only adds to the page; without it the subject still works.
+      if (!failed(r)) setWs(r);
+    });
+  }, [profile.id, subjectId]);
+  return ws;
+}
+
+function MissionAndGaps({ subject }: { subject: Subject }) {
+  const ws = useWorkspace(subject.id);
+  if (!ws) return null;
+  const m = ws.mission;
+  return (
+    <Grid>
+      <Sheet>
+        <h2>Mission</h2>
+        {m ? (
+          <Parts>
+            <div>
+              <dt>Warum</dt>
+              <dd>{m.why}</dd>
+            </div>
+            {m.success.length > 0 && (
+              <div>
+                <dt>Erfolg sieht so aus</dt>
+                <dd>
+                  <ul>
+                    {m.success.map((x, i) => (
+                      <li key={i}>{x}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </Parts>
+        ) : (
+          <Muted>Noch keine Mission: Ibis fragt dich beim nächsten Gespräch.</Muted>
+        )}
+      </Sheet>
+      {ws.gaps.length > 0 && (
+        <Sheet>
+          <h2>Lücken</h2>
+          <Muted $small>Hier fehlt noch etwas. Ibis kümmert sich darum.</Muted>
+          <BulletList>
+            {ws.gaps.map((g, i) => (
+              <li key={g.id ?? i}>{g.reported ? g.text : `${g.topic ?? g.text}: Thema ohne Material`}</li>
+            ))}
+          </BulletList>
+        </Sheet>
+      )}
+    </Grid>
   );
 }
 
@@ -589,6 +651,16 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
 
       <TodayColumns>
         <Stack>
+          {topic.objectives && topic.objectives.length > 0 && (
+            <Sheet>
+              <h2>Lernziele</h2>
+              <BulletList>
+                {topic.objectives.map((o, i) => (
+                  <li key={i}>{o}</li>
+                ))}
+              </BulletList>
+            </Sheet>
+          )}
           <Sheet>
             <Spread>
               <h2>Was drin ist</h2>
