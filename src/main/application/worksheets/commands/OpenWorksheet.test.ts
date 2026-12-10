@@ -17,7 +17,7 @@ function setup() {
     [register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(ws.worksheetDeps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

@@ -41,7 +41,37 @@ export const Choices = styled.div`
     border: 1.5px solid var(--line);
     border-radius: var(--radius-md);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1-5);
   }
+  button[data-state='right'] {
+    border-color: var(--good);
+    background: var(--good-soft);
+  }
+  button[data-state='wrong'] {
+    border-color: var(--bad);
+    background: var(--bad-soft);
+  }
+`;
+export const AnswerLine = styled.span<{ $ok: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  svg {
+    flex: none;
+    color: ${({ $ok }) => ($ok ? 'var(--good)' : 'var(--bad)')};
+  }
+  s {
+    text-decoration-thickness: 2px;
+  }
+`;
+export const IbisNote = styled.p`
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  margin: var(--space-1-5) 0 0;
 `;
 export const Feedback = styled.div<{ $ok: boolean }>`
   padding: var(--space-3) var(--space-3-5);

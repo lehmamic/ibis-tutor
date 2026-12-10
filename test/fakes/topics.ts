@@ -121,7 +121,7 @@ export function topicMediator() {
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: world.actor,
       folder: { missing: false, moving: false },
       locks,

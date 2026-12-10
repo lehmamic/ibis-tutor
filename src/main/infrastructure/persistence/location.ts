@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { KidError } from '../../domain/KidError.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 export const DEFAULT_HOME = path.join(os.homedir(), '.ibis-tutor');
 
@@ -151,11 +152,12 @@ export async function changeHome(
       }
     } catch (e) {
       // Why remove only what we copied: no half copy stays, but what was in the folder before is never touched.
-      if (!existed) await fs.rm(target, { recursive: true, force: true }).catch(() => {});
+      const cleanupFailed = (err: unknown) => appLogger.warn('storage', 'move.cleanup.failed', {}, err);
+      if (!existed) await fs.rm(target, { recursive: true, force: true }).catch(cleanupFailed);
       else
         for (const name of await fs.readdir(current))
           if (!already.has(name))
-            await fs.rm(path.join(target, name), { recursive: true, force: true }).catch(() => {});
+            await fs.rm(path.join(target, name), { recursive: true, force: true }).catch(cleanupFailed);
       throw e;
     }
   } else {

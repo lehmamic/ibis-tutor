@@ -72,6 +72,7 @@ export function saveSettings(change: AppSettings): Promise<AppSettings> {
     current = cleanSettings(next);
     return current;
   });
+  // Why silent: the caller gets `run` and handles its error; the queue only must not stop.
   queue = run.catch(() => {});
   return run;
 }

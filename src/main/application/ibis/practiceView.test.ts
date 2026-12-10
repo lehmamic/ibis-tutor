@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { Practice } from '../../domain/practice/Practice.ts';
+import type { PracticeTask } from '../../domain/practice/types.ts';
 import { practiceView } from './practiceView.ts';
 
 test('«Nochmals» starts the same practice again, and the end screen carries the summary', () => {
@@ -30,4 +31,63 @@ test('without a saved start «Nochmals» falls back to the step, else one topic,
   assert.deepEqual(again({ topicIds: ['tp-a'] }), { topicId: 'tp-a' });
   assert.deepEqual(again({ topicIds: ['tp-a', 'tp-b'] }), { subjectId: 'fr' });
   assert.deepEqual(again({ goalId: 'g-1', topicIds: ['tp-a', 'tp-b'] }), { goalId: 'g-1' });
+});
+
+const word: PracticeTask = {
+  id: 't-1',
+  subject: 'fr',
+  topic: 'Familie',
+  level: 2,
+  kind: 'word',
+  question: ['die Mutter'],
+  solutions: ['la mère'],
+  explain: 'mère ist weiblich.',
+  hint: '',
+};
+
+const withIbis = (mode: 'learn' | 'test') =>
+  Practice.withIbis('kim', { mode, subjectId: 'fr', topicIds: [], startedAt: '2026-12-10T10:00:00.000Z' });
+
+test('after the last wrong try the kid sees their answer next to the solution, and the task waits', () => {
+  const p = withIbis('learn');
+  p.put(word);
+  p.answer('le mère');
+  assert.deepEqual(
+    [practiceView(p, undefined).task?.given, practiceView(p, undefined).task?.waiting],
+    [undefined, undefined],
+  );
+  p.answer('la mer');
+  p.answer('la mere');
+  const task = practiceView(p, undefined).task!;
+  assert.deepEqual([task.state, task.given, task.solution, task.waiting], ['shown', 'la mere', 'la mère', true]);
+
+  p.put({ ...word, id: 't-2', solutions: ['le père'] });
+  const view = practiceView(p, undefined);
+  assert.equal(view.task?.shownId, 's1');
+  assert.ok(!JSON.stringify(view).includes('le père'));
+  p.moveOn();
+  assert.deepEqual(
+    [practiceView(p, undefined).task?.shownId, practiceView(p, undefined).task?.waiting],
+    ['s2', undefined],
+  );
+});
+
+test('a right answer and the test mode show no given answer and do not wait', () => {
+  const p = withIbis('learn');
+  p.put(word);
+  p.answer('x');
+  p.answer('la mère');
+  assert.deepEqual(
+    [practiceView(p, undefined).task?.given, practiceView(p, undefined).task?.waiting],
+    [undefined, undefined],
+  );
+
+  const exam = withIbis('test');
+  exam.put(word);
+  exam.answer('x');
+  const task = practiceView(exam, undefined).task!;
+  assert.deepEqual(
+    [task.state, task.given, task.waiting, task.solution],
+    ['answered', undefined, undefined, undefined],
+  );
 });

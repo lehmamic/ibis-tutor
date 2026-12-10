@@ -26,6 +26,8 @@ function taskView(practice: Practice): TutorView['task'] {
     appHint: last && !last.ok && !test ? last.hint : undefined,
     // Why: the view never holds the solution of an open task, and none during a test.
     ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
+    ...(over && !test && last && !last.ok ? { given: last.answer } : {}),
+    ...(practice.waitsForKid ? { waiting: true } : {}),
   };
 }
 

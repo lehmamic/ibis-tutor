@@ -2,6 +2,7 @@ import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { ITalkEpisode } from '../../application/abstractions/IIbisSessions.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import { Episode } from './Episode.ts';
 import { forget } from './transcript.ts';
 
@@ -69,6 +70,8 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
     this.hasNote = true;
     // Why: the note covers only what Claude had seen when this turn started; a message typed since then stays.
     this.notedUntil = this.turnSentNumber;
-    await forget(this.kidId, this.id, this.turnSentNumber).catch(() => {});
+    await forget(this.kidId, this.id, this.turnSentNumber).catch((e) =>
+      appLogger.warn('ibis', 'transcript.notTrimmed', { kid: this.kidId, correlationId: this.id }, e),
+    );
   }
 }

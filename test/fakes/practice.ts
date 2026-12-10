@@ -281,7 +281,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

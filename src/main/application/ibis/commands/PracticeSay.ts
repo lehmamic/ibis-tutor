@@ -25,6 +25,6 @@ export class PracticeSayCommandHandler implements RequestHandler<Input, string> 
     const text = clip(args.text, 500);
     if (!text) throw new Error('Empty message.');
     episode.say(text);
-    return 'Shown next to the task (it replaces your last message).';
+    return 'Shown to the kid.';
   }
 }

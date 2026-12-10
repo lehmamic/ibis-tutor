@@ -17,6 +17,7 @@ import type {
   MaterialContext,
   NewKid,
   PracticeStart,
+  RendererErrorReport,
   TutorAction,
 } from './inputs.ts';
 import type { KidFileName, KidFiles } from './kidFiles.ts';
@@ -51,6 +52,9 @@ export type IbisApi = {
   setAutoUpdate: (on: boolean) => Promise<Maybe<UpdateView>>;
   setUpdateChannel: (channel: UpdateChannel) => Promise<Maybe<UpdateView>>;
   installUpdate: () => Promise<Maybe<true>>;
+  reportError: (report: RendererErrorReport) => Promise<unknown>;
+  openLog: () => Promise<Maybe<void>>;
+  saveLog: () => Promise<Maybe<{ saved: boolean }>>;
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
   tools: () => Promise<Maybe<ToolsView>>;
   checkTools: () => Promise<Maybe<ToolsView>>;

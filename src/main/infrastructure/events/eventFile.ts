@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import { appendLine, parseLines } from '../persistence/jsonLines.ts';
 import { eventsLock, kidFolder, locked, writeFileAtomic } from '../persistence/storage.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 const MAX_EVENT_LENGTH = 300;
 
@@ -19,7 +20,7 @@ export async function pushEvent(kidId: string, text: string): Promise<void> {
   try {
     await saveEvent(kidId, text);
   } catch (e) {
-    console.error('[events] not saved', e);
+    appLogger.error('events', 'event.notSaved', { kid: kidId }, e);
   }
 }
 
@@ -46,7 +47,7 @@ function isIbisEvent(value: unknown): value is IbisEvent {
 async function readEventFile(file: string): Promise<IbisEvent[]> {
   try {
     if (!(await fs.lstat(file)).isFile()) {
-      console.error('[events] not a file, left alone:', file);
+      appLogger.warn('events', 'events.notAFile', { file });
       return [];
     }
     return parseLines<unknown>(await fs.readFile(file, 'utf8')).filter(isIbisEvent);
@@ -67,7 +68,7 @@ export async function peekEvents(kidId: string): Promise<IbisEvent[]> {
     try {
       return await readAll(kidId);
     } catch (e) {
-      console.error('[events] not read', e);
+      appLogger.error('events', 'events.notRead', { kid: kidId }, e);
       return [];
     }
   });
@@ -96,7 +97,7 @@ export async function dropEvents(kidId: string, handedOver: IbisEvent[]): Promis
       if (rest.length) await writeFileAtomic(file, rest.map((e) => JSON.stringify(e) + '\n').join(''), 'only-last');
       else await fs.rm(file, { force: true });
     }
-    await removeFile(leftover).catch((e) => console.error('[events] old file not removed', e));
+    await removeFile(leftover).catch((e) => appLogger.error('events', 'events.leftover.notRemoved', { kid: kidId }, e));
   });
 }
 

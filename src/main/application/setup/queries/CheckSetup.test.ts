@@ -14,7 +14,7 @@ test('the check is open to everyone and returns the fresh tools view', async () 
     [register(CheckSetupQuery, new CheckSetupQueryHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

@@ -5,6 +5,7 @@ import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
 import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { type Mediator, messageFor } from '../../application/abstractions/Mediator.ts';
 import { autoApproves } from '../../application/jobs/autoApproval.ts';
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
@@ -35,6 +36,7 @@ export type JobRunnerDeps = {
   claude: IClaudeRunner;
   mode: IAppMode;
   mediator: Mediator;
+  logger: ILogger;
 };
 
 type Outcome = { title?: string; result: ReturnType<typeof clean>; reading?: Reading } | { error: string };
@@ -73,7 +75,7 @@ export class JobRunner implements IJobs {
   start(kidId: string, jobId: string, notify: () => void): void {
     readJob(kidId, jobId)
       .then((job) => (job?.status === 'running' ? this.#run(kidId, job.id, notify) : false))
-      .catch((e) => console.error('[jobs] not started', jobId, e));
+      .catch((e) => this.deps.logger.error('jobs', 'job.notStarted', { kid: kidId, correlationId: jobId }, e));
   }
 
   inbox(kidId: string): Promise<Job[]> {
@@ -111,7 +113,7 @@ export class JobRunner implements IJobs {
 
   #approve(kidId: string, jobId: string): Promise<boolean> {
     return this.deps.mediator.send(ApproveJobCommand, { kidId, jobId }).catch((e) => {
-      console.error('[jobs] auto approve failed', e);
+      this.deps.logger.error('jobs', 'job.autoApprove.failed', { kid: kidId, correlationId: jobId }, e);
       return false;
     });
   }
@@ -121,22 +123,33 @@ export class JobRunner implements IJobs {
     if (this.#busy.has(key)) return false;
     this.#busy.add(key);
     const job = await this.deps.mediator.send(StartJobRunCommand, { kidId, jobId }).catch((e: unknown) => {
-      if (!(e instanceof KidError)) console.error('[jobs] not started', jobId, e);
+      if (!(e instanceof KidError))
+        this.deps.logger.error('jobs', 'job.notStarted', { kid: kidId, correlationId: jobId }, e);
       return null;
     });
+    const started = Date.now();
     const done = () => {
       this.#busy.delete(key);
+      if (job?.status === 'running')
+        this.deps.logger.info('jobs', 'job.finished', {
+          kid: kidId,
+          correlationId: jobId,
+          kind: job.kind,
+          durationMs: Date.now() - started,
+        });
       notify();
     };
     if (job?.status !== 'running') {
       done();
       return false;
     }
+    this.deps.logger.info('jobs', 'job.started', { kid: kidId, correlationId: jobId, kind: job.kind });
     // Why busy until saved: moving the data folder waits for busy jobs.
     void this.#outcome(kidId, job)
       .then((outcome) => this.#report(kidId, job, outcome))
       .catch((e: unknown) => {
-        if (!(e instanceof KidError)) console.error('[jobs] not saved', jobId, e);
+        if (!(e instanceof KidError))
+          this.deps.logger.error('jobs', 'job.notSaved', { kid: kidId, correlationId: jobId }, e);
       })
       .finally(done);
     return true;
@@ -159,7 +172,8 @@ export class JobRunner implements IJobs {
         : { result: clean(data, pages) };
     } catch (e) {
       // Why: the inbox shows only messages written for people (KidError); the rest goes to the log.
-      if (!(e instanceof KidError)) console.error('[jobs]', job.id, e);
+      if (!(e instanceof KidError))
+        this.deps.logger.error('jobs', 'job.failed', { kid: kidId, correlationId: job.id, kind: job.kind }, e);
       return { error: messageFor(e) };
     }
   }
@@ -175,7 +189,8 @@ export class JobRunner implements IJobs {
     try {
       await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
     } catch (e) {
-      if (!(e instanceof KidError)) console.error('[jobs] result not saved', job.id, e);
+      if (!(e instanceof KidError))
+        this.deps.logger.error('jobs', 'job.result.notSaved', { kid: kidId, correlationId: job.id }, e);
       await mediator.send(FailJobCommand, { ...ids, error: messageFor(e) });
       return;
     }
@@ -208,7 +223,9 @@ export class JobRunner implements IJobs {
             sheetId: file.id,
             error: e instanceof Error ? e.message : String(e),
           })
-          .catch((err) => console.error('[jobs] check failed, not saved', err));
+          .catch((err) =>
+            this.deps.logger.error('jobs', 'job.checkFailure.notSaved', { kid: kidId, correlationId: job.id }, err),
+          );
       throw e;
     }
     if (await gone()) throw new KidError('Das Profil wurde gelöscht.');

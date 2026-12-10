@@ -279,3 +279,80 @@ test('after a crash the kid sees the same order of the answers', () => {
   const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())), () => 0.99);
   assert.deepEqual(back.current!.task.choices, p.current!.task.choices);
 });
+
+const wrongThreeTimes = (p: Practice) => ['x', 'y', 'z'].forEach((x) => p.answer(x));
+
+test('with Ibis: after a shown solution the next task waits until the kid moves on', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(task('a'));
+  wrongThreeTimes(p);
+  assert.equal(p.waitsForKid, true);
+  const held = p.put(task('b'));
+  assert.equal(held.shownId, 's2');
+  assert.equal(p.current?.shownId, 's1');
+  const replaced = p.put(task('c'));
+  assert.equal(replaced.shownId, 's3');
+  assert.equal(p.current?.shownId, 's1');
+  assert.equal(p.answer('la mère').counted, false);
+  assert.equal(p.answered.length, 1);
+
+  assert.equal(p.moveOn()?.shownId, 's3');
+  assert.equal(p.current?.shownId, 's3');
+  assert.equal(p.waitsForKid, false);
+  assert.deepEqual(
+    p.finished.map((r) => [r.shownId, r.seen]),
+    [['s1', true]],
+  );
+  assert.equal(p.moveOn(), null);
+});
+
+test('with Ibis: «Weiter» before a next task only marks the solution as read, and the next task comes at once', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(task('a'));
+  p.reveal();
+  assert.equal(p.waitsForKid, true);
+  assert.equal(p.moveOn(), null);
+  assert.equal(p.waitsForKid, false);
+  assert.equal(p.put(task('b')).shownId, p.current?.shownId);
+});
+
+test('with Ibis: a right answer and the test mode never wait', () => {
+  const right = Practice.withIbis('kim', info('learn'));
+  right.put(task('a'));
+  right.answer('x');
+  right.answer('la mère');
+  assert.equal(right.waitsForKid, false);
+  assert.equal(right.put(task('b')).shownId, right.current?.shownId);
+
+  const exam = Practice.withIbis('kim', info('test'));
+  exam.put(task('a'));
+  exam.answer('x');
+  assert.equal(exam.waitsForKid, false);
+  assert.equal(exam.put(task('b')).shownId, exam.current?.shownId);
+});
+
+test('with Ibis: every mode except the test waits after a shown solution, like the view shows it', () => {
+  const p = Practice.withIbis('kim', info('mixed'));
+  p.put(task('a'));
+  wrongThreeTimes(p);
+  assert.equal(p.waitsForKid, true);
+  assert.equal(p.current?.shownId, 's1');
+  p.put(task('b'));
+  assert.equal(p.current?.shownId, 's1');
+});
+
+test('with Ibis: a waiting task survives a crash, and finishing drops it without counting it', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(task('a'));
+  wrongThreeTimes(p);
+  p.put(task('b'));
+  const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())));
+  assert.deepEqual(back.toState(), p.toState());
+  assert.deepEqual(back.extra, {});
+  assert.equal(back.waitsForKid, true);
+  assert.equal(back.moveOn()?.shownId, 's2');
+
+  p.finish();
+  assert.equal(p.toState().held, undefined);
+  assert.equal(p.toSession('2026-12-07')!.total, 1);
+});

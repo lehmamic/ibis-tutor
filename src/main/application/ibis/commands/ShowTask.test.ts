@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
+import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import { ActInPracticeCommand } from './ActInPractice.ts';
 import { ShowTaskCommand } from './ShowTask.ts';
 
 test('a shown task goes to the screen without its solution, and Claude gets the solution', async () => {
@@ -30,4 +31,14 @@ test('a finished practice shows nothing more', async () => {
   const episode = await w.start();
   episode.finished({ summary: '', right: 0, total: 0 });
   await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1' }, episode), /The session is finished/);
+});
+
+test('after a right answer the next task comes at once', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  await w.as('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text: 'sol-a1' } });
+  const next = await w.tool(ShowTaskCommand, { taskId: 'a2' });
+  assert.equal(next.held, undefined);
+  assert.equal(episode.view.task?.shownId, next.shownId);
 });

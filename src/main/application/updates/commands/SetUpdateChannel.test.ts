@@ -31,7 +31,7 @@ function setup(hasUpdater = true) {
     [register(SetUpdateChannelCommand, new SetUpdateChannelCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor,
       folder: location,
       locks: new FakeLocks(),

@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { appLogger } from '../system/SwitchableLogger.ts';
+
 let installed: string | null = null;
 let withScripts: string[] = [];
 
@@ -21,6 +23,7 @@ type Source = { ours: string; others: string };
 const skipped = (insideSkill: string) => SKIP_FOLDERS.has(insideSkill.split(path.sep)[0]);
 
 async function skillNames(dir: string): Promise<string[]> {
+  // Why silent: a missing skills folder simply has no skills.
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   return entries
     .filter((e) => e.isDirectory())
@@ -43,11 +46,14 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
       filter: (file) => !skipped(path.relative(src, file)),
     });
     const skillFile = path.join(dest, 'SKILL.md');
+    // Why silent: a folder without SKILL.md is copied as it is.
     const text = await fs.readFile(skillFile, 'utf8').catch(() => null);
     if (text !== null) await fs.writeFile(skillFile, adaptSkill(text));
     if (venv && (await exists(path.join(dest, 'scripts')))) {
       // Why: a drive without links (exFAT, some network shares) keeps the skill, just without its scripts.
-      await fs.symlink(venv, path.join(dest, '.venv'), 'dir').catch(() => {});
+      await fs
+        .symlink(venv, path.join(dest, '.venv'), 'dir')
+        .catch((e) => appLogger.warn('setup', 'plugin.venvLink.failed', { skill: name }, e));
     }
   }
 }

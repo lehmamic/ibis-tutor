@@ -19,16 +19,17 @@ export class RequestLoggingBehavior implements Behavior {
   async handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
     const start = this.clock.millis();
     const actor = this.actor.actor;
+    const fields = () => ({ request: type.name, actor, durationMs: this.clock.millis() - start });
     try {
       const result = await next(input);
-      this.logger.debug(`[${type.name}] by ${actor} in ${this.clock.millis() - start} ms`);
+      this.logger.debug('requests', 'request.done', fields());
       return result;
     } catch (e) {
       const error = e instanceof RuleError ? (actor === 'ibis' ? new Error(e.message) : new KidError(e.forKid)) : e;
       // Why not logged: a KidError is a message for a person, and Ibis' wrong tool calls go back to Claude.
       if (!(error instanceof KidError) && actor !== 'ibis')
-        this.logger.error(`[${type.name}] by ${actor} failed after ${this.clock.millis() - start} ms`, error);
-      else this.logger.debug(`[${type.name}] by ${actor} refused: ${(error as Error).message}`);
+        this.logger.error('requests', 'request.failed', fields(), error);
+      else this.logger.debug('requests', 'request.refused', fields());
       throw error;
     }
   }

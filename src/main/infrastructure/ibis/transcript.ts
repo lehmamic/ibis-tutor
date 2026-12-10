@@ -24,6 +24,7 @@ const fileOf = (kidId: string) => path.join(kidFolder(kidId), 'tutor', 'talk.jso
 const queues = new Map<string, Promise<unknown>>();
 function inTurn<T>(kidId: string, work: () => Promise<T>): Promise<T> {
   const next = (queues.get(kidId) ?? Promise.resolve()).then(work, work);
+  // Why silent: the caller gets `next` and handles its error; the queue only must not stop.
   queues.set(
     kidId,
     next.catch(() => {}),

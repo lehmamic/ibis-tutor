@@ -19,7 +19,14 @@ export type PracticeTask = {
 export type CheckResult = { ok: boolean; tag?: string; hint?: string };
 export type Attempt = CheckResult & { answer: string };
 
-export type Run = { shownId: string; task: PracticeTask; variantOf?: string; attempts: Attempt[]; revealed: boolean };
+export type Run = {
+  shownId: string;
+  task: PracticeTask;
+  variantOf?: string;
+  attempts: Attempt[];
+  revealed: boolean;
+  seen?: boolean;
+};
 
 export type PracticeKind = 'alone' | 'ibis';
 export type PracticeMode = 'mixed' | 'flashcards' | 'learn' | 'test';
@@ -83,6 +90,7 @@ export type PracticeState = {
   startedAt: string;
   finished: Run[];
   current: Run | null;
+  held?: Run | null;
   queue?: PracticeTask[];
   shown?: number;
   level?: number;

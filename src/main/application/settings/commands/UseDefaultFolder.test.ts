@@ -27,7 +27,7 @@ function setup(over: { missing?: boolean; lock?: unknown; passwordRight?: boolea
     [register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: location,
       locks: new FakeLocks(),

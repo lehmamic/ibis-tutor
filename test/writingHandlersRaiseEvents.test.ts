@@ -140,7 +140,7 @@ function world() {
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
@@ -326,6 +326,9 @@ const QUIET: Record<
   'updates/SetUpdateChannel': 'app and parents',
   'updates/InstallUpdate': 'app and parents',
   'setup/RunSetupStep': 'app and parents',
+  'logging/OpenLog': 'app and parents',
+  'logging/SaveLog': 'app and parents',
+  'logging/ReportRendererError': 'no change',
   'goals/SetDayTimes': "Ibis' own action",
   'goals/SetTopicLevels': "Ibis' own action",
   'worksheets/ClarifyWorksheetItem': "Ibis' own action",

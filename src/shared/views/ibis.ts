@@ -19,6 +19,9 @@ export type TutorTaskView = {
   // Why: set only once the task is over, so the window never holds the solution of an open task.
   solution?: string;
   explain?: string;
+  given?: string;
+  waiting?: boolean;
+  notes?: string[];
 };
 
 export type TutorView = {

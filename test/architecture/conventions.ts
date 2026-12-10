@@ -429,3 +429,43 @@ export function checkMcpShapes(mainDir: string): string[] {
     })
     .map((file) => `${file}: builds its own zod shapes; take the *Args shape the command or query exports`);
 }
+
+export const CONSOLE_WRITERS = ['infrastructure/system/ConsoleLogger.ts'];
+const CONSOLE_CALL = /\bconsole\s*\.\s*\w+\s*\(|\bconsole\b(?!\s*\.)/;
+const STRINGS = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g;
+
+// Why: what goes to the console only is lost in the installed app; everything goes through ILogger (docs/architecture.md, Logging).
+export function checkNoConsole(mainDir: string): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => !CONSOLE_WRITERS.includes(file))
+    .flatMap((file) =>
+      fs
+        .readFileSync(path.join(mainDir, file), 'utf8')
+        .replace(STRINGS, '""')
+        .split('\n')
+        .flatMap((line, i) =>
+          CONSOLE_CALL.test(line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, ''))
+            ? [`${file}:${i + 1}: uses the console; log through ILogger instead`]
+            : [],
+        ),
+    );
+}
+
+const SILENT_CATCH = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|0|null|false|undefined|\[\]|''|"")\s*\)|\bcatch\s*\{\s*\}/;
+const WHY_LINE = /^\s*(?:\/\/|\/\*+)\s*Why\b/;
+const LINES_TO_WHY = 4;
+
+// Why: a swallowed error leaves no trace; it is logged, or a comment above says why it is no error.
+export function checkSilentCatches(mainDir: string): string[] {
+  return tsFiles(mainDir).flatMap((file) => {
+    const lines = fs.readFileSync(path.join(mainDir, file), 'utf8').split('\n');
+    return lines.flatMap((line, i) => {
+      if (!SILENT_CATCH.test(line)) return [];
+      for (let at = i; at >= Math.max(0, i - LINES_TO_WHY); at--) {
+        if (at < i && !lines[at].trim()) break;
+        if (WHY_LINE.test(lines[at])) return [];
+      }
+      return [`${file}:${i + 1}: swallows an error; log it (at least warn) or say why above ("// Why silent: …")`];
+    });
+  });
+}
