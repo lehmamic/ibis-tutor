@@ -1,25 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { appMediator } from '../../../../../test/fakes/app.ts';
-import { ShowTaskCommand } from './ShowTask.ts';
+import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { TalkSayCommand } from './TalkSay.ts';
 
 test('an Ibis tool reaches only the conversation of its own token and kid', async () => {
-  const w = appMediator();
-  w.actor.actor = 'ibis';
-  assert.equal(
-    await w.mediator.send(TalkSayCommand, { kidId: 'kim', token: 'tkim', args: { text: 'Hallo' } }),
-    'said Hallo',
+  const w = ibisWorld();
+  assert.equal(await w.tool(TalkSayCommand, { text: 'Hallo' }), 'Shown.');
+  assert.deepEqual(w.talk.said, [{ text: 'Hallo' }]);
+  await assert.rejects(
+    w.as('ibis').send(TalkSayCommand, { kidId: 'lea', token: w.talk.token, args: { text: 'Hallo' } }),
+    { message: 'This conversation has ended.' },
   );
-  await assert.rejects(w.mediator.send(TalkSayCommand, { kidId: 'lea', token: 'tkim', args: { text: 'Hallo' } }), {
+  await assert.rejects(w.as('ibis').send(TalkSayCommand, { kidId: KID, token: 'nope', args: { text: 'Hallo' } }), {
     message: 'This conversation has ended.',
   });
-  await assert.rejects(
-    w.mediator.send(ShowTaskCommand, { kidId: 'kim', token: 'pkim', args: { taskId: 't-1', wordId: 'w-1' } }),
-    { message: 'Give either taskId or wordId.' },
-  );
-  assert.deepEqual(await w.mediator.send(ShowTaskCommand, { kidId: 'kim', token: 'pkim', args: { taskId: 't-1' } }), {
-    shown: { taskId: 't-1' },
-  });
+});
+
+test('say offers at most four buttons and waits while the kid practises', async () => {
+  const w = ibisWorld();
+  await w.tool(TalkSayCommand, { text: 'Zusammen planen?', options: ['Ja', 'Nein'] });
+  assert.deepEqual(w.talk.said.at(-1)?.options, ['Ja', 'Nein']);
+  await assert.rejects(w.tool(TalkSayCommand, { text: 'x', options: ['1', '2', '3', '4', '5'] }), /At most 4/);
+  await w.start();
+  await assert.rejects(w.tool(TalkSayCommand, { text: 'Hallo' }, w.talk), /practising/);
 });

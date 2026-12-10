@@ -30,52 +30,8 @@ import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from '../applicat
 import type { GoalDeps } from '../application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
-import { ActInPracticeCommand, ActInPracticeCommandHandler } from '../application/ibis/commands/ActInPractice.ts';
-import { AnswerIbisFormCommand, AnswerIbisFormCommandHandler } from '../application/ibis/commands/AnswerIbisForm.ts';
-import { AskDaysCommand, AskDaysCommandHandler } from '../application/ibis/commands/AskDays.ts';
-import { AskTopicsCommand, AskTopicsCommandHandler } from '../application/ibis/commands/AskTopics.ts';
-import { ChooseSubjectCommand, ChooseSubjectCommandHandler } from '../application/ibis/commands/ChooseSubject.ts';
-import {
-  CreateIbisWorksheetCommand,
-  CreateIbisWorksheetCommandHandler,
-} from '../application/ibis/commands/CreateIbisWorksheet.ts';
-import { FinishSessionCommand, FinishSessionCommandHandler } from '../application/ibis/commands/FinishSession.ts';
-import { KidSaysCommand, KidSaysCommandHandler } from '../application/ibis/commands/KidSays.ts';
-import { OpenIbisCommand, OpenIbisCommandHandler } from '../application/ibis/commands/OpenIbis.ts';
-import { OpenPageCommand, OpenPageCommandHandler } from '../application/ibis/commands/OpenPage.ts';
-import { PracticeSayCommand, PracticeSayCommandHandler } from '../application/ibis/commands/PracticeSay.ts';
-import { SetIbisPageCommand, SetIbisPageCommandHandler } from '../application/ibis/commands/SetIbisPage.ts';
-import { ShowSolutionCommand, ShowSolutionCommandHandler } from '../application/ibis/commands/ShowSolution.ts';
-import { ShowTaskCommand, ShowTaskCommandHandler } from '../application/ibis/commands/ShowTask.ts';
-import { ShowVariantCommand, ShowVariantCommandHandler } from '../application/ibis/commands/ShowVariant.ts';
-import {
-  StartIbisPracticeCommand,
-  StartIbisPracticeCommandHandler,
-} from '../application/ibis/commands/StartIbisPractice.ts';
-import {
-  StartPracticeFromTalkCommand,
-  StartPracticeFromTalkCommandHandler,
-} from '../application/ibis/commands/StartPracticeFromTalk.ts';
-import { TalkSayCommand, TalkSayCommandHandler } from '../application/ibis/commands/TalkSay.ts';
-import { WriteNoteCommand, WriteNoteCommandHandler } from '../application/ibis/commands/WriteNote.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
-import { GetIbisViewQuery, GetIbisViewQueryHandler } from '../application/ibis/queries/GetIbisView.ts';
-import { GetLearnerQuery, GetLearnerQueryHandler } from '../application/ibis/queries/GetLearner.ts';
-import { GetTalkOverviewQuery, GetTalkOverviewQueryHandler } from '../application/ibis/queries/GetTalkOverview.ts';
-import { ListDueWordsQuery, ListDueWordsQueryHandler } from '../application/ibis/queries/ListDueWords.ts';
-import {
-  ListIbisWorksheetsQuery,
-  ListIbisWorksheetsQueryHandler,
-} from '../application/ibis/queries/ListIbisWorksheets.ts';
-import {
-  ListPracticeTasksQuery,
-  ListPracticeTasksQueryHandler,
-} from '../application/ibis/queries/ListPracticeTasks.ts';
-import {
-  ListPracticeWordsQuery,
-  ListPracticeWordsQueryHandler,
-} from '../application/ibis/queries/ListPracticeWords.ts';
-import { ListTasksQuery, ListTasksQueryHandler } from '../application/ibis/queries/ListTasks.ts';
+import { ibisHandlers } from '../application/ibis/ibisHandlers.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/commands/DecideJob.ts';
 import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
@@ -210,10 +166,10 @@ import { setMathPython } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
 import { FileTopicContent } from '../infrastructure/content/FileTopicContent.ts';
+import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
+import { FileJournal } from '../infrastructure/ibis/FileJournal.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
-import { contentLibrary } from '../infrastructure/ibis/library.ts';
-import { recoverPractice } from '../infrastructure/ibis/PracticeEpisode.ts';
 import { toJournal } from '../infrastructure/ibis/transcript.ts';
 import { FileJobContent } from '../infrastructure/jobs/FileJobContent.ts';
 import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';
@@ -237,7 +193,6 @@ import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
 import { consoleLogger } from '../infrastructure/system/ConsoleLogger.ts';
-import { useMediator } from '../infrastructure/system/mediator.ts';
 import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
 import { createUpdater, type UpdateEngine, type Updater } from '../infrastructure/updates/updates.ts';
 import { fileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
@@ -311,9 +266,6 @@ export const ibisTools = toolsFor(mediatorFor('ibis'));
 const ibis = new IbisSessions(ibisTools, {
   push: (kidId, view) => screen.send('ibis', kidId, view),
   openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
-  print: (html) => screen.print(html),
-  openFile: (file) => screen.open(file),
-  news: () => screen.news('plan'),
   recheckClaude: () => {
     tools?.check().catch(() => {});
   },
@@ -422,7 +374,16 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
-  const ibisDeps: IbisDeps = { ibis, library: contentLibrary, topics, goals };
+  const ibisDeps: IbisDeps = {
+    ...practiceDeps,
+    ibis,
+    profiles: progress,
+    planSettings: deps.planSettings,
+    journal: new FileJournal(),
+    ibisEvents: new FileIbisEvents(),
+    sheets: worksheetDeps,
+    logger: consoleLogger,
+  };
   const behaviors = standardBehaviors({
     logger: consoleLogger,
     actor: actors,
@@ -520,33 +481,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
-      register(ActInPracticeCommand, new ActInPracticeCommandHandler(ibisDeps)),
-      register(AnswerIbisFormCommand, new AnswerIbisFormCommandHandler(ibisDeps)),
-      register(AskDaysCommand, new AskDaysCommandHandler(ibisDeps)),
-      register(AskTopicsCommand, new AskTopicsCommandHandler(ibisDeps)),
-      register(ChooseSubjectCommand, new ChooseSubjectCommandHandler(ibisDeps)),
-      register(CreateIbisWorksheetCommand, new CreateIbisWorksheetCommandHandler(ibisDeps)),
-      register(FinishSessionCommand, new FinishSessionCommandHandler(ibisDeps)),
-      register(KidSaysCommand, new KidSaysCommandHandler(ibisDeps)),
-      register(OpenIbisCommand, new OpenIbisCommandHandler(ibisDeps)),
-      register(OpenPageCommand, new OpenPageCommandHandler(ibisDeps)),
-      register(PracticeSayCommand, new PracticeSayCommandHandler(ibisDeps)),
-      register(SetIbisPageCommand, new SetIbisPageCommandHandler(ibisDeps)),
-      register(ShowSolutionCommand, new ShowSolutionCommandHandler(ibisDeps)),
-      register(ShowTaskCommand, new ShowTaskCommandHandler(ibisDeps)),
-      register(ShowVariantCommand, new ShowVariantCommandHandler(ibisDeps)),
-      register(StartIbisPracticeCommand, new StartIbisPracticeCommandHandler(ibisDeps)),
-      register(StartPracticeFromTalkCommand, new StartPracticeFromTalkCommandHandler(ibisDeps)),
-      register(TalkSayCommand, new TalkSayCommandHandler(ibisDeps)),
-      register(WriteNoteCommand, new WriteNoteCommandHandler(ibisDeps)),
-      register(GetIbisViewQuery, new GetIbisViewQueryHandler(ibisDeps)),
-      register(GetLearnerQuery, new GetLearnerQueryHandler(ibisDeps)),
-      register(GetTalkOverviewQuery, new GetTalkOverviewQueryHandler(ibisDeps)),
-      register(ListDueWordsQuery, new ListDueWordsQueryHandler(ibisDeps)),
-      register(ListIbisWorksheetsQuery, new ListIbisWorksheetsQueryHandler(ibisDeps)),
-      register(ListPracticeTasksQuery, new ListPracticeTasksQueryHandler(ibisDeps)),
-      register(ListPracticeWordsQuery, new ListPracticeWordsQueryHandler(ibisDeps)),
-      register(ListTasksQuery, new ListTasksQueryHandler(ibisDeps)),
+      ...ibisHandlers(ibisDeps),
     ],
     behaviors,
   );
@@ -565,8 +500,6 @@ export function mediatorFor(actor: Actor): Mediator {
     },
   };
 }
-
-useMediator(mediatorFor);
 
 export function registerChannels(handle: Parameters<typeof viaMediator>[0]): void {
   const register: Register = viaMediator(handle);
@@ -622,7 +555,7 @@ export function plugIn(plugs: Plugs): void {
           : dataFolder.moving
             ? FOLDER_MOVING
             : null,
-      // Why: stopping saves a running practice, so it goes on after the restart (see recoverPractice).
+      // Why: a running practice is saved by every step, so the next start saves it (FinishPractice, recovered).
       beforeInstall: () => ibis.stopAll(),
     });
     updater.start().catch((err) => consoleLogger.error('[updates]', err));
@@ -648,7 +581,10 @@ export async function startApp(root: string): Promise<void> {
   for (const kid of await listKids()) {
     await app.send(SyncAppointmentsCommand, { kidId: kid.id }).catch(() => 0);
     await removeLeftoverTemp(kid.id).catch(() => 0);
-    await recoverPractice(kid.id).catch(() => false);
+    await app.send(FinishPracticeCommand, { kidId: kid.id, kind: 'ibis', recovered: true }).catch((e) => {
+      consoleLogger.error('[practice] recovering a practice with Ibis failed', e);
+      return null;
+    });
     await recoverPracticeAlone(app, kid.id).catch((e) => {
       consoleLogger.error('[practice] recovering a practice alone failed', e);
       return false;

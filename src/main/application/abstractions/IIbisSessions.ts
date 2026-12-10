@@ -1,46 +1,41 @@
-import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
-import type { IbisView } from '../../../shared/views/ibis.ts';
+import type { IbisPage } from '../../../shared/contracts/inputs.ts';
+import type { IbisForm, IbisView, TutorView } from '../../../shared/views/ibis.ts';
+
+export type PracticePart = Omit<TutorView, 'id' | 'status' | 'error' | 'coach' | 'kidQuestion'>;
+
+export type PracticeBegin = { startedAt: string; intro: string; covers: string; view: PracticePart };
+
+export type PracticeEnd = { summary: string; right: number; total: number; view?: PracticePart };
+
+export interface IPracticeEpisode {
+  readonly startedAt: string;
+  readonly isOpen: boolean;
+  readonly isDone: boolean;
+  tell(text: string): void;
+  show(view: PracticePart): void;
+  say(text: string): void;
+  ask(text: string): void;
+  finished(end: PracticeEnd): void;
+}
+
+export interface ITalkEpisode {
+  isCurrent(): boolean;
+  page(): string;
+  say(text: string, options?: string[]): boolean;
+  showForm(text: string, form: IbisForm): boolean;
+  openPage(page: IbisPage, focus?: string): boolean;
+  noted(): Promise<void>;
+}
 
 export interface IIbisHost {
   open(page: string): void;
   view(): IbisView;
   kidSays(text: string, page: string): void;
-  formAnswer(answer: IbisFormAnswer): Promise<void>;
   setPage(page: string): void;
-  startPractice(input: PracticeStart): Promise<string>;
-  practiceAct(action: TutorAction): Promise<void>;
-}
-
-export interface ITalkEpisode {
-  overview(): Promise<object>;
-  say(text: string, options?: string[]): unknown;
-  note(text: string): Promise<string>;
-  openPage(page: string, focus?: string): unknown;
-  askDays(input: { text: string; goalId?: string; to?: string }): Promise<string>;
-  askTopics(input: { text: string; goalId: string }): Promise<string>;
-  createWorksheet(input: object): Promise<object>;
-  worksheets(): Promise<object>;
-  startPractice(input: PracticeStart): Promise<unknown>;
-}
-
-export interface IPracticeEpisode {
-  learner(): Promise<object>;
-  chooseSubject(subjectId: string): Promise<string>;
-  listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object>;
-  dueWords(limit?: number): Promise<object>;
-  showTask(ref: { taskId?: string; wordId?: string }): Promise<object>;
-  showVariant(input: {
-    baseTaskId: string;
-    question: unknown;
-    choices?: string[];
-    solutions: string[];
-    hint: string;
-    explain: string;
-    level?: number;
-  }): Promise<object>;
-  say(text: string): unknown;
-  showSolution(): unknown;
-  finish(input: { summary: string; level?: number }): Promise<string>;
+  openForm(kind: IbisForm['kind']): IbisForm | undefined;
+  formAnswered(form: IbisForm, answered: NonNullable<IbisForm['answered']>, text: string, shown: string): void;
+  practice(): IPracticeEpisode | null;
+  beginPractice(begin: PracticeBegin): void;
 }
 
 export interface IIbisSessions {

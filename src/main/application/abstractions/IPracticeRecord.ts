@@ -1,3 +1,4 @@
+import type { Session } from '../../domain/kids/types.ts';
 import type { PracticeSession, PracticeTask } from '../../domain/practice/types.ts';
 import type { Cards } from '../../domain/progress/flashcards.ts';
 
@@ -12,6 +13,7 @@ export type PracticeContent = {
 
 export interface IPracticeRecord {
   read(kidId: string): Promise<PracticeContent>;
+  recentSessions(kidId: string, count: number): Promise<Session[]>;
   saveSession(kidId: string, session: PracticeSession): Promise<string>;
   writeCards(kidId: string, cards: Cards): Promise<void>;
 }

@@ -1,24 +1,26 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
+import { type Composed, composedSheetArgs, composeWorksheet } from '../../worksheets/composeWorksheet.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<object>() });
+export const createWorksheetArgs = composedSheetArgs;
+
+const schema = z.object({ kidId, token, args: z.object(createWorksheetArgs) });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the talk sends ComposeWorksheet, which runs in its own unit of work; one here would wait for
-// the same locks.
-export const CreateIbisWorksheetCommand = defineCommand<object>()('CreateIbisWorksheet', schema, { unitOfWork: false });
+export const CreateIbisWorksheetCommand = defineCommand<Composed>()('CreateIbisWorksheet', schema);
 
-export class CreateIbisWorksheetCommandHandler implements RequestHandler<Input, object> {
-  private readonly deps: IbisDeps;
+export class CreateIbisWorksheetCommandHandler implements RequestHandler<Input, Composed> {
+  private readonly deps: Pick<IbisDeps, 'ibis' | 'sheets'>;
 
-  constructor(deps: IbisDeps) {
+  constructor(deps: Pick<IbisDeps, 'ibis' | 'sheets'>) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.talk(input.token, input.kidId).createWorksheet(input.args));
+  handle({ kidId, token, args }: Input): Promise<Composed> {
+    this.deps.ibis.talk(token, kidId);
+    return composeWorksheet(this.deps.sheets, kidId, args);
   }
 }

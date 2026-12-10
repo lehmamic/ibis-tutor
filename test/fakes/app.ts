@@ -3,9 +3,6 @@ import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.
 import type { IKidStore } from '../../src/main/application/abstractions/IKidStore.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
-import { ShowTaskCommand, ShowTaskCommandHandler } from '../../src/main/application/ibis/commands/ShowTask.ts';
-import { TalkSayCommand, TalkSayCommandHandler } from '../../src/main/application/ibis/commands/TalkSay.ts';
-import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../../src/main/application/kids/commands/AddKid.ts';
 import { RemoveKidCommand, RemoveKidCommandHandler } from '../../src/main/application/kids/commands/RemoveKid.ts';
 import {
@@ -116,14 +113,6 @@ export function appMediator() {
   const ibis = {
     host: async () => {
       throw new Error('no host here');
-    },
-    talk: (token: string, kidId: string) => {
-      if (token !== 'tkim' || kidId !== 'kim') throw new Error('This conversation has ended.');
-      return { say: (text: string) => 'said ' + text };
-    },
-    practice: (token: string, kidId: string) => {
-      if (token !== 'pkim' || kidId !== 'kim') throw new Error('This conversation has ended.');
-      return { showTask: async (ref: object) => ({ shown: ref }) };
     },
     stop: (id: string) => stopped.push(id),
     stopAll: () => stopped.push('*'),
@@ -252,8 +241,7 @@ export function appMediator() {
     clock: deps.clock,
   } as unknown as WorksheetDeps;
   const k = deps as unknown as KidDeps,
-    s = deps as unknown as SettingsDeps,
-    i = deps as unknown as IbisDeps;
+    s = deps as unknown as SettingsDeps;
   const mediator = createMediator(
     [
       register(AddKidCommand, new AddKidCommandHandler(k)),
@@ -269,8 +257,6 @@ export function appMediator() {
       register(InstallUpdateCommand, new InstallUpdateCommandHandler(s)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
-      register(TalkSayCommand, new TalkSayCommandHandler(i)),
-      register(ShowTaskCommand, new ShowTaskCommandHandler(i)),
     ],
     standardBehaviors({
       logger: deps.logger,

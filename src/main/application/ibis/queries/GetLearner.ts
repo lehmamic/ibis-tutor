@@ -1,10 +1,14 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { learner } from '../learner.ts';
+import { runningPractice } from '../runningPractice.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<object>() });
+export const getLearnerArgs = {};
+
+const schema = z.object({ kidId, token, args: z.object(getLearnerArgs) });
 type Input = z.output<typeof schema>;
 
 export const GetLearnerQuery = defineQuery<object>()('GetLearner', schema);
@@ -16,7 +20,8 @@ export class GetLearnerQueryHandler implements RequestHandler<Input, object> {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).learner());
+  async handle({ kidId, token }: Input): Promise<object> {
+    const { practice } = await runningPractice(this.deps, token, kidId);
+    return learner(this.deps, kidId, practice);
   }
 }

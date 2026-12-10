@@ -173,6 +173,26 @@ export function checkEventWriters(mainDir: string): string[] {
     });
 }
 
+const IBIS_ADAPTERS = 'infrastructure/ibis/';
+const KID_DATA_READ = /\b(?:readKidFile|readJson|recentSessions|readTopics|readWorksheets?)\(/;
+const USE_CASE_IMPORT = /["'][^"']*application\/[^/"']+\/(?:commands|queries)\/[^"']+["']/;
+const GLOBAL_MEDIATOR = /\buseMediator\b|["'][^"']*system\/mediator(?:\.ts)?["']/;
+
+// Why: the episodes only carry messages to and from Claude; the use cases decide and read through repositories.
+export function checkIbisAdapters(mainDir: string): string[] {
+  return tsFiles(mainDir).flatMap((file) => {
+    const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+    const found: string[] = [];
+    if (GLOBAL_MEDIATOR.test(source))
+      found.push(`${file}: sends requests through a global mediator; return them to the caller`);
+    if (!file.startsWith(IBIS_ADAPTERS)) return found;
+    if (KID_DATA_READ.test(source))
+      found.push(`${file}: reads the kid's data; the Ibis use cases read through repositories`);
+    if (USE_CASE_IMPORT.test(source)) found.push(`${file}: uses a command or query; an episode is only an adapter`);
+    return found;
+  });
+}
+
 export const ONE_JOB_WRITER = {
   id: 'one-job-writer',
   why: `A job file has one writer, ${JOB_FILE_OWNER}, inside the unit of work; jobs change through commands.`,

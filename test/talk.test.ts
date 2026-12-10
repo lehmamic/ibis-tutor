@@ -15,6 +15,7 @@ const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { addTopic } = await import('./fakes/kidTopics.ts');
+const ibis = await import('./helpers/ibis.ts');
 
 const KID = 'kim-talk';
 await storage.writeKidFile(KID, 'profile.json', {
@@ -280,14 +281,14 @@ test('planning together: forms for time per day and for the topics', async () =>
   assert.ok(form.days.length >= 1 && form.days.every((d) => d.date >= today() && d.date < goal.targetDate));
   assert.equal(form.max, 40);
   const day = form.days.find((d) => !d.free)!.date;
-  await host.formAnswer({ kind: 'days', days: { [day]: 0 } });
+  await ibis.answerForm(KID, { kind: 'days', days: { [day]: 0 } });
   assert.deepEqual(await storage.readKidFile(KID, 'days.json', {}), { [day]: 0 });
   assert.equal(host.view().messages.find((m) => m.form?.kind === 'days')?.form?.answered !== undefined, true);
   const sent = host as unknown as { talk: { lastSent?: string } };
   assert.ok(sent);
 
   assert.equal((await call('ask_topics', { goalId: goal.id, text: 'Was kannst du schon?' })).error, false);
-  await host.formAnswer({
+  await ibis.answerForm(KID, {
     kind: 'topics',
     goalId: goal.id,
     levels: { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' },
@@ -309,7 +310,7 @@ test('planning together: forms for time per day and for the topics', async () =>
     { id: 'tp-x', subject: 'fr', name: 'Familie', status: 'active', created: '', mergedInto: 'tp-y' },
     { id: 'tp-y', subject: 'fr', name: 'Familie neu', status: 'active', created: '' },
   ]);
-  await host.formAnswer({ kind: 'topics', goalId: g2.id, levels: { 'tp-x': 'new' } });
+  await ibis.answerForm(KID, { kind: 'topics', goalId: g2.id, levels: { 'tp-x': 'new' } });
   assert.deepEqual((await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === g2.id)!.topicLevels, {
     'tp-y': 'new',
   });
@@ -362,17 +363,17 @@ test('start_practice hands the panel to the practice, also for one topic', async
       status: 'open',
     },
   ]);
-  await host.startPractice({ stepId: 's-t' });
+  await ibis.startPractice(KID, { stepId: 's-t' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
-  await assert.rejects(host.startPractice({ stepId: 's-e' }), /Zu «Leer» gibt es noch nichts zum Üben/);
-  await host.startPractice({ stepId: 's-e', wholeSubject: true });
+  await assert.rejects(ibis.startPractice(KID, { stepId: 's-e' }), /Zu «Leer» gibt es noch nichts zum Üben/);
+  await ibis.startPractice(KID, { stepId: 's-e', wholeSubject: true });
   assert.equal(host.view().practice?.topicId, undefined);
   assert.match(practiceStart(), /whole subject this once/);
   assert.doesNotMatch(practiceStart(), /Only the topics/);
   assert.deepEqual(
-    host.view().practice?.again,
-    { stepId: 's-e', wholeSubject: true },
-    '«Nochmals versuchen» starts it the same way',
+    JSON.parse(JSON.stringify(host.view().practice?.again)),
+    { stepId: 's-e', mode: 'learn', wholeSubject: true },
+    '«Nochmals versuchen» starts it the same way, as the window sent it',
   );
   await storage.writeKidFile(KID, 'goals.json', [
     {
@@ -388,13 +389,13 @@ test('start_practice hands the panel to the practice, also for one topic', async
     { id: 'g-w', title: 'Alles', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },
     { id: 'g-x', title: 'Weg', subject: 'fr', kind: 'topic', topics: [], status: 'dropped', created: '' },
   ]);
-  await host.startPractice({ goalId: 'g-t' });
+  await ibis.startPractice(KID, { goalId: 'g-t' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
-  await host.startPractice({ goalId: 'g-w' });
+  await ibis.startPractice(KID, { goalId: 'g-w' });
   assert.equal(host.view().practice?.topicId, undefined);
-  await assert.rejects(host.startPractice({ goalId: 'g-x' }), /Lernziel gibt es nicht mehr/);
-  await assert.rejects(host.startPractice({ goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
-  await host.startPractice({ goalId: 'g-x', topicId: 'tp-a' });
+  await assert.rejects(ibis.startPractice(KID, { goalId: 'g-x' }), /Lernziel gibt es nicht mehr/);
+  await assert.rejects(ibis.startPractice(KID, { goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
+  await ibis.startPractice(KID, { goalId: 'g-x', topicId: 'tp-a' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
   assert.match(practiceStart(), /Only the topics "Unité 2"/);
   assert.doesNotMatch(practiceStart(), /learning goal/);

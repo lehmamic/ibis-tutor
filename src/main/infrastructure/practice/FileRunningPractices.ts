@@ -55,11 +55,6 @@ export class FileRunningPractices implements IRunningPractices {
     this.#touched.delete(kidId);
   }
 
-  register(practice: Practice, save: boolean): void {
-    this.#memory.set(this.#key(practice.id, practice.info.kind), practice);
-    if (save) this.save(practice).catch(() => {});
-  }
-
   save(practice: Practice): Promise<void> {
     const kidId = practice.id;
     const { kind } = practice.info;

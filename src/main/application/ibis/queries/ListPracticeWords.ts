@@ -1,22 +1,33 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { type DueWord, listDueWords } from '../library.ts';
+import { practiceSubject, runningPractice } from '../runningPractice.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<{ limit?: number }>() });
+export const listPracticeWordsArgs = { limit: z.number().int().min(1).max(30).optional() };
+
+const schema = z.object({ kidId, token, args: z.object(listPracticeWordsArgs) });
 type Input = z.output<typeof schema>;
 
-export const ListPracticeWordsQuery = defineQuery<object>()('ListPracticeWords', schema);
+export const ListPracticeWordsQuery = defineQuery<DueWord[]>()('ListPracticeWords', schema);
 
-export class ListPracticeWordsQueryHandler implements RequestHandler<Input, object> {
+export class ListPracticeWordsQueryHandler implements RequestHandler<Input, DueWord[]> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).dueWords(input.args.limit));
+  async handle({ kidId, token, args }: Input): Promise<DueWord[]> {
+    const { practice } = await runningPractice(this.deps, token, kidId);
+    const subject = await practiceSubject(this.deps, kidId, practice);
+    const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
+    const today = this.deps.clock.today();
+    const due = listDueWords(content, book.list(), subject.id, today, args.limit, practice.info.topicIds);
+    // Why in a query: see ListPracticeTasks.
+    practice.markListed(due.map((w) => w.id));
+    return due;
   }
 }

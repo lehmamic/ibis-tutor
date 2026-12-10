@@ -5,15 +5,20 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
 import type { Task } from '../src/shared/views/content.ts';
-import type { TutorView } from '../src/shared/views/ibis.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-tutor-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
+const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
+const ibis = await import('./helpers/ibis.ts');
+const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
+const { PracticeSayCommand } = await import('../src/main/application/ibis/commands/PracticeSay.ts');
+const { FinishSessionCommand } = await import('../src/main/application/ibis/commands/FinishSession.ts');
 
 const KID = 'kim-test';
 const task = (id: string, over: Partial<Task>): Task => ({
@@ -63,7 +68,34 @@ async function setUp() {
   ]);
 }
 
-async function connect(server: InstanceType<typeof IbisServer>, session: InstanceType<typeof PracticeEpisode>) {
+type Server = InstanceType<typeof IbisServer>;
+type Session = InstanceType<typeof PracticeEpisode>;
+type Fake = { job: ConversationJob; sent: string[] };
+
+async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], server?: Server) {
+  const fakes: Fake[] = [];
+  const own = server ?? new IbisServer(() => {});
+  const host = new IbisHost(KID, {
+    start: (job) => {
+      const fake: Fake = { job, sent: [] };
+      fakes.push(fake);
+      return { send: (t) => fake.sent.push(t), stop: () => {} };
+    },
+    push() {},
+    openPage() {},
+    server: own,
+  });
+  await ibis.startPractice(KID, start);
+  const session = host.practice()!;
+  const toClaude = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!.sent;
+  const warm = fakes.find((f) => f.sent[0] && !f.sent[0].includes('ibis:practice-session'))!;
+  const show = (args: { taskId?: string; wordId?: string }) => ibis.tool(ShowTaskCommand, session, args);
+  const finish = (summary: string, level?: number) =>
+    ibis.tool(FinishSessionCommand, session, { summary, ...(level ? { level } : {}) });
+  return { host, session, toClaude, warm, show, finish };
+}
+
+async function connect(server: Server, session: Session) {
   const config = server.mcpConfig(session) as {
     mcpServers: { ibis: { url: string; headers: Record<string, string> } };
   };
@@ -79,22 +111,11 @@ async function connect(server: InstanceType<typeof IbisServer>, session: Instanc
 
 test('Claude leads a session through the ibis tools', async () => {
   await setUp();
-  const views: TutorView[] = [];
-  const toClaude: string[] = [];
-  const said: string[] = [];
-  let finished = '';
-  const session = new PracticeEpisode(KID, 'fr', {
-    onView: (v) => views.push(v),
-    onFinished: (s, right, total) => {
-      finished = `${s} ${right}/${total}`;
-    },
-  });
-  session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
   const server = new IbisServer(ibisTools);
   await server.start();
-  server.add(session);
+  const { host, session, toClaude, warm } = await practiceWith({ subjectId: 'fr' }, server);
   const { client, call } = await connect(server, session);
-  const last = async () => session.view();
+  const last = () => session.view();
 
   const names = (await client.listTools()).tools.map((t) => t.name);
   assert.deepEqual(names.sort(), [
@@ -117,27 +138,25 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const shown = JSON.parse((await call('show_task', { taskId: 't-1' })).text);
   assert.deepEqual(shown.solutions, ['le frère']);
-  let view = await last();
+  let view = last();
   assert.equal(view.task?.state, 'ask');
   assert.equal(view.task?.solution, undefined);
   assert.ok(!JSON.stringify(view).includes('le frère'));
 
   await call('say', { text: "Los geht's!" });
-  assert.equal((await last()).coach?.text, "Los geht's!");
-  assert.ok(!said.length);
+  assert.equal(last().coach?.text, "Los geht's!");
 
   session.turnEnded(true);
-  await session.act({ type: 'answer', text: 'le frére' });
-  view = await last();
+  await ibis.act(KID, { type: 'answer', text: 'le frére' });
+  view = last();
   assert.equal(view.task?.state, 'retry');
   assert.match(toClaude.at(-1)!, /wrong \(mistake: Akzent/);
   session.turnEnded(true);
-  await session.act({ type: 'answer', text: 'le frère' });
-  view = await last();
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
+  view = last();
   assert.equal(view.task?.state, 'right');
   assert.equal(view.task?.solution, 'le frère');
   assert.equal(view.stars, 8);
-
   const bad = await call('show_variant', {
     baseTaskId: 't-2',
     question: ['Voici ___ sœur.'],
@@ -165,18 +184,19 @@ test('Claude leads a session through the ibis tools', async () => {
   });
   assert.equal(good.error, false);
   session.turnEnded(true);
-  await session.act({ type: 'answer', text: 'ma' });
-  assert.equal((await last()).results.join(), 'false,true');
+  await ibis.act(KID, { type: 'answer', text: 'ma' });
+  assert.equal(last().results.join(), 'false,true');
 
   await call('show_task', { wordId: 'w-1' });
   await call('show_solution');
-  assert.equal((await last()).task?.state, 'shown');
+  assert.equal(last().task?.state, 'shown');
 
+  warm.job.onTurnEnd(true);
   const done = await call('finish_session', { summary: 'Gut geübt.', level: 5 });
   assert.equal(done.error, false);
-  view = await last();
+  view = last();
   assert.equal(view.status, 'done');
-  assert.equal(finished, 'Gut geübt. 1/2');
+  assert.match(warm.sent.at(-1)!, /1 of 2 right on the first try\. Summary: Gut geübt\./);
 
   const [saved] = await storage.recentSessions(KID);
   assert.equal(saved.mode, 'tutor');
@@ -186,13 +206,18 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal((await storage.readKidFile(KID, 'profile.json', null as never)).stars, 23);
 
   await client.close();
+  host.close();
   server.stop();
 });
 
 test('the MCP server only answers with the right token', async () => {
   const server = new IbisServer(ibisTools);
   await server.start();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
+  const session = new PracticeEpisode(
+    KID,
+    { startedAt: 'now', view: { results: [], stars: 0 } },
+    { onView: () => {}, onFinished: () => {} },
+  );
   server.add(session);
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };
   const res = await fetch(config.mcpServers.ibis.url, {
@@ -206,38 +231,32 @@ test('the MCP server only answers with the right token', async () => {
 
 test('without Claude, stopping still saves what was done', async () => {
   await setUp();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
-  await session.showTask({ taskId: 't-1' });
-  await session.act({ type: 'answer', text: 'le frère' });
+  const { host, session, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
   session.exited('Claude Code ist nicht installiert.');
-  assert.equal((await session.view()).status, 'failed');
-  await session.act({ type: 'stop' });
-  assert.equal((await session.view()).status, 'done');
+  assert.equal(session.view().status, 'failed');
+  await ibis.act(KID, { type: 'stop' });
+  assert.equal(session.view().status, 'done');
+  host.close();
 });
 
 test('an answer that cannot be checked is not swallowed: Ibis is told so', async () => {
   await setUp();
   const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
   const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
-  const sent: string[] = [];
-  session.connect({ send: (text: string) => sent.push(text), stop: () => {} } as never);
-  await session.showTask({ taskId: 't-1' });
+  const { host, session, toClaude, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
   await mediatorFor('kid').send(FinishPracticeCommand, { kidId: KID, kind: 'ibis' });
   session.turnEnded(true);
-  sent.length = 0;
-  await session.act({ type: 'answer', text: 'le frère' });
+  toClaude.length = 0;
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
   session.turnEnded(true);
   assert.match(
-    sent.join('\n'),
+    toClaude.join('\n'),
     /\[app\] The answer "le frère" could not be checked\. The app said: "Keine Übung offen\."/,
   );
-  session.exited();
-});
-
-const noHooks = (onFinished: (s: string, r: number, t: number) => void = () => {}) => ({
-  onView: () => {},
-  onFinished,
+  host.close();
 });
 
 test('a practice for a plan step ticks the step off with its result', async () => {
@@ -251,114 +270,92 @@ test('a practice for a plan step ticks the step off with its result', async () =
     { title: 'Prüfung', subject: 'fr', kind: 'exam', date: addDays(today(), 10) },
     'ibis',
   );
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { stepId: steps[0].id, goalId: steps[0].goalId });
-  await session.showTask({ taskId: 't-1' });
-  await session.act({ type: 'answer', text: 'le frère' });
-  await session.finish({ summary: 'gut' });
+  const { host, show, finish } = await practiceWith({ stepId: steps[0].id });
+  await show({ taskId: 't-1' });
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
+  await finish('gut');
   const step = (await storage.readKidFile(KID, 'plan.json', [])).find((s) => s.id === steps[0].id)!;
   assert.equal(step.status, 'done');
   assert.deepEqual([step.result?.right, step.result?.total], [1, 1]);
   const [saved] = await storage.recentSessions(KID);
   assert.equal(saved.stepId, steps[0].id);
   assert.equal(saved.goalId, steps[0].goalId);
+  host.close();
 });
 
 test('test mode: one try, no feedback until the end, saved as practice test', async () => {
   await setUp();
-  const toClaude: string[] = [];
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { mode: 'test' });
-  session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
-  await session.showTask({ taskId: 't-1' });
+  const { host, session, toClaude, show, finish } = await practiceWith({ subjectId: 'fr', mode: 'test' });
+  await show({ taskId: 't-1' });
   session.turnEnded(true);
-  await session.act({ type: 'help' });
-  assert.equal(toClaude.length, 0);
-  await session.act({ type: 'answer', text: 'le frére' });
-  let view = await session.view();
+  const told = toClaude.length;
+  await ibis.act(KID, { type: 'help' });
+  assert.equal(toClaude.length, told);
+  await ibis.act(KID, { type: 'answer', text: 'le frére' });
+  let view = session.view();
   assert.equal(view.mode, 'test');
   assert.equal(view.task?.state, 'answered');
   assert.equal(view.task?.solution, undefined);
   assert.ok(!JSON.stringify(view).includes('le frère'));
   assert.match(toClaude.at(-1)!, /test mode/);
-  await session.act({ type: 'answer', text: 'le frère' });
-  await session.finish({ summary: '' });
-  view = await session.view();
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
+  await finish('');
+  view = session.view();
   assert.equal(view.review?.[0].given, 'le frére');
   assert.equal(view.review?.[0].solution, 'le frère');
   assert.equal(view.review?.[0].correct, false);
   const [saved] = await storage.recentSessions(KID);
   assert.equal(saved.mode, 'practiceTest');
   assert.equal(saved.total, 1);
+  host.close();
 });
 
 test('an interrupted practice is saved at the next start', async () => {
   await setUp();
-  const learning = {
-    ...(await import('../src/main/infrastructure/events/eventFile.ts')),
-    ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
-    ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
-    ...(await import('../src/main/infrastructure/system/ids.ts')),
-  };
-  const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
-  await learning.takeEvents(KID);
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
-  await session.showTask({ taskId: 't-1' });
-  await session.act({ type: 'answer', text: 'le frère' });
-  await session.showTask({ taskId: 't-2' });
-  await session.act({ type: 'answer', text: 'ma' });
-  await session.persisted();
+  const { takeEvents } = await import('../src/main/infrastructure/events/eventFile.ts');
+  await takeEvents(KID);
+  const { host, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
+  await show({ taskId: 't-2' });
+  await ibis.act(KID, { type: 'answer', text: 'ma' });
   const before = (await storage.recentSessions(KID, 99)).length;
-  assert.equal(await recoverPractice(KID), true);
+  assert.equal(await ibis.recover(KID), true);
   assert.equal((await storage.recentSessions(KID, 99)).length, before + 1);
-  assert.match((await learning.takeEvents(KID))[0].text, /interrupted after 2 tasks/);
-  assert.equal(await recoverPractice(KID), false);
+  assert.match((await takeEvents(KID))[0].text, /interrupted after 2 tasks/);
+  assert.equal(await ibis.recover(KID), false);
+  host.close();
 });
 
 test('after an interruption Ibis is told to go on in the same scope: a goal stays a goal', async () => {
   await setUp();
-  const learning = {
-    ...(await import('../src/main/infrastructure/events/eventFile.ts')),
-    ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
-    ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
-    ...(await import('../src/main/infrastructure/system/ids.ts')),
-  };
-  const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
-  await learning.takeEvents(KID);
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } });
-  await session.showTask({ taskId: 't-1' });
-  await session.act({ type: 'answer', text: 'le frère' });
-  await session.persisted();
-  assert.equal(await recoverPractice(KID), true);
-  assert.match((await learning.takeEvents(KID))[0].text, /start_practice with \{"goalId":"g-1"\}/);
-});
-
-test('the practice view says how to start it again: the saved start, else the step, else one topic, else the subject', async () => {
-  await setUp();
-  const again = (options: ConstructorParameters<typeof PracticeEpisode>[3]) =>
-    new PracticeEpisode(KID, 'fr', noHooks(), options).view().then((v) => v.again);
-  assert.deepEqual(await again({ goalId: 'g-1', again: { goalId: 'g-1', wholeSubject: true } }), {
-    goalId: 'g-1',
-    wholeSubject: true,
-  });
-  assert.deepEqual(await again({ stepId: 's-1', topicIds: ['tp-a'] }), { stepId: 's-1' });
-  assert.deepEqual(await again({ topicIds: ['tp-a'] }), { topicId: 'tp-a' });
-  assert.deepEqual(await again({ topicIds: ['tp-a', 'tp-b'] }), { subjectId: 'fr' });
-  assert.deepEqual(await again({ goalId: 'g-1', topicIds: ['tp-a', 'tp-b'] }), { goalId: 'g-1' });
+  const { takeEvents } = await import('../src/main/infrastructure/events/eventFile.ts');
+  await takeEvents(KID);
+  await storage.writeKidFile(KID, 'goals.json', [
+    { id: 'g-1', title: 'Familie', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },
+  ]);
+  const { host, show } = await practiceWith({ goalId: 'g-1' });
+  await show({ taskId: 't-1' });
+  await ibis.act(KID, { type: 'answer', text: 'le frère' });
+  assert.equal(await ibis.recover(KID), true);
+  assert.match((await takeEvents(KID))[0].text, /start_practice with \{"goalId":"g-1"/);
+  host.close();
 });
 
 test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {
   await setUp();
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
-  session.connect({ send: () => {}, stop: () => {} });
-  await session.showTask({ taskId: 't-1' });
-  session.say('Erste Nachricht');
-  await session.act({ type: 'message', text: 'Was heisst Bruder nochmal?' });
-  let view = await session.view();
+  const { host, session, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  await ibis.tool(PracticeSayCommand, session, { text: 'Erste Nachricht' });
+  await ibis.act(KID, { type: 'message', text: 'Was heisst Bruder nochmal?' });
+  let view = session.view();
   assert.equal(view.kidQuestion, 'Was heisst Bruder nochmal?');
-  session.say('Denk an die Familie: le …');
-  view = await session.view();
+  await ibis.tool(PracticeSayCommand, session, { text: 'Denk an die Familie: le …' });
+  view = session.view();
   assert.equal(view.coach?.text, 'Denk an die Familie: le …');
   assert.equal(view.kidQuestion, 'Was heisst Bruder nochmal?');
   assert.ok(view.coach!.id > 1);
+  host.close();
 });
 
 test("a practice on one topic only lists and shows that topic's tasks and words", async () => {
@@ -376,8 +373,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   ]);
   const server = new IbisServer(ibisTools);
   await server.start();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: ['tp-a'] });
-  server.add(session);
+  const { host, session } = await practiceWith({ topicId: 'tp-a' }, server);
   const { client, call } = await connect(server, session);
 
   const listed = JSON.parse((await call('list_tasks')).text);
@@ -397,6 +393,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   assert.deepEqual([fr.tasks, fr.words, fr.dueWords], [1, 1, 1]);
 
   await client.close();
+  host.close();
   await server.stop();
 });
 
@@ -409,9 +406,10 @@ test('saving an older practice never touches the crash file of the newer one of 
   const info = (startedAt: string) => ({ mode: 'learn' as const, subjectId: 'fr', topicIds: [], startedAt });
   const older = Practice.withIbis(KID, info('2026-01-01T10:00:00.000Z'));
   const newer = Practice.withIbis(KID, info('2026-01-01T11:00:00.000Z'));
-  running.register(older, true);
-  running.register(newer, true);
-  await running.saved(KID, 'ibis');
+  running.start(older);
+  await running.save(older);
+  running.start(newer);
+  await running.save(newer);
   await running.save(older);
   older.finish();
   await running.save(older);
@@ -424,20 +422,20 @@ test('an answer for a task that is no longer on the screen is not counted', asyn
   await setUp();
   const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
   const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
-  await session.showTask({ taskId: 't-1' });
-  const first = (await session.view()).task!.shownId;
-  await session.showTask({ taskId: 't-2' });
-  const startedAt = (session as never as { practice: { info: { startedAt: string } } }).practice.info.startedAt;
+  const { host, session, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  const first = session.view().task!.shownId;
+  await show({ taskId: 't-2' });
   const { outcome } = await mediatorFor('kid').send(SubmitAnswerCommand, {
     kidId: KID,
     kind: 'ibis',
     text: 'le frère',
-    startedAt,
+    startedAt: session.startedAt,
     shownId: first,
   });
   assert.equal(outcome.counted, false);
-  const view = await session.view();
+  const view = session.view();
   assert.notEqual(view.task?.shownId, first);
   assert.equal(view.task?.attempts, 0);
+  host.close();
 });

@@ -1,27 +1,38 @@
 import { z } from 'zod';
 
-import type { PracticeStart } from '../../../../shared/contracts/inputs.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { CONVERSATION_ENDED } from '../runningPractice.ts';
+import { startIbisPractice } from '../startPractice.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<PracticeStart>() });
+export const startPracticeArgs = {
+  stepId: z.string().optional(),
+  goalId: z.string().optional(),
+  topicId: z.string().optional(),
+  subjectId: z.string().optional(),
+  mode: z.enum(['learn', 'test']).optional(),
+  wholeSubject: z.boolean().optional(),
+};
+
+const schema = z.object({ kidId, token, args: z.object(startPracticeArgs) });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the talk hands over to the host (StartIbisPractice): the new practice saves itself to
-// tutor/current.json for a crash (ADR 005), a practice it replaces is saved by FinishPractice, its own command.
-export const StartPracticeFromTalkCommand = defineCommand<unknown>()('StartPracticeFromTalk', schema, {
-  unitOfWork: false,
+export const StartPracticeFromTalkCommand = defineCommand<string>()('StartPracticeFromTalk', schema, {
+  contentLock: () => true,
+  profileLock: true,
 });
 
-export class StartPracticeFromTalkCommandHandler implements RequestHandler<Input, unknown> {
+export class StartPracticeFromTalkCommandHandler implements RequestHandler<Input, string> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<unknown> {
-    return Promise.resolve(this.deps.ibis.talk(input.token, input.kidId).startPractice(input.args));
+  async handle({ kidId, token, args }: Input): Promise<string> {
+    // Why: a talk that is ending may not start a practice any more: it would replace the kid's practice.
+    if (!this.deps.ibis.talk(token, kidId).isCurrent()) throw new Error(CONVERSATION_ENDED);
+    return startIbisPractice(this.deps, kidId, await this.deps.ibis.host(kidId), args);
   }
 }

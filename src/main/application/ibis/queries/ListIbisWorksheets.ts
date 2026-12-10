@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { worksheetList } from '../overview.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<object>() });
+export const listWorksheetsArgs = {};
+
+const schema = z.object({ kidId, token, args: z.object(listWorksheetsArgs) });
 type Input = z.output<typeof schema>;
 
 export const ListIbisWorksheetsQuery = defineQuery<object>()('ListIbisWorksheets', schema);
@@ -16,7 +19,8 @@ export class ListIbisWorksheetsQueryHandler implements RequestHandler<Input, obj
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.talk(input.token, input.kidId).worksheets());
+  handle({ kidId, token }: Input): Promise<object> {
+    this.deps.ibis.talk(token, kidId);
+    return worksheetList(this.deps, kidId);
   }
 }

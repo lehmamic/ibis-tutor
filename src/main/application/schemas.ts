@@ -58,7 +58,4 @@ export const oneOf = <const T extends readonly string[]>(values: T) =>
     .optional()
     .transform((v): T[number] | undefined => (values.includes(v as string) ? (v as T[number]) : undefined));
 
-// Why no shape check here: the MCP server checked the arguments against the tool's shape already.
-export const toolArgs = <T extends object>() =>
-  z.custom<T>((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
 export const token = z.string().regex(/^\w{1,100}$/, 'a token is a word');

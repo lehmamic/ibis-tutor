@@ -1,14 +1,20 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
+import { clip } from '../clip.ts';
+import { finishIbisPractice } from '../finishIbisPractice.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 
-const schema = z.object({ kidId, token, args: toolArgs<{ summary: string; level?: number }>() });
+export const finishSessionArgs = { summary: z.string(), level: z.number().int().min(1).max(5).optional() };
+
+const schema = z.object({ kidId, token, args: z.object(finishSessionArgs) });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the practice is saved by FinishPractice, sent as its own command with its own unit of work.
-export const FinishSessionCommand = defineCommand<string>()('FinishSession', schema, { unitOfWork: false });
+export const FinishSessionCommand = defineCommand<string>()('FinishSession', schema, {
+  contentLock: () => true,
+  profileLock: true,
+});
 
 export class FinishSessionCommandHandler implements RequestHandler<Input, string> {
   private readonly deps: IbisDeps;
@@ -17,7 +23,13 @@ export class FinishSessionCommandHandler implements RequestHandler<Input, string
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<string> {
-    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).finish(input.args));
+  async handle({ kidId, token, args }: Input): Promise<string> {
+    const episode = this.deps.ibis.practice(token, kidId);
+    if (episode.isDone) return 'Already finished.';
+    await finishIbisPractice(this.deps, kidId, episode, {
+      summary: clip(args.summary, 600) || undefined,
+      level: args.level,
+    });
+    return 'Saved. The kid sees the end screen. Stop now.';
   }
 }

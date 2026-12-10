@@ -16,6 +16,9 @@ const learning = {
 };
 const goals = await import('./helpers/goals.ts');
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
+const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
+const ibis = await import('./helpers/ibis.ts');
 const { addDays, today } = await import('../src/shared/contracts/dates.ts');
 
 const KID = 'kim-review';
@@ -70,7 +73,7 @@ function makeHost() {
     },
     push() {},
     openPage() {},
-    server: { add() {}, remove() {}, mcpConfig: () => ({}) },
+    server: new IbisServer(() => {}),
   });
   return { host, fakes };
 }
@@ -81,9 +84,6 @@ test('C1: two calls at the same time give the same host', async () => {
   const registry = new IbisSessions(() => {}, {
     push() {},
     openPage() {},
-    print: async () => Buffer.from(''),
-    openFile() {},
-    news() {},
     recheckClaude() {},
   });
   const [a, b] = await Promise.all([registry.host(KID), registry.host(KID)]);
@@ -107,7 +107,7 @@ test('I1: events during a practice are not lost', async () => {
   const { host, fakes } = makeHost();
   host.open('today');
   fakes[0].job.onTurnEnd(true);
-  await host.startPractice({ subjectId: 'ma' });
+  await ibis.startPractice(KID, { subjectId: 'ma' });
   await learning.takeEvents(KID);
   assert.equal(host.appEvent('Kid added homework'), false);
   host.close();
@@ -115,13 +115,12 @@ test('I1: events during a practice are not lost', async () => {
 
 test('I2: starting a new practice saves the answers of the one before', async () => {
   const { host, fakes } = makeHost();
-  await host.startPractice({ subjectId: 'ma' });
-  const ep = (host as unknown as { practice: { showTask: (r: object) => Promise<object> } }).practice;
-  await ep.showTask({ taskId: 't-1' });
-  await host.practiceAct({ type: 'answer', text: '2' });
+  await ibis.startPractice(KID, { subjectId: 'ma' });
+  await ibis.tool(ShowTaskCommand, host.practice()!, { taskId: 't-1' });
+  await ibis.act(KID, { type: 'answer', text: '2' });
   fakes.find((f) => f.sent[0]?.includes('practice-session'))!.job.onExit('crashed');
   const before = (await storage.recentSessions(KID, 99)).length;
-  await host.startPractice({ subjectId: 'ma' });
+  await ibis.startPractice(KID, { subjectId: 'ma' });
   assert.equal((await storage.recentSessions(KID, 99)).length, before + 1);
   host.close();
 });
@@ -195,9 +194,6 @@ test('an MCP tool finds only the running conversation of its token, and only for
   const sessions = new IbisSessions(() => {}, {
     push() {},
     openPage() {},
-    print: async () => Buffer.from(''),
-    openFile() {},
-    news() {},
     recheckClaude() {},
   });
   const server = new IbisServer(() => {});

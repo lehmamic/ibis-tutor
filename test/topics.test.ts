@@ -17,6 +17,13 @@ const topics = {
   ...(await import('./fakes/material.ts')),
 };
 const kidTopics = await import('./fakes/kidTopics.ts');
+const ibis = await import('./helpers/ibis.ts');
+const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
+const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
+const { ChooseSubjectCommand } = await import('../src/main/application/ibis/commands/ChooseSubject.ts');
+const { ListPracticeTasksQuery } = await import('../src/main/application/ibis/queries/ListPracticeTasks.ts');
+const { GetLearnerQuery } = await import('../src/main/application/ibis/queries/GetLearner.ts');
 
 const KID = 'kim-topics';
 const result: MaterialResult = {
@@ -37,6 +44,21 @@ const result: MaterialResult = {
     },
   ],
 };
+async function ibisPractice(start: Parameters<typeof ibis.startPractice>[1]) {
+  const host = new IbisHost(KID, {
+    start: () => ({ send() {}, stop() {} }),
+    push() {},
+    openPage() {},
+    server: new IbisServer(() => {}),
+  });
+  await ibis.startPractice(KID, start);
+  const episode = host.practice()!;
+  return {
+    tool: <I, R, A>(type: Parameters<typeof ibis.tool<I, R, A>>[0], args: A) => ibis.tool(type, episode, args),
+    close: () => host.close(),
+  };
+}
+
 const inboxFile = (id: string) => path.join(storage.kidFolder(KID), 'inbox', id + '.json');
 
 async function setUp() {
@@ -221,16 +243,14 @@ test('an open topic practice keeps its tasks when the topic is merged or its mat
   const [a] = await read('topics.json');
   const b = await kidTopics.addTopic(KID, 'fr', 'Unité 2');
   const c = await kidTopics.addTopic(KID, 'fr', 'Unité 3');
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
-  const ep = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: [a.id] });
-  const listed = (await ep.listTasks({})) as { tasks: { id: string }[] };
+  const practice = await ibisPractice({ topicId: a.id });
+  const listed = await practice.tool(ListPracticeTasksQuery, {});
   assert.equal(listed.tasks.length, 1);
   await kidTopics.mergeTopic(KID, a.id, b.id);
-  assert.equal(((await ep.listTasks({})) as { tasks: unknown[] }).tasks.length, 1);
+  assert.equal((await practice.tool(ListPracticeTasksQuery, {})).tasks.length, 1);
   await kidTopics.moveMaterial(KID, m1, c.id);
-  await ep.showTask({ taskId: listed.tasks[0].id });
-  ep.stop();
-  await ep.persisted();
+  await practice.tool(ShowTaskCommand, { taskId: listed.tasks[0].id });
+  practice.close();
 });
 
 test('new material for a closed topic makes it current again; broken topic entries are left out', async () => {
@@ -270,12 +290,13 @@ test('a topic practice works with a broken topics.json', async () => {
     null,
     { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '' },
   ] as never);
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
-  const ep = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: ['tp-a'] });
-  const learner = (await ep.learner()) as { thisSession: { onlyTopics?: string[] } };
+  await storage.writeKidFile(KID, 'words.json', [
+    { id: 'w-a', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' },
+  ]);
+  const practice = await ibisPractice({ topicId: 'tp-a' });
+  const learner = (await practice.tool(GetLearnerQuery, {})) as { thisSession: { onlyTopics?: string[] } };
   assert.deepEqual(learner.thisSession.onlyTopics, ['Unité 2']);
-  ep.stop();
-  await ep.persisted();
+  practice.close();
 });
 
 test('the topic of a material lives only in its job: moving it changes the job, and the list shows it', async () => {
@@ -305,14 +326,12 @@ test('a practice never shows a task of another subject, even one it listed befor
       hint: '',
     },
   ]);
-  const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
-  const ep = new PracticeEpisode(KID, null, { onView: () => {}, onFinished: () => {} });
-  await ep.chooseSubject('fr');
-  await ep.listTasks({});
-  await ep.chooseSubject('ma');
-  await assert.rejects(ep.showTask({ taskId: 't-fr' }), /Not found/);
-  ep.stop();
-  await ep.persisted();
+  const practice = await ibisPractice({});
+  await practice.tool(ChooseSubjectCommand, { subjectId: 'fr' });
+  await practice.tool(ListPracticeTasksQuery, {});
+  await practice.tool(ChooseSubjectCommand, { subjectId: 'ma' });
+  await assert.rejects(practice.tool(ShowTaskCommand, { taskId: 't-fr' }), /Not found/);
+  practice.close();
 });
 
 test('two batches of new exercises for the same topic are both added on approval', async () => {

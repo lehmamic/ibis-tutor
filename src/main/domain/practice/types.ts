@@ -88,5 +88,6 @@ export type PracticeState = {
   level?: number;
   startLevel?: number;
   repeated?: string[];
+  listed?: string[];
   [extra: string]: unknown;
 };

@@ -21,7 +21,8 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
-import type { NewWorksheet, SheetByRule } from '../../src/main/application/worksheets/makeWorksheet.ts';
+import type { ComposedSheet } from '../../src/main/application/worksheets/composeWorksheet.ts';
+import type { SheetByRule } from '../../src/main/application/worksheets/makeWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
@@ -94,7 +95,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
   );
 }
 
-export async function createWorksheet(kidId: string, input: NewWorksheet, print?: Print): Promise<WorksheetRecord> {
+export async function createWorksheet(kidId: string, input: ComposedSheet, print?: Print): Promise<WorksheetRecord> {
   const made = await mediator('ibis', print).send(ComposeWorksheetCommand, { kidId, sheet: input });
   return (await import('../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')).readWorksheet(
     kidId,

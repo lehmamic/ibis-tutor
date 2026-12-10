@@ -11,6 +11,8 @@ const storage = await import(repo + '/src/main/infrastructure/persistence/storag
 const { installPlugin } = await import(repo + '/src/main/infrastructure/claude/plugin.ts');
 const { AddGoalCommand } = await import(repo + '/src/main/application/goals/commands/AddGoal.ts');
 const { ibisTools, jobRunner, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
+const { StartIbisPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/StartIbisPractice.ts');
+const { ActInPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/ActInPractice.ts');
 const { ReturnWorksheetCommand } = await import(repo + '/src/main/application/worksheets/commands/ReturnWorksheet.ts');
 const learning = {
   ...(await import(repo + '/src/main/infrastructure/events/eventFile.ts')),
@@ -104,16 +106,6 @@ const host = new IbisHost(KID, {
     seen = v.messages.length;
   },
   openPage: (p, f) => log('📄 open page', p, f ?? ''),
-  print: async (html) => {
-    const f = path.join(home, 'print.html');
-    await fs.writeFile(f, html);
-    execFileSync(EDGE, ['--headless', '--disable-gpu', '--no-pdf-header-footer', `--print-to-pdf=${f}.pdf`, f], {
-      stdio: 'ignore',
-    });
-    return fs.readFile(f + '.pdf');
-  },
-  openFile: (f) => log('📂 would open', path.basename(f)),
-  news: () => {},
 });
 learning.setEventSink((kid, text) => (kid === KID ? host.appEvent(text) : false));
 
@@ -162,7 +154,7 @@ log('   plan:', planned.map((s) => `${s.date} ${s.kind} ${s.minutes}′`).join('
 
 const step = planned.find((s) => ['practice', 'review', 'flashcards'].includes(s.kind)) ?? planned[0];
 log('— 4. practice for step', step.title);
-await host.startPractice({ stepId: step.id });
+await mediatorFor('kid').send(StartIbisPracticeCommand, { kidId: KID, start: { stepId: step.id } });
 const answered = new Set<string>();
 const until = Date.now() + 300_000;
 while (Date.now() < until) {
@@ -180,11 +172,11 @@ while (Date.now() < until) {
     const answerWrongNowAndThen = answered.size % 4 === 1;
     const a = answerWrongNowAndThen ? '5' : answerFor(q);
     log('   🧒 answers', a, 'to', q);
-    await host.practiceAct({ type: 'answer', text: a });
+    await mediatorFor('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text: a } });
   }
   if (answered.size >= 8 && p?.status === 'waiting' && !answered.has('stop')) {
     answered.add('stop');
-    await host.practiceAct({ type: 'stop' });
+    await mediatorFor('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'stop' } });
   }
   await new Promise((r) => setTimeout(r, 800));
 }

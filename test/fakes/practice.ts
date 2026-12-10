@@ -33,6 +33,7 @@ import {
 } from '../../src/main/application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
+import type { Session } from '../../src/main/domain/kids/types.ts';
 import { MaterialJob } from '../../src/main/domain/material/MaterialJob.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeSession, PracticeState } from '../../src/main/domain/practice/types.ts';
@@ -106,6 +107,10 @@ export class InMemoryPracticeRecord implements IPracticeRecord {
 
   async read(): Promise<PracticeContent> {
     return copy(this.content);
+  }
+
+  async recentSessions(_kidId: string, count: number): Promise<Session[]> {
+    return copy(this.sessions).reverse().slice(0, count) as Session[];
   }
 
   async saveSession(_kidId: string, session: PracticeSession): Promise<string> {

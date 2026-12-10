@@ -10,6 +10,7 @@ import {
   checkConventions,
   checkEventHandlers,
   checkEventWriters,
+  checkIbisAdapters,
   checkUnitOfWork,
   findJobWriters,
   findLogicInViews,
@@ -301,6 +302,32 @@ test('the event writer check catches hand-written events and lets the allowed pl
     'infrastructure/jobs/JobRunner.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/jobs/Sneaky.ts: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)',
     'presentation/x.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the Ibis episodes are adapters: no kid data, no use cases, no global mediator', () => {
+  assert.deepEqual(checkIbisAdapters(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the Ibis adapter check catches raw reads, use cases in an episode and a global mediator', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-adapters-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('infrastructure/ibis/PracticeEpisode.ts', "const tasks = await readKidFile(kidId, 'tasks.json', []);\n");
+  put(
+    'infrastructure/ibis/IbisHost.ts',
+    "import { ShowTaskCommand } from '../../application/ibis/commands/ShowTask.ts';\n",
+  );
+  put('infrastructure/ibis/TalkEpisode.ts', "import { useMediator } from '../system/mediator.ts';\n");
+  put('infrastructure/ibis/IbisServer.ts', 'export class IbisServer {}\n');
+  put('infrastructure/content/topics.ts', "export const readTopics = () => readKidFile(kidId, 'topics.json', []);\n");
+  assert.deepEqual(checkIbisAdapters(dir).sort(), [
+    'infrastructure/ibis/IbisHost.ts: uses a command or query; an episode is only an adapter',
+    "infrastructure/ibis/PracticeEpisode.ts: reads the kid's data; the Ibis use cases read through repositories",
+    'infrastructure/ibis/TalkEpisode.ts: sends requests through a global mediator; return them to the caller',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

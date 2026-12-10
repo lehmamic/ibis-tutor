@@ -5,8 +5,8 @@ import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
+import { NO_PRACTICE } from '../submitAnswer.ts';
 import { practiceView } from '../view.ts';
-import { NO_PRACTICE } from './SubmitAnswer.ts';
 
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;

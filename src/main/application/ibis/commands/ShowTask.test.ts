@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
+import { ShowTaskCommand } from './ShowTask.ts';
+
+test('a shown task goes to the screen without its solution, and Claude gets the solution', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1', wordId: 'w-a' }), /either taskId or wordId/);
+  const shown = await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  assert.deepEqual(shown.solutions, ['sol-a1']);
+  assert.equal(shown.onScreen, 'Frage a1');
+  assert.equal(episode.view.task?.state, 'ask');
+  assert.ok(!JSON.stringify(episode.view).includes('sol-a1'));
+  const word = await w.tool(ShowTaskCommand, { wordId: 'w-a' });
+  assert.deepEqual(word.solutions, ['la mère']);
+});
+
+test('a topic practice shows only tasks and words of its topics, and never one of another subject', async () => {
+  const w = ibisWorld();
+  await w.start({ topicId: 'tp-a' });
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'b1' }), /Not found/);
+  await assert.rejects(w.tool(ShowTaskCommand, { wordId: 'w-b' }), /Not found/);
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'm1' }), /Not found/);
+});
+
+test('a finished practice shows nothing more', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  episode.finished({ summary: '', right: 0, total: 0 });
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1' }, episode), /The session is finished/);
+});

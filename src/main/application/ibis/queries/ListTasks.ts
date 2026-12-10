@@ -1,31 +1,40 @@
 import { z } from 'zod';
 
-import type { TaskFilter } from '../../abstractions/IContentLibrary.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, toolArgs } from '../../schemas.ts';
+import { kidId } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { findSubject, listTasks, type TaskList } from '../library.ts';
+import { SESSIONS_FOR_RECORD } from './ListPracticeTasks.ts';
 
-const schema = z.object({
-  kidId,
+export const listTasksArgs = {
   subjectId: z.string(),
-  filter: toolArgs<TaskFilter>(),
   stepId: z.string().optional(),
   topicId: z.string().optional(),
-});
+  topic: z.string().optional(),
+  level: z.number().int().min(1).max(5).optional(),
+  limit: z.number().int().min(1).max(60).optional(),
+};
+
+const schema = z.object({ kidId, ...listTasksArgs });
 type Input = z.output<typeof schema>;
 
-export const ListTasksQuery = defineQuery<object>()('ListTasks', schema);
+export const ListTasksQuery = defineQuery<TaskList>()('ListTasks', schema);
 
-export class ListTasksQueryHandler implements RequestHandler<Input, object> {
+export class ListTasksQueryHandler implements RequestHandler<Input, TaskList> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
     this.deps = deps;
   }
 
-  async handle(input: Input): Promise<object> {
-    const topicIds = await scopeFor(this.deps, input.kidId, input.subjectId, input);
-    return this.deps.library.listTasks(input.kidId, input.subjectId, input.filter, topicIds);
+  async handle({ kidId, subjectId, stepId, topicId, ...filter }: Input): Promise<TaskList> {
+    const topicIds = await scopeFor(this.deps, kidId, subjectId, { stepId, topicId });
+    const [content, sessions, book] = await Promise.all([
+      this.deps.record.read(kidId),
+      this.deps.record.recentSessions(kidId, SESSIONS_FOR_RECORD),
+      this.deps.topics.read(kidId),
+    ]);
+    return listTasks(content, sessions, book.list(), findSubject(content, subjectId), filter, topicIds);
   }
 }
