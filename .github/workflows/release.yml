@@ -30,6 +30,10 @@ jobs:
           case "$version" in
             *-*) case "$version" in *-alpha.*|*-beta.*) ;; *) echo "::error::Test versions must be alpha.N or beta.N (e.g. 1.2.0-beta.1), otherwise the apps do not find them."; exit 1 ;; esac ;;
           esac
+          if [ ! -s "docs/releases/$version.md" ]; then
+            echo "::error::Release notes docs/releases/$version.md are missing. Write them first (see README, Release)."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
@@ -45,6 +49,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: docs/releases
+
       - uses: actions/download-artifact@v8
         with:
           pattern: ibis-tutor-*
@@ -62,5 +70,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Ibis Tutor $VERSION" \
+            --notes-file "docs/releases/$VERSION.md" \
             --generate-notes \
             $prerelease
