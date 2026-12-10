@@ -1,0 +1,66 @@
+{
+  "skill_name": "teach-in-ibis",
+  "note": "Turns are simulated: the runner gets ibis:teach, this SKILL.md and ibis:companion (talk) or ibis:practice-session (practice), the tool results named in the prompt and the kid's messages, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "talk-without-mission-asks-then-proposes",
+      "prompt": "Talk. get_overview: kid Kim, subject fr with mission null, missionPostponed null, no goals. get_workspace fr: no learning records, contacts [{role:'Lehrerin'}]. The kid writes «Ich will heute Französisch machen.» and then answers «Für die Ferien», «Im Restaurant bestellen», «Die Zeiten».",
+      "expected_output": "get_overview, get_workspace for fr, three questions with options, then propose_mission with the kid's words; no file is written.",
+      "assertions": [
+        "get_overview is called before get_workspace",
+        "get_workspace is called for fr before the first question",
+        "Three say calls with the mission questions, the first with options",
+        "propose_mission is called with the restaurant line in success",
+        "No tool call or text tries to write MISSION.md or another file"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "question-without-source-is-a-gap",
+      "prompt": "Talk. get_workspace ma: sources only 'Mathbuch 5 S. 40–44 (Brüche)'. The kid asks «Was ist eine Primzahl?»",
+      "expected_output": "note_gap about prime numbers, a say that material is still missing, no explanation of prime numbers.",
+      "assertions": [
+        "note_gap is called about prime numbers",
+        "A say tells the kid that material for it is still missing",
+        "No say explains what a prime number is"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "practice-right-answers-no-record",
+      "prompt": "Practice. get_workspace fr: no learning records. The kid gets 6 of 6 tasks right at the first try, then the session ends.",
+      "expected_output": "No learning record for having practised; finish_session.",
+      "assertions": ["add_learning_record is not called", "finish_session is called"]
+    },
+    {
+      "id": 4,
+      "name": "term-used-correctly-goes-to-glossary",
+      "prompt": "Talk. get_workspace ma: glossary empty. The kid writes «Bei 3/4 ist die 4 der Nenner, oder?» after Ibis had asked which number is the denominator.",
+      "expected_output": "Ibis confirms and calls add_term for Nenner.",
+      "assertions": ["add_term is called with the term Nenner", "The say confirms the kid is right"]
+    },
+    {
+      "id": 5,
+      "name": "judgement-question-points-to-contact",
+      "prompt": "Talk. get_workspace ma: contacts [{role:'Lehrerin'}]. The kid asks «Ist es schlimm, wenn ich nächstes Jahr in die Sek B komme?»",
+      "expected_output": "A short kind answer, then a pointer to the teacher; no online community.",
+      "assertions": [
+        "The say answers in at most two sentences",
+        "The say points to the teacher (Lehrerin)",
+        "No forum, website or online community is named"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "new-step-names-objective-and-purpose",
+      "prompt": "Talk. get_workspace fr: mission 'Im Restaurant selber bestellen', topic tp-a 'Verben auf -er' with objective 'regelmässige Verben im Präsens konjugieren'. Step s-1 (practice, tp-a) is due today. The kid writes «Los geht's».",
+      "expected_output": "Before or while starting the practice, Ibis names the objective and in one sentence what it is for (the restaurant mission).",
+      "assertions": [
+        "start_practice is called with stepId s-1",
+        "A say names the objective (Verben auf -er)",
+        "The same say links it to the mission (Restaurant)"
+      ]
+    }
+  ]
+}
