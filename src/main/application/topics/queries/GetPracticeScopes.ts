@@ -1,0 +1,75 @@
+import { z } from 'zod';
+
+import type { PracticeScopesView, PracticeScopeView, ScopeUse } from '../../../../shared/views/practiceScopes.ts';
+import { liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from '../../../domain/topics/scope.ts';
+import type { TopicProps } from '../../../domain/topics/types.ts';
+import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { kidId } from '../../schemas.ts';
+import type { TopicDeps } from '../TopicDeps.ts';
+
+const schema = z.object({ kidId });
+type Input = z.output<typeof schema>;
+
+const USES: Record<ScopeUse, ScopeUse> = { sheet: 'sheet', screen: 'screen', flashcards: 'flashcards', mixed: 'mixed' };
+
+type Item = { subject: string; topicId?: string };
+type Kid = { topics: TopicProps[]; tasks: readonly Item[]; words: readonly Item[] };
+
+function area({ topics, tasks, words }: Kid, subject: string, topicIds: string[]): PracticeScopeView {
+  const counts = {
+    tasks: scopeItems(topics, subject, topicIds, tasks).length,
+    words: scopeItems(topics, subject, topicIds, words).length,
+  };
+  const ways = scopeWays(topics, subject, topicIds, USES, tasks, words);
+  const view = (use: ScopeUse) => ({ enough: scopeEnough(use, counts.tasks, counts.words), ...ways[use] });
+  return {
+    subject,
+    topicIds,
+    ...counts,
+    ways: { sheet: view('sheet'), screen: view('screen'), flashcards: view('flashcards'), mixed: view('mixed') },
+  };
+}
+
+export const GetPracticeScopesQuery = defineQuery<PracticeScopesView>()('GetPracticeScopes', schema);
+
+export class GetPracticeScopesQueryHandler implements RequestHandler<Input, PracticeScopesView> {
+  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>;
+
+  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>) {
+    this.deps = deps;
+  }
+
+  async handle({ kidId }: Input): Promise<PracticeScopesView> {
+    const [book, goals, content, { subjects }] = await Promise.all([
+      this.deps.topics.read(kidId),
+      this.deps.goals.read(kidId),
+      this.deps.content.read(kidId),
+      this.deps.usage.activity(kidId),
+    ]);
+    const kid: Kid = { topics: book.list(), tasks: content.tasks, words: content.words };
+    const of = <T>(list: readonly T[], key: (x: T) => string, make: (x: T) => PracticeScopeView) =>
+      Object.fromEntries(list.map((x) => [key(x), make(x)]));
+    return {
+      steps: of(
+        goals.steps.map((s) => s.state),
+        (s) => s.id,
+        (s) => area(kid, s.subject, practiceScope(kid.topics, s, goals.goal(s.goalId)?.state)),
+      ),
+      goals: of(
+        goals.goals.map((g) => g.state),
+        (g) => g.id,
+        (g) => area(kid, g.subject, practiceScope(kid.topics, undefined, g)),
+      ),
+      topics: of(
+        kid.topics,
+        (t) => t.id,
+        (t) => area(kid, t.subject, liveScope(kid.topics, [t.id])),
+      ),
+      subjects: of(
+        subjects,
+        (s) => s.id,
+        (s) => area(kid, s.id, []),
+      ),
+    };
+  }
+}

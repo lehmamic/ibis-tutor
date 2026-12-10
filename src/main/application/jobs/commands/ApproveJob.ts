@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { newSubjectName } from '../../../../shared/views/newSubject.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
+import { autoApproves } from '../autoApproval.ts';
 import { decideJob } from '../decide.ts';
 import type { JobDeps } from '../JobDeps.ts';
 
@@ -21,9 +22,8 @@ export class ApproveJobCommandHandler implements RequestHandler<Input, boolean> 
   }
 
   async handle({ kidId, jobId }: Input): Promise<boolean> {
-    if (!this.deps.mode.isAdults() || !this.deps.mode.isAdultProfile(kidId)) return false;
     const job = await this.deps.jobs.load(kidId, jobId);
-    if (!job?.isWaiting || job.state.kind === 'worksheet-check') return false;
+    if (!job?.isWaiting || !autoApproves(this.deps.mode, kidId, job.kind)) return false;
     return decideJob(this.deps, kidId, jobId, true, { name: newSubjectName(job.state), color: '' });
   }
 }

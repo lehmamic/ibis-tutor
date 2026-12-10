@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import { stumblingBlocks } from '../../../../shared/views/progress.ts';
-import { canonicalTopic, liveTopics } from '../../../../shared/views/topics.ts';
 import type { TopicStat, TopicStatsView } from '../../../../shared/views/topicStats.ts';
 import type { Session } from '../../../domain/kids/types.ts';
+import { liveTopics } from '../../../domain/topics/scope.ts';
+import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
@@ -68,7 +69,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
     const goals = goalBook.goals.map((g) => g.state);
     const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
     const record = taskRecord(sessions);
-    const tid = (id?: string) => canonicalTopic(all, id)?.id;
+    const tid = (id?: string) => canonical(all, id)?.id;
     const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
     const last = new Map<string, string>();
     const touch = (id: string | undefined, day: string) => {

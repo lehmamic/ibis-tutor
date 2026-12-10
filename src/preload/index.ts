@@ -76,6 +76,8 @@ const api = {
   mergeTopic: ask('topics:merge'),
   moveMaterial: ask('topics:moveMaterial'),
   topicStats: ask('topics:stats'),
+  topics: ask('topics:list'),
+  practiceScopes: ask('topics:scopes'),
   createWorksheet: ask('worksheets:create'),
   listWorksheets: ask('worksheets:list'),
   openWorksheet: ask('worksheets:open'),

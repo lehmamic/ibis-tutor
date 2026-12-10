@@ -1,9 +1,9 @@
 import path from 'node:path';
 
-import { sheetTopic } from '../../../shared/views/topics.ts';
 import type { ITopicUsage, TopicActivity } from '../../application/abstractions/ITopicUsage.ts';
 import type { Task } from '../../domain/content/types.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
+import { sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
 import { inbox } from '../jobs/JsonJobRepository.ts';
 import { materialList } from '../material/FileMaterialStore.ts';
 import { kidFolder, readJson, readKidFile, recentSessions } from '../persistence/storage.ts';

@@ -364,4 +364,4 @@ export function applyExceptions(violations: Violation[], exceptions: Exceptions)
 }
 
 export const formatViolations = (violations: Violation[]) =>
-  violations.map((v) => `- [${v.rule}] ${v.file}${v.target ? ` imports ${v.target}` : ''}\n  Why: ${v.why}`).join('\n');
+  violations.map((v) => `- [${v.rule}] ${v.file}${v.target ? ` -> ${v.target}` : ''}\n  Why: ${v.why}`).join('\n');

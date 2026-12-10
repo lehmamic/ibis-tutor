@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { sheetTopic } from '../../../../shared/views/topics.ts';
+import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetItemResult } from '../../../domain/worksheets/types.ts';
 import type { CheckCount } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

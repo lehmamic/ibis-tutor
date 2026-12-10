@@ -1,6 +1,7 @@
 import { Entity } from '../Entity.ts';
 import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
-import type { PracticeFinished } from './events.ts';
+import type { PracticeFinished, PracticeInterrupted } from './events.ts';
+import { type RepeatStart, repeatStart } from './repeatStart.ts';
 import type {
   AnswerOutcome,
   PracticeInfo,
@@ -305,7 +306,7 @@ export class Practice extends Entity {
     };
   }
 
-  finish(about?: { subjectName: string; covers: string }): void {
+  finish(about?: { subjectName: string; covers: string }, recovered = false): void {
     if (this.#done) return;
     if (this.info.kind === 'ibis') {
       if (this.#current?.attempts.length) this.#finished.push(this.#current);
@@ -313,6 +314,7 @@ export class Practice extends Entity {
     }
     this.#done = true;
     const runs = this.answered;
+    if (this.info.kind === 'ibis' && recovered && runs.length) return this.#interrupted(runs);
     if (this.info.kind !== 'alone' || !runs.length || !about) return;
     const event: PracticeFinished = {
       type: 'PracticeFinished',
@@ -321,6 +323,23 @@ export class Practice extends Entity {
       mode: this.info.mode === 'flashcards' ? 'flashcards' : 'mixed',
       subjectName: about.subjectName,
       covers: about.covers,
+    };
+    this.raise(event);
+  }
+
+  #interrupted(runs: readonly Readonly<Run>[]): void {
+    const i = this.info;
+    const event: PracticeInterrupted = {
+      type: 'PracticeInterrupted',
+      right: runs.filter(rightFirstTry).length,
+      total: runs.length,
+      start: repeatStart({
+        subjectId: i.subjectId ?? undefined,
+        stepId: i.stepId,
+        goalId: i.goalId,
+        topicIds: i.topicIds,
+        again: this.#extra.again as RepeatStart | undefined,
+      }),
     };
     this.raise(event);
   }

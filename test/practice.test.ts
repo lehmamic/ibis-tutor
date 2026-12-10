@@ -331,6 +331,20 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
   assert.match((await learning.takeEvents(KID))[0].text, /start_practice with \{"goalId":"g-1"\}/);
 });
 
+test('the practice view says how to start it again: the saved start, else the step, else one topic, else the subject', async () => {
+  await setUp();
+  const again = (options: ConstructorParameters<typeof PracticeEpisode>[3]) =>
+    new PracticeEpisode(KID, 'fr', noHooks(), options).view().then((v) => v.again);
+  assert.deepEqual(await again({ goalId: 'g-1', again: { goalId: 'g-1', wholeSubject: true } }), {
+    goalId: 'g-1',
+    wholeSubject: true,
+  });
+  assert.deepEqual(await again({ stepId: 's-1', topicIds: ['tp-a'] }), { stepId: 's-1' });
+  assert.deepEqual(await again({ topicIds: ['tp-a'] }), { topicId: 'tp-a' });
+  assert.deepEqual(await again({ topicIds: ['tp-a', 'tp-b'] }), { subjectId: 'fr' });
+  assert.deepEqual(await again({ goalId: 'g-1', topicIds: ['tp-a', 'tp-b'] }), { goalId: 'g-1' });
+});
+
 test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {
   await setUp();
   const session = new PracticeEpisode(KID, 'fr', noHooks());

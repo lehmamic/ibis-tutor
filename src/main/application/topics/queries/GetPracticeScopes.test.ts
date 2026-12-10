@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { topic, topicDeps } from '../../../../../test/fakes/topics.ts';
+import type { Task, Word } from '../../../../shared/views/content.ts';
+import type { GoalProps, PlanStepProps } from '../../../domain/goals/types.ts';
+import { GetPracticeScopesQueryHandler } from './GetPracticeScopes.ts';
+
+const KID = 'kim';
+
+const task = (id: string, topicId?: string, subject = 'fr') =>
+  ({ id, subject, topic: 'Tag', level: 1, kind: 'word', question: ['q'], solutions: ['a'], topicId }) as Task;
+const word = (id: string, topicId?: string) => ({ id, subject: 'fr', question: 'q', answer: 'a', topicId }) as Word;
+const goal = (id: string, topicIds: string[]): GoalProps => ({
+  id,
+  title: id,
+  subject: 'fr',
+  kind: 'topic',
+  topics: [],
+  topicIds,
+  status: 'active',
+  created: TODAY,
+});
+const step = (id: string, goalId: string, topicId?: string): PlanStepProps => ({
+  id,
+  goalId,
+  subject: 'fr',
+  date: TODAY,
+  minutes: 10,
+  kind: 'practice',
+  title: id,
+  focus: [],
+  status: 'open',
+  ...(topicId ? { topicId } : {}),
+});
+
+async function scopes() {
+  const w = topicDeps();
+  w.topics.topics.push(
+    topic('tp-a'),
+    topic('tp-old', 'fr', { mergedInto: 'tp-a' }),
+    topic('tp-b'),
+    topic('tp-m', 'ma'),
+  );
+  w.content.tasks.push(
+    task('t-1', 'tp-a'),
+    task('t-2', 'tp-old'),
+    task('t-3', 'tp-b'),
+    task('t-4', 'tp-b'),
+    task('t-5', 'tp-b'),
+    task('t-6', 'tp-b'),
+    task('t-7'),
+    task('t-m', 'tp-m', 'ma'),
+  );
+  w.content.words.push(word('w-1', 'tp-b'));
+  w.content.subjects.push({
+    id: 'fr',
+    name: 'Französisch',
+    color: '',
+    book: '',
+    level: 1,
+    stumblingBlocks: [],
+    material: 0,
+  });
+  w.goals.seed(KID, {
+    goals: [goal('g-ab', ['tp-a', 'tp-b']), goal('g-a', ['tp-old', 'tp-m'])],
+    plan: [step('s-a', 'g-ab', 'tp-old'), step('s-gone', 'g-ab', 'tp-gone'), step('s-free', 'g-ab')],
+  });
+  return new GetPracticeScopesQueryHandler(w.topicDeps).handle({ kidId: KID });
+}
+
+test("a step's area is its own topic, else its goal's topics; merged ids lead to the live topic", async () => {
+  const view = await scopes();
+  assert.deepEqual(view.steps['s-a'].topicIds, ['tp-a']);
+  assert.deepEqual(view.steps['s-gone'].topicIds, ['tp-a', 'tp-b'], 'its topic is gone: the goal topics');
+  assert.deepEqual(view.steps['s-free'].topicIds, ['tp-a', 'tp-b']);
+  assert.deepEqual([view.steps['s-a'].tasks, view.steps['s-a'].words], [2, 0]);
+});
+
+test("a goal's area holds only topics of its subject; a topic's area follows merges; a subject has no topics", async () => {
+  const view = await scopes();
+  assert.deepEqual(view.goals['g-a'].topicIds, ['tp-a']);
+  assert.deepEqual(view.topics['tp-old'].topicIds, ['tp-a']);
+  assert.deepEqual([view.topics['tp-b'].tasks, view.topics['tp-b'].words], [4, 1]);
+  assert.deepEqual(view.subjects.fr.topicIds, []);
+  assert.deepEqual([view.subjects.fr.tasks, view.subjects.fr.words], [7, 1]);
+});
+
+test('enough, thin and widen per way: a sheet needs 4 tasks, flashcards a word, and widen asks the whole subject', async () => {
+  const a = (await scopes()).topics['tp-a'].ways;
+  assert.deepEqual(a.sheet, { enough: false, thin: true, widen: true });
+  assert.deepEqual(a.flashcards, { enough: false, thin: true, widen: true });
+  assert.deepEqual(a.mixed, { enough: true, thin: false, widen: false });
+  assert.deepEqual(a.screen, { enough: true, thin: false, widen: false });
+  const b = (await scopes()).topics['tp-b'].ways;
+  assert.deepEqual(b.sheet, { enough: true, thin: false, widen: false });
+  const whole = (await scopes()).subjects.fr.ways;
+  assert.deepEqual(whole.sheet, { enough: true, thin: false, widen: false }, 'the whole subject is never thin');
+});

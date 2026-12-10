@@ -7,7 +7,6 @@ import { starsFor } from '../practice/Practice.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
-// Why: shared/views/topics.ts MIN_SHEET_TASKS repeats the minimum; a test keeps them equal.
 export const SHEET_TASKS = { min: 4, max: 20 } as const;
 
 // Why no I, O, 0, 1: they look alike in handwriting.

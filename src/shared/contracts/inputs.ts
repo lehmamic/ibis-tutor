@@ -16,6 +16,8 @@ export type IbisFormAnswer =
   | { kind: 'days'; days: Record<string, number> }
   | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> };
 
+export const MAX_GOAL_TOPICS = 10;
+
 export const IBIS_PAGES = ['today', 'plan', 'practice', 'material', 'subjects'] as const;
 
 export type IbisPage = (typeof IBIS_PAGES)[number];

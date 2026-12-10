@@ -5,6 +5,16 @@ import { createMediator, register } from '../../src/main/application/behaviors/c
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../../src/main/application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../../src/main/application/jobs/commands/DecideJob.ts';
+import { FailJobCommand, FailJobCommandHandler } from '../../src/main/application/jobs/commands/FailJob.ts';
+import {
+  FinishCheckJobCommand,
+  FinishCheckJobCommandHandler,
+} from '../../src/main/application/jobs/commands/FinishCheckJob.ts';
+import {
+  RecordJobResultCommand,
+  RecordJobResultCommandHandler,
+} from '../../src/main/application/jobs/commands/RecordJobResult.ts';
+import { StartJobRunCommand, StartJobRunCommandHandler } from '../../src/main/application/jobs/commands/StartJobRun.ts';
 import type { JobDeps } from '../../src/main/application/jobs/JobDeps.ts';
 import {
   FinishPracticeCommand,
@@ -218,6 +228,10 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
+      register(StartJobRunCommand, new StartJobRunCommandHandler(w.jobDeps)),
+      register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
+      register(FailJobCommand, new FailJobCommandHandler(w.jobDeps)),
+      register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(w.jobDeps)),
     ],
     standardBehaviors({
       logger: { debug: () => {}, error: () => {} },

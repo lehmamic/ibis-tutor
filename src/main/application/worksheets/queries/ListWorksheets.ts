@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
+import type { WorksheetListItem } from '../../../../shared/views/worksheets.ts';
+import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
@@ -8,16 +9,25 @@ import type { WorksheetDeps } from '../WorksheetDeps.ts';
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
 
-export const ListWorksheetsQuery = defineQuery<WorksheetRecord[]>()('ListWorksheets', schema);
+export const ListWorksheetsQuery = defineQuery<WorksheetListItem[]>()('ListWorksheets', schema);
 
-export class ListWorksheetsQueryHandler implements RequestHandler<Input, WorksheetRecord[]> {
-  private readonly deps: Pick<WorksheetDeps, 'worksheets'>;
+export class ListWorksheetsQueryHandler implements RequestHandler<Input, WorksheetListItem[]> {
+  private readonly deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'files'>;
 
-  constructor(deps: Pick<WorksheetDeps, 'worksheets'>) {
+  constructor(deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'files'>) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<WorksheetRecord[]> {
-    return this.deps.worksheets.list(input.kidId);
+  async handle({ kidId }: Input): Promise<WorksheetListItem[]> {
+    const [sheets, book, tasks] = await Promise.all([
+      this.deps.worksheets.list(kidId),
+      this.deps.topics.read(kidId),
+      this.deps.files.tasks(kidId),
+    ]);
+    const topics = book.list();
+    return sheets.map((sheet) => {
+      const current = sheetTopic(topics, sheet, tasks);
+      return current ? { ...sheet, currentTopicId: current.id } : sheet;
+    });
   }
 }

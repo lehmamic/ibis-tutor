@@ -1,10 +1,12 @@
 import { addDays, toDate, today } from '../../../shared/contracts/dates.ts';
 import { IBIS_PAGES, type IbisPage, type PracticeStart } from '../../../shared/contracts/inputs.ts';
 import { type IbisForm } from '../../../shared/views/ibis.ts';
-import { goalLevels, liveTopics, practiceScope, sheetTopic } from '../../../shared/views/topics.ts';
 import { GetPlanQuery } from '../../application/goals/queries/GetPlan.ts';
+import { scopeText } from '../../application/topics/scopeText.ts';
 import { type ComposedSheet, ComposeWorksheetCommand } from '../../application/worksheets/commands/ComposeWorksheet.ts';
-import { readTopics, scopeText } from '../content/topics.ts';
+import { goalLevels, liveTopics, practiceScope } from '../../domain/topics/scope.ts';
+import { sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
+import { readTopics } from '../content/topics.ts';
 import { takeEvents } from '../events/eventFile.ts';
 import * as storage from '../persistence/storage.ts';
 import { mediatorFor } from '../system/mediator.ts';

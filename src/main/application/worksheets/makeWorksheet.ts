@@ -1,15 +1,8 @@
-import {
-  canonicalTopic,
-  inScope,
-  oneTopic,
-  practiceScope,
-  sameTopic,
-  scopeEnough,
-  scopeItems,
-} from '../../../shared/views/topics.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { makeVariant, type VariantInput } from '../../domain/content/variant.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { inScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { pickTasks } from '../content/pick.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
@@ -73,7 +66,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`);
   const outer = input.wholeSubject ? [] : practiceScope(topics, step, goal);
   const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
-  const given = input.topicId ? canonicalTopic(topics, input.topicId) : undefined;
+  const given = input.topicId ? canonical(topics, input.topicId) : undefined;
   if (input.topicId && (!given || given.subject !== subject.id))
     throw new Error(
       `Unknown topic ${input.topicId} for subject ${subject.id}. Use a topic id of this subject from get_overview, or leave topicId out.`,
@@ -93,7 +86,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   // Why the scope's one topic first: so a sheet and its step never disagree.
   const topic =
     scope.length === 1
-      ? canonicalTopic(topics, scope[0])
+      ? canonical(topics, scope[0])
       : oneTopic(
           topics,
           tasks.map((t) => t.topicId),
@@ -185,7 +178,7 @@ async function topicSheet(deps: WorksheetDeps, kidId: string, topicId: string, g
     deps.files.tasks(kidId),
   ]);
   const topics = book.list();
-  const topic = canonicalTopic(topics, topicId);
+  const topic = canonical(topics, topicId);
   if (!topic) throw new KidError('Dieses Thema gibt es nicht mehr. Lade die Seite neu.');
   const subject = subjects.byId(topic.subject);
   if (!subject) throw new KidError('Das Fach dieses Themas gibt es nicht mehr.');

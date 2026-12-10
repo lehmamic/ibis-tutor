@@ -65,3 +65,14 @@ test('interrupted jobs are started again at the next start, and never hang', asy
 
   assert.equal(await jobs.resumeJobs(() => {}), 0);
 });
+
+test('a job saved after its profile was deleted fails and does not bring the folder back', async () => {
+  const { saveJob, PROFILE_GONE } = await import('../src/main/infrastructure/jobs/JsonJobRepository.ts');
+  const kid = 'kim-gone';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  await saveJob(kid, job('job-1', {}));
+  await storage.deleteKid(kid);
+  await assert.rejects(saveJob(kid, job('job-1', { status: 'failed' })), new RegExp(PROFILE_GONE));
+  assert.ok(!(await storage.listKids()).some((k) => k.id === kid));
+  await assert.rejects(import('node:fs/promises').then((fs) => fs.access(storage.kidFolder(kid))));
+});
