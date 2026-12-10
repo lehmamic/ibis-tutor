@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { CloseGapCommand } from './CloseGap.ts';
 import { NoteGapCommand } from './NoteGap.ts';
 

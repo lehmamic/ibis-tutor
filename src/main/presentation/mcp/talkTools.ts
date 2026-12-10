@@ -13,6 +13,7 @@ import {
   createWorksheetArgs,
 } from '../../application/ibis/commands/CreateIbisWorksheet.ts';
 import { openPageArgs, OpenPageCommand } from '../../application/ibis/commands/OpenPage.ts';
+import { proposeMissionArgs, ProposeMissionCommand } from '../../application/ibis/commands/ProposeMission.ts';
 import {
   startPracticeArgs,
   StartPracticeFromTalkCommand,
@@ -25,9 +26,26 @@ import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/i
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
 import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
 import {
+  addLearningRecordArgs,
+  AddLearningRecordCommand,
+} from '../../application/records/commands/AddLearningRecord.ts';
+import {
+  listLearningRecordsArgs,
+  ListLearningRecordsQuery,
+} from '../../application/records/queries/ListLearningRecords.ts';
+import {
   clarifyItemArgs,
   ClarifyWorksheetItemCommand,
 } from '../../application/worksheets/commands/ClarifyWorksheetItem.ts';
+import { addNoteArgs, AddNoteCommand } from '../../application/workspace/commands/AddNote.ts';
+import { addTermArgs, AddTermCommand } from '../../application/workspace/commands/AddTerm.ts';
+import { annotateSourceArgs, AnnotateSourceCommand } from '../../application/workspace/commands/AnnotateSource.ts';
+import { noteGapArgs, NoteGapCommand } from '../../application/workspace/commands/NoteGap.ts';
+import { updateNoteArgs, UpdateNoteCommand } from '../../application/workspace/commands/UpdateNote.ts';
+import { updateTermArgs, UpdateTermCommand } from '../../application/workspace/commands/UpdateTerm.ts';
+import { getWorkspaceArgs, GetWorkspaceQuery } from '../../application/workspace/queries/GetWorkspace.ts';
+import { listGlossaryArgs, ListGlossaryQuery } from '../../application/workspace/queries/ListGlossary.ts';
+import { listSourcesArgs, ListSourcesQuery } from '../../application/workspace/queries/ListSources.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
 
 export function registerTalkTools(server: McpServer, session: ToolSession, ibis: Mediator): void {
@@ -36,7 +54,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_overview',
-    "Everything you need to start: the kid, subjects with their topics (ids for start_practice), learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
+    "Everything you need to start: the kid (with about: what the kid tells about itself), subjects with their topics (ids for start_practice), the mission of each subject in one sentence (null: none yet; missionPostponed: the day the kid said «Später») and its number of open gaps, learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
     getOverviewArgs,
     (args) => ibis.send(GetTalkOverviewQuery, { ...own, args }),
   );
@@ -164,5 +182,89 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
     "Start a practice session with Ibis. Give the stepId of a plan step (best: it practises the step's topic, else its goal's topics), or a goalId (the goal's topics mixed, the whole subject when it has none), or a topicId (only that topic), or a subjectId. When the step's topics have nothing to practise yet, the start fails: tell the kid; only if the kid wants to practise the whole subject instead, start again with wholeSubject true. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     startPracticeArgs,
     (args) => ibis.send(StartPracticeFromTalkCommand, { ...own, args }),
+  );
+
+  tool(
+    'get_workspace',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, each topic with its objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
+    getWorkspaceArgs,
+    (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'list_learning_records',
+    'The learning records (Lernprotokoll) of the kid: numbered insights with subject, topics, kind, title, text, evidence and implications. Only active ones unless all is true. subjectId: only that subject.',
+    listLearningRecordsArgs,
+    (a) => ibis.send(ListLearningRecordsQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'add_learning_record',
+    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    addLearningRecordArgs,
+    (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'list_glossary',
+    'The glossary (Glossar) of a subject: subject words the kid uses correctly, with a short definition, words to avoid and evidence.',
+    listGlossaryArgs,
+    (a) => ibis.send(ListGlossaryQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'add_term',
+    'Add a subject word to the glossary, only after the kid used it correctly. definition: 1 to 2 sentences in plain words; avoid: words that mean the same and should not be used; evidence: where the kid used it correctly. Vocabulary of a language (Voci) is not a glossary term and is refused.',
+    addTermArgs,
+    (a) => ibis.send(AddTermCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'list_sources',
+    'The sources (Quellen) of a subject: approved material per topic with its «use for» line, the objectives of each topic, gaps (topics without a source, and gaps you reported) and contacts (teacher, parents, class).',
+    listSourcesArgs,
+    (a) => ibis.send(ListSourcesQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'note_gap',
+    'Report a gap: something the kid needs to learn that has no source yet. topicId: the topic it belongs to, if any. The parents see it.',
+    noteGapArgs,
+    (a) => ibis.send(NoteGapCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'add_note',
+    'Add a note (Notiz) about how the kid likes to learn (not what happened today: that goes into the journal). subjectId: only for that subject.',
+    addNoteArgs,
+    (a) => ibis.send(AddNoteCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'propose_mission',
+    "Show the kid a mission for a subject to confirm, with the buttons «Ja, so passt es» and «Später». Only «Ja» saves it; «Später» saves nothing and the kid may practise anyway. why: 1 to 3 sentences in the kid's words; success: what success looks like (1 to 5 lines); notNow: what is not important now; frame: only extra lines such as an exam in March (minutes per day, free days and the book come from profile and subject). The answer comes back as a [kid] (form) message. Changing an existing mission writes a learning record by itself.",
+    proposeMissionArgs,
+    (args) => ibis.send(ProposeMissionCommand, { ...own, args }),
+  );
+
+  tool(
+    'update_term',
+    'Change a glossary term (termId from list_glossary). Only the fields you send change.',
+    updateTermArgs,
+    (a) => ibis.send(UpdateTermCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'annotate_source',
+    'Write the «use for» line of a source (materialId from list_sources): what this material is good for, in one line. An empty purpose removes it.',
+    annotateSourceArgs,
+    (a) => ibis.send(AnnotateSourceCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'update_note',
+    'Change one of your notes (noteId from get_workspace). Notes of the parents stay as they are.',
+    updateNoteArgs,
+    (a) => ibis.send(UpdateNoteCommand, { ...a, ...own }),
   );
 }

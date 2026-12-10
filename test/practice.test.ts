@@ -119,11 +119,19 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const names = (await client.listTools()).tools.map((t) => t.name);
   assert.deepEqual(names.sort(), [
+    'add_learning_record',
+    'add_note',
+    'add_term',
     'choose_subject',
     'finish_session',
     'get_learner',
+    'get_workspace',
     'list_due_words',
+    'list_glossary',
+    'list_learning_records',
+    'list_sources',
     'list_tasks',
+    'note_gap',
     'say',
     'show_solution',
     'show_task',
@@ -132,6 +140,8 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const learner = JSON.parse((await call('get_learner')).text);
   assert.equal(learner.kid.nickname, 'Kim');
+  assert.equal(JSON.parse((await call('get_workspace', { subjectId: 'fr' })).text).mission, null);
+  assert.match((await call('add_note', { text: 'Mag kurze Runden.', subjectId: 'fr' })).text, /Mag kurze Runden/);
   assert.equal(learner.subjects[0].dueWords, 1);
 
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);

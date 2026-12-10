@@ -197,7 +197,13 @@ function LearnerSettings() {
     });
   }, []);
 
-  async function save(change: { nickname?: string; age?: number; grade?: string; about?: string; maxMinutes?: number }) {
+  async function save(change: {
+    nickname?: string;
+    age?: number;
+    grade?: string;
+    about?: string;
+    maxMinutes?: number;
+  }) {
     const r = await ibis.updateKid(profile.id, change);
     if (failed(r)) {
       setError(r.error);
