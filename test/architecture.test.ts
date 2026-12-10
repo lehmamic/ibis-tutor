@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { checkConventions, checkEventHandlers, checkUnitOfWork } from './architecture/conventions.ts';
+import { checkClassFiles, checkConventions, checkEventHandlers, checkUnitOfWork } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
   applyExceptions,
@@ -272,4 +272,35 @@ test('the event handler check catches a misplaced handler and a file that is no 
 test('index.ts writes no event sentence of its own any more', () => {
   const source = fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'main', 'index.ts'), 'utf8');
   assert.doesNotMatch(source, /pushEvent/);
+});
+
+test('a file with a class is named like the class', () => {
+  assert.deepEqual(checkClassFiles(path.join(ROOT, 'src')), []);
+});
+
+test('the class name check catches a misnamed file and a use case with a foreign handler', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-classes-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('main/infrastructure/ibis/IbisHost.ts', 'export class IbisHost {}\n');
+  put('main/infrastructure/ibis/host.ts', 'export class IbisHost {}\n');
+  put('main/domain/Entity.ts', 'export abstract class Entity {}\n');
+  put('main/domain/helpers.ts', 'export const x = 1;\n');
+  put('main/domain/Two.ts', 'export class One {}\nexport class Two {}\n');
+  put('main/domain/Goal.test.ts', 'class Fake {}\n');
+  put('renderer/src/Boundary.tsx', 'export class ErrorBoundary {}\n');
+  put('main/application/goals/commands/AddGoal.ts', 'export class AddGoalCommandHandler {}\n');
+  put('main/application/goals/queries/GetPlan.ts', 'export class GetPlanQueryHandler {}\n');
+  put('main/application/goals/commands/RenameGoal.ts', 'export class GoalRenamer {}\n');
+  put('main/application/goals/commands/MergeGoals/index.ts', 'export class MergeGoalsCommandHandler {}\n');
+  put('main/application/goals/commands/MergeGoals/merge.ts', 'export class Merger {}\n');
+  assert.deepEqual(checkClassFiles(dir).sort(), [
+    'main/application/goals/commands/MergeGoals/merge.ts: holds the class Merger, so the file must be called Merger.ts (one class per file, named like the class, so it is found by its name: ADR-007)',
+    'main/application/goals/commands/RenameGoal.ts: a use case file holds its handler, so its class must be called RenameGoalCommandHandler, not GoalRenamer (one class per file, named like the use case: ADR-007, ADR-001)',
+    'main/infrastructure/ibis/host.ts: holds the class IbisHost, so the file must be called IbisHost.ts (one class per file, named like the class, so it is found by its name: ADR-007)',
+    'renderer/src/Boundary.tsx: holds the class ErrorBoundary, so the file must be called ErrorBoundary.tsx (one class per file, named like the class, so it is found by its name: ADR-007)',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

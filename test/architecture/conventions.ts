@@ -1,7 +1,7 @@
 // conventions.ts – Naming rules for use cases (ADR-001): application/<aggregate>/commands/<X> exports
 // XCommand and XCommandHandler, queries/<X> exports XQuery and XQueryHandler, and the request type carries
 // a zod schema for the Validation behavior (ADR-002). Domain event handlers live in
-// application/<aggregate>/eventHandlers/ (ADR-003).
+// application/<aggregate>/eventHandlers/ (ADR-003). A file with a class is named like the class (ADR-007).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -149,6 +149,48 @@ export function checkUnitOfWork(mainDir: string): string[] {
       if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace('.', '\\.')}["']`).test(source))
         problems.push(`${file}: writes ${name}; only ${owner} may`);
     }
+  }
+  return problems;
+}
+
+// One class per file, and the file is named like its class (ADR-007): whoever looks for a class finds its file
+// by name, and a second class cannot hide in a file named after the first one. ESLint (max-classes-per-file)
+// counts the classes; this check reads the names. A use case file is named after the use case and holds its
+// handler: application/<aggregate>/commands/AddGoal.ts holds AddGoalCommandHandler (ADR-001).
+const CLASS = /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)/gm;
+// commands/AddGoal.ts, or the entry of a use case folder: commands/AddGoal/AddGoal.ts or commands/AddGoal/index.ts
+const USE_CASE_FILE = /^main\/application\/[^/]+\/(commands|queries)\/([^/.]+)(?:\.ts|\/(?:\2|index)\.ts)$/;
+
+function sourceFiles(dir: string, root = dir): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(full, root);
+    return /\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts') && !/\.test\.tsx?$/.test(e.name)
+      ? [path.relative(root, full).split(path.sep).join('/')]
+      : [];
+  });
+}
+
+export function checkClassFiles(srcDir: string): string[] {
+  const problems: string[] = [];
+  for (const file of sourceFiles(srcDir)) {
+    const names = [...fs.readFileSync(path.join(srcDir, file), 'utf8').matchAll(CLASS)].map((m) => m[1]);
+    if (names.length !== 1) continue; // none, or several: max-classes-per-file reports those
+    const [name] = names;
+    const useCase = file.match(USE_CASE_FILE);
+    if (useCase) {
+      const handler = `${useCase[2]}${useCase[1] === 'commands' ? 'Command' : 'Query'}Handler`;
+      if (name !== handler)
+        problems.push(
+          `${file}: a use case file holds its handler, so its class must be called ${handler}, not ${name} (one class per file, named like the use case: ADR-007, ADR-001)`,
+        );
+      continue;
+    }
+    const base = path.basename(file).replace(/\.tsx?$/, '');
+    if (base !== name)
+      problems.push(
+        `${file}: holds the class ${name}, so the file must be called ${name}${path.extname(file)} (one class per file, named like the class, so it is found by its name: ADR-007)`,
+      );
   }
   return problems;
 }
