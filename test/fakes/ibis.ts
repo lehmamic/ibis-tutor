@@ -19,6 +19,7 @@ import { standardBehaviors } from '../../src/main/application/behaviors/index.ts
 import { StartIbisPracticeCommand } from '../../src/main/application/ibis/commands/StartIbisPractice.ts';
 import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
 import { ibisHandlers } from '../../src/main/application/ibis/ibisHandlers.ts';
+import { workspaceHandlers } from '../../src/main/application/workspace/workspaceHandlers.ts';
 import type { Profile } from '../../src/main/domain/kids/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
@@ -31,6 +32,7 @@ import { errorsInto } from './MemoryLogger.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 import { worksheetWorld } from './worksheets.ts';
+import { workspaceDeps, workspaceParticipants, workspaceRepositories } from './workspace.ts';
 
 export const KID = 'kim';
 
@@ -259,7 +261,7 @@ const profile = (over: Partial<Profile> = {}): Profile => ({
   avatar: '🦉',
   age: 11,
   grade: '5',
-  goal: '',
+  about: '',
   maxMinutes: 40,
   freeDays: [],
   stars: 0,
@@ -341,6 +343,7 @@ export function ibisWorld() {
   let seconds = 0;
   const afterCommit = new AfterCommitQueue(errorsInto(errors));
   const commits = new FailingCommit();
+  const workspace = workspaceRepositories();
   const deps: IbisDeps = {
     ...w.practiceDeps,
     afterCommit,
@@ -367,11 +370,12 @@ export function ibisWorld() {
     },
     sheets: ws.worksheetDeps,
     logger: errorsInto(errors),
+    workspace: workspaceDeps(w, workspace, profiles, { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` }),
   };
   const events = new RecordingEventLog();
   const locks = new FakeLocks();
   const mediator: Mediator = createMediator(
-    ibisHandlers(deps),
+    [...ibisHandlers(deps), ...workspaceHandlers(deps.workspace)],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
@@ -387,6 +391,7 @@ export function ibisWorld() {
         w.progress,
         w.flashcards,
         w.content.repository,
+        ...workspaceParticipants(workspace),
         w.jobs,
         ws.worksheets,
         commits,
@@ -412,6 +417,10 @@ export function ibisWorld() {
     args: A,
     episode: { kidId: string; token: string } = host.practice() ?? host.talk,
   ): Promise<R> => as('ibis').send(type, { kidId: episode.kidId, token: episode.token, args });
+  const flat = <I, R, Raw extends { kidId: string; token: string }>(
+    type: RequestType<I, R, Raw>,
+    args: Omit<Raw, 'kidId' | 'token'>,
+  ): Promise<R> => as('ibis').send(type, { kidId: KID, token: host.talk.token, ...args } as Raw);
   return {
     ...w,
     ...ws,
@@ -425,8 +434,10 @@ export function ibisWorld() {
     events,
     locks,
     commits,
+    workspace,
     as,
     start,
     tool,
+    flat,
   };
 }

@@ -14,6 +14,7 @@ const storage = await import('../src/main/infrastructure/persistence/storage.ts'
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ibisTools, mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
 const { HandOverIbisEventsCommand } = await import('../src/main/application/ibis/commands/HandOverIbisEvents.ts');
+const { AnswerIbisFormCommand } = await import('../src/main/application/ibis/commands/AnswerIbisForm.ts');
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { addTopic } = await import('./fakes/kidTopics.ts');
 const ibis = await import('./helpers/ibis.ts');
@@ -25,7 +26,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   avatar: '🦉',
   age: 11,
   grade: '',
-  goal: '',
+  about: '',
   maxMinutes: 40,
   freeDays: [3, 6],
   stars: 0,
@@ -389,6 +390,69 @@ test('planning together: forms for time per day and for the topics', async () =>
     /Familie: neu/,
   );
   await storage.writeKidFile(KID, 'topics.json', before);
+});
+
+test('talk tools: the subject workspace (mission, records, glossary, sources, gaps, notes)', async () => {
+  const names = (await client.listTools()).tools.map((t) => t.name);
+  for (const n of [
+    'get_workspace',
+    'propose_mission',
+    'list_learning_records',
+    'add_learning_record',
+    'list_glossary',
+    'add_term',
+    'update_term',
+    'list_sources',
+    'annotate_source',
+    'note_gap',
+    'add_note',
+    'update_note',
+  ])
+    assert.ok(names.includes(n), n);
+
+  const proposed = await call('propose_mission', { subjectId: 'fr', why: 'Ferien in Paris.', success: ['Bestellen.'] });
+  assert.equal(proposed.error, false, proposed.text);
+  await mediatorFor('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });
+  const workspace = (await call('get_workspace', { subjectId: 'fr' })).json();
+  assert.equal(workspace.mission.why, 'Ferien in Paris.');
+  assert.deepEqual(workspace.frame, { maxMinutes: 40, freeDays: [3, 6], book: '' });
+
+  assert.equal(
+    (await call('add_learning_record', { subjectId: 'fr', kind: 'understood', title: 'Begleiter', text: 'Kennt le.' }))
+      .text,
+    'Saved as LR-0001.',
+  );
+  assert.deepEqual(
+    (await call('list_learning_records', { subjectId: 'fr' })).json().map((r: { id: string }) => r.id),
+    ['LR-0001'],
+  );
+
+  const term = (
+    await call('add_term', {
+      subjectId: 'fr',
+      term: 'Begleiter',
+      definition: 'Steht vor dem Nomen.',
+      evidence: 'Hat le erklärt.',
+    })
+  ).json();
+  assert.match(
+    (await call('add_term', { subjectId: 'fr', term: 'die Schwester', definition: 'x', evidence: 'y' })).text,
+    /Voci/,
+  );
+  assert.equal((await call('update_term', { termId: term.id, avoid: ['Artikelwort'] })).json().avoid[0], 'Artikelwort');
+  assert.equal((await call('list_glossary', { subjectId: 'fr' })).json().length, 1);
+
+  assert.equal((await call('note_gap', { subjectId: 'fr', text: 'Uhrzeit' })).error, false);
+  const sources = (await call('list_sources', { subjectId: 'fr' })).json();
+  assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
+  assert.match((await call('annotate_source', { materialId: 'm-x', purpose: 'Voci' })).text, /only approved material/);
+
+  const note = (await call('add_note', { text: 'Mag Lieder.' })).json();
+  assert.equal((await call('update_note', { noteId: note.id, text: 'Mag Reime.' })).json().text, 'Mag Reime.');
+  const overview = (await call('get_overview')).json();
+  assert.equal(overview.subjects.find((s: { id: string }) => s.id === 'fr').mission, 'Ferien in Paris.');
+  assert.equal((await storage.readKidFile(KID, 'records.json', [])).length, 1);
+  assert.equal((await storage.readKidFile(KID, 'notes.json', [])).length, 1);
 });
 
 test('start_practice hands the panel to the practice, also for one topic', async () => {

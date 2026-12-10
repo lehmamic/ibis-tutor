@@ -34,7 +34,7 @@ test('interrupted jobs are started again at the next start, and never hang', asy
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 20,
     freeDays: [],
     stars: 0,

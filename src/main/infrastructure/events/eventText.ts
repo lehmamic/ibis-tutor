@@ -66,7 +66,7 @@ export function eventText(event: DomainEvent): string | undefined {
       const changed = [
         e.nickname !== undefined && `name "${e.nickname}"`,
         e.grade !== undefined && `class/course "${e.grade}"`,
-        e.goal !== undefined && `goal "${e.goal}"`,
+        (e.about ?? e.goal) !== undefined && `about the kid "${e.about ?? e.goal}"`,
         e.maxMinutes !== undefined && `at most ${e.maxMinutes} minutes per day`,
         e.age !== undefined && `age ${e.age}`,
       ].filter(Boolean);

@@ -30,7 +30,7 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
   const [avatar, setAvatar] = useState(start?.avatar || DEFAULT_AVATAR);
   const [age, setAge] = useState(start?.age ?? 11);
   const [grade, setGrade] = useState(start?.grade ?? '5. Klasse');
-  const [goal, setGoal] = useState(start?.goal ?? '');
+  const [about, setAbout] = useState(start?.about ?? '');
   const [maxMinutes, setMaxMinutes] = useState(start?.maxMinutes ?? 30);
   const [subjects, setSubjects] = useState<string[]>(['fr', 'ma', 'en', 'nmg', 'de']);
   const [busy, setBusy] = useState(false);
@@ -44,7 +44,7 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
-        await onSubmit({ nickname, avatar, age, grade, goal, maxMinutes, subjects });
+        await onSubmit({ nickname, avatar, age, grade, about, maxMinutes, subjects });
       }}
     >
       <Stack>
@@ -82,8 +82,13 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
                 <input value={grade} onChange={(e) => setGrade(e.target.value)} />
               </Field>
               <Field>
-                Ziel
-                <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="z.B. Gymi" />
+                Über mich
+                <input
+                  value={about}
+                  onChange={(e) => setAbout(e.target.value)}
+                  maxLength={200}
+                  placeholder="z.B. mag Fussball und Zeichnen"
+                />
               </Field>
               <Field>
                 Höchstens Min. pro Tag

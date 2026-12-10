@@ -1,5 +1,5 @@
 import { addDays, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
-import type { IbisForm } from '../../../shared/views/ibis.ts';
+import type { IbisForm, MissionChoice } from '../../../shared/views/ibis.ts';
 import type { DayMinutes } from '../../domain/goals/DayTimes.ts';
 import type { TopicLevel } from '../../domain/goals/types.ts';
 import { goalLevels, practiceScope } from '../../domain/topics/scope.ts';
@@ -10,6 +10,7 @@ import type { IbisDeps } from './IbisDeps.ts';
 
 export type DaysForm = Extract<IbisForm, { kind: 'days' }>;
 export type TopicsForm = Extract<IbisForm, { kind: 'topics' }>;
+export type MissionForm = Extract<IbisForm, { kind: 'mission' }>;
 
 export const FORM_SHOWN = "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
 
@@ -94,4 +95,10 @@ export function topicsReply(form: TopicsForm, saved: TopicLevels, all: readonly 
     text: 'Stoff: ' + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ''}: ${t.level}`).join('; '),
     shown: rated.map((t) => `${t.name}: ${t.level}`).join(' · '),
   };
+}
+
+export function missionReply(form: MissionForm, choice: MissionChoice): FormReply {
+  return choice === 'yes'
+    ? { text: `Mission for ${form.subjectId}: yes, it is saved.`, shown: 'Ja, so passt es.' }
+    : { text: `Mission for ${form.subjectId}: later. Nothing is saved; ask again another time.`, shown: 'Später' };
 }

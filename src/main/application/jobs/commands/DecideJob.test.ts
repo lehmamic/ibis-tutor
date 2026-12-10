@@ -51,6 +51,13 @@ test('without a topic the job gets the one it suggested, else the default topic'
   assert.equal(plain.topics.topics.find((t) => t.id === plain.job().topicId)?.name, DEFAULT_TOPIC);
 });
 
+test('approved: the objectives of the page are kept on the topic, once', async () => {
+  const w = jobMediator({ topicId: 'tp-a' });
+  w.job().result!.goals = ['Ich kann meine Familie vorstellen.', 'ich kann meine familie vorstellen.'];
+  await w.decide();
+  assert.deepEqual(w.topics.topics.find((t) => t.id === 'tp-a')?.objectives, ['Ich kann meine Familie vorstellen.']);
+});
+
 test('a closed topic is current again when new material comes', async () => {
   const w = jobMediator({ topicId: 'tp-b' });
   w.topics.topics.find((t) => t.id === 'tp-b')!.status = 'done';

@@ -13,7 +13,7 @@ const schema = z.object({
   avatar: z.unknown().optional(),
   age: z.unknown().optional(),
   grade: text(30),
-  goal: text(60),
+  about: text(200),
   maxMinutes: z.unknown().optional(),
   subjects: z.unknown().optional(),
 });
@@ -37,7 +37,7 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
       avatar: checkAvatar(input.avatar),
       age: input.age,
       grade: input.grade,
-      goal: input.goal,
+      about: input.about,
       maxMinutes: input.maxMinutes,
     });
     const ticked = Array.isArray(input.subjects) ? input.subjects : [];

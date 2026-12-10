@@ -29,7 +29,7 @@ async function setUp() {
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 40,
     freeDays: [3, 6],
     stars: 0,

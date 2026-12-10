@@ -40,6 +40,7 @@ export async function decideJob(
     });
     job.settleTopic(made.id);
   }
+  book.addObjectives(job.state.topicId, job.state.result?.goals ?? []);
   job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
   const content = await deps.content.load(kidId);
   // Why: the subject counts the material once, not again after a half saved approval that brought all of it.

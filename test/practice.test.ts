@@ -41,7 +41,7 @@ async function setUp() {
     avatar: '🦉',
     age: 11,
     grade: '5. Klasse',
-    goal: '',
+    about: '',
     maxMinutes: 20,
     freeDays: [],
     stars: 0,
@@ -119,11 +119,19 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const names = (await client.listTools()).tools.map((t) => t.name);
   assert.deepEqual(names.sort(), [
+    'add_learning_record',
+    'add_note',
+    'add_term',
     'choose_subject',
     'finish_session',
     'get_learner',
+    'get_workspace',
     'list_due_words',
+    'list_glossary',
+    'list_learning_records',
+    'list_sources',
     'list_tasks',
+    'note_gap',
     'say',
     'show_solution',
     'show_task',
@@ -132,6 +140,31 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const learner = JSON.parse((await call('get_learner')).text);
   assert.equal(learner.kid.nickname, 'Kim');
+  assert.equal(JSON.parse((await call('get_workspace', { subjectId: 'fr' })).text).mission, null);
+  assert.match((await call('add_note', { text: 'Mag kurze Runden.', subjectId: 'fr' })).text, /Mag kurze Runden/);
+  assert.equal(
+    (await call('add_learning_record', { subjectId: 'fr', kind: 'understood', title: 'Begleiter', text: 'Kennt le.' }))
+      .text,
+    'Saved as LR-0001.',
+  );
+  assert.deepEqual(
+    JSON.parse((await call('list_learning_records', { subjectId: 'fr' })).text).map((r: { id: string }) => r.id),
+    ['LR-0001'],
+  );
+  const term = await call('add_term', {
+    subjectId: 'fr',
+    term: 'Begleiter',
+    definition: 'Steht vor dem Nomen.',
+    evidence: 'Hat le erklärt.',
+  });
+  assert.equal(term.error, false, term.text);
+  assert.deepEqual(
+    JSON.parse((await call('list_glossary', { subjectId: 'fr' })).text).map((t: { term: string }) => t.term),
+    ['Begleiter'],
+  );
+  assert.equal((await call('note_gap', { subjectId: 'fr', text: 'Uhrzeit' })).error, false);
+  const sources = JSON.parse((await call('list_sources', { subjectId: 'fr' })).text);
+  assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
   assert.equal(learner.subjects[0].dueWords, 1);
 
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);

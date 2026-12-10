@@ -14,7 +14,8 @@ export type MaterialChange = {
 
 export type IbisFormAnswer =
   | { kind: 'days'; days: Record<string, number> }
-  | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> };
+  | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> }
+  | { kind: 'mission'; choice: 'yes' | 'later' };
 
 export const MAX_GOAL_TOPICS = 10;
 
@@ -43,13 +44,13 @@ export type NewKid = {
   avatar: string;
   age: number;
   grade: string;
-  goal: string;
+  about: string;
   maxMinutes: number;
   subjects: SubjectId[];
 };
 
 export type KidChanges = Partial<
-  Pick<Profile, 'nickname' | 'avatar' | 'age' | 'grade' | 'goal' | 'maxMinutes' | 'freeDays'>
+  Pick<Profile, 'nickname' | 'avatar' | 'age' | 'grade' | 'about' | 'maxMinutes' | 'freeDays'>
 >;
 
 export type RendererErrorKind = 'error' | 'unhandledrejection' | 'render';

@@ -5,8 +5,10 @@ import type * as DomainGoals from '../src/main/domain/goals/types.ts';
 import type * as DomainKids from '../src/main/domain/kids/types.ts';
 import type * as DomainMaterial from '../src/main/domain/material/types.ts';
 import type * as DomainPractice from '../src/main/domain/practice/types.ts';
+import type * as DomainRecords from '../src/main/domain/records/types.ts';
 import type * as DomainTopics from '../src/main/domain/topics/types.ts';
 import type * as DomainWorksheets from '../src/main/domain/worksheets/types.ts';
+import type * as DomainWorkspace from '../src/main/domain/workspace/types.ts';
 import type * as ViewContent from '../src/shared/views/content.ts';
 import type * as ViewGoals from '../src/shared/views/goals.ts';
 import type * as ViewKids from '../src/shared/views/kids.ts';
@@ -14,6 +16,7 @@ import type * as ViewMaterial from '../src/shared/views/material.ts';
 import type * as ViewPractice from '../src/shared/views/practice.ts';
 import type * as ViewTopics from '../src/shared/views/topics.ts';
 import type * as ViewWorksheets from '../src/shared/views/worksheets.ts';
+import type * as ViewWorkspace from '../src/shared/views/workspace.ts';
 
 type Fits<D, V> = [D] extends [V] ? true : false;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -35,4 +38,10 @@ export const fits: true[] = [
   true as Fits<DomainGoals.PlanStepProps, ViewGoals.PlanStep>,
   true as Fits<DomainGoals.AppointmentProps, ViewGoals.Appointment>,
   true as Fits<DomainTopics.TopicProps, ViewTopics.Topic>,
+  true as Same<DomainWorkspace.Mission, ViewWorkspace.Mission>,
+  true as Same<DomainWorkspace.MissionEntry, ViewWorkspace.MissionEntry>,
+  true as Same<DomainWorkspace.GlossaryTerm, ViewWorkspace.GlossaryTerm>,
+  true as Same<DomainWorkspace.SourceNotesFile, ViewWorkspace.SourceNotesFile>,
+  true as Same<DomainWorkspace.Note, ViewWorkspace.Note>,
+  true as Same<DomainRecords.LearningRecord, ViewWorkspace.LearningRecord>,
 ];

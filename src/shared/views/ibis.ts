@@ -3,6 +3,7 @@ import type { Graphic, QuestionPart, Task } from './content.ts';
 import type { DayTimes, TopicLevel } from './goals.ts';
 import type { SubjectId } from './kids.ts';
 import type { TextDiff } from './practice.ts';
+import type { MissionParts } from './workspace.ts';
 
 export type TutorStatus = 'starting' | 'thinking' | 'waiting' | 'done' | 'failed';
 
@@ -59,7 +60,16 @@ export type IbisForm =
       goalId: string;
       topics: { topic: string; label?: string; level?: TopicLevel }[];
       answered?: Record<string, TopicLevel>;
+    }
+  | {
+      kind: 'mission';
+      subjectId: string;
+      subject: string;
+      mission: MissionParts;
+      answered?: { choice: MissionChoice };
     };
+
+export type MissionChoice = 'yes' | 'later';
 
 export type IbisMessage = { from: 'ibis' | 'kid' | 'app'; text: string; options?: string[]; form?: IbisForm };
 

@@ -113,6 +113,10 @@ export class TopicBook extends Entity {
     return topic;
   }
 
+  addObjectives(id: string | undefined, lines: readonly unknown[]): void {
+    this.canonical(id)?.addObjectives(lines);
+  }
+
   reopen(id: string | undefined): void {
     this.canonical(id)?.reopen();
   }
@@ -123,6 +127,7 @@ export class TopicBook extends Entity {
     if (from === into) throw new KidError('Ein Thema kann nicht in sich selbst aufgehen.');
     if (from.subject !== into.subject) throw new KidError('Nur Themen im gleichen Fach lassen sich zusammenführen.');
     from.mergeInto(into.id);
+    into.addObjectives(from.objectives);
     into.claim();
     if (from.status === 'active') into.setStatus('active');
     this.#tell({
@@ -152,6 +157,7 @@ export class TopicBook extends Entity {
       const into = this.canonical(movedTo);
       if (!into || into === topic || into.subject !== topic.subject) return 'stays';
       topic.mergeInto(into.id);
+      into.addObjectives(topic.objectives);
       this.#tell({
         type: 'TopicMerged',
         fromId: topic.id,

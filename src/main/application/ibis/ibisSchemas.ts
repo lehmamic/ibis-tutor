@@ -34,6 +34,8 @@ export const formAnswer = z.unknown().transform((v, ctx): IbisFormAnswer => {
           .map(([t, l]) => [clip(t, 120), clip(l, 10) as TopicLevel]),
       ),
     };
+  if (a.kind === 'mission' && (a.choice === 'yes' || a.choice === 'later'))
+    return { kind: 'mission', choice: a.choice };
   ctx.addIssue({ code: 'custom', message: 'Invalid form' });
   return z.NEVER;
 });

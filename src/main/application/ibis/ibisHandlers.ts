@@ -11,6 +11,7 @@ import { KidSaysCommand, KidSaysCommandHandler } from './commands/KidSays.ts';
 import { OpenIbisCommand, OpenIbisCommandHandler } from './commands/OpenIbis.ts';
 import { OpenPageCommand, OpenPageCommandHandler } from './commands/OpenPage.ts';
 import { PracticeSayCommand, PracticeSayCommandHandler } from './commands/PracticeSay.ts';
+import { ProposeMissionCommand, ProposeMissionCommandHandler } from './commands/ProposeMission.ts';
 import { SetIbisPageCommand, SetIbisPageCommandHandler } from './commands/SetIbisPage.ts';
 import { ShowSolutionCommand, ShowSolutionCommandHandler } from './commands/ShowSolution.ts';
 import { ShowTaskCommand, ShowTaskCommandHandler } from './commands/ShowTask.ts';
@@ -35,6 +36,7 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(AnswerIbisFormCommand, new AnswerIbisFormCommandHandler(deps)),
     register(AskDaysCommand, new AskDaysCommandHandler(deps)),
     register(AskTopicsCommand, new AskTopicsCommandHandler(deps)),
+    register(ProposeMissionCommand, new ProposeMissionCommandHandler(deps)),
     register(ChooseSubjectCommand, new ChooseSubjectCommandHandler(deps)),
     register(CreateIbisWorksheetCommand, new CreateIbisWorksheetCommandHandler(deps)),
     register(FinishSessionCommand, new FinishSessionCommandHandler(deps)),

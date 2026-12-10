@@ -98,3 +98,29 @@ export const TitleDot = styled(Dot)`
   width: var(--dot-lg);
   height: var(--dot-lg);
 `;
+
+export const Parts = styled.dl`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  dt {
+    font: 700 var(--text-sm) var(--font-display);
+    color: var(--muted);
+  }
+  dd {
+    margin: var(--space-1) 0 0;
+  }
+  ul {
+    margin: 0;
+    padding-left: var(--space-5);
+  }
+`;
+
+export const BulletList = styled.ul`
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+`;

@@ -4,6 +4,7 @@ import { isDue } from '../../domain/progress/flashcards.ts';
 import { scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import { scopeText } from '../topics/scopeText.ts';
+import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 
 const LAST_SESSIONS = 5;
@@ -11,13 +12,14 @@ const SOON_DAYS = 28;
 const MISTAKES_SHOWN = 4;
 
 export async function learner(deps: IbisDeps, kidId: string, practice: Practice): Promise<object> {
-  const [book, goalBook, profile, subjects, content, sessions] = await Promise.all([
+  const [book, goalBook, profile, subjects, content, sessions, briefs] = await Promise.all([
     deps.topics.read(kidId),
     deps.goals.read(kidId),
     deps.profiles.read(kidId),
     deps.subjects.read(kidId),
     deps.record.read(kidId),
     deps.record.recentSessions(kidId, LAST_SESSIONS),
+    missionBriefs(deps.workspace, kidId),
   ]);
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
@@ -26,7 +28,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
   const kid = profile.state;
   return {
     today: now,
-    kid: { nickname: kid.nickname, age: kid.age, grade: kid.grade, goal: kid.goal, maxMinutes: kid.maxMinutes },
+    kid: { nickname: kid.nickname, age: kid.age, grade: kid.grade, about: kid.about, maxMinutes: kid.maxMinutes },
     subjects: subjects.list().map((s) => {
       // Why: this session's subject counts only its scope, as list_tasks and list_due_words show it.
       const mine = <T extends { subject: string; topicId?: string }>(all: T[]) =>
@@ -37,6 +39,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
         name: s.name,
         level: s.level,
         stumblingBlocks: s.stumblingBlocks,
+        ...briefs[s.id],
         tasks: mine(content.tasks).length,
         words: own.length,
         dueWords: own.filter((w) => isDue(content.cards[w.id], now, daysBetween)).length,

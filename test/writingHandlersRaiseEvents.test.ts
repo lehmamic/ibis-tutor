@@ -239,7 +239,7 @@ function outsideGoals(
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 30,
     freeDays: [],
     stars: 0,
@@ -357,6 +357,25 @@ const QUIET: Record<
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
   'jobs/FinishCheckJob': 'step of a running job',
+  // Why quiet: Ibis reads the subject workspace at the start of every talk, and the parents' corrections are theirs
+  // (ADR-011).
+  'ibis/ProposeMission': "Ibis' own action",
+  'workspace/AddTerm': "Ibis' own action",
+  'workspace/UpdateTerm': "Ibis' own action",
+  'workspace/AnnotateSource': "Ibis' own action",
+  'workspace/NoteGap': "Ibis' own action",
+  'workspace/AddNote': "Ibis' own action",
+  'workspace/UpdateNote': "Ibis' own action",
+  'records/AddLearningRecord': "Ibis' own action",
+  'workspace/SetMission': 'app and parents',
+  'workspace/CorrectTerm': 'app and parents',
+  'workspace/SetSourcePurpose': 'app and parents',
+  'workspace/CloseGap': 'app and parents',
+  'workspace/SaveContact': 'app and parents',
+  'workspace/RemoveContact': 'app and parents',
+  'workspace/SaveNote': 'app and parents',
+  'workspace/RemoveNote': 'app and parents',
+  'records/CorrectLearningRecord': 'app and parents',
 };
 
 const CASES: Record<string, Record<string, unknown>> = {
