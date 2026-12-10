@@ -130,7 +130,9 @@ test("adults learn with the profile in the settings: kids/default for a new fold
   assert.equal(await adult.adultProfileId(), adult.ADULT_ID);
   assert.equal(settings.getSettings().adultProfile, adult.ADULT_ID);
   assert.equal((await storage.readKidFile(adult.ADULT_ID, "profile.json", null as unknown as Profile)).nickname, "");
-  assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, "subjects.json", null as unknown as Subject[]), []);
+  // no subjects.json yet: it reads as no subjects, and the first subject command writes it
+  assert.equal(await storage.readKidFile(adult.ADULT_ID, "subjects.json", null as unknown as Subject[]), null);
+  assert.deepEqual(await storage.readKidFile(adult.ADULT_ID, "subjects.json", []), []);
 
   // an older folder: migration v3 named Sam's profile. Switching to kids and back keeps it.
   await setUp();

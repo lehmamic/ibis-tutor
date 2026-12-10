@@ -6,11 +6,13 @@ import type { IDataFolderLocation } from "../abstractions/IDataFolderLocation.ts
 import type { IIbisSessions } from "../abstractions/IIbisSessions.ts";
 import type { IJobs } from "../abstractions/IJobs.ts";
 import type { IKidStore } from "../abstractions/IKidStore.ts";
+import type { ISubjectRepository } from "../abstractions/ISubjectRepository.ts";
 import type { IProfileRepository } from "../abstractions/IProfileRepository.ts";
 
 export type KidDeps = {
   kids: IKidStore;
   profiles: IProfileRepository;
+  subjects: ISubjectRepository;
   mode: IAppMode;
   ibis: IIbisSessions;
   jobs: IJobs;

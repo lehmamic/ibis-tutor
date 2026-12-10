@@ -1,5 +1,5 @@
 // JsonlEventLog.ts – Domain events go to Ibis: straight into a running talk, else into events.jsonl (learning.ts).
-import { pushEvent, saveEvent } from "./learning.ts";
+import { pushEvent, saveEvent } from "./eventFile.ts";
 import type { IEventLog } from "../../application/abstractions/IEventLog.ts";
 import type { ILogger } from "../../application/abstractions/ILogger.ts";
 import type { DomainEvent } from "../../domain/DomainEvent.ts";

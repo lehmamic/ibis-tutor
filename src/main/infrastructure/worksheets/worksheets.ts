@@ -7,7 +7,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { FSYNC, kidFolder, readKidFile } from "../persistence/storage.ts";
-import { listWorksheets, newId, writeWorksheet } from "../events/learning.ts";
+import { listWorksheets, writeWorksheet } from "./JsonWorksheetRepository.ts";
+import { newId } from "../system/ids.ts";
 import { makeVariant, type VariantInput } from "../claude/clean.ts";
 import { pickTasks } from "../../application/content/pick.ts";
 import { readTopics } from "../content/topics.ts";

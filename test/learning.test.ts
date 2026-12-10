@@ -9,7 +9,7 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-learning-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 delete process.env.IBIS_FSYNC; // these tests write to the disk for real (fsync), like the app
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const KID = "kim-learning";
 
 test("the journal returns the last entries and skips broken lines", async () => {

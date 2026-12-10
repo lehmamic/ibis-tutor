@@ -32,7 +32,8 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
     const ticked = Array.isArray(input.subjects) ? input.subjects : [];
     const chosen: Subject[] = ticked.filter((s): s is string => typeof s === "string" && Object.hasOwn(SUBJECT_TEMPLATES, s))
       .map((s) => ({ id: s, ...SUBJECT_TEMPLATES[s], book: "", level: 1, stumblingBlocks: [], material: 0 }));
-    await this.deps.kids.create(profile, chosen);
+    await this.deps.kids.create(profile);
+    await this.deps.subjects.create(id, chosen);
     return profile;
   }
 }

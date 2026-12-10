@@ -54,7 +54,7 @@ export async function finishPractice(deps: PracticeDeps, practice: Practice, opt
     const wanted = info.kind === "alone" ? practice.levelChange : options.level;
     if (subject && wanted !== undefined) {
       const level = subjectLevelAfter(subject.level, wanted);
-      if (level !== subject.level) await deps.record.writeLevel(kidId, subject.id, level);
+      if (level !== subject.level) (await deps.subjects.load(kidId)).setLevel(subject.id, level);
     }
   }
   if (ticks && step) {

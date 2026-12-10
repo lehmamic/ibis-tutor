@@ -23,6 +23,7 @@ import type { KidDeps } from "../application/kids/KidDeps.ts";
 import type { SettingsDeps } from "../application/settings/SettingsDeps.ts";
 import type { MaterialDeps } from "../application/material/MaterialDeps.ts";
 import type { IbisDeps } from "../application/ibis/IbisDeps.ts";
+import type { SubjectDeps } from "../application/subjects/SubjectDeps.ts";
 import { ContentFollowsTopicMerge } from "../application/topics/eventHandlers/ContentFollowsTopicMerge.ts";
 import { GoalsFollowTopicMerge } from "../application/topics/eventHandlers/GoalsFollowTopicMerge.ts";
 import { AddAppointmentCommand, AddAppointmentCommandHandler } from "../application/goals/commands/AddAppointment.ts";
@@ -126,12 +127,10 @@ import { accessContext } from "../infrastructure/auth/AccessContext.ts";
 import { parentsPassword } from "../infrastructure/auth/FileParentsPassword.ts";
 import { parentsLock } from "../infrastructure/auth/ParentsLock.ts";
 import { JsonPlanSettings } from "../infrastructure/catalogs/JsonPlanSettings.ts";
-import { JsonSubjectCatalog } from "../infrastructure/catalogs/JsonSubjectCatalog.ts";
 import { CliClaudeRunner } from "../infrastructure/claude/CliClaudeRunner.ts";
 import { setMathPython } from "../infrastructure/claude/claude.ts";
 import { installPlugin, requirementFiles } from "../infrastructure/claude/plugin.ts";
 import { FileTopicContent } from "../infrastructure/content/FileTopicContent.ts";
-import { jsonSubjects } from "../infrastructure/content/JsonSubjects.ts";
 import { eventLog } from "../infrastructure/events/JsonlEventLog.ts";
 import { IbisSessions } from "../infrastructure/ibis/IbisSessions.ts";
 import { contentLibrary } from "../infrastructure/ibis/library.ts";
@@ -145,6 +144,7 @@ import { appMode } from "../infrastructure/kids/SettingsAppMode.ts";
 import { fileMaterialStore } from "../infrastructure/material/FileMaterialStore.ts";
 import { dataFolder } from "../infrastructure/persistence/DataFolder.ts";
 import { JsonGoalRepository } from "../infrastructure/persistence/JsonGoalRepository.ts";
+import { JsonSubjectRepository } from "../infrastructure/persistence/JsonSubjectRepository.ts";
 import { JsonTopicRepository } from "../infrastructure/persistence/JsonTopicRepository.ts";
 import { StorageLockManager } from "../infrastructure/persistence/StorageLockManager.ts";
 import { configDir } from "../infrastructure/persistence/location.ts";
@@ -236,33 +236,35 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const goals = new JsonGoalRepository();
   const topics = new JsonTopicRepository();
   const content = new FileTopicContent();
-  const subjects = new JsonSubjectCatalog();
+  const subjects = new JsonSubjectRepository();
   const deps: GoalDeps = { goals, topics, subjects, planSettings: new JsonPlanSettings(), clock: systemClock, ids: idGenerator, actor: actors };
   const topicDeps: TopicDeps = { topics, goals, content, subjects, clock: systemClock, ids: idGenerator };
   const progress = new JsonProgressRepository();
-  const practiceDeps: PracticeDeps = { practices: runningPractices, record: new FilePracticeRecord(), progress, goals, topics, clock: systemClock };
+  const practiceDeps: PracticeDeps = { practices: runningPractices, record: new FilePracticeRecord(), progress, goals, topics, subjects, clock: systemClock };
   const jobContent = new FileJobContent();
   const jobs = new JsonJobRepository(jobContent);
-  const jobDeps: JobDeps = { jobs, content: jobContent, topics, topicContent: content, goals, mode: appMode, clock: systemClock, ids: idGenerator };
+  const jobDeps: JobDeps = { jobs, content: jobContent, subjects, topics, topicContent: content, goals, mode: appMode, clock: systemClock, ids: idGenerator };
   const access = accessContext(updates);
-  const kidDeps: KidDeps = { kids: fileKidStore, profiles: progress, mode: appMode, ibis, jobs: runner, location: dataFolder, clock: systemClock };
+  const kidDeps: KidDeps = { kids: fileKidStore, profiles: progress, subjects, mode: appMode, ibis, jobs: runner, location: dataFolder, clock: systemClock };
   const settingsDeps: SettingsDeps = {
     settings: jsonSettings, password: parentsPassword, lock: parentsLock, location: dataFolder, app: screen, mode: appMode, kids: fileKidStore,
     jobs: runner, window: screen, ibis, access, updates, setup, logger: consoleLogger,
   };
   const materialDeps: MaterialDeps = {
-    material: fileMaterialStore, subjects: jsonSubjects, worksheets: fileWorksheets(screen), jobs: runner, window: screen, files: screen, events: eventLog, actor: actors,
+    material: fileMaterialStore, worksheets: fileWorksheets(screen), jobs: runner, window: screen, files: screen, events: eventLog, actor: actors,
   };
+  const subjectDeps: SubjectDeps = { subjects };
   const ibisDeps: IbisDeps = { ibis, library: contentLibrary };
   const behaviors = standardBehaviors({
     logger: consoleLogger,
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // topics before goals: a goal never points to a topic that is not saved yet; the running practice last, so a
-    // practice is gone from its file only once what it counted is saved; jobs after topics, so an approved job
-    // never points to a topic that is not saved
-    participants: [topics, goals, progress, jobs, runningPractices],
+    // subjects first: a topic or a job never points to a subject that is not saved yet; topics before goals: a goal
+    // never points to a topic that is not saved yet; the running practice last, so a practice is gone from its file
+    // only once what it counted is saved; jobs after topics, so an approved job never points to a topic that is not
+    // saved
+    participants: [subjects, topics, goals, progress, jobs, runningPractices],
     events: eventLog,
     eventHandlers: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals)],
     access,
@@ -323,7 +325,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(settingsDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
-      register(AddSubjectCommand, new AddSubjectCommandHandler(materialDeps)),
+      register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),

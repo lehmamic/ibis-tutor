@@ -74,7 +74,7 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 //   profile (kid/profile)    profile.json (stars, streak, name …); a practice that ends takes it last
 //   running practice         tutor/alone.json, tutor/current.json (in memory, the file is the copy for a crash)
 //   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
-//   events (learning.ts)     events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it
+//   events (eventFile.ts)    events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it
 // The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
 // Holding two: always content before plan (a topic merge moves goals and steps along), never the other way, and
 // the profile last (nothing that holds it takes another one).

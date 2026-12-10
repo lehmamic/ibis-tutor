@@ -48,7 +48,7 @@ function world() {
   const kids: IKidStore = {
     list: async () => [...profiles.values()],
     exists: async (id) => profiles.has(id),
-    create: async (p, subjects) => { created.push({ profile: p, subjects }); profiles.set(p.id, p); },
+    create: async (p) => { created.push({ profile: p, subjects: [] }); profiles.set(p.id, p); },
     remove: async (id) => { profiles.delete(id); },
     read: (async (id: string, _name: string, fallback: unknown) => (profiles.has(id) ? { ...profiles.get(id)! } : fallback)) as IKidStore["read"],
     recentSessions: async () => [],
@@ -85,7 +85,9 @@ function world() {
     returnWorksheet: async () => ({}),
   };
   const deps = {
-    kids, profiles: profileRepo, mode: appMode, ibis, jobs, location: {
+    kids, profiles: profileRepo, mode: appMode, ibis, jobs,
+    subjects: { create: async (id: string, subjects: unknown[]) => { const kid = created.find((c) => c.profile.id === id); if (kid) kid.subjects = subjects; } },
+    location: {
       ...folder,
       setMoving: (m: boolean) => { folder.moving = m; },
       chosenLock: () => null, refreshLock: async () => {}, forgetChosen: async () => {},

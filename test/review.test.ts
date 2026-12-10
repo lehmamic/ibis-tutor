@@ -9,7 +9,7 @@ import type { ConversationJob } from "../src/main/infrastructure/claude/claude.t
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-review-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const goals = await import("./helpers/goals.ts");
 const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const { addDays, today } = await import("../src/shared/contracts/dates.ts");

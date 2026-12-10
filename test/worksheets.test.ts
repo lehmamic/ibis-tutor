@@ -188,7 +188,7 @@ test("a check that was interrupted is started again at the next start", async ()
   const sheet = await sheetWithTasks();
   sheet.status = "returned";
   sheet.scan = sheet.id + "-scan.jpg"; // the photo is missing: the job ends with a clear error instead of hanging
-  const { writeWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
+  const { writeWorksheet } = await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts");
   await writeWorksheet(KID, sheet);
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-77.json"), { id: "job-77", kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: "ma", subject: "Mathe", title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() });
   assert.ok((await jobs.resumeJobs(() => {})) >= 1);
@@ -263,7 +263,7 @@ test("a free sheet that comes back checked ticks off the matching step", async (
   assert.equal(saved.stepId, "s-free");
   assert.equal(saved.goalId, "g-1");
   assert.equal(saved.tasks.filter((t) => !t.correct).length, 1); // the mistake counts as a stumbling block
-  const { readWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
+  const { readWorksheet } = await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts");
   assert.equal((await readWorksheet(KID, sheet.id))?.stepId, "s-free");
 });
 

@@ -26,6 +26,7 @@ import { NextTaskCommand, NextTaskCommandHandler } from "../../src/main/applicat
 import { StartPracticeCommand, StartPracticeCommandHandler } from "../../src/main/application/practice/commands/StartPractice.ts";
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from "../../src/main/application/practice/commands/SubmitAnswer.ts";
 import { FakeLocks, RecordingEventLog } from "./goals.ts";
+import { InMemorySubjectRepository, subject } from "./subjects.ts";
 import { topicDeps } from "./topics.ts";
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -95,10 +96,6 @@ export class InMemoryPracticeRecord implements IPracticeRecord {
     this.content.cards = copy(cards);
   }
 
-  async writeLevel(_kidId: string, subjectId: string, level: number): Promise<void> {
-    const s = this.content.subjects.find((x) => x.id === subjectId);
-    if (s) s.level = level;
-  }
 }
 
 export const progressProps = (over: Partial<ProgressProps> = {}): ProgressProps => ({ stars: 0, streak: 0, lastDay: null, badges: [], ...over });
@@ -125,7 +122,13 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const practices = new InMemoryRunningPractices();
   const record = new InMemoryPracticeRecord();
   const progress = new InMemoryProgressRepository();
-  const practiceDeps: PracticeDeps = { practices, record, progress, goals: world.goals, topics: world.topics, clock: world.deps.clock };
+  // The practice record reads the same subjects the repository writes (subjects.json).
+  const subjects = new InMemorySubjectRepository({
+    get: () => record.content.subjects as Subject[],
+    set: (list) => { record.content.subjects = list; },
+  });
+  subjects.subjects = [subject("fr", "Französisch")];
+  const practiceDeps: PracticeDeps = { practices, record, progress, goals: world.goals, topics: world.topics, subjects, clock: world.deps.clock };
   const jobContent = new InMemoryJobContent();
   const jobs = new InMemoryJobRepository(jobContent);
   const mode = { adults: false, adultProfile: "" };
@@ -136,8 +139,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     adultProfileId: async () => mode.adultProfile,
     knownAdultProfile: async () => mode.adultProfile || null,
   };
-  const jobDeps: JobDeps = { jobs, content: jobContent, topics: world.topics, topicContent: world.content, goals: world.goals, mode: appMode, clock: world.deps.clock, ids: world.deps.ids };
-  return { ...world, practices, record, progress, practiceDeps, jobs, jobContent, mode, jobDeps };
+  const jobDeps: JobDeps = { jobs, content: jobContent, subjects, topics: world.topics, topicContent: world.content, goals: world.goals, mode: appMode, clock: world.deps.clock, ids: world.deps.ids };
+  return { ...world, practices, record, progress, subjects, practiceDeps, jobs, jobContent, mode, jobDeps };
 }
 
 export class InMemoryJobRepository implements IJobRepository {
@@ -188,7 +191,6 @@ export class InMemoryJobRepository implements IJobRepository {
 
 export class InMemoryJobContent implements IJobContent {
   kids = new Set(["kim"]);
-  subjects: Subject[] = [{ id: "fr", name: "Französisch", color: "", book: "", level: 1, stumblingBlocks: [], material: 0 } as Subject];
   // How often each job's words and tasks were added.
   readonly added: string[] = [];
 
@@ -196,12 +198,8 @@ export class InMemoryJobContent implements IJobContent {
     return this.kids.has(kidId);
   }
 
-  async findOrMakeSubject(_kidId: string, input: { name: string }): Promise<Subject> {
-    const found = this.subjects.find((s) => s.name.toLowerCase() === input.name.trim().toLowerCase());
-    if (found) return found;
-    const made = { id: input.name.trim().toLowerCase(), name: input.name.trim(), color: "", book: "", level: 1, stumblingBlocks: [], material: 0 } as Subject;
-    this.subjects.push(made);
-    return made;
+  async inPractice(_kidId: string, job: Readonly<Job>): Promise<boolean> {
+    return this.added.includes(job.id);
   }
 
   async addToPractice(_kidId: string, job: Readonly<Job>): Promise<void> {
@@ -235,7 +233,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.topics, w.goals, w.progress, w.jobs, w.practices],
+      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, w.practices],
       events,
       eventHandlers: w.eventHandlers,
     }),

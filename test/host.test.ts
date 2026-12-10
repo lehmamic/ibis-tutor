@@ -10,7 +10,7 @@ import type { IbisView } from "../src/shared/views/ibis.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-host-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const transcript = await import("../src/main/infrastructure/ibis/transcript.ts");
 await import("../src/main/presentation/compositionRoot.ts"); // plugs the mediator in (a practice saves through it)

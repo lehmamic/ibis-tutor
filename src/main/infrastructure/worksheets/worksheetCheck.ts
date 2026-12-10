@@ -11,7 +11,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import * as storage from "../persistence/storage.ts";
 import type { IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
-import { listWorksheets, readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { listWorksheets, readWorksheet, writeWorksheet } from "./JsonWorksheetRepository.ts";
 import { eventLog } from "../events/JsonlEventLog.ts";
 import { mediatorFor } from "../system/mediator.ts";
 import { UpdatePlanStepCommand } from "../../application/goals/commands/UpdatePlanStep.ts";

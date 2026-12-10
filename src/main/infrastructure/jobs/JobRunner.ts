@@ -12,7 +12,7 @@ import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFil
 import { jsonFromText } from "../claude/claude.ts";
 import { safeSvg } from "../../domain/svg.ts";
 import { clean } from "../claude/clean.ts";
-import { readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { readWorksheet, writeWorksheet } from "../worksheets/JsonWorksheetRepository.ts";
 import { eventLog } from "../events/JsonlEventLog.ts";
 import { addEntryNow, type MaterialSource } from "../material/material.ts";
 import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/worksheetCheck.ts";

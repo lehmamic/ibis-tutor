@@ -254,7 +254,7 @@ test("merging leaves worksheets alone: their old topic id leads to the new topic
   await setUp();
   const a = await kidTopics.addTopic(KID, "fr", "Unité 1");
   const b = await kidTopics.addTopic(KID, "fr", "Unité 2");
-  const { writeWorksheet, readWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
+  const { writeWorksheet, readWorksheet } = await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts");
   await writeWorksheet(KID, { id: "ws-1", code: "A1B", subject: "fr", title: "Unité 1", topicId: a.id, test: false, tasks: [], created: "2026-12-01", status: "returned" });
   await kidTopics.mergeTopic(KID, a.id, b.id);
   const sheet = (await readWorksheet(KID, "ws-1"))!;

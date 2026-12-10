@@ -214,7 +214,7 @@ test("test mode: one try, no feedback until the end, saved as practice test", as
 
 test("an interrupted practice is saved at the next start", async () => {
   await setUp();
-  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
   const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks());
@@ -233,7 +233,7 @@ test("an interrupted practice is saved at the next start", async () => {
 
 test("after an interruption Ibis is told to go on in the same scope: a goal stays a goal", async () => {
   await setUp();
-  const learning = await import("../src/main/infrastructure/events/learning.ts");
+  const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
   const { recoverPractice } = await import("../src/main/infrastructure/ibis/practice.ts");
   await learning.takeEvents(KID);
   const session = new PracticeEpisode(KID, "fr", noHooks(), { goalId: "g-1", again: { goalId: "g-1" } }); // a goal without topics: the whole subject, but still the goal

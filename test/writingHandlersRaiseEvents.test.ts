@@ -81,7 +81,7 @@ function world() {
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.topics, w.goals, w.progress, w.jobs, w.practices, profiles],
+      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, w.practices, profiles],
       events,
       eventHandlers: w.eventHandlers,
     }),
@@ -112,14 +112,13 @@ function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEven
   } as unknown as KidDeps;
   const materialDeps = {
     material: { correct: async (_k: string, materialId: string) => ({ id: materialId, jobId: "job-1", subject: "fr", topicId: "tp-a" }) },
-    subjects: { add: async (_k: string, input: { name: string }) => ({ id: "ma", name: input.name }) },
     worksheets: { fallback: async () => ({ id: "ws-1", code: "A1B2", title: "Blatt" }), pdf: () => "ws-1.pdf" },
     jobs: { makeExercises: async () => ({ id: "job-2", topicId: "tp-a" }) },
     window: { news() {} }, files: { open() {} }, events, actor: w.actor, ibis: { host: unused },
   } as unknown as MaterialDeps;
   return [
     register(UpdateProfileCommand, new UpdateProfileCommandHandler(kidDeps)),
-    register(AddSubjectCommand, new AddSubjectCommandHandler(materialDeps)),
+    register(AddSubjectCommand, new AddSubjectCommandHandler({ subjects: w.subjects })),
     register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
     register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
     register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(materialDeps)),

@@ -11,7 +11,7 @@
 // Every word and task made from material knows it by materialId and jobId.
 
 import { locked, practiceLock, readKidFile, recentSessions, writeKidFile } from "../persistence/storage.ts";
-import { newId } from "../events/learning.ts";
+import { newId } from "../system/ids.ts";
 import { inbox, saveJob } from "../jobs/JsonJobRepository.ts";
 import { DEFAULT_TOPIC, GONE, cleanTopicName, dropIfEmpty, findOrMakeTopic, findTopic, moveMaterialNow, readTopics } from "../content/topics.ts";
 import { findOrMakeSubjectNow, moveMaterialCountNow } from "../content/subjects.ts";
