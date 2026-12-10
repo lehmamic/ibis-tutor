@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["vite/client"] },
-  "include": ["src/renderer/src", "src/shared"]
+  "include": ["src/renderer/src", "src/shared"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

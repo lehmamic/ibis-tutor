@@ -11,6 +11,9 @@ export type UseCase = { aggregate: string; kind: "command" | "query"; name: stri
 
 const KINDS = { commands: "command", queries: "query" } as const;
 
+// A use case's test (`AddGoal.test.ts`) sits next to it and is neither a use case nor app code.
+const TEST = /\.test\.ts$/;
+
 const dirs = (dir: string) =>
   fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
 
@@ -26,7 +29,7 @@ export function findUseCases(applicationDir: string): UseCase[] {
         if (entry.isDirectory()) {
           const file = [`${entry.name}.ts`, "index.ts"].map((f) => path.join(base, entry.name, f)).find((f) => fs.existsSync(f));
           found.push({ aggregate, kind, name: entry.name, file, at });
-        } else if (/\.ts$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
+        } else if (/\.ts$/.test(entry.name) && !entry.name.endsWith(".d.ts") && !TEST.test(entry.name)) {
           found.push({ aggregate, kind, name: entry.name.replace(/\.ts$/, ""), file: path.join(base, entry.name), at });
         }
       }
@@ -69,7 +72,7 @@ function tsFiles(dir: string, root = dir): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) return tsFiles(full, root);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".d.ts") ? [path.relative(root, full).split(path.sep).join("/")] : [];
+    return e.name.endsWith(".ts") && !e.name.endsWith(".d.ts") && !TEST.test(e.name) ? [path.relative(root, full).split(path.sep).join("/")] : [];
   });
 }
 

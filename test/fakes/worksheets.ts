@@ -1,4 +1,5 @@
 // worksheets.ts – In-memory stand-ins for the worksheets and their files, and the worksheet deps of a practice world.
+// worksheetMediator wires the worksheet use cases through the real behaviors for their tests.
 import type { IWorksheetFiles } from "../../src/main/application/abstractions/IWorksheetFiles.ts";
 import type { IWorksheetRepository } from "../../src/main/application/abstractions/IWorksheetRepository.ts";
 import type { WorksheetDeps } from "../../src/main/application/worksheets/WorksheetDeps.ts";
@@ -7,7 +8,17 @@ import type { Task } from "../../src/main/domain/content/types.ts";
 import type { Session, SessionTask } from "../../src/main/domain/kids/types.ts";
 import { Worksheet } from "../../src/main/domain/worksheets/Worksheet.ts";
 import type { WorksheetRecord } from "../../src/main/domain/worksheets/types.ts";
-import type { practiceWorld } from "./practice.ts";
+import { practiceWorld } from "./practice.ts";
+import { createMediator, register } from "../../src/main/application/behaviors/createMediator.ts";
+import { standardBehaviors } from "../../src/main/application/behaviors/index.ts";
+import { StartQueuedJob } from "../../src/main/application/jobs/eventHandlers/StartQueuedJob.ts";
+import { ClarifyWorksheetItemCommand, ClarifyWorksheetItemCommandHandler } from "../../src/main/application/worksheets/commands/ClarifyWorksheetItem.ts";
+import { ComposeWorksheetCommand, ComposeWorksheetCommandHandler } from "../../src/main/application/worksheets/commands/ComposeWorksheet.ts";
+import { CreateWorksheetCommand, CreateWorksheetCommandHandler } from "../../src/main/application/worksheets/commands/CreateWorksheet.ts";
+import { RecordWorksheetCheckCommand, RecordWorksheetCheckCommandHandler } from "../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts";
+import { ReturnWorksheetCommand, ReturnWorksheetCommandHandler } from "../../src/main/application/worksheets/commands/ReturnWorksheet.ts";
+import { FakeLocks, RecordingEventLog, TODAY } from "./goals.ts";
+import { topic } from "./topics.ts";
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -104,4 +115,39 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>) {
     subjects: w.subjects, topics: w.topics, goals: w.goals, progress: w.progress, jobs: w.jobs, clock: w.deps.clock, ids: w.deps.ids, actor: w.actor,
   };
   return { worksheets, files, opened, news, worksheetDeps: deps };
+}
+
+const KID = "kim";
+
+export function worksheetMediator() {
+  const w = practiceWorld();
+  const ws = worksheetWorld(w);
+  const events = new RecordingEventLog();
+  const started: string[] = [];
+  const order: string[] = [];
+  const jobs = { start: (_kidId: string, jobId: string) => { order.push("start"); started.push(jobId); } };
+  const commit = w.jobs.commit.bind(w.jobs);
+  w.jobs.commit = async (kidId: string) => { order.push("commit"); await commit(kidId); };
+  const mediator = createMediator(
+    [
+      register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(ws.worksheetDeps)),
+      register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(ws.worksheetDeps)),
+      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(ws.worksheetDeps)),
+      register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(ws.worksheetDeps)),
+    ],
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} }, actor: w.actor, folder: { missing: false, moving: false }, locks: new FakeLocks(),
+      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, ws.worksheets, w.practices], events,
+      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, ws.worksheetDeps.window)],
+    }),
+  );
+  w.topics.topics.push(topic("tp-a"));
+  w.goals.seed(KID, {
+    goals: [{ id: "g-1", title: "Unité 2", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: TODAY }],
+    plan: [{ id: "s-1", goalId: "g-1", subject: "fr", date: "2026-12-09", minutes: 15, kind: "worksheet", title: "Blatt", focus: [], status: "open" }],
+    appointments: [],
+  });
+  const raised = () => events.written.flatMap((e) => e.events.map((x) => x.type));
+  return { w, ws, mediator, events, raised, started, order };
 }

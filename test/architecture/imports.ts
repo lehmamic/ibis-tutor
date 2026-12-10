@@ -18,6 +18,7 @@ export type Area =
   | "shared-contracts"
   | "shared-views"
   | "shared-legacy"
+  | "test"
   | "outside";
 
 export type Import =
@@ -40,6 +41,7 @@ export type Rule = {
 };
 
 const SOURCE = /\.(ts|tsx)$/;
+const TEST = /\.test\.tsx?$/;
 
 export function listSources(root: string, dir = "src"): string[] {
   const found: string[] = [];
@@ -54,7 +56,10 @@ export function listSources(root: string, dir = "src"): string[] {
   return found.sort();
 }
 
+// A test sits next to the file it tests (`Goal.test.ts` beside `Goal.ts`) or in test/. Tests keep no layer rule: they
+// may reach the fakes in test/ and wire what they need. Only the rule "no-test-code" looks at them.
 export function areaOf(file: string): Area {
+  if (TEST.test(file) || file.startsWith("test/")) return "test";
   if (file === "src/main/index.ts") return "entry";
   for (const layer of ["domain", "application", "infrastructure", "presentation"] as const) {
     if (file.startsWith(`src/main/${layer}/`)) return layer;
@@ -228,7 +233,15 @@ const isMediatorOrRequest = (i: Extract<Import, { kind: "file" }>) =>
 const IN_LAYER_WHY = "Every file of the main process lives in one of the four layers, so its place says what it may know.";
 const SHARED_WHY = "Shared code is either a contract both sides agree on or a view the window shows; its folder says which.";
 
+const TEST_CODE_WHY = "Tests and their fakes are not part of the app: code the app runs never imports them, so the build never needs them.";
+
 export const RULES: Rule[] = [
+  layerRule(
+    "no-test-code",
+    ["domain", "application", "infrastructure", "presentation", "entry", "legacy-main", "renderer", "preload", ...SHARED],
+    TEST_CODE_WHY,
+    (i) => !(i.kind === "file" && i.area === "test"),
+  ),
   {
     id: "main-in-layer",
     why: IN_LAYER_WHY,
