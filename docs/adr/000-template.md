@@ -1,16 +1,21 @@
-# ADR-NNN: <title as a short decision>
+# ADR-NNN: Title
 
-- **Status:** Proposed | Accepted | Superseded by ADR-NNN
-- **Date:** YYYY-MM-DD
+Short noun phrase describing the decision, e.g. "Use Firebase for authentication" or "Deploy on Vercel with serverless functions".
+
+## Status
+
+Proposed | Accepted | Deprecated | Superseded by ADR-NNN (linked to that record)
 
 ## Context
 
-What problem do we solve? Which forces are at work (code, children, parents, Claude, operations)? Which alternatives were there, and why do they not fit? Facts only, no judgement.
+Describe the forces at play, technological, political, social, and project-specific. Present facts in neutral language. Identify the tensions between competing forces that make this decision necessary.
 
 ## Decision
 
-What we do, in active voice: "We …". One to three paragraphs or a short list.
+We will ...
+
+State the response to these forces in full sentences, active voice. This is the core of the record.
 
 ## Consequences
 
-What gets easier, what gets harder? What do we have to keep in mind from now on? Good and bad consequences, equally honest.
+Document all resulting outcomes, positive, negative, and neutral. Describe how this decision affects future work on the project.
