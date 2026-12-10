@@ -1,17 +1,20 @@
 import { daysBetween, today } from '../../../shared/contracts/dates.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TutorView } from '../../../shared/views/ibis.ts';
-import { canonicalTopic, repeatStart, sameTopic, scopeItems } from '../../../shared/views/topics.ts';
 import { wordTask } from '../../application/content/pick.ts';
 import { FinishPracticeCommand } from '../../application/practice/commands/FinishPractice.ts';
 import { SubmitAnswerCommand } from '../../application/practice/commands/SubmitAnswer.ts';
+import { scopeText } from '../../application/topics/scopeText.ts';
 import type { QuestionPart, Task } from '../../domain/content/types.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { Practice, rightFirstTry } from '../../domain/practice/Practice.ts';
+import { repeatStart } from '../../domain/practice/repeatStart.ts';
 import { isDue } from '../../domain/progress/flashcards.ts';
+import { sameTopic, scopeItems } from '../../domain/topics/scope.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import { makeVariant } from '../claude/clean.ts';
-import { readTopics, scopeText } from '../content/topics.ts';
+import { readTopics } from '../content/topics.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import * as storage from '../persistence/storage.ts';
 import { runningPractices } from '../practice/FileRunningPractices.ts';
@@ -291,7 +294,7 @@ export class PracticeEpisode extends Episode {
 
   private async topicNames(): Promise<string[]> {
     const topics = await readTopics(this.kidId);
-    return this.topicIds.map((id) => canonicalTopic(topics, id)?.name).filter((n): n is string => !!n);
+    return this.topicIds.map((id) => canonical(topics, id)?.name).filter((n): n is string => !!n);
   }
   private async allowed(subjectId: string): Promise<(x: { id: string; subject: string; topicId?: string }) => boolean> {
     const topics = this.topicIds.length ? await readTopics(this.kidId) : [];
@@ -431,7 +434,13 @@ export class PracticeEpisode extends Episode {
       mode: this.mode,
       stepId: this.stepId,
       ...(this.topicIds.length === 1 ? { topicId: this.topicIds[0] } : {}),
-      again: this.again,
+      again: repeatStart({
+        subjectId: s?.id,
+        stepId: this.stepId,
+        goalId: this.goalId,
+        topicIds: this.topicIds,
+        again: this.again,
+      }),
       startedAt: this.startedAt,
       coach: this.coach,
       kidQuestion: this.kidQuestion,

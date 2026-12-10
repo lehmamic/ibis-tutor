@@ -4,11 +4,11 @@ import path from 'node:path';
 
 import { MATERIAL_FILE, savedName, uploadedName } from '../../../shared/contracts/material.ts';
 import type { MaterialTree } from '../../../shared/views/material.ts';
-import { canonicalTopic } from '../../../shared/views/topics.ts';
 import type { IMaterialStore } from '../../application/abstractions/IMaterialStore.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { materialView } from '../../domain/material/MaterialEntry.ts';
 import type { MaterialEntry } from '../../domain/material/types.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import { inbox } from '../jobs/JsonJobRepository.ts';
 import { FSYNC, kidFolder, readKidFile, recentSessions, syncFolder, writeKidFile } from '../persistence/storage.ts';
 
@@ -44,8 +44,7 @@ async function materialOverview(kidId: string): Promise<MaterialTree> {
   for (const e of list.slice().sort((a, b) => b.created.localeCompare(a.created))) {
     const subject = subjects.find((s) => s.id === e.subject)?.name ?? 'Ohne Fach';
     const suggested = jobs.find((j) => j.id === e.jobId)?.suggestedTopic;
-    const topic =
-      canonicalTopic(topicList, e.topicId)?.name || (suggested ? suggested + ' (neues Thema)' : 'Allgemein');
+    const topic = canonical(topicList, e.topicId)?.name || (suggested ? suggested + ' (neues Thema)' : 'Allgemein');
     const done = tasks
       .filter((t) => t.materialId === e.id)
       .map((t) => record[t.id])

@@ -27,9 +27,9 @@ import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
 import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
 import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
+import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
 import { TopicBookSessions } from '../../src/main/infrastructure/persistence/TopicBookSessions.ts';
-import type { Topic } from '../../src/shared/views/topics.ts';
 
 // Why: a Monday, the first day of the week by default.
 export const TODAY = '2026-12-07';
@@ -59,7 +59,7 @@ export class InMemoryGoalRepository extends GoalBookSessions {
 }
 
 export class InMemoryTopicRepository extends TopicBookSessions {
-  readonly topics: Topic[] = [];
+  readonly topics: TopicProps[] = [];
   made = 0;
 
   protected async readFiles(): Promise<TopicFiles> {

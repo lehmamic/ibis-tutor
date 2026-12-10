@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 import { z } from 'zod';
 
-import { type Comment, findComments } from './imports.ts';
+import { type Comment, findComments, type Violation } from './imports.ts';
 
 export type UseCase = { aggregate: string; kind: 'command' | 'query'; name: string; file?: string; at: string };
 
@@ -229,4 +229,24 @@ export function checkComments(root: string, dirs = ['src', 'test', 'scripts']): 
       ),
     ),
   );
+}
+
+const VIEWS_DIR = path.join('src', 'shared', 'views');
+
+export const VIEWS_NO_LOGIC = {
+  id: 'views-no-logic',
+  why: 'A view is only a shape the window shows. Rules live in the domain and reach the window as query results, so they exist once.',
+};
+
+export async function findLogicInViews(root: string): Promise<Violation[]> {
+  const dir = path.join(root, VIEWS_DIR);
+  const found: Violation[] = [];
+  for (const name of tsFiles(dir).sort()) {
+    const file = path.posix.join('src/shared/views', name);
+    const exports = (await import(pathToFileURL(path.join(dir, name)).href)) as Record<string, unknown>;
+    for (const [exported, value] of Object.entries(exports))
+      if (typeof value === 'function')
+        found.push({ rule: VIEWS_NO_LOGIC.id, file, target: exported, why: VIEWS_NO_LOGIC.why });
+  }
+  return found;
 }

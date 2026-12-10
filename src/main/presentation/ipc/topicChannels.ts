@@ -4,6 +4,8 @@ import { MergeTopicsCommand } from '../../application/topics/commands/MergeTopic
 import { MoveMaterialCommand } from '../../application/topics/commands/MoveMaterial.ts';
 import { RenameTopicCommand } from '../../application/topics/commands/RenameTopic.ts';
 import { SetTopicStatusCommand } from '../../application/topics/commands/SetTopicStatus.ts';
+import { GetPracticeScopesQuery } from '../../application/topics/queries/GetPracticeScopes.ts';
+import { GetTopicsQuery } from '../../application/topics/queries/GetTopics.ts';
 import { GetTopicStatsQuery } from '../../application/topics/queries/GetTopicStats.ts';
 import { fields, id, type Register } from './channels.ts';
 
@@ -27,4 +29,6 @@ export function registerTopicChannels(register: Register, mediator: Mediator): v
     return true;
   });
   register('topics:stats', (kidId) => mediator.send(GetTopicStatsQuery, { kidId: id(kidId) }));
+  register('topics:list', (kidId) => mediator.send(GetTopicsQuery, { kidId: id(kidId) }));
+  register('topics:scopes', (kidId) => mediator.send(GetPracticeScopesQuery, { kidId: id(kidId) }));
 }

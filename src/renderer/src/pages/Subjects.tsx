@@ -7,7 +7,6 @@ import { type Goal } from '../../../shared/views/goals.ts';
 import { type Subject } from '../../../shared/views/kids.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { type Topic } from '../../../shared/views/topics.ts';
-import { canonicalTopic, scopeEnough, sheetTopic } from '../../../shared/views/topics.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
   Archive,
@@ -67,9 +66,9 @@ function nextExam(goals: Goal[], subjectId: string, fits: (g: Goal) => boolean =
 const examLabel = (g: Goal) => `${g.title} · ${inDays(daysBetween(today(), g.targetDate!))}`;
 
 export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
-  const { subjects, allTopics } = useKid();
+  const { subjects, topicOf } = useKid();
   const subject = subjects.find((s) => s.id === subjectId);
-  const found = canonicalTopic(allTopics, topicId);
+  const found = topicOf(topicId);
   const topic = found?.subject === subject?.id ? found : undefined;
   useEffect(() => {
     if (subject && topic && topic.id !== topicId) goTo(`subjects/${subject.id}/${topic.id}`);
@@ -246,7 +245,7 @@ const LIST_SEARCH_FROM = 8;
 const SUBJECT_PILLS = 3;
 
 function SubjectPage({ subject }: { subject: Subject }) {
-  const { profile, topics, allTopics, tasks, words, worksheets, reload } = useKid();
+  const { profile, topics, tasks, words, worksheets, scopes, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState('');
@@ -256,7 +255,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const earlier = own
     .filter((t) => !stats.isCurrent(t))
     .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w, tasks));
+  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.currentTopicId);
   const n = {
     tasks: tasks.filter((t) => t.subject === subject.id).length,
     words: words.filter((w) => w.subject === subject.id).length,
@@ -331,7 +330,12 @@ function SubjectPage({ subject }: { subject: Subject }) {
       <Sheet>
         <Spread>
           <h2>Gemischtes Arbeitsblatt</h2>
-          <Button $variant="ghost" $small disabled={making || !scopeEnough('sheet', n.tasks, 0)} onClick={makeSheet}>
+          <Button
+            $variant="ghost"
+            $small
+            disabled={making || !scopes.subjects[subject.id]?.ways.sheet.enough}
+            onClick={makeSheet}
+          >
             <Icon of={Printer} size={16} /> {making ? 'Wird erstellt …' : 'Neues Blatt'}
           </Button>
         </Spread>
@@ -462,7 +466,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 }
 
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
-  const { profile, topics, allTopics, cards, worksheets, inbox, reload, tasks: allTasks } = useKid();
+  const { profile, topics, topicOf, cards, worksheets, inbox, scopes, reload } = useKid();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<'' | 'rename' | 'merge'>('');
   const [note, setNote] = useState('');
@@ -475,7 +479,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
-  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w, allTasks)?.id === topic.id);
+  const sheets = worksheets.filter((w) => w.currentTopicId === topic.id);
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))]
@@ -514,10 +518,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
       setAsked(true);
   };
   const making =
-    asked ||
-    inbox.some(
-      (j) => j.kind === 'exercises' && j.status === 'running' && canonicalTopic(allTopics, j.topicId)?.id === topic.id,
-    );
+    asked || inbox.some((j) => j.kind === 'exercises' && j.status === 'running' && topicOf(j.topicId)?.id === topic.id);
   const setStatus = (status: 'active' | 'done') =>
     run(
       () => ibis.updateTopic(profile.id, topic.id, { status }),
@@ -548,7 +549,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           <Button onClick={practise} disabled={!tasks.length && !words.length}>
             <Icon of={Sparkles} size={18} /> Mit Ibis üben
           </Button>
-          <Button $variant="ghost" onClick={sheet} disabled={busy || !scopeEnough('sheet', tasks.length, 0)}>
+          <Button $variant="ghost" onClick={sheet} disabled={busy || !scopes.topics[topic.id]?.ways.sheet.enough}>
             <Icon of={Printer} size={18} /> Arbeitsblatt
           </Button>
           <Menu

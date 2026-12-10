@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TutorView } from '../../../shared/views/ibis.ts';
-import { practicePage, repeatStart } from '../../../shared/views/topics.ts';
 import { Check, Icon, Lightbulb, Send, Star, Timer } from '../components/Icon.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
+import { practicePage } from '../lib/practicePage.ts';
 import { goTo, ibis, useIbisView, useKid } from '../store.tsx';
 import { LevelBoxes } from './pages.styled.tsx';
 import {
@@ -117,23 +117,14 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
           {view.error || 'Ibis ist gerade nicht da.'} Du kannst trotzdem weiterüben.{' '}
           <Row style={{ marginTop: 8 }}>
             {view.subject && (
-              <Button
-                $small
-                onClick={() =>
-                  goTo(practicePage(repeatStart({ ...view, subjectId: view.subject!.id }), view.subject!.id))
-                }
-              >
+              <Button $small onClick={() => goTo(practicePage(view.again ?? {}, view.subject!.id))}>
                 Ohne Ibis üben
               </Button>
             )}
             <Button
               $small
               $variant="ghost"
-              onClick={async () =>
-                setRetryError(
-                  (await startWith(profile.id, repeatStart({ ...view, subjectId: view.subject?.id }))) || '',
-                )
-              }
+              onClick={async () => setRetryError((await startWith(profile.id, view.again ?? {})) || '')}
             >
               Nochmals versuchen
             </Button>

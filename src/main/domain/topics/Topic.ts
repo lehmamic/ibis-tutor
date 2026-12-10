@@ -9,18 +9,19 @@ export const NAME_NEEDED = 'Gib dem Thema einen Namen.';
 
 export const sameName = (a: string, b: string): boolean => a.localeCompare(b, 'de', { sensitivity: 'base' }) === 0;
 
+const MAX_NAME_LENGTH = 40;
+
 export const cleanName = (name: unknown): string =>
   String(name ?? '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 40);
+    .slice(0, MAX_NAME_LENGTH);
 
 type TopicLike = { id: string; mergedInto?: string };
 
 // Why a limit: a broken file could hold a cycle of mergedInto, and canonical must never loop on it.
 const MAX_MERGE_HOPS = 50;
 
-// Why the same helpers twice: the window has them in src/shared/views/topics.ts; Topic.test.ts keeps both equal.
 export function canonical<T extends TopicLike>(topics: readonly T[], id: string | undefined): T | undefined {
   let topic = id ? topics.find((t) => t.id === id) : undefined;
   for (let hops = 0; topic?.mergedInto && hops < MAX_MERGE_HOPS; hops++)

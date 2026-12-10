@@ -1,18 +1,18 @@
 import { daysBetween, today } from '../../../shared/contracts/dates.ts';
-import { canonicalTopic } from '../../../shared/views/topics.ts';
 import type { IContentLibrary } from '../../application/abstractions/IContentLibrary.ts';
 import type { QuestionPart } from '../../domain/content/types.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { dueWords } from '../../domain/progress/flashcards.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import { readTopics } from '../content/topics.ts';
 import * as storage from '../persistence/storage.ts';
 
 async function topicFilter(kidId: string, topicIds?: string[]): Promise<(x: { topicId?: string }) => boolean> {
   if (!topicIds?.length) return () => true;
   const topics = await readTopics(kidId);
-  const ids = new Set(topicIds.map((id) => canonicalTopic(topics, id)?.id));
+  const ids = new Set(topicIds.map((id) => canonical(topics, id)?.id));
   return (x) => {
-    const t = canonicalTopic(topics, x.topicId);
+    const t = canonical(topics, x.topicId);
     return !!t && ids.has(t.id);
   };
 }
@@ -48,7 +48,7 @@ export async function listTasks(
     topics: [...new Set(own.map((t) => t.topic))],
     tasks: list.slice(0, Math.min(60, filter.limit || 30)).map((t) => ({
       id: t.id,
-      ...(t.topicId ? { topicId: canonicalTopic(topics, t.topicId)?.id } : {}),
+      ...(t.topicId ? { topicId: canonical(topics, t.topicId)?.id } : {}),
       topic: t.topic,
       level: t.level,
       kind: t.kind,

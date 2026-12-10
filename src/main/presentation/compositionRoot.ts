@@ -152,6 +152,11 @@ import { SetTopicStatusCommand, SetTopicStatusCommandHandler } from '../applicat
 import { ContentFollowsTopicMerge } from '../application/topics/eventHandlers/ContentFollowsTopicMerge.ts';
 import { GoalsFollowTopicMerge } from '../application/topics/eventHandlers/GoalsFollowTopicMerge.ts';
 import { GetPracticeScopeQuery, GetPracticeScopeQueryHandler } from '../application/topics/queries/GetPracticeScope.ts';
+import {
+  GetPracticeScopesQuery,
+  GetPracticeScopesQueryHandler,
+} from '../application/topics/queries/GetPracticeScopes.ts';
+import { GetTopicsQuery, GetTopicsQueryHandler } from '../application/topics/queries/GetTopics.ts';
 import { GetTopicStatsQuery, GetTopicStatsQueryHandler } from '../application/topics/queries/GetTopicStats.ts';
 import type { TopicDeps } from '../application/topics/TopicDeps.ts';
 import {
@@ -455,6 +460,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetTopicStatusCommand, new SetTopicStatusCommandHandler(topicDeps)),
       register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(topicDeps)),
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(topicDeps)),
+      register(GetTopicsQuery, new GetTopicsQueryHandler(topicDeps)),
+      register(GetPracticeScopesQuery, new GetPracticeScopesQueryHandler(topicDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(practiceDeps)),
       register(StartPracticeCommand, new StartPracticeCommandHandler(practiceDeps)),

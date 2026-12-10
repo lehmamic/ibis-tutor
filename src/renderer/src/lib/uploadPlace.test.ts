@@ -9,9 +9,11 @@ test('material uploaded from a page goes only to a subject and topic that are st
     { id: 'tp-old', subject: 'ma', name: 'Alt', status: 'active' as const, created: '', mergedInto: 'tp-1' },
     { id: 'tp-fr', subject: 'fr', name: 'Unité 2', status: 'active' as const, created: '' },
   ];
-  assert.deepEqual(uploadPlace(subjects, topics, 'ma', 'tp-old')?.context, { subjectId: 'ma', topicId: 'tp-1' });
-  assert.deepEqual(uploadPlace(subjects, topics, 'ma', 'tp-gone')?.context, { subjectId: 'ma' });
-  assert.deepEqual(uploadPlace(subjects, topics, 'ma', 'tp-fr')?.context, { subjectId: 'ma' });
-  assert.equal(uploadPlace(subjects, topics, 'gone', 'tp-1'), null);
-  assert.equal(uploadPlace(subjects, topics, undefined), null);
+  const liveId: Record<string, string> = { 'tp-1': 'tp-1', 'tp-old': 'tp-1', 'tp-fr': 'tp-fr' };
+  const topicOf = (id: string | undefined) => topics.find((t) => id !== undefined && t.id === liveId[id]);
+  assert.deepEqual(uploadPlace(subjects, topicOf, 'ma', 'tp-old')?.context, { subjectId: 'ma', topicId: 'tp-1' });
+  assert.deepEqual(uploadPlace(subjects, topicOf, 'ma', 'tp-gone')?.context, { subjectId: 'ma' });
+  assert.deepEqual(uploadPlace(subjects, topicOf, 'ma', 'tp-fr')?.context, { subjectId: 'ma' });
+  assert.equal(uploadPlace(subjects, topicOf, 'gone', 'tp-1'), null);
+  assert.equal(uploadPlace(subjects, topicOf, undefined), null);
 });

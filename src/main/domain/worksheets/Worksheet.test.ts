@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { sheetTask } from '../../../../test/fakes/worksheets.ts';
-import { MIN_SHEET_TASKS } from '../../../shared/views/topics.ts';
 import { eventText } from '../../infrastructure/events/eventText.ts';
 import { KidError } from '../KidError.ts';
 import type { WorksheetRecord } from './types.ts';
-import { freeCode, SHEET_TASKS, Worksheet } from './Worksheet.ts';
+import { freeCode, Worksheet } from './Worksheet.ts';
 
 const KID = 'kim';
 
@@ -19,10 +18,6 @@ const record = (over: Partial<WorksheetRecord> = {}): Omit<WorksheetRecord, 'sta
   tasks: [1, 2, 3, 4].map((i) => sheetTask(i)),
   created: '2026-12-07T10:00:00.000Z',
   ...over,
-});
-
-test('the task limits are the ones the pages use', () => {
-  assert.equal(SHEET_TASKS.min, MIN_SHEET_TASKS);
 });
 
 test('a sheet has 4 to 20 tasks and tells Ibis it was made', () => {

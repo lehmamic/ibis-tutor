@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
-import { canonicalTopic, goalLevels, liveScope } from '../../../../shared/views/topics.ts';
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
 import type { TopicLevel } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { goalLevels, liveScope } from '../../../domain/topics/scope.ts';
+import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
@@ -32,7 +33,7 @@ export class SetTopicLevelsCommandHandler implements RequestHandler<Input, Level
     const byIds = Boolean(state.topicIds?.length);
     const keys = byIds ? liveScope(all, state.topicIds ?? []) : state.topics;
     for (const [given, level] of Object.entries(input.levels)) {
-      const topic = byIds ? (canonicalTopic(all, given)?.id ?? given) : given;
+      const topic = byIds ? (canonical(all, given)?.id ?? given) : given;
       if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
     }
     goal.rateTopics(next);

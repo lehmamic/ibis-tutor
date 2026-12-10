@@ -1,14 +1,14 @@
-import type { Topic } from '../../../shared/views/topics.ts';
-import { canonicalTopic } from '../../../shared/views/topics.ts';
 import type { PlanStepProps } from '../../domain/goals/types.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
+import type { TopicProps } from '../../domain/topics/types.ts';
 
 export type StepBrief = Pick<
   PlanStepProps,
   'id' | 'date' | 'kind' | 'title' | 'minutes' | 'focus' | 'topicId' | 'medium'
 >;
 
-export const brief = (topics: Topic[], s: Readonly<PlanStepProps>): StepBrief => {
-  const topic = canonicalTopic(topics, s.topicId);
+export const brief = (topics: TopicProps[], s: Readonly<PlanStepProps>): StepBrief => {
+  const topic = canonical(topics, s.topicId);
   return {
     id: s.id,
     date: s.date,
@@ -21,5 +21,5 @@ export const brief = (topics: Topic[], s: Readonly<PlanStepProps>): StepBrief =>
   };
 };
 
-export const todaysSteps = (topics: Topic[], steps: Readonly<PlanStepProps>[], today: string): StepBrief[] =>
+export const todaysSteps = (topics: TopicProps[], steps: Readonly<PlanStepProps>[], today: string): StepBrief[] =>
   steps.filter((s) => s.date === today && s.status === 'open').map((s) => brief(topics, s));

@@ -22,7 +22,7 @@ import { goTo, ibis, useAdults, useKid } from '../store.tsx';
 import { DropZone } from './pages.styled.tsx';
 
 export function Material({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
-  const { profile, subjects, allTopics, inbox: allJobs, reload } = useKid();
+  const { profile, subjects, topicOf, inbox: allJobs, reload } = useKid();
   const adults = useAdults();
   const inbox = allJobs.filter((j) => j.kind !== 'worksheet-check');
   const [over, setOver] = useState(false);
@@ -30,7 +30,7 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
   const [error, setError] = useState('');
   const [text, setText] = useState('');
 
-  const where = uploadPlace(subjects, allTopics, subjectId, topicId);
+  const where = uploadPlace(subjects, topicOf, subjectId, topicId);
   const subject = where?.subject,
     place = where?.topic,
     context = where?.context;

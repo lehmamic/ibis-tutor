@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { topic } from '../../../../test/fakes/topics.ts';
-import { canonicalTopic, cleanTopicName, sameName as sharedSameName } from '../../../shared/views/topics.ts';
 import { canonical, cleanName, sameName } from './Topic.ts';
 
-test("the domain helpers and the window's helpers in shared/topics.ts agree", () => {
-  const names = ['Unité', 'unite', 'UNITÉ 2', 'Brüche', 'Bruche', '  Dezimal   zahlen ', 'x'.repeat(50), ''];
-  for (const a of names) {
-    assert.equal(cleanName(a), cleanTopicName(a), a);
-    for (const b of names) assert.equal(sameName(a, b), sharedSameName(a, b), `${a} / ${b}`);
-  }
+test('topic names match without case and accents, and are cleaned and cut', () => {
+  assert.equal(sameName('Unité', 'unite'), true);
+  assert.equal(sameName('Brüche', 'Bruche'), true);
+  assert.equal(sameName('Unité', 'Unité 2'), false);
+  assert.equal(cleanName('  Dezimal   zahlen '), 'Dezimal zahlen');
+  assert.equal(cleanName('x'.repeat(50)).length, 40);
+  assert.equal(cleanName(undefined), '');
+});
+
+test('a merged id leads to the live topic; a cycle or a missing id leads to none', () => {
   const topics = [
     topic('a', 'fr', { mergedInto: 'b' }),
     topic('b', 'fr', { mergedInto: 'c' }),
@@ -18,6 +21,9 @@ test("the domain helpers and the window's helpers in shared/topics.ts agree", ()
     topic('loop1', 'fr', { mergedInto: 'loop2' }),
     topic('loop2', 'fr', { mergedInto: 'loop1' }),
   ];
-  for (const id of ['a', 'b', 'c', 'loop1', 'missing', undefined])
-    assert.equal(canonical(topics, id)?.id, canonicalTopic(topics, id)?.id, String(id));
+  assert.equal(canonical(topics, 'a')?.id, 'c');
+  assert.equal(canonical(topics, 'c')?.id, 'c');
+  assert.equal(canonical(topics, 'loop1'), undefined);
+  assert.equal(canonical(topics, 'missing'), undefined);
+  assert.equal(canonical(topics, undefined), undefined);
 });

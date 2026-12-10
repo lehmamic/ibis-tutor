@@ -1,7 +1,7 @@
 import { css, styled } from 'next-yak';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
-import { sameName } from '../../../shared/views/topics.ts';
+import { sameText } from '../lib/sameText.ts';
 import { Check, ChevronDown, Icon, Plus } from './Icon.tsx';
 import { PopoverPanel, useFieldName, usePopover } from './Popover.styled.tsx';
 import type { SelectOption } from './Select.tsx';
@@ -89,8 +89,6 @@ type Props = {
   'aria-label'?: string;
 };
 
-const same = sameName;
-
 export function Combobox({
   value,
   text,
@@ -123,7 +121,7 @@ export function Combobox({
   const name = typed.trim();
   const filter = name === chosen.trim() ? '' : name;
   const shown = filter ? options.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase())) : options;
-  const offerNew = !!name && !options.some((o) => same(o.label, name)) && !known.some((k) => same(k, name));
+  const offerNew = !!name && !options.some((o) => sameText(o.label, name)) && !known.some((k) => sameText(k, name));
   const count = shown.length + (offerNew ? 1 : 0);
   const optionId = (i: number) => listId + '-' + i;
   useEffect(() => {
@@ -135,7 +133,7 @@ export function Combobox({
     pop.hide();
     setTyped(choice.name);
     setChosen(choice.name);
-    if (choice.id ? choice.id !== value : !same(choice.name, text) || !!value) onChange(choice);
+    if (choice.id ? choice.id !== value : !sameText(choice.name, text) || !!value) onChange(choice);
   };
   const chooseAt = (i: number) =>
     i < shown.length ? choose({ id: shown[i].value, name: shown[i].label }) : offerNew && choose({ name });
@@ -145,7 +143,7 @@ export function Combobox({
   };
   const commit = () => {
     if (!name) return undo();
-    const exact = options.find((o) => same(o.label, name));
+    const exact = options.find((o) => sameText(o.label, name));
     choose(exact ? { id: exact.value, name: exact.label } : { name });
   };
 

@@ -1,4 +1,4 @@
-import { practiceScope } from '../../../shared/views/topics.ts';
+import { practiceScope } from '../../domain/topics/scope.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
 

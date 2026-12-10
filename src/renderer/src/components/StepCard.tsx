@@ -5,7 +5,7 @@ import { failed } from '../../../shared/contracts/api.ts';
 import { daysBetween, inDays, pretty, today } from '../../../shared/contracts/dates.ts';
 import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
 import { type PlanStep, type StepKind } from '../../../shared/views/goals.ts';
-import { practiceScope, type ScopeUse, scopeWays } from '../../../shared/views/topics.ts';
+import type { ScopeUse } from '../../../shared/views/practiceScopes.ts';
 import { startTutor } from '../pages/Tutor.tsx';
 import { goTo, ibis, useKid } from '../store.tsx';
 import { DatePicker } from './DatePicker.tsx';
@@ -59,7 +59,7 @@ export function StepCard({
   editable?: boolean;
   focus?: boolean;
 }) {
-  const { profile, subjects, worksheets, reload, allTopics, goals, tasks, words } = useKid();
+  const { profile, subjects, worksheets, reload, allTopics, scopes } = useKid();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const subject = subjects.find((s) => s.id === step.subject);
@@ -83,11 +83,8 @@ export function StepCard({
     run(() => ibis.updateStep(profile.id, step.id, change));
   const onPaper =
     step.kind === 'worksheet' || (step.medium === 'paper' && step.kind !== 'flashcards' && step.kind !== 'homework');
-  const scope = practiceScope(
-    allTopics,
-    step,
-    goals.find((g) => g.id === step.goalId),
-  );
+  const area = scopes.steps[step.id];
+  const scope = area?.topicIds ?? [];
   const names = scope
     .map((id) => allTopics.find((t) => t.id === id)?.name)
     .filter(Boolean)
@@ -107,16 +104,8 @@ export function StepCard({
             ? ['screen']
             : ['sheet', 'screen']
           : [onScreen, ...(canPrint ? ['sheet' as const] : [])];
-  const check = scopeWays(
-    allTopics,
-    step.subject,
-    scope,
-    Object.fromEntries(ways.map((u) => [u, u])) as Record<ScopeUse, ScopeUse>,
-    tasks,
-    words,
-  );
-  const thin = ways.filter((u) => check[u].thin);
-  const widen = thin.filter((u) => check[u].widen);
+  const thin = ways.filter((u) => area?.ways[u].thin);
+  const widen = thin.filter((u) => area?.ways[u].widen);
   const wideFor = (use: ScopeUse) => wide && widen.includes(use);
   const onlySheet = thin.length === 1 && thin[0] === 'sheet';
   const wideSheetOnly = widen.length === 1 && widen[0] === 'sheet';
