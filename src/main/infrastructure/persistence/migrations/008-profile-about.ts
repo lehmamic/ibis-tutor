@@ -14,6 +14,9 @@ const MAX_OBJECTIVES = 20;
 const OBJECTIVE_LENGTH = 160;
 const MAX_MERGE_HOPS = 50;
 
+const sameWords = (a: string, b: string): boolean =>
+  a.trim().localeCompare(b.trim(), 'de', { sensitivity: 'accent' }) === 0;
+
 async function renameGoal(folder: string): Promise<boolean> {
   const file = path.join(folder, 'profile.json');
   const profile = await readJson<unknown>(file, null);
@@ -62,8 +65,7 @@ async function topicObjectives(folder: string): Promise<number> {
     const have = (topic.objectives as string[] | undefined) ?? [];
     for (const raw of lines) {
       const line = raw.replace(/\s+/g, ' ').trim().slice(0, OBJECTIVE_LENGTH);
-      if (line && have.length < MAX_OBJECTIVES && !have.some((o) => o.toLowerCase() === line.toLowerCase()))
-        have.push(line);
+      if (line && have.length < MAX_OBJECTIVES && !have.some((o) => sameWords(o, line))) have.push(line);
     }
     if (have.length) {
       topic.objectives = have;

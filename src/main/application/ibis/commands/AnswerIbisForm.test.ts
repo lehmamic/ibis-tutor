@@ -42,7 +42,7 @@ test('«Später» on a mission keeps the date; «Ja» saves it, and a changed mi
   await w.tool(ProposeMissionCommand, { ...mission, why: 'Gymiprüfung.' });
   await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });
   assert.deepEqual(
-    w.workspace.records.of(KID).map((r) => [r.kind, r.evidence]),
-    [['missionChanged', 'Vom Kind bestätigt.']],
+    w.workspace.records.of(KID).map((r) => [r.kind, r.text, r.evidence]),
+    [['missionChanged', 'Gymiprüfung.', 'Vom Kind bestätigt. Vorher: Ferien in Paris.']],
   );
 });

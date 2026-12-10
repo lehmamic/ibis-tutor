@@ -22,6 +22,14 @@ test('a term needs evidence, is unique in its subject and may not be a vocabular
   );
 });
 
+test('terms differ by accents but not by case', () => {
+  const g = Glossary.restore('kim', []);
+  const ete = { ...begleiter, term: 'été' };
+  g.add('fr', ete, { id: 'gl-1', now: NOW }, []);
+  g.add('fr', { ...ete, term: 'ete' }, { id: 'gl-2', now: NOW }, []);
+  assert.throws(() => g.add('fr', { ...ete, term: 'Été' }, { id: 'gl-3', now: NOW }, []), /already/);
+});
+
 test('a term is updated in parts and removed', () => {
   const g = Glossary.restore('kim', []);
   g.add('fr', { ...begleiter, avoid: ['Artikelwort'] }, { id: 'gl-1', now: NOW }, []);

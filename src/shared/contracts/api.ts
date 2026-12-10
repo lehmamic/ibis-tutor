@@ -19,6 +19,7 @@ import type {
   MissionParts,
   Note,
   ReportedGap,
+  SubjectMissionView,
   SubjectWorkspace,
 } from '../views/workspace.ts';
 import type {
@@ -170,6 +171,7 @@ export type IbisApi = {
   aloneFinish: (id: string) => Promise<Maybe<PracticeEndView | null>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   workspace: (id: string, subjectId: string) => Promise<Maybe<SubjectWorkspace>>;
+  subjectMission: (id: string, subjectId: string) => Promise<Maybe<SubjectMissionView>>;
   setMission: (id: string, subjectId: string, mission: MissionParts) => Promise<Maybe<Mission>>;
   correctTerm: (
     id: string,

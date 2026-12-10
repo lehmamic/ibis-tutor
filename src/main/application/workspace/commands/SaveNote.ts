@@ -20,9 +20,9 @@ export class SaveNoteCommandHandler implements RequestHandler<Input, Note> {
   }
 
   async handle({ kidId, noteId, subjectId, text }: Input): Promise<Note> {
-    const notes = await this.deps.notes.load(kidId);
-    if (noteId) return notes.update(noteId, text, this.deps.clock.now(), 'parents');
     const subject = subjectId ? (await knownSubject(this.deps, kidId, subjectId)).id : undefined;
+    const notes = await this.deps.notes.load(kidId);
+    if (noteId) return notes.correct(noteId, subject, text, this.deps.clock.now());
     return notes.add(subject, text, 'parents', { id: this.deps.ids.newId('note'), now: this.deps.clock.now() });
   }
 }

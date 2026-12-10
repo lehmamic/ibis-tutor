@@ -7,7 +7,7 @@ import { type Goal } from '../../../shared/views/goals.ts';
 import { type Subject } from '../../../shared/views/kids.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { type Topic } from '../../../shared/views/topics.ts';
-import { type SubjectWorkspace } from '../../../shared/views/workspace.ts';
+import { type SubjectMissionView } from '../../../shared/views/workspace.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
   Archive,
@@ -358,20 +358,24 @@ function SubjectPage({ subject }: { subject: Subject }) {
   );
 }
 
-function useWorkspace(subjectId: string) {
-  const { profile } = useKid();
-  const [ws, setWs] = useState<SubjectWorkspace | null>(null);
+function useSubjectMission(subjectId: string) {
+  const { profile, loads } = useKid();
+  const [ws, setWs] = useState<{ subjectId: string; view: SubjectMissionView } | null>(null);
   useEffect(() => {
-    void ibis.workspace(profile.id, subjectId).then((r) => {
+    let live = true;
+    void ibis.subjectMission(profile.id, subjectId).then((r) => {
       // Why silent: the mission card only adds to the page; without it the subject still works.
-      if (!failed(r)) setWs(r);
+      if (live && !failed(r)) setWs({ subjectId, view: r });
     });
-  }, [profile.id, subjectId]);
-  return ws;
+    return () => {
+      live = false;
+    };
+  }, [profile.id, subjectId, loads]);
+  return ws?.subjectId === subjectId ? ws.view : null;
 }
 
 function MissionAndGaps({ subject }: { subject: Subject }) {
-  const ws = useWorkspace(subject.id);
+  const ws = useSubjectMission(subject.id);
   if (!ws) return null;
   const m = ws.mission;
   return (

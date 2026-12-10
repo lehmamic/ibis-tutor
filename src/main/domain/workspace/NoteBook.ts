@@ -59,6 +59,15 @@ export class NoteBook extends Entity {
     return { ...note };
   }
 
+  correct(id: string, subject: string | undefined, text: unknown, now: string): Note {
+    const note = this.#found(id);
+    note.text = cleanNote(text);
+    if (subject) note.subject = subject;
+    else delete note.subject;
+    note.updated = now;
+    return { ...note };
+  }
+
   remove(id: string): void {
     this.#found(id);
     this.#notes = this.#notes.filter((n) => n.id !== id);

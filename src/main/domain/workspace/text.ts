@@ -14,4 +14,4 @@ export const cleanLines = (value: unknown, max = MAX_LINES, length = LINE_LENGTH
     .slice(0, max);
 
 export const sameWords = (a: string, b: string): boolean =>
-  a.trim().localeCompare(b.trim(), 'de', { sensitivity: 'base' }) === 0;
+  a.trim().localeCompare(b.trim(), 'de', { sensitivity: 'accent' }) === 0;

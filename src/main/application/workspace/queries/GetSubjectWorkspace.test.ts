@@ -6,7 +6,7 @@ import { topic } from '../../../../../test/fakes/topics.ts';
 import { AddLearningRecordCommand } from '../../records/commands/AddLearningRecord.ts';
 import { GetSubjectWorkspaceQuery } from './GetSubjectWorkspace.ts';
 
-test('the window gets all records of a subject, objectives on the topics and no mission yet', async () => {
+test("the parents' window gets all records of a subject, objectives on the topics and no mission yet", async () => {
   const w = ibisWorld();
   w.topics.topics.push(topic('tp-o', 'fr', { objectives: ['Ich kann zählen.'] }));
   await w.flat(AddLearningRecordCommand, { subjectId: 'fr', kind: 'understood' as const, title: 'A', text: 'B' });
@@ -17,6 +17,8 @@ test('the window gets all records of a subject, objectives on the topics and no 
     text: 'D',
     supersedes: '1',
   });
+  await assert.rejects(w.as('kid').send(GetSubjectWorkspaceQuery, { kidId: KID, subjectId: 'fr' }), /Eltern/);
+  w.actor.parentsOpen = true;
   const ws = await w.as('kid').send(GetSubjectWorkspaceQuery, { kidId: KID, subjectId: 'fr' });
   assert.equal(ws.mission, null);
   assert.equal(ws.records.length, 2);

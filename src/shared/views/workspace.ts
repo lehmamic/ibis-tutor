@@ -101,3 +101,5 @@ export type SubjectWorkspace = {
   glossary: GlossaryTerm[];
   notes: Note[];
 };
+
+export type SubjectMissionView = Pick<SubjectWorkspace, 'mission' | 'missionPostponed' | 'gaps'>;

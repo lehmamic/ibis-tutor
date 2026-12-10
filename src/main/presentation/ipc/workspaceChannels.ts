@@ -8,6 +8,7 @@ import { SaveContactCommand } from '../../application/workspace/commands/SaveCon
 import { SaveNoteCommand } from '../../application/workspace/commands/SaveNote.ts';
 import { SetMissionCommand } from '../../application/workspace/commands/SetMission.ts';
 import { SetSourcePurposeCommand } from '../../application/workspace/commands/SetSourcePurpose.ts';
+import { GetSubjectMissionQuery } from '../../application/workspace/queries/GetSubjectMission.ts';
 import { GetSubjectWorkspaceQuery } from '../../application/workspace/queries/GetSubjectWorkspace.ts';
 import { fields, id, type Register, sendFromWindow } from './channels.ts';
 
@@ -19,6 +20,9 @@ const done = async (work: Promise<unknown>) => {
 export function registerWorkspaceChannels(register: Register, mediator: Mediator): void {
   register('workspace:get', (kidId, subjectId) =>
     mediator.send(GetSubjectWorkspaceQuery, { kidId: id(kidId), subjectId }),
+  );
+  register('workspace:mission', (kidId, subjectId) =>
+    mediator.send(GetSubjectMissionQuery, { kidId: id(kidId), subjectId }),
   );
   register('workspace:setMission', (kidId, subjectId, mission) =>
     sendFromWindow(mediator, SetMissionCommand, { ...fields(mission), kidId, subjectId }),

@@ -19,6 +19,7 @@ import { SetMissionCommand, SetMissionCommandHandler } from './commands/SetMissi
 import { SetSourcePurposeCommand, SetSourcePurposeCommandHandler } from './commands/SetSourcePurpose.ts';
 import { UpdateNoteCommand, UpdateNoteCommandHandler } from './commands/UpdateNote.ts';
 import { UpdateTermCommand, UpdateTermCommandHandler } from './commands/UpdateTerm.ts';
+import { GetSubjectMissionQuery, GetSubjectMissionQueryHandler } from './queries/GetSubjectMission.ts';
 import { GetSubjectWorkspaceQuery, GetSubjectWorkspaceQueryHandler } from './queries/GetSubjectWorkspace.ts';
 import { GetWorkspaceQuery, GetWorkspaceQueryHandler } from './queries/GetWorkspace.ts';
 import { ListGlossaryQuery, ListGlossaryQueryHandler } from './queries/ListGlossary.ts';
@@ -42,6 +43,7 @@ export function workspaceHandlers(deps: WorkspaceDeps): Registration[] {
     register(RemoveNoteCommand, new RemoveNoteCommandHandler(deps)),
     register(SetMissionCommand, new SetMissionCommandHandler(deps)),
     register(GetWorkspaceQuery, new GetWorkspaceQueryHandler(deps)),
+    register(GetSubjectMissionQuery, new GetSubjectMissionQueryHandler(deps)),
     register(GetSubjectWorkspaceQuery, new GetSubjectWorkspaceQueryHandler(deps)),
     register(ListGlossaryQuery, new ListGlossaryQueryHandler(deps)),
     register(ListSourcesQuery, new ListSourcesQueryHandler(deps)),

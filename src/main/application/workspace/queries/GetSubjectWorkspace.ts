@@ -9,7 +9,9 @@ import type { WorkspaceDeps } from '../WorkspaceDeps.ts';
 const schema = z.object({ kidId, subjectId: requiredText(20) });
 type Input = z.output<typeof schema>;
 
-export const GetSubjectWorkspaceQuery = defineQuery<SubjectWorkspace>()('GetSubjectWorkspace', schema);
+export const GetSubjectWorkspaceQuery = defineQuery<SubjectWorkspace>()('GetSubjectWorkspace', schema, {
+  access: 'parents',
+});
 
 export class GetSubjectWorkspaceQueryHandler implements RequestHandler<Input, SubjectWorkspace> {
   private readonly deps: WorkspaceDeps;

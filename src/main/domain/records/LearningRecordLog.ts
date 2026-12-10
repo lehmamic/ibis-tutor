@@ -5,7 +5,7 @@ import { type LearningRecord, RECORD_KINDS, type RecordAuthor, type RecordKind }
 
 export const TITLE_LENGTH = 80;
 export const RECORD_TEXT_LENGTH = 400;
-const EXTRA_LENGTH = 300;
+export const EXTRA_LENGTH = 300;
 const MAX_TOPICS = 5;
 const NUMBER_DIGITS = 4;
 

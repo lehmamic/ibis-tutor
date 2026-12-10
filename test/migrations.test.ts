@@ -939,7 +939,7 @@ test('v8: the profile says about instead of goal, topics get the objectives of a
   const job = (id: string, topicId: string, goals: unknown, status = 'approved') =>
     write(path.join(home, `kids/kim/inbox/${id}.json`), { id, kind: 'material', status, topicId, result: { goals } });
   await job('job-1', 'tp-a', ['Ich kann zählen.', 7]);
-  await job('job-2', 'tp-b', ['ich kann zählen.', 'Ich kann mich vorstellen.']);
+  await job('job-2', 'tp-b', ['ich kann zählen.', 'Ich kann mich vorstellen.', 'Ich kann zahlen.']);
   await job('job-3', 'tp-c', ['Neu.']);
   await job('job-4', 'tp-b', ['Wartet.'], 'waiting');
   await job('job-5', 'tp-b', 'broken');
@@ -956,7 +956,7 @@ test('v8: the profile says about instead of goal, topics get the objectives of a
     about: 'mag Pferde',
   });
   const topics = await read(home, 'topics.json');
-  assert.deepEqual(topics[1].objectives, ['Ich kann zählen.', 'Ich kann mich vorstellen.']);
+  assert.deepEqual(topics[1].objectives, ['Ich kann zählen.', 'Ich kann mich vorstellen.', 'Ich kann zahlen.']);
   assert.equal(topics[0].objectives, undefined);
   assert.deepEqual(topics[2].objectives, ['Schon da.']);
 });

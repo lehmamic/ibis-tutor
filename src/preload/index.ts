@@ -15,6 +15,7 @@ const api = {
   read: ask('data:read'),
   addSubject: ask('subjects:add'),
   workspace: ask('workspace:get'),
+  subjectMission: ask('workspace:mission'),
   setMission: ask('workspace:setMission'),
   correctTerm: ask('workspace:correctTerm'),
   setSourcePurpose: ask('workspace:setPurpose'),

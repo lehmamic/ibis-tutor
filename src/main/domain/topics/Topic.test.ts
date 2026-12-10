@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { topic } from '../../../../test/fakes/topics.ts';
-import { canonical, cleanName, sameName } from './Topic.ts';
+import { canonical, cleanName, joinObjectives, sameName } from './Topic.ts';
 
 test('topic names match without case and accents, and are cleaned and cut', () => {
   assert.equal(sameName('Unité', 'unite'), true);
@@ -26,4 +26,12 @@ test('a merged id leads to the live topic; a cycle or a missing id leads to none
   assert.equal(canonical(topics, 'loop1'), undefined);
   assert.equal(canonical(topics, 'missing'), undefined);
   assert.equal(canonical(topics, undefined), undefined);
+});
+
+test('objectives differ by accents but not by case', () => {
+  assert.deepEqual(joinObjectives(['Ich kann zählen.'], ['Ich kann zahlen.', 'ich kann ZÄHLEN.', ' ', 7]), [
+    'Ich kann zählen.',
+    'Ich kann zahlen.',
+    '7',
+  ]);
 });
