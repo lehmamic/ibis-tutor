@@ -177,6 +177,36 @@ test('withdrawing material removes exactly its tasks and words', async () => {
   );
 });
 
+test('a command that fails after it changed content leaves content, material, jobs and topics on disk as they were', async () => {
+  await setUp();
+  const id = await waitingJob('job-7');
+  await jobs.decide(KID, 'job-7', true);
+  const job = (await jobs.inbox(KID)).find((j) => j.id === 'job-7')!;
+  const topics = await storage.readKidFile(KID, 'topics.json', []);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...topics,
+    { id: 'tp-other', subject: job.subjectId, name: 'Anderes', status: 'active', created: '2026-01-01' },
+  ]);
+  const files = ['words.json', 'tasks.json', 'material.json', 'topics.json', 'inbox/job-7.json'];
+  const onDisk = () =>
+    Promise.all(files.map((f) => fs.readFile(path.join(storage.kidFolder(KID), f), 'utf8').catch(() => null)));
+  const before = await onDisk();
+  assert.ok((await storage.readKidFile(KID, 'tasks.json', [])).some((t) => t.materialId === id));
+
+  await assert.rejects(material.withdrawMaterial(KID, id, new material.GoalsThatFail()), /goals cannot be read/);
+  assert.deepEqual(await onDisk(), before);
+
+  await assert.rejects(
+    material.moveMaterial(KID, id, 'tp-other', new material.GoalsThatFail()),
+    /goals cannot be read/,
+  );
+  assert.deepEqual(await onDisk(), before);
+
+  await material.moveMaterial(KID, id, 'tp-other');
+  assert.ok((await storage.readKidFile(KID, 'tasks.json', [])).every((t) => t.topicId === 'tp-other'));
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === 'job-7')!.topicId, 'tp-other');
+});
+
 test("the parents' overview groups material by subject and topic and shows how well it goes", async () => {
   await setUp();
   const id = await waitingJob('job-5', { suggestedTopic: 'Stellenwerte' });

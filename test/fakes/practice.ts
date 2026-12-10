@@ -1,6 +1,4 @@
 import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
-import type { IJobContent } from '../../src/main/application/abstractions/IJobContent.ts';
-import type { IJobRepository } from '../../src/main/application/abstractions/IJobRepository.ts';
 import type { IPracticeRecord, PracticeContent } from '../../src/main/application/abstractions/IPracticeRecord.ts';
 import type { IRunningPractices } from '../../src/main/application/abstractions/IRunningPractices.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
@@ -33,7 +31,6 @@ import {
 } from '../../src/main/application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
-import { MaterialJob } from '../../src/main/domain/material/MaterialJob.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeSession, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
@@ -164,8 +161,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     subjects,
     clock: world.deps.clock,
   };
-  const jobContent = new InMemoryJobContent();
-  const jobs = new InMemoryJobRepository(jobContent);
+  const jobs = world.content.jobRepository;
+  const kids = new Set(['kim']);
   const mode = { adults: false, adultProfile: '' };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
@@ -175,94 +172,18 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     knownAdultProfile: async () => mode.adultProfile || null,
   };
   const jobDeps: JobDeps = {
+    kids: { exists: async (kidId) => kids.has(kidId) },
     jobs,
-    content: jobContent,
+    content: world.content.repository,
+    usage: world.content.usage,
     subjects,
     topics: world.topics,
-    topicContent: world.content,
     goals: world.goals,
     mode: appMode,
     clock: world.deps.clock,
     ids: world.deps.ids,
   };
-  return { ...world, practices, record, progress, subjects, practiceDeps, jobs, jobContent, mode, jobDeps };
-}
-
-export class InMemoryJobRepository implements IJobRepository {
-  readonly files = new Map<string, Job>();
-  readonly #content: Pick<IJobContent, 'addToPractice'>;
-  readonly #loaded = new Map<string, MaterialJob<Job>[]>();
-  readonly #staged = new Map<string, MaterialJob<Job>[]>();
-
-  constructor(content: Pick<IJobContent, 'addToPractice'>) {
-    this.#content = content;
-  }
-
-  begin(kidId: string): void {
-    this.#loaded.set(kidId, []);
-    this.#staged.set(kidId, []);
-  }
-
-  async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
-    const known = this.#loaded.get(kidId)?.find((j) => j.state.id === jobId);
-    if (known) return known;
-    const file = this.files.get(jobId);
-    if (!file) return null;
-    const job = MaterialJob.restore(kidId, copy(file));
-    this.#loaded.get(kidId)?.push(job);
-    return job;
-  }
-
-  async save(job: MaterialJob<Job>): Promise<void> {
-    const staged = this.#staged.get(job.id);
-    if (!staged) throw new Error('A job is saved only inside a command');
-    if (!staged.includes(job)) staged.push(job);
-  }
-
-  add(job: MaterialJob<Job>): void {
-    const staged = this.#staged.get(job.id);
-    if (!staged) throw new Error('A job is added only inside a command');
-    this.#loaded.get(job.id)?.push(job);
-    staged.push(job);
-  }
-
-  #next = 100;
-  nextId(): string {
-    return `job-${++this.#next}`;
-  }
-
-  pendingEvents(kidId: string): DomainEvent[] {
-    return (this.#loaded.get(kidId) ?? []).flatMap((j) => j.takeEvents());
-  }
-
-  async commit(kidId: string): Promise<void> {
-    for (const job of this.#staged.get(kidId) ?? []) {
-      if (job.state.status === 'approved' && job.state.result) await this.#content.addToPractice(kidId, job.state);
-      this.files.set(job.state.id, copy(job.state));
-    }
-  }
-
-  end(kidId: string): void {
-    this.#loaded.delete(kidId);
-    this.#staged.delete(kidId);
-  }
-}
-
-export class InMemoryJobContent implements IJobContent {
-  kids = new Set(['kim']);
-  readonly added: string[] = [];
-
-  async kidExists(kidId: string): Promise<boolean> {
-    return this.kids.has(kidId);
-  }
-
-  async inPractice(_kidId: string, job: Readonly<Job>): Promise<boolean> {
-    return this.added.includes(job.id);
-  }
-
-  async addToPractice(_kidId: string, job: Readonly<Job>): Promise<void> {
-    if (!this.added.includes(job.id)) this.added.push(job.id);
-  }
+  return { ...world, practices, record, progress, subjects, practiceDeps, jobs, kids, mode, jobDeps };
 }
 
 export const waitingJob = (id: string, over: Partial<Job> = {}): Job =>
@@ -317,7 +238,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, w.practices],
+      participants: [w.subjects, w.topics, w.goals, w.progress, w.content.repository, w.jobs, w.practices],
       events,
       eventHandlers: w.eventHandlers,
     }),

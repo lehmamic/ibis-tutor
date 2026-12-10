@@ -31,4 +31,8 @@ export class InMemoryProfileRepository
     if (!files.profile) throw new KidError('Kind nicht gefunden');
     return KidProfile.of(kidId, files.profile);
   }
+
+  async create(profile: Profile): Promise<void> {
+    if (!this.files.has(profile.id)) this.files.set(profile.id, copy(profile));
+  }
 }

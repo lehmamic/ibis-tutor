@@ -39,14 +39,13 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
     await this.deps.jobs.save(entry.job!);
     const job = entry.job!.state;
 
-    if (done.approved && (done.moving || done.moveTo || done.tag !== undefined)) {
-      await this.deps.material.moveContent(
-        kidId,
+    const content = await this.deps.content.load(kidId);
+    if (done.approved && (done.moving || done.moveTo || done.tag !== undefined))
+      content.moveMaterial(
         input.materialId,
         { subjectId: job.subjectId, ...(job.topicId ? { topicId: job.topicId } : {}) },
         done.tag,
       );
-    }
     if (done.approved && done.moving) {
       const blocks = job.result?.stumblingBlocks ?? [];
       const stillGiven = await this.deps.material.stumblingBlocksGiven(kidId, done.before, job.id);
@@ -55,6 +54,7 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
         left &&
         !goals.usesSubject(left.id) &&
         !topics.keepsSubject(left.id) &&
+        !content.usesSubject(left.id) &&
         !(await this.deps.material.subjectUsed(kidId, left.id, job.id))
       ) {
         subjects.remove(left.id);
@@ -68,7 +68,7 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
     // Why tell where the material went: goals and steps about the topic it left follow it.
     for (const topicId of new Set([done.left, done.oldTopic])) {
       if (topicId && topicId !== job.topicId)
-        await leaveTopic(this.deps.topicContent, topics, async () => goals, topicId, job.topicId, job.id);
+        await leaveTopic(this.deps, topics, async () => goals, topicId, job.topicId, job.id);
     }
     return entry.view();
   }

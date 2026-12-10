@@ -14,14 +14,14 @@ export async function decideJob(
   approve: boolean,
   newSubject?: { name: string; color: string },
 ): Promise<boolean> {
-  if (!(await deps.content.kidExists(kidId))) throw new KidError('Kind nicht gefunden');
+  if (!(await deps.kids.exists(kidId))) throw new KidError('Kind nicht gefunden');
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
   const book = await deps.topics.load(kidId);
   if (!approve) {
     job.reject();
     await deps.jobs.save(job);
-    await leaveTopic(deps.topicContent, book, () => deps.goals.load(kidId), job.state.topicId, undefined, job.state.id);
+    await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId, undefined, job.state.id);
     return true;
   }
   if (!job.state.subjectId) {
@@ -41,9 +41,11 @@ export async function decideJob(
     job.settleTopic(made.id);
   }
   job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
+  const content = await deps.content.load(kidId);
   // Why: the subject counts the material once, not again after a half saved approval that brought all of it.
-  if (job.state.result && !(await deps.content.inPractice(kidId, job.state)))
+  if (job.state.result && !content.holdsJob(job.state))
     (await deps.subjects.load(kidId)).materialArrived(job.state.subjectId, job.state.result.stumblingBlocks);
+  content.addFromJob(job.state, (prefix) => deps.ids.newId(prefix));
   if (job.state.result) {
     const goal = job.state.goalId ? (await deps.goals.read(kidId)).goal(job.state.goalId) : undefined;
     const topic = book.canonical(job.state.topicId);

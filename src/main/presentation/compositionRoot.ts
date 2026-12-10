@@ -209,13 +209,13 @@ import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts
 import { setMathPython } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
-import { FileTopicContent } from '../infrastructure/content/FileTopicContent.ts';
+import { FileTopicUsage } from '../infrastructure/content/FileTopicUsage.ts';
+import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
 import { contentLibrary } from '../infrastructure/ibis/library.ts';
 import { recoverPractice } from '../infrastructure/ibis/PracticeEpisode.ts';
 import { toJournal } from '../infrastructure/ibis/transcript.ts';
-import { FileJobContent } from '../infrastructure/jobs/FileJobContent.ts';
 import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
@@ -330,8 +330,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const actors = new AsyncActorContext(parentsLock);
   const goals = new JsonGoalRepository();
   const topics = new JsonTopicRepository();
-  const content = new FileTopicContent();
+  const content = new JsonContentRepository();
+  const usage = new FileTopicUsage();
   const subjects = new JsonSubjectRepository();
+  const jobs = new JsonJobRepository();
+  const materials = new JsonMaterialRepository(jobs);
   const deps: GoalDeps = {
     goals,
     topics,
@@ -341,7 +344,17 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
-  const topicDeps: TopicDeps = { topics, goals, content, subjects, clock: systemClock, ids: idGenerator };
+  const topicDeps: TopicDeps = {
+    topics,
+    goals,
+    content,
+    usage,
+    materials,
+    jobs,
+    subjects,
+    clock: systemClock,
+    ids: idGenerator,
+  };
   const progress = new JsonProgressRepository();
   const practiceDeps: PracticeDeps = {
     practices: runningPractices,
@@ -352,14 +365,13 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     clock: systemClock,
   };
-  const jobContent = new FileJobContent();
-  const jobs = new JsonJobRepository(jobContent);
   const jobDeps: JobDeps = {
+    kids: fileKidStore,
     jobs,
-    content: jobContent,
+    content,
+    usage,
     subjects,
     topics,
-    topicContent: content,
     goals,
     mode: appMode,
     clock: systemClock,
@@ -392,7 +404,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     setup,
     logger: consoleLogger,
   };
-  const materials = new JsonMaterialRepository(jobs);
   const materialDeps: MaterialDeps = {
     materials,
     material: fileMaterialStore,
@@ -400,7 +411,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     runner,
     subjects,
     topics,
-    topicContent: content,
+    content,
+    usage,
     goals,
     clock: systemClock,
     ids: idGenerator,
@@ -428,13 +440,13 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // Why this order: after a crash nothing points to a file that was not saved (subjects, topics, goals, jobs),
-    // a material entry without its job shows as failed, a sheet without its job can be returned again, and
-    // a running practice leaves its file only once what it counted is saved (docs/architecture.md, Repository).
-    participants: [subjects, topics, goals, progress, materials, jobs, worksheets, runningPractices],
+    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, an entry
+    // without its job shows as failed, a sheet without its job can be returned again and a running practice leaves
+    // its file only once its counts are saved (docs/architecture.md, Repository).
+    participants: [subjects, topics, goals, progress, content, materials, jobs, worksheets, runningPractices],
     events: eventLog,
     eventHandlers: [
-      new ContentFollowsTopicMerge(content),
+      new ContentFollowsTopicMerge(content, jobs),
       new GoalsFollowTopicMerge(goals),
       new StartQueuedJob(runner, screen),
     ],

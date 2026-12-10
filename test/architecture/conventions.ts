@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 import { z } from 'zod';
 
+import type { KidFileName } from '../../src/shared/contracts/kidFiles.ts';
 import { type Comment, findComments, type Violation } from './imports.ts';
 
 export type UseCase = { aggregate: string; kind: 'command' | 'query'; name: string; file?: string; at: string };
@@ -102,10 +103,21 @@ export function checkEventHandlers(mainDir: string): { handlers: string[]; probl
 }
 
 const SKIPS_UNIT_OF_WORK = /unitOfWork:\s*false/;
-const OWN_FILES: Record<string, string> = {
+export const KID_FILE_OWNERS: Record<KidFileName, string> = {
+  'profile.json': 'infrastructure/practice/JsonProgressRepository.ts',
   'subjects.json': 'infrastructure/persistence/JsonSubjectRepository.ts',
+  'appointments.json': 'infrastructure/persistence/JsonGoalRepository.ts',
+  'flashcards.json': 'infrastructure/practice/FilePracticeRecord.ts',
+  'words.json': 'infrastructure/content/JsonContentRepository.ts',
+  'tasks.json': 'infrastructure/content/JsonContentRepository.ts',
+  'goals.json': 'infrastructure/persistence/JsonGoalRepository.ts',
+  'plan.json': 'infrastructure/persistence/JsonGoalRepository.ts',
   'material.json': 'infrastructure/material/JsonMaterialRepository.ts',
+  'days.json': 'infrastructure/catalogs/JsonPlanSettings.ts',
+  'topics.json': 'infrastructure/persistence/JsonTopicRepository.ts',
 };
+const OWNERS = new Set(Object.values(KID_FILE_OWNERS));
+const STORAGE = 'infrastructure/persistence/storage.ts';
 
 export function checkUnitOfWork(mainDir: string): string[] {
   const problems: string[] = [];
@@ -138,10 +150,13 @@ export function checkUnitOfWork(mainDir: string): string[] {
         );
     });
     if (file.startsWith('infrastructure/persistence/migrations/')) continue;
-    for (const [name, owner] of Object.entries(OWN_FILES)) {
+    const before = problems.length;
+    for (const [name, owner] of Object.entries(KID_FILE_OWNERS)) {
       if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace('.', '\\.')}["']`).test(source))
         problems.push(`${file}: writes ${name}; only ${owner} may`);
     }
+    if (problems.length === before && !OWNERS.has(file) && file !== STORAGE && /\bwriteKidFile\(/.test(source))
+      problems.push(`${file}: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)`);
   }
   return problems;
 }

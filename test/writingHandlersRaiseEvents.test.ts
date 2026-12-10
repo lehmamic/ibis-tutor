@@ -96,7 +96,7 @@ import { FakeLocks, RecordingEventLog, TODAY } from './fakes/goals.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
 import { materialWorld } from './fakes/materials.ts';
 import { practiceWorld, waitingJob } from './fakes/practice.ts';
-import { addMaterial, topic } from './fakes/topics.ts';
+import { topic } from './fakes/topics.ts';
 import { worksheetWorld } from './fakes/worksheets.ts';
 
 const KID = 'kim';
@@ -149,6 +149,7 @@ function world() {
         w.goals,
         w.progress,
         mw.materials,
+        w.content.repository,
         w.jobs,
         ws.worksheets,
         w.practices,
@@ -159,7 +160,6 @@ function world() {
     }),
   );
   w.topics.topics.push(topic('tp-a'), topic('tp-b'));
-  addMaterial(w.content, 'm-1', 'fr', 'tp-a');
   w.goals.seed(KID, {
     goals: [
       {

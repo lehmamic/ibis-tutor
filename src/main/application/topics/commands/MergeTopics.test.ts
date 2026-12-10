@@ -58,3 +58,12 @@ test("MergeTopics: content, goals and steps follow in the same command; Ibis' me
     /sich selbst/,
   );
 });
+
+test('MergeTopics: a running job keeps its file, the runner saves it later', async () => {
+  const w = topicMediator();
+  w.topics.topics.push(topic('tp-a'), topic('tp-b'));
+  addMaterial(w.content, 'm-1', 'fr', 'tp-a', 'running');
+  const before = structuredClone(w.content.jobRepository.files.get('job-m-1'));
+  await w.as('kid').send(MergeTopicsCommand, { kidId: KID, topicId: 'tp-a', intoId: 'tp-b' });
+  assert.deepEqual(w.content.jobRepository.files.get('job-m-1'), before);
+});
