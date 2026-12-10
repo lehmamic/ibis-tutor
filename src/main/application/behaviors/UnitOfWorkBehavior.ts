@@ -56,8 +56,8 @@ export class UnitOfWorkBehavior implements Behavior {
         // Why no rollback: each file is saved atomically, but a save that fails partway leaves the files written.
         for (const p of this.participants) await p.commit(kidId);
         await this.afterCommit(kidId, events);
-        // Why not for Ibis: Ibis' own changes are no news for Ibis.
-        if (events.length && actor !== 'ibis') await this.events.write(kidId, events);
+        // Why not for Ibis: Ibis' own changes are no news for Ibis, except the end of a practice (`ibisNews`).
+        if (events.length && (actor !== 'ibis' || type.ibisNews)) await this.events.write(kidId, events);
         return result;
       } finally {
         for (const p of this.participants) p.end(kidId);

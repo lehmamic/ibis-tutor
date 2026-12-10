@@ -6,7 +6,7 @@ import type { IPracticeEpisode } from '../../abstractions/IIbisSessions.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { NO_PRACTICE, submitAnswer } from '../../practice/submitAnswer.ts';
 import { kidId } from '../../schemas.ts';
-import { answerNote, uncheckedAnswerNote } from '../answerNote.ts';
+import { answerNote, staleAnswerNote, uncheckedAnswerNote } from '../answerNote.ts';
 import { clip } from '../clip.ts';
 import { finishIbisPractice } from '../finishIbisPractice.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
@@ -20,6 +20,7 @@ type Input = z.output<typeof schema>;
 export const ActInPracticeCommand = defineCommand<true>()('ActInPractice', schema, {
   contentLock: (input) => input.action.type === 'stop',
   profileLock: true,
+  ibisNews: true,
 });
 
 export class ActInPracticeCommandHandler implements RequestHandler<Input, true> {
@@ -37,7 +38,7 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
   }
 
   private async act(kidId: string, episode: IPracticeEpisode, action: TutorAction): Promise<void> {
-    if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, 200));
+    if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, 200), action.shownId);
     if (action.type === 'help') return this.help(kidId, episode);
     if (action.type === 'message') {
       const text = clip(action.text, 300);
@@ -50,17 +51,19 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
     episode.tell('[app] The kid wants to stop now. Say goodbye in one sentence and call finish_session.');
   }
 
-  private async answer(kidId: string, episode: IPracticeEpisode, text: string): Promise<void> {
+  private async answer(kidId: string, episode: IPracticeEpisode, text: string, shownId?: string): Promise<void> {
     if (!text) return;
     const practice = await ownPractice(this.deps, kidId, episode);
     let outcome;
     try {
-      outcome = submitAnswer(practice, { text, startedAt: episode.startedAt, shownId: practice?.current?.shownId });
+      outcome = submitAnswer(practice, { text, startedAt: episode.startedAt, shownId });
     } catch (error) {
       this.deps.logger.error(`The answer of ${kidId} could not be checked`, error);
       episode.tell(uncheckedAnswerNote(text, error instanceof KidError ? error.message : undefined));
       return;
     }
+    if (!outcome.counted && shownId && practice?.current?.shownId !== shownId)
+      return episode.tell(staleAnswerNote(text, shownId));
     if (!outcome.counted || !practice) return;
     episode.tell(answerNote(outcome, text, ibisMode(practice)));
     // Why: the kid sees right or wrong at once, before Claude says anything.

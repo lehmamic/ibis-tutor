@@ -10,8 +10,10 @@ import type {
   PracticePart,
 } from '../../src/main/application/abstractions/IIbisSessions.ts';
 import type { JournalEntry } from '../../src/main/application/abstractions/IJournal.ts';
+import type { IUnitOfWorkParticipant } from '../../src/main/application/abstractions/IUnitOfWork.ts';
 import type { Mediator } from '../../src/main/application/abstractions/Mediator.ts';
 import type { RequestType } from '../../src/main/application/abstractions/Mediator.ts';
+import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
 import { createMediator } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { StartIbisPracticeCommand } from '../../src/main/application/ibis/commands/StartIbisPractice.ts';
@@ -30,6 +32,24 @@ import { topic } from './topics.ts';
 import { worksheetWorld } from './worksheets.ts';
 
 export const KID = 'kim';
+
+export class FailingCommit implements IUnitOfWorkParticipant {
+  failNext = false;
+
+  begin(): void {}
+
+  pendingEvents(): never[] {
+    return [];
+  }
+
+  async commit(): Promise<void> {
+    if (!this.failNext) return;
+    this.failNext = false;
+    throw new Error('disk full');
+  }
+
+  end(): void {}
+}
 
 export class FakePracticeEpisode implements IPracticeEpisode {
   readonly token: string;
@@ -131,6 +151,8 @@ export class FakeIbisHost implements IIbisHost {
   readonly talk: FakeTalkEpisode;
   readonly answered: { form: IbisForm; answered: unknown; text: string; shown: string }[] = [];
   readonly practices: FakePracticeEpisode[] = [];
+  readonly opened: string[] = [];
+  readonly heard: { text: string; page: string }[] = [];
   readonly #register: (episode: FakePracticeEpisode) => void;
 
   constructor(kidId: string, talk: FakeTalkEpisode, register: (episode: FakePracticeEpisode) => void) {
@@ -139,13 +161,17 @@ export class FakeIbisHost implements IIbisHost {
     this.#register = register;
   }
 
-  open(): void {}
+  open(page: string): void {
+    this.opened.push(page);
+  }
 
   view(): IbisView {
     return { status: 'waiting', owner: this.practice() ? 'practice' : 'talk', messages: [] };
   }
 
-  kidSays(): void {}
+  kidSays(text: string, page: string): void {
+    this.heard.push({ text, page });
+  }
 
   setPage(page: string): void {
     this.talk.shownPage = page;
@@ -298,8 +324,16 @@ export function ibisWorld() {
   const errors: string[] = [];
   const profiles = new InMemoryProfileRepository(new Map([[KID, profile()]]));
   let seconds = 0;
+  const afterCommit = new AfterCommitQueue({
+    debug: () => {},
+    error: (message: string) => {
+      errors.push(message);
+    },
+  });
+  const commits = new FailingCommit();
   const deps: IbisDeps = {
     ...w.practiceDeps,
+    afterCommit,
     // Why it ticks: a practice is told apart from the one before by its start time.
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:${String(seconds++ % 60).padStart(2, '0')}.000Z` },
     ibis,
@@ -331,7 +365,17 @@ export function ibisWorld() {
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks,
-      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, ws.worksheets, w.practices],
+      participants: [
+        w.subjects,
+        w.topics,
+        w.goals,
+        w.progress,
+        w.jobs,
+        ws.worksheets,
+        w.practices,
+        commits,
+        afterCommit,
+      ],
       events,
       eventHandlers: w.eventHandlers,
     }),
@@ -362,6 +406,7 @@ export function ibisWorld() {
     errors,
     events,
     locks,
+    commits,
     as,
     start,
     tool,

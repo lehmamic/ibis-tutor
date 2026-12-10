@@ -8,6 +8,7 @@ import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFile
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
+import { AfterCommitQueue } from '../application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../application/behaviors/createMediator.ts';
 import { FOLDER_MOVING } from '../application/behaviors/DataFolderBehavior.ts';
 import { standardBehaviors } from '../application/behaviors/index.ts';
@@ -386,9 +387,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
+  const afterCommit = new AfterCommitQueue(consoleLogger);
   const ibisDeps: IbisDeps = {
     ...practiceDeps,
     ibis,
+    afterCommit,
     profiles: progress,
     planSettings: deps.planSettings,
     journal: new FileJournal(),
@@ -401,10 +404,21 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, an entry
-    // without its job shows as failed, a sheet without its job can be returned again and a running practice leaves
-    // its file only once its counts are saved (docs/architecture.md, Repository).
-    participants: [subjects, topics, goals, progress, content, materials, jobs, worksheets, runningPractices],
+    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, an entry without
+    // its job shows as failed, a sheet without its job can be returned again, a running practice leaves its file only
+    // once its counts are saved, and Ibis hears of it only after that (docs/architecture.md, Repository).
+    participants: [
+      subjects,
+      topics,
+      goals,
+      progress,
+      content,
+      materials,
+      jobs,
+      worksheets,
+      runningPractices,
+      afterCommit,
+    ],
     events: eventLog,
     eventHandlers: [
       new ContentFollowsTopicMerge(content, jobs),

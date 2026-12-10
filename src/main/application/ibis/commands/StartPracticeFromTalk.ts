@@ -21,6 +21,7 @@ type Input = z.output<typeof schema>;
 export const StartPracticeFromTalkCommand = defineCommand<string>()('StartPracticeFromTalk', schema, {
   contentLock: () => true,
   profileLock: true,
+  ibisNews: true,
 });
 
 export class StartPracticeFromTalkCommandHandler implements RequestHandler<Input, string> {

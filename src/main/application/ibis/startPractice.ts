@@ -97,11 +97,12 @@ export async function startIbisPractice(
     { again: input },
   );
   deps.practices.start(practice);
-  host.beginPractice({
+  const begin = {
     startedAt: practice.info.startedAt,
     intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { topicIds: scope })),
     covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, topicIds: scope }),
     view: practiceView(practice, subject),
-  });
+  };
+  await deps.afterCommit.run(kidId, () => host.beginPractice(begin));
   return PRACTICE_STARTED;
 }

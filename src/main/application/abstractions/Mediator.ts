@@ -15,6 +15,9 @@ export interface RequestOptions<TInput> {
   readonly unitOfWork?: false;
   readonly contentLock?: (input: TInput, actor: Actor) => boolean;
   readonly profileLock?: boolean;
+  // Why: a practice Ibis ends or replaces saves the session and ticks off the plan step; that is news for the next
+  // talk, unlike Ibis' own changes.
+  readonly ibisNews?: true;
 }
 
 export interface RequestType<TInput, TResponse, TRaw = TInput> extends RequestOptions<TInput> {

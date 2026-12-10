@@ -19,3 +19,23 @@ test('finishing saves the session, ticks off the plan step and shows the end scr
   assert.equal(await w.tool(FinishSessionCommand, { summary: '' }, episode), 'Already finished.');
   assert.equal(w.record.sessions.length, 1);
 });
+
+test('a finish whose save fails leaves the conversation open and shows no end screen', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ stepId: 's-1' });
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  w.commits.failNext = true;
+  await assert.rejects(w.tool(FinishSessionCommand, { summary: 'Gut geübt.' }), /disk full/);
+  assert.equal(episode.end, null);
+});
+
+test('the plan step Ibis ticked off with the end of a practice is news for the next talk', async () => {
+  const w = ibisWorld();
+  await w.start({ stepId: 's-1' });
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  await w.tool(FinishSessionCommand, { summary: 'Gut geübt.' });
+  const told = w.events.written.flatMap((x) => x.events.map((e) => e.type));
+  assert.ok(told.includes('PlanStepChanged'), told.join(', '));
+});

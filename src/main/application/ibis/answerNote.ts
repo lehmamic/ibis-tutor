@@ -18,3 +18,6 @@ export function answerNote(r: AnswerOutcome, text: string, mode: 'learn' | 'test
 
 export const uncheckedAnswerNote = (text: string, reason?: string): string =>
   `[app] The answer "${text}" could not be checked.${reason ? ` The app said: "${reason}"` : ''} Tell the kid in one sentence and ask them to try again.`;
+
+export const staleAnswerNote = (text: string, shownId: string): string =>
+  `[app] The answer "${text}" came for task ${shownId}, which is no longer on the screen. It was not counted.`;

@@ -14,6 +14,7 @@ type Input = z.output<typeof schema>;
 export const FinishSessionCommand = defineCommand<string>()('FinishSession', schema, {
   contentLock: () => true,
   profileLock: true,
+  ibisNews: true,
 });
 
 export class FinishSessionCommandHandler implements RequestHandler<Input, string> {

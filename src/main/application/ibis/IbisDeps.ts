@@ -1,3 +1,4 @@
+import type { IAfterCommit } from '../abstractions/IAfterCommit.ts';
 import type { IIbisEvents } from '../abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
 import type { IJournal } from '../abstractions/IJournal.ts';
@@ -9,6 +10,7 @@ import type { WorksheetDeps } from '../worksheets/WorksheetDeps.ts';
 
 export type IbisDeps = PracticeDeps & {
   ibis: IIbisSessions;
+  afterCommit: IAfterCommit;
   profiles: Pick<IProfileRepository, 'read'>;
   planSettings: IPlanSettings;
   journal: IJournal;

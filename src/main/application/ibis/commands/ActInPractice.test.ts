@@ -53,3 +53,16 @@ test('without a practice the kid is told so', async () => {
   const w = ibisWorld();
   await assert.rejects(act(w, { type: 'help' }), /Keine Übung offen/);
 });
+
+test('an answer for a task that is no longer on the screen is not counted, and Ibis hears why', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  const first = episode.view.task!.shownId;
+  await w.tool(ShowTaskCommand, { taskId: 'a2' });
+  await act(w, { type: 'answer', text: 'sol-a1', shownId: first });
+  assert.match(episode.told.at(-1)!, /no longer on the screen\. It was not counted/);
+  assert.equal((await w.practices.load(KID, 'ibis'))!.current?.attempts.length ?? 0, 0);
+  await act(w, { type: 'answer', text: 'sol-a2' });
+  assert.equal(episode.view.task?.state, 'right');
+});

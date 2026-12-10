@@ -65,3 +65,10 @@ test('a start that fails its checks leaves the practice before open and unsaved'
   assert.equal(w.record.sessions.length, 0);
   assert.equal((await w.practices.load(KID, 'ibis'))?.isDone, false);
 });
+
+test('a start whose save fails gives the panel to no practice', async () => {
+  const w = ibisWorld();
+  w.commits.failNext = true;
+  await assert.rejects(w.start({ subjectId: 'fr' }), /disk full/);
+  assert.equal(w.host.practice(), null);
+});

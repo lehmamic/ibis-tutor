@@ -219,7 +219,7 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
   const over = task.state === 'right' || task.state === 'shown' || task.state === 'answered';
   const send = (text: string) => {
     if (!over && text.trim()) {
-      act({ type: 'answer', text });
+      act({ type: 'answer', text, shownId: task.shownId });
       setAnswer('');
     }
   };
