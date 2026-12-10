@@ -7,7 +7,7 @@ import {
 } from '../../src/main/application/logging/commands/ReportRendererError.ts';
 import { SaveLogCommand, SaveLogCommandHandler } from '../../src/main/application/logging/commands/SaveLog.ts';
 import type { LoggingDeps } from '../../src/main/application/logging/LoggingDeps.ts';
-import { FakeActor, FakeLocks, RecordingEventLog } from './goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { MemoryLogger, silentLogger } from './MemoryLogger.ts';
 
 export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
@@ -41,6 +41,7 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
       register(SaveLogCommand, new SaveLogCommandHandler(deps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: silentLogger,
       actor,
       folder: { missing: true, moving: false },

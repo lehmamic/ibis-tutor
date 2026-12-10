@@ -15,7 +15,8 @@ export type LogArea =
   | 'setup'
   | 'ibis'
   | 'renderer'
-  | 'crash';
+  | 'crash'
+  | 'log';
 
 export type LogValue = string | number | boolean | null | undefined;
 

@@ -188,6 +188,7 @@ import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
+import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { fileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
@@ -568,7 +569,7 @@ export function mediatorFor(actor: Actor): Mediator {
 export function registerChannels(handle: Parameters<typeof viaMediator>[0]): void {
   const register: Register = viaMediator(handle);
   const kid = mediatorFor('kid');
-  registerKidChannels(register, kid);
+  registerKidChannels(register, kid, (kidId) => logs.rememberKids([kidId]));
   registerSettingsChannels(register, kid);
   registerLogChannels(register, kid);
   registerMaterialChannels(register, kid);
@@ -706,6 +707,8 @@ export async function startApp(root: string): Promise<void> {
     appLogger.warn('startup', 'dataFolder.missing');
     return screen.openWindow();
   }
+  // Why before the migrations: their messages may name a kid folder whose id the redactor cannot recognise alone.
+  logs.rememberKids(await kidFolderNames([HOME, LEGACY_HOME]));
   // Why: migrate before anything reads the data folder; a failed migration must never stop the app.
   const report = await timed('migrations', () =>
     migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }).catch(

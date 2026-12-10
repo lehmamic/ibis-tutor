@@ -6,7 +6,9 @@ import { app, ipcMain } from 'electron';
 import { fixPath } from './infrastructure/claude/shellPath.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
 import { FileLogFiles } from './infrastructure/logging/FileLogFiles.ts';
+import { loadLogKey } from './infrastructure/logging/logKey.ts';
 import { LogRedactor } from './infrastructure/logging/LogRedactor.ts';
+import { configDir } from './infrastructure/persistence/location.ts';
 import { HOME } from './infrastructure/persistence/storage.ts';
 import { toolsEngine } from './infrastructure/setup/toolsEngine.ts';
 import { ElectronLogLogger } from './infrastructure/system/ElectronLogLogger.ts';
@@ -24,7 +26,7 @@ const LOG_FOLDER =
     ? process.env.IBIS_LOG_DIR
     : app.getPath('logs');
 
-const redactor = new LogRedactor({ home: os.homedir(), data: HOME });
+const redactor = new LogRedactor({ home: os.homedir(), data: HOME }, loadLogKey(configDir()));
 const logger = new ElectronLogLogger({ folder: LOG_FOLDER, debug: Boolean(process.env.IBIS_DEBUG), redactor });
 logger.catchCrashes();
 logger.info('startup', 'app.started', {

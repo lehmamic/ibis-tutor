@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MAX_FIELD_LENGTH, MAX_STACK_LINES, toConsoleText, toLogLine, toLogRecord } from './logEntry.ts';
+import {
+  MAX_FIELD_LENGTH,
+  MAX_STACK_LINES,
+  recordOfTransport,
+  toConsoleText,
+  toLogLine,
+  toLogRecord,
+} from './logEntry.ts';
 import { LogRedactor } from './LogRedactor.ts';
 
 const HOME = '/Users/anna';
 const KID = 'levin-mx1ymdxz';
 const TIME = new Date('2026-12-10T08:00:00.000Z');
 
-const redactor = () => new LogRedactor({ home: HOME, data: `${HOME}/Ibis` });
+const redactor = () => new LogRedactor({ home: HOME, data: `${HOME}/Ibis` }, 'test-key');
 
 test('an entry is one JSON line with time, level, area, event and fields', () => {
   const line = toLogLine(
@@ -131,4 +138,19 @@ test('the console text is short and readable', () => {
     redactor(),
   );
   assert.equal(toConsoleText(record), '[startup] plugin.install.failed step="copy files"');
+});
+
+test('a plain notice from electron-log becomes a log record instead of failing', () => {
+  const r = redactor();
+  const record = recordOfTransport([`cannot write ${HOME}/Library/Logs/main.log`, 3], 'error', r);
+  assert.equal(record.level, 'error');
+  assert.equal(record.area, 'log');
+  assert.equal(record.event, 'electronLog.notice');
+  assert.equal(record.fields.text, 'cannot write ~/Library/Logs/main.log 3');
+  assert.equal(recordOfTransport(['x'], 'silly', r).level, 'info');
+});
+
+test('our own record passes through the transport unchanged', () => {
+  const record = toLogRecord({ time: TIME, level: 'info', area: 'jobs', event: 'job.started' }, redactor());
+  assert.equal(recordOfTransport([record], 'info', redactor()), record);
 });

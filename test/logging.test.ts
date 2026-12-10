@@ -27,3 +27,30 @@ test('opening and saving the log are for the parents only', async () => {
   assert.deepEqual(await call('log:open'), { error: PARENTS_NEEDED });
   assert.deepEqual(await call('log:save'), { error: PARENTS_NEEDED });
 });
+
+test('a kid id without a digit from an old data folder is hidden in migration messages', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { kidFolderNames } = await import('../src/main/infrastructure/logging/kidFolders.ts');
+  const { LogRedactor } = await import('../src/main/infrastructure/logging/LogRedactor.ts');
+  const { toLogLine, toLogRecord } = await import('../src/main/infrastructure/logging/logEntry.ts');
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-legacy-'));
+  fs.mkdirSync(path.join(legacy, 'kids', 'levin-mxgsiyob'), { recursive: true });
+  const redactor = new LogRedactor({ home: '/Users/anna' }, 'install-key');
+  redactor.rememberKids(await kidFolderNames([legacy]));
+  const line = toLogLine(
+    toLogRecord(
+      {
+        time: new Date(),
+        level: 'error',
+        area: 'migrations',
+        event: 'migrations.failed',
+        fields: { reason: 'v3 failed for levin-mxgsiyob: broken plan' },
+      },
+      redactor,
+    ),
+  );
+  assert.doesNotMatch(line, /levin/);
+  assert.match(line, new RegExp(redactor.pseudonym('levin-mxgsiyob')));
+});

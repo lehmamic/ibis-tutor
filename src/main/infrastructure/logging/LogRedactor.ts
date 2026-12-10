@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 const KID_PATH = /([/\\]kids[/\\])([^/\\\s'"`:]+)/g;
 // Why this shape: AddKid builds a kid id from the first name and the time in base 36 (`levin-mx1ymdxz`); other ids
@@ -12,22 +12,33 @@ const SECRETS = [
   /[A-Za-z0-9+_=-]{48,}/g,
 ];
 
+// Why a lower bound: a remembered id is replaced anywhere in the text, so a short one would hide ordinary words.
+const MIN_KID_ID_LENGTH = 8;
+const PSEUDONYM_LENGTH = 10;
+
 export type RedactorPlaces = { home: string; data?: string };
 
 export class LogRedactor {
   private readonly places: RedactorPlaces;
+  private readonly key: string;
   private readonly kids = new Set<string>();
 
-  constructor(places: RedactorPlaces) {
+  constructor(places: RedactorPlaces, key: string) {
     this.places = places;
+    this.key = key;
   }
 
   rememberKids(ids: Iterable<string>): void {
-    for (const id of ids) if (id) this.kids.add(id);
+    for (const id of ids) if (id.length >= MIN_KID_ID_LENGTH && !id.startsWith('kid-')) this.kids.add(id);
   }
 
   pseudonym(kidId: string): string {
-    return 'kid-' + createHash('sha256').update(kidId).digest('hex').slice(0, 8);
+    return 'kid-' + createHmac('sha256', this.key).update(kidId).digest('hex').slice(0, PSEUDONYM_LENGTH);
+  }
+
+  pseudonymOfKid(kidId: string): string {
+    this.rememberKids([kidId]);
+    return this.pseudonym(kidId);
   }
 
   redact(text: string): string {
@@ -35,7 +46,7 @@ export class LogRedactor {
     for (const id of [...this.kids].sort((a, b) => b.length - a.length))
       result = result.split(id).join(this.pseudonym(id));
     result = result.replace(KID_PATH, (_, kids: string, id: string) =>
-      id.startsWith('kid-') ? kids + id : kids + this.pseudonym(id),
+      id.startsWith('kid-') ? kids + id : kids + this.pseudonymOfKid(id),
     );
     result = result.replace(KID_ID, (id) => this.pseudonym(id));
     if (this.places.data) result = result.split(this.places.data).join('<data>');

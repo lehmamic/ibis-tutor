@@ -3,13 +3,11 @@ import path from 'node:path';
 import log from 'electron-log/main';
 
 import type { ILogger, LogArea, LogFields, LogLevel } from '../../application/abstractions/ILogger.ts';
-import { type LogRecord, toConsoleText, toLogLine, toLogRecord } from '../logging/logEntry.ts';
+import { recordOfTransport, toConsoleText, toLogLine, toLogRecord } from '../logging/logEntry.ts';
 import { archiveLog, LOG_FILE, MAX_LOG_BYTES } from '../logging/logFiles.ts';
 import type { LogRedactor } from '../logging/LogRedactor.ts';
 
 export type ElectronLogOptions = { folder: string; debug: boolean; redactor: LogRedactor };
-
-const recordOf = (data: unknown[]) => data[0] as LogRecord;
 
 export class ElectronLogLogger implements ILogger {
   readonly #redactor: LogRedactor;
@@ -21,7 +19,7 @@ export class ElectronLogLogger implements ILogger {
     file.level = level;
     file.maxSize = MAX_LOG_BYTES;
     file.resolvePathFn = () => path.join(options.folder, LOG_FILE);
-    file.format = ({ data }) => [toLogLine(recordOf(data))];
+    file.format = ({ data, level }) => [toLogLine(recordOfTransport(data, level, this.#redactor))];
     file.archiveLogFn = (oldFile) => {
       try {
         archiveLog(oldFile.toString());
@@ -31,7 +29,9 @@ export class ElectronLogLogger implements ILogger {
       }
     };
     log.transports.console.level = level;
-    log.transports.console.format = ({ data }) => [toConsoleText(recordOf(data))];
+    log.transports.console.format = ({ data, level }) => [
+      toConsoleText(recordOfTransport(data, level, this.#redactor)),
+    ];
     // Why: the window reports its errors through window.ibis only (preload bridge), never through electron-log's IPC.
     log.transports.ipc.level = false;
     log.transports.remote.level = false;

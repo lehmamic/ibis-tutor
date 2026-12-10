@@ -1,4 +1,4 @@
-import type { LogArea, LogFields, LogLevel } from '../../application/abstractions/ILogger.ts';
+import { LOG_LEVELS, type LogArea, type LogFields, type LogLevel } from '../../application/abstractions/ILogger.ts';
 import type { LogRedactor } from './LogRedactor.ts';
 
 export type LogEntry = {
@@ -35,7 +35,7 @@ function fieldsOf(fields: LogFields | undefined, redactor: LogRedactor): LogReco
   for (const [name, value] of Object.entries(fields ?? {})) {
     if (value === undefined) continue;
     const key = eventKey(name);
-    if (name === 'kid' && typeof value === 'string') result[key] = redactor.pseudonym(value);
+    if (name === 'kid' && typeof value === 'string') result[key] = redactor.pseudonymOfKid(value);
     else if (typeof value === 'string') result[key] = cap(redactor.redact(value), MAX_FIELD_LENGTH);
     else if (typeof value === 'number') result[key] = Number.isFinite(value) ? value : String(value);
     else if (typeof value === 'boolean' || value === null) result[key] = value;
@@ -85,6 +85,31 @@ export function toLogRecord(entry: LogEntry, redactor: LogRedactor): LogRecord {
 }
 
 export const toLogLine = (record: LogRecord): string => JSON.stringify(record);
+
+const isLogRecord = (value: unknown): value is LogRecord =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as LogRecord).event === 'string' &&
+  typeof (value as LogRecord).area === 'string' &&
+  typeof (value as LogRecord).fields === 'object';
+
+const levelOf = (level: string): LogLevel =>
+  ((LOG_LEVELS as readonly string[]).find((known) => known === level) as LogLevel) ?? 'info';
+
+// Why: electron-log writes its own notices (for example a log folder it cannot write) as plain text, not as our record.
+export function recordOfTransport(data: unknown[], level: string, redactor: LogRedactor): LogRecord {
+  if (isLogRecord(data[0])) return data[0];
+  return toLogRecord(
+    {
+      time: new Date(),
+      level: levelOf(level),
+      area: 'log',
+      event: 'electronLog.notice',
+      fields: { text: data.map(textOf).join(' ') },
+    },
+    redactor,
+  );
+}
 
 const fieldText = (value: string | number | boolean | null) =>
   typeof value === 'string' && /\s/.test(value) ? JSON.stringify(value) : String(value);
