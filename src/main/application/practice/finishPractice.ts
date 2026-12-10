@@ -2,7 +2,7 @@ import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
-import type { PracticeInfo } from '../../domain/practice/types.ts';
+import type { PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
 import { cardAfter } from '../../domain/progress/flashcards.ts';
 import { subjectLevelAfter } from '../../domain/progress/level.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -84,4 +84,11 @@ export async function finishPractice(
   );
   practice.finish(subject ? { subjectName: subject.name, covers } : undefined, options.recovered);
   return result;
+}
+
+export async function finishOpenPractice(deps: PracticeDeps, kidId: string, kind: PracticeKind): Promise<boolean> {
+  const before = await deps.practices.load(kidId, kind);
+  if (!before || before.isDone) return false;
+  await finishPractice(deps, before);
+  return true;
 }

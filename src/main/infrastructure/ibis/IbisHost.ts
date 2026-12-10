@@ -3,15 +3,17 @@ import type { IbisFormAnswer, IbisPage, PracticeStart, TutorAction } from '../..
 import type { IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
 import { SetDayTimesCommand } from '../../application/goals/commands/SetDayTimes.ts';
 import { SetTopicLevelsCommand } from '../../application/goals/commands/SetTopicLevels.ts';
-import { GetPracticeScopeQuery } from '../../application/topics/queries/GetPracticeScope.ts';
-import { scopeText } from '../../application/topics/scopeText.ts';
+import {
+  type IbisPracticeStarted,
+  StartPracticeWithIbisCommand,
+} from '../../application/practice/commands/StartPracticeWithIbis.ts';
 import { KidError } from '../../domain/KidError.ts';
-import { scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
-import { findTopic, readTopics } from '../content/topics.ts';
+import { readTopics } from '../content/topics.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
-import { kidFolder, readKidFile } from '../persistence/storage.ts';
+import { kidFolder } from '../persistence/storage.ts';
+import { runningPractices } from '../practice/FileRunningPractices.ts';
 import { mediatorFor } from '../system/mediator.ts';
 import { PracticeEpisode } from './PracticeEpisode.ts';
 import {
@@ -311,71 +313,13 @@ export class IbisHost {
   }
 
   async startPractice(input: PracticeStart): Promise<string> {
-    let subjectId = input.subjectId;
-    const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
-    if (input.topicId && !input.stepId && !topic)
-      throw new KidError('Dieses Thema gibt es nicht mehr. Lade die Seite neu.');
-    if (topic && subjectId && topic.subject !== subjectId)
-      throw new KidError('Dieses Thema gehört zu einem anderen Fach.');
-    if (topic) subjectId = topic.subject;
-    const step = input.stepId
-      ? (await readKidFile(this.kidId, 'plan.json', [])).find((s) => s.id === input.stepId)
-      : undefined;
-    if (input.stepId && !step) throw new Error('Unknown step: ' + input.stepId);
-    if (step) subjectId = step.subject;
-    const goals = await readKidFile(this.kidId, 'goals.json', []);
-    const goal =
-      input.goalId && !step && !topic ? goals.find((g) => g.id === input.goalId && g.status === 'active') : undefined;
-    if (input.goalId && !step && !topic && !goal)
-      throw new KidError('Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.');
-    if (goal && subjectId && goal.subject !== subjectId)
-      throw new KidError('Dieses Lernziel gehört zu einem anderen Fach.');
-    if (goal) subjectId = goal.subject;
-    const mode = input.mode ?? (step?.kind === 'practiceTest' ? 'test' : 'learn');
-    const subjects = await readKidFile(this.kidId, 'subjects.json', []);
-    const subject = subjectId ? subjects.find((s) => s.id === subjectId) : undefined;
-    if (subjectId && !subject)
-      throw new KidError(
-        topic ? 'Das Fach dieses Themas gibt es nicht mehr.' : 'Dieses Fach gibt es nicht mehr. Lade die Seite neu.',
-      );
-    // Why: the scope is never widened by itself: an empty scope is said, and the kid chooses the whole subject.
-    const scopeOf = async (ask: { stepId: string } | { goalId: string }) =>
-      (await mediatorFor('app').send(GetPracticeScopeQuery, {
-        kidId: this.kidId,
-        subjectId: subjectId ?? '',
-        ...ask,
-      })) ?? [];
-    const scope = input.wholeSubject
-      ? []
-      : step
-        ? await scopeOf({ stepId: step.id })
-        : topic
-          ? [topic.id]
-          : goal
-            ? await scopeOf({ goalId: goal.id })
-            : [];
-    const all = await readTopics(this.kidId);
-    if (scope.length && subject) {
-      const words = await readKidFile(this.kidId, 'words.json', []),
-        tasks = await readKidFile(this.kidId, 'tasks.json', []);
-      const n = <T extends { subject: string; topicId?: string }>(items: T[]) =>
-        scopeItems(all, subject.id, scope, items).length;
-      if (!scopeEnough(step?.kind === 'flashcards' ? 'flashcards' : 'screen', n(tasks), n(words))) {
-        const names = scope
-          .map((id) => all.find((t) => t.id === id)?.name)
-          .filter(Boolean)
-          .join(', ');
-        throw new KidError(
-          `Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`,
-        );
-      }
-    }
-    // Why: the practice before is saved first: it may have failed with answered tasks only in memory.
+    const started = await mediatorFor('app').send(StartPracticeWithIbisCommand, { kidId: this.kidId, ...input });
+    const practice = await runningPractices.load(this.kidId, 'ibis');
+    if (practice?.info.startedAt !== started.startedAt) throw new Error('The practice that just started is missing.');
     const before = this.practice;
     this.practice = null;
     if (before && before.status !== 'done') {
-      before.stop();
-      await before.finish({ summary: '' }).catch(() => {});
+      before.replaced();
       this.deps.server.remove(before);
     }
     if (this.warm) {
@@ -384,33 +328,19 @@ export class IbisHost {
       this.warm = null;
     }
 
-    const ep: PracticeEpisode = new PracticeEpisode(
-      this.kidId,
-      subject?.id ?? null,
-      {
-        onView: (v) => {
-          if (ep === this.practice) {
-            this.practiceView = v;
-            this.changed();
-          }
-        },
-        onFinished: (summary, right, total) => {
-          if (ep === this.practice) this.endPractice(summary, right, total);
-        },
+    const ep: PracticeEpisode = new PracticeEpisode(practice, {
+      onView: (v) => {
+        if (ep === this.practice) {
+          this.practiceView = v;
+          this.changed();
+        }
       },
-      {
-        stepId: step?.id,
-        // Why: a practice widened to the whole subject counts for no goal.
-        goalId: input.wholeSubject ? undefined : (step?.goalId ?? goal?.id),
-        topicIds: scope,
-        mode,
-        again: input,
+      onFinished: (summary, right, total) => {
+        if (ep === this.practice) this.endPractice(summary, right, total);
       },
-    );
+    });
     this.practice = ep;
-    this.covers = input.wholeSubject
-      ? 'the whole subject'
-      : scopeText(all, goals, { goalId: step?.goalId ?? goal?.id, topicIds: scope });
+    this.covers = started.scopeText;
     this.owner = 'practice';
     this.deps.server.add(ep);
     const conversation = this.deps.start({
@@ -431,30 +361,7 @@ export class IbisHost {
       },
     });
     ep.connect(conversation);
-    const covers = scopeText(all, goals, { topicIds: scope });
-    const about =
-      (step
-        ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ', focus: ' + step.focus.join(', ') : ''}).`
-        : goal && !input.wholeSubject
-          ? ` It is for the learning goal "${goal.title}".`
-          : '') +
-      (input.wholeSubject
-        ? ' The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject.'
-        : covers
-          ? ` Only the ${covers}: list_tasks, list_due_words and get_learner show only their tasks and words.`
-          : '');
-    const test =
-      mode === 'test'
-        ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session.'
-        : '';
-    ep.tell(
-      (subject
-        ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
-        : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
-        about +
-        test +
-        ' Load the skill ibis:practice-session and begin.',
-    );
+    ep.tell(practicePrompt(started, input.wholeSubject === true));
     this.practiceView = await ep.view();
 
     if (this.talk) void this.retire(this.talk);
@@ -501,4 +408,31 @@ export class IbisHost {
       }
     this.talk = this.warm = this.practice = null;
   }
+}
+
+function practicePrompt(started: IbisPracticeStarted, wholeSubject: boolean): string {
+  const { subject, step, goal, topicsText } = started;
+  const about =
+    (step
+      ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ', focus: ' + step.focus.join(', ') : ''}).`
+      : goal
+        ? ` It is for the learning goal "${goal.title}".`
+        : '') +
+    (wholeSubject
+      ? ' The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject.'
+      : topicsText
+        ? ` Only the ${topicsText}: list_tasks, list_due_words and get_learner show only their tasks and words.`
+        : '');
+  const test =
+    started.mode === 'test'
+      ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session.'
+      : '';
+  return (
+    (subject
+      ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
+      : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
+    about +
+    test +
+    ' Load the skill ibis:practice-session and begin.'
+  );
 }
