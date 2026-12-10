@@ -1,15 +1,16 @@
 // DataFolder.ts – Where the data folder is (storage.ts reads the choice once at start) and how it moves to another
 // one (location.ts). The DataFolder behavior asks it whether the folder is missing or moving.
-import path from "node:path";
-import { HOME, HOME_CHOICE, readJson } from "./storage.ts";
-import { LOCATION_FILE, changeHome, checkTarget, chosenLock, forgetChosenHome, refreshLock } from "./location.ts";
-import type { FolderCheck, IDataFolderLocation } from "../../application/abstractions/IDataFolderLocation.ts";
+import path from 'node:path';
+
+import type { FolderCheck, IDataFolderLocation } from '../../application/abstractions/IDataFolderLocation.ts';
+import { changeHome, checkTarget, chosenLock, forgetChosenHome, LOCATION_FILE, refreshLock } from './location.ts';
+import { HOME, HOME_CHOICE, readJson } from './storage.ts';
 
 let moving = false;
 
 export const dataFolder: IDataFolderLocation = {
   home: HOME,
-  fixed: HOME_CHOICE.source === "env",
+  fixed: HOME_CHOICE.source === 'env',
   get missing() {
     return Boolean(HOME_CHOICE.missing);
   },
@@ -26,5 +27,5 @@ export const dataFolder: IDataFolderLocation = {
   async change(folder, how, lock) {
     await changeHome(HOME, folder, how, LOCATION_FILE, lock);
   },
-  lockIn: (folder) => readJson(path.join(folder, "parents.json"), null),
+  lockIn: (folder) => readJson(path.join(folder, 'parents.json'), null),
 };

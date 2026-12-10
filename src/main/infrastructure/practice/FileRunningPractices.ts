@@ -1,19 +1,21 @@
 // FileRunningPractices.ts – The running practices in memory, one per kid and kind, each with its copy in the kid's
 // folder for a crash: tutor/alone.json (alone) and tutor/current.json (with Ibis, the same file as before). The
 // writes of one file go one after the other. A broken or unknown file is ignored (logged), never a crash.
-import fs from "node:fs/promises";
-import path from "node:path";
-import { kidFolder, readJson, writeJson } from "../persistence/storage.ts";
-import type { ILogger } from "../../application/abstractions/ILogger.ts";
-import { consoleLogger } from "../system/ConsoleLogger.ts";
-import type { IRunningPractices } from "../../application/abstractions/IRunningPractices.ts";
-import type { DomainEvent } from "../../domain/DomainEvent.ts";
-import { Practice } from "../../domain/practice/Practice.ts";
-import type { PracticeKind, PracticeState } from "../../domain/practice/types.ts";
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
-const FILES: Record<PracticeKind, string> = { alone: "alone.json", ibis: "current.json" };
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
+import type { IRunningPractices } from '../../application/abstractions/IRunningPractices.ts';
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import { Practice } from '../../domain/practice/Practice.ts';
+import type { PracticeKind, PracticeState } from '../../domain/practice/types.ts';
+import { kidFolder, readJson, writeJson } from '../persistence/storage.ts';
+import { consoleLogger } from '../system/ConsoleLogger.ts';
 
-export const practiceFile = (kidId: string, kind: PracticeKind): string => path.join(kidFolder(kidId), "tutor", FILES[kind]);
+const FILES: Record<PracticeKind, string> = { alone: 'alone.json', ibis: 'current.json' };
+
+export const practiceFile = (kidId: string, kind: PracticeKind): string =>
+  path.join(kidFolder(kidId), 'tutor', FILES[kind]);
 
 export class FileRunningPractices implements IRunningPractices {
   readonly #memory = new Map<string, Practice>();
@@ -91,7 +93,7 @@ export class FileRunningPractices implements IRunningPractices {
     const state = await readJson<unknown>(file, null);
     if (state === null) return null;
     try {
-      if (typeof state !== "object" || Array.isArray(state)) throw new Error("not an object");
+      if (typeof state !== 'object' || Array.isArray(state)) throw new Error('not an object');
       return Practice.restore(kidId, { ...(state as PracticeState), kind });
     } catch (e) {
       this.logger.error(`[practice] ${file} is broken and is left out`, e);

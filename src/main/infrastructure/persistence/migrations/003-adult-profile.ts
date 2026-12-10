@@ -6,18 +6,28 @@
 //
 // Safe to run twice: a settings.json that already names the profile is left as it is.
 
-import fs from "node:fs/promises";
-import path from "node:path";
-import { readJson, writeJson } from "../storage.ts";
-import type { Migration } from "./runner.ts";
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { readJson, writeJson } from '../storage.ts';
+import type { Migration } from './runner.ts';
 
 async function lastUsedProfile(home: string): Promise<string | null> {
   let names: string[] = [];
-  try { names = (await fs.readdir(path.join(home, "kids"))).filter((n) => /^[a-z0-9-]{1,40}$/.test(n)); } catch { return null; }
+  try {
+    names = (await fs.readdir(path.join(home, 'kids'))).filter((n) => /^[a-z0-9-]{1,40}$/.test(n));
+  } catch {
+    return null;
+  }
   const found: { id: string; lastDay: string; created: string }[] = [];
   for (const id of names) {
-    const p = await readJson<Record<string, unknown> | null>(path.join(home, "kids", id, "profile.json"), null);
-    if (p && typeof p === "object") found.push({ id, lastDay: typeof p.lastDay === "string" ? p.lastDay : "", created: typeof p.created === "string" ? p.created : "" });
+    const p = await readJson<Record<string, unknown> | null>(path.join(home, 'kids', id, 'profile.json'), null);
+    if (p && typeof p === 'object')
+      found.push({
+        id,
+        lastDay: typeof p.lastDay === 'string' ? p.lastDay : '',
+        created: typeof p.created === 'string' ? p.created : '',
+      });
   }
   // Practised last comes first. Without practice: the oldest. Missing dates go last.
   const later = (a: string, b: string) => (a && b ? b.localeCompare(a) : a ? -1 : b ? 1 : 0);
@@ -28,15 +38,15 @@ async function lastUsedProfile(home: string): Promise<string | null> {
 
 export const adultProfile: Migration = {
   version: 3,
-  name: "settings.json names the profile adults learn with",
+  name: 'settings.json names the profile adults learn with',
   async run({ home, log }) {
-    const file = path.join(home, "settings.json");
+    const file = path.join(home, 'settings.json');
     const raw = await readJson<unknown>(file, null);
-    const settings = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-    if (settings.mode !== "adults" || typeof settings.adultProfile === "string") return; // kids, a new folder, or done already
+    const settings = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    if (settings.mode !== 'adults' || typeof settings.adultProfile === 'string') return; // kids, a new folder, or done already
     const id = await lastUsedProfile(home);
     if (!id) return; // no profile yet: the app makes kids/default when it needs one
     await writeJson(file, { ...settings, adultProfile: id });
-    log("settings.json: adultProfile " + id);
+    log('settings.json: adultProfile ' + id);
   },
 };

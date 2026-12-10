@@ -10,7 +10,7 @@ export class KidError extends Error {
   readonly forKid = true;
 }
 
-export const FALLBACK = "Das hat nicht geklappt. Lade die Seite neu und versuch es nochmals.";
+export const FALLBACK = 'Das hat nicht geklappt. Lade die Seite neu und versuch es nochmals.';
 
 // The message a person may read: a KidError's own, else FALLBACK (for a failed job in the inbox).
 export const messageFor = (e: unknown): string => (e instanceof KidError ? e.message : FALLBACK);

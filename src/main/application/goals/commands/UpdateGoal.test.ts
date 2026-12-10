@@ -1,36 +1,63 @@
 // UpdateGoal.test.ts – Changing a goal through the mediator: its appointment, its open steps and its topics follow.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { AddGoalCommand } from "./AddGoal.ts";
-import { UpdateGoalCommand } from "./UpdateGoal.ts";
-import type { GoalEvent } from "../../../domain/goals/events.ts";
-import { TODAY, goalMediator } from "../../../../../test/fakes/goals.ts";
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-const KID = "kim";
+import { goalMediator, TODAY } from '../../../../../test/fakes/goals.ts';
+import type { GoalEvent } from '../../../domain/goals/events.ts';
+import { AddGoalCommand } from './AddGoal.ts';
+import { UpdateGoalCommand } from './UpdateGoal.ts';
 
-const topic = (id: string, subject = "fr", extra = {}) => ({ id, subject, name: id, status: "active" as const, created: TODAY, ...extra });
+const KID = 'kim';
 
-test("changing an exam moves the appointment, removes the open steps after the new date and tells Ibis", async () => {
+const topic = (id: string, subject = 'fr', extra = {}) => ({
+  id,
+  subject,
+  name: id,
+  status: 'active' as const,
+  created: TODAY,
+  ...extra,
+});
+
+test('changing an exam moves the appointment, removes the open steps after the new date and tells Ibis', async () => {
   const w = goalMediator();
-  const { goal } = await w.as("kid").send(AddGoalCommand, { kidId: KID, title: "Prüfung", subject: "fr", kind: "exam", date: "2026-12-18" });
-  const changed = await w.as("kid").send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, title: "Prüfung 3", date: "2026-12-15", topics: ["Familie", ""] });
-  assert.deepEqual([changed.title, changed.targetDate, changed.topics], ["Prüfung 3", "2026-12-15", ["Familie"]]);
-  assert.deepEqual([w.files().appointments[0].title, w.files().appointments[0].date], ["Prüfung 3", "2026-12-15"]);
-  assert.ok(w.files().plan.every((s) => s.date < "2026-12-15"));
+  const { goal } = await w
+    .as('kid')
+    .send(AddGoalCommand, { kidId: KID, title: 'Prüfung', subject: 'fr', kind: 'exam', date: '2026-12-18' });
+  const changed = await w.as('kid').send(UpdateGoalCommand, {
+    kidId: KID,
+    goalId: goal.id,
+    title: 'Prüfung 3',
+    date: '2026-12-15',
+    topics: ['Familie', ''],
+  });
+  assert.deepEqual([changed.title, changed.targetDate, changed.topics], ['Prüfung 3', '2026-12-15', ['Familie']]);
+  assert.deepEqual([w.files().appointments[0].title, w.files().appointments[0].date], ['Prüfung 3', '2026-12-15']);
+  assert.ok(w.files().plan.every((s) => s.date < '2026-12-15'));
   const event = w.told().at(-1)! as GoalEvent & { removedSteps: number };
-  assert.equal(event.type, "GoalChanged");
+  assert.equal(event.type, 'GoalChanged');
   assert.ok(event.removedSteps > 0);
-  await assert.rejects(w.as("kid").send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, date: "2026-12-01" }), /Zukunft/);
-  await assert.rejects(w.as("kid").send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, subject: "nope" }), /Fach gibt es nicht/);
-  await assert.rejects(w.as("kid").send(UpdateGoalCommand, { kidId: KID, goalId: "g-gone", title: "x" }), /Lernziel gibt es nicht mehr/);
+  await assert.rejects(
+    w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, date: '2026-12-01' }),
+    /Zukunft/,
+  );
+  await assert.rejects(
+    w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, subject: 'nope' }),
+    /Fach gibt es nicht/,
+  );
+  await assert.rejects(
+    w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: 'g-gone', title: 'x' }),
+    /Lernziel gibt es nicht mehr/,
+  );
 });
 
 test("another subject takes the goal's topics away and its open steps follow", async () => {
   const w = goalMediator();
-  w.topics.topics.push(topic("tp-1"), topic("tp-2"), topic("tp-m", "ma"));
-  const { goal } = await w.as("kid").send(AddGoalCommand, { kidId: KID, title: "T", subject: "fr", kind: "topic", topicIds: ["tp-1", "tp-2"] });
+  w.topics.topics.push(topic('tp-1'), topic('tp-2'), topic('tp-m', 'ma'));
+  const { goal } = await w
+    .as('kid')
+    .send(AddGoalCommand, { kidId: KID, title: 'T', subject: 'fr', kind: 'topic', topicIds: ['tp-1', 'tp-2'] });
   assert.ok(w.files().plan.some((s) => s.topicId));
-  const moved = await w.as("kid").send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, subject: "ma" });
+  const moved = await w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, subject: 'ma' });
   assert.equal(moved.topicIds, undefined);
-  assert.ok(w.files().plan.every((s) => s.subject === "ma" && !s.topicId));
+  assert.ok(w.files().plan.every((s) => s.subject === 'ma' && !s.topicId));
 });

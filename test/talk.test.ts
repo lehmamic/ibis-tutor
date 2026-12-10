@@ -1,193 +1,410 @@
 // talk.test.ts – Plays Claude in a talk episode: calls the ibis tools over HTTP like Claude Code does.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { addDays, today, toDate } from "../src/shared/contracts/dates.ts";
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-talk-"));
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
+
+const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-talk-'));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const { IbisServer } = await import("../src/main/infrastructure/ibis/server.ts");
-const { ibisTools } = await import("../src/main/presentation/compositionRoot.ts");
-const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
-const { addTopic } = await import("./fakes/kidTopics.ts");
+const storage = await import('../src/main/infrastructure/persistence/storage.ts');
+const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
+const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
+const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { addTopic } = await import('./fakes/kidTopics.ts');
 
-const KID = "kim-talk";
-await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 40, freeDays: [3, 6], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
-await storage.writeKidFile(KID, "subjects.json", [{ id: "fr", name: "Französisch", color: "#1f4fd1", book: "", level: 2, stumblingBlocks: [], material: 0 }]);
-await storage.writeKidFile(KID, "tasks.json", [{ id: "t-1", subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Bruder"], solutions: ["le frère"], explain: "", hint: "" }]);
-await storage.writeKidFile(KID, "words.json", [{ id: "w-1", subject: "fr", question: "die Schwester", answer: "la sœur" }]);
+const KID = 'kim-talk';
+await storage.writeKidFile(KID, 'profile.json', {
+  id: KID,
+  nickname: 'Kim',
+  avatar: '🦉',
+  age: 11,
+  grade: '',
+  goal: '',
+  maxMinutes: 40,
+  freeDays: [3, 6],
+  stars: 0,
+  streak: 0,
+  lastDay: null,
+  badges: [],
+  created: '2026-01-01',
+});
+await storage.writeKidFile(KID, 'subjects.json', [
+  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
+]);
+await storage.writeKidFile(KID, 'tasks.json', [
+  {
+    id: 't-1',
+    subject: 'fr',
+    topic: 'Familie',
+    level: 1,
+    kind: 'word',
+    question: ['Bruder'],
+    solutions: ['le frère'],
+    explain: '',
+    hint: '',
+  },
+]);
+await storage.writeKidFile(KID, 'words.json', [
+  { id: 'w-1', subject: 'fr', question: 'die Schwester', answer: 'la sœur' },
+]);
 
 const server = new IbisServer(ibisTools);
 await server.start();
 const pages: string[] = [];
 const toClaude: string[] = []; // what the app tells Claude
-const practiceStart = () => toClaude.filter((t) => t.includes("A new practice session starts")).at(-1)!;
-const host = new IbisHost(KID, { start: () => ({ send(text: string) { toClaude.push(text); }, stop() {} }), push() {}, openPage: (p, f) => pages.push(p + (f ? ":" + f : "")), server });
-host.open("today");
+const practiceStart = () => toClaude.filter((t) => t.includes('A new practice session starts')).at(-1)!;
+const host = new IbisHost(KID, {
+  start: () => ({
+    send(text: string) {
+      toClaude.push(text);
+    },
+    stop() {},
+  }),
+  push() {},
+  openPage: (p, f) => pages.push(p + (f ? ':' + f : '')),
+  server,
+});
+host.open('today');
 const talk = (host as unknown as { talk: Parameters<typeof server.mcpConfig>[0] }).talk;
-const { url, headers } = (server.mcpConfig(talk) as { mcpServers: { ibis: { url: string; headers: Record<string, string> } } }).mcpServers.ibis;
-const client = new Client({ name: "test", version: "1.0.0" });
+const { url, headers } = (
+  server.mcpConfig(talk) as { mcpServers: { ibis: { url: string; headers: Record<string, string> } } }
+).mcpServers.ibis;
+const client = new Client({ name: 'test', version: '1.0.0' });
 await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
 const call = async (name: string, args: Record<string, unknown> = {}) => {
-  const r = await client.callTool({ name, arguments: args }) as { isError?: boolean; content: { text: string }[] };
+  const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
   return { error: !!r.isError, text: r.content[0].text, json: () => JSON.parse(r.content[0].text) };
 };
-const schoolDay = (from: number) => { let d = addDays(today(), from); while ([3, 6].includes(toDate(d).getDay())) d = addDays(d, 1); return d; };
-const freeDay = () => { let d = addDays(today(), 1); while (toDate(d).getDay() !== 3) d = addDays(d, 1); return d; };
+const schoolDay = (from: number) => {
+  let d = addDays(today(), from);
+  while ([3, 6].includes(toDate(d).getDay())) d = addDays(d, 1);
+  return d;
+};
+const freeDay = () => {
+  let d = addDays(today(), 1);
+  while (toDate(d).getDay() !== 3) d = addDays(d, 1);
+  return d;
+};
 
-test("talk tools: goals, plan, steps", async () => {
+test('talk tools: goals, plan, steps', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  for (const n of ["add_goal", "ask_days", "ask_topics", "update_goal", "drop_goal", "get_overview", "list_due_words", "list_tasks", "note", "open_page", "plan_goal", "say", "start_practice", "update_step"]) assert.ok(names.includes(n), n);
+  for (const n of [
+    'add_goal',
+    'ask_days',
+    'ask_topics',
+    'update_goal',
+    'drop_goal',
+    'get_overview',
+    'list_due_words',
+    'list_tasks',
+    'note',
+    'open_page',
+    'plan_goal',
+    'say',
+    'start_practice',
+    'update_step',
+  ])
+    assert.ok(names.includes(n), n);
 
-  const added = await call("add_goal", { title: "Prüfung Unité 2", subject: "fr", kind: "exam", date: addDays(today(), 12) });
+  const added = await call('add_goal', {
+    title: 'Prüfung Unité 2',
+    subject: 'fr',
+    kind: 'exam',
+    date: addDays(today(), 12),
+  });
   assert.equal(added.error, false);
   const goalId = added.json().goal.id;
-  const overview = (await call("get_overview")).json();
+  const overview = (await call('get_overview')).json();
   assert.equal(overview.goals[0].id, goalId);
-  assert.equal(overview.page, "today");
-  const topic = await addTopic(KID, "fr", "Unité 2");
-  const withTopic = (await call("get_overview")).json().subjects.find((s: { id: string }) => s.id === "fr");
-  assert.deepEqual(withTopic.topics, [{ id: topic.id, name: "Unité 2", status: "active" }], "Ibis sees topic ids for start_practice");
+  assert.equal(overview.page, 'today');
+  const topic = await addTopic(KID, 'fr', 'Unité 2');
+  const withTopic = (await call('get_overview')).json().subjects.find((s: { id: string }) => s.id === 'fr');
+  assert.deepEqual(
+    withTopic.topics,
+    [{ id: topic.id, name: 'Unité 2', status: 'active' }],
+    'Ibis sees topic ids for start_practice',
+  );
 
-  const bad = await call("plan_goal", { goalId, steps: [{ date: freeDay(), minutes: 15, kind: "practice", title: "Üben" }] });
+  const bad = await call('plan_goal', {
+    goalId,
+    steps: [{ date: freeDay(), minutes: 15, kind: 'practice', title: 'Üben' }],
+  });
   assert.equal(bad.error, true);
   assert.match(bad.text, /free day/);
-  const good = await call("plan_goal", { goalId, steps: [{ date: schoolDay(1), minutes: 15, kind: "flashcards", title: "Wörter", focus: ["Familie"] }, { date: schoolDay(4), minutes: 20, kind: "practiceTest", title: "Probeprüfung" }] });
+  const good = await call('plan_goal', {
+    goalId,
+    steps: [
+      { date: schoolDay(1), minutes: 15, kind: 'flashcards', title: 'Wörter', focus: ['Familie'] },
+      { date: schoolDay(4), minutes: 20, kind: 'practiceTest', title: 'Probeprüfung' },
+    ],
+  });
   assert.equal(good.error, false);
   const stepId = good.json()[1].id;
-  assert.equal((await call("update_step", { stepId, medium: "paper" })).json().medium, "paper");
+  assert.equal((await call('update_step', { stepId, medium: 'paper' })).json().medium, 'paper');
 
   // A goal about a topic: its first plan and the steps Ibis writes practise that topic.
-  const onTopic = await call("add_goal", { title: "Test Unité 2", subject: "fr", kind: "topic", topicIds: [topic.id] });
+  const onTopic = await call('add_goal', { title: 'Test Unité 2', subject: 'fr', kind: 'topic', topicIds: [topic.id] });
   assert.equal(onTopic.error, false);
   const topicGoal = onTopic.json().goal;
   assert.deepEqual(topicGoal.topicIds, [topic.id]);
-  assert.ok(onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id), "the fixed rule puts the goal's only topic on every step");
-  const wrong = await call("add_goal", { title: "X", subject: "fr", kind: "topic", topicIds: ["tp-gone"] });
+  assert.ok(
+    onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id),
+    "the fixed rule puts the goal's only topic on every step",
+  );
+  const wrong = await call('add_goal', { title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-gone'] });
   assert.equal(wrong.error, true);
-  assert.match(wrong.text, /Unknown topic tp-gone.*get_overview/, "Ibis hears which id is wrong");
-  const unknown = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: "tp-gone" }] });
+  assert.match(wrong.text, /Unknown topic tp-gone.*get_overview/, 'Ibis hears which id is wrong');
+  const unknown = await call('plan_goal', {
+    goalId: topicGoal.id,
+    steps: [{ date: schoolDay(2), minutes: 10, kind: 'practice', title: 'Üben', topicId: 'tp-gone' }],
+  });
   assert.equal(unknown.error, true);
   assert.match(unknown.text, /Unknown topic/);
-  const planned = await call("plan_goal", { goalId: topicGoal.id, steps: [{ date: schoolDay(2), minutes: 10, kind: "practice", title: "Üben", topicId: topic.id }, { date: schoolDay(5), minutes: 10, kind: "review", title: "Alles" }] });
-  assert.deepEqual(planned.json().map((s: { topicId?: string }) => s.topicId), [topic.id, undefined]);
-  const seen = (await call("get_overview")).json().goals.find((g: { id: string }) => g.id === topicGoal.id);
+  const planned = await call('plan_goal', {
+    goalId: topicGoal.id,
+    steps: [
+      { date: schoolDay(2), minutes: 10, kind: 'practice', title: 'Üben', topicId: topic.id },
+      { date: schoolDay(5), minutes: 10, kind: 'review', title: 'Alles' },
+    ],
+  });
+  assert.deepEqual(
+    planned.json().map((s: { topicId?: string }) => s.topicId),
+    [topic.id, undefined],
+  );
+  const seen = (await call('get_overview')).json().goals.find((g: { id: string }) => g.id === topicGoal.id);
   assert.deepEqual(seen.topicIds, [topic.id]);
-  assert.equal(seen.next.find((s: { topicId?: string }) => s.topicId)?.topicId, topic.id, "Ibis sees the topic of each step");
-  assert.deepEqual((await call("update_goal", { goalId: topicGoal.id, topicIds: [] })).json().topicIds, undefined);
-  assert.ok((await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === topicGoal.id && s.status === "open").every((s) => !s.topicId), "open steps lose a topic the goal no longer has");
+  assert.equal(
+    seen.next.find((s: { topicId?: string }) => s.topicId)?.topicId,
+    topic.id,
+    'Ibis sees the topic of each step',
+  );
+  assert.deepEqual((await call('update_goal', { goalId: topicGoal.id, topicIds: [] })).json().topicIds, undefined);
+  assert.ok(
+    (await storage.readKidFile(KID, 'plan.json', []))
+      .filter((s) => s.goalId === topicGoal.id && s.status === 'open')
+      .every((s) => !s.topicId),
+    'open steps lose a topic the goal no longer has',
+  );
 
-  assert.equal((await call("list_tasks", { subjectId: "fr" })).json().tasks[0].id, "t-1");
-  const typo = await call("list_tasks", { subjectId: "fr", topicId: "tp-typo" });
-  assert.ok(typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text), "a wrong topic id is an error, not an empty list");
-  assert.equal((await call("list_due_words", { subjectId: "fr" })).json()[0].id, "w-1");
+  assert.equal((await call('list_tasks', { subjectId: 'fr' })).json().tasks[0].id, 't-1');
+  const typo = await call('list_tasks', { subjectId: 'fr', topicId: 'tp-typo' });
+  assert.ok(
+    typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text),
+    'a wrong topic id is an error, not an empty list',
+  );
+  assert.equal((await call('list_due_words', { subjectId: 'fr' })).json()[0].id, 'w-1');
   // the scope is found by the query: one topic, or what a step practises (here the whole subject: the goal has no
   // topics any more)
-  assert.deepEqual((await call("list_tasks", { subjectId: "fr", topicId: topic.id })).json().tasks, [], "t-1 has no topic");
-  const topicStep = (await storage.readKidFile(KID, "plan.json", [])).find((s) => s.goalId === topicGoal.id)!;
-  assert.deepEqual((await call("list_tasks", { subjectId: "fr", stepId: topicStep.id })).json().tasks.map((t: { id: string }) => t.id), ["t-1"]);
-  assert.deepEqual((await call("list_due_words", { subjectId: "fr", stepId: topicStep.id })).json().map((w: { id: string }) => w.id), ["w-1"]);
-  assert.match((await call("list_due_words", { subjectId: "fr", stepId: "s-gone" })).text, /Unknown step s-gone for subject fr/);
+  assert.deepEqual(
+    (await call('list_tasks', { subjectId: 'fr', topicId: topic.id })).json().tasks,
+    [],
+    't-1 has no topic',
+  );
+  const topicStep = (await storage.readKidFile(KID, 'plan.json', [])).find((s) => s.goalId === topicGoal.id)!;
+  assert.deepEqual(
+    (await call('list_tasks', { subjectId: 'fr', stepId: topicStep.id })).json().tasks.map((t: { id: string }) => t.id),
+    ['t-1'],
+  );
+  assert.deepEqual(
+    (await call('list_due_words', { subjectId: 'fr', stepId: topicStep.id })).json().map((w: { id: string }) => w.id),
+    ['w-1'],
+  );
+  assert.match(
+    (await call('list_due_words', { subjectId: 'fr', stepId: 's-gone' })).text,
+    /Unknown step s-gone for subject fr/,
+  );
 });
 
-test("talk tools: a free worksheet for a goal keeps its goal and focus", async () => {
-  await storage.writeKidFile(KID, "tasks.json", Array.from({ length: 6 }, (_, i) => ({ id: "f-" + i, subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["Wort " + i], solutions: ["mot " + i], explain: "", hint: "" })));
-  const goalId = (await call("add_goal", { title: "Thema Familie", subject: "fr", kind: "topic" })).json().goal.id;
-  const made = await call("create_worksheet", { goalId, subject: "fr", focus: ["Familie"], title: "Familie", taskIds: ["f-0", "f-1", "f-2", "f-3"] });
+test('talk tools: a free worksheet for a goal keeps its goal and focus', async () => {
+  await storage.writeKidFile(
+    KID,
+    'tasks.json',
+    Array.from({ length: 6 }, (_, i) => ({
+      id: 'f-' + i,
+      subject: 'fr',
+      topic: 'Familie',
+      level: 1,
+      kind: 'word',
+      question: ['Wort ' + i],
+      solutions: ['mot ' + i],
+      explain: '',
+      hint: '',
+    })),
+  );
+  const goalId = (await call('add_goal', { title: 'Thema Familie', subject: 'fr', kind: 'topic' })).json().goal.id;
+  const made = await call('create_worksheet', {
+    goalId,
+    subject: 'fr',
+    focus: ['Familie'],
+    title: 'Familie',
+    taskIds: ['f-0', 'f-1', 'f-2', 'f-3'],
+  });
   assert.equal(made.error, false, made.text);
-  const sheet = (await call("list_worksheets")).json().find((w: { id: string }) => w.id === made.json().id);
+  const sheet = (await call('list_worksheets')).json().find((w: { id: string }) => w.id === made.json().id);
   assert.equal(sheet.goalId, goalId);
-  assert.deepEqual(sheet.focus, ["Familie"]);
+  assert.deepEqual(sheet.focus, ['Familie']);
   assert.equal(sheet.stepId, undefined);
 });
 
-test("talk tools: say, note and pages are checked", async () => {
-  assert.equal((await call("say", { text: "Wollen wir planen?", options: ["Zusammen planen", "Mach du"] })).error, false);
-  assert.deepEqual(host.view().messages.at(-1)?.options, ["Zusammen planen", "Mach du"]);
-  assert.equal((await call("say", { text: "x", options: ["1", "2", "3", "4", "5"] })).error, true);
-  assert.equal((await call("open_page", { page: "secret" })).error, true);
-  assert.equal((await call("open_page", { page: "plan", focus: "s-1" })).error, false);
-  assert.deepEqual(pages, ["plan:s-1"]);
-  assert.equal((await call("note", { text: "Prüfung geplant, Kim will Wörter zuerst." })).error, false);
-  const journal = await fs.readFile(path.join(storage.kidFolder(KID), "journal.jsonl"), "utf8");
+test('talk tools: say, note and pages are checked', async () => {
+  assert.equal(
+    (await call('say', { text: 'Wollen wir planen?', options: ['Zusammen planen', 'Mach du'] })).error,
+    false,
+  );
+  assert.deepEqual(host.view().messages.at(-1)?.options, ['Zusammen planen', 'Mach du']);
+  assert.equal((await call('say', { text: 'x', options: ['1', '2', '3', '4', '5'] })).error, true);
+  assert.equal((await call('open_page', { page: 'secret' })).error, true);
+  assert.equal((await call('open_page', { page: 'plan', focus: 's-1' })).error, false);
+  assert.deepEqual(pages, ['plan:s-1']);
+  assert.equal((await call('note', { text: 'Prüfung geplant, Kim will Wörter zuerst.' })).error, false);
+  const journal = await fs.readFile(path.join(storage.kidFolder(KID), 'journal.jsonl'), 'utf8');
   assert.match(journal, /Wörter zuerst/);
 });
 
-test("planning together: forms for time per day and for the topics", async () => {
-  const goal = (await call("add_goal", { title: "Test Unité 2", subject: "fr", kind: "exam", date: addDays(today(), 6), topics: ["Wörter Familie", "mon, ma, mes"] })).json().goal;
-  const asked = await call("ask_days", { goalId: goal.id, text: "Bis Montag sind es 6 Tage. Wann hast du Zeit?" });
+test('planning together: forms for time per day and for the topics', async () => {
+  const goal = (
+    await call('add_goal', {
+      title: 'Test Unité 2',
+      subject: 'fr',
+      kind: 'exam',
+      date: addDays(today(), 6),
+      topics: ['Wörter Familie', 'mon, ma, mes'],
+    })
+  ).json().goal;
+  const asked = await call('ask_days', { goalId: goal.id, text: 'Bis Montag sind es 6 Tage. Wann hast du Zeit?' });
   assert.equal(asked.error, false);
   const form = host.view().messages.at(-1)!.form!;
-  assert.equal(form.kind, "days");
-  if (form.kind !== "days") return;
+  assert.equal(form.kind, 'days');
+  if (form.kind !== 'days') return;
   assert.ok(form.days.length >= 1 && form.days.every((d) => d.date >= today() && d.date < goal.targetDate));
   assert.equal(form.max, 40);
   const day = form.days.find((d) => !d.free)!.date;
-  await host.formAnswer({ kind: "days", days: { [day]: 0 } });
-  assert.deepEqual(await storage.readKidFile(KID, "days.json", {}), { [day]: 0 });
-  assert.equal(host.view().messages.find((m) => m.form?.kind === "days")?.form?.answered !== undefined, true);
-  const sent = (host as unknown as { talk: { lastSent?: string } });
+  await host.formAnswer({ kind: 'days', days: { [day]: 0 } });
+  assert.deepEqual(await storage.readKidFile(KID, 'days.json', {}), { [day]: 0 });
+  assert.equal(host.view().messages.find((m) => m.form?.kind === 'days')?.form?.answered !== undefined, true);
+  const sent = host as unknown as { talk: { lastSent?: string } };
   assert.ok(sent);
 
-  assert.equal((await call("ask_topics", { goalId: goal.id, text: "Was kannst du schon?" })).error, false);
-  await host.formAnswer({ kind: "topics", goalId: goal.id, levels: { "Wörter Familie": "known", "mon, ma, mes": "new" } });
-  const saved = (await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === goal.id)!;
-  assert.deepEqual(saved.topicLevels, { "Wörter Familie": "known", "mon, ma, mes": "new" });
-  assert.equal((await call("ask_topics", { goalId: "nope", text: "?" })).error, true);
+  assert.equal((await call('ask_topics', { goalId: goal.id, text: 'Was kannst du schon?' })).error, false);
+  await host.formAnswer({
+    kind: 'topics',
+    goalId: goal.id,
+    levels: { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' },
+  });
+  const saved = (await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === goal.id)!;
+  assert.deepEqual(saved.topicLevels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' });
+  assert.equal((await call('ask_topics', { goalId: 'nope', text: '?' })).error, true);
 
   // a goal with topics: a topic merged while the form is open is still answered and reported
-  const before = await storage.readKidFile(KID, "topics.json", []);
-  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
-  const g2 = (await call("add_goal", { title: "Test", subject: "fr", kind: "topic", topicIds: ["tp-x"] })).json().goal;
-  assert.equal((await call("ask_topics", { goalId: g2.id, text: "Was kannst du schon?" })).error, false);
-  await storage.writeKidFile(KID, "topics.json", [...before, { id: "tp-x", subject: "fr", name: "Familie", status: "active", created: "", mergedInto: "tp-y" }, { id: "tp-y", subject: "fr", name: "Familie neu", status: "active", created: "" }]);
-  await host.formAnswer({ kind: "topics", goalId: g2.id, levels: { "tp-x": "new" } });
-  assert.deepEqual((await storage.readKidFile(KID, "goals.json", [])).find((g) => g.id === g2.id)!.topicLevels, { "tp-y": "new" });
-  assert.match(host.view().messages.filter((m) => m.from === "kid").at(-1)!.text, /Familie: neu/);
-  await storage.writeKidFile(KID, "topics.json", before);
+  const before = await storage.readKidFile(KID, 'topics.json', []);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...before,
+    { id: 'tp-x', subject: 'fr', name: 'Familie', status: 'active', created: '' },
+    { id: 'tp-y', subject: 'fr', name: 'Familie neu', status: 'active', created: '' },
+  ]);
+  const g2 = (await call('add_goal', { title: 'Test', subject: 'fr', kind: 'topic', topicIds: ['tp-x'] })).json().goal;
+  assert.equal((await call('ask_topics', { goalId: g2.id, text: 'Was kannst du schon?' })).error, false);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...before,
+    { id: 'tp-x', subject: 'fr', name: 'Familie', status: 'active', created: '', mergedInto: 'tp-y' },
+    { id: 'tp-y', subject: 'fr', name: 'Familie neu', status: 'active', created: '' },
+  ]);
+  await host.formAnswer({ kind: 'topics', goalId: g2.id, levels: { 'tp-x': 'new' } });
+  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === g2.id)!.topicLevels, {
+    'tp-y': 'new',
+  });
+  assert.match(
+    host
+      .view()
+      .messages.filter((m) => m.from === 'kid')
+      .at(-1)!.text,
+    /Familie: neu/,
+  );
+  await storage.writeKidFile(KID, 'topics.json', before);
 });
 
-test("start_practice hands the panel to the practice, also for one topic", async () => {
-  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }]);
-  assert.equal((await call("start_practice", { topicId: "tp-gone" })).error, true);
-  await storage.writeKidFile(KID, "words.json", [{ id: "w-t", subject: "fr", question: "die Mutter", answer: "la mère", topicId: "tp-a" }]);
-  assert.equal((await call("start_practice", { topicId: "tp-a" })).error, false); // the talk ends here: the panel belongs to the practice
-  assert.equal(host.view().owner, "practice");
-  assert.equal(host.view().practice?.topicId, "tp-a"); // the practice stays inside the topic
-  // A plan step on a topic: the practice stays inside it; an empty topic is said, never widened by itself.
-  await storage.writeKidFile(KID, "topics.json", [{ id: "tp-a", subject: "fr", name: "Unité 2", status: "active", created: "2026-12-01" }, { id: "tp-e", subject: "fr", name: "Leer", status: "active", created: "2026-12-01" }]);
-  await storage.writeKidFile(KID, "plan.json", [
-    { id: "s-t", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Üben", focus: [], topicId: "tp-a", status: "open" },
-    { id: "s-e", subject: "fr", date: today(), minutes: 10, kind: "practice", title: "Leer", focus: [], topicId: "tp-e", status: "open" },
+test('start_practice hands the panel to the practice, also for one topic', async () => {
+  await storage.writeKidFile(KID, 'topics.json', [
+    { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '2026-12-01' },
   ]);
-  await host.startPractice({ stepId: "s-t" });
-  assert.equal(host.view().practice?.topicId, "tp-a");
-  await assert.rejects(host.startPractice({ stepId: "s-e" }), /Zu «Leer» gibt es noch nichts zum Üben/);
-  await host.startPractice({ stepId: "s-e", wholeSubject: true }); // the kid chose the whole subject
+  assert.equal((await call('start_practice', { topicId: 'tp-gone' })).error, true);
+  await storage.writeKidFile(KID, 'words.json', [
+    { id: 'w-t', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' },
+  ]);
+  assert.equal((await call('start_practice', { topicId: 'tp-a' })).error, false); // the talk ends here: the panel belongs to the practice
+  assert.equal(host.view().owner, 'practice');
+  assert.equal(host.view().practice?.topicId, 'tp-a'); // the practice stays inside the topic
+  // A plan step on a topic: the practice stays inside it; an empty topic is said, never widened by itself.
+  await storage.writeKidFile(KID, 'topics.json', [
+    { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '2026-12-01' },
+    { id: 'tp-e', subject: 'fr', name: 'Leer', status: 'active', created: '2026-12-01' },
+  ]);
+  await storage.writeKidFile(KID, 'plan.json', [
+    {
+      id: 's-t',
+      subject: 'fr',
+      date: today(),
+      minutes: 10,
+      kind: 'practice',
+      title: 'Üben',
+      focus: [],
+      topicId: 'tp-a',
+      status: 'open',
+    },
+    {
+      id: 's-e',
+      subject: 'fr',
+      date: today(),
+      minutes: 10,
+      kind: 'practice',
+      title: 'Leer',
+      focus: [],
+      topicId: 'tp-e',
+      status: 'open',
+    },
+  ]);
+  await host.startPractice({ stepId: 's-t' });
+  assert.equal(host.view().practice?.topicId, 'tp-a');
+  await assert.rejects(host.startPractice({ stepId: 's-e' }), /Zu «Leer» gibt es noch nichts zum Üben/);
+  await host.startPractice({ stepId: 's-e', wholeSubject: true }); // the kid chose the whole subject
   assert.equal(host.view().practice?.topicId, undefined);
   assert.match(practiceStart(), /whole subject this once/); // Ibis hears what is practised, not the step's topic
   assert.doesNotMatch(practiceStart(), /Only the topics/);
-  assert.deepEqual(host.view().practice?.again, { stepId: "s-e", wholeSubject: true }, "«Nochmals versuchen» starts it the same way");
+  assert.deepEqual(
+    host.view().practice?.again,
+    { stepId: 's-e', wholeSubject: true },
+    '«Nochmals versuchen» starts it the same way',
+  );
   // A learning goal from the practice page: its topics; a goal without topics practises the whole subject.
-  await storage.writeKidFile(KID, "goals.json", [
-    { id: "g-t", title: "Test", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: "" },
-    { id: "g-w", title: "Alles", subject: "fr", kind: "topic", topics: [], status: "active", created: "" },
-    { id: "g-x", title: "Weg", subject: "fr", kind: "topic", topics: [], status: "dropped", created: "" },
+  await storage.writeKidFile(KID, 'goals.json', [
+    {
+      id: 'g-t',
+      title: 'Test',
+      subject: 'fr',
+      kind: 'topic',
+      topics: [],
+      topicIds: ['tp-a'],
+      status: 'active',
+      created: '',
+    },
+    { id: 'g-w', title: 'Alles', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },
+    { id: 'g-x', title: 'Weg', subject: 'fr', kind: 'topic', topics: [], status: 'dropped', created: '' },
   ]);
-  await host.startPractice({ goalId: "g-t" });
-  assert.equal(host.view().practice?.topicId, "tp-a");
-  await host.startPractice({ goalId: "g-w" });
+  await host.startPractice({ goalId: 'g-t' });
+  assert.equal(host.view().practice?.topicId, 'tp-a');
+  await host.startPractice({ goalId: 'g-w' });
   assert.equal(host.view().practice?.topicId, undefined);
-  await assert.rejects(host.startPractice({ goalId: "g-x" }), /Lernziel gibt es nicht mehr/);
-  await assert.rejects(host.startPractice({ goalId: "g-t", subjectId: "ma" }), /anderen Fach/);
+  await assert.rejects(host.startPractice({ goalId: 'g-x' }), /Lernziel gibt es nicht mehr/);
+  await assert.rejects(host.startPractice({ goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
   // A topic wins over a goal given with it (no special case): a finished goal does not matter then
-  await host.startPractice({ goalId: "g-x", topicId: "tp-a" });
-  assert.equal(host.view().practice?.topicId, "tp-a");
+  await host.startPractice({ goalId: 'g-x', topicId: 'tp-a' });
+  assert.equal(host.view().practice?.topicId, 'tp-a');
   assert.match(practiceStart(), /Only the topics "Unité 2"/);
   assert.doesNotMatch(practiceStart(), /learning goal/);
   await client.close();

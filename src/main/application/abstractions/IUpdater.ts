@@ -1,7 +1,7 @@
 // IUpdater.ts – The app updates itself from the GitHub releases. null while the data folder is missing (the
 // settings cannot be saved).
-import type { UpdateChannel } from "../../../shared/contracts/settings.ts";
-import type { UpdateView } from "../../../shared/views/settings.ts";
+import type { UpdateChannel } from '../../../shared/contracts/settings.ts';
+import type { UpdateView } from '../../../shared/views/settings.ts';
 
 export interface IUpdater {
   view(): UpdateView;

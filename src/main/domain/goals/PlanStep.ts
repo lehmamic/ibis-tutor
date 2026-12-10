@@ -1,7 +1,7 @@
 // PlanStep.ts – One step of the plan: a day, minutes, a kind, and whether it is done.
-import { Entity } from "../Entity.ts";
-import type { PlanStepChanged, StepChange } from "./events.ts";
-import type { PlanStepProps, StepMedium, StepResult, StepStatus } from "./types.ts";
+import { Entity } from '../Entity.ts';
+import type { PlanStepChanged, StepChange } from './events.ts';
+import type { PlanStepProps, StepMedium, StepResult, StepStatus } from './types.ts';
 
 export type StepUpdate = { date?: string; status?: StepStatus; result?: StepResult; medium?: StepMedium };
 
@@ -38,7 +38,7 @@ export class PlanStep extends Entity {
   }
 
   get isOpen(): boolean {
-    return this.#props.status === "open";
+    return this.#props.status === 'open';
   }
 
   // The kid, Ibis or the app changed the step. The rules (plan, goal) are checked before.
@@ -47,13 +47,26 @@ export class PlanStep extends Entity {
     if (change.date) p.date = change.date;
     if (change.status) {
       p.status = change.status;
-      if (change.status === "done") p.doneAt = now;
+      if (change.status === 'done') p.doneAt = now;
       else delete p.doneAt;
     }
     if (change.result) p.result = change.result;
     if (change.medium) p.medium = change.medium;
-    const what: StepChange = change.status === "done" ? "ticked off" : change.status === "skipped" ? "skipped" : change.date ? "moved" : "changed";
-    const event: PlanStepChanged = { type: "PlanStepChanged", stepId: p.id, title: p.title, change: what, ...(what === "moved" ? { date: change.date } : {}) };
+    const what: StepChange =
+      change.status === 'done'
+        ? 'ticked off'
+        : change.status === 'skipped'
+          ? 'skipped'
+          : change.date
+            ? 'moved'
+            : 'changed';
+    const event: PlanStepChanged = {
+      type: 'PlanStepChanged',
+      stepId: p.id,
+      title: p.title,
+      change: what,
+      ...(what === 'moved' ? { date: change.date } : {}),
+    };
     this.raise(event);
   }
 

@@ -1,8 +1,8 @@
 // SettingsAppMode.ts – Kids or adults (settings.json) and the adults' own profile (adultProfile.ts).
-import { isAdults } from "../settings/settings.ts";
-import { kidExists } from "../persistence/storage.ts";
-import { ADULT_ID, adultProfileId, isAdultProfile } from "./adultProfile.ts";
-import type { IAppMode } from "../../application/abstractions/IAppMode.ts";
+import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
+import { kidExists } from '../persistence/storage.ts';
+import { isAdults } from '../settings/settings.ts';
+import { ADULT_ID, adultProfileId, isAdultProfile } from './adultProfile.ts';
 
 export const appMode: IAppMode = {
   isAdults,

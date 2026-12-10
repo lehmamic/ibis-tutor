@@ -1,11 +1,11 @@
 // JsonMaterialRepository.ts – The kid's material entries in material.json, each with its job from the job repository
 // (which saves the job). The only code that writes material.json: new entries and withdrawn ones that had no job.
-import type { IJobRepository } from "../../application/abstractions/IJobRepository.ts";
-import type { IMaterialRepository } from "../../application/abstractions/IMaterialRepository.ts";
-import type { DomainEvent } from "../../domain/DomainEvent.ts";
-import { MaterialEntry } from "../../domain/material/MaterialEntry.ts";
-import type { MaterialFile } from "../../domain/material/types.ts";
-import { readKidFile, writeKidFile } from "../persistence/storage.ts";
+import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
+import type { IMaterialRepository } from '../../application/abstractions/IMaterialRepository.ts';
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import { MaterialEntry } from '../../domain/material/MaterialEntry.ts';
+import type { MaterialFile } from '../../domain/material/types.ts';
+import { readKidFile, writeKidFile } from '../persistence/storage.ts';
 
 type Session = { entries: Map<string, MaterialEntry>; added: MaterialEntry[] };
 
@@ -24,7 +24,7 @@ export class JsonMaterialRepository implements IMaterialRepository {
 
   #open(kidId: string): Session {
     const open = this.#sessions.get(kidId);
-    if (!open) throw new Error("Material is loaded for a change only inside a command (UnitOfWork)");
+    if (!open) throw new Error('Material is loaded for a change only inside a command (UnitOfWork)');
     return open;
   }
 
@@ -41,14 +41,14 @@ export class JsonMaterialRepository implements IMaterialRepository {
 
   add(entry: MaterialEntry): void {
     const open = this.#open(entry.id);
-    if (!entry.job) throw new Error("New material comes with its job");
+    if (!entry.job) throw new Error('New material comes with its job');
     this.#jobs.add(entry.job);
     open.entries.set(entry.file.id, entry);
     open.added.push(entry);
   }
 
   list(kidId: string): Promise<MaterialFile[]> {
-    return readKidFile(kidId, "material.json", []);
+    return readKidFile(kidId, 'material.json', []);
   }
 
   pendingEvents(kidId: string): DomainEvent[] {
@@ -61,7 +61,10 @@ export class JsonMaterialRepository implements IMaterialRepository {
     const removed = new Set([...open.entries.values()].filter((e) => e.removed).map((e) => e.file.id));
     if (!removed.size && !open.added.length) return;
     const list = (await this.list(kidId)).filter((e) => !removed.has(e.id));
-    await writeKidFile(kidId, "material.json", [...list, ...open.added.filter((e) => !removed.has(e.file.id)).map((e) => ({ ...e.file }))]);
+    await writeKidFile(kidId, 'material.json', [
+      ...list,
+      ...open.added.filter((e) => !removed.has(e.file.id)).map((e) => ({ ...e.file })),
+    ]);
     open.added = [];
     for (const id of removed) open.entries.delete(id);
   }

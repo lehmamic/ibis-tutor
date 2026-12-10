@@ -3,18 +3,18 @@
 //  • the streak: the same day keeps it, the day after adds one, a gap starts again at 1,
 //  • a session brings 0 to 500 stars (anything else is cut),
 //  • «7 Tage am Stück» after a streak of 7, «Alles richtig» for a session with every task right; each badge once.
-import { Entity } from "../Entity.ts";
+import { Entity } from '../Entity.ts';
 
 export const MAX_SESSION_STARS = 500;
-export const WEEK_BADGE = "7 Tage am Stück";
-export const ALL_RIGHT_BADGE = "Alles richtig";
+export const WEEK_BADGE = '7 Tage am Stück';
+export const ALL_RIGHT_BADGE = 'Alles richtig';
 
 export type ProgressProps = { stars: number; streak: number; lastDay: string | null; badges: string[] };
 export type Counted = { stars: unknown; total: unknown; correct: unknown };
 
 // The day before ("2026-12-01" → "2026-11-30"), as a calendar date.
 export const dayBefore = (day: string): string => {
-  const [y, m, d] = day.split("-").map(Number);
+  const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 };
 
@@ -50,6 +50,7 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
     if (!Array.isArray(p.badges)) p.badges = [];
     if (p.streak >= 7 && !p.badges.includes(WEEK_BADGE)) p.badges.push(WEEK_BADGE);
     const total = Number(counted.total) || 0;
-    if (total > 0 && Number(counted.correct) === total && !p.badges.includes(ALL_RIGHT_BADGE)) p.badges.push(ALL_RIGHT_BADGE);
+    if (total > 0 && Number(counted.correct) === total && !p.badges.includes(ALL_RIGHT_BADGE))
+      p.badges.push(ALL_RIGHT_BADGE);
   }
 }

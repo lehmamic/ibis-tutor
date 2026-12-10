@@ -1,8 +1,9 @@
 // JsonSettings.ts – The app's settings in settings.json (settings.ts).
-import path from "node:path";
-import * as settings from "./settings.ts";
-import { readJson } from "../persistence/storage.ts";
-import type { ISettings } from "../../application/abstractions/ISettings.ts";
+import path from 'node:path';
+
+import type { ISettings } from '../../application/abstractions/ISettings.ts';
+import { readJson } from '../persistence/storage.ts';
+import * as settings from './settings.ts';
 
 export const jsonSettings: ISettings = {
   current: () => settings.getSettings(),
@@ -13,5 +14,6 @@ export const jsonSettings: ISettings = {
   theme: () => settings.theme(),
   weekStart: () => settings.weekStart(),
   save: (change) => settings.saveSettings(change),
-  modeIn: async (folder) => settings.cleanSettings(await readJson(path.join(folder, "settings.json"), null)).mode ?? null,
+  modeIn: async (folder) =>
+    settings.cleanSettings(await readJson(path.join(folder, 'settings.json'), null)).mode ?? null,
 };

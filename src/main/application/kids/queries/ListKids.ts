@@ -1,14 +1,15 @@
 // ListKids.ts – The kids for the start page. The adults' own profile is not a kid (IAppMode.hiddenFromList).
 // Answers while the data folder is missing (an empty list).
-import { z } from "zod";
-import { defineQuery, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { Profile } from "../../../domain/kids/types.ts";
-import type { KidDeps } from "../KidDeps.ts";
+import { z } from 'zod';
+
+import type { Profile } from '../../../domain/kids/types.ts';
+import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import type { KidDeps } from '../KidDeps.ts';
 
 const schema = z.object({});
 type Input = z.output<typeof schema>;
 
-export const ListKidsQuery = defineQuery<Profile[]>()("ListKids", schema, { folder: "none" });
+export const ListKidsQuery = defineQuery<Profile[]>()('ListKids', schema, { folder: 'none' });
 
 export class ListKidsQueryHandler implements RequestHandler<Input, Profile[]> {
   private readonly deps: KidDeps;

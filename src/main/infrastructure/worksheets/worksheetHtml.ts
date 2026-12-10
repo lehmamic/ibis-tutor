@@ -3,11 +3,13 @@
 // The engine room prints this HTML to a PDF (see src/main/worksheets.ts).
 // The sheet has a short code (e.g. "A7K"). When the kid sends a photo of the filled-in sheet, Ibis
 // knows which tasks it was. There is no name on the sheet, only an empty line to write it.
-import type { Task } from "../../domain/content/types.ts";
+import type { Task } from '../../domain/content/types.ts';
 
 // Texts go into HTML, so we must escape < > & " ' (otherwise a word like "<b>" would become bold).
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const questionText = (t: Task) => t.question.map((p) => (typeof p === "string" ? esc(p) : `<b>${esc(p.big)}</b>`)).join("");
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const questionText = (t: Task) =>
+  t.question.map((p) => (typeof p === 'string' ? esc(p) : `<b>${esc(p.big)}</b>`)).join('');
 
 const CSS = `
 @page { size: A4; margin: 14mm 15mm; }
@@ -34,17 +36,39 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .code { font: 800 14pt "Avenir Next", Arial, sans-serif; letter-spacing: .15em; border: 2px solid #1b2747; border-radius: 6px; padding: 1px 8px; align-self: flex-end; }
 `;
 
-
-export function worksheetHtml({ title, subject, code, tasks, test = false, minutes }: { title: string; subject: string; code: string; tasks: Task[]; test?: boolean; minutes?: number }): string {
-  const sure = test ? "" : '<span class="sure">Wie sicher? ○○○</span>';
-  const items = tasks.map((t, i) => {
-    const answer = t.kind === "choice" ? `<div class="choices">${(t.choices || []).map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : '<div class="line"></div>';
-    const graphic = t.graphic ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">` : "";
-    return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
-  }).join("");
-  const solutions = tasks.map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solutions[0])}${t.explain ? " – " + esc(t.explain) : ""}</li>`).join("");
-  const eyebrow = (test ? "Probeprüfung" : "Arbeitsblatt") + " · " + esc(subject) + " · Blatt " + esc(code);
-  const time = test ? `Zeit ____ Min. (Ziel: ${Number(minutes) || 20} Min.)` : "Zeit ____ Min.";
+export function worksheetHtml({
+  title,
+  subject,
+  code,
+  tasks,
+  test = false,
+  minutes,
+}: {
+  title: string;
+  subject: string;
+  code: string;
+  tasks: Task[];
+  test?: boolean;
+  minutes?: number;
+}): string {
+  const sure = test ? '' : '<span class="sure">Wie sicher? ○○○</span>';
+  const items = tasks
+    .map((t, i) => {
+      const answer =
+        t.kind === 'choice'
+          ? `<div class="choices">${(t.choices || []).map((c) => `<span>${esc(c)}</span>`).join('')}</div>`
+          : '<div class="line"></div>';
+      const graphic = t.graphic
+        ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">`
+        : '';
+      return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
+    })
+    .join('');
+  const solutions = tasks
+    .map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solutions[0])}${t.explain ? ' – ' + esc(t.explain) : ''}</li>`)
+    .join('');
+  const eyebrow = (test ? 'Probeprüfung' : 'Arbeitsblatt') + ' · ' + esc(subject) + ' · Blatt ' + esc(code);
+  const time = test ? `Zeit ____ Min. (Ziel: ${Number(minutes) || 20} Min.)` : 'Zeit ____ Min.';
   const tips = test
     ? `<li>Löse alles ohne Hilfe, wie in einer echten Prüfung. Schau erst am Schluss aufs Lösungsblatt.</li>
     <li>Fotografiere das Blatt und gib es in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}).</li>`
@@ -62,6 +86,6 @@ export function worksheetHtml({ title, subject, code, tasks, test = false, minut
 <section class="page sol">
   <header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>
   <ol style="list-style:none;padding:0">${solutions}</ol>
-  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString("de-CH")} mit Ibis Tutor</p>
+  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString('de-CH')} mit Ibis Tutor</p>
 </section></body></html>`;
 }

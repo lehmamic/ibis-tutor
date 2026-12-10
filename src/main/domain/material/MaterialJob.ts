@@ -1,10 +1,10 @@
 // MaterialJob.ts – A job that waits for a decision (material Claude read, or new exercises): the parents approve or
 // reject it, and adults approve their own. Only a waiting job is decided, and only once. Approved, it always has a
 // subject and a topic; it tells Ibis what can be practised now.
-import { Entity } from "../Entity.ts";
-import type { ExercisesRequested, JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from "./events.ts";
+import { Entity } from '../Entity.ts';
+import type { ExercisesRequested, JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from './events.ts';
 
-export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
+export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'failed';
 
 export type JobProps = {
   id: string;
@@ -32,7 +32,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
 
   // A new job, on disk before Claude starts (a crash leaves it "running" and the next start resumes it).
   static queue<P extends JobProps>(kidId: string, props: P, news: JobNews): MaterialJob<P> {
-    const job = new MaterialJob(kidId, { ...props, status: "running" });
+    const job = new MaterialJob(kidId, { ...props, status: 'running' });
     job.#queued(news);
     return job;
   }
@@ -40,9 +40,9 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   // «Nochmals versuchen»: only a failed job starts again, with its attempts counted from zero. False: nothing to do.
   retry(news: JobNews): boolean {
     const p = this.#props as P & { attempts?: number; error?: string };
-    if (p.status !== "failed") return false;
+    if (p.status !== 'failed') return false;
     p.attempts = 0;
-    p.status = "running";
+    p.status = 'running';
     delete p.error;
     this.#queued(news);
     return true;
@@ -50,7 +50,11 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
 
   // The kid asked for new exercises on a topic: Ibis hears about it.
   requested(): void {
-    const event: ExercisesRequested = { type: "ExercisesRequested", ...(this.#props.topicId ? { topicId: this.#props.topicId } : {}), jobId: this.#props.id };
+    const event: ExercisesRequested = {
+      type: 'ExercisesRequested',
+      ...(this.#props.topicId ? { topicId: this.#props.topicId } : {}),
+      jobId: this.#props.id,
+    };
     this.raise(event);
   }
 
@@ -60,7 +64,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   #queued(news: JobNews): void {
-    const event: JobQueued = { type: "JobQueued", jobId: this.#props.id, news };
+    const event: JobQueued = { type: 'JobQueued', jobId: this.#props.id, news };
     this.raise(event);
   }
 
@@ -69,7 +73,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   get isWaiting(): boolean {
-    return this.#props.status === "waiting";
+    return this.#props.status === 'waiting';
   }
 
   // Material without a fitting subject gets one from the parents (or the adults' approval).
@@ -84,21 +88,34 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     delete this.#props.suggestedTopic;
   }
 
-  approve(by: MaterialApproved["by"]): void {
+  approve(by: MaterialApproved['by']): void {
     const p = this.#props;
-    p.status = "approved";
+    p.status = 'approved';
     if (!p.result) return;
-    const event: MaterialApproved = { type: "MaterialApproved", title: p.title, subject: p.subject, tasks: p.result.tasks.length, words: p.result.words.length, by };
+    const event: MaterialApproved = {
+      type: 'MaterialApproved',
+      title: p.title,
+      subject: p.subject,
+      tasks: p.result.tasks.length,
+      words: p.result.words.length,
+      by,
+    };
     this.raise(event);
   }
 
   reject(): void {
-    this.#props.status = "rejected";
+    this.#props.status = 'rejected';
   }
 
   // Nothing is linked by itself (the kid decides what a goal is about): Ibis hears it and can ask the kid.
   notForGoal(goalId: string, topic: { id: string; name: string }): void {
-    const event: MaterialNotForGoal = { type: "MaterialNotForGoal", goalId, topicId: topic.id, topicName: topic.name, title: this.#props.title };
+    const event: MaterialNotForGoal = {
+      type: 'MaterialNotForGoal',
+      goalId,
+      topicId: topic.id,
+      topicName: topic.name,
+      title: this.#props.title,
+    };
     this.raise(event);
   }
 }

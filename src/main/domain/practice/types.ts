@@ -9,13 +9,13 @@ export type PracticeTask = {
   subject: string;
   topic: string;
   level: number;
-  kind: "choice" | "word" | "number";
+  kind: 'choice' | 'word' | 'number';
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
   explain: string;
   hint: string;
-  graphic?: { type: "svg"; svg: string; alt: string };
+  graphic?: { type: 'svg'; svg: string; alt: string };
   wordId?: string;
   topicId?: string;
 };
@@ -27,8 +27,8 @@ export type Attempt = CheckResult & { answer: string };
 export type Run = { shownId: string; task: PracticeTask; variantOf?: string; attempts: Attempt[]; revealed: boolean };
 
 // alone: the Practice page (mixed exercises or flashcards). ibis: Ibis leads (learn, or a practice test).
-export type PracticeKind = "alone" | "ibis";
-export type PracticeMode = "mixed" | "flashcards" | "learn" | "test";
+export type PracticeKind = 'alone' | 'ibis';
+export type PracticeMode = 'mixed' | 'flashcards' | 'learn' | 'test';
 
 // What a practice is about. The scope is the live topic ids ([]: the whole subject).
 export type PracticeInfo = {
@@ -41,12 +41,20 @@ export type PracticeInfo = {
   startedAt: string;
 };
 
-export type SessionTask = { topic: string; level: number; correct: boolean; attempts: number; tag?: string; wordId?: string; taskId?: string };
+export type SessionTask = {
+  topic: string;
+  level: number;
+  correct: boolean;
+  attempts: number;
+  tag?: string;
+  wordId?: string;
+  taskId?: string;
+};
 
 // The saved session (sessions/<time>.json).
 export type PracticeSession = {
   subject: string;
-  mode: "mixed" | "flashcards" | "practiceTest" | "tutor";
+  mode: 'mixed' | 'flashcards' | 'practiceTest' | 'tutor';
   date: string;
   total: number;
   correct: number;
@@ -70,7 +78,7 @@ export type AnswerOutcome = {
   tries: number;
   over: boolean;
   // Only alone, in mixed: the level went up or down after this task.
-  levelChange?: "up" | "down";
+  levelChange?: 'up' | 'down';
 };
 
 // The state on disk (tutor/alone.json, tutor/current.json). Older files of a practice with Ibis have only

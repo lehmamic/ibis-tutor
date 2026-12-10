@@ -1,17 +1,17 @@
 // FilePracticeRecord.ts – What a practice reads and writes in the kid's folder besides the profile: subjects.json
 // (read only), tasks.json, words.json, flashcards.json and the session files. The callers hold the content lock.
-import { readKidFile, saveSession, writeKidFile } from "../persistence/storage.ts";
-import type { IPracticeRecord, PracticeContent } from "../../application/abstractions/IPracticeRecord.ts";
-import type { PracticeSession } from "../../domain/practice/types.ts";
-import type { Cards } from "../../domain/progress/flashcards.ts";
+import type { IPracticeRecord, PracticeContent } from '../../application/abstractions/IPracticeRecord.ts';
+import type { PracticeSession } from '../../domain/practice/types.ts';
+import type { Cards } from '../../domain/progress/flashcards.ts';
+import { readKidFile, saveSession, writeKidFile } from '../persistence/storage.ts';
 
 export class FilePracticeRecord implements IPracticeRecord {
   async read(kidId: string): Promise<PracticeContent> {
     const [subjects, tasks, words, cards] = await Promise.all([
-      readKidFile(kidId, "subjects.json", []),
-      readKidFile(kidId, "tasks.json", []),
-      readKidFile(kidId, "words.json", []),
-      readKidFile(kidId, "flashcards.json", {}),
+      readKidFile(kidId, 'subjects.json', []),
+      readKidFile(kidId, 'tasks.json', []),
+      readKidFile(kidId, 'words.json', []),
+      readKidFile(kidId, 'flashcards.json', {}),
     ]);
     return { subjects, tasks, words, cards };
   }
@@ -21,7 +21,6 @@ export class FilePracticeRecord implements IPracticeRecord {
   }
 
   writeCards(kidId: string, cards: Cards): Promise<void> {
-    return writeKidFile(kidId, "flashcards.json", cards);
+    return writeKidFile(kidId, 'flashcards.json', cards);
   }
-
 }

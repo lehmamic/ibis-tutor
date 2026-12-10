@@ -8,22 +8,22 @@
 // `mergedInto`). Content is no aggregate (ITopicContent): MoveMaterial retags it itself before the save. Ibis' own
 // changes are no news for Ibis. Queries and requests with unitOfWork false (they only drive a running Ibis
 // conversation, which sends its own commands) take no lock.
-import type { DomainEvent } from "../../domain/DomainEvent.ts";
-import type { ICurrentActor } from "../abstractions/ICurrentActor.ts";
-import type { IDomainEventHandler } from "../abstractions/IDomainEventHandler.ts";
-import type { IEventLog } from "../abstractions/IEventLog.ts";
-import type { ILockManager, LockScope } from "../abstractions/ILockManager.ts";
-import type { ILogger } from "../abstractions/ILogger.ts";
-import type { IUnitOfWorkParticipant } from "../abstractions/IUnitOfWork.ts";
-import type { AnyRequestType } from "../abstractions/Mediator.ts";
-import type { Behavior, Next } from "./Behavior.ts";
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
+import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
+import type { IEventLog } from '../abstractions/IEventLog.ts';
+import type { ILockManager, LockScope } from '../abstractions/ILockManager.ts';
+import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
+import type { AnyRequestType } from '../abstractions/Mediator.ts';
+import type { Behavior, Next } from './Behavior.ts';
 
 // Event handlers that raise events again and again are a bug: stop instead of looping.
 export const MAX_HANDLER_ROUNDS = 10;
 
 const kidIdOf = (input: unknown): string | undefined => {
   const id = (input as { kidId?: unknown } | null)?.kidId;
-  return typeof id === "string" ? id : undefined;
+  return typeof id === 'string' ? id : undefined;
 };
 
 export class UnitOfWorkBehavior implements Behavior {
@@ -34,7 +34,14 @@ export class UnitOfWorkBehavior implements Behavior {
   private readonly logger: ILogger;
   private readonly eventHandlers: IDomainEventHandler[];
 
-  constructor(locks: ILockManager, participants: IUnitOfWorkParticipant[], events: IEventLog, actor: ICurrentActor, logger: ILogger, eventHandlers: IDomainEventHandler[] = []) {
+  constructor(
+    locks: ILockManager,
+    participants: IUnitOfWorkParticipant[],
+    events: IEventLog,
+    actor: ICurrentActor,
+    logger: ILogger,
+    eventHandlers: IDomainEventHandler[] = [],
+  ) {
     this.locks = locks;
     this.participants = participants;
     this.events = events;
@@ -45,9 +52,13 @@ export class UnitOfWorkBehavior implements Behavior {
 
   handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
     const kidId = kidIdOf(input);
-    if (type.kind !== "command" || type.unitOfWork === false || kidId === undefined) return next(input);
+    if (type.kind !== 'command' || type.unitOfWork === false || kidId === undefined) return next(input);
     const actor = this.actor.actor;
-    const scopes: LockScope[] = [...(type.contentLock?.(input, actor) ? ["content" as const] : []), "plan", ...(type.profileLock ? ["profile" as const] : [])];
+    const scopes: LockScope[] = [
+      ...(type.contentLock?.(input, actor) ? ['content' as const] : []),
+      'plan',
+      ...(type.profileLock ? ['profile' as const] : []),
+    ];
     return this.locks.run(kidId, scopes, async () => {
       for (const p of this.participants) p.begin(kidId);
       try {
@@ -55,7 +66,7 @@ export class UnitOfWorkBehavior implements Behavior {
         const events = await this.runHandlers(kidId);
         for (const p of this.participants) await p.commit(kidId);
         await this.afterCommit(kidId, events);
-        if (events.length && actor !== "ibis") await this.events.write(kidId, events);
+        if (events.length && actor !== 'ibis') await this.events.write(kidId, events);
         return result;
       } finally {
         for (const p of this.participants) p.end(kidId);
@@ -68,9 +79,11 @@ export class UnitOfWorkBehavior implements Behavior {
     for (let round = 0; ; round++) {
       const fresh = this.participants.flatMap((p) => p.pendingEvents(kidId));
       if (!fresh.length) return all;
-      if (round === MAX_HANDLER_ROUNDS) throw new Error(`Domain event handlers still raise events after ${MAX_HANDLER_ROUNDS} rounds`);
+      if (round === MAX_HANDLER_ROUNDS)
+        throw new Error(`Domain event handlers still raise events after ${MAX_HANDLER_ROUNDS} rounds`);
       all.push(...fresh);
-      for (const event of fresh) for (const h of this.eventHandlers) if (!h.afterCommit && h.type === event.type) await h.handle(kidId, event);
+      for (const event of fresh)
+        for (const h of this.eventHandlers) if (!h.afterCommit && h.type === event.type) await h.handle(kidId, event);
     }
   }
 
@@ -85,6 +98,7 @@ export class UnitOfWorkBehavior implements Behavior {
         }
       }
     }
-    if (this.participants.some((p) => p.pendingEvents(kidId).length)) throw new Error("An after-commit event handler raised domain events");
+    if (this.participants.some((p) => p.pendingEvents(kidId).length))
+      throw new Error('An after-commit event handler raised domain events');
   }
 }

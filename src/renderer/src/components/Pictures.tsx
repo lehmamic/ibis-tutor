@@ -1,9 +1,10 @@
 // Pictures.tsx – The Ibis mascot, profile pictures and the graphics from the workbooks.
-import { styled } from "next-yak";
-import type { Profile } from "../../../shared/views/kids.ts";
-import type { Graphic as GraphicData } from "../../../shared/views/content.ts";
-import appIconUrl from "../assets/app-icon.png"; // made by scripts/make-icon.sh
-import ibisHeadUrl from "../assets/ibis-head.png"; // made by scripts/make-icon.sh
+import { styled } from 'next-yak';
+
+import type { Graphic as GraphicData } from '../../../shared/views/content.ts';
+import type { Profile } from '../../../shared/views/kids.ts';
+import appIconUrl from '../assets/app-icon.png'; // made by scripts/make-icon.sh
+import ibisHeadUrl from '../assets/ibis-head.png'; // made by scripts/make-icon.sh
 
 const IbisImg = styled.img`
   flex: none;
@@ -39,15 +40,25 @@ const Round = styled.span`
   font-family: var(--font-display);
   font-weight: 800;
   border: 2px solid var(--orange);
-  img { width: 100%; height: 100%; object-fit: cover; }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 `;
 
 // Profile picture: a photo, a drawing (SVG) or an emoji.
-export function Avatar({ profile, size = 40 }: { profile?: Pick<Profile, "avatar" | "nickname"> | null; size?: number }) {
-  const a = profile?.avatar || "";
+export function Avatar({
+  profile,
+  size = 40,
+}: {
+  profile?: Pick<Profile, 'avatar' | 'nickname'> | null;
+  size?: number;
+}) {
+  const a = profile?.avatar || '';
   return (
     <Round style={{ width: size, height: size, fontSize: Math.round(size * 0.55) }} aria-hidden="true">
-      {a.startsWith("data:image/") ? <img src={a} alt="" /> : a || (profile?.nickname || "?").slice(0, 1).toUpperCase()}
+      {a.startsWith('data:image/') ? <img src={a} alt="" /> : a || (profile?.nickname || '?').slice(0, 1).toUpperCase()}
     </Round>
   );
 }
@@ -63,5 +74,5 @@ const GraphicImage = styled.img`
 // A graphic from the workbook that Claude redrew as SVG. We show it as a picture (<img>),
 // so even a strange drawing can never run code inside the app.
 export function Graphic({ graphic }: { graphic: GraphicData }) {
-  return <GraphicImage src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphic.svg)} alt={graphic.alt} />;
+  return <GraphicImage src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(graphic.svg)} alt={graphic.alt} />;
 }

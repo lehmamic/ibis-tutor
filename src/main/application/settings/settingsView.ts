@@ -2,16 +2,22 @@
 // password are there (e.g. a migration failed): then it is a folder for kids. Adults learn with a profile of their
 // own; a missing data folder gets no new files, and while the folder moves nothing is made. A failure here must not
 // break the settings: the app then shows the first step again.
-import type { SettingsView } from "../../../shared/views/settings.ts";
-import type { SettingsDeps } from "./SettingsDeps.ts";
+import type { SettingsView } from '../../../shared/views/settings.ts';
+import type { SettingsDeps } from './SettingsDeps.ts';
 
 export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
   const { settings, location } = deps;
-  const adultProfile = !settings.isAdults() || location.missing ? null
-    : location.moving ? settings.current().adultProfile ?? (await deps.mode.knownAdultProfile())
-    : await deps.mode.adultProfileId().catch((e: unknown) => { deps.logger.error("[adults] no profile", e); return null; });
+  const adultProfile =
+    !settings.isAdults() || location.missing
+      ? null
+      : location.moving
+        ? (settings.current().adultProfile ?? (await deps.mode.knownAdultProfile()))
+        : await deps.mode.adultProfileId().catch((e: unknown) => {
+            deps.logger.error('[adults] no profile', e);
+            return null;
+          });
   return {
-    mode: settings.mode() ?? ((await deps.access.isFirstStart()) ? null : "kids"),
+    mode: settings.mode() ?? ((await deps.access.isFirstStart()) ? null : 'kids'),
     model: settings.model(),
     modelFixed: settings.modelFixed,
     dataFolder: location.home,

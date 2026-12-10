@@ -2,7 +2,7 @@
 //
 // While the menu is open, it closes on a click somewhere else, when the keyboard focus leaves it, or on Escape.
 // Put `areaRef` on the element around the button and the menu, and `buttonRef` on the button.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 export function useDropdown() {
   const [open, setOpen] = useState(false);
@@ -29,18 +29,18 @@ export function useDropdown() {
       if (area?.contains(e.target as Node) && to && !area.contains(to)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
       // Only an Escape pressed in the area is used up. Elsewhere (a search field, a dialog) it keeps its own meaning too.
       if (areaRef.current?.contains(e.target as Node)) e.preventDefault();
       close();
     };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("focusout", onFocusOut);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("focusout", onFocusOut);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('keydown', onKey);
     };
   }, [open, close]);
 
@@ -50,7 +50,7 @@ export function useDropdown() {
     areaRef,
     buttonRef,
     // Spread on the button that opens the menu.
-    buttonProps: { "aria-expanded": open, "aria-controls": open ? menuId : undefined, onClick: () => setOpen(!open) },
+    buttonProps: { 'aria-expanded': open, 'aria-controls': open ? menuId : undefined, onClick: () => setOpen(!open) },
     menuId,
   };
 }

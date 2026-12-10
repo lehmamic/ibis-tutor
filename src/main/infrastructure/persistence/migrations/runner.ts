@@ -15,9 +15,10 @@
 //  - Before it runs, the runner makes a backup in backups/.
 //  - It gets a test with a folder in the old format (test/migrations.test.ts).
 
-import fs from "node:fs/promises";
-import path from "node:path";
-import { writeJson } from "../storage.ts";
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { writeJson } from '../storage.ts';
 
 export interface MigrationContext {
   home: string; // the data folder, e.g. ~/.ibis-tutor
@@ -56,21 +57,21 @@ export interface MigrateOptions {
   log?: (message: string) => void;
 }
 
-export const versionFile = (home: string) => path.join(home, "version.json");
+export const versionFile = (home: string) => path.join(home, 'version.json');
 
 // A missing or broken version.json means format 0 (a folder from before versioning, or no folder yet).
 // Any other read error throws: guessing format 0 would run all migrations again (also on a newer folder).
 export async function readVersion(home: string): Promise<VersionFile> {
   let v: Partial<VersionFile> | null = null;
   try {
-    v = JSON.parse(await fs.readFile(versionFile(home), "utf8"));
+    v = JSON.parse(await fs.readFile(versionFile(home), 'utf8'));
   } catch (err) {
-    if (!(err instanceof SyntaxError) && !isMissing(err) && code(err) !== "ENOTDIR") throw err;
+    if (!(err instanceof SyntaxError) && !isMissing(err) && code(err) !== 'ENOTDIR') throw err;
   }
   return {
     format: Number.isInteger(v?.format) && v!.format! >= 0 ? v!.format! : 0,
-    app: typeof v?.app === "string" ? v.app : "",
-    ...(typeof v?.since === "string" ? { since: v.since } : {}),
+    app: typeof v?.app === 'string' ? v.app : '',
+    ...(typeof v?.since === 'string' ? { since: v.since } : {}),
     migrations: Array.isArray(v?.migrations) ? v.migrations : [],
   };
 }
@@ -84,7 +85,7 @@ export function checkMigrations(migrations: Migration[]): void {
 
 // Never throws: whatever goes wrong ends up in report.failed, and the app opens anyway.
 export async function migrate(options: MigrateOptions): Promise<MigrationReport> {
-  const log = options.log ?? ((m: string) => console.log("[migrations] " + m));
+  const log = options.log ?? ((m: string) => console.log('[migrations] ' + m));
   const report: MigrationReport = { from: 0, to: 0, ran: [], backup: null };
   try {
     return await run(options, log, report);
@@ -95,7 +96,11 @@ export async function migrate(options: MigrateOptions): Promise<MigrationReport>
   }
 }
 
-async function run(options: MigrateOptions, log: (m: string) => void, report: MigrationReport): Promise<MigrationReport> {
+async function run(
+  options: MigrateOptions,
+  log: (m: string) => void,
+  report: MigrationReport,
+): Promise<MigrationReport> {
   const { home, appVersion, migrations } = options;
   const legacyHome = options.legacyHome ?? null;
   checkMigrations(migrations);
@@ -120,7 +125,7 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
   // normal way below.
   const folders = version.format === 0 && legacyHome && legacyHome !== home ? [home, legacyHome] : [home];
   const states = await Promise.all(folders.map(folderState));
-  if (version.format === 0 && states.every((st) => st === "new")) {
+  if (version.format === 0 && states.every((st) => st === 'new')) {
     const fresh: VersionFile = { format: latest, app: appVersion, since: appVersion, migrations: [] };
     await writeJson(versionFile(home), fresh);
     log(`new data folder: format ${latest} (app ${appVersion}), no migrations needed`);
@@ -132,7 +137,7 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
     report.backup = await backup(home, version.format, options.keepBackups ?? 5, log);
   } catch (err) {
     // Without a backup we do not touch the data. The next start tries again.
-    const error = "backup failed: " + message(err);
+    const error = 'backup failed: ' + message(err);
     log(error);
     report.failed = { error };
     return report;
@@ -148,7 +153,9 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
       now.format = m.version;
       now.app = appVersion;
       now.migrations.push({ version: m.version, name: m.name, at: new Date().toISOString() });
-      await writeJson(versionFile(home), now).catch((err) => { throw new Error("version.json: " + message(err)); });
+      await writeJson(versionFile(home), now).catch((err) => {
+        throw new Error('version.json: ' + message(err));
+      });
     } catch (err) {
       // Stop here. The next start tries again (migrations may run twice). The app still opens.
       const error = message(err);
@@ -162,53 +169,71 @@ async function run(options: MigrateOptions, log: (m: string) => void, report: Mi
   return report;
 }
 
-const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 // Files that do not count as data: the version file itself, copies, the skills (copied in at every start),
 // half-written files and what the Finder leaves behind.
-const NOT_DATA = new Set(["version.json", "backups", "claude-plugin", ".DS_Store"]);
+const NOT_DATA = new Set(['version.json', 'backups', 'claude-plugin', '.DS_Store']);
 
-const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? "";
-const isMissing = (err: unknown) => code(err) === "ENOENT";
-const ignored = (n: string) => NOT_DATA.has(n) || n.endsWith(".tmp");
-const ignoredInKids = (n: string) => n === ".DS_Store" || n.endsWith(".tmp"); // a kid may be called "backups"
+const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? '';
+const isMissing = (err: unknown) => code(err) === 'ENOENT';
+const ignored = (n: string) => NOT_DATA.has(n) || n.endsWith('.tmp');
+const ignoredInKids = (n: string) => n === '.DS_Store' || n.endsWith('.tmp'); // a kid may be called "backups"
 
 // "new": missing or no data yet (an empty kids/ from a folder the parents just chose counts as no data).
 // "unreadable": something is there, but we cannot look inside, so it may hold data (never taken for new).
-async function folderState(folder: string): Promise<"new" | "data" | "unreadable"> {
+async function folderState(folder: string): Promise<'new' | 'data' | 'unreadable'> {
   let names: string[];
   try {
     names = await fs.readdir(folder);
   } catch (err) {
-    if (!isMissing(err)) return "unreadable";
+    if (!isMissing(err)) return 'unreadable';
     // Missing, but a link is there: it points to a disk that is not connected right now.
-    return (await fs.lstat(folder).then(() => true, () => false)) ? "unreadable" : "new";
+    return (await fs.lstat(folder).then(
+      () => true,
+      () => false,
+    ))
+      ? 'unreadable'
+      : 'new';
   }
   for (const n of names) {
     if (ignored(n)) continue;
-    if (n === "kids") {
-      try { if ((await fs.readdir(path.join(folder, n))).every(ignoredInKids)) continue; } catch { /* a file or unreadable: data */ }
+    if (n === 'kids') {
+      try {
+        if ((await fs.readdir(path.join(folder, n))).every(ignoredInKids)) continue;
+      } catch {
+        /* a file or unreadable: data */
+      }
     }
-    return "data";
+    return 'data';
   }
-  return "new";
+  return 'new';
 }
 
 // Copies the data folder to backups/<time>-v<format>/ (without older backups and the copied skills).
 // Returns the backup folder, or null when there is nothing to back up yet.
 async function backup(home: string, format: number, keep: number, log: (m: string) => void): Promise<string | null> {
   let names: string[];
-  try { names = await fs.readdir(home); } catch (err) { if (isMissing(err)) return null; throw err; }
-  const skip = new Set(["backups", "claude-plugin"]);
-  const items = names.filter((n) => !skip.has(n) && !n.endsWith(".tmp"));
+  try {
+    names = await fs.readdir(home);
+  } catch (err) {
+    if (isMissing(err)) return null;
+    throw err;
+  }
+  const skip = new Set(['backups', 'claude-plugin']);
+  const items = names.filter((n) => !skip.has(n) && !n.endsWith('.tmp'));
   if (items.length === 0) return null;
-  const folder = path.join(home, "backups", stamp() + "-v" + format);
+  const folder = path.join(home, 'backups', stamp() + '-v' + format);
   try {
     await fs.mkdir(folder, { recursive: true });
     // Only files, folders and links: a socket or pipe cannot be copied and would block every backup.
-    const copyable = async (src: string) => { const st = await fs.lstat(src); return st.isFile() || st.isDirectory() || st.isSymbolicLink(); };
-    for (const name of items) await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true, filter: copyable });
+    const copyable = async (src: string) => {
+      const st = await fs.lstat(src);
+      return st.isFile() || st.isDirectory() || st.isSymbolicLink();
+    };
+    for (const name of items)
+      await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true, filter: copyable });
   } catch (err) {
     await fs.rm(folder, { recursive: true, force: true }).catch(() => {}); // no half copies (e.g. disk full)
     throw err;
@@ -216,9 +241,10 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
   // Keep only the newest backups, so the folder does not grow forever. The new backup is there already,
   // so a problem while deleting old ones must not stop the migrations.
   try {
-    const all = (await fs.readdir(path.join(home, "backups"))).filter((n) => n !== path.basename(folder)).sort();
-    for (const old of all.slice(0, Math.max(0, all.length - (keep - 1)))) { // keep - 1 old ones plus the new one
-      await fs.rm(path.join(home, "backups", old), { recursive: true, force: true });
+    const all = (await fs.readdir(path.join(home, 'backups'))).filter((n) => n !== path.basename(folder)).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - (keep - 1)))) {
+      // keep - 1 old ones plus the new one
+      await fs.rm(path.join(home, 'backups', old), { recursive: true, force: true });
     }
   } catch (err) {
     log(`could not delete old backups: ${message(err)}`);

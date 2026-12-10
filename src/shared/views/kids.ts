@@ -32,19 +32,27 @@ export type Subject = {
 // Flashcards: for each word id, which box it is in and when it was practised last.
 export type Cards = Record<string, { box: number; last: string | null }>;
 
-export type SessionTask = { topic: string; level: number; correct: boolean; attempts: number; tag?: string; wordId?: string; taskId?: string };
+export type SessionTask = {
+  topic: string;
+  level: number;
+  correct: boolean;
+  attempts: number;
+  tag?: string;
+  wordId?: string;
+  taskId?: string;
+};
 
 export type Session = {
   subject: SubjectId;
-  mode: "mixed" | "flashcards" | "practiceTest" | "tutor" | "worksheet";
+  mode: 'mixed' | 'flashcards' | 'practiceTest' | 'tutor' | 'worksheet';
   date: string;
   total: number;
   correct: number;
   stars: number;
   tasks: SessionTask[];
   summary?: string; // written by Ibis (Claude) for the parents, only in "tutor" sessions
-  goalId?: string;      // the learning goal this session belongs to
-  stepId?: string;      // the plan step it ticked off
+  goalId?: string; // the learning goal this session belongs to
+  stepId?: string; // the plan step it ticked off
   worksheetId?: string; // for a checked worksheet
-  topicId?: string;     // practised only this topic (an id of a merged topic leads on through canonicalTopic)
+  topicId?: string; // practised only this topic (an id of a merged topic leads on through canonicalTopic)
 };

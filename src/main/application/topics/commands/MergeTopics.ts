@@ -1,11 +1,12 @@
 // MergeTopics.ts – The kid merges a topic into another one of the same subject. The old topic stays as a pointer;
 // words, tasks, jobs, goals and plan steps follow TopicMerged (eventHandlers/), so the files stay tidy.
-import { z } from "zod";
-import type { TopicProps } from "../../../domain/topics/types.ts";
-import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import { kidId, text } from "../../schemas.ts";
-import { checkTopicId } from "../topicId.ts";
-import type { TopicDeps } from "../TopicDeps.ts";
+import { z } from 'zod';
+
+import type { TopicProps } from '../../../domain/topics/types.ts';
+import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { kidId, text } from '../../schemas.ts';
+import type { TopicDeps } from '../TopicDeps.ts';
+import { checkTopicId } from '../topicId.ts';
 
 const schema = z.object({ kidId, topicId: text(60), intoId: text(60) });
 type Input = z.output<typeof schema>;
@@ -13,12 +14,12 @@ type Input = z.output<typeof schema>;
 // The topics the ids led to (an id may have been merged before).
 export type MergedTopics = { from: TopicProps; into: TopicProps };
 
-export const MergeTopicsCommand = defineCommand<MergedTopics>()("MergeTopics", schema, { contentLock: () => true });
+export const MergeTopicsCommand = defineCommand<MergedTopics>()('MergeTopics', schema, { contentLock: () => true });
 
 export class MergeTopicsCommandHandler implements RequestHandler<Input, MergedTopics> {
-  private readonly deps: Pick<TopicDeps, "topics">;
+  private readonly deps: Pick<TopicDeps, 'topics'>;
 
-  constructor(deps: Pick<TopicDeps, "topics">) {
+  constructor(deps: Pick<TopicDeps, 'topics'>) {
     this.deps = deps;
   }
 

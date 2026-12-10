@@ -1,5 +1,5 @@
 // Sidebar.styled.tsx – How the sidebar looks. (What it does is in Sidebar.tsx.)
-import { styled } from "next-yak";
+import { styled } from 'next-yak';
 
 export const Side = styled.aside`
   position: sticky;
@@ -19,7 +19,9 @@ export const Brand = styled.div`
   align-items: center;
   gap: var(--space-2-5);
   padding: 0 8px var(--space-3-5);
-  b { font: 800 var(--text-xl) var(--font-display); }
+  b {
+    font: 800 var(--text-xl) var(--font-display);
+  }
 `;
 
 export const NavLink = styled.a`
@@ -33,15 +35,20 @@ export const NavLink = styled.a`
   color: var(--muted);
   text-decoration: none;
   font-weight: 600;
-  transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
-  &:hover { background: var(--blue-soft); color: var(--ink); }
-  &[aria-current="page"] {
+  transition:
+    background-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out);
+  &:hover {
+    background: var(--blue-soft);
+    color: var(--ink);
+  }
+  &[aria-current='page'] {
     background: var(--nav-active-bg);
     color: var(--nav-active-ink);
   }
   /* the active page has a small accent bar on the left */
-  &[aria-current="page"]::before {
-    content: "";
+  &[aria-current='page']::before {
+    content: '';
     position: absolute;
     left: 0;
     top: var(--space-2-5);
@@ -64,7 +71,9 @@ export const Badge = styled.span`
 
 export const ProfileArea = styled.div`
   margin-top: auto;
-  section + & { margin-top: 0; } /* right below the update notice, which already sits at the bottom */
+  section + & {
+    margin-top: 0;
+  } /* right below the update notice, which already sits at the bottom */
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
@@ -84,8 +93,13 @@ export const MeButton = styled.button`
   text-align: left;
   width: 100%;
   cursor: pointer;
-  b { font: 800 1rem var(--font-display); display: block; }
-  small { color: var(--muted); }
+  b {
+    font: 800 1rem var(--font-display);
+    display: block;
+  }
+  small {
+    color: var(--muted);
+  }
 `;
 
 // An icon in a round picture as big as the kids' pictures in the menu, so the names line up.
@@ -124,6 +138,12 @@ export const Menu = styled.div`
     font: 500 var(--text-sm) var(--font-body);
     cursor: pointer;
   }
-  button:hover { background: var(--blue-soft); }
-  hr { border: 0; border-top: 1px dashed var(--line); margin: 2px 0; }
+  button:hover {
+    background: var(--blue-soft);
+  }
+  hr {
+    border: 0;
+    border-top: 1px dashed var(--line);
+    margin: 2px 0;
+  }
 `;

@@ -1,7 +1,7 @@
 // IKidStore.ts – The kids' folders: the list, a new kid with its first files, a kid moved to deleted/, and the files
 // the window may read (window.ibis.read).
-import type { KidFileName, KidFiles } from "../../../shared/contracts/kidFiles.ts";
-import type { Profile, Session } from "../../domain/kids/types.ts";
+import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import type { Profile, Session } from '../../domain/kids/types.ts';
 
 export interface IKidStore {
   list(): Promise<Profile[]>;

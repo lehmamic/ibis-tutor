@@ -1,14 +1,19 @@
 // stepTopics.ts – The rules for the topics of a goal and its steps.
-import { MAX_GOAL_TOPICS, canonicalTopic, cleanTopicName, liveTopics, sameName } from "../../../shared/views/topics.ts";
-import type { Topic } from "../../../shared/views/topics.ts";
-import { RuleError } from "../../domain/RuleError.ts";
-import { KidError } from "../../domain/KidError.ts";
+import type { Topic } from '../../../shared/views/topics.ts';
+import { canonicalTopic, cleanTopicName, liveTopics, MAX_GOAL_TOPICS, sameName } from '../../../shared/views/topics.ts';
+import { KidError } from '../../domain/KidError.ts';
+import { RuleError } from '../../domain/RuleError.ts';
 
 type GoalTopics = { topicIds?: string[] };
 
 // The live topics of a subject among these ids, without doubles. Ids of other subjects or of removed topics drop out.
 export const liveIds = (topics: Topic[], subject: string, ids: (string | undefined)[]): string[] => [
-  ...new Set(ids.map((id) => canonicalTopic(topics, id)).filter((t): t is Topic => t?.subject === subject).map((t) => t.id)),
+  ...new Set(
+    ids
+      .map((id) => canonicalTopic(topics, id))
+      .filter((t): t is Topic => t?.subject === subject)
+      .map((t) => t.id),
+  ),
 ];
 
 // The rule for a step's topic: it is one of its goal's topics (a merged id leads to the one that took over).
@@ -25,8 +30,8 @@ export function goalTopics(topics: Topic[], subject: string, ids: string[]): str
   const bad = ids.filter((_, i) => !found[i] || found[i]!.subject !== subject);
   if (bad.length)
     throw new RuleError(
-      "Dieses Thema gibt es nicht mehr. Lade die Seite neu.",
-      `Unknown topic ${bad.join(", ")} for subject ${subject}. Use topic ids of this subject from get_overview.`,
+      'Dieses Thema gibt es nicht mehr. Lade die Seite neu.',
+      `Unknown topic ${bad.join(', ')} for subject ${subject}. Use topic ids of this subject from get_overview.`,
     );
   return [...new Set(found.map((t) => t!.id))].slice(0, MAX_GOAL_TOPICS);
 }
@@ -52,7 +57,8 @@ export function withNames(
   const known = names.map((n) => live.find((t) => sameName(t.name, n))?.id);
   const fresh = names.filter((_, i) => !known[i]);
   const all = [...new Set([...ids, ...known.filter((id): id is string => !!id)])];
-  if (all.length + fresh.length > MAX_GOAL_TOPICS) throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
+  if (all.length + fresh.length > MAX_GOAL_TOPICS)
+    throw new KidError(`Ein Ziel hat höchstens ${MAX_GOAL_TOPICS} Themen.`);
   const made: { id: string; name: string }[] = [];
   for (const name of fresh) {
     const t = make(name);

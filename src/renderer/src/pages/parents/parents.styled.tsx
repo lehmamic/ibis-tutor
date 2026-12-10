@@ -1,6 +1,7 @@
 // parents.styled.tsx – How the parents' profile looks. (What it does is in ParentsProfile.tsx and the tabs.)
-import { styled } from "next-yak";
-import { SETTING_ROW } from "../../theme/breakpoints.ts";
+import { styled } from 'next-yak';
+
+import { SETTING_ROW } from '../../theme/breakpoints.ts';
 
 // menu · page (no Ibis column: Ibis talks with the kids, not in the parents' profile)
 export const AdminLayout = styled.div`
@@ -54,8 +55,14 @@ export const KidChip = styled.button`
   color: var(--ink);
   font: 600 var(--text-sm) var(--font-body);
   cursor: pointer;
-  &:hover { background: var(--blue-soft); }
-  &[aria-selected="true"] { background: var(--nav-active-bg); color: var(--nav-active-ink); border-color: var(--blue); }
+  &:hover {
+    background: var(--blue-soft);
+  }
+  &[aria-selected='true'] {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-ink);
+    border-color: var(--blue);
+  }
 `;
 
 // One kid in the list of the tab «Kinder»
@@ -65,8 +72,12 @@ export const KidCard = styled.div`
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-3) 0;
-  & + & { border-top: 1px solid var(--line); }
-  b { font: 800 1.05rem var(--font-display); }
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+  b {
+    font: 800 1.05rem var(--font-display);
+  }
 `;
 
 // A choice that is a whole card (for kids / for adults, the Claude model)
@@ -80,11 +91,27 @@ export const ChoiceCard = styled.label`
   border: var(--card-border);
   background: var(--sheet-raised);
   cursor: pointer;
-  input { margin-top: var(--space-1); accent-color: var(--blue); width: auto; }
-  b { font: 700 1rem var(--font-display); }
-  small { grid-column: 2; color: var(--muted); font-size: var(--text-sm); }
-  &:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
-  &:has(input:disabled) { cursor: default; opacity: 0.7; }
+  input {
+    margin-top: var(--space-1);
+    accent-color: var(--blue);
+    width: auto;
+  }
+  b {
+    font: 700 1rem var(--font-display);
+  }
+  small {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  &:has(input:checked) {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+  &:has(input:disabled) {
+    cursor: default;
+    opacity: 0.7;
+  }
 `;
 
 export const FolderPath = styled.code`
@@ -117,7 +144,7 @@ export const Switch = styled.label`
     transition: background-color var(--dur) var(--ease-out);
   }
   input::after {
-    content: "";
+    content: '';
     position: absolute;
     top: 2px;
     left: 2px;
@@ -128,12 +155,28 @@ export const Switch = styled.label`
     box-shadow: var(--shadow-1);
     transition: transform var(--dur) var(--ease-out);
   }
-  input:checked { background: var(--blue); border-color: var(--blue); }
-  input:checked::after { transform: translateX(18px); }
-  input:focus-visible { box-shadow: var(--ring); }
-  input:disabled { opacity: 0.6; cursor: default; }
-  b { display: block; font: 700 1rem var(--font-display); }
-  small { color: var(--muted); font-size: var(--text-sm); }
+  input:checked {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+  input:checked::after {
+    transform: translateX(18px);
+  }
+  input:focus-visible {
+    box-shadow: var(--ring);
+  }
+  input:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  b {
+    display: block;
+    font: 700 1rem var(--font-display);
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
 `;
 
 // ---------- The settings page (like a settings window: groups of rows) ----------
@@ -164,8 +207,15 @@ export const GroupHead = styled.header`
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   padding: 0 var(--space-1);
-  h2 { margin: 0; font: 800 var(--text-xl) var(--font-display); }
-  p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+  h2 {
+    margin: 0;
+    font: 800 var(--text-xl) var(--font-display);
+  }
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
 `;
 
 export const SettingsCard = styled.div`
@@ -184,7 +234,9 @@ export const SettingRow = styled.div`
   gap: var(--space-2) var(--space-6);
   align-items: center;
   padding: var(--space-4) 0;
-  & + & { border-top: 1px solid var(--line); }
+  & + & {
+    border-top: 1px solid var(--line);
+  }
   @container (max-width: ${SETTING_ROW}px) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -195,8 +247,14 @@ export const RowLabel = styled.div`
   flex-direction: column;
   gap: var(--space-0-5);
   min-width: 0;
-  b { font: 700 1rem var(--font-display); }
-  small { color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+  b {
+    font: 700 1rem var(--font-display);
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
 `;
 
 // The control side. An element with $end sits at the right end (e.g. «Nach Updates suchen»).
@@ -206,7 +264,9 @@ export const RowControl = styled.div`
   align-items: center;
   gap: var(--space-2-5) var(--space-3);
   min-width: 0;
-  > [data-end] { margin-left: auto; }
+  > [data-end] {
+    margin-left: auto;
+  }
 `;
 
 // A value that is only shown (version, last check)
@@ -246,12 +306,26 @@ export const Segmented = styled.div`
     color: var(--muted);
     font: 600 var(--text-sm) var(--font-body);
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
   }
-  button:hover:not(:disabled) { color: var(--ink); }
-  button:focus-visible { box-shadow: var(--ring); outline: none; }
-  button[aria-checked="true"] { background: var(--sheet); color: var(--blue); box-shadow: var(--shadow-1); }
-  button:disabled { cursor: default; opacity: 0.5; }
+  button:hover:not(:disabled) {
+    color: var(--ink);
+  }
+  button:focus-visible {
+    box-shadow: var(--ring);
+    outline: none;
+  }
+  button[aria-checked='true'] {
+    background: var(--sheet);
+    color: var(--blue);
+    box-shadow: var(--shadow-1);
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
 `;
 
 // The data folder in its settings row: a line of its own above the button

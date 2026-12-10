@@ -1,6 +1,6 @@
 // IJobContent.ts – What an approved job brings into practising: its words and tasks. Written under the content lock
 // by the job repository when the command commits.
-import type { Job } from "../../domain/material/types.ts";
+import type { Job } from '../../domain/material/types.ts';
 
 export interface IJobContent {
   kidExists(kidId: string): Promise<boolean>;

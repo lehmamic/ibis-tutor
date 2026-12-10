@@ -1,0 +1,5 @@
+# Commits git blame skips: they only reformat, so the line keeps the commit that really wrote it.
+# GitHub reads this file by itself; locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# format all code with prettier and sort the imports (ADR 007)
+cd0cd42cedb6ebb1c67c73e2e7e1d03895e9c971

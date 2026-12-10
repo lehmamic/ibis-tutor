@@ -1,5 +1,5 @@
 // Topics.styled.tsx – Topic chips: on goal cards (links to the topic page) and in the goal form (to choose).
-import { css, styled } from "next-yak";
+import { css, styled } from 'next-yak';
 
 export const Chips = styled.div`
   display: flex;
@@ -24,13 +24,22 @@ const chip = css`
 
 export const ChipLink = styled.a`
   ${chip}
-  &:hover { border-color: var(--blue); }
+  &:hover {
+    border-color: var(--blue);
+  }
 `;
 
 // «Mathe › Dezimalzahlen» in a step's meta line; the topic links to its page.
 export const TopicPath = styled.span`
-  > a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
-  > a:hover { color: var(--blue); }
+  > a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 2px;
+  }
+  > a:hover {
+    color: var(--blue);
+  }
 `;
 
 export const PickerLabel = styled.p`
@@ -51,10 +60,18 @@ export const TopicField = styled.div`
   border: var(--input-border);
   border-radius: var(--radius-md);
   cursor: text;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  &:hover { border-color: var(--blue); }
-  &:focus-within { border-color: var(--blue); }
-  &:has(input:focus-visible) { box-shadow: var(--ring); }
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+  &:hover {
+    border-color: var(--blue);
+  }
+  &:focus-within {
+    border-color: var(--blue);
+  }
+  &:has(input:focus-visible) {
+    box-shadow: var(--ring);
+  }
 `;
 
 // A chosen topic: filled, with a button to take it out again. A new one (made on saving) has a dashed edge.
@@ -70,8 +87,12 @@ export const PickedChip = styled.span<{ $new?: boolean }>`
   white-space: nowrap;
   color: var(--blue);
   background: var(--blue-soft);
-  border: 1px ${({ $new }) => ($new ? "dashed" : "solid")} var(--blue);
-  > small { font-size: var(--text-xs); font-weight: 600; opacity: 0.8; }
+  border: 1px ${({ $new }) => ($new ? 'dashed' : 'solid')} var(--blue);
+  > small {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    opacity: 0.8;
+  }
   > button {
     display: inline-grid;
     place-items: center;
@@ -86,7 +107,9 @@ export const PickedChip = styled.span<{ $new?: boolean }>`
     cursor: pointer;
     transition: background var(--dur-fast) var(--ease-out);
   }
-  > button:hover { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+  > button:hover {
+    background: color-mix(in srgb, var(--blue) 14%, transparent);
+  }
 `;
 
 // A topic of the subject that is not chosen yet: one click adds it.
@@ -96,10 +119,26 @@ export const SuggestChip = styled.button`
   font-family: inherit;
   color: var(--muted);
   border-style: dashed;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
-  &:hover { color: var(--blue); border-color: var(--blue); border-style: solid; background: var(--blue-soft); }
-  &:disabled { cursor: default; opacity: 0.5; }
-  &:disabled:hover { color: var(--muted); border-color: var(--line); border-style: dashed; background: transparent; }
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+  &:hover {
+    color: var(--blue);
+    border-color: var(--blue);
+    border-style: solid;
+    background: var(--blue-soft);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  &:disabled:hover {
+    color: var(--muted);
+    border-color: var(--line);
+    border-style: dashed;
+    background: transparent;
+  }
 `;
 
 export const PickerHead = styled.div`
@@ -108,5 +147,7 @@ export const PickerHead = styled.div`
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-1-5);
-  > p { margin: 0; }
+  > p {
+    margin: 0;
+  }
 `;

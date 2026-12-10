@@ -6,11 +6,11 @@
 // A subject is made in three ways: the parents tick it when adding a kid (no command: ISubjectRepository.create),
 // the kid adds one on the Fächer page (add), or approved material needs a new one (findOrMake). So no id in a job, a
 // word or a topic ever points to a subject that is gone.
-import { Entity } from "../Entity.ts";
-import { KidError } from "../KidError.ts";
-import type { Subject } from "../kids/types.ts";
-import { sameName } from "../topics/Topic.ts";
-import type { SubjectAdded } from "./events.ts";
+import { Entity } from '../Entity.ts';
+import { KidError } from '../KidError.ts';
+import type { Subject } from '../kids/types.ts';
+import { sameName } from '../topics/Topic.ts';
+import type { SubjectAdded } from './events.ts';
 
 export type SubjectFiles = { subjects: Subject[] };
 
@@ -19,13 +19,19 @@ export type NewSubject = { name: string; color?: string; book?: string };
 const COLOR = /^#[0-9a-f]{6}$/i;
 const MAX_BLOCKS = 6;
 
-export const SUBJECT_NAME_NEEDED = "Gib dem Fach einen Namen.";
+export const SUBJECT_NAME_NEEDED = 'Gib dem Fach einen Namen.';
 
 // A new id from the name: at most 20 characters with the number, like every subject id the app takes.
 function newSubjectId(name: string, subjects: Subject[]): string {
-  const base = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "fach";
+  const base =
+    name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 16) || 'fach';
   let id = base;
-  for (let n = 2; subjects.some((s) => s.id === id); n++) id = base + "-" + n;
+  for (let n = 2; subjects.some((s) => s.id === id); n++) id = base + '-' + n;
   return id;
 }
 
@@ -65,10 +71,10 @@ export class SubjectList extends Entity {
 
   // The kid adds a subject on the Fächer page. A name that is there already is an error the kid sees.
   add(input: NewSubject, palette: readonly string[]): Subject {
-    const name = String(input.name ?? "").trim();
+    const name = String(input.name ?? '').trim();
     if (this.named(name.slice(0, 30))) throw new KidError(`Das Fach «${name}» gibt es schon.`);
     const subject = this.findOrMake(input, false, palette);
-    const event: SubjectAdded = { type: "SubjectAdded", subjectId: subject.id, name: subject.name };
+    const event: SubjectAdded = { type: 'SubjectAdded', subjectId: subject.id, name: subject.name };
     this.raise(event);
     return subject;
   }
@@ -76,14 +82,23 @@ export class SubjectList extends Entity {
   // The subject with this name, or a new one. No colour given: the next one of the palette. Tells nothing: the
   // approval tells about the material.
   findOrMake(input: NewSubject, fromMaterial: boolean, palette: readonly string[]): Subject {
-    const name = String(input.name ?? "").trim().slice(0, 30);
+    const name = String(input.name ?? '')
+      .trim()
+      .slice(0, 30);
     if (!name) throw new KidError(SUBJECT_NAME_NEEDED);
     const found = this.named(name);
     if (found) return found;
     const subject: Subject = {
-      id: newSubjectId(name, this.#subjects), name,
+      id: newSubjectId(name, this.#subjects),
+      name,
       color: input.color && COLOR.test(input.color) ? input.color : palette[this.#subjects.length % palette.length],
-      book: String(input.book ?? "").trim().slice(0, 60), level: 1, stumblingBlocks: [], material: 0, ...(fromMaterial ? { fromMaterial: true } : {}),
+      book: String(input.book ?? '')
+        .trim()
+        .slice(0, 60),
+      level: 1,
+      stumblingBlocks: [],
+      material: 0,
+      ...(fromMaterial ? { fromMaterial: true } : {}),
     };
     this.#subjects.push(subject);
     return this.byId(subject.id)!;
@@ -100,7 +115,12 @@ export class SubjectList extends Entity {
   // Approved material moved from one subject to another: the count and the stumbling blocks move along (blocks that
   // other material of the old subject gave too stay there). Returns the old subject when it may go away now: made
   // only for material and without material. Whether something else still uses it is asked outside (remove).
-  materialLeft(fromId: string, toId: string, blocks: readonly string[], stillGiven: ReadonlySet<string>): Subject | undefined {
+  materialLeft(
+    fromId: string,
+    toId: string,
+    blocks: readonly string[],
+    stillGiven: ReadonlySet<string>,
+  ): Subject | undefined {
     this.materialArrived(toId, blocks);
     const from = this.#subjects.find((s) => s.id === fromId);
     if (!from) return undefined;

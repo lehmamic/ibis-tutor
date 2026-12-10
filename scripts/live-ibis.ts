@@ -7,48 +7,93 @@
 // practice for a step → step done → worksheet → filled-in sheet as a photo → checked.
 // Each stage checks the files in the data folder and stops with an error if something is missing.
 
-import { execFileSync } from "node:child_process";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-live-"));
+const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-live-'));
 process.env.IBIS_HOME = home;
-process.env.IBIS_CLAUDE_LOG = path.join(home, "claude.log");
-const repo = path.resolve(import.meta.dirname, "..");
-const storage = await import(repo + "/src/main/infrastructure/persistence/storage.ts");
-const { installPlugin } = await import(repo + "/src/main/infrastructure/claude/plugin.ts");
-const { AddGoalCommand } = await import(repo + "/src/main/application/goals/commands/AddGoal.ts");
-const { ibisTools, jobRunner, mediatorFor } = await import(repo + "/src/main/presentation/compositionRoot.ts");
-const { ReturnWorksheetCommand } = await import(repo + "/src/main/application/worksheets/commands/ReturnWorksheet.ts");
-const learning = { ...(await import(repo + "/src/main/infrastructure/events/eventFile.ts")), ...(await import(repo + "/src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")) };
-const { worksheetHtml } = await import(repo + "/src/main/infrastructure/worksheets/worksheetHtml.ts");
-const { addDays, today } = await import(repo + "/src/shared/contracts/dates.ts");
-const { startConversation } = await import(repo + "/src/main/infrastructure/claude/claude.ts");
-const { IbisServer } = await import(repo + "/src/main/infrastructure/ibis/server.ts");
-const { IbisHost } = await import(repo + "/src/main/infrastructure/ibis/host.ts");
-import type { IbisView } from "../src/shared/views/ibis.ts";
-import type { Task } from "../src/shared/views/content.ts";
+process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
+const repo = path.resolve(import.meta.dirname, '..');
+const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
+const { installPlugin } = await import(repo + '/src/main/infrastructure/claude/plugin.ts');
+const { AddGoalCommand } = await import(repo + '/src/main/application/goals/commands/AddGoal.ts');
+const { ibisTools, jobRunner, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
+const { ReturnWorksheetCommand } = await import(repo + '/src/main/application/worksheets/commands/ReturnWorksheet.ts');
+const learning = {
+  ...(await import(repo + '/src/main/infrastructure/events/eventFile.ts')),
+  ...(await import(repo + '/src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
+};
+const { worksheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
+const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
+const { startConversation } = await import(repo + '/src/main/infrastructure/claude/claude.ts');
+const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
+const { IbisHost } = await import(repo + '/src/main/infrastructure/ibis/IbisHost.ts');
+import type { Task } from '../src/shared/views/content.ts';
+import type { IbisView } from '../src/shared/views/ibis.ts';
 
-const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
-const KID = "kim-live";
+const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
+const KID = 'kim-live';
 const t0 = Date.now();
-const log = (...a: unknown[]) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + "s", ...a);
-const fail = (what: string): never => { console.error("✖ " + what + "\n  data folder: " + home); process.exit(1); };
+const log = (...a: unknown[]) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's', ...a);
+const fail = (what: string): never => {
+  console.error('✖ ' + what + '\n  data folder: ' + home);
+  process.exit(1);
+};
 
 // ---------- A kid with approved maths tasks ----------
 await installPlugin(repo, home);
-await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "5. Klasse", goal: "", maxMinutes: 30, freeDays: [6, 0], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
-await storage.writeKidFile(KID, "subjects.json", [{ id: "ma", name: "Mathe", color: "#b86d22", book: "", level: 2, stumblingBlocks: ["Zählen über den Hunderter"], material: 1 }]);
-const task = (i: number, q: string, a: string, topic: string): Task => ({ id: "t-" + i, subject: "ma", topic, level: 1 + (i % 3), kind: "number", question: [q.split("|")[0], { big: q.split("|")[1] }, "?"], solutions: [a], explain: "", hint: "" });
+await storage.writeKidFile(KID, 'profile.json', {
+  id: KID,
+  nickname: 'Kim',
+  avatar: '🦉',
+  age: 11,
+  grade: '5. Klasse',
+  goal: '',
+  maxMinutes: 30,
+  freeDays: [6, 0],
+  stars: 0,
+  streak: 0,
+  lastDay: null,
+  badges: [],
+  created: '2026-01-01',
+});
+await storage.writeKidFile(KID, 'subjects.json', [
+  {
+    id: 'ma',
+    name: 'Mathe',
+    color: '#b86d22',
+    book: '',
+    level: 2,
+    stumblingBlocks: ['Zählen über den Hunderter'],
+    material: 1,
+  },
+]);
+const task = (i: number, q: string, a: string, topic: string): Task => ({
+  id: 't-' + i,
+  subject: 'ma',
+  topic,
+  level: 1 + (i % 3),
+  kind: 'number',
+  question: [q.split('|')[0], { big: q.split('|')[1] }, '?'],
+  solutions: [a],
+  explain: '',
+  hint: '',
+});
 const TASKS = [
-  task(1, "Welche Zahl kommt nach |399", "400", "Nachbarzahlen"), task(2, "Welche Zahl kommt vor |700", "699", "Nachbarzahlen"),
-  task(3, "Welche Zahl kommt nach |1099", "1100", "Nachbarzahlen"), task(4, "Welche Zahl kommt vor |500", "499", "Nachbarzahlen"),
-  task(5, "Rechne |1000 − 1", "999", "Rechnen"), task(6, "Rechne |299 + 1", "300", "Rechnen"),
-  task(7, "Welche Zahl kommt vor |2000", "1999", "Nachbarzahlen"), task(8, "Rechne |610 − 10", "600", "Rechnen"),
+  task(1, 'Welche Zahl kommt nach |399', '400', 'Nachbarzahlen'),
+  task(2, 'Welche Zahl kommt vor |700', '699', 'Nachbarzahlen'),
+  task(3, 'Welche Zahl kommt nach |1099', '1100', 'Nachbarzahlen'),
+  task(4, 'Welche Zahl kommt vor |500', '499', 'Nachbarzahlen'),
+  task(5, 'Rechne |1000 − 1', '999', 'Rechnen'),
+  task(6, 'Rechne |299 + 1', '300', 'Rechnen'),
+  task(7, 'Welche Zahl kommt vor |2000', '1999', 'Nachbarzahlen'),
+  task(8, 'Rechne |610 − 10', '600', 'Rechnen'),
 ];
-await storage.writeKidFile(KID, "tasks.json", TASKS);
-const answerFor = (q: string) => TASKS.find((t) => q.includes((t.question[1] as { big: string }).big))?.solutions[0] ?? "1";
+await storage.writeKidFile(KID, 'tasks.json', TASKS);
+const answerFor = (q: string) =>
+  TASKS.find((t) => q.includes((t.question[1] as { big: string }).big))?.solutions[0] ?? '1';
 
 // ---------- Ibis with the real Claude ----------
 const server = new IbisServer(ibisTools);
@@ -56,11 +101,29 @@ await server.start();
 let view: IbisView | null = null;
 let seen = 0;
 const host = new IbisHost(KID, {
-  start: startConversation, server, model: process.env.IBIS_TUTOR_MODEL || "sonnet",
-  push: (v) => { view = v; for (const m of v.messages.slice(seen)) log(m.from === "ibis" ? "🦉" : m.from === "kid" ? "🧒" : "ℹ️", m.text, m.options ? `[${m.options.join(" | ")}]` : ""); seen = v.messages.length; },
-  openPage: (p, f) => log("📄 open page", p, f ?? ""),
-  print: async (html) => { const f = path.join(home, "print.html"); await fs.writeFile(f, html); execFileSync(EDGE, ["--headless", "--disable-gpu", "--no-pdf-header-footer", `--print-to-pdf=${f}.pdf`, f], { stdio: "ignore" }); return fs.readFile(f + ".pdf"); },
-  openFile: (f) => log("📂 would open", path.basename(f)),
+  start: startConversation,
+  server,
+  model: process.env.IBIS_TUTOR_MODEL || 'sonnet',
+  push: (v) => {
+    view = v;
+    for (const m of v.messages.slice(seen))
+      log(
+        m.from === 'ibis' ? '🦉' : m.from === 'kid' ? '🧒' : 'ℹ️',
+        m.text,
+        m.options ? `[${m.options.join(' | ')}]` : '',
+      );
+    seen = v.messages.length;
+  },
+  openPage: (p, f) => log('📄 open page', p, f ?? ''),
+  print: async (html) => {
+    const f = path.join(home, 'print.html');
+    await fs.writeFile(f, html);
+    execFileSync(EDGE, ['--headless', '--disable-gpu', '--no-pdf-header-footer', `--print-to-pdf=${f}.pdf`, f], {
+      stdio: 'ignore',
+    });
+    return fs.readFile(f + '.pdf');
+  },
+  openFile: (f) => log('📂 would open', path.basename(f)),
   news: () => {},
 });
 learning.setEventSink((kid, text) => (kid === KID ? host.appEvent(text) : false));
@@ -71,85 +134,136 @@ async function settle(label: string, ms = 180_000): Promise<void> {
   await new Promise((r) => setTimeout(r, 1500));
   while (Date.now() < until) {
     const v = view as IbisView | null;
-    const busy = !v || v.status === "starting" || v.status === "thinking" || (v.owner === "practice" && v.practice && ["starting", "thinking"].includes(v.practice.status));
+    const busy =
+      !v ||
+      v.status === 'starting' ||
+      v.status === 'thinking' ||
+      (v.owner === 'practice' && v.practice && ['starting', 'thinking'].includes(v.practice.status));
     if (!busy) return;
     await new Promise((r) => setTimeout(r, 1000));
   }
-  fail(label + ": Ibis did not finish in time");
+  fail(label + ': Ibis did not finish in time');
 }
-const lastIbis = () => [...((view as IbisView | null)?.messages ?? [])].reverse().find((m) => m.from === "ibis");
+const lastIbis = () => [...((view as IbisView | null)?.messages ?? [])].reverse().find((m) => m.from === 'ibis');
 
 // 1. Greeting
-log("— 1. greeting");
-host.open("today");
-await settle("greeting");
-if (!lastIbis()) fail("no greeting");
+log('— 1. greeting');
+host.open('today');
+await settle('greeting');
+if (!lastIbis()) fail('no greeting');
 
 // 2. The kid adds an exam by hand → Ibis asks how to plan
-log("— 2. kid adds an exam");
-const { goal, steps: first } = await mediatorFor("kid").send(AddGoalCommand, { kidId: KID,  title: "Mathe-Prüfung Zahlenraum bis 2000", subject: "ma", kind: "exam", date: addDays(today(), 9), topics: ["Nachbarzahlen", "Rechnen"] });
-await settle("ask how to plan");
-if (!lastIbis()?.options?.length) fail("Ibis did not offer options after the new exam");
+log('— 2. kid adds an exam');
+const { goal, steps: first } = await mediatorFor('kid').send(AddGoalCommand, {
+  kidId: KID,
+  title: 'Mathe-Prüfung Zahlenraum bis 2000',
+  subject: 'ma',
+  kind: 'exam',
+  date: addDays(today(), 9),
+  topics: ['Nachbarzahlen', 'Rechnen'],
+});
+await settle('ask how to plan');
+if (!lastIbis()?.options?.length) fail('Ibis did not offer options after the new exam');
 
 // 3. «Mach du» → Ibis plans
-log("— 3. kid: Mach du");
-host.kidSays(lastIbis()!.options!.find((o) => /mach/i.test(o)) ?? "Mach du", "today");
-await settle("planning");
-const planned = (await storage.readKidFile(KID, "plan.json", [])).filter((s) => s.goalId === goal.id && s.status === "open");
-if (planned.every((s) => first.some((f) => f.id === s.id))) fail("the plan was not changed by Ibis");
-log("   plan:", planned.map((s) => `${s.date} ${s.kind} ${s.minutes}′`).join(", "));
+log('— 3. kid: Mach du');
+host.kidSays(lastIbis()!.options!.find((o) => /mach/i.test(o)) ?? 'Mach du', 'today');
+await settle('planning');
+const planned = (await storage.readKidFile(KID, 'plan.json', [])).filter(
+  (s) => s.goalId === goal.id && s.status === 'open',
+);
+if (planned.every((s) => first.some((f) => f.id === s.id))) fail('the plan was not changed by Ibis');
+log('   plan:', planned.map((s) => `${s.date} ${s.kind} ${s.minutes}′`).join(', '));
 
 // 4. Practice for the first practice step
-const step = planned.find((s) => ["practice", "review", "flashcards"].includes(s.kind)) ?? planned[0];
-log("— 4. practice for step", step.title);
+const step = planned.find((s) => ['practice', 'review', 'flashcards'].includes(s.kind)) ?? planned[0];
+log('— 4. practice for step', step.title);
 await host.startPractice({ stepId: step.id });
 const answered = new Set<string>();
 const until = Date.now() + 300_000;
 while (Date.now() < until) {
   const p = (view as IbisView | null)?.practice;
-  if (p?.status === "done") break;
-  if (p?.status === "failed") fail("practice failed: " + p.error);
-  if (p?.status === "waiting" && p.task && ["ask", "retry"].includes(p.task.state) && !answered.has(p.task.shownId + p.task.attempts)) {
+  if (p?.status === 'done') break;
+  if (p?.status === 'failed') fail('practice failed: ' + p.error);
+  if (
+    p?.status === 'waiting' &&
+    p.task &&
+    ['ask', 'retry'].includes(p.task.state) &&
+    !answered.has(p.task.shownId + p.task.attempts)
+  ) {
     answered.add(p.task.shownId + p.task.attempts);
-    const q = p.task.question.map((x) => (typeof x === "string" ? x : x.big)).join("");
-    const a = answered.size % 4 === 1 ? "5" : answerFor(q); // one wrong answer now and then
-    log("   🧒 answers", a, "to", q);
-    await host.practiceAct({ type: "answer", text: a });
+    const q = p.task.question.map((x) => (typeof x === 'string' ? x : x.big)).join('');
+    const a = answered.size % 4 === 1 ? '5' : answerFor(q); // one wrong answer now and then
+    log('   🧒 answers', a, 'to', q);
+    await host.practiceAct({ type: 'answer', text: a });
   }
-  if (answered.size >= 8 && p?.status === "waiting" && !answered.has("stop")) { answered.add("stop"); await host.practiceAct({ type: "stop" }); }
+  if (answered.size >= 8 && p?.status === 'waiting' && !answered.has('stop')) {
+    answered.add('stop');
+    await host.practiceAct({ type: 'stop' });
+  }
   await new Promise((r) => setTimeout(r, 800));
 }
-await settle("after practice");
-const done = (await storage.readKidFile(KID, "plan.json", [])).find((s) => s.id === step.id);
-if (done?.status !== "done") fail("the practice step was not ticked off");
-log("   step result:", done.result);
+await settle('after practice');
+const done = (await storage.readKidFile(KID, 'plan.json', [])).find((s) => s.id === step.id);
+if (done?.status !== 'done') fail('the practice step was not ticked off');
+log('   step result:', done.result);
 
 // 5. Worksheet: the kid asks Ibis
-log("— 5. kid asks for a worksheet");
-host.kidSays("Kannst du mir ein Arbeitsblatt zum Ausdrucken machen?", "today");
-await settle("worksheet");
+log('— 5. kid asks for a worksheet');
+host.kidSays('Kannst du mir ein Arbeitsblatt zum Ausdrucken machen?', 'today');
+await settle('worksheet');
 const [sheet] = await learning.listWorksheets(KID);
-if (!sheet) fail("no worksheet was made");
-log("   sheet", sheet.code, sheet.tasks.length, "tasks");
+if (!sheet) fail('no worksheet was made');
+log('   sheet', sheet.code, sheet.tasks.length, 'tasks');
 
 // 6. The filled-in sheet comes back as a photo (rendered with the answers written on the lines)
-log("— 6. return the filled-in sheet");
-const filled = worksheetHtml({ title: sheet.title, subject: "Mathe", code: sheet.code, tasks: sheet.tasks, test: sheet.test })
-  .replace(/<div class="line"><\/div>/g, () => "<div class=\"line\" style=\"font:28px 'Bradley Hand', cursive;color:#1238a0\">{A}</div>")
-  .split("{A}").map((part, i, all) => (i < all.length - 1 ? part + (i === 1 ? "7" : sheet.tasks[i]?.solutions[0] ?? "") : part)).join("");
-const htmlFile = path.join(home, "filled.html"), png = path.join(home, "filled.png");
+log('— 6. return the filled-in sheet');
+const filled = worksheetHtml({
+  title: sheet.title,
+  subject: 'Mathe',
+  code: sheet.code,
+  tasks: sheet.tasks,
+  test: sheet.test,
+})
+  .replace(
+    /<div class="line"><\/div>/g,
+    () => '<div class="line" style="font:28px \'Bradley Hand\', cursive;color:#1238a0">{A}</div>',
+  )
+  .split('{A}')
+  .map((part, i, all) => (i < all.length - 1 ? part + (i === 1 ? '7' : (sheet.tasks[i]?.solutions[0] ?? '')) : part))
+  .join('');
+const htmlFile = path.join(home, 'filled.html'),
+  png = path.join(home, 'filled.png');
 await fs.writeFile(htmlFile, filled);
-execFileSync(EDGE, ["--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1240,1754", `--screenshot=${png}`, htmlFile], { stdio: "ignore" });
+execFileSync(
+  EDGE,
+  ['--headless', '--disable-gpu', '--hide-scrollbars', '--window-size=1240,1754', `--screenshot=${png}`, htmlFile],
+  { stdio: 'ignore' },
+);
 const bytes = await fs.readFile(png);
-await mediatorFor("kid").send(ReturnWorksheetCommand, { kidId: KID, sheetId: sheet.id, file: { name: "blatt.png", bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer } });
+await mediatorFor('kid').send(ReturnWorksheetCommand, {
+  kidId: KID,
+  sheetId: sheet.id,
+  file: {
+    name: 'blatt.png',
+    bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+  },
+});
 const checkUntil = Date.now() + 240_000;
 let checked = await learning.readWorksheet(KID, sheet.id);
-while (checked?.status !== "checked" && Date.now() < checkUntil) { await new Promise((r) => setTimeout(r, 2000)); checked = await learning.readWorksheet(KID, sheet.id); }
-if (checked?.status !== "checked") fail("the worksheet was not checked: " + JSON.stringify((await jobRunner().inbox(KID)).find((j) => j.kind === "worksheet-check")?.error));
-log("   check:", checked.check?.map((i) => `${i.n}:${i.read}=${i.correct}`).join(" "));
-await settle("after the check");
+while (checked?.status !== 'checked' && Date.now() < checkUntil) {
+  await new Promise((r) => setTimeout(r, 2000));
+  checked = await learning.readWorksheet(KID, sheet.id);
+}
+if (checked?.status !== 'checked')
+  fail(
+    'the worksheet was not checked: ' +
+      JSON.stringify((await jobRunner().inbox(KID)).find((j) => j.kind === 'worksheet-check')?.error),
+  );
+log('   check:', checked.check?.map((i) => `${i.n}:${i.read}=${i.correct}`).join(' '));
+await settle('after the check');
 
-console.log("\n✔ all stages passed (" + ((Date.now() - t0) / 1000).toFixed(0) + "s). Data folder: " + home);
+console.log('\n✔ all stages passed (' + ((Date.now() - t0) / 1000).toFixed(0) + 's). Data folder: ' + home);
 host.close();
 server.stop();
 process.exit(0);

@@ -1,9 +1,10 @@
 // level.test.ts – The subject level moves at most one step.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { subjectLevelAfter } from "./level.ts";
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-test("the subject level moves at most one step, within 1 to 5", () => {
+import { subjectLevelAfter } from './level.ts';
+
+test('the subject level moves at most one step, within 1 to 5', () => {
   assert.equal(subjectLevelAfter(2, 5), 3);
   assert.equal(subjectLevelAfter(3, 1), 2);
   assert.equal(subjectLevelAfter(3, 3), 3);

@@ -1,13 +1,24 @@
 // topicStats.ts – What the pages know about each topic. The main process works it out (GetTopicStats); here it is
 // only looked up and its ids turned back into the store's tasks, words, material and goals.
-import { useMemo } from "react";
-import type { TopicStat } from "../../shared/views/topicStats.ts";
-import { useKid } from "./store.tsx";
+import { useMemo } from 'react';
+
+import type { TopicStat } from '../../shared/views/topicStats.ts';
+import { useKid } from './store.tsx';
 
 type Kid = ReturnType<typeof useKid>;
 type TopicRef = { id: string };
 
-const EMPTY: TopicStat = { taskIds: [], wordIds: [], materialIds: [], goalIds: [], blocks: { fromPractice: [], fromSheets: [] }, lastActive: "", current: false, rate: null, tagRates: {} };
+const EMPTY: TopicStat = {
+  taskIds: [],
+  wordIds: [],
+  materialIds: [],
+  goalIds: [],
+  blocks: { fromPractice: [], fromSheets: [] },
+  lastActive: '',
+  current: false,
+  rate: null,
+  tagRates: {},
+};
 
 const pick = <T extends { id: string }>(items: T[], ids: string[]): T[] => {
   const wanted = new Set(ids);

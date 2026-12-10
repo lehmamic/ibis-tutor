@@ -10,19 +10,19 @@ directories:
   output: release
 files:
   - out/**/*
-  - claude-plugin/**/*   # the skills, copied into the data folder at every start (src/main/plugin.ts)
-  - .agents/skills/**/*  # skills from other people (npx skills), copied the same way
-  - "!.agents/skills/*/.venv/**"
-  - resources/icon.png   # app icon for the Dock and the About window (the other files in resources are only sources)
+  - claude-plugin/**/* # the skills, copied into the data folder at every start (src/main/plugin.ts)
+  - .agents/skills/**/* # skills from other people (npx skills), copied the same way
+  - '!.agents/skills/*/.venv/**'
+  - resources/icon.png # app icon for the Dock and the About window (the other files in resources are only sources)
   - package.json
 asarUnpack:
-  - claude-plugin/**/*   # plain files, so the copy at start works like in development
+  - claude-plugin/**/* # plain files, so the copy at start works like in development
   - .agents/skills/**/*
 mac:
   target:
     - target: dmg
-      arch: universal    # one file for Apple Silicon and Intel Macs
-    - target: zip        # the app updates itself from this file (src/main/updateEngine.ts); the dmg is for new installs
+      arch: universal # one file for Apple Silicon and Intel Macs
+    - target: zip # the app updates itself from this file (src/main/updateEngine.ts); the dmg is for new installs
       arch: universal
   icon: resources/icon.icns
   category: public.app-category.education
@@ -31,7 +31,7 @@ mac:
   # without a certificate use npm run dist:unsigned (ad hoc).
   # Notarizing runs when APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are set.
   # How to set it up: docs/signing.md
-  hardenedRuntime: true  # Apple notarizes only apps with the hardened runtime
+  hardenedRuntime: true # Apple notarizes only apps with the hardened runtime
   entitlements: signing/entitlements.mac.plist
   entitlementsInherit: signing/entitlements.mac.plist
 dmg:

@@ -1,8 +1,8 @@
 // SystemClock.ts – The computer's clock and the app's ids.
-import { today } from "../../../shared/contracts/dates.ts";
-import { newId } from "./ids.ts";
-import type { IClock } from "../../application/abstractions/IClock.ts";
-import type { IIdGenerator } from "../../application/abstractions/IIdGenerator.ts";
+import { today } from '../../../shared/contracts/dates.ts';
+import type { IClock } from '../../application/abstractions/IClock.ts';
+import type { IIdGenerator } from '../../application/abstractions/IIdGenerator.ts';
+import { newId } from './ids.ts';
 
 export const systemClock: IClock = { today, now: () => new Date().toISOString() };
 

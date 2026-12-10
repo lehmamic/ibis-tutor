@@ -52,6 +52,8 @@ npm run dist:unsigned  # the same without an Apple certificate (only signed ad h
 npm run dist:nosign    # without any signature, this is how the build of the pull requests packs (does not start on Apple Silicon)
 npm test           # automatic tests of the logic
 npm run typecheck  # TypeScript checks all files
+npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
+npm run format     # Prettier formats the code (format:check only checks)
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 2 minutes)
 ```
 
@@ -82,7 +84,7 @@ The settings are in `settings.json` in the data folder. Deleted profiles go to `
 
 Two workflows run on GitHub (`.github/workflows/`):
 
-- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
+- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `lint`, `format:check`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
 - **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Bump the version first, otherwise the workflow stops because the tag already exists.
 
 Windows comes later: `electron-builder.yml` already has a `win` part, and in the build workflow only the Windows entry in the matrix must be switched on.
