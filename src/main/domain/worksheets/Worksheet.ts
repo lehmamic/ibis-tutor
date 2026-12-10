@@ -1,3 +1,4 @@
+import { shuffleChoices } from '../content/shuffleChoices.ts';
 import type { Task } from '../content/types.ts';
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
@@ -42,11 +43,12 @@ export class Worksheet extends Entity {
     return new Worksheet(kidId, sheet);
   }
 
-  static create(kidId: string, sheet: Omit<WorksheetRecord, 'status'>): Worksheet {
+  static create(kidId: string, sheet: Omit<WorksheetRecord, 'status'>, random: () => number = Math.random): Worksheet {
     const n = sheet.tasks.length;
     if (n < SHEET_TASKS.min || n > SHEET_TASKS.max)
       throw new Error(`A worksheet has ${SHEET_TASKS.min} to ${SHEET_TASKS.max} tasks (now ${n}).`);
-    const made = new Worksheet(kidId, { ...sheet, status: 'created' });
+    const tasks = sheet.tasks.map((t) => shuffleChoices(t, random));
+    const made = new Worksheet(kidId, { ...sheet, tasks, status: 'created' });
     const event: WorksheetMade = {
       type: 'WorksheetMade',
       sheetId: sheet.id,

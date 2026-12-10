@@ -1,3 +1,4 @@
+import { shuffleChoices } from '../content/shuffleChoices.ts';
 import { Entity } from '../Entity.ts';
 import { sameTopic } from '../topics/scope.ts';
 import type { TopicProps } from '../topics/types.ts';
@@ -69,6 +70,7 @@ export class Practice extends Entity {
   // Why: what this practice listed stays allowed even when its material is moved or its topic merged meanwhile:
   // Claude may show what it has seen in list_tasks and list_due_words.
   readonly #listed: Set<string>;
+  readonly #random: () => number;
   #done = false;
 
   private constructor(
@@ -76,6 +78,7 @@ export class Practice extends Entity {
     info: PracticeInfo,
     state: Partial<PracticeState>,
     extra: Record<string, unknown>,
+    random: () => number,
   ) {
     super(kidId);
     this.info = info;
@@ -89,20 +92,33 @@ export class Practice extends Entity {
     this.#repeated = new Set(Array.isArray(state.repeated) ? state.repeated.filter((x) => typeof x === 'string') : []);
     this.#extra = extra;
     this.#listed = new Set(Array.isArray(state.listed) ? state.listed.filter((x) => typeof x === 'string') : []);
+    this.#random = random;
   }
 
-  static alone(kidId: string, info: Omit<PracticeInfo, 'kind'>, tasks: PracticeTask[], level: number): Practice {
-    const practice = new Practice(kidId, { ...info, kind: 'alone' }, { queue: tasks, level, startLevel: level }, {});
+  static alone(
+    kidId: string,
+    info: Omit<PracticeInfo, 'kind'>,
+    tasks: PracticeTask[],
+    level: number,
+    random: () => number = Math.random,
+  ): Practice {
+    const state = { queue: tasks, level, startLevel: level };
+    const practice = new Practice(kidId, { ...info, kind: 'alone' }, state, {}, random);
     practice.#takeNext();
     return practice;
   }
 
-  static withIbis(kidId: string, info: Omit<PracticeInfo, 'kind'>, extra: Record<string, unknown> = {}): Practice {
-    return new Practice(kidId, { ...info, kind: 'ibis' }, {}, extra);
+  static withIbis(
+    kidId: string,
+    info: Omit<PracticeInfo, 'kind'>,
+    extra: Record<string, unknown> = {},
+    random: () => number = Math.random,
+  ): Practice {
+    return new Practice(kidId, { ...info, kind: 'ibis' }, {}, extra, random);
   }
 
   // Why: an older file of a practice with Ibis has no kind and keeps one topic as topicId; it must still read back.
-  static restore(kidId: string, state: PracticeState): Practice {
+  static restore(kidId: string, state: PracticeState, random: () => number = Math.random): Practice {
     const {
       kind: k,
       mode: m,
@@ -138,7 +154,7 @@ export class Practice extends Entity {
           : [],
       startedAt: typeof startedAt === 'string' ? startedAt : '',
     };
-    return new Practice(kidId, info, state, extra);
+    return new Practice(kidId, info, state, extra, random);
   }
 
   get extra(): Readonly<Record<string, unknown>> {
@@ -275,7 +291,12 @@ export class Practice extends Entity {
   #takeNext(): boolean {
     const task = this.#queue.shift();
     if (!task) return false;
-    this.#current = { shownId: 's' + ++this.#shown, task, attempts: [], revealed: false };
+    this.#current = {
+      shownId: 's' + ++this.#shown,
+      task: shuffleChoices(task, this.#random),
+      attempts: [],
+      revealed: false,
+    };
     return true;
   }
 
@@ -285,7 +306,7 @@ export class Practice extends Entity {
     if (this.#current?.attempts.length) this.#finished.push(this.#current);
     this.#current = {
       shownId: 's' + ++this.#shown,
-      task,
+      task: shuffleChoices(task, this.#random),
       ...(variantOf ? { variantOf } : {}),
       attempts: [],
       revealed: false,

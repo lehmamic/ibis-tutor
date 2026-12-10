@@ -458,6 +458,27 @@ test('mergeCheck uses the stored solutions and ignores numbers that do not exist
   assert.equal(check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: '' }] })[0].correct, false);
 });
 
+test('the task sheet, the solution sheet and the photo check show the answers of a choice task in one order', async () => {
+  const { readScan } = await import('../src/main/infrastructure/worksheets/worksheetCheck.ts');
+  const sheet = await sheetWithTasks();
+  const order = sheet.tasks[3].choices!;
+  assert.deepEqual([...order].sort(), ['ma', 'mes', 'mon']);
+  const html = prints.at(-1)!;
+  assert.ok(html.includes(`<div class="choices">${order.map((c) => `<span>${c}</span>`).join('')}</div>`));
+  assert.match(html, /<li><b>4\.<\/b> mes<\/li>/);
+  sheet.scan = sheet.id + '-scan.jpg';
+  await fs.mkdir(path.join(storage.kidFolder(KID), 'worksheets'), { recursive: true });
+  await fs.writeFile(path.join(storage.kidFolder(KID), 'worksheets', sheet.scan), 'jpg');
+  let prompt = '';
+  await readScan(KID, sheet, {
+    ask: async (task) => {
+      prompt = task.prompt;
+      return { ok: true, text: '{}' };
+    },
+  });
+  assert.deepEqual(JSON.parse(prompt).tasks[3].choices, order);
+});
+
 test('a checked sheet counts like a practice, without the unsure items, and ticks off its step', async () => {
   const sheet = await sheetWithTasks();
   await storage.writeKidFile(KID, 'plan.json', [

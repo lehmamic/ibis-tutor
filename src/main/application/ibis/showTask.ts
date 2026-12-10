@@ -13,14 +13,14 @@ export type ShownTask = {
 };
 
 export function putTask(practice: Practice, task: PracticeTask, variantOf?: string): ShownTask {
-  const run = practice.put(task, variantOf);
+  const { shownId, task: shown } = practice.put(task, variantOf);
   return {
-    shownId: run.shownId,
-    onScreen: plainText(task.question),
-    kind: task.kind,
-    choices: task.choices,
-    solutions: task.solutions,
-    hint: task.hint,
-    explain: task.explain,
+    shownId,
+    onScreen: plainText(shown.question),
+    kind: shown.kind,
+    choices: shown.choices,
+    solutions: shown.solutions,
+    hint: shown.hint,
+    explain: shown.explain,
   };
 }
