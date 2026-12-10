@@ -1,5 +1,4 @@
 // material.ts – Uploaded material and Claude's jobs as the window shows them (material.json, inbox/).
-import { failed } from "../contracts/api.ts";
 import type { Task } from "./content.ts";
 import type { SubjectId } from "./kids.ts";
 

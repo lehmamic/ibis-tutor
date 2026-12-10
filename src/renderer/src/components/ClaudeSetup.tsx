@@ -78,7 +78,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
                 <Stack $gap="var(--space-2-5)">
                   <span>Ibis Tutor lädt Claude Code von claude.ai und installiert es für deinen Benutzer auf diesem Computer (im Ordner «.local/bin»). Ein Administrator-Passwort braucht es nicht. Das dauert etwa eine Minute.</span>
                   <Row>
-                    <Button onClick={() => { setAsking(false); act("claude", () => ibis.installClaude()); }}>Ja, installieren</Button>
+                    <Button onClick={() => { setAsking(false); void act("claude", () => ibis.installClaude()); }}>Ja, installieren</Button>
                     <Button $variant="quiet" onClick={() => setAsking(false)}>Abbrechen</Button>
                   </Row>
                 </Stack>
@@ -156,7 +156,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
                   <Stack $gap="var(--space-2-5)">
                     <span>Es öffnet sich ein Fenster von Apple. Klicke dort auf «Installieren» und warte, bis es fertig ist (etwa 5 bis 10 Minuten). Danach hier «Erneut prüfen».</span>
                     <Row>
-                      <Button onClick={() => { setAskingPython(null); act("python", () => ibis.installXcodeTools()); }}>Fenster öffnen</Button>
+                      <Button onClick={() => { setAskingPython(null); void act("python", () => ibis.installXcodeTools()); }}>Fenster öffnen</Button>
                       <Button $variant="quiet" onClick={() => setAskingPython(null)}>Abbrechen</Button>
                     </Row>
                   </Stack>
@@ -167,7 +167,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
                   <Stack $gap="var(--space-2-5)">
                     <span>{python.update ? "Die Skills brauchen neue Rechen-Werkzeuge. " : ""}Ibis Tutor lädt die Python-Pakete sympy, numpy, matplotlib und pillow von pypi.org (etwa 110 MB) und legt sie in einen eigenen Ordner der App. Ein Administrator-Passwort braucht es nicht. Das dauert ein bis zwei Minuten.</span>
                     <Row>
-                      <Button onClick={() => { setAskingPython(null); act("python", () => ibis.installPython()); }}>Ja, installieren</Button>
+                      <Button onClick={() => { setAskingPython(null); void act("python", () => ibis.installPython()); }}>Ja, installieren</Button>
                       <Button $variant="quiet" onClick={() => setAskingPython(null)}>Abbrechen</Button>
                     </Row>
                   </Stack>
@@ -250,7 +250,7 @@ function ParentUnlock({ onUnlocked, onCancel }: { onUnlocked: () => void; onCanc
   const [wrong, setWrong] = useState(false);
   return (
     <Notice $tone="warm">
-      <UnlockForm onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
+      <UnlockForm onSubmit={async (e) => { e.preventDefault(); if (await ibis.parentLogin(pw)) onUnlocked(); else setWrong(true); }}>
         <Stack $gap="var(--space-2)">
           <Field><span><Icon of={Lock} size={16} /> Das machen die Eltern. Eltern-Passwort:</span><input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
           <Row>

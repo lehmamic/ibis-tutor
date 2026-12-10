@@ -14,7 +14,7 @@ import { inDays, pretty, today, daysBetween } from "../../../shared/contracts/da
 import { goTo, ibis, useKid } from "../store.tsx";
 import { startTutor } from "../pages/Tutor.tsx";
 import { ReturnButton } from "./ReturnButton.tsx";
-import { Button, Dot, Muted, Pill } from "./ui.styled.tsx";
+import { Button, Muted, Pill } from "./ui.styled.tsx";
 import { Card, Done, FocusList, Layout, Main, Meta, Move, Round, Side, Tile } from "./StepCard.styled.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
 import { Fold } from "./Fold.tsx";
@@ -57,7 +57,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
       setError("Das hat nicht geklappt. Versuch es nochmals.");
     } finally {
       setBusy(false);
-      reload();
+      void reload();
     }
   };
   const update = (change: Parameters<typeof ibis.updateStep>[2]) => run(() => ibis.updateStep(profile.id, step.id, change));
@@ -164,7 +164,7 @@ export function StepCard({ step, showDate = false, editable = false, focus = fal
         {moving && (
           <Move ref={moveBox}>
             <Muted $small>Verschieben auf</Muted>
-            <DatePicker aria-label="Verschieben auf" value={step.date} min={today()} onChange={(date) => { setMoving(false); update({ date })(); }} small auto />
+            <DatePicker aria-label="Verschieben auf" value={step.date} min={today()} onChange={(date) => { setMoving(false); void update({ date })(); }} small auto />
             <Button $small $variant="quiet" onClick={() => setMoving(false)}>Abbrechen</Button>
           </Move>
         )}

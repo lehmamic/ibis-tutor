@@ -87,9 +87,9 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   }, [kidId]);
 
   useEffect(() => {
-    reload();
+    void reload();
     // When Claude finishes a job, the engine room sends "news" and we load again.
-    return ibis.onNews(() => reload());
+    return ibis.onNews(() => void reload());
   }, [reload]);
 
   const store = useMemo<KidStore | null>(() => {
@@ -99,6 +99,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       reload,
       setProfile: (profile) => setData((d) => (d ? { ...d, profile } : d)),
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new kid gives a new value even before its data is loaded
   }, [data, kidId, reload]);
 
   if (!store) return null; // still loading
@@ -126,7 +127,7 @@ export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): Ib
   useEffect(() => {
     const first = !opened.has(kidId);
     opened.add(kidId);
-    (first ? ibis.ibisOpen(kidId, ibisPageName(page)) : ibis.ibisView(kidId)).then((v) => { if (!failed(v)) setView(v); });
+    void (first ? ibis.ibisOpen(kidId, ibisPageName(page)) : ibis.ibisView(kidId)).then((v) => { if (!failed(v)) setView(v); });
     let busy = false;
     let practising = false;
     const offView = ibis.onIbis((kid, v) => {
@@ -149,7 +150,7 @@ export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): Ib
     return () => { offView(); offPage(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kidId]);
-  useEffect(() => { ibis.ibisPage(kidId, ibisPageName(page)); }, [kidId, page]);
+  useEffect(() => { void ibis.ibisPage(kidId, ibisPageName(page)); }, [kidId, page]);
   return view;
 }
 

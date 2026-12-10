@@ -31,7 +31,7 @@ export async function startWith(kidId: string, start: PracticeStart): Promise<st
 export function Tutor() {
   const { profile, reload } = useKid();
   const view = useIbisView()?.practice;
-  useEffect(() => { if (view?.status === "done") reload(); }, [view?.status, reload]);
+  useEffect(() => { if (view?.status === "done") void reload(); }, [view?.status, reload]);
   if (!view) return <NoSession />;
   return <Screen view={view} act={(a) => ibis.practiceAct(profile.id, a)} />;
 }

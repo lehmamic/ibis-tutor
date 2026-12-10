@@ -47,7 +47,7 @@ export async function readJob(kidId: string, jobId: string): Promise<Job | null>
 
 export async function inbox(kidId: string): Promise<Job[]> {
   const folder = path.join(kidFolder(kidId), "inbox");
-  let names: string[] = [];
+  let names: string[];
   try { names = (await fs.readdir(folder)).filter((n) => n.endsWith(".json")); } catch { return []; }
   const subjects = await subjectIds(kidId);
   const list = await Promise.all(names.map(async (n) => normalizeJob(await readJson<unknown>(path.join(folder, n), null), subjects)));

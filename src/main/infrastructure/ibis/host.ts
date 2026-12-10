@@ -29,7 +29,6 @@ import { SetDayTimesCommand } from "../../application/goals/commands/SetDayTimes
 import { SetTopicLevelsCommand } from "../../application/goals/commands/SetTopicLevels.ts";
 import { WEEKDAYS, toDate } from "../../../shared/contracts/dates.ts";
 import { canonicalTopic, scopeEnough, scopeItems } from "../../../shared/views/topics.ts";
-import type { DayTimes } from "../../../shared/views/goals.ts";
 import type { IbisFormAnswer, PracticeStart, IbisPage, TutorAction } from "../../../shared/contracts/inputs.ts";
 import type { IbisMessage, IbisView, TutorView } from "../../../shared/views/ibis.ts";
 import { KidError } from "../../domain/KidError.ts";
@@ -138,7 +137,7 @@ export class IbisHost {
 
   private afterTurn(ep: TalkEpisode): void {
     if (ep.okTurns && this.offSince) { this.offSince = 0; this.deps.recheckClaude?.(); } // works again (e.g. logged in in the Terminal)
-    if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) this.retire(ep);
+    if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) void this.retire(ep);
     else if (ep === this.talk) this.touch();
     this.changed();
   }
@@ -174,7 +173,7 @@ export class IbisHost {
   // Restart the idle clock: a talk episode with no activity for TALK_IDLE_MS ends.
   private touch(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => { if (this.talk) this.retire(this.talk); }, TALK_IDLE_MS);
+    this.idleTimer = setTimeout(() => { if (this.talk) void this.retire(this.talk); }, TALK_IDLE_MS);
     this.idleTimer.unref?.();
   }
 
@@ -204,7 +203,7 @@ export class IbisHost {
     if (!t) return;
     this.page = page;
     // During a practice, questions belong to the task (shown there), not to the chat.
-    if (this.owner === "practice" && this.practice?.isOpen) { this.practice.act({ type: "message", text: t }); return; }
+    if (this.owner === "practice" && this.practice?.isOpen) { void this.practice.act({ type: "message", text: t }); return; }
     this.add({ from: "kid", text: t });
     if (this.claudeMissing()) { this.pausedMessage(t); return; }
     const pageNote = page !== this.sentPage ? ` (page: ${page})` : "";
@@ -341,7 +340,7 @@ export class IbisHost {
     this.practiceView = await ep.view();
 
     // The talk episode ends (with its note), and a fresh one gets ready in the background.
-    if (this.talk) this.retire(this.talk);
+    if (this.talk) void this.retire(this.talk);
     this.talk = null;
     if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
     this.changed();

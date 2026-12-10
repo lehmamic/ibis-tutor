@@ -306,7 +306,7 @@ test("every way material leaves a topic Ibis made empties it: rejected, or point
   const m1 = await waitingJob("job-1", { suggestedTopic: "Brüche" });
   await jobs.decide(KID, "job-1", true); // «Brüche» is made for it
   const brueche = (await topics.readTopics(KID)).find((t) => t.name === "Brüche")!;
-  const m2 = await waitingJob("job-2", { topicId: brueche.id }); // waits in «Brüche»
+  await waitingJob("job-2", { topicId: brueche.id }); // waits in «Brüche»
   await material.correctMaterial(KID, m1, { topicName: "Dezimalzahlen" }, true); // A leaves: B still waits there
   assert.ok(await topics.findTopic(KID, brueche.id));
   await jobs.decide(KID, "job-2", false); // B rejected: now it is empty

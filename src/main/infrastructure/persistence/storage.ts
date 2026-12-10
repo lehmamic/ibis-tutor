@@ -63,7 +63,7 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
   const run = (locks.get(key) ?? Promise.resolve()).then(work, work);
   const tail = run.catch(() => {});
   locks.set(key, tail);
-  tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
+  void tail.then(() => { if (locks.get(key) === tail) locks.delete(key); });
   return run;
 }
 
@@ -103,7 +103,7 @@ export async function removeLeftoverTemp(kidId: string): Promise<number> {
   const folder = kidFolder(kidId);
   let removed = 0;
   for (const dir of [folder, path.join(folder, "inbox"), path.join(folder, "tutor")]) {
-    let names: string[] = [];
+    let names: string[];
     try { names = await fs.readdir(dir); } catch { continue; }
     for (const n of names.filter((n) => n.endsWith(".tmp"))) { await fs.rm(path.join(dir, n), { force: true }).catch(() => {}); removed++; }
   }
@@ -164,7 +164,7 @@ export async function writeKidFile<N extends KidFileName>(id: string, name: N, c
 }
 
 export async function listKids(): Promise<Profile[]> {
-  let folders: string[] = [];
+  let folders: string[];
   try { folders = await fs.readdir(path.join(HOME, "kids")); } catch { return []; }
   const kids: Profile[] = [];
   for (const id of folders) {
@@ -228,7 +228,7 @@ async function addStarsNow(id: string, session: Pick<Session, "stars" | "total" 
 
 export async function recentSessions(id: string, count = 30): Promise<Session[]> {
   const folder = path.join(kidFolder(id), "sessions");
-  let names: string[] = [];
+  let names: string[];
   try { names = (await fs.readdir(folder)).filter((n) => n.endsWith(".json")).sort().reverse().slice(0, count); } catch { return []; }
   const list = await Promise.all(names.map((n) => readJson<Session | null>(path.join(folder, n), null)));
   return list.filter((s): s is Session => s !== null);

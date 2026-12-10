@@ -1,5 +1,4 @@
 // ibis.ts – The Ibis panel and a practice Ibis leads, as the window shows them.
-import { failed } from "../contracts/api.ts";
 import type { PracticeStart } from "../contracts/inputs.ts";
 import type { Graphic, QuestionPart, Task } from "./content.ts";
 import type { DayTimes, TopicLevel } from "./goals.ts";

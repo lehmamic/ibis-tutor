@@ -70,7 +70,7 @@ export class IbisServer {
     const mcp = new McpServer({ name: "ibis", version: "1.0.0" });
     this.tools(mcp, { kind: session.kind, kidId: session.kidId, token: session.token });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    res.on("close", () => { transport.close(); mcp.close(); });
+    res.on("close", () => { void transport.close(); void mcp.close(); });
     await mcp.connect(transport);
     await transport.handleRequest(req, res, body);
   }

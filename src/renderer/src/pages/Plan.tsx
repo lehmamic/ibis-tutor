@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { failed } from "../../../shared/contracts/api.ts";
 import { type Appointment, type Goal, type PlanStep } from "../../../shared/views/goals.ts";
-import { canonicalTopic, practiceScope, scopeWays } from "../../../shared/views/topics.ts";
+import { practiceScope, scopeWays } from "../../../shared/views/topics.ts";
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from "../store.tsx";
 import { STEP, StepCard, tidy } from "../components/StepCard.tsx";
 import { ReturnButton } from "../components/ReturnButton.tsx";
@@ -151,7 +151,7 @@ function NewSheet({ goal }: { goal: Goal }) {
     setBusy(false);
     setError(failed(r) ? r.error : "");
     if (!failed(r)) setWide(false); // «ganzes Fach» was for this one sheet
-    reload();
+    void reload();
   };
   return (
     <Stack $gap="var(--space-1-5)">
@@ -323,7 +323,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
         const r = await ibis.addGoal(profile.id, { kind, subject, title: title.trim() || (kind === "exam" ? "Prüfung" : "Thema"), date: kind === "exam" || date ? date : undefined, topics: lines(topics), topicIds: chosen, newTopics: newTopicsOf(fresh, subject) });
         if (failed(r)) return setError(r.error);
         setError(""); setTitle(""); setTopics(""); setTopicIds([]); setFresh([]);
-        reload();
+        void reload();
         onDone();
       }}>
         <Stack $gap="var(--space-2-5)">
@@ -358,7 +358,7 @@ function NewHomework({ onDone }: { onDone: () => void }) {
       const r = await ibis.addAppointment(profile.id, { type: "homework", subject, title: title.trim() || "Hausaufgabe", date, minutes: 15 });
       if (failed(r)) return setError(r.error);
       setError(""); setTitle("");
-      reload();
+      void reload();
       onDone();
     }}>
       <Grid $min="140px">
@@ -380,7 +380,7 @@ export function AppointmentRow({ a }: { a: Appointment }) {
     <ListRow $columns="52px 1fr auto">
       <DateBadge><b>{d.getDate()}</b><span>{MONTHS[d.getMonth()]}</span></DateBadge>
       <div><h3>{subject && <Dot $color={subject.color} />}{a.title}</h3><Muted $small>{subject?.name} · {pretty(a.date)}</Muted></div>
-      <Button $small $variant="quiet" aria-label={"Löschen: " + a.title} onClick={async () => { await ibis.deleteAppointment(profile.id, a.id); reload(); }}><Icon of={X} size={16} /></Button>
+      <Button $small $variant="quiet" aria-label={"Löschen: " + a.title} onClick={async () => { await ibis.deleteAppointment(profile.id, a.id); void reload(); }}><Icon of={X} size={16} /></Button>
     </ListRow>
   );
 }

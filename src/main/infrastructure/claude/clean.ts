@@ -12,6 +12,7 @@ import type { MaterialResult } from "../../domain/material/types.ts";
 export function clean(d: Record<string, unknown>, pages = 1): MaterialResult {
   const n = Math.max(1, Math.floor(pages));
   const str = (s: unknown, n: number) => String(s || "").slice(0, n);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untrusted items from Claude; every field is checked below
   const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
   return {
     summary: str(d.summary, 400),

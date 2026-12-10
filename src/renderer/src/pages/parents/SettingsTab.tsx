@@ -124,7 +124,7 @@ function LearnerSettings() {
   const [error, setError] = useState("");
   // Profiles from before (older adults folders, or kids from the kids mode): they are not lost, only not shown here.
   const [others, setOthers] = useState<string[]>([]);
-  useEffect(() => { ibis.listKids().then((kids) => { if (!failed(kids)) setOthers(kids.map((k) => k.nickname)); }); }, []);
+  useEffect(() => { void ibis.listKids().then((kids) => { if (!failed(kids)) setOthers(kids.map((k) => k.nickname)); }); }, []);
 
   // Returns the saved profile (the field shows what was really saved), or null.
   async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {
@@ -300,13 +300,13 @@ function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boole
         <Select aria-label="Modell" disabled={fixed} value={other ? OTHER : model} auto onChange={(v) => {
           if (v === OTHER) return setOther(true);
           setOther(false);
-          save(v);
+          void save(v);
         }} options={[...MODEL_CHOICES.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })), { value: OTHER, label: "Anderes Modell …" }]} />
       )}
       detail={(other || fixed || error) && (
         <>
           {other && (
-            <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) save(custom); }}>
+            <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) void save(custom); }}>
               <Row>
                 <Field>Name aus Claude Code
                   <input value={custom} disabled={fixed} onChange={(e) => setCustom(e.target.value)} placeholder="z.B. claude-sonnet-5-5" maxLength={60} />

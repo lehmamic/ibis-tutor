@@ -25,13 +25,13 @@ export function MaterialOverview() {
   const [tree, setTree] = useState<MaterialTree | null>(null);
   const [error, setError] = useState("");
   const load = async () => { const t = await ibis.materialOverview(profile.id); if (failed(t)) setError(t.error); else setTree(t); };
-  useEffect(() => { load(); }, [profile.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [profile.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function act(work: Promise<unknown>) {
     const r = await work;
     if (failed(r)) setError((r as { error: string }).error);
     await load();
-    reload();
+    void reload();
   }
 
   if (error) return <Muted><Icon of={TriangleAlert} size={16} /> {error}</Muted>;

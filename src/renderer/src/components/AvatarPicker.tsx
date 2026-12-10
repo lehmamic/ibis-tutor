@@ -6,7 +6,6 @@
 import { useEffect, useState } from "react";
 import { AVATAR_GALLERY, avatarUrl } from "../../../shared/views/avatars.ts";
 import { ibis } from "../store.tsx";
-import { Avatar } from "./Pictures.tsx";
 import { Button, ButtonLabel, Muted, Notice, Row, Stack } from "./ui.styled.tsx";
 import { Camera, Check, Icon, Images, RotateCcw, TriangleAlert, WandSparkles } from "./Icon.tsx";
 import { drawAvatar as buildAvatar, shrinkPhoto } from "../lib/avatarDrawer.ts";

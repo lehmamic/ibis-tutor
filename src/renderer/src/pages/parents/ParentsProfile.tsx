@@ -48,7 +48,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
     const all = await Promise.all(kids.map((k) => ibis.inbox(k.id)));
     setWaiting(all.flat().filter((j) => j.status === "waiting" && j.kind !== "worksheet-check").length);
   }, [kids]);
-  useEffect(() => { countWaiting(); return ibis.onNews(() => countWaiting()); }, [countWaiting]);
+  useEffect(() => { void countWaiting(); return ibis.onNews(() => void countWaiting()); }, [countWaiting]);
 
   // The lock closes after 15 minutes without a parents' action: then the parents' profile closes, too.
   useEffect(() => {

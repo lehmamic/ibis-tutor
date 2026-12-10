@@ -37,6 +37,7 @@ export interface RequestType<TInput, TResponse, TRaw = TInput> extends RequestOp
 }
 
 // Any request type, for code that does not care about its input and response (the behaviors).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the input type sits in both directions (schema and handler), so only any fits every request
 export type AnyRequestType = RequestType<any, unknown, any>;
 
 export interface RequestHandler<TInput, TResponse> {

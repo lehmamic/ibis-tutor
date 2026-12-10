@@ -92,6 +92,7 @@ export function usePopover(field: RefObject<HTMLElement | null>) {
     el.addEventListener("beforetoggle", onBeforeToggle);
     el.addEventListener("toggle", onToggle);
     return () => { el.removeEventListener("beforetoggle", onBeforeToggle); el.removeEventListener("toggle", onToggle); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- listeners are set up once; field is a ref
   }, []);
   const isOpen = () => !!ref.current?.matches(":popover-open");
   return {

@@ -22,7 +22,7 @@ const ICON = path.join(ROOT, "resources/icon.png"); // the app icon (made from r
 plugIn({ shell: new ElectronShell(ICON, stopIbis), toolsEngine: toolsEngine(), updateEngine: () => updateEngine() });
 registerChannels((channel, listener) => ipcMain.handle(channel, listener));
 
-app.whenReady().then(async () => {
+void app.whenReady().then(async () => {
   if (app.isPackaged) fixPath(); // started from the Finder: find "claude" in ~/.local/bin and the like
   app.dock?.setIcon(ICON); // macOS: our icon in the Dock instead of the Electron atom
   // The About window shows our name and version (semver from package.json), not Electron's.

@@ -10,7 +10,7 @@ export function useUpdates(): [UpdateView | null, (view: UpdateView) => void] {
   useEffect(() => {
     let alive = true;
     let pushed = false; // a pushed view is newer than the answer to the first question
-    ibis.updates().then((v) => { if (alive && !pushed && v && !failed(v)) setView(v); });
+    void ibis.updates().then((v) => { if (alive && !pushed && v && !failed(v)) setView(v); });
     const off = ibis.onUpdate((v) => { pushed = true; setView(v); });
     return () => { alive = false; off(); };
   }, []);

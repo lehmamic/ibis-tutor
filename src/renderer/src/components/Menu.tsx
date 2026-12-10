@@ -10,7 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { PopoverPanel, usePopover } from "./Popover.styled.tsx";
 import { Icon, MoreHorizontal } from "./Icon.tsx";
 
-export type MenuItem = { label: string; icon: LucideIcon; onSelect: () => void; disabled?: boolean };
+export type MenuItem = { label: string; icon: LucideIcon; onSelect: () => void | Promise<unknown>; disabled?: boolean };
 
 export const IconButton = styled.button`
   display: grid;
@@ -57,7 +57,10 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const pop = usePopover(button);
   const entries = () => [...(pop.panel.ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
   // When it opens, the first entry gets the focus
-  useEffect(() => { if (pop.open) entries()[0]?.focus(); }, [pop.open]);
+  useEffect(() => {
+    if (pop.open) entries()[0]?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the menu opens
+  }, [pop.open]);
   const move = (e: KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -72,7 +75,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
       </IconButton>
       <Panel {...pop.panel} role="menu" onKeyDown={move}>
         {items.map((item) => (
-          <Entry key={item.label} type="button" role="menuitem" disabled={item.disabled} onClick={() => { pop.hide(); item.onSelect(); }}>
+          <Entry key={item.label} type="button" role="menuitem" disabled={item.disabled} onClick={() => { pop.hide(); void item.onSelect(); }}>
             <Icon of={item.icon} size={16} /> {item.label}
           </Entry>
         ))}

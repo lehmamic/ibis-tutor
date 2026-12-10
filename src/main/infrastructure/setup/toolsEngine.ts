@@ -24,7 +24,7 @@ export function toolsEngine(): ToolsEngine {
 
     start(cmd, args, on): Running {
       let over = false;
-      const end = (code: number | null, missing: boolean) => { if (!over) { over = true; on.exit(code, missing); } };
+      const end = (code: number | null, missing: boolean) => { if (!over) { over = true; void on.exit(code, missing); } };
       // Its own process group: «Abbrechen» stops the whole pipeline (curl | bash), not only bash.
       const child = spawn(cmd, args, { env: process.env, stdio: ["pipe", "pipe", "pipe"], detached: process.platform !== "win32" });
       child.stdout.on("data", (d) => on.output(String(d)));
@@ -41,7 +41,7 @@ export function toolsEngine(): ToolsEngine {
       };
     },
 
-    openUrl(url) { if (url.startsWith("https://")) shell.openExternal(url); },
+    openUrl(url) { if (url.startsWith("https://")) void shell.openExternal(url); },
 
     // A .command file opens in the Terminal app and runs there (no permission to control the Terminal needed).
     async openTerminal(command) {

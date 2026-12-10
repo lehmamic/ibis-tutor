@@ -33,13 +33,13 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
     });
     this.#win = w;
     // Open links to the internet in the normal browser, never inside the app.
-    w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
+    w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) void shell.openExternal(url); return { action: "deny" }; });
     const devUrl = process.env.ELECTRON_RENDERER_URL; // set by electron-vite while developing
     w.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file://") && !(devUrl && url.startsWith(devUrl))) e.preventDefault(); });
 
     // While developing, Vite serves the page (it updates instantly when you save). Otherwise we load the built files.
-    if (devUrl) w.loadURL(devUrl + "#" + (process.env.IBIS_VIEW || ""));
-    else w.loadFile(path.join(import.meta.dirname, "../renderer/index.html"), { hash: process.env.IBIS_VIEW || "" });
+    if (devUrl) void w.loadURL(devUrl + "#" + (process.env.IBIS_VIEW || ""));
+    else void w.loadFile(path.join(import.meta.dirname, "../renderer/index.html"), { hash: process.env.IBIS_VIEW || "" });
     if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
   }
 
@@ -72,7 +72,7 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
   }
 
   open(file: string): void {
-    if (!process.env.IBIS_SMOKE) shell.openPath(file);
+    if (!process.env.IBIS_SMOKE) void shell.openPath(file);
   }
 
   // Worksheets: print HTML in an invisible window to a PDF (no scripts run in it).
@@ -92,7 +92,7 @@ function smokeTest(w: BrowserWindow, picture: string): void {
   if (size) w.setSize(Number(size[1]), Number(size[2]));
   const errors: string[] = [];
   w.webContents.on("console-message", (e) => { if (e.level === "error") errors.push(e.message); });
-  w.webContents.once("did-finish-load", () => setTimeout(async () => {
+  const capture = async () => {
     const script = process.env.IBIS_SMOKE_JS;
     if (script) await w.webContents.executeJavaScript(script).catch((e: unknown) => errors.push(String(e)));
     await new Promise((r) => setTimeout(r, 900));
@@ -100,5 +100,6 @@ function smokeTest(w: BrowserWindow, picture: string): void {
     await fs.writeFile(picture, image.toPNG());
     await fs.writeFile(picture + ".log", errors.join("\n"));
     app.quit();
-  }, 1500));
+  };
+  w.webContents.once("did-finish-load", () => setTimeout(() => void capture(), 1500));
 }

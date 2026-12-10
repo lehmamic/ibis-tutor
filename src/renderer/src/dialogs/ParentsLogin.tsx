@@ -11,7 +11,7 @@ export function ParentsLogin({ onOpen, onClose }: { onOpen: () => void; onClose:
   const [pw, setPw] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { ibis.hasParentPassword().then(setHasPassword); }, []);
+  useEffect(() => { void ibis.hasParentPassword().then(setHasPassword); }, []);
   if (hasPassword === null) return null;
   const first = !hasPassword;
 
@@ -21,12 +21,13 @@ export function ParentsLogin({ onOpen, onClose }: { onOpen: () => void; onClose:
       const r = await ibis.setParentPassword(pw);
       return failed(r) ? setError(r.error) : onOpen();
     }
-    (await ibis.parentLogin(pw)) ? onOpen() : setError("Falsches Passwort.");
+    if (await ibis.parentLogin(pw)) onOpen();
+    else setError("Falsches Passwort.");
   }
 
   return (
     <Modal title="Eltern" onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Stack $gap="var(--space-2-5)">
           <Muted $small>{first ? "Lege ein Passwort für die Eltern fest. Nur damit kann man Kinder hinzufügen, Material freigeben und Einstellungen ändern." : "Das Eltern-Profil ist mit einem Passwort geschützt."}</Muted>
           <Field>{first ? "Neues Passwort" : "Passwort"}<input type="password" autoFocus required minLength={4} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={first ? "new-password" : "current-password"} /></Field>

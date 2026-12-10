@@ -31,13 +31,13 @@ export function IbisPanel({ page }: { page: string }) {
   const [tools] = useTools();
   const [setup, setSetup] = useState(false); // the window to set up Claude Code
   // This is the kid's view: a parents' password typed in the window must not stay open after it.
-  const closeSetup = () => { setSetup(false); ibis.parentLogout(); };
+  const closeSetup = () => { setSetup(false); void ibis.parentLogout(); };
   const problem = claudeProblem(tools);
   // Claude Code just became ready (installed or logged in): this panel is on screen, so Ibis greets now.
   const claudeOk = tools?.claude.state === "ready";
   const wasOk = useRef<boolean | null>(null); // null: not known yet (no answer, or still checking)
   useEffect(() => {
-    if (claudeOk && wasOk.current === false && profile) ibis.ibisOpen(profile.id, ibisPageName(page));
+    if (claudeOk && wasOk.current === false && profile) void ibis.ibisOpen(profile.id, ibisPageName(page));
     if (tools && tools.claude.state !== "checking") wasOk.current = claudeOk;
   }, [claudeOk, tools, profile, page]);
   const list = useRef<HTMLDivElement>(null);
@@ -50,7 +50,7 @@ export function IbisPanel({ page }: { page: string }) {
 
   const send = (text: string) => {
     if (!text.trim()) return;
-    ibis.ibisSay(profile.id, text, ibisPageName(page));
+    void ibis.ibisSay(profile.id, text, ibisPageName(page));
     setDropError(""); // the kid went on: an old upload problem is not news any more
     setInput("");
   };

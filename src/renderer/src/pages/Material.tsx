@@ -39,7 +39,7 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
       if (r.error) setError(r.error); // an empty answer keeps a warning about files dropped meanwhile
     } finally {
       setBusy(false);
-      reload();
+      void reload();
     }
   }
 
@@ -48,7 +48,7 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
     if (failed(r)) return setError(r.error);
     setError("");
     setText("");
-    reload();
+    void reload();
   }
 
   return (
@@ -65,15 +65,15 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
         )}
         <DropZone $over={over} aria-busy={busy}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-          onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
+          onDrop={(e) => { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files); }}>
           <Icon of={Upload} size={36} />
           <h3>{busy ? "Wird hochgeladen …" : "Fotos oder PDF hierher ziehen"}</h3>
           <Muted $small>Lehrmittelseiten, Wörterlisten, ausgefüllte Arbeitsblätter. Was du zusammen hochlädst, ist ein Material: Ibis liest alle Seiten zusammen{subject ? "" : ", erkennt Fach und Thema selbst"} und macht Wörter und Übungen daraus.</Muted>
           <ButtonLabel>Dateien wählen</ButtonLabel>
           <input type="file" accept={MATERIAL_ACCEPT} multiple hidden disabled={busy}
-            onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ""; }} />
+            onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ""; }} />
         </DropZone>
-        <form onSubmit={(e) => { e.preventDefault(); sendText(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); void sendText(); }}>
           <Stack $gap="8px">
             <Field>Oder schreib auf, was du lernen musst
               <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000}

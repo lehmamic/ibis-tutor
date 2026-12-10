@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import { appendDurable } from "./storage.ts";
 
 export async function readLines<T>(file: string): Promise<T[]> {
-  let text = "";
+  let text: string;
   try { text = await fs.readFile(file, "utf8"); } catch { return []; }
   return parseLines<T>(text);
 }

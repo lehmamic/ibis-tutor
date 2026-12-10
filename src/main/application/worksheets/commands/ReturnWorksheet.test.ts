@@ -9,7 +9,7 @@ import { appMediator } from "../../../../../test/fakes/app.ts";
 const KID = "kim";
 
 test("giving a sheet back saves the photo and a running job; Claude starts only after the save, and only once", async () => {
-  const { w, ws, mediator, raised, started, order } = worksheetMediator();
+  const { w, ws, mediator, started, order } = worksheetMediator();
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: "fr" });
   order.length = 0;
   assert.equal(await mediator.send(ReturnWorksheetCommand, { kidId: KID, sheetId: sheet.id, file: { name: "Foto.JPG", bytes: new ArrayBuffer(4) } }), true);

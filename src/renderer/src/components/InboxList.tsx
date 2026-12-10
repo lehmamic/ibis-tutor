@@ -56,21 +56,21 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
     const r = await ibis.decide(profile.id, job.id, approve, approve && !job.subjectId && name ? { name, color: adults ? "" : SUBJECT_COLORS.teal } : undefined);
     if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
     setError("");
-    reload();
+    void reload();
   }
 
   async function withdraw(materialId: string) {
     const r = await ibis.withdrawMaterial(profile.id, materialId);
     if (failed(r)) return setError(r.error);
     setError("");
-    reload();
+    void reload();
   }
 
   async function correct(job: Job, change: MaterialChange) {
     if (!job.materialId) return;
     const r = await ibis.correctMaterial(profile.id, job.materialId, change);
     if (failed(r)) setError(r.error);
-    reload();
+    void reload();
   }
 
   return (
@@ -134,7 +134,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
             )}
             {job.status === "failed" && (
               <Row>
-                <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); reload(); }}>Nochmals versuchen</Button>
+                <Button $small $variant="ghost" onClick={async () => { await ibis.retryJob(profile.id, job.id); void reload(); }}>Nochmals versuchen</Button>
                 {/* Adults: away with it, so it does not stay in the Material badge. */}
                 {adults && job.materialId && <Button $small $variant="quiet" onClick={() => withdraw(job.materialId!)}>Verwerfen</Button>}
               </Row>
@@ -157,7 +157,7 @@ function ParentUnlock({ onUnlocked }: { onUnlocked: () => void }) {
   const [pw, setPw] = useState("");
   const [wrong, setWrong] = useState(false);
   return (
-    <form onSubmit={async (e) => { e.preventDefault(); (await ibis.parentLogin(pw)) ? onUnlocked() : setWrong(true); }}>
+    <form onSubmit={async (e) => { e.preventDefault(); if (await ibis.parentLogin(pw)) onUnlocked(); else setWrong(true); }}>
       <Grid $min="200px">
         <Field><span><Icon of={Lock} size={16} /> Freigeben dürfen nur Eltern. Passwort:</span><input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <Row><Button type="submit">OK</Button>{wrong && <ErrorText role="alert">Falsches Passwort.</ErrorText>}</Row>

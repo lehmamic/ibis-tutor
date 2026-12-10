@@ -9,7 +9,7 @@ import * as storage from "../persistence/storage.ts";
 import { mediatorFor } from "../system/mediator.ts";
 import { GetPlanQuery } from "../../application/goals/queries/GetPlan.ts";
 import { readTopics, scopeText } from "../content/topics.ts";
-import { goalLevels, liveScope, liveTopics, practiceScope, sheetTopic } from "../../../shared/views/topics.ts";
+import { goalLevels, liveTopics, practiceScope, sheetTopic } from "../../../shared/views/topics.ts";
 import { appendJournal, readJournal } from "./FileJournal.ts";
 import { listWorksheets } from "../worksheets/JsonWorksheetRepository.ts";
 import { takeEvents } from "../events/eventFile.ts";

@@ -94,6 +94,7 @@ export function TopicPicker({ subject, value, onChange, fresh, onFresh, onTyping
   // A typed name is first matched with the subject's topics, the chosen ones too (shared/topics.ts, sameName):
   // only a name the subject does not have yet becomes a new topic.
   const [typing, setTyping] = useState("");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tell the parent only when the text changes, not when it passes a new callback
   useEffect(() => onTyping(typing), [typing]);
   useEffect(() => { setField((n) => n + 1); setTyping(""); }, [subject]); // another subject: the field starts empty
   // The field is emptied only when the name was taken (or is there already); a full goal keeps the text.

@@ -93,19 +93,19 @@ export function App() {
     setLoadError("");
     setSettings(s);
   }, []);
-  useEffect(() => { loadKids(); loadSettings(); }, [loadKids, loadSettings]);
+  useEffect(() => { void loadKids(); void loadSettings(); }, [loadKids, loadSettings]);
   useEffect(() => { if (kidId) localStorage.setItem(LAST_KID, kidId); }, [kidId]);
 
   // Leave the parents' profile and learn as a kid. The parents' lock closes again.
   const learnAs = useCallback((id: string) => {
-    ibis.parentLogout();
+    void ibis.parentLogout();
     setParents(false);
     setKidId(id);
     if (location.hash) location.hash = "overview";
   }, []);
   const closeParents = useCallback(() => setParents(false), []);
   // The parents' profile always starts with a fresh list of kids.
-  const showParents = useCallback(() => { loadKids(); setParents(true); }, [loadKids]);
+  const showParents = useCallback(() => { void loadKids(); setParents(true); }, [loadKids]);
   const openParents = () => setDialog("parents-login");
 
   // Switching between kids and adults in the settings: stay in the settings of the new mode.
@@ -123,7 +123,7 @@ export function App() {
   if (settings.dataFolderMissing) return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
   if (setup === "unknown") return null; // asks the engine room once (it checked Claude Code before the window opened)
   // A parents' password typed on the start screen (install, log in) must not stay open for the kid.
-  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => { setSetup("done"); ibis.parentLogout(); }} />;
+  if (setup === "show") return <SetupScreen ready={!claudeNotReady(tools)} onDone={() => { setSetup("done"); void ibis.parentLogout(); }} />;
 
   const adults = settings.mode === "adults";
   const learner = adults ? settings.adultProfile : kidId; // who learns now
@@ -202,7 +202,7 @@ function Shell({ kids, onSwitchKid, onEditProfile, onParents, onKidsChanged, onS
   const adults = useAdults();
   const page = route === "settings" && !adults ? "overview" : route; // kids find the settings in the parents' profile
   const { profile, reload } = useKid();
-  const ibisView = useIbis(profile.id, page, reload); // Ibis next to you on every page
+  const ibisView = useIbis(profile.id, page, () => void reload()); // Ibis next to you on every page
   const practising = page === "tutor" && ibisView?.owner === "practice" && ibisView.practice?.status !== "done";
   const pages: Record<string, React.ReactNode> = {
     overview: <Today />,

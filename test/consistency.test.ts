@@ -13,7 +13,6 @@ process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const jobs = await import("./fakes/jobs.ts");
 const material = await import("./fakes/material.ts");
-const topics = { ...(await import("../src/main/infrastructure/content/topics.ts")), ...(await import("./fakes/material.ts")) };
 const kidTopics = await import("./fakes/kidTopics.ts");
 const subjects = await import("./fakes/material.ts");
 const { mediatorFor } = await import("../src/main/presentation/compositionRoot.ts");

@@ -49,7 +49,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
       <Sheet>
         <Row><AppIcon size={64} /><div><h1>Willkommen bei Ibis Tutor</h1><Muted>Lernen planen, üben und dabei Lerntricks lernen.</Muted></div></Row>
         {step === "mode" && (
-          <form onSubmit={(e) => { e.preventDefault(); saveMode(); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void saveMode(); }}>
             <Stack $gap="var(--space-2-5)">
               <h2>Wer lernt mit Ibis Tutor?</h2>
               <ChoiceCard>
@@ -69,7 +69,7 @@ export function Welcome({ mode, onDone, onSettingsChanged }: { mode: AppMode | n
           </form>
         )}
         {step === "password" && (
-          <form onSubmit={(e) => { e.preventDefault(); savePassword(); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void savePassword(); }}>
             <Stack $gap="var(--space-2-5)">
               <h2>Eltern-Passwort</h2>
               <Muted $small>Kinder werden von den Eltern angelegt. Mit diesem Passwort öffnest du später das Eltern-Profil.</Muted>

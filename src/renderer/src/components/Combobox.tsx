@@ -86,6 +86,7 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   const none = onTyped ? -1 : 0;
   const [active, setActive] = useState(none);
   useEffect(() => { setTyped(text); setChosen(text); }, [text]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tell the parent only when the text changes, not when it passes a new callback
   useEffect(() => onTyped?.(typed.trim()), [typed]);
 
   const name = typed.trim();
@@ -96,7 +97,10 @@ export function Combobox({ value, text, options, onChange, newLabel, placeholder
   const offerNew = !!name && !options.some((o) => same(o.label, name)) && !known.some((k) => same(k, name));
   const count = shown.length + (offerNew ? 1 : 0);
   const optionId = (i: number) => listId + "-" + i;
-  useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
+  useEffect(() => {
+    if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the active entry or the open state changes
+  }, [active, pop.open]);
 
   const choose = (choice: ComboChoice) => {
     pop.hide();

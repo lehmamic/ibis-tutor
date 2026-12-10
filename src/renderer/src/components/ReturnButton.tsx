@@ -19,7 +19,7 @@ export function ReturnButton({ sheetId, onDone, label = "Blatt zurückgeben", sm
           const r = await ibis.returnWorksheet(profile.id, sheetId, { name: file.name, bytes: await file.arrayBuffer() });
           setError(failed(r) ? r.error : "");
           onDone?.();
-          reload();
+          void reload();
         }} />
       </label>
       {error && <Muted $small><Icon of={TriangleAlert} size={14} /> {error}</Muted>}

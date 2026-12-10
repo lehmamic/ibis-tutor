@@ -116,7 +116,7 @@ function Overview() {
         const r = await ibis.addSubject(profile.id, s);
         if (failed(r)) return r.error;
         setAdding(false);
-        reload();
+        void reload();
       }} />}
     </Stack>
   );
@@ -168,7 +168,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
     const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });
     setMaking(false);
     setSheetError(failed(r) ? r.error : "");
-    reload();
+    void reload();
   };
 
   return (

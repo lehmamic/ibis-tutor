@@ -120,7 +120,6 @@ function world() {
 function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEventLog, profiles: InMemoryProfileRepository) {
   const profile: Profile = { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 30, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: TODAY };
   profiles.files.set(KID, profile);
-  const unused = () => { throw new Error("not used here"); };
   const kidDeps = {
     profiles,
     mode: { isAdults: () => false, isAdultProfile: () => false },

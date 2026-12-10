@@ -10,7 +10,7 @@ export function useTools(): [ToolsView | null, (view: ToolsView) => void] {
   useEffect(() => {
     let alive = true;
     let pushed = false; // a pushed view is newer than the answer to the first question
-    ibis.tools().then((v) => { if (alive && !pushed && v && !failed(v)) setView(v); });
+    void ibis.tools().then((v) => { if (alive && !pushed && v && !failed(v)) setView(v); });
     const off = ibis.onTools((v) => { pushed = true; setView(v); });
     return () => { alive = false; off(); };
   }, []);

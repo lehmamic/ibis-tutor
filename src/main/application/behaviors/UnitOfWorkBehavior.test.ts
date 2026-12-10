@@ -228,7 +228,7 @@ test("UnitOfWork: an after-commit event handler that throws is logged, the other
     ],
     participant,
   );
-  const result = await behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return "done"; });
+  const result = await behavior.handle(Change, { kidId: "kim" }, async () => { participant.raise("TopicMerged"); return "done"; });
   assert.equal(result, "done");
   assert.deepEqual(order, ["begin kim", "save kim", "content", "events", "end kim"]);
   assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged"]);

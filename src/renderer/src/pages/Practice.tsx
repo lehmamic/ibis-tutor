@@ -25,7 +25,7 @@ import { useTopicStats, type TopicStats } from "../topicStats.ts";
 import { ACCENTS, Accents, Choices, Feedback, Progress, QuestionText, FocusTitle, RateLine, SubjectBand, Tile, TileAction, TileGrid } from "./practice.styled.tsx";
 import { daysBetween, inDays, pretty, today } from "../../../shared/contracts/dates.ts";
 import { startWith } from "./Tutor.tsx";
-import { canonicalTopic, liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from "../../../shared/views/topics.ts";
+import { canonicalTopic, practiceScope, scopeEnough, scopeItems, scopeWays } from "../../../shared/views/topics.ts";
 import { Archive, ArrowRight, CalendarDays, ClipboardCheck, Icon, Layers, Lightbulb, MessageCircleQuestion, Sparkles, Star, Target } from "../components/Icon.tsx";
 
 const ROUND = 8;
@@ -242,6 +242,7 @@ function Round({ subject, mode, stepId, goalId, topicId, wholeSubject, onEnd }: 
     const leave = () => { if (open.current) { open.current = false; void ibis.aloneFinish(profile.id).then(() => reload()); } };
     window.addEventListener("beforeunload", leave);
     return () => { gone = true; window.removeEventListener("beforeunload", leave); leave(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the practice starts once when the page opens and ends when it closes
   }, []);
 
   async function check(given: string) {

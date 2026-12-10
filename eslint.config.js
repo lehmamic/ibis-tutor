@@ -68,6 +68,12 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
+    // One class per file is a rule for the app code. A test may keep its small helper classes next to it, and
+    // the shared fakes are grouped by area (test/fakes/goals.ts holds what the goal tests need).
+    files: ['**/*.test.{ts,tsx}', 'test/**'],
+    rules: { 'max-classes-per-file': 'off' },
+  },
+  {
     // Shipped migrations never change (AGENTS.md); Prettier may reformat them, but no rule asks for new code.
     files: ['src/main/infrastructure/persistence/migrations/0*.ts'],
     rules: { 'no-useless-assignment': 'off' },

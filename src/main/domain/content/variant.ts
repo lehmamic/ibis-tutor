@@ -1,6 +1,8 @@
 // variant.ts – The rules for one exercise that comes from Claude: only the fields we expect, every text short, and
 // exercises that cannot work (e.g. the right answer is missing) are thrown away. A variant of an approved task
 // follows the same rules (a practice with Ibis, a worksheet Ibis puts together).
+// Claude's answers are untrusted JSON: cleanTask reads them field by field and checks each one, so they are typed any here.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { safeSvg } from "../svg.ts";
 import type { Graphic, Task } from "./types.ts";
 

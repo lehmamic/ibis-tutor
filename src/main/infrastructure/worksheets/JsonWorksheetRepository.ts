@@ -22,7 +22,7 @@ export async function writeWorksheet(kidId: string, sheet: WorksheetRecord): Pro
 }
 
 export async function listWorksheets(kidId: string): Promise<WorksheetRecord[]> {
-  let names: string[] = [];
+  let names: string[];
   try { names = (await fs.readdir(path.join(kidFolder(kidId), "worksheets"))).filter((n) => /^ws-[a-z0-9-]+\.json$/.test(n)); } catch { return []; }
   const list = await Promise.all(names.map((n) => readWorksheet(kidId, n.slice(0, -5)).catch(() => null)));
   return list.filter((w): w is WorksheetRecord => w !== null).sort((a, b) => b.created.localeCompare(a.created));

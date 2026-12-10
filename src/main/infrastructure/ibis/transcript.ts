@@ -47,7 +47,7 @@ function inTurn<T>(kidId: string, work: () => Promise<T>): Promise<T> {
 }
 
 async function readLines(kidId: string): Promise<TranscriptLine[]> {
-  let text = "";
+  let text: string;
   try { text = await fs.readFile(fileOf(kidId), "utf8"); } catch { return []; }
   const out: TranscriptLine[] = [];
   for (const raw of text.split("\n")) {

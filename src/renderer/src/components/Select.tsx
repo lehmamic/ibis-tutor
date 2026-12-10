@@ -57,8 +57,15 @@ export function Select({ value, options, onChange, placeholder = "Wählen …", 
   const optionId = (i: number) => listId + "-" + i;
 
   const [typed, setTyped] = useState(-1); // an entry found by typing while the list was closed
-  useEffect(() => { if (pop.open) setActive(typed >= 0 ? typed : Math.max(selected, 0)); else setTyped(-1); }, [pop.open]);
-  useEffect(() => { if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }); }, [active, pop.open]);
+  useEffect(() => {
+    if (pop.open) setActive(typed >= 0 ? typed : Math.max(selected, 0));
+    else setTyped(-1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the list opens or closes
+  }, [pop.open]);
+  useEffect(() => {
+    if (pop.open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the active entry or the open state changes
+  }, [active, pop.open]);
 
   const choose = (i: number) => {
     const option = options[i];

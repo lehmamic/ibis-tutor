@@ -98,8 +98,9 @@ export type PythonOptions = { venv: string; requirements: () => Promise<string[]
 export type MathPython = { venv: string; readable: string[] };
 
 // Terminal colours and links (ESC [ … m, ESC ] 8 ; ; url ESC \) are not for the window.
-// eslint-disable-next-line no-control-regex
+/* eslint-disable no-control-regex -- terminal escape codes are control characters */
 const stripAnsi = (s: string) => s.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "");
+/* eslint-enable no-control-regex */
 
 // The login page the login command prints. Only links to Anthropic's own pages count.
 // Only a whole link counts: one that a space or a line end follows (the output arrives in pieces).

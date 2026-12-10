@@ -139,6 +139,7 @@ export function DatePicker({ value, onChange, min, keep, required, clearable, sm
     if (!pop.open) return;
     const start = value && allowed(value) ? value : min && min > today() ? min : today();
     setFocus(start);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the calendar opens
   }, [pop.open]);
   // Keep the keyboard focus on the active day
   useEffect(() => {
