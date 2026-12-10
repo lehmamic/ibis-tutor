@@ -54,6 +54,12 @@ test('the window opens before the kids are prepared and the Claude check waits f
     saveFileAs: async () => null,
     open() {},
     print: async () => Buffer.from(''),
+    captureWindow: async () => null,
+    osVersion: () => '',
+    copyImage: async () => {},
+    copyText: async () => {},
+    openIssue: async () => {},
+    showFolder() {},
   } satisfies Shell;
   const engine = {
     platform: 'darwin',

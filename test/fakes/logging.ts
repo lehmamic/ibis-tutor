@@ -28,6 +28,7 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
       exportTo: async (file) => {
         exported.push(file);
       },
+      excerpt: async () => '',
     },
     app: {
       version: () => '1.0.0',

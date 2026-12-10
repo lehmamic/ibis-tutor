@@ -5,6 +5,7 @@ import { failed } from '../../shared/contracts/api.ts';
 import { type Profile } from '../../shared/views/kids.ts';
 import { type SettingsView } from '../../shared/views/settings.ts';
 import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
+import { FeedbackHost } from './components/FeedbackHost.tsx';
 import { IbisPanel } from './components/IbisPanel.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { StartupLoading } from './components/StartupLoading.tsx';
@@ -137,24 +138,42 @@ export function App() {
     if (shown) markStartupOnce('dataLoaded');
   }, [shown]);
 
-  if (settings === null && loadError) return <LoadFailed error={loadError} onRetry={loadSettings} />;
+  if (settings === null && loadError)
+    return (
+      // Why direct={false}: without settings the mode is unknown, so the report waits for the parents like in kids mode.
+      <FeedbackHost page={() => 'load-failed'} direct={false} onSettings={() => {}}>
+        <LoadFailed error={loadError} onRetry={loadSettings} />
+      </FeedbackHost>
+    );
   if (kids === null || settings === null) return <StartupLoading />;
+  const adults = settings.mode === 'adults';
+  const withFeedback = (node: React.ReactNode) => (
+    <FeedbackHost
+      page={() => (parentsOpen && !adults ? 'parents' : location.hash.slice(1).split('/')[0] || 'overview')}
+      direct={adults || parentsOpen}
+      onSettings={() => {
+        if (adults) location.hash = 'settings';
+        else if (!parentsOpen) setDialog('parents-login');
+      }}
+    >
+      {node}
+    </FeedbackHost>
+  );
   if (settings.dataFolderMissing)
-    return <MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />;
+    return withFeedback(<MissingFolder folder={settings.dataFolder} hasPassword={settings.hasPassword} />);
   if (setup === 'unknown') return <StartupLoading />;
   // Why: a parents' password typed on the start screen (install, log in) must not stay open for the kid.
   if (setup === 'show')
-    return (
+    return withFeedback(
       <SetupScreen
         ready={!claudeNotReady(tools)}
         onDone={() => {
           setSetup('done');
           void ibis.parentLogout();
         }}
-      />
+      />,
     );
 
-  const adults = settings.mode === 'adults';
   const learner = adults ? settings.adultProfile : kidId;
   let content: React.ReactNode;
   if (parentsOpen && !adults) {
@@ -187,7 +206,7 @@ export function App() {
       </KidProvider>
     );
   }
-  return (
+  return withFeedback(
     <SettingsContext.Provider value={settings}>
       {content}
       {dialog === 'parents-login' && (
@@ -199,7 +218,7 @@ export function App() {
           }}
         />
       )}
-    </SettingsContext.Provider>
+    </SettingsContext.Provider>,
   );
 }
 
