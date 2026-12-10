@@ -192,7 +192,13 @@ export function appMediator() {
         state.lockOpen = false;
       },
     },
-    app: { version: () => '1.0.0', applyTheme: () => {}, restart: () => {}, pickFolder: async () => null },
+    app: {
+      version: () => '1.0.0',
+      applyTheme: () => {},
+      restart: () => {},
+      pickFolder: async () => null,
+      saveFileAs: async () => null,
+    },
     window: { news: () => {} },
     access,
     updates: {
@@ -217,7 +223,7 @@ export function appMediator() {
         state.setupSteps.push('pythonDownload');
       },
     },
-    logger: { debug: () => {}, error: () => {} },
+    logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     actor,
     files: { open: () => {} },
     library: {},

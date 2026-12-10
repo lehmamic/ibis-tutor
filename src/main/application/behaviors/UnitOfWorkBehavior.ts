@@ -92,7 +92,7 @@ export class UnitOfWorkBehavior implements Behavior {
         } catch (error) {
           // Why only logged: the aggregates are saved already (an old topic id still leads on through `mergedInto`),
           // so the other handlers still run and the command succeeds.
-          this.logger.error(`After-commit event handler for ${event.type} failed for ${kidId}`, error);
+          this.logger.error('requests', 'afterCommit.handler.failed', { kid: kidId, eventType: event.type }, error);
         }
       }
     }

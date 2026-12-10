@@ -431,3 +431,24 @@ export function checkMcpShapes(mainDir: string): string[] {
     })
     .map((file) => `${file}: builds its own zod shapes; take the *Args shape the command or query exports`);
 }
+
+export const CONSOLE_WRITERS = ['infrastructure/system/ConsoleLogger.ts'];
+const CONSOLE_CALL = /\bconsole\s*\.\s*\w+\s*\(|\bconsole\b(?!\s*\.)/;
+const STRINGS = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g;
+
+// Why: what goes to the console only is lost in the installed app; everything goes through ILogger (docs/architecture.md, Logging).
+export function checkNoConsole(mainDir: string): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => !CONSOLE_WRITERS.includes(file))
+    .flatMap((file) =>
+      fs
+        .readFileSync(path.join(mainDir, file), 'utf8')
+        .replace(STRINGS, '""')
+        .split('\n')
+        .flatMap((line, i) =>
+          CONSOLE_CALL.test(line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, ''))
+            ? [`${file}:${i + 1}: uses the console; log through ILogger instead`]
+            : [],
+        ),
+    );
+}

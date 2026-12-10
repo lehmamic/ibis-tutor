@@ -91,7 +91,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: who,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),

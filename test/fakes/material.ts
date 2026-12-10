@@ -136,7 +136,7 @@ function mediator(
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
@@ -268,7 +268,7 @@ export async function addSubject(kidId: string, input: { name: string; book?: st
     [register(AddSubjectCommand, new AddSubjectCommandHandler({ subjects }))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),

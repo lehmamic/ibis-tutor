@@ -21,7 +21,7 @@ function sessions() {
     [register(ListSessionsQuery, new ListSessionsQueryHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

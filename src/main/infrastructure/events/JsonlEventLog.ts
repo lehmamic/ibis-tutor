@@ -1,7 +1,7 @@
 import type { IEventLog } from '../../application/abstractions/IEventLog.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
-import { consoleLogger } from '../system/ConsoleLogger.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import { pushEvent, saveEvent } from './eventFile.ts';
 import { eventText, type KnownEvent } from './eventText.ts';
 
@@ -19,7 +19,7 @@ export class JsonlEventLog implements IEventLog {
       if (APP_ONLY_EVENTS.includes(event.type)) continue;
       const text = eventText(event);
       if (text) await pushEvent(kidId, text);
-      else this.logger.error(`[events] no text for ${event.type}`, event);
+      else this.logger.error('events', 'event.noText', { kid: kidId, eventType: event.type });
     }
   }
 
@@ -27,7 +27,7 @@ export class JsonlEventLog implements IEventLog {
     try {
       await this.write(kidId, [event]);
     } catch (error) {
-      this.logger.error(`[events] could not save ${event.type} for ${kidId}`, error);
+      this.logger.error('events', 'event.notSaved', { kid: kidId, eventType: event.type }, error);
     }
   }
 
@@ -43,4 +43,4 @@ export class JsonlEventLog implements IEventLog {
   }
 }
 
-export const eventLog = new JsonlEventLog(consoleLogger);
+export const eventLog = new JsonlEventLog(appLogger);

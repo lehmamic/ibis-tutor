@@ -14,7 +14,7 @@ test('logging out closes the parents area', async () => {
     [register(LogOutCommand, new LogOutCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

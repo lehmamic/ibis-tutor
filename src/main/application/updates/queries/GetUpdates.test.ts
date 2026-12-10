@@ -17,7 +17,7 @@ function setup(hasUpdater: boolean, folderMissing = false) {
     [register(GetUpdatesQuery, new GetUpdatesQueryHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: location,
       locks: new FakeLocks(),

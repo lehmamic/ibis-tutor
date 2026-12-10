@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import { appendLine, parseLines } from '../persistence/jsonLines.ts';
 import { appendDurable, eventsLock, kidFolder, locked } from '../persistence/storage.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 const MAX_EVENT_LENGTH = 300;
 
@@ -19,7 +20,7 @@ export async function pushEvent(kidId: string, text: string): Promise<void> {
   try {
     await saveEvent(kidId, text);
   } catch (e) {
-    console.error('[events] not saved', e);
+    appLogger.error('events', 'event.notSaved', { kid: kidId }, e);
   }
 }
 
@@ -46,10 +47,12 @@ export async function takeEvents(kidId: string): Promise<IbisEvent[]> {
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
       }
-      await fs.rm(taking, { force: true }).catch((e) => console.error('[events] taken but not removed', e));
+      await fs
+        .rm(taking, { force: true })
+        .catch((e) => appLogger.error('events', 'events.taken.notRemoved', { kid: kidId }, e));
       return parseLines<IbisEvent>(text);
     } catch (e) {
-      console.error('[events] not taken', e);
+      appLogger.error('events', 'events.notTaken', { kid: kidId }, e);
       return [];
     }
   });
@@ -59,7 +62,7 @@ export async function takeEvents(kidId: string): Promise<IbisEvent[]> {
 async function moveToTaking(file: string, taking: string): Promise<void> {
   try {
     if (!(await fs.lstat(file)).isFile()) {
-      console.error('[events] not a file, left alone:', file);
+      appLogger.warn('events', 'events.notAFile', { file });
       return;
     }
   } catch (e) {

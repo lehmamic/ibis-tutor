@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { appLogger } from '../../system/SwitchableLogger.ts';
 import { writeJson } from '../storage.ts';
 
 export interface MigrationContext {
@@ -65,7 +66,7 @@ export function checkMigrations(migrations: Migration[]): void {
 }
 
 export async function migrate(options: MigrateOptions): Promise<MigrationReport> {
-  const log = options.log ?? ((m: string) => console.log('[migrations] ' + m));
+  const log = options.log ?? ((m: string) => appLogger.info('migrations', 'migration.step', { message: m }));
   const report: MigrationReport = { from: 0, to: 0, ran: [], backup: null };
   try {
     return await run(options, log, report);

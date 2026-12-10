@@ -7,7 +7,7 @@ import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { Practice } from '../../domain/practice/Practice.ts';
 import type { PracticeKind, PracticeState } from '../../domain/practice/types.ts';
 import { kidFolder, readJson, writeJson } from '../persistence/storage.ts';
-import { consoleLogger } from '../system/ConsoleLogger.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 const FILES: Record<PracticeKind, string> = { alone: 'alone.json', ibis: 'current.json' };
 
@@ -78,7 +78,7 @@ export class FileRunningPractices implements IRunningPractices {
     const state = practice.isDone ? null : practice.toState();
     const write = (this.#writes.get(file) ?? Promise.resolve())
       .then(() => (state ? writeJson(file, state) : fs.rm(file, { force: true })))
-      .catch((e) => this.logger.error(`[practice] saving ${file} failed`, e));
+      .catch((e) => this.logger.error('practice', 'practice.notSaved', { kid: kidId, kind }, e));
     this.#writes.set(file, write);
     return write;
   }
@@ -96,11 +96,15 @@ export class FileRunningPractices implements IRunningPractices {
       if (typeof state !== 'object' || Array.isArray(state)) throw new Error('not an object');
       return Practice.restore(kidId, { ...(state as PracticeState), kind });
     } catch (e) {
-      this.logger.error(`[practice] ${file} is broken and is left out`, e);
-      await fs.rm(file, { force: true }).catch(() => {});
+      this.logger.warn('practice', 'practice.broken', { kid: kidId, kind }, e);
+      await fs
+        .rm(file, { force: true })
+        .catch((removeError) =>
+          this.logger.warn('practice', 'practice.broken.notRemoved', { kid: kidId, kind }, removeError),
+        );
       return null;
     }
   }
 }
 
-export const runningPractices = new FileRunningPractices(consoleLogger);
+export const runningPractices = new FileRunningPractices(appLogger);

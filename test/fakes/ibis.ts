@@ -27,6 +27,7 @@ import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
 import type { IbisForm, IbisView } from '../../src/shared/views/ibis.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
+import { errorsInto } from './MemoryLogger.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 import { worksheetWorld } from './worksheets.ts';
@@ -333,12 +334,7 @@ export function ibisWorld() {
   const errors: string[] = [];
   const profiles = new InMemoryProfileRepository(new Map([[KID, profile()]]));
   let seconds = 0;
-  const afterCommit = new AfterCommitQueue({
-    debug: () => {},
-    error: (message: string) => {
-      errors.push(message);
-    },
-  });
+  const afterCommit = new AfterCommitQueue(errorsInto(errors));
   const commits = new FailingCommit();
   const deps: IbisDeps = {
     ...w.practiceDeps,
@@ -359,12 +355,7 @@ export function ibisWorld() {
       take: async () => ibisEvents.splice(0),
     },
     sheets: ws.worksheetDeps,
-    logger: {
-      debug: () => {},
-      error: (message: string) => {
-        errors.push(message);
-      },
-    },
+    logger: errorsInto(errors),
   };
   const events = new RecordingEventLog();
   const locks = new FakeLocks();
@@ -372,7 +363,7 @@ export function ibisWorld() {
     ibisHandlers(deps),
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks,

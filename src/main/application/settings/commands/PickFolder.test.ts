@@ -25,7 +25,7 @@ function setup(picked: string | null, fixed = false) {
     [register(PickFolderCommand, new PickFolderCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor,
       folder: location,
       locks: new FakeLocks(),

@@ -3,6 +3,7 @@ import type { UpdateStatus, UpdateView } from '../../../shared/views/settings.ts
 import type { UpdateSettings } from '../../application/abstractions/ISettings.ts';
 import { KidError } from '../../domain/KidError.ts';
 import * as settings from '../settings/settings.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 export const FIRST_CHECK_MS = 10_000;
 export const CHECK_EVERY_MS = 4 * 60 * 60_000;
@@ -157,7 +158,7 @@ export function createUpdater(o: UpdaterOptions) {
         await o.engine.download((percent) => set({ state: 'downloading', version, percent: Math.round(percent) }));
         set({ state: 'ready', version });
       } catch (err) {
-        console.error('[updates]', err);
+        appLogger.error('updates', 'update.download.failed', { version }, err);
         set({ state: 'error', message: DOWNLOAD_FAILED });
         throw new KidError(DOWNLOAD_FAILED);
       }
@@ -183,7 +184,7 @@ export function createUpdater(o: UpdaterOptions) {
         else if (auto()) await download(latest).catch(() => {});
         else set({ state: 'available', version: latest });
       } catch (err) {
-        console.error('[updates]', err);
+        appLogger.error('updates', 'update.check.failed', {}, err);
         set({
           state: 'error',
           message: 'Die Suche nach Updates hat nicht geklappt. Ist der Computer mit dem Internet verbunden?',
@@ -269,7 +270,7 @@ export function fakeEngine(value: string | undefined): UpdateEngine | null {
       onProgress?.(100);
     },
     install() {
-      console.log('[updates] IBIS_UPDATE_FAKE: the app would restart with version ' + value);
+      appLogger.info('updates', 'update.fake.install', { version: value });
     },
   };
 }

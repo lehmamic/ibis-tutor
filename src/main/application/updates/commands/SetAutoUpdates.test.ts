@@ -27,7 +27,7 @@ function setup() {
     [register(SetAutoUpdatesCommand, new SetAutoUpdatesCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor,
       folder: location,
       locks: new FakeLocks(),
