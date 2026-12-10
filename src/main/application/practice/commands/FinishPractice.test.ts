@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { ibisTask } from '../../../../../test/fakes/ibis.ts';
 import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
+import { Practice } from '../../../domain/practice/Practice.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
 import { FinishPracticeCommand } from './FinishPractice.ts';
 import { NextTaskCommand } from './NextTask.ts';
@@ -93,4 +95,37 @@ test('flashcards: the boxes follow the answers, in order', async () => {
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   await w.send(FinishPracticeCommand, { kidId: KID });
   assert.deepEqual(w.record.content.cards, { w1: { box: 1, last: TODAY }, other: { box: 4, last: '2026-11-01' } });
+});
+
+test('practices a crash left open, alone and with Ibis, are saved as recovered at the next start', async () => {
+  const w = practiceWithPlan();
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-1' });
+  await w.answer(true);
+  await w.send(NextTaskCommand, { kidId: KID });
+  const withIbis = Practice.withIbis(KID, {
+    mode: 'learn',
+    subjectId: 'fr',
+    topicIds: [],
+    startedAt: '2026-12-07T09:00:00.000Z',
+  });
+  withIbis.put(ibisTask('a1', 'tp-a'));
+  withIbis.answer('sol-a1');
+  w.practices.saveAsIs(withIbis);
+  w.practices.crash();
+  w.actor.actor = 'app';
+  assert.ok(await w.send(FinishPracticeCommand, { kidId: KID, kind: 'ibis', recovered: true }));
+  assert.ok(await w.send(FinishPracticeCommand, { kidId: KID, kind: 'alone', recovered: true }));
+  assert.equal(w.practices.files.size, 0);
+  assert.equal(w.record.sessions.length, 2);
+  assert.equal(w.goals.of(KID).plan.find((s) => s.id === 's-1')?.status, 'open');
+});
+
+test('recovering without an open practice changes nothing, so a second start saves no copy', async () => {
+  const w = practiceWithPlan();
+  w.actor.actor = 'app';
+  const plan = structuredClone(w.goals.of(KID));
+  assert.equal(await w.send(FinishPracticeCommand, { kidId: KID, kind: 'alone', recovered: true }), null);
+  assert.equal(await w.send(FinishPracticeCommand, { kidId: KID, kind: 'ibis', recovered: true }), null);
+  assert.deepEqual(w.goals.of(KID), plan);
+  assert.equal(w.record.sessions.length, 0);
 });

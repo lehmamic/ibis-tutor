@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { KidError } from '../../domain/KidError.ts';
 import type { IAccessContext } from './IAccessContext.ts';
 import type { Actor } from './ICurrentActor.ts';
 
@@ -64,3 +65,7 @@ export const defineQuery =
     schema,
     ...options,
   });
+
+export const FALLBACK = 'Das hat nicht geklappt. Lade die Seite neu und versuch es nochmals.';
+
+export const messageFor = (e: unknown): string => (e instanceof KidError ? e.message : FALLBACK);

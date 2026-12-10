@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { createMediator, register } from '../../behaviors/createMediator.ts';
+import { standardBehaviors } from '../../behaviors/index.ts';
+import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
+import { CheckSetupQuery, CheckSetupQueryHandler } from './CheckSetup.ts';
+
+test('the check is open to everyone and returns the fresh tools view', async () => {
+  const view = { checked: true };
+  const deps = { setup: { check: async () => view } } as unknown as SettingsDeps;
+  const mediator = createMediator(
+    [register(CheckSetupQuery, new CheckSetupQueryHandler(deps))],
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} },
+      actor: new FakeActor(),
+      folder: { missing: false, moving: false },
+      locks: new FakeLocks(),
+      participants: [],
+      events: new RecordingEventLog(),
+    }),
+  );
+  assert.equal(await mediator.send(CheckSetupQuery, {}), view);
+});

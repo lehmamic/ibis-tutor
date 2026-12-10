@@ -7,8 +7,7 @@ import type {
   MaterialNotForGoal,
   MaterialRead,
 } from './events.ts';
-
-export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'failed';
+import type { JobStatus } from './types.ts';
 
 export type JobKind = 'material' | 'exercises' | 'worksheet-check';
 

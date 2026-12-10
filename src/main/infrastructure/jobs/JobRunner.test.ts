@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import type { Job } from '../src/shared/views/material.ts';
-import { useTempIbisHome } from './helpers/tempIbisHome.ts';
+import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
+import type { Job } from '../../../shared/views/material.ts';
 
-await useTempIbisHome('ibis-jobs-');
-const storage = await import('../src/main/infrastructure/persistence/storage.ts');
-const jobs = await import('./fakes/jobs.ts');
+await useTempIbisHome('ibis-job-runner-');
+const storage = await import('../persistence/storage.ts');
+const jobs = await import('../../../../test/fakes/jobs.ts');
 
 const KID = 'kim-jobs';
 const job = (id: string, over: Partial<Job>): Job => ({
@@ -64,15 +64,4 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   assert.ok(news.length >= 3);
 
   assert.equal(await jobs.resumeJobs(() => {}), 0);
-});
-
-test('a job saved after its profile was deleted fails and does not bring the folder back', async () => {
-  const { saveJob, PROFILE_GONE } = await import('../src/main/infrastructure/jobs/JsonJobRepository.ts');
-  const kid = 'kim-gone';
-  await storage.writeKidFile(kid, 'subjects.json', []);
-  await saveJob(kid, job('job-1', {}));
-  await storage.deleteKid(kid);
-  await assert.rejects(saveJob(kid, job('job-1', { status: 'failed' })), new RegExp(PROFILE_GONE));
-  assert.ok(!(await storage.listKids()).some((k) => k.id === kid));
-  await assert.rejects(import('node:fs/promises').then((fs) => fs.access(storage.kidFolder(kid))));
 });

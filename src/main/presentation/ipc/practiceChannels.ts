@@ -34,7 +34,3 @@ export function registerPracticeChannels(register: Register, mediator: Mediator)
     return done && { right: done.right, total: done.total, stars: done.stars };
   });
 }
-
-export async function recoverPracticeAlone(mediator: Mediator, kidId: string): Promise<boolean> {
-  return !!(await mediator.send(FinishPracticeCommand, { kidId, kind: 'alone', recovered: true }));
-}

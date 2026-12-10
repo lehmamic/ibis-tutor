@@ -3,18 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { useTempIbisHome } from './helpers/tempIbisHome.ts';
+import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-transcript-');
-const learning = {
-  ...(await import('../src/main/infrastructure/events/eventFile.ts')),
-  ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
-  ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
-  ...(await import('../src/main/infrastructure/system/ids.ts')),
-};
-const transcript = await import('../src/main/infrastructure/ibis/transcript.ts');
-
-const storage = await import('../src/main/infrastructure/persistence/storage.ts');
+const { takeEvents } = await import('../events/eventFile.ts');
+const { readJournal } = await import('./FileJournal.ts');
+const transcript = await import('./transcript.ts');
+const storage = await import('../persistence/storage.ts');
 let n = 0;
 const newKid = () => {
   const id = 'kid-' + n++;
@@ -77,7 +72,7 @@ test('a talk without a note goes into the journal, word for word, one entry per 
     ['t2', 't2', 't3'],
   );
   assert.equal(await transcript.toJournal(kid), 1);
-  const journal = await learning.readJournal(kid);
+  const journal = await readJournal(kid);
   assert.deepEqual(
     journal.map((j) => j.kind),
     ['talk', 'talk'],
@@ -108,9 +103,9 @@ test('a talk in which Ibis never answered becomes an event, not a journal entry'
   await transcript.record(kid, 't1', 'kid', 'Hallo?');
   await transcript.record(kid, 't1', 'kid', 'Bist du da?');
   assert.equal(await transcript.toJournal(kid), 1);
-  assert.deepEqual(await learning.readJournal(kid), []);
+  assert.deepEqual(await readJournal(kid), []);
   assert.deepEqual(
-    (await learning.takeEvents(kid)).map((e) => e.text),
+    (await takeEvents(kid)).map((e) => e.text),
     ['While Ibis was away, the kid wrote: Kind: Hallo? | Kind: Bist du da?'],
   );
 });
@@ -156,7 +151,7 @@ test('a broken file or broken lines never crash', async () => {
       '\n[1,2]\n',
   );
   assert.equal(await transcript.toJournal(kid), 1);
-  assert.match((await learning.readJournal(kid))[0].text, /Kind: ok$/);
+  assert.match((await readJournal(kid))[0].text, /Kind: ok$/);
   assert.equal(await transcript.toJournal(await makeKid()), 0);
 });
 
@@ -166,10 +161,10 @@ test('app events that no note covers go back to events.jsonl', async () => {
   await transcript.record(kid, 't1', 'app', 'Kid added exam "Franz" on 2026-12-04');
   assert.equal(await transcript.toJournal(kid), 1);
   assert.deepEqual(
-    (await learning.takeEvents(kid)).map((e) => e.text),
+    (await takeEvents(kid)).map((e) => e.text),
     ['Kid added exam "Franz" on 2026-12-04'],
   );
-  assert.deepEqual(await learning.readJournal(kid), []);
+  assert.deepEqual(await readJournal(kid), []);
 });
 
 test('when one talk cannot be written, only that talk stays in the file', async () => {
@@ -184,5 +179,5 @@ test('when one talk cannot be written, only that talk stays in the file', async 
     (await linesOf(kid)).map((l) => l.talk),
     ['t2'],
   );
-  assert.equal((await learning.readJournal(kid)).length, 1);
+  assert.equal((await readJournal(kid)).length, 1);
 });

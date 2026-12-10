@@ -1,10 +1,11 @@
 import type { IEventLog } from '../../application/abstractions/IEventLog.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
-import { INTERNAL_EVENTS } from '../../domain/material/events.ts';
 import { consoleLogger } from '../system/ConsoleLogger.ts';
 import { pushEvent, saveEvent } from './eventFile.ts';
 import { eventText, type KnownEvent } from './eventText.ts';
+
+export const APP_ONLY_EVENTS: readonly string[] = ['JobQueued'];
 
 export class JsonlEventLog implements IEventLog {
   private readonly logger: ILogger;
@@ -15,7 +16,7 @@ export class JsonlEventLog implements IEventLog {
 
   async write(kidId: string, events: DomainEvent[]): Promise<void> {
     for (const event of events) {
-      if (INTERNAL_EVENTS.includes(event.type)) continue;
+      if (APP_ONLY_EVENTS.includes(event.type)) continue;
       const text = eventText(event);
       if (text) await pushEvent(kidId, text);
       else this.logger.error(`[events] no text for ${event.type}`, event);

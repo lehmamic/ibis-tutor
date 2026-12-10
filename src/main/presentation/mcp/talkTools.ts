@@ -184,7 +184,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'add_material_text',
-    'The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. 10–4000 characters.',
+    'The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. At least 10 characters; only the first 4000 are read.',
     { text: z.string() },
     async (a) => {
       await ibis.send(AddMaterialTextCommand, { kidId: id, text: a.text });

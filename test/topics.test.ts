@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { DEFAULT_TOPIC } from '../src/main/domain/topics/Topic.ts';
 import type { Job, MaterialResult } from '../src/shared/views/material.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
@@ -13,7 +14,7 @@ const material = await import('./fakes/material.ts');
 const addEntry = (kid: string, source: { source: 'file' | 'text'; file?: string; text?: string }, jobId: string) =>
   storage.locked(storage.practiceLock(kid), () => material.addEntryNow(kid, source, jobId));
 const topics = {
-  ...(await import('../src/main/infrastructure/content/topics.ts')),
+  ...(await import('./fakes/kidTopics.ts')),
   ...(await import('./fakes/material.ts')),
 };
 const kidTopics = await import('./fakes/kidTopics.ts');
@@ -130,7 +131,7 @@ test('approved material gets the topic Claude suggested, a second one with that 
   await jobs.decide(KID, 'job-4', true);
   assert.deepEqual(
     (await read('topics.json')).map((t) => t.name),
-    ['Unité 2', topics.DEFAULT_TOPIC],
+    ['Unité 2', DEFAULT_TOPIC],
   );
 });
 

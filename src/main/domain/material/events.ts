@@ -48,7 +48,5 @@ export interface JobQueued extends DomainEvent {
 
 export type JobNews = 'inbox' | 'plan' | 'worksheets';
 
-export const INTERNAL_EVENTS: readonly string[] = ['JobQueued'];
-
 export type MaterialEvent =
   MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal | MaterialRead;

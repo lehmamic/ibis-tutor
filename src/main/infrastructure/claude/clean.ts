@@ -27,5 +27,3 @@ export function clean(d: Record<string, unknown>, pages = 1): MaterialResult {
       .map((s) => str(s, 160)),
   };
 }
-
-export { cleanTask, makeVariant, type VariantInput } from '../../domain/content/variant.ts';

@@ -38,6 +38,7 @@ import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/c
 import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand, FinishCheckJobCommandHandler } from '../application/jobs/commands/FinishCheckJob.ts';
 import { RecordJobResultCommand, RecordJobResultCommandHandler } from '../application/jobs/commands/RecordJobResult.ts';
+import { RetryJobCommand, RetryJobCommandHandler } from '../application/jobs/commands/RetryJob.ts';
 import { StartJobRunCommand, StartJobRunCommandHandler } from '../application/jobs/commands/StartJobRun.ts';
 import { StartQueuedJob } from '../application/jobs/eventHandlers/StartQueuedJob.ts';
 import type { JobDeps } from '../application/jobs/JobDeps.ts';
@@ -58,7 +59,6 @@ import {
   CorrectMaterialCommandHandler,
 } from '../application/material/commands/CorrectMaterial.ts';
 import { MakeExercisesCommand, MakeExercisesCommandHandler } from '../application/material/commands/MakeExercises.ts';
-import { RetryJobCommand, RetryJobCommandHandler } from '../application/material/commands/RetryJob.ts';
 import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
@@ -204,9 +204,10 @@ import { registerIbisChannels } from './ipc/ibisChannels.ts';
 import { registerJobChannels } from './ipc/jobChannels.ts';
 import { registerKidChannels } from './ipc/kidChannels.ts';
 import { registerMaterialChannels } from './ipc/materialChannels.ts';
-import { recoverPracticeAlone, registerPracticeChannels } from './ipc/practiceChannels.ts';
+import { registerPracticeChannels } from './ipc/practiceChannels.ts';
 import { registerSettingsChannels } from './ipc/settingsChannels.ts';
 import { registerTopicChannels } from './ipc/topicChannels.ts';
+import { registerWorksheetChannels } from './ipc/worksheetChannels.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 
 export type Shell = IWindow &
@@ -461,6 +462,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(jobDeps)),
       register(FailJobCommand, new FailJobCommandHandler(jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(jobDeps)),
+      register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(kidDeps)),
@@ -494,7 +496,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
-      register(RetryJobCommand, new RetryJobCommandHandler(materialDeps)),
       register(UploadMaterialCommand, new UploadMaterialCommandHandler(materialDeps)),
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(materialDeps)),
       register(GetMaterialOverviewQuery, new GetMaterialOverviewQueryHandler(materialDeps)),
@@ -534,6 +535,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerKidChannels(register, kid);
   registerSettingsChannels(register, kid);
   registerMaterialChannels(register, kid);
+  registerWorksheetChannels(register, kid);
   registerIbisChannels(register, kid);
   registerGoalChannels(register, kid);
   registerTopicChannels(register, kid);
@@ -593,6 +595,27 @@ export function stopIbis(): void {
   ibis.stopAll();
 }
 
+const RECOVERED_KINDS = ['ibis', 'alone'] as const;
+
+const logStartFailure = (step: string) => (e: unknown) => {
+  consoleLogger.error(`[start] ${step} failed`, e);
+  return null;
+};
+
+async function prepareKids(app: Mediator): Promise<void> {
+  for (const kid of await listKids()) {
+    const kidId = kid.id;
+    await removeLeftoverTemp(kidId).catch(() => 0);
+    await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncing appointments'));
+    for (const kind of RECOVERED_KINDS) {
+      await app
+        .send(FinishPracticeCommand, { kidId, kind, recovered: true })
+        .catch(logStartFailure(`recovering the ${kind} practice`));
+    }
+    await toJournal(kidId).catch(() => 0);
+  }
+}
+
 export async function startApp(root: string): Promise<void> {
   // Why: the chosen data folder is missing; touch no files, so no empty folder is created in its place.
   if (dataFolder.missing) return screen.openWindow();
@@ -604,20 +627,7 @@ export async function startApp(root: string): Promise<void> {
   await loadSettings();
   screen.applyTheme(theme());
   await installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(() => {});
-  const app = mediatorFor('app');
-  for (const kid of await listKids()) {
-    await app.send(SyncAppointmentsCommand, { kidId: kid.id }).catch(() => 0);
-    await removeLeftoverTemp(kid.id).catch(() => 0);
-    await app.send(FinishPracticeCommand, { kidId: kid.id, kind: 'ibis', recovered: true }).catch((e) => {
-      consoleLogger.error('[practice] recovering a practice with Ibis failed', e);
-      return null;
-    });
-    await recoverPracticeAlone(app, kid.id).catch((e) => {
-      consoleLogger.error('[practice] recovering a practice alone failed', e);
-      return false;
-    });
-    await toJournal(kid.id).catch(() => 0);
-  }
+  await prepareKids(mediatorFor('app'));
   // Why: the window should open knowing whether Claude Code is ready, but a hanging `claude auth status` must not
   // keep it closed; the result arrives later then.
   const maxClaudeCheckWaitMs = 3000;

@@ -4,7 +4,9 @@ import { MoveMaterialCommand } from '../../src/main/application/topics/commands/
 import { RenameTopicCommand } from '../../src/main/application/topics/commands/RenameTopic.ts';
 import { SetTopicStatusCommand } from '../../src/main/application/topics/commands/SetTopicStatus.ts';
 import { GetPracticeScopeQuery } from '../../src/main/application/topics/queries/GetPracticeScope.ts';
+import { TopicBook } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps, TopicStatus } from '../../src/main/domain/topics/types.ts';
+import { readKidFile } from '../../src/main/infrastructure/persistence/storage.ts';
 import { mediatorFor } from '../../src/main/presentation/compositionRoot.ts';
 
 const kid = mediatorFor('kid');
@@ -36,3 +38,10 @@ export const practiceScope = (
   subjectId: string,
   ask: { stepId?: string; topicId?: string; goalId?: string },
 ) => mediatorFor('app').send(GetPracticeScopeQuery, { kidId, subjectId, ...ask });
+
+export const readTopics = (kidId: string): Promise<TopicProps[]> => readKidFile(kidId, 'topics.json', []);
+
+export const findTopic = async (kidId: string, id: string | undefined): Promise<TopicProps | undefined> => {
+  const topic = TopicBook.restore(kidId, await readTopics(kidId)).canonical(id);
+  return topic && { ...topic.state };
+};

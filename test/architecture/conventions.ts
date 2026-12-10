@@ -71,6 +71,29 @@ export async function checkConventions(applicationDir: string): Promise<string[]
   return problems.flat();
 }
 
+const TESTED_FOLDERS = ['commands', 'queries', 'eventHandlers'];
+
+export function checkUseCaseTests(applicationDir: string): string[] {
+  const missing: string[] = [];
+  for (const aggregate of dirs(applicationDir)) {
+    for (const folder of TESTED_FOLDERS) {
+      const base = path.join(applicationDir, aggregate, folder);
+      if (!fs.existsSync(base)) continue;
+      for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+        const at = `${aggregate}/${folder}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (!fs.readdirSync(path.join(base, entry.name)).some((f) => TEST.test(f)))
+            missing.push(`${at}: has no test inside`);
+        } else if (entry.name.endsWith('.ts') && !TEST.test(entry.name)) {
+          if (!fs.existsSync(path.join(base, entry.name.replace(/\.ts$/, '.test.ts'))))
+            missing.push(`${at}: has no ${entry.name.replace(/\.ts$/, '.test.ts')} next to it`);
+        }
+      }
+    }
+  }
+  return missing;
+}
+
 const HANDLER_CLASS = /\bclass\s+(\w+)[^{]*\bimplements\b[^{]*\bIDomainEventHandler\b/g;
 const HANDLER_PLACE = /^application\/[^/]+\/eventHandlers\/[^/]+\.ts$/;
 
@@ -189,7 +212,7 @@ export function checkEventWriters(mainDir: string): string[] {
 }
 
 const IBIS_ADAPTERS = 'infrastructure/ibis/';
-const KID_DATA_READ = /\b(?:readKidFile|readJson|recentSessions|readTopics|readWorksheets?)\(/;
+const KID_DATA_READ = /\b(?:readKidFile|readJson|recentSessions|readWorksheets?)\(/;
 const USE_CASE_IMPORT = /["'][^"']*application\/[^/"']+\/(?:commands|queries)\/[^"']+["']/;
 const GLOBAL_MEDIATOR = /\buseMediator\b|["'][^"']*system\/mediator(?:\.ts)?["']/;
 

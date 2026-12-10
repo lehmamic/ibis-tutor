@@ -1,4 +1,4 @@
-import { forKid } from './errors.ts';
+import { messageFor } from '../../application/abstractions/Mediator.ts';
 
 export type Register = (channel: string, run: (...args: unknown[]) => Promise<unknown>) => void;
 
@@ -15,7 +15,7 @@ export function viaMediator(handle: Handle): Register {
       try {
         return await run(...args);
       } catch (err) {
-        return { error: forKid(err) };
+        return { error: messageFor(err) };
       }
     });
   };

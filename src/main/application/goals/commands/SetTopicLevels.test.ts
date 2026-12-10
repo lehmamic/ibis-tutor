@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { FakeLocks, goalDeps, RecordingEventLog, TODAY } from '../../../../../test/fakes/goals.ts';
+import { createMediator, register } from '../../behaviors/createMediator.ts';
+import { standardBehaviors } from '../../behaviors/index.ts';
+import { SetTopicLevelsCommand, SetTopicLevelsCommandHandler } from './SetTopicLevels.ts';
+
+const KID = 'kim';
+
+function world() {
+  const w = goalDeps();
+  w.goals.seed(KID, {
+    goals: [
+      {
+        id: 'g-1',
+        title: 'Unité 2',
+        subject: 'fr',
+        kind: 'topic',
+        topics: ['Familie', 'Zahlen'],
+        status: 'active',
+        created: TODAY,
+      },
+      { id: 'g-2', title: 'Alt', subject: 'fr', kind: 'topic', topics: ['Tiere'], status: 'dropped', created: TODAY },
+    ],
+  });
+  const mediator = createMediator(
+    [register(SetTopicLevelsCommand, new SetTopicLevelsCommandHandler(w.deps))],
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} },
+      actor: w.actor,
+      folder: { missing: false, moving: false },
+      locks: new FakeLocks(),
+      participants: [w.topics, w.goals],
+      events: new RecordingEventLog(),
+    }),
+  );
+  return { ...w, mediator };
+}
+
+test('levels are saved for the goal topics; unknown topics and unknown levels are ignored', async () => {
+  const w = world();
+  const levels = await w.mediator.send(SetTopicLevelsCommand, {
+    kidId: KID,
+    goalId: 'g-1',
+    levels: { Familie: 'known', Zahlen: 'expert', Fremd: 'new' },
+  });
+  assert.equal(levels.Familie, 'known');
+  assert.notEqual(levels.Zahlen as string, 'expert');
+  assert.equal('Fremd' in levels, false);
+  assert.equal(w.goals.of(KID).goals[0].topicLevels?.Familie, 'known');
+});
+
+test('a goal that is gone or not active cannot be rated', async () => {
+  const w = world();
+  await assert.rejects(w.mediator.send(SetTopicLevelsCommand, { kidId: KID, goalId: 'g-x', levels: {} }));
+  await assert.rejects(w.mediator.send(SetTopicLevelsCommand, { kidId: KID, goalId: 'g-2', levels: { Tiere: 'new' } }));
+});

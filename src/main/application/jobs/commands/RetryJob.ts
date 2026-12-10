@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
-import type { MaterialDeps } from '../MaterialDeps.ts';
+import type { JobDeps } from '../JobDeps.ts';
 
 const schema = z.object({ kidId, jobId: text(60) });
 type Input = z.output<typeof schema>;
@@ -10,9 +10,9 @@ type Input = z.output<typeof schema>;
 export const RetryJobCommand = defineCommand<true>()('RetryJob', schema, { contentLock: () => true });
 
 export class RetryJobCommandHandler implements RequestHandler<Input, true> {
-  private readonly deps: MaterialDeps;
+  private readonly deps: Pick<JobDeps, 'jobs'>;
 
-  constructor(deps: MaterialDeps) {
+  constructor(deps: Pick<JobDeps, 'jobs'>) {
     this.deps = deps;
   }
 
