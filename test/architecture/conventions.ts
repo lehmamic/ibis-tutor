@@ -146,6 +146,47 @@ export function checkUnitOfWork(mainDir: string): string[] {
   return problems;
 }
 
+export const EVENT_WRITERS = [
+  'application/behaviors/UnitOfWorkBehavior.ts',
+  'infrastructure/events/',
+  'infrastructure/ibis/IbisHost.ts',
+  'infrastructure/ibis/transcript.ts',
+];
+
+const EVENT_WRITE = /\beventLog\.(?:tell|write|keep|requeue)\(|\bevents\.write\(|\b(?:pushEvent|saveEvent)\(/;
+const EVENT_LOG_IMPORT = /\bimport\b[^;]*?["'][^"']*events\/JsonlEventLog(?:\.ts)?["']/;
+const EVENT_LOG_WIRING = 'presentation/compositionRoot.ts';
+const JOB_WRITE = /\bsaveJob\(|\b(?:writeJson|writeFileAtomic)\(\s*jobFile\b/;
+const JOB_FILE_OWNER = 'src/main/infrastructure/jobs/JsonJobRepository.ts';
+
+export function checkEventWriters(mainDir: string): string[] {
+  const allowed = (file: string) => EVENT_WRITERS.some((w) => (w.endsWith('/') ? file.startsWith(w) : file === w));
+  return tsFiles(mainDir)
+    .filter((file) => !allowed(file))
+    .flatMap((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      if (EVENT_WRITE.test(source))
+        return [`${file}: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)`];
+      if (file !== EVENT_LOG_WIRING && EVENT_LOG_IMPORT.test(source))
+        return [`${file}: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)`];
+      return [];
+    });
+}
+
+export const ONE_JOB_WRITER = {
+  id: 'one-job-writer',
+  why: `A job file has one writer, ${JOB_FILE_OWNER}, inside the unit of work; jobs change through commands.`,
+};
+
+export function findJobWriters(root: string): Violation[] {
+  const dir = path.join(root, 'src', 'main');
+  return tsFiles(dir)
+    .filter((name) => !name.startsWith('infrastructure/persistence/migrations/'))
+    .map((name) => path.posix.join('src/main', name))
+    .filter((file) => file !== JOB_FILE_OWNER && JOB_WRITE.test(fs.readFileSync(path.join(root, file), 'utf8')))
+    .map((file) => ({ rule: ONE_JOB_WRITER.id, file, why: ONE_JOB_WRITER.why }));
+}
+
 // Why: ESLint (max-classes-per-file) only counts the classes; this check reads their names.
 const CLASS = /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)/gm;
 const USE_CASE_FILE = /^main\/application\/[^/]+\/(commands|queries)\/([^/.]+)(?:\.ts|\/(?:\2|index)\.ts)$/;

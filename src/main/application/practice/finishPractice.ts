@@ -82,6 +82,6 @@ export async function finishPractice(
     goals.goals.map((g) => g.state),
     { goalId, topicId },
   );
-  practice.finish(subject ? { subjectName: subject.name, covers } : undefined);
+  practice.finish(subject ? { subjectName: subject.name, covers } : undefined, options.recovered);
   return result;
 }

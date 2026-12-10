@@ -30,6 +30,10 @@ import {
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../src/main/application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../src/main/application/jobs/commands/DecideJob.ts';
 import {
+  RecordJobResultCommand,
+  RecordJobResultCommandHandler,
+} from '../src/main/application/jobs/commands/RecordJobResult.ts';
+import {
   UpdateProfileCommand,
   UpdateProfileCommandHandler,
 } from '../src/main/application/kids/commands/UpdateProfile.ts';
@@ -124,6 +128,7 @@ function world() {
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
+      register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(mw.materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(mw.materialDeps)),
@@ -261,6 +266,9 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   'jobs/DecideJob': ({ w }) => {
     w.actor.parentsOpen = true;
   },
+  'jobs/RecordJobResult': ({ w }) => {
+    w.jobs.files.set('job-1', waitingJob('job-1', { status: 'running' }));
+  },
   'jobs/ApproveJob': ({ w }) => {
     w.mode.adults = true;
     w.mode.adultProfile = KID;
@@ -278,7 +286,12 @@ const SILENT = new Set(['practice/StartPractice', 'practice/SubmitAnswer', 'prac
 
 const QUIET: Record<
   string,
-  'app and parents' | "Ibis' own action" | 'handed to a job' | 'no change' | 'parents take material back'
+  | 'app and parents'
+  | "Ibis' own action"
+  | 'handed to a job'
+  | 'no change'
+  | 'parents take material back'
+  | 'step of a running job'
 > = {
   'kids/AddKid': 'app and parents',
   'kids/RemoveKid': 'app and parents',
@@ -327,6 +340,9 @@ const QUIET: Record<
   'worksheets/ReturnWorksheet': 'handed to a job',
   'worksheets/OpenWorksheet': 'no change',
   'material/WithdrawMaterial': 'parents take material back',
+  'jobs/StartJobRun': 'step of a running job',
+  'jobs/FailJob': 'step of a running job',
+  'jobs/FinishCheckJob': 'step of a running job',
 };
 
 const CASES: Record<string, Record<string, unknown>> = {
@@ -348,6 +364,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'practice/FinishPractice': {},
   'jobs/DecideJob': { jobId: 'job-1', approve: true },
   'jobs/ApproveJob': { jobId: 'job-1' },
+  'jobs/RecordJobResult': { jobId: 'job-1', title: 'Unité 2', result: waitingJob('job-1').result },
   'goals/SyncAppointments': {},
   'kids/UpdateProfile': { nickname: 'Kimi' },
   'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },

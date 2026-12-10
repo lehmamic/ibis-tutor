@@ -1,7 +1,34 @@
 import { Entity } from '../Entity.ts';
-import type { ExercisesRequested, JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from './events.ts';
+import type {
+  ExercisesRequested,
+  JobNews,
+  JobQueued,
+  MaterialApproved,
+  MaterialNotForGoal,
+  MaterialRead,
+} from './events.ts';
 
 export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'failed';
+
+export type JobKind = 'material' | 'exercises' | 'worksheet-check';
+
+export type JobPlace = {
+  subjectId: string;
+  subject: string;
+  suggestedSubject?: string;
+  topics: string[];
+  goalId?: string;
+  topicId?: string;
+  suggestedTopic?: string;
+};
+
+export type JobReading<R> = { title?: string; result: R; place?: JobPlace };
+
+// Why a limit: resumeJobs() restarts interrupted jobs, and a job that crashes the app must not do that forever.
+export const MAX_JOB_ATTEMPTS = 3;
+export const TOO_MANY_ATTEMPTS = 'Das hat mehrmals nicht geklappt. Versuch es später nochmals.';
+
+const OPTIONAL_PLACE = ['suggestedSubject', 'goalId', 'topicId', 'suggestedTopic'] as const;
 
 export type JobProps = {
   id: string;
@@ -12,6 +39,13 @@ export type JobProps = {
   topicId?: string;
   suggestedTopic?: string;
   goalId?: string;
+  suggestedSubject?: string;
+  topics?: string[];
+  kind?: JobKind;
+  file?: string;
+  text?: string;
+  attempts?: number;
+  error?: string;
   result?: { tasks: unknown[]; words: unknown[]; stumblingBlocks: string[] };
 };
 
@@ -35,7 +69,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   retry(news: JobNews): boolean {
-    const p = this.#props as P & { attempts?: number; error?: string };
+    const p = this.#props;
     if (p.status !== 'failed') return false;
     p.attempts = 0;
     p.status = 'running';
@@ -64,6 +98,86 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
 
   get state(): Readonly<P> {
     return this.#props;
+  }
+
+  // Why the fallback: jobs from older versions have no kind.
+  get kind(): JobKind {
+    const p = this.#props;
+    return p.kind ?? (p.file || p.text ? 'material' : 'exercises');
+  }
+
+  get isRunning(): boolean {
+    return this.#props.status === 'running';
+  }
+
+  startRun(): boolean {
+    const p = this.#props;
+    if (p.status !== 'running') return false;
+    if ((p.attempts ?? 0) >= MAX_JOB_ATTEMPTS) {
+      p.status = 'failed';
+      p.error = TOO_MANY_ATTEMPTS;
+      return false;
+    }
+    p.attempts = (p.attempts ?? 0) + 1;
+    delete p.error;
+    return true;
+  }
+
+  read(reading: JobReading<NonNullable<P['result']>>, announce: { adults: boolean } | null): boolean {
+    const p = this.#props;
+    if (p.status !== 'running') return false;
+    p.status = 'waiting';
+    if (reading.title) p.title = reading.title;
+    p.result = reading.result;
+    if (reading.place) this.#settle(reading.place);
+    if (this.kind === 'material' && announce) {
+      const event: MaterialRead = {
+        type: 'MaterialRead',
+        title: p.title,
+        subject: p.subject,
+        topics: p.topics ?? [],
+        tasks: reading.result.tasks.length,
+        adults: announce.adults,
+      };
+      this.raise(event);
+    }
+    return true;
+  }
+
+  fail(error: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running') return false;
+    p.status = 'failed';
+    p.error = error;
+    return true;
+  }
+
+  checked(title?: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running') return false;
+    p.status = 'approved';
+    if (title) p.title = title;
+    return true;
+  }
+
+  followTopic(topic: { id: string; subject: string } | undefined): void {
+    const p = this.#props;
+    if (!p.topicId) return;
+    if (topic && topic.subject === p.subjectId) p.topicId = topic.id;
+    // Why not for exercises: they are always for one topic, so a retry must fail instead of covering the whole subject.
+    else if (this.kind !== 'exercises') delete p.topicId;
+  }
+
+  #settle(place: JobPlace): void {
+    const p = this.#props;
+    p.subjectId = place.subjectId;
+    p.subject = place.subject;
+    p.topics = place.topics;
+    for (const key of OPTIONAL_PLACE) {
+      const value = place[key];
+      if (value) p[key] = value;
+      else delete p[key];
+    }
   }
 
   get isWaiting(): boolean {

@@ -67,6 +67,12 @@ async function setUp() {
     { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
   ]);
 }
+const eventsFile = async () =>
+  (await fs.readFile(path.join(storage.kidFolder(KID), 'events.jsonl'), 'utf8').catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => (JSON.parse(line) as { text: string }).text)
+    .join('\n');
 const until = async (check: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20));
 };
@@ -80,6 +86,24 @@ test('adults: material is approved by itself, with the model from the settings',
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 1);
   assert.equal((await storage.readKidFile(KID, 'words.json', [])).length, 1);
   assert.match(await fs.readFile(path.join(bin, 'args'), 'utf8'), /--model opus/);
+  const events = await eventsFile();
+  assert.match(events, /The learner approved material "Zehntel"/);
+  assert.doesNotMatch(events, /was read/);
+});
+
+test('adults: an approval that fails leaves the material waiting with its result, not failed', async () => {
+  await setUp();
+  await fs.mkdir(path.join(storage.kidFolder(KID), 'words.json'));
+  await settings.saveSettings({ mode: 'adults', adultProfile: KID });
+  const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
+  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status !== 'running');
+  await until(async () => jobs.busyJobs() === 0);
+  const saved = (await jobs.inbox(KID)).find((j) => j.id === job.id);
+  assert.equal(saved?.status, 'waiting');
+  assert.equal(saved?.result?.tasks.length, 1);
+  await fs.rm(path.join(storage.kidFolder(KID), 'words.json'), { recursive: true });
+  assert.equal(await jobs.approveWaiting(() => {}), 1);
+  assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'approved');
 });
 
 test('kids: the same material waits for the parents', async () => {
@@ -89,6 +113,10 @@ test('kids: the same material waits for the parents', async () => {
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status !== 'running');
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'waiting');
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 0);
+  assert.match(
+    await eventsFile(),
+    /Material "Zehntel" was read \(Mathe: Dezimalzahlen, 1 tasks\)\. It waits for the parents' approval\./,
+  );
 });
 
 test('deleting a profile moves its folder to deleted/', async () => {

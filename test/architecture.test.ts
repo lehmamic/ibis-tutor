@@ -9,8 +9,11 @@ import {
   checkComments,
   checkConventions,
   checkEventHandlers,
+  checkEventWriters,
   checkUnitOfWork,
+  findJobWriters,
   findLogicInViews,
+  ONE_JOB_WRITER,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
@@ -32,7 +35,7 @@ const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'architecture');
 // Why: a plain line grep cross-checks the scanner: if the scanner masks too much, this fails.
 const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
 
-const allViolations = async () => [...findViolations(ROOT), ...(await findLogicInViews(ROOT))];
+const allViolations = async () => [...findViolations(ROOT), ...(await findLogicInViews(ROOT)), ...findJobWriters(ROOT)];
 
 test('the code keeps the layer rules, apart from the exception list', async () => {
   const { open } = applyExceptions(await allViolations(), EXCEPTIONS);
@@ -50,7 +53,7 @@ test('the exception list has no stale entries', async () => {
 });
 
 test('the exception list only names known rules', () => {
-  const ids = new Set([...RULES.map((r) => r.id), VIEWS_NO_LOGIC.id]);
+  const ids = new Set([...RULES.map((r) => r.id), VIEWS_NO_LOGIC.id, ONE_JOB_WRITER.id]);
   assert.deepEqual(
     Object.keys(EXCEPTIONS).filter((rule) => !ids.has(rule)),
     [],
@@ -270,6 +273,51 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'application/ibis/commands/G.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
   ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('only the unit of work and the places ADR-009 allows write events', () => {
+  assert.deepEqual(checkEventWriters(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the event writer check catches hand-written events and lets the allowed places pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-events-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('infrastructure/jobs/JobRunner.ts', "await eventLog.tell(kidId, { type: 'MaterialRead' });\n");
+  put('infrastructure/ibis/PracticeEpisode.ts', 'await eventLog.requeue(kidId, text);\n');
+  put('application/goals/commands/A.ts', 'await this.deps.events.write(kidId, [e]);\n');
+  put('presentation/x.ts', 'await pushEvent(kidId, text);\n');
+  put('infrastructure/ibis/IbisHost.ts', "eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text });\n");
+  put('infrastructure/events/JsonlEventLog.ts', 'await saveEvent(kidId, text);\n');
+  put('application/behaviors/UnitOfWorkBehavior.ts', 'await this.events.write(kidId, events);\n');
+  put('infrastructure/jobs/Sneaky.ts', "import { eventLog as log } from '../events/JsonlEventLog.ts';\n");
+  put('presentation/compositionRoot.ts', "import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';\n");
+  assert.deepEqual(checkEventWriters(dir).sort(), [
+    'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+    'infrastructure/ibis/PracticeEpisode.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+    'infrastructure/jobs/JobRunner.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+    'infrastructure/jobs/Sneaky.ts: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)',
+    'presentation/x.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the job writer check finds every writer of a job file but the repository and the migrations', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-jobs-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('src/main/infrastructure/jobs/JobRunner.ts', 'await saveJob(kidId, job);\n');
+  put('src/main/infrastructure/jobs/JsonJobRepository.ts', 'await writeJson(jobFile(kidId, job.id), job);\n');
+  put('src/main/infrastructure/persistence/migrations/002-x.ts', 'await saveJob(kidId, job);\n');
+  assert.deepEqual(
+    findJobWriters(dir).map((v) => v.file),
+    ['src/main/infrastructure/jobs/JobRunner.ts'],
+  );
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
