@@ -176,6 +176,12 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     },
   });
   subjects.subjects = [subject('fr', 'Französisch')];
+  const clockStart = Date.parse(`${TODAY}T10:00:00.000Z`);
+  let ticks = 0;
+  const clock = {
+    today: world.deps.clock.today,
+    now: () => new Date(clockStart + ticks++ * 1000).toISOString(),
+  };
   const practiceDeps: PracticeDeps = {
     practices,
     record,
@@ -185,7 +191,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     goals: world.goals,
     topics: world.topics,
     subjects,
-    clock: world.deps.clock,
+    clock,
   };
   const jobs = world.content.jobRepository;
   const profiles = new InMemoryProfileRepository();

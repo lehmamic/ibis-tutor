@@ -14,6 +14,7 @@ export type Profile = {
   lastDay: string | null;
   badges: string[];
   created: string;
+  countedSessions?: string[];
 };
 
 export type Subject = {
@@ -25,6 +26,7 @@ export type Subject = {
   stumblingBlocks: string[];
   material: number;
   fromMaterial?: boolean;
+  levelSession?: string;
 };
 
 export type SessionTask = {

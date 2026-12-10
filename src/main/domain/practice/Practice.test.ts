@@ -378,3 +378,15 @@ test('with Ibis: a waiting task survives a crash, and finishing drops it without
   assert.equal(p.toState().held, undefined);
   assert.equal(p.toSession('2026-12-07')!.total, 1);
 });
+
+test('the session id comes from the start and the kind, so a finish run again finds the same one', () => {
+  const started = Practice.alone('kim', { ...info(), startedAt: '2026-12-07T10:00:00.000Z' }, [task('a')], 2);
+  assert.equal(started.sessionId, '2026-12-07T10:00:00.000Z-alone');
+  assert.equal(Practice.restore('kim', started.toState()).sessionId, started.sessionId);
+  const withIbis = Practice.withIbis('kim', { ...info('learn'), startedAt: '2026-12-07T10:00:00.000Z' });
+  assert.equal(withIbis.sessionId, '2026-12-07T10:00:00.000Z-ibis');
+  const older = Practice.restore('kim', { ...started.toState(), startedAt: undefined as unknown as string });
+  assert.equal(older.sessionId, undefined);
+  const broken = Practice.restore('kim', { ...started.toState(), startedAt: '7. Dez 10:00' });
+  assert.equal(broken.sessionId, undefined);
+});

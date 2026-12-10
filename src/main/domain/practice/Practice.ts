@@ -38,6 +38,8 @@ export const starsOf = (run: Readonly<Run>): number => {
 export const mistakeTag = (run: Readonly<Run>): string | undefined =>
   rightFirstTry(run) ? run.attempts[0].tag : run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
 
+const ISO_UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
 const SESSION_MODE = { mixed: 'mixed', flashcards: 'flashcards', learn: 'tutor', test: 'practiceTest' } as const;
 
 const isRun = (r: unknown): r is Run => {
@@ -162,6 +164,11 @@ export class Practice extends Entity {
 
   get extra(): Readonly<Record<string, unknown>> {
     return this.#extra;
+  }
+
+  get sessionId(): string | undefined {
+    const { startedAt } = this.info;
+    return startedAt && ISO_UTC_TIME.test(startedAt) ? `${startedAt}-${this.info.kind}` : undefined;
   }
 
   get isDone(): boolean {
