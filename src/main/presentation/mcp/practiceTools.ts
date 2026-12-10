@@ -46,7 +46,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_task',
-    "Put one approved task (taskId) or one flashcard (wordId) on the kid's screen. It replaces the task shown before. Returns the solution for you: never tell it to the kid before the task is over.",
+    "Put one approved task (taskId) or one flashcard (wordId) on the kid's screen. It replaces the task shown before. Returns the solution for you: never tell it to the kid before the task is over. While the kid reads a shown solution, the task waits until they press «Weiter» (the result says held).",
     showTaskArgs,
     (args) => ibis.send(ShowTaskCommand, { ...own, args }),
   );
@@ -67,7 +67,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_solution',
-    'Show the solution and the explanation of the task on the screen. The task is over then.',
+    'Show the solution and the explanation of the task on the screen. The task is over then. Put your explanation of the mistake in note (1–2 sentences): it stays next to the task until the kid presses «Weiter». Do not send several say after it.',
     showSolutionArgs,
     (args) => ibis.send(ShowSolutionCommand, { ...own, args }),
   );

@@ -61,6 +61,7 @@ export class Practice extends Entity {
   readonly tries: number;
   #finished: Run[];
   #current: Run | null;
+  #held: Run | null;
   #queue: PracticeTask[];
   #shown: number;
   #level: number | undefined;
@@ -85,6 +86,7 @@ export class Practice extends Entity {
     this.tries = triesFor(info.mode);
     this.#finished = (state.finished ?? []).filter(isRun);
     this.#current = isRun(state.current) ? state.current : null;
+    this.#held = isRun(state.held) ? state.held : null;
     this.#queue = (state.queue ?? []).filter(isTask);
     this.#shown = state.shown ?? this.#finished.length + (this.#current ? 1 : 0);
     this.#level = typeof state.level === 'number' ? state.level : undefined;
@@ -130,6 +132,7 @@ export class Practice extends Entity {
       startedAt,
       finished: _f,
       current: _c,
+      held: _h,
       queue: _q,
       shown: _s,
       level: _l,
@@ -167,6 +170,19 @@ export class Practice extends Entity {
 
   get current(): Readonly<Run> | null {
     return this.#current;
+  }
+
+  get waitsForKid(): boolean {
+    const c = this.#current;
+    return (
+      !this.#done &&
+      this.info.kind === 'ibis' &&
+      this.info.mode !== 'test' &&
+      !!c &&
+      isOver(c, this.tries) &&
+      c.attempts.at(-1)?.ok !== true &&
+      !c.seen
+    );
   }
 
   get finished(): readonly Readonly<Run>[] {
@@ -303,15 +319,31 @@ export class Practice extends Entity {
   put(task: PracticeTask, variantOf?: string): Readonly<Run> {
     if (this.#done) throw new Error('The session is finished.');
     if (this.#shown >= MAX_TASKS) throw new Error('This session is long enough. Call finish_session.');
-    if (this.#current?.attempts.length) this.#finished.push(this.#current);
-    this.#current = {
+    const run: Run = {
       shownId: 's' + ++this.#shown,
       task: shuffleChoices(task, this.#random),
       ...(variantOf ? { variantOf } : {}),
       attempts: [],
       revealed: false,
     };
-    return this.#current;
+    if (this.waitsForKid) this.#held = run;
+    else this.#replaceCurrent(run);
+    return run;
+  }
+
+  moveOn(): Readonly<Run> | null {
+    if (!this.waitsForKid) return null;
+    this.#current!.seen = true;
+    const held = this.#held;
+    if (!held) return null;
+    this.#held = null;
+    this.#replaceCurrent(held);
+    return held;
+  }
+
+  #replaceCurrent(run: Run): void {
+    if (this.#current?.attempts.length) this.#finished.push(this.#current);
+    this.#current = run;
   }
 
   reveal(): Readonly<Run> {
@@ -355,6 +387,7 @@ export class Practice extends Entity {
     if (this.info.kind === 'ibis') {
       if (this.#current?.attempts.length) this.#finished.push(this.#current);
       this.#current = null;
+      this.#held = null;
     }
     this.#done = true;
     const runs = this.answered;
@@ -401,6 +434,7 @@ export class Practice extends Entity {
       startedAt: i.startedAt,
       finished: this.#finished,
       current: this.#current,
+      ...(this.#held ? { held: this.#held } : {}),
       ...(i.kind === 'alone'
         ? { queue: this.#queue, level: this.#level, startLevel: this.#startLevel, repeated: [...this.#repeated] }
         : {}),

@@ -1,5 +1,6 @@
 import type { Practice } from '../../domain/practice/Practice.ts';
 import type { PracticeTask } from '../../domain/practice/types.ts';
+import { HELD_TASK_NOTE } from './answerNote.ts';
 import { plainText } from './library.ts';
 
 export type ShownTask = {
@@ -10,9 +11,12 @@ export type ShownTask = {
   solutions: string[];
   hint: string;
   explain: string;
+  held?: true;
+  note?: string;
 };
 
 export function putTask(practice: Practice, task: PracticeTask, variantOf?: string): ShownTask {
+  const held = practice.waitsForKid;
   const { shownId, task: shown } = practice.put(task, variantOf);
   return {
     shownId,
@@ -22,5 +26,6 @@ export function putTask(practice: Practice, task: PracticeTask, variantOf?: stri
     solutions: shown.solutions,
     hint: shown.hint,
     explain: shown.explain,
+    ...(held ? { held: true, note: HELD_TASK_NOTE } : {}),
   };
 }

@@ -439,3 +439,32 @@ test('an answer for a task that is no longer on the screen is not counted', asyn
   assert.equal(view.task?.attempts, 0);
   host.close();
 });
+
+test('after a wrong task the solution and the words of Ibis stay until «Weiter», then the next task comes', async () => {
+  await setUp();
+  const { ShowSolutionCommand } = await import('../src/main/application/ibis/commands/ShowSolution.ts');
+  const { host, session, toClaude, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  for (const text of ['le frer', 'la frère', 'le frére']) {
+    session.turnEnded(true);
+    await ibis.act(KID, { type: 'answer', text });
+  }
+  await ibis.tool(ShowSolutionCommand, session, { note: 'Bei frère steht ein è.' });
+  await ibis.tool(PracticeSayCommand, session, { text: 'Lies die Lösung in Ruhe.' });
+  const held = await show({ taskId: 't-2' });
+  assert.equal(held.held, true);
+
+  let view = session.view();
+  assert.deepEqual(
+    [view.task?.shownId, view.task?.waiting, view.task?.given, view.task?.solution],
+    ['s1', true, 'le frére', 'le frère'],
+  );
+  assert.deepEqual(view.task?.notes, ['Bei frère steht ein è.', 'Lies die Lösung in Ruhe.']);
+
+  session.turnEnded(true);
+  await ibis.act(KID, { type: 'next' });
+  view = session.view();
+  assert.deepEqual([view.task?.shownId, view.task?.state, view.task?.notes], [held.shownId, 'ask', undefined]);
+  assert.match(toClaude.at(-1)!, /pressed «Weiter»\. Task s2 is on the screen now/);
+  host.close();
+});

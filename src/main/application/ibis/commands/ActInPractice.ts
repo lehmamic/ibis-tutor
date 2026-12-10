@@ -6,7 +6,7 @@ import type { IPracticeEpisode } from '../../abstractions/IIbisSessions.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { NO_PRACTICE, submitAnswer } from '../../practice/submitAnswer.ts';
 import { kidId } from '../../schemas.ts';
-import { answerNote, staleAnswerNote, uncheckedAnswerNote } from '../answerNote.ts';
+import { answerNote, movedOnNote, staleAnswerNote, uncheckedAnswerNote } from '../answerNote.ts';
 import { clip } from '../clip.ts';
 import { finishIbisPractice } from '../finishIbisPractice.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
@@ -40,6 +40,7 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
   private async act(kidId: string, episode: IPracticeEpisode, action: TutorAction): Promise<void> {
     if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, 200), action.shownId);
     if (action.type === 'help') return this.help(kidId, episode);
+    if (action.type === 'next') return this.moveOn(kidId, episode);
     if (action.type === 'message') {
       const text = clip(action.text, 300);
       if (text) episode.ask(text);
@@ -68,6 +69,14 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
     episode.tell(answerNote(outcome, text, ibisMode(practice)));
     // Why: the kid sees right or wrong at once, before Claude says anything.
     await showPractice(this.deps, kidId, { episode, practice });
+  }
+
+  private async moveOn(kidId: string, episode: IPracticeEpisode): Promise<void> {
+    const practice = await ownPractice(this.deps, kidId, episode);
+    if (!practice?.waitsForKid) return;
+    const shown = practice.moveOn();
+    await showPractice(this.deps, kidId, { episode, practice });
+    episode.tell(movedOnNote(shown?.shownId));
   }
 
   private async help(kidId: string, episode: IPracticeEpisode): Promise<void> {

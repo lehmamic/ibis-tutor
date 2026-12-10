@@ -35,6 +35,7 @@ export type TutorAction =
   | { type: 'answer'; text: string; shownId?: string }
   | { type: 'help' }
   | { type: 'message'; text: string }
+  | { type: 'next' }
   | { type: 'stop' };
 
 export type NewKid = {
