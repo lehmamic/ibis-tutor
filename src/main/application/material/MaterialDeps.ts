@@ -7,6 +7,7 @@ import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IJobs } from '../abstractions/IJobs.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
+import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
 import type { ITopicUsage } from '../abstractions/ITopicUsage.ts';
@@ -21,6 +22,7 @@ export type MaterialDeps = {
   content: IContentRepository;
   usage: ITopicUsage;
   goals: IGoalRepository;
+  sessions: Pick<ISessionRepository, 'recent' | 'subjectsWithSessions'>;
   clock: IClock;
   ids: IIdGenerator;
   actor: ICurrentActor;

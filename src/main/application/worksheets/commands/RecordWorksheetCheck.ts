@@ -34,7 +34,7 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     const [book, goals, tasks] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.load(kidId),
-      this.deps.files.tasks(kidId),
+      this.deps.content.read(kidId).then((c) => [...c.tasks]),
     ]);
     const topics = book.list();
     let matched: { id: string; title: string } | undefined;
@@ -52,7 +52,7 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     }
     const topic = sheetTopic(topics, sheet.state, tasks);
     const session = sheet.session(items as WorksheetItemResult[], this.deps.clock.now(), topic?.id);
-    const file = await this.deps.files.saveSession(kidId, session);
+    const file = this.deps.sessions.add(kidId, session);
     (await this.deps.progress.load(kidId)).record(session, this.deps.clock.today());
     const count = sheet.recordCheck(items as WorksheetItemResult[], file, matched);
     const step = sheet.state.stepId ? goals.step(sheet.state.stepId) : undefined;

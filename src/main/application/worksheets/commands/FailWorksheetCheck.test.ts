@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { practiceWorld } from '../../../../../test/fakes/practice.ts';
 import { worksheetWorld } from '../../../../../test/fakes/worksheets.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
@@ -21,6 +21,7 @@ function setup() {
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },

@@ -1,4 +1,4 @@
-import { avatarUrl as svgToUrl } from '../../../shared/views/avatars.ts';
+import { svgUrl } from './svgUrl.ts';
 
 type Rule = [RegExp, string];
 const RULES: Record<'figure' | 'colours' | 'extras' | 'scene', Rule[]> = {
@@ -124,7 +124,7 @@ export function drawAvatar(description: string, variant: number): { url: string;
     extras.length ? 'Zubehör' : '',
     scene ? 'Hintergrund' : '',
   ].filter(Boolean);
-  return { url: svgToUrl(svg), found };
+  return { url: svgUrl(svg), found };
 }
 
 const SMALL_PROFILE_PHOTO_PIXELS = 160;

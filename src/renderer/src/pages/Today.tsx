@@ -1,8 +1,4 @@
-import { useMemo } from 'react';
-
 import { pretty, toDate, today, WEEKDAYS } from '../../../shared/contracts/dates.ts';
-import { daySummary } from '../../../shared/views/plan.ts';
-import { levelFromStars } from '../../../shared/views/progress.ts';
 import { Award, Flame, Hand, Icon, Inbox } from '../components/Icon.tsx';
 import { Ibis } from '../components/Pictures.tsx';
 import { StepCard } from '../components/StepCard.tsx';
@@ -12,10 +8,9 @@ import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } fr
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
-  const { profile, subjects, words, tasks, inbox, plan, goals, worksheets } = useKid();
+  const { profile, subjects, words, tasks, inbox, plan, goals, worksheets, today: summary } = useKid();
   const now = today();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
-  const week = useMemo(() => daySummary(plan, now, 7), [plan, now]);
   const todays = plan.filter((s) => s.date === now && s.status !== 'skipped');
   const late = plan.filter((s) => s.status === 'open' && s.date < now);
   const next = plan
@@ -24,7 +19,7 @@ export function Today() {
     .slice(0, 2);
   const active = goals.filter((g) => g.status === 'active');
   const openSheets = worksheets.filter((w) => w.status !== 'checked');
-  const { level, rest } = levelFromStars(profile.stars);
+  const { level, rest, week } = summary;
   const waiting = inbox.filter((j) => j.status === 'waiting').length;
   const minutes = todays.filter((s) => s.status === 'open').reduce((n, s) => n + s.minutes, 0);
   const isEmpty = !words.length && !tasks.length;

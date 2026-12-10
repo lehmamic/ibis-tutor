@@ -12,9 +12,9 @@ type Input = z.output<typeof schema>;
 export const ListWorksheetsQuery = defineQuery<WorksheetListItem[]>()('ListWorksheets', schema);
 
 export class ListWorksheetsQueryHandler implements RequestHandler<Input, WorksheetListItem[]> {
-  private readonly deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'files'>;
+  private readonly deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'content'>;
 
-  constructor(deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'files'>) {
+  constructor(deps: Pick<WorksheetDeps, 'worksheets' | 'topics' | 'content'>) {
     this.deps = deps;
   }
 
@@ -22,7 +22,7 @@ export class ListWorksheetsQueryHandler implements RequestHandler<Input, Workshe
     const [sheets, book, tasks] = await Promise.all([
       this.deps.worksheets.list(kidId),
       this.deps.topics.read(kidId),
-      this.deps.files.tasks(kidId),
+      this.deps.content.read(kidId).then((c) => [...c.tasks]),
     ]);
     const topics = book.list();
     return sheets.map((sheet) => {

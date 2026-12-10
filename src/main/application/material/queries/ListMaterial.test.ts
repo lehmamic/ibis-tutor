@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeLocks, RecordingEventLog, TODAY } from '../../../../../test/fakes/goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from '../../../../../test/fakes/goals.ts';
 import { materialWorld } from '../../../../../test/fakes/materials.ts';
 import { practiceWorld, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
@@ -16,6 +16,7 @@ function setup() {
   const mediator = createMediator(
     [register(ListMaterialQuery, new ListMaterialQueryHandler(mw.materialDeps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },

@@ -8,5 +8,4 @@ export const fileKidStore: IKidStore = {
     await storage.deleteKid(kidId);
   },
   read: (kidId, name, fallback) => storage.readKidFile(kidId, name, fallback),
-  recentSessions: (kidId) => storage.recentSessions(kidId),
 };

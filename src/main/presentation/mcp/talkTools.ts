@@ -1,12 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
 
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
-import { AddGoalCommand } from '../../application/goals/commands/AddGoal.ts';
-import { PlanGoalCommand } from '../../application/goals/commands/PlanGoal.ts';
-import { RemoveGoalCommand } from '../../application/goals/commands/RemoveGoal.ts';
-import { UpdateGoalCommand } from '../../application/goals/commands/UpdateGoal.ts';
-import { UpdatePlanStepCommand } from '../../application/goals/commands/UpdatePlanStep.ts';
+import { addGoalArgs, AddGoalCommand } from '../../application/goals/commands/AddGoal.ts';
+import { planGoalArgs, PlanGoalCommand } from '../../application/goals/commands/PlanGoal.ts';
+import { removeGoalArgs, RemoveGoalCommand } from '../../application/goals/commands/RemoveGoal.ts';
+import { updateGoalArgs, UpdateGoalCommand } from '../../application/goals/commands/UpdateGoal.ts';
+import { UpdatePlanStepCommand, updateStepArgs } from '../../application/goals/commands/UpdatePlanStep.ts';
 import { askDaysArgs, AskDaysCommand } from '../../application/ibis/commands/AskDays.ts';
 import { askTopicsArgs, AskTopicsCommand } from '../../application/ibis/commands/AskTopics.ts';
 import {
@@ -24,14 +23,16 @@ import { getOverviewArgs, GetTalkOverviewQuery } from '../../application/ibis/qu
 import { listDueWordsArgs, ListDueWordsQuery } from '../../application/ibis/queries/ListDueWords.ts';
 import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
-import { AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
-import { ClarifyWorksheetItemCommand } from '../../application/worksheets/commands/ClarifyWorksheetItem.ts';
+import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
+import {
+  clarifyItemArgs,
+  ClarifyWorksheetItemCommand,
+} from '../../application/worksheets/commands/ClarifyWorksheetItem.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
 
 export function registerTalkTools(server: McpServer, session: ToolSession, ibis: Mediator): void {
   const tool = toolMaker(server);
-  const id = session.kidId;
-  const own = { kidId: id, token: session.token };
+  const own = { kidId: session.kidId, token: session.token };
 
   tool(
     'get_overview',
@@ -61,20 +62,11 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
     (args) => ibis.send(OpenPageCommand, { ...own, args }),
   );
 
-  const stepKind = z.enum(['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework']);
-
   tool(
     'add_goal',
     'Add a learning goal: an exam (kind exam, needs date YYYY-MM-DD) or a topic to learn (kind topic, date optional). topicIds: the topics of the subject it is about (ids from get_overview); practice and worksheets for it stay inside them. topics: what comes in it, one line each. It gets a first plan by the fixed rule; change it with plan_goal.',
-    {
-      title: z.string(),
-      subject: z.string(),
-      kind: z.enum(['exam', 'topic']),
-      date: z.string().optional(),
-      topics: z.array(z.string()).optional(),
-      topicIds: z.array(z.string()).max(10).optional(),
-    },
-    (a) => ibis.send(AddGoalCommand, { ...a, kidId: id }),
+    addGoalArgs,
+    (a) => ibis.send(AddGoalCommand, { ...a, ...own }),
   );
 
   tool(
@@ -94,22 +86,16 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'update_goal',
     'Change a goal when the kid tells you (exam moved, other topics, new title). topicIds replaces the topics it is about. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.',
-    {
-      goalId: z.string(),
-      title: z.string().optional(),
-      date: z.string().optional(),
-      topics: z.array(z.string()).optional(),
-      topicIds: z.array(z.string()).max(10).optional(),
-    },
-    (a) => ibis.send(UpdateGoalCommand, { ...a, kidId: id }),
+    updateGoalArgs,
+    (a) => ibis.send(UpdateGoalCommand, { ...a, ...own }),
   );
 
   tool(
     'drop_goal',
     'Delete a goal (e.g. the exam was cancelled). Only when the kid clearly wants it. Its open steps go away.',
-    { goalId: z.string() },
+    removeGoalArgs,
     async (a) => {
-      await ibis.send(RemoveGoalCommand, { kidId: id, goalId: a.goalId });
+      await ibis.send(RemoveGoalCommand, { ...a, ...own });
       return 'Deleted.';
     },
   );
@@ -117,48 +103,29 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'plan_goal',
     "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none).",
-    {
-      goalId: z.string(),
-      steps: z
-        .array(
-          z.object({
-            date: z.string(),
-            minutes: z.number(),
-            kind: stepKind,
-            title: z.string(),
-            focus: z.array(z.string()).optional(),
-            topicId: z.string().optional(),
-          }),
-        )
-        .max(30),
-    },
-    (a) => ibis.send(PlanGoalCommand, { kidId: id, goalId: a.goalId, steps: a.steps }),
+    planGoalArgs,
+    (a) => ibis.send(PlanGoalCommand, { ...a, ...own }),
   );
 
   tool(
     'update_step',
     'Change one plan step: tick it off (done), skip it, open it again, move it to another date, or set the medium of a practice test (paper or screen).',
-    {
-      stepId: z.string(),
-      status: z.enum(['open', 'done', 'skipped']).optional(),
-      date: z.string().optional(),
-      medium: z.enum(['paper', 'screen']).optional(),
-    },
-    (a) => ibis.send(UpdatePlanStepCommand, { ...a, kidId: id }),
+    updateStepArgs,
+    (a) => ibis.send(UpdatePlanStepCommand, { ...a, ...own }),
   );
 
   tool(
     'list_tasks',
     "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",
     listTasksArgs,
-    (args) => ibis.send(ListTasksQuery, { kidId: id, ...args }),
+    (args) => ibis.send(ListTasksQuery, { ...args, ...own }),
   );
 
   tool(
     'list_due_words',
     'Flashcard words of a subject that are due today (spaced repetition). stepId or topicId: only the words of what that step practises, or of that topic.',
     listDueWordsArgs,
-    (args) => ibis.send(ListDueWordsQuery, { kidId: id, ...args }),
+    (args) => ibis.send(ListDueWordsQuery, { ...args, ...own }),
   );
 
   tool(
@@ -178,16 +145,16 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'resolve_unsure',
     'After a worksheet check with unsure items: you asked the kid what was written at task n, and you know whether it is right. Then this item counts.',
-    { worksheetId: z.string(), n: z.number().int().min(1), correct: z.boolean() },
-    (a) => ibis.send(ClarifyWorksheetItemCommand, { kidId: id, ...a }),
+    clarifyItemArgs,
+    (a) => ibis.send(ClarifyWorksheetItemCommand, { ...a, ...own }),
   );
 
   tool(
     'add_material_text',
     'The kid typed topics or examples to learn (e.g. «Dezimalzahlen, Stellenwerte, 3.456 = …»). Claude reads it in the background and makes exercises; the parents approve them. At least 10 characters; only the first 4000 are read.',
-    { text: z.string() },
+    addMaterialTextArgs,
     async (a) => {
-      await ibis.send(AddMaterialTextCommand, { kidId: id, text: a.text });
+      await ibis.send(AddMaterialTextCommand, { ...a, ...own });
       return 'Sent. You will hear when it is read; then the parents must approve it.';
     },
   );

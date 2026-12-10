@@ -25,6 +25,8 @@ export const fits: true[] = [
   true as Same<DomainMaterial.MaterialFile, ViewMaterial.MaterialFile>,
   true as Same<DomainMaterial.MaterialEntry, ViewMaterial.MaterialEntry>,
   true as Same<DomainMaterial.Job, ViewMaterial.Job>,
+  true as Same<DomainMaterial.InboxJob, ViewMaterial.InboxJob>,
+  true as Same<DomainMaterial.MaterialTree, ViewMaterial.MaterialTree>,
   true as Same<DomainWorksheets.WorksheetRecord, ViewWorksheets.WorksheetRecord>,
   true as Fits<DomainGoals.GoalProps, ViewGoals.Goal>,
   true as Fits<DomainGoals.PlanStepProps, ViewGoals.PlanStep>,

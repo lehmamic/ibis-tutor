@@ -25,7 +25,7 @@ import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { IbisPage } from '../../src/shared/contracts/inputs.ts';
 import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
 import type { IbisForm, IbisView } from '../../src/shared/views/ibis.ts';
-import { FakeLocks, RecordingEventLog, TODAY } from './goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
@@ -233,6 +233,15 @@ export class FakeIbisSessions implements IIbisSessions {
     return practice;
   }
 
+  isLive(token: string | undefined, kidId: string): boolean {
+    return token !== undefined && (this.#talks.get(token) ?? this.#practices.get(token))?.kidId === kidId;
+  }
+
+  end(token: string): void {
+    this.#talks.delete(token);
+    this.#practices.delete(token);
+  }
+
   stop(): void {}
 
   stopAll(): void {}
@@ -339,6 +348,7 @@ export function ibisWorld() {
     ibis,
     profiles,
     planSettings: w.deps.planSettings,
+    days: w.deps.days,
     journal: {
       read: async (_kidId, last) => journal.slice(-last),
       append: async (_kidId, entry) => {
@@ -361,6 +371,7 @@ export function ibisWorld() {
   const mediator: Mediator = createMediator(
     ibisHandlers(deps),
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
@@ -369,7 +380,11 @@ export function ibisWorld() {
         w.subjects,
         w.topics,
         w.goals,
+        w.days,
+        w.sessions,
         w.progress,
+        w.flashcards,
+        w.content.repository,
         w.jobs,
         ws.worksheets,
         commits,

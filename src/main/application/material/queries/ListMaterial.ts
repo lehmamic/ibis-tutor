@@ -4,6 +4,7 @@ import type { MaterialEntry } from '../../../domain/material/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
+import { materialEntries } from '../materialEntries.ts';
 
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
@@ -18,6 +19,6 @@ export class ListMaterialQueryHandler implements RequestHandler<Input, MaterialE
   }
 
   handle(input: Input): Promise<MaterialEntry[]> {
-    return this.deps.material.list(input.kidId);
+    return materialEntries(this.deps, input.kidId);
   }
 }

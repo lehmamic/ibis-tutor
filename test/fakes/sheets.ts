@@ -26,6 +26,7 @@ import type { SheetByRule } from '../../src/main/application/worksheets/makeWork
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
+import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
@@ -33,13 +34,14 @@ import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
 import { JsonProgressRepository } from '../../src/main/infrastructure/practice/JsonProgressRepository.ts';
+import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { fileWorksheets } from '../../src/main/infrastructure/worksheets/FileWorksheets.ts';
 import {
   JsonWorksheetRepository,
   writeWorksheet,
 } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
-import { FakeActor } from './goals.ts';
+import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
 
 export { stepForSheet } from '../../src/main/application/worksheets/stepForSheet.ts';
 
@@ -57,6 +59,8 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     goals = new JsonGoalRepository(),
     progress = new JsonProgressRepository();
   const jobs = new JsonJobRepository();
+  const sessions = new JsonSessionRepository();
+  const content = new JsonContentRepository();
   const deps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets({ print }),
@@ -70,6 +74,8 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     topics,
     goals,
     progress,
+    sessions,
+    content,
     jobs,
     clock: systemClock,
     ids: idGenerator,
@@ -84,11 +90,12 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(deps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: who,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, progress, jobs, worksheets],
+      participants: [subjects, topics, goals, sessions, progress, content, jobs, worksheets],
       events: eventLog,
     }),
   );

@@ -1,7 +1,8 @@
 export type GoalKind = 'exam' | 'topic';
 export type GoalStatus = 'active' | 'done' | 'dropped';
 export type TopicLevel = 'known' | 'unsure' | 'new';
-export type StepKind = 'practice' | 'flashcards' | 'worksheet' | 'practiceTest' | 'review' | 'homework';
+export const STEP_KINDS = ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework'] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
 export type StepStatus = 'open' | 'done' | 'skipped';
 export type StepMedium = 'paper' | 'screen';
 export type StepResult = { right: number; total: number; sessionFile?: string; worksheetId?: string };

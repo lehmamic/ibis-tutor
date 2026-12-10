@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
@@ -19,6 +19,7 @@ test('the setup view is the current one without a new check', async () => {
   const mediator = createMediator(
     [register(GetSetupQuery, new GetSetupQueryHandler(deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },

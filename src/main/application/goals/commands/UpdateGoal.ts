@@ -5,18 +5,23 @@ import type { GoalProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import type { Actor } from '../../abstractions/ICurrentActor.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { filledText, kidId, optionalList, optionalText, text } from '../../schemas.ts';
+import { filledText, kidId, optionalList, optionalText, requiredText, token } from '../../schemas.ts';
 import { SUBJECT_GONE, topicLines } from '../addGoal.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { cleanNames, goalTopics, liveIds, stepTopicOf, withNames } from '../stepTopics.ts';
 
-const schema = z.object({
-  kidId,
-  goalId: text(60),
+export const updateGoalArgs = {
+  goalId: requiredText(60),
   title: optionalText(80),
   date: optionalText(10),
   topics: optionalList(30, 120),
   topicIds: optionalList(20, 60),
+};
+
+const schema = z.object({
+  kidId,
+  token: token.optional(),
+  ...updateGoalArgs,
   newTopics: optionalList(10, 40),
   subject: filledText(20),
 });

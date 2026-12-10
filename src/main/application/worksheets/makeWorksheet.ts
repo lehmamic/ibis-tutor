@@ -34,7 +34,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     deps.subjects.read(kidId),
     deps.topics.read(kidId),
     deps.goals.read(kidId),
-    deps.files.tasks(kidId),
+    deps.content.read(kidId).then((c) => [...c.tasks]),
   ]);
   const subject = subjects.byId(input.subject);
   if (!subject) throw new Error('Unknown subject: ' + input.subject);
@@ -135,7 +135,7 @@ export async function sheetByRule(deps: WorksheetDeps, kidId: string, input: She
     deps.subjects.read(kidId),
     deps.topics.read(kidId),
     deps.goals.read(kidId),
-    deps.files.tasks(kidId),
+    deps.content.read(kidId).then((c) => [...c.tasks]),
   ]);
   const step = input.stepId ? goals.step(input.stepId)?.state : undefined;
   if (input.stepId && !step) throw new Error('Unknown step: ' + input.stepId);
@@ -175,7 +175,7 @@ async function topicSheet(deps: WorksheetDeps, kidId: string, topicId: string, g
     deps.subjects.read(kidId),
     deps.topics.read(kidId),
     deps.goals.read(kidId),
-    deps.files.tasks(kidId),
+    deps.content.read(kidId).then((c) => [...c.tasks]),
   ]);
   const topics = book.list();
   const topic = canonical(topics, topicId);

@@ -5,16 +5,22 @@ import type { PlanStepProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { RuleError } from '../../../domain/RuleError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { filledText, kidId, oneOf, text } from '../../schemas.ts';
+import { filledText, kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { validatePlan } from '../planRules.ts';
 import { stepTopicOf } from '../stepTopics.ts';
 
+export const updateStepArgs = {
+  stepId: requiredText(60),
+  status: strictOneOf(['open', 'done', 'skipped']).optional(),
+  date: filledText(10),
+  medium: strictOneOf(['paper', 'screen']).optional(),
+};
+
 const schema = z.object({
   kidId,
-  stepId: text(60),
-  status: oneOf(['open', 'done', 'skipped']),
-  date: filledText(10),
+  token: token.optional(),
+  ...updateStepArgs,
   result: z
     .object({
       right: z.unknown(),
@@ -23,7 +29,6 @@ const schema = z.object({
       worksheetId: z.string().optional(),
     })
     .optional(),
-  medium: oneOf(['paper', 'screen']),
 });
 type Input = z.output<typeof schema>;
 

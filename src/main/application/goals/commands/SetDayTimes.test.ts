@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeLocks, goalDeps, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeLocks, goalDeps, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { DayTimes } from '../../../domain/goals/DayTimes.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import { SetDayTimesCommand, SetDayTimesCommandHandler } from './SetDayTimes.ts';
@@ -13,11 +14,12 @@ function world(settings = {}) {
   const mediator = createMediator(
     [register(SetDayTimesCommand, new SetDayTimesCommandHandler(w.deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.topics, w.goals],
+      participants: [w.topics, w.goals, w.days],
       events: new RecordingEventLog(),
     }),
   );
@@ -41,4 +43,19 @@ test('past days and broken dates are dropped, other saved days stay', async () =
     days: { '2026-12-02': 15, nonsense: 15, '2026-12-08': 'abc' },
   });
   assert.deepEqual(saved, { '2026-12-14': 20 });
+});
+
+test('day times of a command that fails after setting them are not saved', async () => {
+  const w = world({ dayLimits: { '2026-12-14': 20 } });
+  const set = DayTimes.prototype.set;
+  DayTimes.prototype.set = function (...args) {
+    set.apply(this, args);
+    throw new Error('disk full');
+  };
+  try {
+    await assert.rejects(w.mediator.send(SetDayTimesCommand, { kidId: KID, days: { '2026-12-08': 30 } }), /disk full/);
+  } finally {
+    DayTimes.prototype.set = set;
+  }
+  assert.deepEqual(w.settings.dayLimits, { '2026-12-14': 20 });
 });

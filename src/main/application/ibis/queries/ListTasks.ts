@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { findSubject, listTasks, type TaskList } from '../library.ts';
@@ -16,7 +16,7 @@ export const listTasksArgs = {
   limit: z.number().int().min(1).max(60).optional(),
 };
 
-const schema = z.object({ kidId, ...listTasksArgs });
+const schema = z.object({ kidId, token: token.optional(), ...listTasksArgs });
 type Input = z.output<typeof schema>;
 
 export const ListTasksQuery = defineQuery<TaskList>()('ListTasks', schema);
