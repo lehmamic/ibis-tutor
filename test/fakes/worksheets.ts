@@ -23,6 +23,10 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetWorksheetCheckPromptQuery,
+  GetWorksheetCheckPromptQueryHandler,
+} from '../../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { Task } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
@@ -54,8 +58,20 @@ export class InMemoryWorksheetRepository implements IWorksheetRepository {
     this.#open.get(sheet.id)!.set(sheet.state.id, sheet);
   }
 
+  async read(_kidId: string, sheetId: string): Promise<WorksheetRecord | null> {
+    const file = this.files.get(sheetId);
+    return file ? copy(file) : null;
+  }
+
   async list(): Promise<WorksheetRecord[]> {
     return [...this.files.values()].map(copy);
+  }
+
+  async listOpen(kidId: string): Promise<WorksheetRecord[]> {
+    const opened = this.#open.get(kidId);
+    if (!opened) throw new Error('only inside a command');
+    const open = new Map([...opened.values()].map((s) => [s.state.id, copy(s.toFile())]));
+    return [...[...this.files.values()].filter((f) => !open.has(f.id)).map(copy), ...open.values()];
   }
 
   pendingEvents(kidId: string): DomainEvent[] {
@@ -165,6 +181,7 @@ export function worksheetMediator() {
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(ws.worksheetDeps)),
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(ws.worksheetDeps)),
+      register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(ws.worksheetDeps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
@@ -219,3 +236,14 @@ export function worksheetMediator() {
   const raised = () => events.written.flatMap((e) => e.events.map((x) => x.type));
   return { w, ws, mediator, events, raised, started, order };
 }
+
+type SheetForPhoto = { code: string; tasks: readonly { solutions: readonly string[] }[] };
+
+export const photoAnswer = (sheet: SheetForPhoto, outcomes: readonly (boolean | null)[], reads: string[] = []) => ({
+  code: sheet.code,
+  items: outcomes.map((right, i) => ({
+    n: i + 1,
+    read: reads[i] ?? (right === null ? '?' : right ? sheet.tasks[i].solutions[0] : 'falsch'),
+    ...(right === null ? { unsure: true } : {}),
+  })),
+});

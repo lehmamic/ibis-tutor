@@ -1,0 +1,132 @@
+# Ibis Tutor
+
+The words of the learning model: what a child learns, how it is planned and practised, and what Ibis keeps about it. The app speaks German, so each term is the German word the child sees, with the English name used in code in brackets. One word for each thing.
+
+## Subject and mission
+
+**Fach** (`subject`):
+A school subject of one child, such as Französisch or Mathematik. It is the workspace of the `teach` skill: everything below belongs to one **Fach**.
+
+**Mission** (`mission`):
+Why the child learns a **Fach** and how it will notice that it works. A **Fach** has at most one.
+_Avoid_: Ziel, Lernziel
+
+**Thema** (`topic`):
+A chapter of a **Fach**, such as «Unité 2» or «Brüche».
+
+**Lernziel** (`objective`):
+A sentence from the textbook that says what the child can do after a **Thema**, such as «Ich kann meine Familie vorstellen».
+_Avoid_: Kann-Satz; «Lernziel» for a **Prüfung** or a **Vorhaben**
+
+**Lerninhalt** (`word`, `task`):
+One word or one task to learn. It belongs to a **Thema**.
+
+**Stichwort** (`tag`):
+A small label on a task that says what it is about.
+
+## What the child can do
+
+**Lernstand** (`level`):
+What the child can do, kept for the child and each **Lerninhalt**.
+_Avoid_: Stufe
+
+**Themenstand** (`topic state`):
+The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**.
+
+**Sicher** (`secure`):
+Known right at the first try, again and again over several days.
+
+**Selbsteinschätzung** (`topic level`):
+What the child says about a **Thema**: «kann ich», «unsicher» or «neu». It stands next to the **Lernstand** and does not replace it.
+
+**Fehler-Etikett** (`mistake tag`):
+The name of a kind of mistake on one answer.
+
+**Fehlschritt** (`wrong step`):
+The first step of a calculation that is not right.
+
+**Stolperstein** (`stumbling block`):
+A pattern of mistakes that comes back again and again in a **Thema**.
+
+## What Ibis keeps
+
+**Lernprotokoll** (`learning record`):
+Numbered insights about the child (LR-0001, LR-0002, …), each with a **Fach**, a kind and, where possible, evidence. Nothing in it is deleted; a newer entry replaces an older one.
+_Avoid_: Journal
+
+**Journal** (`journal`):
+Ibis' own notes about its conversations with the child.
+
+**Glossar** (`glossary`):
+The subject words the child uses correctly, with a short explanation. Vocabulary of a language is not in it.
+
+**Notiz** (`note`):
+A preference about how the child learns, from Ibis or the parents.
+
+## Material and sources
+
+**Material** (`material`):
+Everything that comes into the app to learn from: photos, PDFs, typed text.
+
+**Freigabe** (`approval`):
+The parents' yes to new content before the child sees it.
+
+**Quelle** (`source`):
+Approved **Material** with one line that says what it is good for.
+
+**Fund** (`find`):
+A page from the internet that waits for the **Freigabe**.
+
+**Lücke** (`gap`):
+Something to learn that has no **Quelle** yet.
+
+**Ansprechperson** (`contact`):
+Someone the child can ask: the teacher, the parents or the class.
+
+## Plans
+
+**Prüfung** (`exam`):
+A stage with a date in a **Fach**, also called Lernzielkontrolle. It is not a **Mission**.
+
+**Umfang** (`scope`):
+The **Themen** of a **Prüfung** plus its **Eingrenzung**.
+
+**Eingrenzung** (`limit`):
+A narrower part of the **Umfang**, such as «nur Voci S. 72–73».
+
+**Prüfungsziel** (`exam aim`):
+A sentence that can be checked on the day of the **Prüfung**.
+
+**Vorhaben** (`plan without exam`):
+A plan without a **Prüfung** that the child takes on freely.
+_Avoid_: Übungsziel
+
+**Lernplan** (`plan`):
+The steps with dates that lead to a **Prüfung** or through a **Vorhaben**.
+
+## Ways to learn
+
+**Lernmethode** (`method`):
+A way to learn with fixed rules.
+
+**Karteikasten** (`flashcards`):
+The **Lernmethode** for learning by heart with five compartments.
+_Avoid_: Lernkartei, Flashcards
+
+**Lernphase** (`phase`):
+Where a **Lernplan** stands: **Überblick**, Festigen or Halten.
+
+**Überblick** (`overview`):
+Every **Lerninhalt** once; it also shows where the child stands.
+
+**Schlussdurchgang** (`final round`):
+The whole **Umfang** once more, shortly before the **Prüfung**.
+
+**Lektion** (`lesson`):
+A short unit that explains and then practises at once, with a **Quelle**.
+
+**Spickzettel** (`cheat sheet`):
+The most important things of a **Thema** on one page.
+
+**Baustein** (`block`):
+A ready part of the app that **Lektionen** and **Spickzettel** are built from.

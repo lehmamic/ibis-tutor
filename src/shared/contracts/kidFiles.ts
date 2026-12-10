@@ -3,6 +3,7 @@ import type { Appointment, DayTimes, Goal, PlanStep } from '../views/goals.ts';
 import type { Cards, Profile, Subject } from '../views/kids.ts';
 import type { MaterialFile } from '../views/material.ts';
 import type { Topic } from '../views/topics.ts';
+import type { GlossaryTerm, LearningRecord, MissionEntry, Note, SourceNotesFile } from '../views/workspace.ts';
 
 export type KidFiles = {
   'profile.json': Profile;
@@ -16,6 +17,11 @@ export type KidFiles = {
   'material.json': MaterialFile[];
   'days.json': DayTimes;
   'topics.json': Topic[];
+  'missions.json': Record<string, MissionEntry>;
+  'glossary.json': GlossaryTerm[];
+  'sources.json': SourceNotesFile;
+  'notes.json': Note[];
+  'records.json': LearningRecord[];
 };
 
 export type KidFileName = keyof KidFiles;

@@ -3,10 +3,10 @@ import type { MaterialEntry } from '../../domain/material/types.ts';
 import type { MaterialDeps } from './MaterialDeps.ts';
 
 export async function materialEntries(
-  deps: Pick<MaterialDeps, 'materials' | 'runner'>,
+  deps: Pick<MaterialDeps, 'materials' | 'jobs'>,
   kidId: string,
 ): Promise<MaterialEntry[]> {
-  const [files, jobs] = await Promise.all([deps.materials.list(kidId), deps.runner.inbox(kidId)]);
+  const [files, jobs] = await Promise.all([deps.materials.list(kidId), deps.jobs.readAll(kidId)]);
   return files.map((e) =>
     materialView(
       e,

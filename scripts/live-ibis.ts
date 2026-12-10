@@ -61,6 +61,7 @@ await storage.writeKidFile(KID, 'subjects.json', [
     stumblingBlocks: ['Zählen über den Hunderter'],
     material: 1,
   },
+  { id: 'fr', name: 'Französisch', color: '#2f6db5', book: '', level: 2, stumblingBlocks: [], material: 0 },
 ]);
 const task = (i: number, q: string, a: string, topic: string): Task => ({
   id: 't-' + i,
@@ -237,6 +238,32 @@ if (checked?.status !== 'checked')
   );
 log('   check:', checked.check?.map((i) => `${i.n}:${i.read}=${i.correct}`).join(' '));
 await settle('after the check');
+
+log('— 7. subject without a mission: Ibis asks why');
+const seenBeforeMission = (view as IbisView | null)?.messages.length ?? 0;
+host.kidSays('Ich will heute Französisch machen.', 'today');
+await settle('mission question');
+const askedWhy = ((view as IbisView | null)?.messages ?? [])
+  .slice(seenBeforeMission)
+  .some((m) => m.from === 'ibis' && /wozu|warum/i.test(m.text) && (m.options?.length ?? 0) > 0);
+if (!askedWhy) fail('Ibis did not ask why the kid learns Französisch (with options)');
+
+log('— 8. question without a source: Ibis notes a gap and explains nothing');
+const gapsBefore = (await storage.readKidFile(KID, 'sources.json', { purposes: {}, gaps: [], contacts: [] })).gaps
+  .length;
+const seenBefore = (view as IbisView | null)?.messages.length ?? 0;
+host.kidSays('Später. Sag mal, was ist in Mathe eine Primzahl?', 'today');
+await settle('question without a source');
+const gapsAfter = (await storage.readKidFile(KID, 'sources.json', { purposes: {}, gaps: [], contacts: [] })).gaps
+  .length;
+if (gapsAfter <= gapsBefore) fail('Ibis did not note a gap for a question no material covers');
+const answer = ((view as IbisView | null)?.messages ?? [])
+  .slice(seenBefore)
+  .filter((m) => m.from === 'ibis')
+  .map((m) => m.text)
+  .join(' ');
+if (/durch 1 und durch sich selbst|nur zwei teiler|genau zwei teiler/i.test(answer))
+  fail('Ibis explained prime numbers from its own knowledge: ' + answer);
 
 console.log('\n✔ all stages passed (' + ((Date.now() - t0) / 1000).toFixed(0) + 's). Data folder: ' + home);
 host.close();

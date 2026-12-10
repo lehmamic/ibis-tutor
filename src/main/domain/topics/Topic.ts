@@ -1,5 +1,6 @@
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
+import { sameWords } from '../workspace/text.ts';
 import type { TopicProps, TopicStatus } from './types.ts';
 
 // Why this topic: content from before topics existed (migration v5) and material without a topic name need one.
@@ -10,6 +11,20 @@ export const NAME_NEEDED = 'Gib dem Thema einen Namen.';
 export const sameName = (a: string, b: string): boolean => a.localeCompare(b, 'de', { sensitivity: 'base' }) === 0;
 
 const MAX_NAME_LENGTH = 40;
+export const MAX_OBJECTIVES = 20;
+export const OBJECTIVE_LENGTH = 160;
+
+export function joinObjectives(have: readonly string[], more: readonly unknown[]): string[] {
+  const all = [...have];
+  for (const line of more) {
+    const clean = String(line ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, OBJECTIVE_LENGTH);
+    if (clean && !all.some((o) => sameWords(o, clean))) all.push(clean);
+  }
+  return all.slice(0, MAX_OBJECTIVES);
+}
 
 export const cleanName = (name: unknown): string =>
   String(name ?? '')
@@ -95,6 +110,15 @@ export class Topic extends Entity {
 
   claim(): void {
     delete this.#props.fromMaterial;
+  }
+
+  get objectives(): string[] {
+    return [...(this.#props.objectives ?? [])];
+  }
+
+  addObjectives(lines: readonly unknown[]): void {
+    const objectives = joinObjectives(this.objectives, lines);
+    if (objectives.length) this.#props.objectives = objectives;
   }
 
   mergeInto(intoId: string): void {

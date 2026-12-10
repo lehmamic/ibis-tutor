@@ -20,7 +20,7 @@ test('our skills and the skills from npx skills land in one plugin; the math ski
   const venv = path.join(home, 'python');
   const { target } = await installPlugin(repo, home, venv);
   const skills = (await fs.readdir(path.join(target, 'skills'))).sort();
-  for (const name of ['companion', 'practice-session', 'solve-math-rigorously', 'teach'])
+  for (const name of ['companion', 'practice-session', 'solve-math-rigorously', 'teach', 'teach-in-ibis'])
     assert.ok(skills.includes(name), name);
 
   const teach = await fs.readFile(path.join(target, 'skills/teach/SKILL.md'), 'utf8');

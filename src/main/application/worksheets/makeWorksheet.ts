@@ -91,7 +91,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
           topics,
           tasks.map((t) => t.topicId),
         );
-  const used = new Set((await deps.worksheets.list(kidId)).map((w) => w.code));
+  const used = new Set((await deps.worksheets.listOpen(kidId)).map((w) => w.code));
   const sheet = Worksheet.create(kidId, {
     id: deps.ids.newId('ws'),
     code: freeCode(used),

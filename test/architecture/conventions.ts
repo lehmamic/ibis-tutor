@@ -138,13 +138,39 @@ export const KID_FILE_OWNERS: Record<KidFileName, string> = {
   'material.json': 'infrastructure/material/JsonMaterialRepository.ts',
   'days.json': 'infrastructure/catalogs/JsonDayTimesRepository.ts',
   'topics.json': 'infrastructure/persistence/JsonTopicRepository.ts',
+  'missions.json': 'infrastructure/persistence/JsonMissionRepository.ts',
+  'glossary.json': 'infrastructure/persistence/JsonGlossaryRepository.ts',
+  'sources.json': 'infrastructure/persistence/JsonSourceNotesRepository.ts',
+  'notes.json': 'infrastructure/persistence/JsonNoteRepository.ts',
+  'records.json': 'infrastructure/persistence/JsonLearningRecordRepository.ts',
 };
-export const KID_FOLDER_OWNERS = {
-  'sessions/': 'infrastructure/practice/JsonSessionRepository.ts',
+// Why each entry has its write pattern: a folder or a file outside KidFiles is written with writeJson or a helper of
+// its owner, so the check looks for the helper and for the path's literal name.
+export const KID_PATH_OWNERS = {
+  'sessions/': {
+    owner: 'infrastructure/practice/JsonSessionRepository.ts',
+    write: /\bsessionPath\(|\b(?:writeJson|writeFileAtomic)\([^;]*["']sessions["']/,
+  },
+  'inbox/': {
+    owner: 'infrastructure/jobs/JsonJobRepository.ts',
+    write: /\bsaveJob\(|\b(?:writeJson|writeFileAtomic)\([^;]*(?:\bjobFile\b|["']inbox["'])/,
+  },
+  'worksheets/ws-*.json': {
+    owner: 'infrastructure/worksheets/JsonWorksheetRepository.ts',
+    write: /\bwriteWorksheet\(|\b(?:writeJson|writeFileAtomic)\([^;]*(?:\bworksheetFile\b|["']worksheets["'])/,
+  },
+  'tutor/current.json': {
+    owner: 'infrastructure/practice/FileRunningPractices.ts',
+    write: /\bpracticeFile\(|\b(?:writeJson|writeFileAtomic|rm)\([^;]*["']current\.json["']/,
+  },
+  'tutor/alone.json': {
+    owner: 'infrastructure/practice/FileRunningPractices.ts',
+    write: /\bpracticeFile\(|\b(?:writeJson|writeFileAtomic|rm)\([^;]*["']alone\.json["']/,
+  },
 } as const;
 const OWNERS = new Set(Object.values(KID_FILE_OWNERS));
 const STORAGE = 'infrastructure/persistence/storage.ts';
-const SESSIONS_WRITE = /\bsessionPath\(|\b(?:writeJson|writeFileAtomic)\([^;]*["']sessions["']/;
+const MIGRATIONS = 'infrastructure/persistence/migrations/';
 
 export function checkUnitOfWork(mainDir: string): string[] {
   const problems: string[] = [];
@@ -176,7 +202,7 @@ export function checkUnitOfWork(mainDir: string): string[] {
           `${file}: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")`,
         );
     });
-    if (file.startsWith('infrastructure/persistence/migrations/')) continue;
+    if (file.startsWith(MIGRATIONS)) continue;
     const before = problems.length;
     for (const [name, owner] of Object.entries(KID_FILE_OWNERS)) {
       if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace('.', '\\.')}["']`).test(source))
@@ -184,18 +210,20 @@ export function checkUnitOfWork(mainDir: string): string[] {
     }
     if (problems.length === before && !OWNERS.has(file) && file !== STORAGE && /\bwriteKidFile\(/.test(source))
       problems.push(`${file}: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)`);
-    const sessionsOwner = KID_FOLDER_OWNERS['sessions/'];
-    if (file !== sessionsOwner && SESSIONS_WRITE.test(source))
-      problems.push(`${file}: writes into sessions/; only ${sessionsOwner} may`);
+    for (const [where, { owner, write }] of Object.entries(KID_PATH_OWNERS))
+      if (file !== owner && write.test(source))
+        problems.push(`${file}: writes ${where.endsWith('/') ? 'into ' : ''}${where}; only ${owner} may`);
   }
-  return problems;
+  return [...new Set(problems)];
 }
 
 const COMPOSITION_ROOT = 'presentation/compositionRoot.ts';
 const PARTICIPANTS = /\bparticipants:\s*\[([^\]]*)\]/;
 
 export function kidDataOwners(): string[] {
-  return [...new Set([...Object.values(KID_FILE_OWNERS), ...Object.values(KID_FOLDER_OWNERS)])].sort();
+  return [
+    ...new Set([...Object.values(KID_FILE_OWNERS), ...Object.values(KID_PATH_OWNERS).map((p) => p.owner)]),
+  ].sort();
 }
 
 // Why: an owner outside the participants would write at once, so a failed command would leave half its change.
@@ -206,7 +234,10 @@ export function checkOwnersTakePart(mainDir: string, owners = kidDataOwners()): 
     const source = fs.readFileSync(path.join(mainDir, owner), 'utf8');
     const className = /\bexport\s+class\s+(\w+)/.exec(source)?.[1];
     if (!className) return [`${owner}: owns kid data but exports no class`];
-    const variable = new RegExp(`\\bconst\\s+(\\w+)\\s*=\\s*new\\s+${className}\\(`).exec(root)?.[1];
+    const builtIn = (text: string) => new RegExp(`\\bconst\\s+(\\w+)\\s*=\\s*new\\s+${className}\\(`).exec(text)?.[1];
+    const shared = builtIn(source);
+    const variable =
+      builtIn(root) ?? (shared && new RegExp(`\\bimport\\s*\\{[^}]*\\b${shared}\\b`).test(root) ? shared : undefined);
     if (!variable) return [`${owner}: ${className} is not built in ${COMPOSITION_ROOT}`];
     return participants.has(variable)
       ? []
@@ -224,8 +255,6 @@ export const EVENT_WRITERS = [
 const EVENT_WRITE = /\beventLog\.(?:tell|write|keep|requeue)\(|\bevents\.write\(|\b(?:pushEvent|saveEvent)\(/;
 const EVENT_LOG_IMPORT = /\bimport\b[^;]*?["'][^"']*events\/JsonlEventLog(?:\.ts)?["']/;
 const EVENT_LOG_WIRING = 'presentation/compositionRoot.ts';
-const JOB_WRITE = /\bsaveJob\(|\b(?:writeJson|writeFileAtomic)\(\s*jobFile\b/;
-const JOB_FILE_OWNER = 'src/main/infrastructure/jobs/JsonJobRepository.ts';
 
 export function checkEventWriters(mainDir: string): string[] {
   const allowed = (file: string) => EVENT_WRITERS.some((w) => (w.endsWith('/') ? file.startsWith(w) : file === w));
@@ -259,20 +288,6 @@ export function checkIbisAdapters(mainDir: string): string[] {
     if (USE_CASE_IMPORT.test(source)) found.push(`${file}: uses a command or query; an episode is only an adapter`);
     return found;
   });
-}
-
-export const ONE_JOB_WRITER = {
-  id: 'one-job-writer',
-  why: `A job file has one writer, ${JOB_FILE_OWNER}, inside the unit of work; jobs change through commands.`,
-};
-
-export function findJobWriters(root: string): Violation[] {
-  const dir = path.join(root, 'src', 'main');
-  return tsFiles(dir)
-    .filter((name) => !name.startsWith('infrastructure/persistence/migrations/'))
-    .map((name) => path.posix.join('src/main', name))
-    .filter((file) => file !== JOB_FILE_OWNER && JOB_WRITE.test(fs.readFileSync(path.join(root, file), 'utf8')))
-    .map((file) => ({ rule: ONE_JOB_WRITER.id, file, why: ONE_JOB_WRITER.why }));
 }
 
 // Why: ESLint (max-classes-per-file) only counts the classes; this check reads their names.
@@ -380,8 +395,29 @@ export async function findLogicInViews(root: string): Promise<Violation[]> {
   return found;
 }
 
-const RAW_KID_READ =
-  /\bimport\s*\{[^}]*\b(?:readKidFile|recentSessions)\b[^}]*\}\s*from\s*["'][^"']*persistence\/storage(?:\.ts)?["']|\bstorage\.(?:readKidFile|recentSessions)\(/;
+const KID_DATA_HELPERS = [
+  'readKidFile',
+  'recentSessions',
+  'listKids',
+  'readJob',
+  'inbox',
+  'saveJob',
+  'readWorksheet',
+  'writeWorksheet',
+  'listWorksheets',
+  'worksheetFile',
+  'practiceFile',
+  'sessionPath',
+];
+const HELPER = `\\b(?:${KID_DATA_HELPERS.join('|')})\\b`;
+const KID_DATA_MODULE = `/(?:storage|${['JsonJobRepository', 'JsonWorksheetRepository', 'FileRunningPractices', 'JsonSessionRepository'].join('|')})`;
+const RAW_KID_READS = [
+  new RegExp(`\\bimport\\s*\\{[^}]*${HELPER}[^}]*\\}\\s*from\\s*["'][^"']*${KID_DATA_MODULE}(?:\\.ts)?["']`),
+  new RegExp(`\\bstorage\\.${HELPER}\\(`),
+];
+const RAW_JSON_IN_KID_FOLDER = /\breadJson\b[\s\S]*\bkidFolder\(|\bkidFolder\([\s\S]*\breadJson\b/;
+const readsRawKidData = (source: string) =>
+  RAW_KID_READS.some((pattern) => pattern.test(source)) || RAW_JSON_IN_KID_FOLDER.test(source);
 const REPOSITORY = /^infrastructure\/[^/]+\/Json\w+Repository\.ts$/;
 const RAW_READ_PLACES = [STORAGE, 'infrastructure/persistence/normalize.ts'];
 
@@ -391,27 +427,20 @@ export const RAW_KID_READERS: Record<string, string> = {
 
 export const KID_FILES_THROUGH_REPOSITORIES = {
   id: 'kid-files-through-repositories',
-  why: 'Only repositories and migrations read raw kid files, so every rule about a file sits next to its one reader.',
+  why: 'Only repositories and migrations read raw kid data, so every rule about a file sits next to its one reader.',
 };
 
 export function checkKidFileReads(mainDir: string, named = RAW_KID_READERS): string[] {
   const owners = new Set(kidDataOwners());
   const allowed = (file: string) =>
-    owners.has(file) ||
-    REPOSITORY.test(file) ||
-    RAW_READ_PLACES.includes(file) ||
-    file.startsWith('infrastructure/persistence/migrations/');
-  const readers = tsFiles(mainDir).filter((file) =>
-    RAW_KID_READ.test(fs.readFileSync(path.join(mainDir, file), 'utf8')),
-  );
+    owners.has(file) || REPOSITORY.test(file) || RAW_READ_PLACES.includes(file) || file.startsWith(MIGRATIONS);
+  const readers = tsFiles(mainDir).filter((file) => readsRawKidData(fs.readFileSync(path.join(mainDir, file), 'utf8')));
   const open = readers
     .filter((file) => !allowed(file) && !(file in named))
-    .map(
-      (file) => `${file}: reads raw kid files; read them through a repository (${KID_FILES_THROUGH_REPOSITORIES.id})`,
-    );
+    .map((file) => `${file}: reads raw kid data; read it through a repository (${KID_FILES_THROUGH_REPOSITORIES.id})`);
   const stale = Object.keys(named)
     .filter((file) => !readers.includes(file))
-    .map((file) => `${file}: reads no raw kid file any more; remove it from RAW_KID_READERS`);
+    .map((file) => `${file}: reads no raw kid data any more; remove it from RAW_KID_READERS`);
   return [...open, ...stale];
 }
 

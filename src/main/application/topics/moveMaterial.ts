@@ -8,7 +8,7 @@ import { checkTopicId } from './topicId.ts';
 export const MATERIAL_GONE = 'Dieses Material gibt es nicht mehr. Lade die Seite neu.';
 
 export async function moveMaterial(
-  deps: Pick<TopicDeps, 'goals' | 'content' | 'usage' | 'materials' | 'jobs'>,
+  deps: Pick<TopicDeps, 'goals' | 'content' | 'worksheets' | 'practices' | 'materials' | 'jobs'>,
   book: TopicBook,
   materialId: string,
   topicId: string,
@@ -28,5 +28,5 @@ export async function moveMaterial(
   // Why only approved: waiting material makes its topic current on approval, as in the inbox.
   if (status === 'approved') book.reopen(topic.id);
   book.materialMoved(materialId, topic.id, fromTopicId);
-  await leaveTopic(deps, book, () => deps.goals.load(kidId), fromTopicId, topic.id, job.state.id);
+  await leaveTopic(deps, book, () => deps.goals.load(kidId), fromTopicId, topic.id);
 }

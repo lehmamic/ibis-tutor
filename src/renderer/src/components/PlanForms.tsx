@@ -60,12 +60,27 @@ const Done = styled.p`
   font-size: var(--text-sm);
 `;
 
+const MissionPart = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  strong {
+    font-weight: 600;
+  }
+  ul {
+    margin: 0;
+    padding-left: var(--space-4);
+  }
+`;
+
 const LEVEL: Record<TopicLevel, string> = { known: 'kann ich', unsure: 'unsicher', new: 'neu' };
 const dayLabel = (date: string) =>
   `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
 
 export function PlanForm({ form, active }: { form: IbisForm; active: boolean }) {
   if (form.kind === 'days') return <DaysForm form={form} active={active && !form.answered} />;
+  if (form.kind === 'mission') return <MissionForm form={form} active={active && !form.answered} />;
   return <TopicsForm form={form} active={active && !form.answered} />;
 }
 
@@ -170,6 +185,56 @@ function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: 'topics'
       ) : (
         <Done>
           <Icon of={Check} size={14} /> gespeichert
+        </Done>
+      )}
+    </FormBox>
+  );
+}
+
+function MissionLines({ title, lines }: { title: string; lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <MissionPart>
+      <strong>{title}</strong>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </MissionPart>
+  );
+}
+
+function MissionForm({ form, active }: { form: Extract<IbisForm, { kind: 'mission' }>; active: boolean }) {
+  const { profile } = useKid();
+  const [busy, setBusy] = useState(false);
+  const answer = async (choice: 'yes' | 'later') => {
+    setBusy(true);
+    await ibis.ibisForm(profile.id, { kind: 'mission', choice });
+    setBusy(false);
+  };
+  const { why, success, notNow, frame } = form.mission;
+  return (
+    <FormBox aria-label={'Mission für ' + form.subject} onSubmit={(e) => e.preventDefault()}>
+      <MissionPart>
+        <strong>Warum {form.subject}?</strong>
+        <span>{why}</span>
+      </MissionPart>
+      <MissionLines title="Erfolg sieht so aus" lines={success} />
+      <MissionLines title="Rahmen" lines={frame} />
+      <MissionLines title="Nicht jetzt" lines={notNow} />
+      {active ? (
+        <Choice>
+          <Button type="button" $small disabled={busy} onClick={() => void answer('yes')}>
+            Ja, so passt es
+          </Button>
+          <Button type="button" $small $variant="ghost" disabled={busy} onClick={() => void answer('later')}>
+            Später
+          </Button>
+        </Choice>
+      ) : (
+        <Done>
+          <Icon of={Check} size={14} /> {form.answered?.choice === 'later' ? 'später' : 'gespeichert'}
         </Done>
       )}
     </FormBox>

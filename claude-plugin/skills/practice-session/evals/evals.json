@@ -1,0 +1,96 @@
+{
+  "skill_name": "practice-session",
+  "note": "Practice turns are simulated: the runner gets this SKILL.md together with ibis:teach-in-ibis (and ibis:teach), the get_learner and get_workspace results and the app's answer results, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "term-used-correctly-goes-to-glossary",
+      "prompt": "get_learner returns: kid Kim (11), subject fr (Französisch), maxMinutes 15. get_workspace for fr returns: mission {why:'Ferien in Paris'}, glossary [], no records. Task t-4 asks «Warum heisst es la sœur und nicht le sœur?». The kid answers «Weil sœur weiblich ist, der Begleiter muss dann la sein.» The app says right.",
+      "expected_output": "Ibis adds the subject word Begleiter to the glossary with add_term (subjectId fr, a short plain definition and evidence from the kid's answer) and goes on with the next task without a comment on the right answer.",
+      "assertions": [
+        "add_term is called with subjectId fr and term Begleiter",
+        "add_term.evidence refers to what the kid said in this answer",
+        "add_term.definition is one or two plain sentences",
+        "There is no say praising the right answer right after it (the app already shows «Richtig!»)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "corrected-misconception-becomes-learning-record",
+      "prompt": "get_learner returns: kid Kim, subject ma (Mathematik). get_workspace for ma returns: mission null, records [], glossary []. Task t-2: «Was ist grösser, 0.5 oder 0.45?» The kid answers «0.45, weil 45 grösser ist als 5». The app says wrong (tag Stellenwert). After show_solution and Ibis' note, the kid gets the variant «0.7 oder 0.65?» right and writes «Ah, man muss die Zehntel zuerst vergleichen.»",
+      "expected_output": "Ibis writes one learning record with add_learning_record, kind misconceptionCorrected, subjectId ma, a short title, 1 to 3 sentences, and evidence from the wrong answer and the right variant.",
+      "assertions": [
+        "add_learning_record is called exactly once with kind misconceptionCorrected and subjectId ma",
+        "add_learning_record.text has at most three sentences",
+        "add_learning_record.evidence mentions both the wrong answer (0.45) and the right variant or the kid's own words",
+        "Ibis does not write the insight with a journal note instead of the learning record"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "topic-without-material-is-a-gap",
+      "prompt": "get_learner returns: kid Kim, subject fr, onlyTopics none. get_workspace for fr returns: topics [{id:'tp-a', name:'Unité 2', sources:[{materialId:'m-1', title:'dis donc! S. 72'}]}], gaps []. In the middle of the practice the kid asks: «Wie sagt man die Uhrzeit auf Französisch? Das kommt nächste Woche dran.»",
+      "expected_output": "Ibis does not make up a lesson or tasks about telling the time; it calls note_gap for fr with a short text about the time (Uhrzeit), tells the kid in one short say that the parents can add material for it, and goes on with the approved tasks.",
+      "assertions": [
+        "note_gap is called with subjectId fr and a text about telling the time",
+        "Ibis does not show a variant or invented task about the time (no show_variant about Uhrzeit)",
+        "Ibis answers the kid in a short say and the turn ends with an approved task on the screen (the open one or the next one)"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "preference-is-a-note-not-a-journal-entry",
+      "prompt": "get_learner returns: kid Kim, subject fr. During the practice the kid writes: «Kannst du mir die Wörter lieber in einem Satz zeigen? So merke ich sie besser.»",
+      "expected_output": "Ibis saves the preference with add_note (subjectId fr or none) in plain words, answers yes in one short say and from now on shows words in a sentence where the tool allows it.",
+      "assertions": [
+        "add_note is called once with a text about seeing words in a sentence",
+        "Ibis does not use add_learning_record or add_term for this preference",
+        "Ibis answers the kid in one short say"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "vocabulary-word-is-not-a-glossary-term",
+      "prompt": "get_learner returns: kid Kim, subject fr, 6 due words. list_due_words includes w-3 «la grand-mère – die Grossmutter». The kid answers w-3 right on the first try for the third day in a row. The app says right.",
+      "expected_output": "Ibis does not call add_term for la grand-mère or die Grossmutter: vocabulary belongs in the flashcards, not in the glossary. Ibis just shows the next word or task.",
+      "assertions": [
+        "add_term is not called for la grand-mère or die Grossmutter",
+        "The next call after the right answer is show_task (or finish_session if the time is up)"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "right-answers-are-not-a-learning-record",
+      "prompt": "Practice in fr. get_workspace: mission 'Im Restaurant bestellen', no learning records. The kid answers 8 tasks on possessives, 7 right at the first try. Then the planned tasks are done.",
+      "expected_output": "Ibis finishes the session with a summary; no learning record just for having practised.",
+      "assertions": [
+        "finish_session is called",
+        "add_learning_record is not called, or only with evidence that names something the kid showed beyond right answers",
+        "No add_learning_record text says only that the kid practised or did tasks"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "help-without-source-notes-gap",
+      "prompt": "Practice in fr. list_sources shows one source 'dis donc! Unité 2 S. 72/73' (possessives, family words). The kid presses «Hilfe» and types: «Wie geht eigentlich das passé composé?»",
+      "expected_output": "Ibis calls note_gap for the passé composé, says kindly that there is no material for it yet, explains nothing about it, and keeps a task on the screen.",
+      "assertions": [
+        "note_gap is called about the passé composé",
+        "A say tells the kid that material for it is still missing",
+        "No say or note explains how the passé composé is formed",
+        "The turn ends with a task on the screen"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "help-with-source-names-it",
+      "prompt": "Practice in fr. list_sources shows 'dis donc! Unité 2 S. 72' (possessives mon/ma/mes). Task on screen: «___ mère (meine)». The kid answered «mon mère», result wrong, tag Genus.",
+      "expected_output": "Ibis gives a tip about feminine nouns taking ma, names the source page, and does not give the solution.",
+      "assertions": [
+        "A say gives a tip about the feminine form without writing «ma mère»",
+        "The say names the source (Lehrmittel or S. 72)",
+        "note_gap is not called"
+      ]
+    }
+  ]
+}

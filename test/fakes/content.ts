@@ -1,14 +1,17 @@
 import type { IContentRepository } from '../../src/main/application/abstractions/IContentRepository.ts';
 import type { IJobRepository } from '../../src/main/application/abstractions/IJobRepository.ts';
 import type { IMaterialRepository } from '../../src/main/application/abstractions/IMaterialRepository.ts';
-import type { ITopicUsage, TopicActivity } from '../../src/main/application/abstractions/ITopicUsage.ts';
 import { ContentBook } from '../../src/main/domain/content/ContentBook.ts';
 import type { ContentFiles, Task, Word } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { Session, Subject } from '../../src/main/domain/kids/types.ts';
-import { MaterialEntry, materialView } from '../../src/main/domain/material/MaterialEntry.ts';
+import { MaterialEntry } from '../../src/main/domain/material/MaterialEntry.ts';
 import { MaterialJob } from '../../src/main/domain/material/MaterialJob.ts';
 import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
+import type { Practice } from '../../src/main/domain/practice/Practice.ts';
+import type { PracticeKind } from '../../src/main/domain/practice/types.ts';
+import { SubjectList } from '../../src/main/domain/subjects/SubjectList.ts';
+import type { WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -48,7 +51,9 @@ export class InMemoryJobRepository implements IJobRepository {
   }
 
   async loadAll(kidId: string): Promise<MaterialJob<Job>[]> {
-    return [...this.files.values()].map((file) => this.#known(kidId, file));
+    const onDisk = [...this.files.values()].map((file) => this.#known(kidId, file));
+    const added = [...(this.#loaded.get(kidId)?.values() ?? [])].filter((job) => !onDisk.includes(job));
+    return [...onDisk, ...added];
   }
 
   async save(job: MaterialJob<Job>): Promise<void> {
@@ -154,57 +159,25 @@ export class InMemoryContentRepository
   }
 }
 
-export class InMemoryTopicUsage implements ITopicUsage {
-  sessions: Session[] = [];
-  subjects: Subject[] = [];
-  practising: string[] = [];
-  readonly #jobs: () => Job[];
-  readonly #material: () => MaterialFile[];
-
-  constructor(jobs: () => Job[], material: () => MaterialFile[]) {
-    this.#jobs = jobs;
-    this.#material = material;
-  }
-
-  async usesTopic(
-    _kidId: string,
-    _topics: unknown[],
-    _tasks: readonly unknown[],
-    isHere: (id: string | undefined) => boolean,
-    leavingJob?: string,
-  ): Promise<boolean> {
-    return (
-      this.practising.some(isHere) ||
-      this.#jobs().some(
-        (j) => j.id !== leavingJob && isHere(j.topicId) && j.status !== 'rejected' && j.status !== 'failed',
-      )
-    );
-  }
-
-  async activity(): Promise<TopicActivity> {
-    const jobs = this.#jobs();
-    return {
-      sessions: this.sessions,
-      material: this.#material().map((e) =>
-        materialView(
-          e,
-          jobs.find((j) => j.id === e.jobId),
-        ),
-      ),
-      inbox: jobs,
-      subjects: this.subjects,
-    };
-  }
-}
+type PeekedPractice = { info: { topicIds: string[] } };
 
 export class InMemoryContent {
   readonly jobRepository = new InMemoryJobRepository();
   readonly materials = new InMemoryMaterialRepository(this.jobRepository);
   readonly repository = new InMemoryContentRepository();
-  readonly usage = new InMemoryTopicUsage(
-    () => this.jobs,
-    () => this.entries,
-  );
+  sessions: Session[] = [];
+  subjects: Subject[] = [];
+  practising: string[] = [];
+  sheets: WorksheetRecord[] = [];
+  readonly sessionRepository = { recent: async (): Promise<Session[]> => this.sessions };
+  readonly subjectList = { read: async (kidId: string) => SubjectList.restore(kidId, copy(this.subjects)) };
+  readonly worksheets = { listOpen: async (): Promise<WorksheetRecord[]> => copy(this.sheets) };
+  readonly practices = {
+    peek: async (_kidId: string, kind: PracticeKind): Promise<Practice | null> =>
+      kind === 'ibis' && this.practising.length
+        ? ({ info: { topicIds: [...this.practising] } } satisfies PeekedPractice as unknown as Practice)
+        : null,
+  };
 
   get jobs(): Job[] {
     return [...this.jobRepository.files.values()];
@@ -220,17 +193,5 @@ export class InMemoryContent {
 
   get words(): Word[] {
     return this.repository.words;
-  }
-
-  get sessions(): Session[] {
-    return this.usage.sessions;
-  }
-
-  get subjects(): Subject[] {
-    return this.usage.subjects;
-  }
-
-  get practising(): string[] {
-    return this.usage.practising;
   }
 }

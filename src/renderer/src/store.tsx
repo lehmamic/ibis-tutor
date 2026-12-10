@@ -41,6 +41,7 @@ type KidData = {
   stats: TopicStatsView;
   scopes: PracticeScopesView;
   today: TodaySummary;
+  loads: number;
 };
 
 type KidStore = KidData & {
@@ -129,6 +130,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
         stats: failed(stats) ? {} : stats,
         scopes: failed(scopes) ? (previous?.scopes ?? NO_SCOPES) : scopes,
         today: failed(today) ? (previous?.today ?? NO_TODAY) : today,
+        loads: (previous?.loads ?? 0) + 1,
       };
     });
   }, [kidId]);

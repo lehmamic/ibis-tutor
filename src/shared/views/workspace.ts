@@ -1,0 +1,105 @@
+export type MissionParts = {
+  why: string;
+  success: string[];
+  notNow: string[];
+  frame: string[];
+};
+
+export type ConfirmedBy = 'kid' | 'parents';
+
+export type Mission = MissionParts & { confirmedBy: ConfirmedBy; updated: string };
+
+export type MissionEntry = Mission | { postponed: string };
+
+export type Author = 'ibis' | 'parents';
+
+export type GlossaryTerm = {
+  id: string;
+  subject: string;
+  term: string;
+  definition: string;
+  avoid: string[];
+  evidence: string;
+  created: string;
+  updated: string;
+};
+
+export type ReportedGap = {
+  id: string;
+  subject: string;
+  topicId?: string;
+  text: string;
+  by: Author;
+  created: string;
+  closed?: string;
+};
+
+export type ContactRole = 'teacher' | 'parents' | 'class' | 'other';
+
+export type Contact = {
+  id: string;
+  subject?: string;
+  role: ContactRole;
+  name: string;
+  reach: string;
+};
+
+export type SourceNotesFile = {
+  purposes: Record<string, string>;
+  gaps: ReportedGap[];
+  contacts: Contact[];
+};
+
+export type Note = {
+  id: string;
+  subject?: string;
+  text: string;
+  by: Author;
+  created: string;
+  updated: string;
+};
+
+export type RecordKind = 'understood' | 'priorKnowledge' | 'misconceptionCorrected' | 'missionChanged';
+
+export type LearningRecord = {
+  number: number;
+  subject: string;
+  topicIds: string[];
+  kind: RecordKind;
+  title: string;
+  text: string;
+  evidence?: string;
+  implications?: string;
+  supersededBy?: number;
+  created: string;
+  by: 'ibis' | 'parents' | 'app';
+};
+
+export type WorkspaceSource = { materialId: string; title: string; purpose?: string };
+
+export type WorkspaceTopic = {
+  id: string;
+  name: string;
+  status: 'active' | 'done';
+  objectives: string[];
+  sources: WorkspaceSource[];
+};
+
+export type WorkspaceGap = { id?: string; topicId?: string; topic?: string; text: string; reported: boolean };
+
+export type SubjectWorkspace = {
+  subject: { id: string; name: string };
+  mission: Mission | null;
+  missionPostponed: string | null;
+  frame: { maxMinutes: number; freeDays: number[]; book: string };
+  topics: WorkspaceTopic[];
+  sourcesWithoutTopic: WorkspaceSource[];
+  gaps: WorkspaceGap[];
+  closedGaps: ReportedGap[];
+  contacts: Contact[];
+  records: LearningRecord[];
+  glossary: GlossaryTerm[];
+  notes: Note[];
+};
+
+export type SubjectMissionView = Pick<SubjectWorkspace, 'mission' | 'missionPostponed' | 'gaps'>;

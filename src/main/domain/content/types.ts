@@ -1,4 +1,5 @@
 import type { SubjectId } from '../kids/types.ts';
+import type { FormKind } from '../practice/types.ts';
 
 export type Word = {
   id: string;
@@ -33,6 +34,7 @@ export type Task = {
   jobId?: string;
   materialId?: string;
   topicId?: string;
+  strict?: FormKind[];
 };
 
 export type ContentPlace = { subjectId: string; topicId?: string };

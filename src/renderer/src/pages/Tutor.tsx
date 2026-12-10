@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TutorTaskView, TutorView } from '../../../shared/views/ibis.ts';
+import { FormDiff } from '../components/FormDiff.tsx';
 import { ArrowRight, Check, Icon, Lightbulb, Send, Star, Timer, X } from '../components/Icon.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
@@ -313,7 +314,8 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       )}
       {task.state === 'right' && (
         <Feedback $ok>
-          <strong>Richtig!</strong>
+          <strong>Richtig!{task.note && ` ${task.note}`}</strong>
+          {task.diff && <FormDiff diff={task.diff} />}
           {task.explain && <span>{task.explain}</span>}
         </Feedback>
       )}

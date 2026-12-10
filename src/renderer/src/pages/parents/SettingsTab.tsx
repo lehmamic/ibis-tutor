@@ -197,7 +197,13 @@ function LearnerSettings() {
     });
   }, []);
 
-  async function save(change: { nickname?: string; age?: number; grade?: string; goal?: string; maxMinutes?: number }) {
+  async function save(change: {
+    nickname?: string;
+    age?: number;
+    grade?: string;
+    about?: string;
+    maxMinutes?: number;
+  }) {
     const r = await ibis.updateKid(profile.id, change);
     if (failed(r)) {
       setError(r.error);
@@ -235,12 +241,12 @@ function LearnerSettings() {
         onSave={async (grade) => (await save({ grade }))?.grade}
       />
       <TextSetting
-        name="Ziel"
-        hint="Worauf du hinarbeitest."
-        value={profile.goal}
-        max={60}
-        placeholder="z.B. Prüfung im Juni"
-        onSave={async (goal) => (await save({ goal }))?.goal}
+        name="Über mich"
+        hint="Was Ibis über dich wissen soll."
+        value={profile.about}
+        max={200}
+        placeholder="z.B. mag Fussball und Zeichnen"
+        onSave={async (about) => (await save({ about }))?.about}
       />
       <Setting
         name="Lernzeit pro Tag"

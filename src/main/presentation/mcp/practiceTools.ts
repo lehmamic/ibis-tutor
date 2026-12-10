@@ -10,6 +10,20 @@ import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/comm
 import { getLearnerArgs, GetLearnerQuery } from '../../application/ibis/queries/GetLearner.ts';
 import { listPracticeTasksArgs, ListPracticeTasksQuery } from '../../application/ibis/queries/ListPracticeTasks.ts';
 import { listPracticeWordsArgs, ListPracticeWordsQuery } from '../../application/ibis/queries/ListPracticeWords.ts';
+import {
+  addLearningRecordArgs,
+  AddLearningRecordCommand,
+} from '../../application/records/commands/AddLearningRecord.ts';
+import {
+  listLearningRecordsArgs,
+  ListLearningRecordsQuery,
+} from '../../application/records/queries/ListLearningRecords.ts';
+import { addNoteArgs, AddNoteCommand } from '../../application/workspace/commands/AddNote.ts';
+import { addTermArgs, AddTermCommand } from '../../application/workspace/commands/AddTerm.ts';
+import { noteGapArgs, NoteGapCommand } from '../../application/workspace/commands/NoteGap.ts';
+import { getWorkspaceArgs, GetWorkspaceQuery } from '../../application/workspace/queries/GetWorkspace.ts';
+import { listGlossaryArgs, ListGlossaryQuery } from '../../application/workspace/queries/ListGlossary.ts';
+import { listSourcesArgs, ListSourcesQuery } from '../../application/workspace/queries/ListSources.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
 
 export function registerPracticeTools(server: McpServer, session: ToolSession, ibis: Mediator): void {
@@ -18,7 +32,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'get_learner',
-    "The kid's profile, subjects (level, stumbling blocks, number of tasks and words, due words), exams in the next 4 weeks and the last sessions. Call it first.",
+    "The kid's profile, subjects (level, stumbling blocks, mission in one sentence, open gaps, number of tasks and words, due words), exams in the next 4 weeks and the last sessions. Call it first.",
     getLearnerArgs,
     (args) => ibis.send(GetLearnerQuery, { ...own, args }),
   );
@@ -77,5 +91,61 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
     "End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents. level: the subject's new level, if it should change (at most one step).",
     finishSessionArgs,
     (args) => ibis.send(FinishSessionCommand, { ...own, args }),
+  );
+
+  tool(
+    'get_workspace',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, each topic with its objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
+    getWorkspaceArgs,
+    (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'list_learning_records',
+    'The learning records (Lernprotokoll) of the kid: numbered insights with subject, topics, kind, title, text, evidence and implications. Only active ones unless all is true. subjectId: only that subject.',
+    listLearningRecordsArgs,
+    (a) => ibis.send(ListLearningRecordsQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'add_learning_record',
+    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    addLearningRecordArgs,
+    (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'list_glossary',
+    'The glossary (Glossar) of a subject: subject words the kid uses correctly, with a short definition, words to avoid and evidence.',
+    listGlossaryArgs,
+    (a) => ibis.send(ListGlossaryQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'add_term',
+    'Add a subject word to the glossary, only after the kid used it correctly. definition: 1 to 2 sentences in plain words; avoid: words that mean the same and should not be used; evidence: where the kid used it correctly. Vocabulary of a language (Voci) is not a glossary term and is refused.',
+    addTermArgs,
+    (a) => ibis.send(AddTermCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'list_sources',
+    'The sources (Quellen) of a subject: approved material per topic with its «use for» line, the objectives of each topic, gaps (topics without a source, and gaps you reported) and contacts (teacher, parents, class).',
+    listSourcesArgs,
+    (a) => ibis.send(ListSourcesQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'note_gap',
+    'Report a gap: something the kid needs to learn that has no source yet. topicId: the topic it belongs to, if any. The parents see it.',
+    noteGapArgs,
+    (a) => ibis.send(NoteGapCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'add_note',
+    'Add a note (Notiz) about how the kid likes to learn (not what happened today: that goes into the journal). subjectId: only for that subject.',
+    addNoteArgs,
+    (a) => ibis.send(AddNoteCommand, { ...a, ...own }),
   );
 }

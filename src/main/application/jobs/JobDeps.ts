@@ -7,16 +7,18 @@ import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IKidStore } from '../abstractions/IKidStore.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
-import type { ITopicUsage } from '../abstractions/ITopicUsage.ts';
+import type { IWorksheetRepository } from '../abstractions/IWorksheetRepository.ts';
 
 export type JobDeps = {
-  kids: Pick<IKidStore, 'exists'>;
+  kids: Pick<IKidStore, 'exists' | 'list'>;
   jobs: IJobRepository;
   content: IContentRepository;
-  usage: ITopicUsage;
+  worksheets: Pick<IWorksheetRepository, 'listOpen'>;
+  practices: Pick<IRunningPractices, 'peek'>;
   subjects: ISubjectRepository;
   topics: ITopicRepository;
   goals: IGoalRepository;

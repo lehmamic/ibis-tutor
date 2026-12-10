@@ -54,6 +54,7 @@ import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
 } from '../application/jobs/queries/GetMaterialPrompt.ts';
+import { ListOpenJobsQuery, ListOpenJobsQueryHandler } from '../application/jobs/queries/ListOpenJobs.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
 import {
   CancelAvatarDrawingCommand,
@@ -181,8 +182,14 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetWorksheetCheckPromptQuery,
+  GetWorksheetCheckPromptQueryHandler,
+} from '../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
+import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
+import { workspaceHandlers } from '../application/workspace/workspaceHandlers.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -192,7 +199,6 @@ import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts
 import { setMathPython, setPathReady } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
-import { FileTopicUsage } from '../infrastructure/content/FileTopicUsage.ts';
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
@@ -207,12 +213,17 @@ import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { fileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
+import { JsonGlossaryRepository } from '../infrastructure/persistence/JsonGlossaryRepository.ts';
 import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalRepository.ts';
+import { JsonLearningRecordRepository } from '../infrastructure/persistence/JsonLearningRecordRepository.ts';
+import { JsonMissionRepository } from '../infrastructure/persistence/JsonMissionRepository.ts';
+import { JsonNoteRepository } from '../infrastructure/persistence/JsonNoteRepository.ts';
+import { JsonSourceNotesRepository } from '../infrastructure/persistence/JsonSourceNotesRepository.ts';
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
 import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
-import { HOME, LEGACY_HOME, listKids, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
+import { HOME, LEGACY_HOME, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
 import { JsonFlashcardRepository } from '../infrastructure/practice/JsonFlashcardRepository.ts';
@@ -241,6 +252,7 @@ import { registerPracticeChannels } from './ipc/practiceChannels.ts';
 import { registerSettingsChannels } from './ipc/settingsChannels.ts';
 import { registerTopicChannels } from './ipc/topicChannels.ts';
 import { registerWorksheetChannels } from './ipc/worksheetChannels.ts';
+import { registerWorkspaceChannels } from './ipc/workspaceChannels.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 
 export type Shell = IWindow &
@@ -329,13 +341,18 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const topics = new JsonTopicRepository();
   const content = new JsonContentRepository();
   const subjects = new JsonSubjectRepository();
-  const jobs = new JsonJobRepository();
+  const jobs = new JsonJobRepository(subjects);
   const materials = new JsonMaterialRepository(jobs);
   const sessions = new JsonSessionRepository();
   const flashcards = new JsonFlashcardRepository();
   const days = new JsonDayTimesRepository();
   const progress = new JsonProgressRepository();
-  const usage = new FileTopicUsage({ subjects, sessions, materials });
+  const missions = new JsonMissionRepository();
+  const glossary = new JsonGlossaryRepository();
+  const sourceNotes = new JsonSourceNotesRepository();
+  const notes = new JsonNoteRepository();
+  const records = new JsonLearningRecordRepository();
+  const worksheets = new JsonWorksheetRepository();
   const deps: GoalDeps = {
     goals,
     topics,
@@ -350,7 +367,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
+    sessions,
     materials,
     jobs,
     subjects,
@@ -372,7 +391,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     kids: fileKidStore,
     jobs,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     subjects,
     topics,
     goals,
@@ -416,11 +436,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     materials,
     material: fileMaterialStore,
     jobs,
-    runner,
     subjects,
     topics,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     goals,
     sessions,
     clock: systemClock,
@@ -436,7 +456,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     clock: systemClock,
     startup: startupTimeline,
   };
-  const worksheets = new JsonWorksheetRepository();
   const worksheetDeps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets(screen),
@@ -453,6 +472,21 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
+  const workspaceDeps: WorkspaceDeps = {
+    missions,
+    glossary,
+    sources: sourceNotes,
+    notes,
+    records,
+    topics,
+    subjects,
+    profiles: progress,
+    materials,
+    jobs,
+    content,
+    clock: systemClock,
+    ids: idGenerator,
+  };
   const afterCommit = new AfterCommitQueue(appLogger);
   const ibisDeps: IbisDeps = {
     ...practiceDeps,
@@ -465,6 +499,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ibisEvents: new FileIbisEvents(),
     sheets: worksheetDeps,
     logger: appLogger,
+    workspace: workspaceDeps,
   };
   const behaviors = standardBehaviors({
     logger: appLogger,
@@ -482,6 +517,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       progress,
       flashcards,
       content,
+      missions,
+      glossary,
+      sourceNotes,
+      notes,
+      records,
       materials,
       jobs,
       worksheets,
@@ -535,6 +575,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
+      register(ListOpenJobsQuery, new ListOpenJobsQueryHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(kidDeps)),
@@ -587,7 +628,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
+      register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
+      ...workspaceHandlers(workspaceDeps),
     ],
     behaviors,
   );
@@ -624,6 +667,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerTopicChannels(register, kid);
   registerPracticeChannels(register, kid);
   registerJobChannels(register, kid, () => screen.news('inbox'));
+  registerWorkspaceChannels(register, kid);
 }
 
 // Why: Python (about 110 MB) belongs to this computer, so backups or a move of the data folder must not copy it.
@@ -741,7 +785,7 @@ async function prepareKid(app: Mediator, kidId: string): Promise<void> {
 }
 
 function prepareKids(app: Mediator): Promise<void> {
-  const kidIds = listKids().then((kids) => {
+  const kidIds = fileKidStore.list().then((kids) => {
     const ids = kids.map((kid) => kid.id);
     logs.rememberKids(ids);
     return ids;

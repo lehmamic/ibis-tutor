@@ -239,7 +239,7 @@ function outsideGoals(
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 30,
     freeDays: [],
     stars: 0,
@@ -358,6 +358,25 @@ const QUIET: Record<
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
   'jobs/FinishCheckJob': 'step of a running job',
+  // Why quiet: Ibis reads the subject workspace at the start of every talk, and the parents' corrections are theirs
+  // (ADR-011).
+  'ibis/ProposeMission': "Ibis' own action",
+  'workspace/AddTerm': "Ibis' own action",
+  'workspace/UpdateTerm': "Ibis' own action",
+  'workspace/AnnotateSource': "Ibis' own action",
+  'workspace/NoteGap': "Ibis' own action",
+  'workspace/AddNote': "Ibis' own action",
+  'workspace/UpdateNote': "Ibis' own action",
+  'records/AddLearningRecord': "Ibis' own action",
+  'workspace/SetMission': 'app and parents',
+  'workspace/CorrectTerm': 'app and parents',
+  'workspace/SetSourcePurpose': 'app and parents',
+  'workspace/CloseGap': 'app and parents',
+  'workspace/SaveContact': 'app and parents',
+  'workspace/RemoveContact': 'app and parents',
+  'workspace/SaveNote': 'app and parents',
+  'workspace/RemoveNote': 'app and parents',
+  'records/CorrectLearningRecord': 'app and parents',
 };
 
 const CASES: Record<string, Record<string, unknown>> = {
@@ -380,7 +399,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'practice/FinishPractice': {},
   'jobs/DecideJob': { jobId: 'job-1', approve: true },
   'jobs/ApproveJob': { jobId: 'job-1' },
-  'jobs/RecordJobResult': { jobId: 'job-1', title: 'Unité 2', result: waitingJob('job-1').result },
+  'jobs/RecordJobResult': { jobId: 'job-1', answer: { title: 'Unité 2', ...waitingJob('job-1').result }, pages: 1 },
   'kids/UpdateProfile': { nickname: 'Kimi' },
   'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },
   'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },
@@ -389,12 +408,14 @@ const CASES: Record<string, Record<string, unknown>> = {
   'worksheets/ComposeWorksheet': { sheet: { subject: 'fr', taskIds: ['t-1', 't-2', 't-3', 't-4'] } },
   'worksheets/RecordWorksheetCheck': {
     sheetId: 'ws-r',
-    items: [
-      { n: 1, read: 'mot1', correct: true },
-      { n: 2, read: 'x', correct: false },
-      { n: 3, read: '', correct: null },
-      { n: 4, read: 'mot4', correct: true },
-    ],
+    answer: {
+      items: [
+        { n: 1, read: 'mot1' },
+        { n: 2, read: 'x' },
+        { n: 3, read: '', unsure: true },
+        { n: 4, read: 'mot4' },
+      ],
+    },
   },
   'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
 };

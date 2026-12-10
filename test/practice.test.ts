@@ -41,7 +41,7 @@ async function setUp() {
     avatar: '🦉',
     age: 11,
     grade: '5. Klasse',
-    goal: '',
+    about: '',
     maxMinutes: 20,
     freeDays: [],
     stars: 0,
@@ -119,11 +119,19 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const names = (await client.listTools()).tools.map((t) => t.name);
   assert.deepEqual(names.sort(), [
+    'add_learning_record',
+    'add_note',
+    'add_term',
     'choose_subject',
     'finish_session',
     'get_learner',
+    'get_workspace',
     'list_due_words',
+    'list_glossary',
+    'list_learning_records',
+    'list_sources',
     'list_tasks',
+    'note_gap',
     'say',
     'show_solution',
     'show_task',
@@ -132,6 +140,31 @@ test('Claude leads a session through the ibis tools', async () => {
 
   const learner = JSON.parse((await call('get_learner')).text);
   assert.equal(learner.kid.nickname, 'Kim');
+  assert.equal(JSON.parse((await call('get_workspace', { subjectId: 'fr' })).text).mission, null);
+  assert.match((await call('add_note', { text: 'Mag kurze Runden.', subjectId: 'fr' })).text, /Mag kurze Runden/);
+  assert.equal(
+    (await call('add_learning_record', { subjectId: 'fr', kind: 'understood', title: 'Begleiter', text: 'Kennt le.' }))
+      .text,
+    'Saved as LR-0001.',
+  );
+  assert.deepEqual(
+    JSON.parse((await call('list_learning_records', { subjectId: 'fr' })).text).map((r: { id: string }) => r.id),
+    ['LR-0001'],
+  );
+  const term = await call('add_term', {
+    subjectId: 'fr',
+    term: 'Begleiter',
+    definition: 'Steht vor dem Nomen.',
+    evidence: 'Hat le erklärt.',
+  });
+  assert.equal(term.error, false, term.text);
+  assert.deepEqual(
+    JSON.parse((await call('list_glossary', { subjectId: 'fr' })).text).map((t: { term: string }) => t.term),
+    ['Begleiter'],
+  );
+  assert.equal((await call('note_gap', { subjectId: 'fr', text: 'Uhrzeit' })).error, false);
+  const sources = JSON.parse((await call('list_sources', { subjectId: 'fr' })).text);
+  assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
   assert.equal(learner.subjects[0].dueWords, 1);
 
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);
@@ -467,4 +500,33 @@ test('after a wrong task the solution and the words of Ibis stay until «Weiter�
   assert.deepEqual([view.task?.shownId, view.task?.state, view.task?.notes], [held.shownId, 'ask', undefined]);
   assert.match(toClaude.at(-1)!, /pressed «Weiter»\. Task s2 is on the screen now/);
   host.close();
+});
+
+test('a small form slip counts as right with Ibis and alone, and shows the note', async () => {
+  await setUp();
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
+  const { StartPracticeCommand } = await import('../src/main/application/practice/commands/StartPractice.ts');
+  const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
+  const { host, session, toClaude, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ wordId: 'w-1' });
+  session.turnEnded(true);
+  await ibis.act(KID, { type: 'answer', text: 'la soeur' });
+  const task = session.view().task!;
+  assert.deepEqual([task.state, task.note], ['right', 'Achte noch auf das œ (o und e zusammen).']);
+  assert.ok(task.diff?.given.some((p) => p.mark));
+  assert.match(toClaude.at(-1)!, /right \(small form slip, counted as right: Form: œ/);
+  await ibis.act(KID, { type: 'stop' });
+  host.close();
+
+  const kid = mediatorFor('kid');
+  await kid.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  const { view } = await kid.send(SubmitAnswerCommand, { kidId: KID, text: 'la soeur' });
+  assert.deepEqual(
+    [view?.task?.state, view?.task?.stars, view?.task?.note],
+    ['right', 15, 'Achte noch auf das œ (o und e zusammen).'],
+  );
+  assert.equal(view?.hasNext, false);
+  const end = await kid.send(FinishPracticeCommand, { kidId: KID });
+  assert.deepEqual([end?.right, end?.total], [1, 1]);
 });

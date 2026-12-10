@@ -6,7 +6,7 @@ import { kidId, optionalText } from '../../schemas.ts';
 import { checkAvatar } from '../avatar.ts';
 import type { KidDeps } from '../KidDeps.ts';
 
-const PARENTS_FIELDS = ['age', 'grade', 'goal', 'maxMinutes'] as const;
+const PARENTS_FIELDS = ['age', 'grade', 'about', 'maxMinutes'] as const;
 
 const schema = z.object({
   kidId,
@@ -14,7 +14,7 @@ const schema = z.object({
   avatar: z.unknown().optional(),
   age: z.unknown().optional(),
   grade: optionalText(30),
-  goal: optionalText(60),
+  about: optionalText(200),
   maxMinutes: z.unknown().optional(),
   freeDays: z.unknown().optional(),
 });

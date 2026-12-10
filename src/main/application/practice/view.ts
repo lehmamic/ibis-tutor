@@ -23,6 +23,8 @@ export function practiceView(practice: Practice): PracticeView {
       state: !done ? (run.attempts.length ? 'retry' : 'ask') : right ? 'right' : 'shown',
       ...(last && !last.ok && last.hint ? { appHint: last.hint } : {}),
       ...(right ? { stars: starsOf(run) } : {}),
+      ...(right && last.note ? { note: last.note } : {}),
+      ...(right && last.diff ? { diff: last.diff } : {}),
       ...(done ? { solution: t.solutions[0], explain: t.explain } : {}),
     };
   }

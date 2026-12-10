@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import type { Profile } from '../../../../shared/views/kids.ts';
 import {
+  BookOpen,
   ChevronDown,
   ChevronUp,
   Icon,
@@ -25,8 +26,9 @@ import { KidsTab } from './KidsTab.tsx';
 import { AdminLayout, AdminMain, KidChip, KidChips, ParentName, ParentPicture } from './parents.styled.tsx';
 import { ProgressTab } from './ProgressTab.tsx';
 import { SettingsTab } from './SettingsTab.tsx';
+import { SubjectsTab } from './SubjectsTab.tsx';
 
-type Tab = 'kids' | 'approvals' | 'material' | 'progress' | 'settings';
+type Tab = 'kids' | 'approvals' | 'subjects' | 'material' | 'progress' | 'settings';
 
 type Props = {
   kids: Profile[];
@@ -65,6 +67,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
   const tabs: [Tab, LucideIcon, string][] = [
     ['kids', Users, 'Kinder'],
     ['approvals', Inbox, 'Freigaben'],
+    ['subjects', BookOpen, 'Fächer'],
     ['material', Library, 'Material'],
     ['progress', TrendingUp, 'Fortschritt'],
     ['settings', Settings, 'Einstellungen'],
@@ -155,6 +158,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
       <AdminMain>
         {tab === 'kids' && <KidsTab kids={kids} onLearnAs={onLearnAs} onKidsChanged={onKidsChanged} />}
         {tab === 'approvals' && <ApprovalsTab kids={kids} />}
+        {tab === 'subjects' && perKid(<SubjectsTab />)}
         {tab === 'material' &&
           perKid(
             <>

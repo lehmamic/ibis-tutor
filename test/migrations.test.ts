@@ -921,3 +921,42 @@ test('v7: material entries hold a list of files, jobs lose batch and their own f
   await write(path.join(broken, 'kids/kim/inbox/job-1.json'), '{ not json');
   await run(broken);
 });
+
+test('v8: the profile says about instead of goal, topics get the objectives of approved material; safe to run twice', async () => {
+  const run = (home: string) => MIGRATIONS[7].run({ home, legacyHome: null, log: quiet });
+  const read = async (home: string, file: string) =>
+    JSON.parse(await fs.readFile(path.join(home, 'kids/kim', file), 'utf8'));
+  const home = await tempDir('v8');
+  await write(path.join(home, 'version.json'), { format: 7, app: '1.0.0-alpha.5', migrations: [] });
+  await write(path.join(home, 'kids/kim/profile.json'), { id: 'kim', nickname: 'Kim', goal: 'Gymi' });
+  await write(path.join(home, 'kids/lea/profile.json'), { id: 'lea', nickname: 'Lea', goal: 'x', about: 'mag Pferde' });
+  await write(path.join(home, 'kids/kim/topics.json'), [
+    { id: 'tp-a', subject: 'fr', name: 'Unité 1', status: 'active', created: '', mergedInto: 'tp-b' },
+    { id: 'tp-b', subject: 'fr', name: 'Unité 2', status: 'active', created: '' },
+    { id: 'tp-c', subject: 'fr', name: 'Unité 3', status: 'active', created: '', objectives: ['Schon da.'] },
+    'broken',
+  ]);
+  const job = (id: string, topicId: string, goals: unknown, status = 'approved') =>
+    write(path.join(home, `kids/kim/inbox/${id}.json`), { id, kind: 'material', status, topicId, result: { goals } });
+  await job('job-1', 'tp-a', ['Ich kann zählen.', 7]);
+  await job('job-2', 'tp-b', ['ich kann zählen.', 'Ich kann mich vorstellen.', 'Ich kann zahlen.']);
+  await job('job-3', 'tp-c', ['Neu.']);
+  await job('job-4', 'tp-b', ['Wartet.'], 'waiting');
+  await job('job-5', 'tp-b', 'broken');
+  await write(path.join(home, 'kids/kim/inbox/job-6.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.6', migrations: MIGRATIONS.slice(0, 8), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 8);
+  await run(home);
+  assert.deepEqual(await read(home, 'profile.json'), { id: 'kim', nickname: 'Kim', about: 'Gymi' });
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(home, 'kids/lea/profile.json'), 'utf8')), {
+    id: 'lea',
+    nickname: 'Lea',
+    about: 'mag Pferde',
+  });
+  const topics = await read(home, 'topics.json');
+  assert.deepEqual(topics[1].objectives, ['Ich kann zählen.', 'Ich kann mich vorstellen.', 'Ich kann zahlen.']);
+  assert.equal(topics[0].objectives, undefined);
+  assert.deepEqual(topics[2].objectives, ['Schon da.']);
+});

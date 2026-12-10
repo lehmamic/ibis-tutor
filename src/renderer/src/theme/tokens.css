@@ -147,6 +147,9 @@
   --goal-min: 760px;
   --sheet-row-text-min: 220px;
   --check-size: 22px;
+  --diff-mark-bg: var(--orange-soft);
+  --diff-mark-line: var(--orange);
+  --diff-mark-ink: var(--orange);
   --dot-size: 10px;
   --bar-h: 10px;
   --accent-bar: 4px;

@@ -1,7 +1,7 @@
 import type { Task } from './content.ts';
 import type { SubjectId } from './kids.ts';
 
-export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string };
+export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string; note?: string };
 
 // Why the tasks are saved: a photo of the filled-in sheet is checked against exactly the printed tasks.
 export type WorksheetRecord = {

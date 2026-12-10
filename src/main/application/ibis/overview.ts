@@ -5,6 +5,7 @@ import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
 import { scopeText } from '../topics/scopeText.ts';
+import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 
 const LAST_SESSIONS = 5;
@@ -28,18 +29,20 @@ export async function talkOverview(
   kidId: string,
   page: string,
 ): Promise<{ overview: object; events: IbisEvent[] }> {
-  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan] = await Promise.all([
-    deps.profiles.read(kidId),
-    deps.subjects.read(kidId),
-    deps.record.recentSessions(kidId, LAST_SESSIONS),
-    deps.journal.read(kidId, JOURNAL_LINES),
-    deps.ibisEvents.peek(kidId),
-    deps.sheets.worksheets.list(kidId),
-    deps.topics.read(kidId),
-    deps.goals.read(kidId),
-    deps.record.read(kidId),
-    planOverview(deps, kidId),
-  ]);
+  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan, briefs] =
+    await Promise.all([
+      deps.profiles.read(kidId),
+      deps.subjects.read(kidId),
+      deps.record.recentSessions(kidId, LAST_SESSIONS),
+      deps.journal.read(kidId, JOURNAL_LINES),
+      deps.ibisEvents.peek(kidId),
+      deps.sheets.worksheets.list(kidId),
+      deps.topics.read(kidId),
+      deps.goals.read(kidId),
+      deps.record.read(kidId),
+      planOverview(deps, kidId),
+      missionBriefs(deps.workspace, kidId),
+    ]);
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
@@ -49,6 +52,7 @@ export async function talkOverview(
       nickname: kid.nickname,
       age: kid.age,
       grade: kid.grade,
+      about: kid.about,
       maxMinutes: kid.maxMinutes,
       freeDays: kid.freeDays,
     },
@@ -57,6 +61,7 @@ export async function talkOverview(
       name: s.name,
       level: s.level,
       stumblingBlocks: s.stumblingBlocks,
+      ...briefs[s.id],
       topics: liveTopics(topics)
         .filter((t) => t.subject === s.id)
         .map((t) => ({ id: t.id, name: t.name, status: t.status })),

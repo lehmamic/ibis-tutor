@@ -6,7 +6,7 @@ export type Profile = {
   avatar: string;
   age: number;
   grade: string;
-  goal: string;
+  about: string;
   maxMinutes: number;
   freeDays: number[];
   stars: number;

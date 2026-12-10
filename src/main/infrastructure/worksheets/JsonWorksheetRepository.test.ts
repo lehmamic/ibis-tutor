@@ -25,3 +25,32 @@ test('worksheets are only read with a safe id', async () => {
   await writeWorksheet(KID, sheet);
   assert.equal((await readWorksheet(KID, 'ws-1'))?.code, 'A7K');
 });
+
+test('only listOpen shows the sheets added in the open command, list reads the saved ones', async () => {
+  const { JsonWorksheetRepository } = await import('./JsonWorksheetRepository.ts');
+  const { Worksheet } = await import('../../domain/worksheets/Worksheet.ts');
+  const kid = 'kim-list';
+  const record = (id: string, created: string) => ({
+    id,
+    code: id.toUpperCase(),
+    subject: 'ma',
+    title: 'Blatt',
+    test: false,
+    tasks: [],
+    created,
+  });
+  await writeWorksheet(kid, { ...record('ws-old', '2026-11-01'), status: 'created' });
+  const sheets = new JsonWorksheetRepository();
+  sheets.begin(kid);
+  sheets.add(Worksheet.restore(kid, { ...record('ws-new', '2026-12-01'), status: 'created' }));
+  assert.deepEqual(
+    (await sheets.listOpen(kid)).map((s) => s.id),
+    ['ws-new', 'ws-old'],
+  );
+  assert.deepEqual(
+    (await sheets.list(kid)).map((s) => s.id),
+    ['ws-old'],
+  );
+  sheets.end(kid);
+  await assert.rejects(sheets.listOpen(kid));
+});

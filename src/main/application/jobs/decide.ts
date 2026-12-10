@@ -21,7 +21,7 @@ export async function decideJob(
   if (!approve) {
     job.reject();
     await deps.jobs.save(job);
-    await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId, undefined, job.state.id);
+    await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId);
     return true;
   }
   if (!job.state.subjectId) {
@@ -40,6 +40,7 @@ export async function decideJob(
     });
     job.settleTopic(made.id);
   }
+  book.addObjectives(job.state.topicId, job.state.result?.goals ?? []);
   job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
   const content = await deps.content.load(kidId);
   // Why: the subject counts the material once, not again after a half saved approval that brought all of it.

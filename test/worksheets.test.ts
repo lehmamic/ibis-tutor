@@ -36,7 +36,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   avatar: '🦉',
   age: 11,
   grade: '',
-  goal: '',
+  about: '',
   maxMinutes: 40,
   freeDays: [],
   stars: 0,
@@ -469,8 +469,16 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   sheet.scan = sheet.id + '-scan.jpg';
   await fs.mkdir(path.join(storage.kidFolder(KID), 'worksheets'), { recursive: true });
   await fs.writeFile(path.join(storage.kidFolder(KID), 'worksheets', sheet.scan), 'jpg');
+  const { GetWorksheetCheckPromptQueryHandler } =
+    await import('../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts');
+  const toRead = await new GetWorksheetCheckPromptQueryHandler({
+    jobs: { read: async () => ({ worksheetId: sheet.id }) },
+    worksheets: { read: async () => sheet },
+  } as never).handle({ kidId: KID, jobId: 'job-1' });
+  assert.equal(toRead.checked, false);
+  if (toRead.checked) return;
   let prompt = '';
-  await readScan(KID, sheet, {
+  await readScan(KID, toRead, {
     ask: async (task) => {
       prompt = task.prompt;
       return { ok: true, text: '{}' };
@@ -494,7 +502,7 @@ test('a checked sheet counts like a practice, without the unsure items, and tick
     },
   ]);
   sheet.stepId = 's-ws';
-  const items = check.mergeCheck(sheet, {
+  await check.applyCheck(KID, sheet, {
     code: sheet.code,
     items: [
       { n: 1, read: '100' },
@@ -503,7 +511,6 @@ test('a checked sheet counts like a practice, without the unsure items, and tick
       { n: 4, read: 'mes' },
     ],
   });
-  await check.applyCheck(KID, sheet, items);
   const [saved] = await storage.recentSessions(KID);
   assert.equal(saved.mode, 'worksheet');
   assert.equal(saved.worksheetId, sheet.id);
@@ -723,11 +730,10 @@ test('a free sheet that comes back checked ticks off the matching step', async (
     },
   ]);
   const sheet = await sheets.fallbackWorksheet(KID, { goalId: 'g-1' }, print);
-  const items = check.mergeCheck(sheet, {
+  await check.applyCheck(KID, sheet, {
     code: sheet.code,
     items: sheet.tasks.map((t, i) => ({ n: i + 1, read: i ? t.solutions[0] : '0' })),
   });
-  await check.applyCheck(KID, sheet, items);
   const step = (await storage.readKidFile(KID, 'plan.json', []))[0];
   assert.equal(step.status, 'done');
   assert.equal(step.result?.worksheetId, sheet.id);

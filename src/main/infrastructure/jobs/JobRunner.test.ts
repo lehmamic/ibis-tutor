@@ -34,7 +34,7 @@ test('interrupted jobs are started again at the next start, and never hang', asy
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 20,
     freeDays: [],
     stars: 0,
@@ -115,4 +115,34 @@ test('cancelling aborts the running drawing', async () => {
   const drawing = runner.drawAvatar('a fox', '/data');
   runner.cancelAvatar();
   assert.deepEqual(await drawing, { ok: false, reason: 'cancelled' });
+});
+
+test('a check job for a sheet without a photo marks the sheet as failed', async () => {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { FailWorksheetCheckCommand } = await import('../../application/worksheets/commands/FailWorksheetCheck.ts');
+  const { GetWorksheetCheckPromptQuery, NO_SCAN } =
+    await import('../../application/worksheets/queries/GetWorksheetCheckPrompt.ts');
+  const { KidError } = await import('../../domain/KidError.ts');
+  const kid = 'kim-no-scan';
+  await storage.writeJson(path.join(storage.kidFolder(kid), 'profile.json'), { id: kid });
+  const failed: unknown[] = [];
+  let ended: () => void = () => {};
+  const finished = new Promise<void>((resolve) => (ended = resolve));
+  const mediator = {
+    send: async (type: unknown, input: unknown) => {
+      if (type === StartJobRunCommand) return job('job-9', { kind: 'worksheet-check', worksheetId: 'ws-9' });
+      if (type === GetWorksheetCheckPromptQuery) throw new KidError(NO_SCAN);
+      if (type === FailWorksheetCheckCommand) failed.push(input);
+      return null;
+    },
+  } as unknown as Mediator;
+  const runner = new JobRunner({
+    claude: { ask: () => Promise.reject(new Error('no call expected')) },
+    mode: {} as IAppMode,
+    mediator,
+    logger: new MemoryLogger(),
+  });
+  runner.start(kid, 'job-9', ended);
+  await finished;
+  assert.deepEqual(failed, [{ kidId: kid, sheetId: 'ws-9', error: NO_SCAN }]);
 });

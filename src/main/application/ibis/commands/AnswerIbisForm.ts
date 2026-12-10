@@ -6,7 +6,8 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { saveDayTimes } from '../../goals/dayTimes.ts';
 import { rateTopicLevels } from '../../goals/topicLevels.ts';
 import { kidId } from '../../schemas.ts';
-import { daysReply, type FormReply, topicsReply } from '../forms.ts';
+import { saveMission } from '../../workspace/saveMission.ts';
+import { daysReply, type FormReply, missionReply, topicsReply } from '../forms.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { formAnswer } from '../ibisSchemas.ts';
 
@@ -46,6 +47,11 @@ export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true>
       const saved = await rateTopicLevels(this.deps, kidId, answer.goalId, answer.levels);
       const all = (await this.deps.topics.read(kidId)).list();
       return { answered: saved, ...topicsReply(form, saved, all) };
+    }
+    if (answer.kind === 'mission' && form.kind === 'mission') {
+      if (answer.choice === 'yes') await saveMission(this.deps.workspace, kidId, form.subjectId, form.mission, 'kid');
+      else (await this.deps.workspace.missions.load(kidId)).postpone(form.subjectId, this.deps.clock.today());
+      return { answered: { choice: answer.choice }, ...missionReply(form, answer.choice) };
     }
     throw new Error('Wrong form.');
   }

@@ -3,7 +3,7 @@ import type { Task } from '../content/types.ts';
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { Session, SessionTask } from '../kids/types.ts';
-import { checkNumber, checkWord, simplify } from '../practice/checkAnswer.ts';
+import { checkNumber, type CheckResult, checkWord, simplify } from '../practice/checkAnswer.ts';
 import { starsFor } from '../practice/Practice.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
@@ -23,10 +23,10 @@ export function freeCode(used: ReadonlySet<string>, random: () => number = Math.
 
 const baseId = (t: Task) => t.id.replace(/~w\d+$/, '');
 
-function judge(t: Task, read: string): { ok: boolean; tag?: string } {
+function judge(t: Task, read: string): CheckResult {
   if (t.kind === 'choice') return { ok: simplify(read) === simplify(t.solutions[0]) };
   if (t.kind === 'number') return checkNumber(read, t.solutions[0]);
-  return checkWord(read, t.solutions);
+  return checkWord(read, t.solutions, { subject: t.subject, strict: t.strict });
 }
 
 export type CheckCount = { right: number; total: number; unsure: number[] };
@@ -101,7 +101,7 @@ export class Worksheet extends Entity {
         continue;
       }
       const r = judge(sheet.tasks[n - 1], read);
-      out.set(n, { n, read, correct: r.ok, ...(r.ok || !r.tag ? {} : { tag: r.tag }) });
+      out.set(n, { n, read, correct: r.ok, ...(r.tag ? { tag: r.tag } : {}), ...(r.note ? { note: r.note } : {}) });
     }
     if (!out.size)
       throw new KidError(
@@ -150,6 +150,7 @@ export class Worksheet extends Entity {
     const counted = items.filter((i) => i.correct !== null);
     const right = counted.filter((i) => i.correct).length;
     const unsure = items.filter((i) => i.correct === null).map((i) => i.n);
+    const formNotes = items.flatMap((i) => (i.correct && i.note ? [{ n: i.n, note: i.note }] : []));
     Object.assign(s, { status: 'checked', check: items, sessionFile });
     const event: WorksheetChecked = {
       type: 'WorksheetChecked',
@@ -158,6 +159,7 @@ export class Worksheet extends Entity {
       right,
       total: counted.length,
       unsure,
+      ...(formNotes.length ? { formNotes } : {}),
       ...(step ? { step } : {}),
     };
     this.raise(event);
@@ -180,7 +182,7 @@ export class Worksheet extends Entity {
       level: t.level,
       correct,
       attempts: 1,
-      tag: correct ? undefined : tag || t.topic,
+      tag: correct ? tag : tag || t.topic,
       taskId: baseId(t),
     };
   }
