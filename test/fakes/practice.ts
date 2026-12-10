@@ -172,6 +172,18 @@ export class InMemoryJobRepository implements IJobRepository {
     if (!staged.includes(job)) staged.push(job);
   }
 
+  add(job: MaterialJob<Job>): void {
+    const staged = this.#staged.get(job.id);
+    if (!staged) throw new Error("A job is added only inside a command");
+    this.#loaded.get(job.id)?.push(job);
+    staged.push(job);
+  }
+
+  #next = 100;
+  nextId(): string {
+    return `job-${++this.#next}`;
+  }
+
   pendingEvents(kidId: string): DomainEvent[] {
     return (this.#loaded.get(kidId) ?? []).flatMap((j) => j.takeEvents());
   }

@@ -10,7 +10,8 @@ export interface IJobs {
   addMaterialText(kidId: string, text: string, notify: () => void, context?: MaterialContext): Promise<Job>;
   makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<Job>;
   retryJob(kidId: string, jobId: string, notify: () => void): Promise<void>;
-  returnWorksheet(kidId: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }, notify: () => void): Promise<Job>;
+  // Claude starts on a job that is on disk with status "running" (queued by a command). Returns at once.
+  start(kidId: string, jobId: string, notify: () => void): void;
   drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
   // Jobs Claude works on right now: the data folder may not move meanwhile.
   busyJobs(): number;

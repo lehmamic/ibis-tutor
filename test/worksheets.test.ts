@@ -9,7 +9,7 @@ import type { Task } from "../src/shared/views/content.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-sheets-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const sheets = await import("../src/main/infrastructure/worksheets/worksheets.ts");
+const sheets = await import("./fakes/sheets.ts");
 const { worksheetHtml } = await import("../src/main/infrastructure/worksheets/worksheetHtml.ts");
 
 const KID = "kim-sheets";
@@ -138,7 +138,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
 });
 
 // ---------- Giving a sheet back ----------
-const check = await import("../src/main/infrastructure/worksheets/worksheetCheck.ts");
+const check = await import("./fakes/sheets.ts");
 const jobs = await import("./fakes/jobs.ts");
 
 async function sheetWithTasks() {

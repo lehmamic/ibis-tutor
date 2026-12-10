@@ -17,7 +17,6 @@ export const resumeJobs = (notify: (kidId: string) => void) => jobRunner().resum
 export const approveWaiting = (notify: () => void) => jobRunner().approveWaiting(notify);
 export const busyJobs = () => jobRunner().busyJobs();
 export const retryJob = (kidId: string, jobId: string, notify: () => void) => jobRunner().retryJob(kidId, jobId, notify);
-export const returnWorksheet = (kidId: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }, notify: () => void) => jobRunner().returnWorksheet(kidId, sheetId, file, notify);
 
 export function decide(kidId: string, jobId: string, approve: boolean, newSubject?: { name: string; color: string }): Promise<boolean> {
   parentsLock.unlock();

@@ -70,10 +70,9 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 // Every file belongs to exactly one lock. Whoever changes a file reads it, changes it and writes it
 // under that lock, so no two changes ever overwrite each other:
 //   content (practiceLock)  subjects, topics, words, tasks, flashcards, material.json, inbox/ jobs
-//   plan (UnitOfWork, goals.ts) goals, plan, appointments, days
+//   plan (UnitOfWork)        goals, plan, appointments, days, worksheets/<id>.json (every command takes it)
 //   profile (kid/profile)    profile.json (stars, streak, name …); a practice that ends takes it last
 //   running practice         tutor/alone.json, tutor/current.json (in memory, the file is the copy for a crash)
-//   one worksheet            worksheets/<id>.json (worksheets.ts, worksheetCheck.ts)
 //   events (eventFile.ts)    events.jsonl, events.taking.jsonl; innermost: no other lock is taken while holding it
 // The locks are not re-entrant: a function that holds one calls only the «…Now» versions.
 // Holding two: always content before plan (a topic merge moves goals and steps along), never the other way, and
@@ -81,7 +80,6 @@ export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 export const practiceLock = (kidId: string) => kidId + "/decide";
 export const profileLock = (kidId: string) => kidId + "/profile";
 export const planLock = (kidId: string) => kidId + "/plan";
-export const sheetLock = (kidId: string, sheetId: string) => kidId + "/sheet/" + sheetId;
 export const eventsLock = (kidId: string) => kidId + "/events";
 
 // A kid id only contains lowercase letters, digits and dashes.

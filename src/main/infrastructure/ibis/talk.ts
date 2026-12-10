@@ -15,7 +15,7 @@ import { listWorksheets } from "../worksheets/JsonWorksheetRepository.ts";
 import { takeEvents } from "../events/eventFile.ts";
 import { forget } from "./transcript.ts";
 import { Episode } from "./episode.ts";
-import { createWorksheet, worksheetPdf, type NewWorksheet } from "../worksheets/worksheets.ts";
+import { ComposeWorksheetCommand, type ComposedSheet } from "../../application/worksheets/commands/ComposeWorksheet.ts";
 import { IBIS_PAGES, type IbisPage, type PracticeStart } from "../../../shared/contracts/inputs.ts";
 import { type IbisForm } from "../../../shared/views/ibis.ts";
 import { addDays, toDate, today } from "../../../shared/contracts/dates.ts";
@@ -139,18 +139,8 @@ export class TalkEpisode extends Episode {
   }
 
   // A worksheet for a plan step, or a free one for a goal or subject. The PDF opens, so the kid can print it.
-  async createWorksheet(input: Omit<NewWorksheet, "subject" | "title"> & { subject?: string; title?: string }): Promise<object> {
-    const step = input.stepId ? (await storage.readKidFile(this.kidId, "plan.json", [])).find((s) => s.id === input.stepId) : undefined;
-    if (input.stepId && !step) throw new Error("Unknown step: " + input.stepId);
-    const subject = step?.subject ?? input.subject;
-    if (!subject) throw new Error("Give a stepId or a subject.");
-    const sheet = await createWorksheet(this.kidId, {
-      ...input, subject, title: input.title || step?.title || "Arbeitsblatt", goalId: step?.goalId ?? input.goalId, focus: input.focus ?? step?.focus, minutes: input.minutes ?? step?.minutes,
-      test: input.test ?? step?.kind === "practiceTest",
-    }, this.hooks.print);
-    this.hooks.openFile(worksheetPdf(this.kidId, sheet.id));
-    this.hooks.news();
-    return { id: sheet.id, code: sheet.code, tasks: sheet.tasks.length, test: sheet.test, opened: true };
+  createWorksheet(input: ComposedSheet): Promise<object> {
+    return mediatorFor("ibis").send(ComposeWorksheetCommand, { kidId: this.kidId, sheet: input });
   }
 
   async worksheets(): Promise<object> {

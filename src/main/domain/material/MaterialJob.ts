@@ -2,7 +2,7 @@
 // reject it, and adults approve their own. Only a waiting job is decided, and only once. Approved, it always has a
 // subject and a topic; it tells Ibis what can be practised now.
 import { Entity } from "../Entity.ts";
-import type { MaterialApproved, MaterialNotForGoal } from "./events.ts";
+import type { JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from "./events.ts";
 
 export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
 
@@ -28,6 +28,29 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
 
   static restore<P extends JobProps>(kidId: string, props: P): MaterialJob<P> {
     return new MaterialJob(kidId, props);
+  }
+
+  // A new job, on disk before Claude starts (a crash leaves it "running" and the next start resumes it).
+  static queue<P extends JobProps>(kidId: string, props: P, news: JobNews): MaterialJob<P> {
+    const job = new MaterialJob(kidId, { ...props, status: "running" });
+    job.#queued(news);
+    return job;
+  }
+
+  // «Nochmals versuchen»: only a failed job starts again, with its attempts counted from zero. False: nothing to do.
+  retry(news: JobNews): boolean {
+    const p = this.#props as P & { attempts?: number; error?: string };
+    if (p.status !== "failed") return false;
+    p.attempts = 0;
+    p.status = "running";
+    delete p.error;
+    this.#queued(news);
+    return true;
+  }
+
+  #queued(news: JobNews): void {
+    const event: JobQueued = { type: "JobQueued", jobId: this.#props.id, news };
+    this.raise(event);
   }
 
   get state(): Readonly<P> {

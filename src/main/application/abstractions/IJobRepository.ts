@@ -10,4 +10,8 @@ export interface IJobRepository extends IUnitOfWorkParticipant {
   // null: no such job (or a broken file).
   load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null>;
   save(job: MaterialJob<Job>): Promise<void>;
+  // A new job (MaterialJob.queue), written when the command commits.
+  add(job: MaterialJob<Job>): void;
+  // An id for a new job (job-<number>).
+  nextId(): string;
 }

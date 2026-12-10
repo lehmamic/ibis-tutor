@@ -10,6 +10,8 @@ import type { IKidStore } from "../src/main/application/abstractions/IKidStore.t
 import type { KidDeps } from "../src/main/application/kids/KidDeps.ts";
 import type { SettingsDeps } from "../src/main/application/settings/SettingsDeps.ts";
 import type { MaterialDeps } from "../src/main/application/material/MaterialDeps.ts";
+import type { WorksheetDeps } from "../src/main/application/worksheets/WorksheetDeps.ts";
+import { Worksheet } from "../src/main/domain/worksheets/Worksheet.ts";
 import type { IbisDeps } from "../src/main/application/ibis/IbisDeps.ts";
 import { AddKidCommand, AddKidCommandHandler } from "../src/main/application/kids/commands/AddKid.ts";
 import { RemoveKidCommand, RemoveKidCommandHandler } from "../src/main/application/kids/commands/RemoveKid.ts";
@@ -82,7 +84,6 @@ function world() {
     busyJobs: () => state.busy,
     approveWaiting: async () => { state.approved++; return 0; },
     readMaterial: async () => { if (state.jobFails) throw new Error("job not written"); return {}; },
-    returnWorksheet: async () => ({}),
   };
   const deps = {
     kids, profiles: profileRepo, mode: appMode, ibis, jobs,
@@ -112,6 +113,13 @@ function world() {
     },
     actor, files: { open: () => {} }, library: {},
   };
+  // A sheet that waits to be given back, and the job that will check it.
+  const sheets = {
+    worksheets: { load: async (kidId: string, id: string) => Worksheet.restore(kidId, { id, code: "A2B", subject: "fr", title: "Blatt", test: false, tasks: [], created: TODAY, status: "created" }) },
+    files: { scanName: (id: string) => id + "-scan.jpg", saveScan: async () => {} },
+    jobs: { nextId: () => "job-9", add: () => {} },
+    clock: deps.clock,
+  } as unknown as WorksheetDeps;
   const k = deps as unknown as KidDeps, s = deps as unknown as SettingsDeps, m = deps as unknown as MaterialDeps, i = deps as unknown as IbisDeps;
   const mediator = createMediator(
     [
@@ -129,7 +137,7 @@ function world() {
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
       register(UploadMaterialCommand, new UploadMaterialCommandHandler(m)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(m)),
-      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(m)),
+      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
       register(TalkSayCommand, new TalkSayCommandHandler(i)),
       register(ShowTaskCommand, new ShowTaskCommandHandler(i)),
     ],
