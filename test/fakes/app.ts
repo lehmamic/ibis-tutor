@@ -31,6 +31,7 @@ import {
   RunSetupStepCommand,
   RunSetupStepCommandHandler,
 } from '../../src/main/application/setup/commands/RunSetupStep.ts';
+import { TestClaudeQuery, TestClaudeQueryHandler } from '../../src/main/application/setup/queries/TestClaude.ts';
 import {
   InstallUpdateCommand,
   InstallUpdateCommandHandler,
@@ -224,6 +225,10 @@ export function appMediator() {
       openPythonDownload: () => {
         state.setupSteps.push('pythonDownload');
       },
+      test: async () => {
+        state.setupSteps.push('test');
+        return { ok: true, durationMs: 1200 };
+      },
     },
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     actor,
@@ -264,6 +269,7 @@ export function appMediator() {
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),
       register(InstallUpdateCommand, new InstallUpdateCommandHandler(s)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
+      register(TestClaudeQuery, new TestClaudeQueryHandler(s)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
     ],
     standardBehaviors({

@@ -197,23 +197,6 @@ export const StageText = styled.div`
   }
 `;
 
-// Why: Claude reports no real progress; the bar only fills slowly to show that Ibis is busy.
-export const SlowBar = styled.div<{ $percent: number }>`
-  height: var(--bar-h);
-  border-radius: var(--radius-full);
-  background: var(--sheet);
-  overflow: hidden;
-  &::after {
-    content: '';
-    display: block;
-    height: 100%;
-    width: ${({ $percent }) => $percent + '%'};
-    background: var(--gradient);
-    border-radius: var(--radius-full);
-    transition: width 1s linear;
-  }
-`;
-
 export const Result = styled.div`
   display: grid;
   grid-template-columns: auto 1fr;

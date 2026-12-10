@@ -1,21 +1,14 @@
 import { useEffect, useState } from 'react';
 
+import { failed } from '../../../shared/contracts/api.ts';
 import { AVATAR_GALLERY } from '../../../shared/views/avatars.ts';
+import { AVATAR_EXPECTED_SECONDS, type ClaudeFailure } from '../../../shared/views/setup.ts';
 import { drawAvatar as buildAvatar, shrinkPhoto } from '../lib/avatarDrawer.ts';
+import { CLAUDE_FAILURE_TEXT } from '../lib/claudeFailureText.ts';
 import { svgUrl } from '../lib/svgUrl.ts';
 import { ibis } from '../store.tsx';
-import {
-  DrawingStage,
-  Gallery,
-  GroupTitle,
-  Ideas,
-  Result,
-  SlowBar,
-  StageText,
-  Tabs,
-  Tile,
-} from './AvatarPicker.styled.tsx';
-import { Camera, Check, Icon, Images, RotateCcw, TriangleAlert, WandSparkles } from './Icon.tsx';
+import { DrawingStage, Gallery, GroupTitle, Ideas, Result, StageText, Tabs, Tile } from './AvatarPicker.styled.tsx';
+import { Camera, Check, Icon, Images, RotateCcw, TriangleAlert, WandSparkles, X } from './Icon.tsx';
 import { Button, ButtonLabel, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
 type Tab = 'gallery' | 'draw' | 'photo';
@@ -30,14 +23,6 @@ const IDEAS = [
   'eine Piraten-Katze mit Strohhut auf dem Meer',
   'ein Baby-Drache beim Vulkan',
 ];
-const STEPS = [
-  'Ibis macht eine Skizze …',
-  'Ibis mischt die Farben …',
-  'Ibis malt die Augen zum Glänzen …',
-  'Ibis zeichnet den Hintergrund …',
-  'Gleich fertig, die letzten Striche …',
-];
-const EXPECTED_SECONDS = 40;
 
 type Props = {
   value: string;
@@ -53,22 +38,30 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<string | null>(null);
   const [fallback, setFallback] = useState<string[] | null>(null);
+  const [failure, setFailure] = useState<ClaudeFailure | null>(null);
+
+  function offerFallback(reason: ClaudeFailure) {
+    setFailure(reason);
+    setFallback([0, 1].map((v) => buildAvatar(wish, v).url));
+  }
 
   async function draw() {
     if (!wish.trim() || drawing) return;
     setDrawing(true);
     setDrawn(null);
     setFallback(null);
+    setFailure(null);
     onBusyChange(true);
     try {
       const answer = await ibis.drawAvatar(wish);
-      if (answer.ok) {
+      if (failed(answer)) offerFallback('failed');
+      else if (answer.ok) {
         const url = svgUrl(answer.svg);
         setDrawn(url);
         onChange(url);
-      } else {
-        setFallback([0, 1].map((v) => buildAvatar(wish, v).url));
-      }
+      } else if (answer.reason !== 'cancelled') offerFallback(answer.reason);
+    } catch {
+      offerFallback('failed');
     } finally {
       setDrawing(false);
       onBusyChange(false);
@@ -113,7 +106,7 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
       {tab === 'draw' && (
         <Stack $gap="var(--space-3)" role="tabpanel" aria-label="Ibis zeichnet">
           {drawing ? (
-            <DrawingNow wish={wish} />
+            <DrawingNow wish={wish} onCancel={() => void ibis.cancelAvatar()} />
           ) : (
             <>
               <label htmlFor="avatar-wish">
@@ -136,8 +129,8 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
               </Ideas>
               <Row>
                 <Button type="button" onClick={draw} disabled={!wish.trim()}>
-                  <Icon of={drawn ? RotateCcw : WandSparkles} size={18} />{' '}
-                  {drawn ? 'Nochmals zeichnen' : 'Ibis, zeichne mir das!'}
+                  <Icon of={drawn || failure ? RotateCcw : WandSparkles} size={18} />{' '}
+                  {failure ? 'Nochmals versuchen' : drawn ? 'Nochmals zeichnen' : 'Ibis, zeichne mir das!'}
                 </Button>
               </Row>
             </>
@@ -160,9 +153,13 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
           {!drawing && fallback && (
             <Stack $gap="var(--space-2)">
               <Notice $tone="warm" role="alert">
-                <Icon of={TriangleAlert} size={18} /> Ibis konnte gerade nicht zeichnen. Hier sind zwei Bilder aus dem
-                Baukasten.
+                <Icon of={TriangleAlert} size={18} />
+                <Stack $gap="var(--space-1)">
+                  <strong>Ibis konnte gerade nicht zeichnen. {CLAUDE_FAILURE_TEXT[failure ?? 'failed'].what}</strong>
+                  <span>{CLAUDE_FAILURE_TEXT[failure ?? 'failed'].kid}</span>
+                </Stack>
               </Notice>
+              <Muted $small>Oder nimm eins von diesen zwei Bildern aus dem Baukasten:</Muted>
               <Gallery>
                 {fallback.map((url, i) => (
                   <Choice
@@ -238,18 +235,18 @@ function Choice({
   );
 }
 
-function DrawingNow({ wish }: { wish: string }) {
+function DrawingNow({ wish, onCancel }: { wish: string; onCancel: () => void }) {
   const [seconds, setSeconds] = useState(0);
+  const [cancelling, setCancelling] = useState(false);
   useEffect(() => {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, []);
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const line = 'M30 110 C40 60 70 60 74 90 S100 130 110 90 S120 40 134 56';
-  const step = STEPS[Math.min(STEPS.length - 1, Math.floor(seconds / 7))];
-  const percent = Math.min(95, Math.round((seconds / EXPECTED_SECONDS) * 90));
+  const slow = seconds >= AVATAR_EXPECTED_SECONDS;
   return (
-    <DrawingStage role="status" aria-live="polite" aria-busy="true">
+    <DrawingStage aria-busy="true">
       <svg viewBox="0 0 160 160" aria-hidden="true" className={still ? 'still' : undefined}>
         <rect x="8" y="8" width="144" height="144" rx="18" className="paper" />
         <path d={line} className="line" pathLength={100} strokeDasharray="100" strokeDashoffset={still ? 0 : 100}>
@@ -283,10 +280,30 @@ function DrawingNow({ wish }: { wish: string }) {
         </g>
       </svg>
       <StageText>
-        <strong>{step}</strong>
+        <strong role="status" aria-live="polite">
+          {slow ? 'Das dauert länger als sonst …' : 'Ibis zeichnet dein Bild …'}
+        </strong>
         <Muted $small>«{wish.trim().slice(0, 80)}»</Muted>
-        <SlowBar $percent={percent} />
-        <small>{seconds} s · Das dauert etwa eine halbe Minute. Bitte warte, bis das Bild fertig ist.</small>
+        <small>
+          <span aria-hidden="true">{seconds} s · </span>
+          {slow
+            ? 'Du kannst noch etwas warten oder abbrechen.'
+            : `Meist dauert es etwa ${AVATAR_EXPECTED_SECONDS} Sekunden.`}
+        </small>
+        <Row>
+          <Button
+            type="button"
+            $small
+            $variant="ghost"
+            disabled={cancelling}
+            onClick={() => {
+              setCancelling(true);
+              onCancel();
+            }}
+          >
+            <Icon of={X} size={16} /> {cancelling ? 'Wird abgebrochen …' : 'Abbrechen'}
+          </Button>
+        </Row>
       </StageText>
     </DrawingStage>
   );

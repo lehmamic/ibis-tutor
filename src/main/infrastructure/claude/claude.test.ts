@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
+import { askClaude, endProcess, FORCE_KILL_AFTER_MS, startConversation } from './claude.ts';
+
+const unixOnly = { skip: process.platform === 'win32' };
+const WISH = 'a secret wish about a purple fox';
+
+const FAKE_CLAUDE = `#!/bin/sh
+case "$FAKE_CLAUDE_MODE" in
+  ok) echo '{"type":"result","is_error":false,"result":"<svg></svg>"}' ;;
+  login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
+  crash) echo 'something broke' >&2; exit 3 ;;
+  slow) exec sleep 20 ;;
+  killed) kill -9 $$ ;;
+esac
+`;
+
+function fakeClaude(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-'));
+  const file = path.join(dir, 'claude');
+  fs.writeFileSync(file, FAKE_CLAUDE, { mode: 0o755 });
+  return file;
+}
+
+async function ask(
+  mode: string,
+  more: { timeLimitMs?: number; signal?: AbortSignal; command?: string; folder?: string } = {},
+) {
+  process.env.FAKE_CLAUDE_MODE = mode;
+  const logger = new MemoryLogger();
+  const started = Date.now();
+  const answer = await askClaude({
+    kind: 'avatar',
+    instructions: 'Draw.',
+    prompt: WISH,
+    folder: os.tmpdir(),
+    model: 'sonnet',
+    command: more.command ?? fakeClaude(),
+    logger,
+    ...more,
+  });
+  return { answer, logger, tookMs: Date.now() - started };
+}
+
+const reasonOf = (answer: { ok: boolean; reason?: string }) => (answer.ok ? 'ok' : answer.reason);
+
+test('a good answer is ok and logged as one call without the prompt', unixOnly, async () => {
+  const { answer, logger } = await ask('ok');
+  assert.deepEqual(answer, { ok: true, text: '<svg></svg>' });
+  assert.deepEqual(
+    logger.entries.map((e) => [e.area, e.event, e.fields?.outcome]),
+    [
+      ['claude', 'call.started', undefined],
+      ['claude', 'call.finished', 'ok'],
+    ],
+  );
+  assert.equal(logger.entries[1].fields!.kind, 'avatar');
+  assert.equal(logger.entries[1].fields!.model, 'sonnet');
+  assert.equal(logger.entries[1].fields!.exitCode, 0);
+  assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+});
+
+test('a login problem is notLoggedIn, with the end of stderr in the log', unixOnly, async () => {
+  const { answer, logger } = await ask('login');
+  assert.equal(reasonOf(answer), 'notLoggedIn');
+  const end = logger.at('warn')[0].fields!;
+  assert.equal(end.exitCode, 1);
+  assert.equal(end.stderrTail, 'Not logged in. Please run /login');
+  assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+});
+
+test('another crash is failed', unixOnly, async () => {
+  const { answer } = await ask('crash');
+  assert.equal(reasonOf(answer), 'failed');
+});
+
+test('a call that takes too long ends at the time limit', unixOnly, async () => {
+  const { answer, logger, tookMs } = await ask('slow', { timeLimitMs: 300 });
+  assert.equal(reasonOf(answer), 'timeout');
+  assert.ok(tookMs < 2000, `took ${tookMs} ms`);
+  assert.equal(logger.at('warn')[0].fields!.outcome, 'timeout');
+});
+
+test('a cancel ends the call at once and is logged calmly', unixOnly, async () => {
+  const drawing = new AbortController();
+  setTimeout(() => drawing.abort(), 100);
+  const { answer, logger, tookMs } = await ask('slow', { signal: drawing.signal });
+  assert.equal(reasonOf(answer), 'cancelled');
+  assert.ok(tookMs < 2000, `took ${tookMs} ms`);
+  assert.equal(logger.at('warn').length, 0);
+});
+
+test('a missing claude program is notFound', async () => {
+  const { answer } = await ask('ok', { command: path.join(os.tmpdir(), 'no-such-folder', 'claude') });
+  assert.equal(reasonOf(answer), 'notFound');
+});
+
+test('a missing working folder is not reported as a missing claude program', unixOnly, async () => {
+  const { answer, logger } = await ask('ok', { folder: path.join(os.tmpdir(), 'ibis-no-such-folder', 'kid') });
+  assert.equal(reasonOf(answer), 'failed');
+  assert.equal(answer.ok ? '' : answer.error, 'Claude Code startet nicht.');
+  const end = logger.at('warn')[0].fields!;
+  assert.equal(end.outcome, 'failed');
+  assert.equal(end.spawnCode, 'folderMissing');
+});
+
+test('a conversation killed by a signal is logged as a failure, not ok', unixOnly, async () => {
+  const fakeDir = path.dirname(fakeClaude());
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${fakeDir}${path.delimiter}${oldPath ?? ''}`;
+  process.env.FAKE_CLAUDE_MODE = 'killed';
+  const logger = new MemoryLogger();
+  try {
+    const exitError = await new Promise<string | undefined>((resolve) => {
+      startConversation(
+        {
+          kind: 'talk',
+          instructions: 'Talk.',
+          folder: os.tmpdir(),
+          tools: [],
+          allowed: [],
+          mcpConfig: {},
+          onTurnEnd: () => {},
+          onExit: resolve,
+        },
+        logger,
+      );
+    });
+    assert.ok(exitError);
+    const end = logger.at('warn')[0].fields!;
+    assert.equal(end.outcome, 'failed');
+    assert.equal(end.signal, 'SIGKILL');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
+
+test('a process that ignores SIGTERM is killed for sure', unixOnly, async () => {
+  const child = spawn('/bin/sh', ['-c', "trap '' TERM; while true; do sleep 0.1; done"]);
+  const exited = new Promise<NodeJS.Signals | null>((resolve) => child.on('exit', (_code, signal) => resolve(signal)));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  endProcess(child);
+  const signal = await Promise.race([
+    exited,
+    new Promise((resolve) => setTimeout(() => resolve('still running'), FORCE_KILL_AFTER_MS + 2000)),
+  ]);
+  assert.equal(signal, 'SIGKILL');
+});

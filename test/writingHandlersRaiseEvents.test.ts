@@ -310,6 +310,7 @@ const QUIET: Record<
   'kids/AddKid': 'app and parents',
   'kids/RemoveKid': 'app and parents',
   'kids/DrawAvatar': 'app and parents',
+  'kids/CancelAvatarDrawing': 'app and parents',
   'parents/SetPassword': 'app and parents',
   'parents/LogIn': 'app and parents',
   'parents/LogOut': 'app and parents',

@@ -4,6 +4,10 @@ import { test } from 'node:test';
 
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
+import { AVATAR_TIME_LIMIT_SECONDS } from '../../../shared/views/setup.ts';
+import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
+import type { ClaudeReply, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
+import type { Mediator } from '../../application/abstractions/Mediator.ts';
 
 await useTempIbisHome('ibis-job-runner-');
 const storage = await import('../persistence/storage.ts');
@@ -64,4 +68,51 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   assert.ok(news.length >= 3);
 
   assert.equal(await jobs.resumeJobs(() => {}), 0);
+});
+
+const { JobRunner } = await import('./JobRunner.ts');
+const { MemoryLogger } = await import('../../../../test/fakes/MemoryLogger.ts');
+
+function avatarRunner(answer: (task: ClaudeTask) => Promise<ClaudeReply>) {
+  const asked: ClaudeTask[] = [];
+  const logger = new MemoryLogger();
+  const runner = new JobRunner({
+    claude: { ask: (task) => (asked.push(task), answer(task)) },
+    mode: {} as IAppMode,
+    mediator: {} as Mediator,
+    logger,
+  });
+  return { runner, asked, logger };
+}
+
+test('an avatar is drawn as a short call without tools, with its own time limit', async () => {
+  const { runner, asked } = avatarRunner(async () => ({ ok: true, text: '<svg viewBox="0 0 10 10"></svg>' }));
+  const answer = await runner.drawAvatar('a fox', '/data');
+  assert.equal(answer.ok, true);
+  assert.equal(asked[0].kind, 'avatar');
+  assert.deepEqual(asked[0].tools, []);
+  assert.equal(asked[0].timeLimitMs, AVATAR_TIME_LIMIT_SECONDS * 1000);
+});
+
+test('a picture that is not a usable SVG gives badAnswer, and the log keeps no picture text', async () => {
+  const { runner, logger } = avatarRunner(async () => ({ ok: true, text: 'Here is your fox!' }));
+  assert.deepEqual(await runner.drawAvatar('a fox', '/data'), { ok: false, reason: 'badAnswer' });
+  assert.ok(!JSON.stringify(logger.entries).includes('fox'));
+});
+
+test('a failed call passes its reason on', async () => {
+  const { runner } = avatarRunner(async () => ({ ok: false, error: 'x', reason: 'notLoggedIn' }));
+  assert.deepEqual(await runner.drawAvatar('a fox', '/data'), { ok: false, reason: 'notLoggedIn' });
+});
+
+test('cancelling aborts the running drawing', async () => {
+  const { runner } = avatarRunner(
+    (task) =>
+      new Promise((resolve) =>
+        task.signal!.addEventListener('abort', () => resolve({ ok: false, error: 'x', reason: 'cancelled' })),
+      ),
+  );
+  const drawing = runner.drawAvatar('a fox', '/data');
+  runner.cancelAvatar();
+  assert.deepEqual(await drawing, { ok: false, reason: 'cancelled' });
 });
