@@ -15,7 +15,6 @@ import { sameTopic, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import { makeVariant } from '../claude/clean.ts';
 import { readTopics } from '../content/topics.ts';
-import { eventLog } from '../events/JsonlEventLog.ts';
 import * as storage from '../persistence/storage.ts';
 import { runningPractices } from '../practice/FileRunningPractices.ts';
 import { consoleLogger } from '../system/ConsoleLogger.ts';
@@ -464,15 +463,5 @@ export class PracticeEpisode extends Episode {
 
 export async function recoverPractice(kidId: string): Promise<boolean> {
   const done = await mediatorFor('app').send(FinishPracticeCommand, { kidId, kind: 'ibis', recovered: true });
-  if (!done?.total) return false;
-  const { info, extra } = done;
-  const start = repeatStart({
-    subjectId: info.subjectId ?? undefined,
-    stepId: info.stepId,
-    goalId: info.goalId,
-    topicIds: info.topicIds,
-    again: extra.again as PracticeStart | undefined,
-  });
-  await eventLog.tell(kidId, { type: 'PracticeInterrupted', right: done.right, total: done.total, start });
-  return true;
+  return !!done?.total;
 }

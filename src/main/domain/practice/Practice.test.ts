@@ -167,6 +167,29 @@ test('a practice alone raises PracticeFinished once when it ends with answers', 
   assert.deepEqual(empty.takeEvents(), []);
 });
 
+test('a recovered practice with Ibis raises PracticeInterrupted with the way to start it again', () => {
+  const p = Practice.withIbis('kim', { ...info('learn'), goalId: 'g-1', topicIds: ['tp-a'] });
+  p.put(task('a'));
+  p.answer('la mère');
+  p.put(task('b'), 'a');
+  p.answer('x');
+  p.finish(undefined, true);
+  assert.deepEqual(p.takeEvents(), [{ type: 'PracticeInterrupted', right: 1, total: 2, start: { topicId: 'tp-a' } }]);
+
+  const again = Practice.withIbis('kim', info('learn'), { again: { goalId: 'g-1', wholeSubject: true } });
+  again.put(task('a'));
+  again.answer('x');
+  again.finish(undefined, true);
+  assert.deepEqual(
+    again.takeEvents().map((e) => (e as { start?: unknown }).start),
+    [{ goalId: 'g-1', wholeSubject: true }],
+  );
+
+  const empty = Practice.withIbis('kim', info('learn'));
+  empty.finish(undefined, true);
+  assert.deepEqual(empty.takeEvents(), []);
+});
+
 test('the file keeps everything (round trip), and an old current.json is read', () => {
   const p = alone([word('w1'), word('w2')], 'flashcards');
   p.answer('x');

@@ -78,6 +78,10 @@ import {
 import { ListTasksQuery, ListTasksQueryHandler } from '../application/ibis/queries/ListTasks.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/commands/DecideJob.ts';
+import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
+import { FinishCheckJobCommand, FinishCheckJobCommandHandler } from '../application/jobs/commands/FinishCheckJob.ts';
+import { RecordJobResultCommand, RecordJobResultCommandHandler } from '../application/jobs/commands/RecordJobResult.ts';
+import { StartJobRunCommand, StartJobRunCommandHandler } from '../application/jobs/commands/StartJobRun.ts';
 import { StartQueuedJob } from '../application/jobs/eventHandlers/StartQueuedJob.ts';
 import type { JobDeps } from '../application/jobs/JobDeps.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
@@ -318,10 +322,7 @@ const ibis = new IbisSessions(ibisTools, {
 const runner = new JobRunner({
   claude: new CliClaudeRunner(),
   mode: appMode,
-  approve: (kidId, jobId) => mediatorFor('app').send(ApproveJobCommand, { kidId, jobId }),
-  recordCheck: (kidId, sheetId, items) =>
-    mediatorFor('app').send(RecordWorksheetCheckCommand, { kidId, sheetId, items }),
-  failCheck: (kidId, sheetId, error) => mediatorFor('app').send(FailWorksheetCheckCommand, { kidId, sheetId, error }),
+  mediator: mediatorFor('app'),
 });
 export const jobRunner = (): JobRunner => runner;
 
@@ -468,6 +469,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(practiceDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(jobDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(jobDeps)),
+      register(StartJobRunCommand, new StartJobRunCommandHandler(jobDeps)),
+      register(RecordJobResultCommand, new RecordJobResultCommandHandler(jobDeps)),
+      register(FailJobCommand, new FailJobCommandHandler(jobDeps)),
+      register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(kidDeps)),

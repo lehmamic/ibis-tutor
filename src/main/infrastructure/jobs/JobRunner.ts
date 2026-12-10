@@ -5,46 +5,51 @@ import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
 import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
+import type { Mediator } from '../../application/abstractions/Mediator.ts';
+import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
+import { FailJobCommand } from '../../application/jobs/commands/FailJob.ts';
+import { FinishCheckJobCommand } from '../../application/jobs/commands/FinishCheckJob.ts';
+import { RecordJobResultCommand } from '../../application/jobs/commands/RecordJobResult.ts';
+import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.ts';
+import type { Reading } from '../../application/jobs/recognise.ts';
+import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
+import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
 import { KidError, messageFor } from '../../domain/KidError.ts';
 import type { Profile, Subject } from '../../domain/kids/types.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { liveScope, liveTopics, sameTopic } from '../../domain/topics/scope.ts';
-import { canonical, cleanName } from '../../domain/topics/Topic.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
-import type { WorksheetItemResult } from '../../domain/worksheets/types.ts';
-import { type CheckCount, Worksheet } from '../../domain/worksheets/Worksheet.ts';
+import { Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { jsonFromText } from '../claude/claude.ts';
 import { clean } from '../claude/clean.ts';
-import { findTopic, readTopics } from '../content/topics.ts';
-import { eventLog } from '../events/JsonlEventLog.ts';
-import {
-  kidExists,
-  kidFolder,
-  listKids,
-  locked,
-  practiceLock,
-  readKidFile,
-  recentSessions,
-} from '../persistence/storage.ts';
+import { readTopics } from '../content/topics.ts';
+import { kidExists, kidFolder, listKids, readKidFile, recentSessions } from '../persistence/storage.ts';
 import { readWorksheet } from '../worksheets/JsonWorksheetRepository.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
-import { inbox, readJob, saveJob } from './JsonJobRepository.ts';
+import { inbox, readJob } from './JsonJobRepository.ts';
 import { materialPages, materialTime } from './pdfPages.ts';
 import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
-
-// Why a limit: resumeJobs() restarts interrupted jobs, and a job that crashes the app must not do that forever.
-const MAX_ATTEMPTS = 3;
 
 export type JobRunnerDeps = {
   claude: IClaudeRunner;
   mode: IAppMode;
-  approve: (kidId: string, jobId: string) => Promise<boolean>;
-  recordCheck: (kidId: string, sheetId: string, items: WorksheetItemResult[]) => Promise<CheckCount | null>;
-  failCheck: (kidId: string, sheetId: string, error: string) => Promise<unknown>;
+  mediator: Mediator;
 };
 
-const saveJobLocked = (kidId: string, job: Job) => locked(practiceLock(kidId), () => saveJob(kidId, job));
+type Outcome = { title?: string; result: ReturnType<typeof clean>; reading?: Reading } | { error: string };
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+const readingOf = (data: Record<string, unknown>): Reading => ({
+  subject: text(data.subject),
+  suggestedSubject: text(data.suggestedSubject),
+  topics: Array.isArray(data.topics) ? data.topics.map(String) : [],
+  goalId: text(data.goalId),
+  topic: text(data.topic),
+  suggestedTopic: text(data.suggestedTopic),
+});
 
 export class JobRunner implements IJobs {
   readonly #busy = new Set<string>();
@@ -68,7 +73,7 @@ export class JobRunner implements IJobs {
 
   start(kidId: string, jobId: string, notify: () => void): void {
     readJob(kidId, jobId)
-      .then((job) => (job?.status === 'running' ? this.#run(kidId, job, notify) : undefined))
+      .then((job) => (job?.status === 'running' ? this.#run(kidId, job.id, notify) : false))
       .catch((e) => console.error('[jobs] not started', jobId, e));
   }
 
@@ -85,17 +90,7 @@ export class JobRunner implements IJobs {
     for (const kid of await listKids()) {
       for (const job of await inbox(kid.id)) {
         if (job.status !== 'running') continue;
-        if ((job.attempts || 0) >= MAX_ATTEMPTS) {
-          Object.assign(job, {
-            status: 'failed',
-            error: 'Das hat mehrmals nicht geklappt. Versuch es später nochmals.',
-          });
-          await saveJobLocked(kid.id, job);
-          notify(kid.id);
-          continue;
-        }
-        resumed++;
-        this.#run(kid.id, job, () => notify(kid.id)).catch(() => {});
+        if (await this.#run(kid.id, job.id, () => notify(kid.id))) resumed++;
       }
     }
     return resumed;
@@ -117,93 +112,85 @@ export class JobRunner implements IJobs {
   }
 
   #approve(kidId: string, jobId: string): Promise<boolean> {
-    return this.deps.approve(kidId, jobId).catch((e) => {
+    return this.deps.mediator.send(ApproveJobCommand, { kidId, jobId }).catch((e) => {
       console.error('[jobs] auto approve failed', e);
       return false;
     });
   }
 
-  async #run(kidId: string, job: Job, notify: () => void): Promise<void> {
-    const key = kidId + '/' + job.id;
-    if (this.#busy.has(key)) return;
+  async #run(kidId: string, jobId: string, notify: () => void): Promise<boolean> {
+    const key = kidId + '/' + jobId;
+    if (this.#busy.has(key)) return false;
     this.#busy.add(key);
-    // Why the fallback: jobs from older versions have no kind.
-    const kind = job.kind ?? (job.file || job.text ? 'material' : 'exercises');
+    const job = await this.deps.mediator.send(StartJobRunCommand, { kidId, jobId }).catch((e: unknown) => {
+      if (!(e instanceof KidError)) console.error('[jobs] not started', jobId, e);
+      return null;
+    });
+    const done = () => {
+      this.#busy.delete(key);
+      notify();
+    };
+    if (job?.status !== 'running') {
+      done();
+      return false;
+    }
+    // Why busy until saved: moving the data folder waits for busy jobs.
+    void this.#outcome(kidId, job)
+      .then((outcome) => this.#report(kidId, job, outcome))
+      .catch((e: unknown) => {
+        if (!(e instanceof KidError)) console.error('[jobs] not saved', jobId, e);
+      })
+      .finally(done);
+    return true;
+  }
+
+  async #outcome(kidId: string, job: Job): Promise<Outcome | null> {
     try {
-      job.attempts = (job.attempts || 0) + 1;
-      job.status = 'running';
-      delete job.error;
-      // Why before Claude starts: after a crash the job is still "running" on disk and resumeJobs() starts it again.
-      await saveJobLocked(kidId, job);
-      if (kind === 'worksheet-check') return await this.#check(kidId, job);
+      const kind = job.kind ?? (job.file || job.text ? 'material' : 'exercises');
+      if (kind === 'worksheet-check') {
+        await this.#check(kidId, job);
+        return null;
+      }
       const pages = kind === 'material' && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
-      const result =
+      const answer =
         kind === 'material' ? await this.#materialAnswer(kidId, job, pages) : await this.#exercisesAnswer(kidId, job);
-      const data = result.ok ? jsonFromText(result.text) : null;
-      if (data) {
-        Object.assign(job, {
-          status: 'waiting',
-          title: kind === 'material' ? String(data.title || job.title).slice(0, 120) : job.title,
-          result: clean(data, pages),
-        });
-        if (kind === 'material') await recognise(kidId, job, data);
-      } else
-        Object.assign(job, {
-          status: 'failed',
-          error: result.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : result.error,
-        });
+      const data = answer.ok ? jsonFromText(answer.text) : null;
+      if (!data) return { error: answer.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : answer.error };
+      return kind === 'material'
+        ? { title: text(data.title), result: clean(data, pages), reading: readingOf(data) }
+        : { result: clean(data, pages) };
     } catch (e) {
       // Why: the inbox shows only messages written for people (KidError); the rest goes to the log.
       if (!(e instanceof KidError)) console.error('[jobs]', job.id, e);
-      Object.assign(job, { status: 'failed', error: messageFor(e) });
-    } finally {
-      // Why busy until saved: moving the data folder waits for busy jobs.
-      try {
-        await this.#finish(kidId, job, kind, notify);
-      } finally {
-        this.#busy.delete(key);
-      }
+      return { error: messageFor(e) };
     }
   }
 
-  // Why kidExists: a profile deleted while Claude was working must stay deleted (no empty folder comes back).
-  async #finish(kidId: string, job: Job, kind: string, notify: () => void): Promise<void> {
-    if (!(await kidExists(kidId))) return notify();
-    // Why the content lock: a topic merge or a move waits, or has already run.
-    await locked(practiceLock(kidId), async () => {
-      if (job.topicId) {
-        const topic = await findTopic(kidId, job.topicId);
-        if (topic && topic.subject === job.subjectId) job.topicId = topic.id;
-        // Why not for exercises: they are always for one topic,
-        // so a retry must fail instead of covering the whole subject.
-        else if (kind !== 'exercises') delete job.topicId;
-      }
-      await saveJob(kidId, job);
-    });
-    const { mode } = this.deps;
-    // Why only the adult profile: a kid's material must still wait for the parents.
-    const auto =
-      kind !== 'worksheet-check' && job.status === 'waiting' && mode.isAdults() && mode.isAdultProfile(kidId);
-    const approved = auto && (await this.#approve(kidId, job.id));
-    if (!approved && job.kind === 'material' && job.status === 'waiting')
-      await eventLog.tell(kidId, {
-        type: 'MaterialRead',
-        title: job.title,
-        subject: job.subject,
-        topics: job.topics ?? [],
-        tasks: job.result?.tasks.length ?? 0,
-        adults: mode.isAdults(),
-      });
-    notify();
+  async #report(kidId: string, job: Job, outcome: Outcome | null): Promise<void> {
+    if (!outcome) return;
+    const { mediator } = this.deps;
+    const ids = { kidId, jobId: job.id };
+    if ('error' in outcome) {
+      await mediator.send(FailJobCommand, { ...ids, error: outcome.error });
+      return;
+    }
+    try {
+      await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
+    } catch (e) {
+      if (!(e instanceof KidError)) console.error('[jobs] result not saved', job.id, e);
+      await mediator.send(FailJobCommand, { ...ids, error: messageFor(e) });
+    }
   }
 
   async #check(kidId: string, job: Job): Promise<void> {
+    const { mediator } = this.deps;
+    const finish = (title?: string) => mediator.send(FinishCheckJobCommand, { kidId, jobId: job.id, title });
     const file = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
     if (!file) throw new KidError('Das Arbeitsblatt gibt es nicht mehr.');
     const gone = () => kidExists(kidId).then((there) => !there);
     // Why: the sheet may have been checked already before a crash.
     if (file.status === 'checked') {
-      job.status = 'approved';
+      await finish();
       return;
     }
     const sheet = Worksheet.restore(kidId, file);
@@ -215,23 +202,26 @@ export class JobRunner implements IJobs {
       items = sheet.read(data);
     } catch (e) {
       if (!(await gone()))
-        await this.deps
-          .failCheck(kidId, file.id, e instanceof Error ? e.message : String(e))
+        await mediator
+          .send(FailWorksheetCheckCommand, {
+            kidId,
+            sheetId: file.id,
+            error: e instanceof Error ? e.message : String(e),
+          })
           .catch((err) => console.error('[jobs] check failed, not saved', err));
       throw e;
     }
     if (await gone()) throw new KidError('Das Profil wurde gelöscht.');
     // Why only the id: the command reads the sheet again, it may have changed meanwhile.
-    const counted = await this.deps.recordCheck(kidId, file.id, items);
+    const counted = await mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: file.id, items });
     if (!counted) {
-      job.status = 'approved';
+      await finish();
       return;
     }
     const { right, total, unsure } = counted;
-    Object.assign(job, {
-      status: 'approved',
-      title: `Blatt ${file.code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`,
-    });
+    await finish(
+      `Blatt ${file.code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`,
+    );
   }
 
   async #materialAnswer(kidId: string, job: Job, pages: number): Promise<ClaudeReply> {
@@ -330,49 +320,6 @@ async function materialFiles(kidId: string, job: Job): Promise<string[]> {
   const files = (entry?.files.length ? entry.files : job.file ? [job.file] : []).map((f) => path.basename(f));
   if (!files.length) throw new KidError('Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.');
   return files;
-}
-
-async function recognise(kidId: string, job: Job, data: Record<string, unknown>): Promise<void> {
-  const subjects: Subject[] = await readKidFile(kidId, 'subjects.json', []);
-  const keepSubject = !!job.chosen && !!(job.subjectId || job.suggestedSubject);
-  const keepTopic = keepSubject && job.chosen === 'topic' && !!(job.topicId || job.suggestedTopic);
-  const subject = keepSubject
-    ? subjects.find((s) => s.id === job.subjectId)
-    : subjects.find((s) => s.id === data.subject);
-  job.topics = (Array.isArray(data.topics) ? data.topics : [])
-    .map((t) => String(t).trim().slice(0, 60))
-    .filter(Boolean)
-    .slice(0, 8);
-  if (!keepSubject) {
-    job.subjectId = subject?.id ?? '';
-    job.subject = subject?.name ?? '';
-    const suggested = typeof data.suggestedSubject === 'string' ? data.suggestedSubject.trim().slice(0, 30) : '';
-    if (!subject && suggested) job.suggestedSubject = suggested;
-    else delete job.suggestedSubject;
-  }
-  const goals = await readKidFile(kidId, 'goals.json', []);
-  const goal = goals.find(
-    (g) => g.id === data.goalId && g.status === 'active' && (!subject || g.subject === subject.id),
-  );
-  if (goal) job.goalId = goal.id;
-  else delete job.goalId;
-  if (keepTopic) return;
-  const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
-  // Why never a tag: tags are smaller than a topic.
-  const name = cleanName(typeof data.suggestedTopic === 'string' ? data.suggestedTopic : '');
-  const byId = canonical(await readTopics(kidId), typeof data.topic === 'string' ? data.topic : undefined);
-  const topic =
-    (byId?.subject === subject?.id ? byId : undefined) ??
-    topics.find((t) => name && t.name.localeCompare(name, 'de', { sensitivity: 'base' }) === 0);
-  if (topic && topic.subject === subject?.id) {
-    job.topicId = topic.id;
-    // Why keep the name: if the topic is gone by the approval, it is made again.
-    job.suggestedTopic = topic.name;
-  } else {
-    delete job.topicId;
-    if (name) job.suggestedTopic = name;
-    else delete job.suggestedTopic;
-  }
 }
 
 async function topicBlocks(kidId: string, subject: Subject, topicId: string, topics: TopicProps[]): Promise<string[]> {

@@ -14,3 +14,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-006](006-commands-outside-learning-raise-no-events.md) | Commands outside the child's learning raise no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-007](007-lint-format-and-file-layout.md) | Format with Prettier, check with ESLint, one class per file | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-008](008-no-comments-in-code.md) | Write no comments in code, only "why" comments | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-009](009-jobs-report-through-commands.md) | Background jobs report through commands, only the Ibis conversation writes events by hand | ![Proposed](https://img.shields.io/badge/-Proposed-blue) |

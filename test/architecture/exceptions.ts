@@ -2,6 +2,7 @@
 import type { Exceptions } from './imports.ts';
 
 export const EXCEPTIONS: Exceptions = {
+  'one-job-writer': ['src/main/infrastructure/content/FileTopicContent.ts'],
   'views-no-logic': [
     'src/shared/views/avatars.ts',
     'src/shared/views/newSubject.ts',

@@ -7,11 +7,22 @@ import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
-import { kidFolder, readJson, readKidFile, writeJson } from '../persistence/storage.ts';
+import { kidFolder, readJson, readKidFile, writeFileAtomic } from '../persistence/storage.ts';
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), 'inbox', jobId + '.json');
 
-export const saveJob = (kidId: string, job: Job): Promise<void> => writeJson(jobFile(kidId, job.id), job);
+export const PROFILE_GONE = 'Das Profil wurde gelöscht.';
+
+// Why only the inbox folder is made: a profile deleted while Claude works must stay deleted, so a job saved after
+// that fails instead of bringing the kid's folder back.
+export async function saveJob(kidId: string, job: Job): Promise<void> {
+  try {
+    await writeFileAtomic(jobFile(kidId, job.id), JSON.stringify(job, null, 2), 'only-last');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new KidError(PROFILE_GONE);
+    throw e;
+  }
+}
 
 // Why lastId: two jobs started in the same millisecond must not get the same id.
 let lastId = 0;
@@ -75,7 +86,10 @@ export class JsonJobRepository implements IJobRepository {
     this.#staged.set(kidId, []);
   }
 
+  // Why one entity per job and command: a command that loads a job twice (an auto-approval) must change one object.
   async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
+    const known = this.#loaded.get(kidId)?.find((j) => j.state.id === jobId);
+    if (known) return known;
     const job = await readJob(kidId, jobId);
     if (!job) return null;
     const entity = MaterialJob.restore(kidId, job);

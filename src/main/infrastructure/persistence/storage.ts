@@ -95,8 +95,16 @@ export async function writeJson(file: string, content: unknown): Promise<void> {
 
 // Why temp file, flush, rename: a crash or power cut leaves the old or the new file, never a half written one.
 // Why its own temp name per write: two writes of the same file never share a half written temporary file.
-export async function writeFileAtomic(file: string, data: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
+export async function writeFileAtomic(
+  file: string,
+  data: string,
+  folders: 'make' | 'only-last' = 'make',
+): Promise<void> {
+  if (folders === 'make') await fs.mkdir(path.dirname(file), { recursive: true });
+  else
+    await fs
+      .mkdir(path.dirname(file))
+      .catch((e: NodeJS.ErrnoException) => (e.code === 'EEXIST' ? undefined : Promise.reject(e)));
   const temp = `${file}.${process.pid}-${++tempCount}.tmp`;
   try {
     await fs.writeFile(temp, data, { encoding: 'utf8', flush: FSYNC });
