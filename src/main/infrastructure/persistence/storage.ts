@@ -2,11 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { today } from '../../../shared/contracts/dates.ts';
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
-import { KidError } from '../../domain/KidError.ts';
 import type { Profile, Session } from '../../domain/kids/types.ts';
-import { Progress } from '../../domain/progress/Progress.ts';
 import { resolveHome } from './location.ts';
 import { normalizeKidFile } from './normalize.ts';
 
@@ -194,27 +191,6 @@ export const sessionPath = (id: string, name: string) => {
   if (!/^[\w.-]+\.json$/.test(name)) throw new Error('Invalid session file');
   return path.join(kidFolder(id), 'sessions', name);
 };
-
-export async function recordSession(id: string, session: Session): Promise<Profile> {
-  return (await recordSessionFile(id, session)).profile;
-}
-
-export async function recordSessionFile(id: string, session: Session): Promise<{ profile: Profile; file: string }> {
-  const file = await saveSession(id, session);
-  return { profile: await addStars(id, session), file };
-}
-
-export function addStars(id: string, session: Pick<Session, 'stars' | 'total' | 'correct'>): Promise<Profile> {
-  return locked(profileLock(id), () => addStarsNow(id, session));
-}
-
-async function addStarsNow(id: string, session: Pick<Session, 'stars' | 'total' | 'correct'>): Promise<Profile> {
-  const p = await readKidFile(id, 'profile.json', null as unknown as Profile);
-  if (!p) throw new KidError('Kind nicht gefunden');
-  Progress.restore(id, p).record(session, today());
-  await writeKidFile(id, 'profile.json', p);
-  return p;
-}
 
 export async function recentSessions(id: string, count = 30): Promise<Session[]> {
   const folder = path.join(kidFolder(id), 'sessions');

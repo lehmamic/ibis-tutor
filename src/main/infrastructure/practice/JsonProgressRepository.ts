@@ -4,7 +4,7 @@ import { KidError } from '../../domain/KidError.ts';
 import { KidProfile } from '../../domain/kids/KidProfile.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import { AggregateSessions } from '../persistence/AggregateSessions.ts';
-import { readKidFile, writeKidFile } from '../persistence/storage.ts';
+import { kidExists, readKidFile, writeKidFile } from '../persistence/storage.ts';
 
 type ProfileFiles = { profile: Profile };
 
@@ -26,5 +26,11 @@ export class JsonProgressRepository
   protected restore(kidId: string, files: ProfileFiles): KidProfile {
     if (!files.profile) throw new KidError('Kind nicht gefunden');
     return KidProfile.of(kidId, files.profile);
+  }
+
+  // Why outside a unit of work: a new kid has none yet. An existing profile is never written over.
+  async create(profile: Profile): Promise<void> {
+    if (await kidExists(profile.id)) return;
+    await writeKidFile(profile.id, 'profile.json', profile);
   }
 }

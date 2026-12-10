@@ -10,15 +10,16 @@ type Input = z.output<typeof schema>;
 
 export const MoveMaterialCommand = defineCommand()('MoveMaterial', schema, { contentLock: () => true });
 
-export class MoveMaterialCommandHandler implements RequestHandler<Input, void> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content'>;
+type Deps = Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'materials' | 'jobs'>;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content'>) {
+export class MoveMaterialCommandHandler implements RequestHandler<Input, void> {
+  private readonly deps: Deps;
+
+  constructor(deps: Deps) {
     this.deps = deps;
   }
 
   async handle({ kidId, materialId, topicId }: Input): Promise<void> {
-    const book = await this.deps.topics.load(kidId);
-    await moveMaterial(this.deps.content, book, () => this.deps.goals.load(kidId), materialId, topicId);
+    await moveMaterial(this.deps, await this.deps.topics.load(kidId), materialId, topicId);
   }
 }

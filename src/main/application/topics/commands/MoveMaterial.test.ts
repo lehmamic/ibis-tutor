@@ -69,3 +69,16 @@ test('MoveMaterial: the empty topic Ibis made goes away, or into the target when
     /liest dieses Material noch/,
   );
 });
+
+test('MoveMaterial: moving material to the topic it is already in changes nothing', async () => {
+  const w = topicMediator();
+  w.topics.topics.push(topic('tp-ibis', 'fr', { fromMaterial: true }));
+  addMaterial(w.content, 'm-1', 'fr', 'tp-ibis', 'waiting');
+  await w.as('kid').send(MoveMaterialCommand, { kidId: KID, materialId: 'm-1', topicId: 'tp-ibis' });
+  assert.deepEqual(
+    w.topics.topics.map((t) => t.id),
+    ['tp-ibis'],
+  );
+  assert.equal(w.content.jobs[0].topicId, 'tp-ibis');
+  assert.deepEqual(w.told(), []);
+});

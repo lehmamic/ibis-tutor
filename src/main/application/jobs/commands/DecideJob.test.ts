@@ -27,7 +27,13 @@ test('approved: words and tasks go into practising once, and Ibis hears what can
   const w = jobMediator({ topicId: 'tp-a' });
   assert.equal(await w.decide(), true);
   assert.equal(await w.decide(), false);
-  assert.deepEqual(w.jobContent.added, ['job-1']);
+  assert.deepEqual(
+    [...w.content.words, ...w.content.tasks].map((x) => [x.jobId, x.topicId]),
+    [
+      ['job-1', 'tp-a'],
+      ['job-1', 'tp-a'],
+    ],
+  );
   assert.deepEqual([w.job().status, w.job().topicId], ['approved', 'tp-a']);
   assert.deepEqual(w.raised().map(eventText), [
     'The parents approved material "Unité 2" (Französisch): 1 tasks and 1 words can be practised now.',
@@ -74,7 +80,7 @@ test('rejected: nothing is added, and a topic only this material made goes away'
   const w = jobMediator({ topicId: 'tp-x' });
   assert.equal(await w.decide({ approve: false }), true);
   assert.equal(w.job().status, 'rejected');
-  assert.deepEqual(w.jobContent.added, []);
+  assert.deepEqual([w.content.words, w.content.tasks], [[], []]);
   assert.ok(!w.topics.topics.some((t) => t.id === 'tp-x'));
   const kept = jobMediator({ topicId: 'tp-a' });
   await kept.decide({ approve: false });
@@ -89,12 +95,12 @@ test('approval writes the topic first: when the topics fail to save, the job sti
   };
   await assert.rejects(w.decide(), /disk full/);
   assert.equal(w.job().status, 'waiting');
-  assert.deepEqual(w.jobContent.added, []);
+  assert.deepEqual([w.content.words, w.content.tasks], [[], []]);
   assert.ok(!w.topics.topics.some((t) => t.name === 'Familie'));
 
   w.topics.commit = commit;
   assert.equal(await w.decide(), true);
-  assert.deepEqual(w.jobContent.added, ['job-1']);
+  assert.deepEqual([w.content.words.length, w.content.tasks.length], [1, 1]);
   assert.equal(w.topics.topics.filter((t) => t.name === 'Familie').length, 1);
   assert.equal(w.topics.topics.find((t) => t.id === w.job().topicId)?.name, 'Familie');
 });

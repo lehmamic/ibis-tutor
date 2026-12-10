@@ -81,7 +81,7 @@ test("the adults' own material waits for ApproveJob, without MaterialRead", asyn
   await w.record({ reading: { subject: 'fr', topic: 'tp-a' } });
   assert.equal(w.job().status, 'waiting');
   assert.ok(w.job().result);
-  assert.deepEqual(w.jobContent.added, []);
+  assert.deepEqual([...w.content.words, ...w.content.tasks], []);
   assert.deepEqual(w.raised(), []);
 
   const kid = running();

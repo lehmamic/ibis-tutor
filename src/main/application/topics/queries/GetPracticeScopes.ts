@@ -33,17 +33,18 @@ function area({ topics, tasks, words }: Kid, subject: string, topicIds: string[]
 export const GetPracticeScopesQuery = defineQuery<PracticeScopesView>()('GetPracticeScopes', schema);
 
 export class GetPracticeScopesQueryHandler implements RequestHandler<Input, PracticeScopesView> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content'>;
+  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content'>) {
+  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>) {
     this.deps = deps;
   }
 
   async handle({ kidId }: Input): Promise<PracticeScopesView> {
-    const [book, goals, content] = await Promise.all([
+    const [book, goals, content, { subjects }] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
+      this.deps.usage.activity(kidId),
     ]);
     const kid: Kid = { topics: book.list(), tasks: content.tasks, words: content.words };
     const of = <T>(list: readonly T[], key: (x: T) => string, make: (x: T) => PracticeScopeView) =>
@@ -65,7 +66,7 @@ export class GetPracticeScopesQueryHandler implements RequestHandler<Input, Prac
         (t) => area(kid, t.subject, liveScope(kid.topics, [t.id])),
       ),
       subjects: of(
-        content.subjects,
+        subjects,
         (s) => s.id,
         (s) => area(kid, s.id, []),
       ),

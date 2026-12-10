@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { IJobContent } from '../../application/abstractions/IJobContent.ts';
 import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { KidError } from '../../domain/KidError.ts';
@@ -73,28 +72,33 @@ export async function inbox(kidId: string): Promise<Job[]> {
 }
 
 export class JsonJobRepository implements IJobRepository {
-  readonly #content: Pick<IJobContent, 'addToPractice'>;
-  readonly #loaded = new Map<string, MaterialJob<Job>[]>();
+  readonly #loaded = new Map<string, Map<string, MaterialJob<Job>>>();
   readonly #staged = new Map<string, MaterialJob<Job>[]>();
 
-  constructor(content: Pick<IJobContent, 'addToPractice'>) {
-    this.#content = content;
-  }
-
   begin(kidId: string): void {
-    this.#loaded.set(kidId, []);
+    this.#loaded.set(kidId, new Map());
     this.#staged.set(kidId, []);
   }
 
   // Why one entity per job and command: a command that loads a job twice (an auto-approval) must change one object.
+  #known(kidId: string, job: Job): MaterialJob<Job> {
+    const loaded = this.#loaded.get(kidId);
+    const known = loaded?.get(job.id);
+    if (known) return known;
+    const entity = MaterialJob.restore(kidId, job);
+    loaded?.set(job.id, entity);
+    return entity;
+  }
+
   async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
-    const known = this.#loaded.get(kidId)?.find((j) => j.state.id === jobId);
+    const known = this.#loaded.get(kidId)?.get(jobId);
     if (known) return known;
     const job = await readJob(kidId, jobId);
-    if (!job) return null;
-    const entity = MaterialJob.restore(kidId, job);
-    this.#loaded.get(kidId)?.push(entity);
-    return entity;
+    return job && this.#known(kidId, job);
+  }
+
+  async loadAll(kidId: string): Promise<MaterialJob<Job>[]> {
+    return (await inbox(kidId)).map((job) => this.#known(kidId, job));
   }
 
   async save(job: MaterialJob<Job>): Promise<void> {
@@ -106,7 +110,7 @@ export class JsonJobRepository implements IJobRepository {
   add(job: MaterialJob<Job>): void {
     const staged = this.#staged.get(job.id);
     if (!staged) throw new Error('A job is added only inside a command');
-    this.#loaded.get(job.id)?.push(job);
+    this.#loaded.get(job.id)?.set(job.state.id, job);
     staged.push(job);
   }
 
@@ -115,16 +119,11 @@ export class JsonJobRepository implements IJobRepository {
   }
 
   pendingEvents(kidId: string): DomainEvent[] {
-    return (this.#loaded.get(kidId) ?? []).flatMap((j) => j.takeEvents());
+    return [...(this.#loaded.get(kidId)?.values() ?? [])].flatMap((j) => j.takeEvents());
   }
 
-  // Why this order (after the topics, content first, the job last): a job is approved on disk only once its topic
-  // and its content are there; a failed save leaves it waiting, to be decided again.
   async commit(kidId: string): Promise<void> {
-    for (const job of this.#staged.get(kidId) ?? []) {
-      if (job.state.status === 'approved' && job.state.result) await this.#content.addToPractice(kidId, job.state);
-      await saveJob(kidId, job.state);
-    }
+    for (const job of this.#staged.get(kidId) ?? []) await saveJob(kidId, job.state);
   }
 
   end(kidId: string): void {

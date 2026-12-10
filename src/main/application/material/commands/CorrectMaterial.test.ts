@@ -46,6 +46,7 @@ test('approved material moved to another subject takes its content, count and to
   w.record.content.subjects = subjects;
   w.jobs.files.set('job-1', { ...waitingJob('job-1'), status: 'approved', topicId: 'tp-a' });
   mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
+  w.content.words.push({ id: 'w-1', subject: 'fr', question: 'q', answer: 'a', materialId: 'm-1', topicId: 'tp-a' });
   w.actor.parentsOpen = true;
   const entry = await mediator.send(CorrectMaterialCommand, {
     kidId: KID,
@@ -54,7 +55,10 @@ test('approved material moved to another subject takes its content, count and to
   });
   const made = w.topics.topics.find((t) => t.subject === 'ma')!;
   assert.deepEqual([entry.subject, entry.topicId, made.name], ['ma', made.id, 'tp-a']);
-  assert.deepEqual(mw.store.moved, [{ materialId: 'm-1', to: { subjectId: 'ma', topicId: made.id } }]);
+  assert.deepEqual(
+    w.content.words.map((x) => [x.subject, x.topicId]),
+    [['ma', made.id]],
+  );
   const counts = Object.fromEntries((w.record.content.subjects as Subject[]).map((s) => [s.id, s.material]));
   assert.deepEqual([counts.fr, counts.ma], [0, 1]);
 });
