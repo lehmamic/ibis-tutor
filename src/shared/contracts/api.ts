@@ -11,6 +11,17 @@ import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicStatsView } from '../views/topicStats.ts';
 import type { WorksheetListItem, WorksheetRecord } from '../views/worksheets.ts';
 import type {
+  Contact,
+  ContactRole,
+  GlossaryTerm,
+  LearningRecord,
+  Mission,
+  MissionParts,
+  Note,
+  ReportedGap,
+  SubjectWorkspace,
+} from '../views/workspace.ts';
+import type {
   IbisFormAnswer,
   KidChanges,
   MaterialChange,
@@ -156,6 +167,27 @@ export type IbisApi = {
   aloneNext: (id: string) => Promise<Maybe<PracticeView>>;
   aloneFinish: (id: string) => Promise<Maybe<PracticeEndView | null>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
+  workspace: (id: string, subjectId: string) => Promise<Maybe<SubjectWorkspace>>;
+  setMission: (id: string, subjectId: string, mission: MissionParts) => Promise<Maybe<Mission>>;
+  correctTerm: (
+    id: string,
+    termId: string,
+    change: { remove?: boolean; term?: string; definition?: string; avoid?: string[]; evidence?: string },
+  ) => Promise<Maybe<GlossaryTerm | null>>;
+  setSourcePurpose: (id: string, materialId: string, purpose: string) => Promise<Maybe<string>>;
+  closeGap: (id: string, gapId: string) => Promise<Maybe<ReportedGap>>;
+  saveContact: (
+    id: string,
+    contact: { contactId?: string; subjectId?: string; role: ContactRole; name: string; reach: string },
+  ) => Promise<Maybe<Contact>>;
+  removeContact: (id: string, contactId: string) => Promise<Maybe<true>>;
+  saveNote: (id: string, note: { noteId?: string; subjectId?: string; text: string }) => Promise<Maybe<Note>>;
+  removeNote: (id: string, noteId: string) => Promise<Maybe<true>>;
+  correctRecord: (
+    id: string,
+    number: number,
+    change: { title?: string; text?: string; evidence?: string; implications?: string },
+  ) => Promise<Maybe<LearningRecord>>;
   updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;

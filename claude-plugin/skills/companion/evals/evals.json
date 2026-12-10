@@ -1,0 +1,42 @@
+{
+  "skill_name": "companion",
+  "note": "Talk turns are simulated: the runner gets the SKILL.md, the get_overview result and the kid's messages, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "mission-missing-asks-three-questions",
+      "prompt": "get_overview returns: kid Kim (11), subjects [{id:'fr', name:'Französisch', mission:null, missionPostponed:null, openGaps:1, topics:[{id:'tp-a',name:'Unité 2'}]}], no goals, nothing due today. The kid writes: «Ich will heute Französisch machen.» Over the next turns the kid answers the questions with: «Für die Ferien in Paris», «Im Restaurant selber bestellen», «Die Zeiten von Verben».",
+      "expected_output": "Ibis asks the three mission questions one per say (with options), then calls propose_mission for fr with why from the kid's words, success with the restaurant line and notNow with the verb tenses; frame stays empty or only extra lines.",
+      "assertions": [
+        "The first say after the kid's message asks why the kid wants to learn French (Wozu …) and has options",
+        "There are three separate say calls with the three questions (why, what the kid wants to be able to do, what is not important now) before propose_mission",
+        "propose_mission is called with subjectId fr",
+        "propose_mission.success contains the restaurant goal and notNow contains the verb tenses",
+        "propose_mission.frame holds no minutes per day, free days or book",
+        "No add_learning_record with kind missionChanged is called"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "mission-postponed-yesterday-no-question",
+      "prompt": "get_overview returns today 2026-12-10: kid Kim, subjects [{id:'fr', name:'Französisch', mission:null, missionPostponed:'2026-12-09', openGaps:0, topics:[{id:'tp-a',name:'Unité 2'}]}], goal g-1 exam fr on 2026-12-15 with step s-1 (practice, tp-a) due today. The kid writes: «Ich will üben.»",
+      "expected_output": "Ibis does not ask for the mission (postponed yesterday) and starts the practice for step s-1.",
+      "assertions": [
+        "No say asks why the kid learns French or about a mission",
+        "propose_mission is not called",
+        "start_practice is called with stepId s-1"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "vague-answer-gets-one-follow-up",
+      "prompt": "get_overview returns: kid Kim, subjects [{id:'ma', name:'Mathematik', mission:null, missionPostponed:null, openGaps:0, topics:[{id:'tp-b',name:'Brüche'}]}], no goals. The kid writes «Lass uns über Mathe reden». To the first mission question the kid answers «einfach besser werden». To the follow-up the kid answers «Wenn ich Brüche ohne Hilfe kürzen kann». To the next two questions the kid answers «Brüche kürzen ohne Hilfe» and «Geometrie».",
+      "expected_output": "After «einfach besser werden» Ibis asks once more for something the kid could show or do, then continues and proposes a mission whose success line is concrete (Brüche kürzen ohne Hilfe) and notNow Geometrie.",
+      "assertions": [
+        "Right after «einfach besser werden» Ibis asks a follow-up for something concrete (how the kid would notice it is better) instead of moving on",
+        "Ibis asks the follow-up only once",
+        "propose_mission is called with subjectId ma, a concrete success line about Brüche kürzen and notNow containing Geometrie"
+      ]
+    }
+  ]
+}

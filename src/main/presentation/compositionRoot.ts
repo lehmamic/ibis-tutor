@@ -239,6 +239,7 @@ import { registerPracticeChannels } from './ipc/practiceChannels.ts';
 import { registerSettingsChannels } from './ipc/settingsChannels.ts';
 import { registerTopicChannels } from './ipc/topicChannels.ts';
 import { registerWorksheetChannels } from './ipc/worksheetChannels.ts';
+import { registerWorkspaceChannels } from './ipc/workspaceChannels.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 
 export type Shell = IWindow &
@@ -632,6 +633,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerTopicChannels(register, kid);
   registerPracticeChannels(register, kid);
   registerJobChannels(register, kid, () => screen.news('inbox'));
+  registerWorkspaceChannels(register, kid);
 }
 
 // Why: Python (about 110 MB) belongs to this computer, so backups or a move of the data folder must not copy it.
