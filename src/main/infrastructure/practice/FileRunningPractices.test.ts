@@ -12,7 +12,7 @@ process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-running-pr
 const { FileRunningPractices } = await import('./FileRunningPractices.ts');
 
 const KID = 'kim';
-const silentLogger = { debug: () => {}, error: () => {} };
+const silentLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 const info = (startedAt: string) => ({ mode: 'learn' as const, subjectId: 'fr', topicIds: [], startedAt });
 
 async function savedPractice() {

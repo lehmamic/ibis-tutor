@@ -5,6 +5,8 @@ import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts
 import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
+import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
+import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
@@ -51,6 +53,13 @@ import type { KidDeps } from '../application/kids/KidDeps.ts';
 import { ListKidsQuery, ListKidsQueryHandler } from '../application/kids/queries/ListKids.ts';
 import { ListSessionsQuery, ListSessionsQueryHandler } from '../application/kids/queries/ListSessions.ts';
 import { ReadKidFileQuery, ReadKidFileQueryHandler } from '../application/kids/queries/ReadKidFile.ts';
+import { OpenLogCommand, OpenLogCommandHandler } from '../application/logging/commands/OpenLog.ts';
+import {
+  ReportRendererErrorCommand,
+  ReportRendererErrorCommandHandler,
+} from '../application/logging/commands/ReportRendererError.ts';
+import { SaveLogCommand, SaveLogCommandHandler } from '../application/logging/commands/SaveLog.ts';
+import type { LoggingDeps } from '../application/logging/LoggingDeps.ts';
 import {
   AddMaterialTextCommand,
   AddMaterialTextCommandHandler,
@@ -179,6 +188,7 @@ import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
+import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { fileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
@@ -186,7 +196,7 @@ import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalReposi
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
-import { migrate, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
+import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
 import { HOME, LEGACY_HOME, listKids, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
@@ -197,7 +207,7 @@ import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
 import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
-import { consoleLogger } from '../infrastructure/system/ConsoleLogger.ts';
+import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
 import { createUpdater, type UpdateEngine, type Updater } from '../infrastructure/updates/updates.ts';
 import { fileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
@@ -207,6 +217,7 @@ import { registerGoalChannels } from './ipc/goalChannels.ts';
 import { registerIbisChannels } from './ipc/ibisChannels.ts';
 import { registerJobChannels } from './ipc/jobChannels.ts';
 import { registerKidChannels } from './ipc/kidChannels.ts';
+import { registerLogChannels } from './ipc/logChannels.ts';
 import { registerMaterialChannels } from './ipc/materialChannels.ts';
 import { registerPracticeChannels } from './ipc/practiceChannels.ts';
 import { registerSettingsChannels } from './ipc/settingsChannels.ts';
@@ -228,6 +239,7 @@ const NO_SHELL: Shell = {
   applyTheme() {},
   restart() {},
   pickFolder: async () => null,
+  saveFileAs: async () => null,
   open() {},
   print: async () => Buffer.from(''),
 };
@@ -244,6 +256,7 @@ const screen: Shell = {
   applyTheme: (t) => shell.applyTheme(t),
   restart: (ms) => shell.restart(ms),
   pickFolder: () => shell.pickFolder(),
+  saveFileAs: (name) => shell.saveFileAs(name),
   open: (file) => shell.open(file),
   print: (html) => shell.print(html),
 };
@@ -273,7 +286,7 @@ const ibis = new IbisSessions(ibisTools, {
   push: (kidId, view) => screen.send('ibis', kidId, view),
   openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
   recheckClaude: () => {
-    tools?.check().catch(() => {});
+    tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
   },
 });
 
@@ -281,6 +294,7 @@ const runner = new JobRunner({
   claude: new CliClaudeRunner(),
   mode: appMode,
   mediator: mediatorFor('app'),
+  logger: appLogger,
 });
 export const jobRunner = (): JobRunner => runner;
 
@@ -367,7 +381,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     access,
     updates,
     setup,
-    logger: consoleLogger,
+    logger: appLogger,
   };
   const materialDeps: MaterialDeps = {
     materials,
@@ -385,6 +399,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
   };
   const subjectDeps: SubjectDeps = { subjects };
+  const loggingDeps: LoggingDeps = { logger: appLogger, logs, app: screen, opener: screen, clock: systemClock };
   const worksheets = new JsonWorksheetRepository();
   const worksheetDeps: WorksheetDeps = {
     worksheets,
@@ -402,7 +417,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
-  const afterCommit = new AfterCommitQueue(consoleLogger);
+  const afterCommit = new AfterCommitQueue(appLogger);
   const ibisDeps: IbisDeps = {
     ...practiceDeps,
     ibis,
@@ -413,10 +428,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     journal: new FileJournal(),
     ibisEvents: new FileIbisEvents(),
     sheets: worksheetDeps,
-    logger: consoleLogger,
+    logger: appLogger,
   };
   const behaviors = standardBehaviors({
-    logger: consoleLogger,
+    logger: appLogger,
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
@@ -509,6 +524,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetUpdateChannelCommand, new SetUpdateChannelCommandHandler(settingsDeps)),
       register(GetUpdatesQuery, new GetUpdatesQueryHandler(settingsDeps)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(settingsDeps)),
+      register(ReportRendererErrorCommand, new ReportRendererErrorCommandHandler(loggingDeps)),
+      register(OpenLogCommand, new OpenLogCommandHandler(loggingDeps)),
+      register(SaveLogCommand, new SaveLogCommandHandler(loggingDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
       register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
@@ -551,8 +569,9 @@ export function mediatorFor(actor: Actor): Mediator {
 export function registerChannels(handle: Parameters<typeof viaMediator>[0]): void {
   const register: Register = viaMediator(handle);
   const kid = mediatorFor('kid');
-  registerKidChannels(register, kid);
+  registerKidChannels(register, kid, (kidId) => logs.rememberKids([kidId]));
   registerSettingsChannels(register, kid);
+  registerLogChannels(register, kid);
   registerMaterialChannels(register, kid);
   registerWorksheetChannels(register, kid);
   registerIbisChannels(register, kid);
@@ -565,8 +584,23 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
 // Why: Python (about 110 MB) belongs to this computer, so backups or a move of the data folder must not copy it.
 const PYTHON_VENV = path.join(configDir(), 'python');
 
+export type LogPlug = { logger: ILogger; files: ILogFiles; rememberKids(ids: string[]): void };
+
+const NO_LOG: LogPlug = {
+  logger: appLogger,
+  files: { folder: () => '', exportTo: async () => {} },
+  rememberKids() {},
+};
+let logPlug: LogPlug = NO_LOG;
+const logs = {
+  folder: () => logPlug.files.folder(),
+  exportTo: (file: string) => logPlug.files.exportTo(file),
+  rememberKids: (ids: string[]) => logPlug.rememberKids(ids),
+};
+
 export type Plugs = {
   shell: Shell;
+  log?: LogPlug;
   toolsEngine: ToolsEngine;
   updateEngine: () => { engine: UpdateEngine; available: boolean };
 };
@@ -575,6 +609,10 @@ let startUpdates = (): void => {};
 
 export function plugIn(plugs: Plugs): void {
   shell = plugs.shell;
+  if (plugs.log) {
+    appLogger.use(plugs.log.logger);
+    logPlug = plugs.log;
+  }
   const t = createTools(plugs.toolsEngine, (view) => screen.send('tools', view), {
     venv: PYTHON_VENV,
     requirements: requirementFiles,
@@ -606,7 +644,7 @@ export function plugIn(plugs: Plugs): void {
       // Why: a running practice is saved by every step, so the next start saves it (FinishPractice, recovered).
       beforeInstall: () => ibis.stopAll(),
     });
-    updater.start().catch((err) => consoleLogger.error('[updates]', err));
+    updater.start().catch((err) => appLogger.error('updates', 'updater.notStarted', {}, err));
   };
 }
 
@@ -616,45 +654,92 @@ export function stopIbis(): void {
 
 const RECOVERED_KINDS = ['ibis', 'alone'] as const;
 
-const logStartFailure = (step: string) => (e: unknown) => {
-  consoleLogger.error(`[start] ${step} failed`, e);
+const warnFailure = (area: LogArea, event: string) => (e: unknown) => {
+  appLogger.warn(area, event, {}, e);
+};
+
+const warnStartFailure = (step: string, kidId?: string) => (e: unknown) => {
+  appLogger.warn('startup', 'startup.step.failed', { step, kid: kidId }, e);
   return null;
 };
 
+const logStartFailure = (step: string, kidId?: string) => (e: unknown) => {
+  appLogger.error('startup', 'startup.step.failed', { step, kid: kidId }, e);
+  return null;
+};
+
+async function timed<T>(step: string, work: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    return await work();
+  } finally {
+    appLogger.info('startup', 'startup.step', { step, durationMs: Date.now() - started });
+  }
+}
+
+function logMigrations(report: MigrationReport | null): void {
+  if (!report) return;
+  const fields = { from: report.from, to: report.to, ran: report.ran.length };
+  if (report.failed) appLogger.error('migrations', 'migrations.failed', { ...fields, reason: report.failed.error });
+  else if (report.ran.length) appLogger.info('migrations', 'migrations.done', fields);
+}
+
 async function prepareKids(app: Mediator): Promise<void> {
-  for (const kid of await listKids()) {
+  const kids = await listKids();
+  logs.rememberKids(kids.map((kid) => kid.id));
+  for (const kid of kids) {
     const kidId = kid.id;
-    await removeLeftoverTemp(kidId).catch(() => 0);
-    await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncing appointments'));
+    await removeLeftoverTemp(kidId).catch(warnStartFailure('removeLeftoverTemp', kidId));
+    await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncAppointments', kidId));
     for (const kind of RECOVERED_KINDS) {
       await app
         .send(FinishPracticeCommand, { kidId, kind, recovered: true })
-        .catch(logStartFailure(`recovering the ${kind} practice`));
+        .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
     }
-    await toJournal(kidId).catch(() => 0);
+    await toJournal(kidId).catch(warnStartFailure('toJournal', kidId));
   }
 }
 
 export async function startApp(root: string): Promise<void> {
+  const started = Date.now();
   // Why: the chosen data folder is missing; touch no files, so no empty folder is created in its place.
-  if (dataFolder.missing) return screen.openWindow();
+  if (dataFolder.missing) {
+    appLogger.warn('startup', 'dataFolder.missing');
+    return screen.openWindow();
+  }
+  // Why before the migrations: their messages may name a kid folder whose id the redactor cannot recognise alone.
+  logs.rememberKids(await kidFolderNames([HOME, LEGACY_HOME]));
   // Why: migrate before anything reads the data folder; a failed migration must never stop the app.
-  await migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }).catch(
-    (err) => consoleLogger.error('[migrations]', err),
+  const report = await timed('migrations', () =>
+    migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }).catch(
+      logStartFailure('migrations'),
+    ),
   );
+  logMigrations(report);
   await fs.mkdir(HOME, { recursive: true });
-  await loadSettings();
+  await timed('settings', loadSettings);
   screen.applyTheme(theme());
-  await installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(() => {});
-  await prepareKids(mediatorFor('app'));
+  await timed('plugin', () =>
+    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(warnStartFailure('plugin')),
+  );
+  await timed('kids', () => prepareKids(mediatorFor('app')));
   // Why: the window should open knowing whether Claude Code is ready, but a hanging `claude auth status` must not
   // keep it closed; the result arrives later then.
   const maxClaudeCheckWaitMs = 3000;
-  await Promise.race([tools?.check().catch(() => {}), new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs))]);
+  await timed('claudeCheck', () =>
+    Promise.race([
+      tools?.check().catch(warnStartFailure('claudeCheck')),
+      new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs)),
+    ]),
+  );
   screen.openWindow();
+  appLogger.info('startup', 'window.opened', { durationMs: Date.now() - started });
   startUpdates();
-  runner.resumeJobs(() => screen.news('inbox')).catch(() => {});
-  runner.approveWaiting(() => screen.news('inbox')).catch(() => {});
+  runner
+    .resumeJobs(() => screen.news('inbox'))
+    .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
+    .catch(warnStartFailure('resumeJobs'));
+  runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
 }
 
 export function stopApp(): void {

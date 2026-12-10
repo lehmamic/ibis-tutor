@@ -1,16 +1,28 @@
 import { app } from 'electron';
 import electronUpdater from 'electron-updater';
 
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import { fakeEngine, nothingThere, type UpdateEngine } from './updates.ts';
 
 const { autoUpdater } = electronUpdater;
+
+const updaterLogger = (logger: ILogger) => {
+  const message = (args: unknown[]) => ({ message: args.map(String).join(' ').split('\n')[0] });
+  return {
+    debug: (...args: unknown[]) => logger.debug('updates', 'updater.message', message(args)),
+    info: (...args: unknown[]) => logger.info('updates', 'updater.message', message(args)),
+    warn: (...args: unknown[]) => logger.warn('updates', 'updater.message', message(args)),
+    error: (...args: unknown[]) => logger.error('updates', 'updater.message', message(args)),
+  };
+};
 
 function realEngine(feedUrl: string | undefined): UpdateEngine {
   // Why: updates.ts decides when to download.
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
-  autoUpdater.logger = console;
+  autoUpdater.logger = updaterLogger(appLogger);
   if (feedUrl) {
     autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl });
     autoUpdater.forceDevUpdateConfig = true;
@@ -26,7 +38,7 @@ function realEngine(feedUrl: string | undefined): UpdateEngine {
       } catch (err) {
         // Why null: no finished version yet, or a release from before auto updates, is no problem (see nothingThere).
         if (nothingThere(err)) {
-          console.warn('[updates] nothing to update to:', String((err as Error)?.message ?? err).split('\n')[0]);
+          appLogger.info('updates', 'update.nothingThere');
           return null;
         }
         throw err;

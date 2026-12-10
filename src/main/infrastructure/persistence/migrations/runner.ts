@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { appLogger } from '../../system/SwitchableLogger.ts';
 import { writeJson } from '../storage.ts';
 
 export interface MigrationContext {
@@ -65,7 +66,7 @@ export function checkMigrations(migrations: Migration[]): void {
 }
 
 export async function migrate(options: MigrateOptions): Promise<MigrationReport> {
-  const log = options.log ?? ((m: string) => console.log('[migrations] ' + m));
+  const log = options.log ?? ((m: string) => appLogger.info('migrations', 'migration.step', { message: m }));
   const report: MigrationReport = { from: 0, to: 0, ran: [], backup: null };
   try {
     return await run(options, log, report);
@@ -210,7 +211,9 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
       await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true, filter: copyable });
   } catch (err) {
     // Why: no half copies (e.g. disk full).
-    await fs.rm(folder, { recursive: true, force: true }).catch(() => {});
+    await fs
+      .rm(folder, { recursive: true, force: true })
+      .catch((e) => appLogger.warn('migrations', 'backup.cleanup.failed', {}, e));
     throw err;
   }
   // Why the catch: the new backup is there already, so a problem while deleting old ones must not stop the migrations.

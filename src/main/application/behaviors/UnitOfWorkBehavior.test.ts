@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 
 import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../test/fakes/goals.ts';
+import { errorsInto } from '../../../../test/fakes/MemoryLogger.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
 import type { ILockManager } from '../abstractions/ILockManager.ts';
@@ -38,7 +39,7 @@ const fail = (error: unknown) => async () => {
   throw error;
 };
 
-const silentLogger = { debug: () => {}, error: () => {} };
+const silentLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
 class RecordingParticipant implements IUnitOfWorkParticipant {
   readonly order: string[];
@@ -101,7 +102,7 @@ function withEventHandlers(eventHandlers: IDomainEventHandler[], participant = n
   participant.events = [];
   const log = new RecordingEventLog(participant.order);
   const errors: string[] = [];
-  const logger = { debug: () => {}, error: (m: string) => errors.push(m) };
+  const logger = errorsInto(errors);
   const behavior = new UnitOfWorkBehavior(new FakeLocks(), [participant], log, new FakeActor(), logger, eventHandlers);
   return { behavior, participant, log, errors, order: participant.order };
 }

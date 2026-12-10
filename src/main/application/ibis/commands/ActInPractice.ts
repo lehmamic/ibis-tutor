@@ -59,7 +59,7 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
     try {
       outcome = submitAnswer(practice, { text, startedAt: episode.startedAt, shownId });
     } catch (error) {
-      this.deps.logger.error(`The answer of ${kidId} could not be checked`, error);
+      this.deps.logger.error('practice', 'answer.check.failed', { kid: kidId }, error);
       episode.tell(uncheckedAnswerNote(text, error instanceof KidError ? error.message : undefined));
       return;
     }

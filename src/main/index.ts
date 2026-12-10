@@ -1,10 +1,17 @@
+import os from 'node:os';
 import path from 'node:path';
 
 import { app, ipcMain } from 'electron';
 
 import { fixPath } from './infrastructure/claude/shellPath.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
+import { FileLogFiles } from './infrastructure/logging/FileLogFiles.ts';
+import { loadLogKey } from './infrastructure/logging/logKey.ts';
+import { LogRedactor } from './infrastructure/logging/LogRedactor.ts';
+import { configDir } from './infrastructure/persistence/location.ts';
+import { HOME } from './infrastructure/persistence/storage.ts';
 import { toolsEngine } from './infrastructure/setup/toolsEngine.ts';
+import { ElectronLogLogger } from './infrastructure/system/ElectronLogLogger.ts';
 import { updateEngine } from './infrastructure/updates/updateEngine.ts';
 import { plugIn, registerChannels, startApp, stopApp, stopIbis } from './presentation/compositionRoot.ts';
 
@@ -13,8 +20,29 @@ if (process.env.IBIS_CONFIG_DIR && path.isAbsolute(process.env.IBIS_CONFIG_DIR))
   app.setPath('userData', process.env.IBIS_CONFIG_DIR);
 const ROOT = app.getAppPath();
 const ICON = path.join(ROOT, 'resources/icon.png');
+// Why not in the data folder: it may lie in iCloud, and the log must also work when that folder is missing.
+const LOG_FOLDER =
+  process.env.IBIS_LOG_DIR && path.isAbsolute(process.env.IBIS_LOG_DIR)
+    ? process.env.IBIS_LOG_DIR
+    : app.getPath('logs');
 
-plugIn({ shell: new ElectronShell(ICON, stopIbis), toolsEngine: toolsEngine(), updateEngine: () => updateEngine() });
+const redactor = new LogRedactor({ home: os.homedir(), data: HOME }, loadLogKey(configDir()));
+const logger = new ElectronLogLogger({ folder: LOG_FOLDER, debug: Boolean(process.env.IBIS_DEBUG), redactor });
+logger.catchCrashes();
+logger.info('startup', 'app.started', {
+  version: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  electron: process.versions.electron,
+  packaged: app.isPackaged,
+});
+
+plugIn({
+  shell: new ElectronShell(ICON, stopIbis),
+  toolsEngine: toolsEngine(),
+  updateEngine: () => updateEngine(),
+  log: { logger, files: new FileLogFiles(LOG_FOLDER), rememberKids: (ids) => redactor.rememberKids(ids) },
+});
 registerChannels((channel, listener) => ipcMain.handle(channel, listener));
 
 void app.whenReady().then(async () => {

@@ -3,6 +3,7 @@ import type { UpdateStatus, UpdateView } from '../../../shared/views/settings.ts
 import type { UpdateSettings } from '../../application/abstractions/ISettings.ts';
 import { KidError } from '../../domain/KidError.ts';
 import * as settings from '../settings/settings.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 export const FIRST_CHECK_MS = 10_000;
 export const CHECK_EVERY_MS = 4 * 60 * 60_000;
@@ -141,6 +142,7 @@ export function createUpdater(o: UpdaterOptions) {
       () => {
         // Why first: an error in this check must never stop the next ones.
         plan(false);
+        // Why silent: check() logs its errors and shows them in the status itself.
         work = check().catch(() => {});
       },
       first ? FIRST_CHECK_MS : every,
@@ -157,7 +159,7 @@ export function createUpdater(o: UpdaterOptions) {
         await o.engine.download((percent) => set({ state: 'downloading', version, percent: Math.round(percent) }));
         set({ state: 'ready', version });
       } catch (err) {
-        console.error('[updates]', err);
+        appLogger.error('updates', 'update.download.failed', { version }, err);
         set({ state: 'error', message: DOWNLOAD_FAILED });
         throw new KidError(DOWNLOAD_FAILED);
       }
@@ -177,13 +179,13 @@ export function createUpdater(o: UpdaterOptions) {
       try {
         const latest = await o.engine.check();
         saved.lastCheck = now().toISOString();
-        await save().catch(() => {});
+        await save().catch((e) => appLogger.warn('updates', 'lastCheck.notSaved', {}, e));
         if (!latest || !isNewer(latest, o.appVersion)) set({ state: 'none' });
-        // Why catch: download() already put the error into the status.
+        // Why silent: download() already logged the error and put it into the status.
         else if (auto()) await download(latest).catch(() => {});
         else set({ state: 'available', version: latest });
       } catch (err) {
-        console.error('[updates]', err);
+        appLogger.error('updates', 'update.check.failed', {}, err);
         set({
           state: 'error',
           message: 'Die Suche nach Updates hat nicht geklappt. Ist der Computer mit dem Internet verbunden?',
@@ -207,7 +209,8 @@ export function createUpdater(o: UpdaterOptions) {
         ...(stored.lastCheck ? { lastCheck: stored.lastCheck } : {}),
       };
       // Why save the defaults: the channel of the first start must stay when a finished version follows.
-      if (stored.auto === undefined || stored.channel === undefined) await save().catch(() => {});
+      if (stored.auto === undefined || stored.channel === undefined)
+        await save().catch((e) => appLogger.warn('updates', 'defaults.notSaved', {}, e));
       if (o.available) o.engine.configure({ prerelease: channel() === 'prerelease' });
       plan(true);
     },
@@ -231,7 +234,8 @@ export function createUpdater(o: UpdaterOptions) {
       if (envChannel !== undefined) throw new KidError('Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.');
       await change({ channel: next });
       if (!o.available) return view();
-      // Why wait: a check on the old channel finishes first, and its result does not count.
+      // Why wait: a check on the old channel finishes first, and its result does not count. Its errors are logged
+      // and shown by check() and download() themselves.
       await running?.catch(() => {});
       await downloading?.catch(() => {});
       o.engine.configure({ prerelease: next === 'prerelease' });
@@ -240,7 +244,7 @@ export function createUpdater(o: UpdaterOptions) {
       return check();
     },
     async install(): Promise<void> {
-      // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status.
+      // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status; it logs its own errors.
       await running?.catch(() => {});
       if (status.state === 'downloading') await downloading;
       else if (status.state === 'available') await download(status.version);
@@ -269,7 +273,7 @@ export function fakeEngine(value: string | undefined): UpdateEngine | null {
       onProgress?.(100);
     },
     install() {
-      console.log('[updates] IBIS_UPDATE_FAKE: the app would restart with version ' + value);
+      appLogger.info('updates', 'update.fake.install', { version: value });
     },
   };
 }

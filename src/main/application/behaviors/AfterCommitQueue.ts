@@ -44,7 +44,7 @@ export class AfterCommitQueue implements IAfterCommit, IAfterCommitSteps, IUnitO
       await step();
     } catch (error) {
       // Why only logged: the command is saved already; the next turn of the conversation shows the saved state.
-      this.logger.error(`After-commit step failed for ${kidId}`, error);
+      this.logger.error('requests', 'afterCommit.step.failed', { kid: kidId }, error);
     }
   }
 }

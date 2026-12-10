@@ -10,7 +10,7 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
       : location.moving
         ? (settings.current().adultProfile ?? (await deps.mode.knownAdultProfile()))
         : await deps.mode.adultProfileId().catch((e: unknown) => {
-            deps.logger.error('[adults] no profile', e);
+            deps.logger.warn('settings', 'adultProfile.missing', {}, e);
             return null;
           });
   return {

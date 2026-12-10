@@ -15,7 +15,7 @@ function setup(missing: boolean) {
     [register(RetryFolderCommand, new RetryFolderCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: location,
       locks: new FakeLocks(),

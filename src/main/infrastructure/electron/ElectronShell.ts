@@ -85,6 +85,16 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   }
 
+  async saveFileAs(defaultName: string): Promise<string | null> {
+    const options = {
+      title: 'Log sichern',
+      buttonLabel: 'Sichern',
+      defaultPath: path.join(app.getPath('desktop'), defaultName),
+    };
+    const r = this.#win ? await dialog.showSaveDialog(this.#win, options) : await dialog.showSaveDialog(options);
+    return r.canceled || !r.filePath ? null : r.filePath;
+  }
+
   open(file: string): void {
     if (!process.env.IBIS_SMOKE) void shell.openPath(file);
   }

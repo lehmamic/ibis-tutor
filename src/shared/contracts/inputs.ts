@@ -51,3 +51,7 @@ export type NewKid = {
 export type KidChanges = Partial<
   Pick<Profile, 'nickname' | 'avatar' | 'age' | 'grade' | 'goal' | 'maxMinutes' | 'freeDays'>
 >;
+
+export type RendererErrorKind = 'error' | 'unhandledrejection' | 'render';
+
+export type RendererErrorReport = { kind: RendererErrorKind; name: string; message: string; stack?: string };

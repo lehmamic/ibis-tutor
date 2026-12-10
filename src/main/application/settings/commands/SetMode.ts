@@ -30,7 +30,10 @@ export class SetModeCommandHandler implements RequestHandler<Input, SettingsView
     await location.refreshLock(input.mode === 'kids' ? await password.fingerprint() : null);
     // Why unlock: the parents are still in their area.
     if (wasAdults && input.mode === 'kids') lock.unlock();
-    if (input.mode === 'adults') this.deps.jobs.approveWaiting(() => this.deps.window.news('inbox')).catch(() => {});
+    if (input.mode === 'adults')
+      this.deps.jobs
+        .approveWaiting(() => this.deps.window.news('inbox'))
+        .catch((e) => this.deps.logger.warn('jobs', 'jobs.approveWaiting.failed', {}, e));
     return settingsView(this.deps);
   }
 }

@@ -4,6 +4,7 @@ import type { IIbisHost, PracticeBegin } from '../../application/abstractions/II
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import { kidFolder } from '../persistence/storage.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import { PracticeEpisode } from './PracticeEpisode.ts';
 import {
   freshPrompt,
@@ -131,12 +132,16 @@ export class IbisHost implements IIbisHost {
 
   private remember(ep: TalkEpisode, from: TranscriptFrom, text: string): void {
     // Why: a full disk must not stop the talk. record() numbers the line at once, so currentNumber() is its number.
-    record(this.kidId, ep.id, from, text).catch(() => {});
+    record(this.kidId, ep.id, from, text).catch((e) =>
+      appLogger.warn('ibis', 'transcript.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
+    );
     if (from === 'kid') ep.lastKid = currentNumber();
   }
 
   private keepInJournal(ep: TalkEpisode): void {
-    toJournal(this.kidId, ep.id).catch(() => {});
+    toJournal(this.kidId, ep.id).catch((e) =>
+      appLogger.warn('ibis', 'journal.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
+    );
   }
 
   private afterTurn(ep: TalkEpisode): void {
@@ -233,6 +238,7 @@ export class IbisHost implements IIbisHost {
 
   private pausedMessage(text: string): void {
     this.add({ from: 'app', text: PAUSE_TEXT });
+    // Why silent: tell() logs its own failures and never rejects; the catch only keeps the promise handled.
     eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text }).catch(() => {});
   }
 

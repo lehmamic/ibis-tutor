@@ -179,7 +179,7 @@ export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: world.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

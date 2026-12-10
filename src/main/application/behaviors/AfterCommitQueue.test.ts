@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 
 import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../test/fakes/goals.ts';
+import { errorsInto } from '../../../../test/fakes/MemoryLogger.ts';
 import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
 import { defineCommand } from '../abstractions/Mediator.ts';
 import { kidId } from '../schemas.ts';
@@ -41,13 +42,13 @@ function world() {
   const order: string[] = [];
   const errors: string[] = [];
   const saving = new Saving(order);
-  const queue = new AfterCommitQueue({ debug: () => {}, error: (m) => errors.push(m) });
+  const queue = new AfterCommitQueue(errorsInto(errors));
   const behavior = new UnitOfWorkBehavior(
     new FakeLocks(),
     [saving, queue],
     new RecordingEventLog(order),
     new FakeActor(),
-    { debug: () => {}, error: () => {} },
+    { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     [],
     queue,
   );

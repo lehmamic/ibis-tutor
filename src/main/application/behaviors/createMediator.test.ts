@@ -49,7 +49,7 @@ test('a request without a handler fails clearly, and a request type gets one han
 test('the standard chain has the order of ADR-002', () => {
   const behaviors = standardBehaviors({
     conversations: LIVE_CONVERSATIONS,
-    logger: { debug: () => {}, error: () => {} },
+    logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     actor: new FakeActor(),
     folder: { missing: false, moving: false },
     locks: new FakeLocks(),

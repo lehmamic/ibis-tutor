@@ -6,6 +6,7 @@ import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import { Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { kidFolder, readJson, writeJson } from '../persistence/storage.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 function worksheetFile(kidId: string, id: string): string {
   if (!/^ws-[a-z0-9-]+$/.test(id)) throw new Error('Invalid worksheet id');
@@ -29,7 +30,14 @@ export async function listWorksheets(kidId: string): Promise<WorksheetRecord[]> 
   } catch {
     return [];
   }
-  const list = await Promise.all(names.map((n) => readWorksheet(kidId, n.slice(0, -5)).catch(() => null)));
+  const list = await Promise.all(
+    names.map((n) =>
+      readWorksheet(kidId, n.slice(0, -5)).catch((e) => {
+        appLogger.warn('storage', 'worksheet.broken', { kid: kidId, correlationId: n.slice(0, -5) }, e);
+        return null;
+      }),
+    ),
+  );
   return list.filter((w): w is WorksheetRecord => w !== null).sort((a, b) => b.created.localeCompare(a.created));
 }
 

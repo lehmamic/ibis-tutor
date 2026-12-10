@@ -20,7 +20,7 @@ test('the setup view is the current one without a new check', async () => {
     [register(GetSetupQuery, new GetSetupQueryHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
-      logger: { debug: () => {}, error: () => {} },
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),

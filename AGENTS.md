@@ -24,6 +24,7 @@ A learning app for children (Levin, 11, helps build it). It follows the Magpie p
   - `migrate` never throws; errors go into the report. A new folder starts in the newest format (no migrations).
   - A migration makes a backup first and can safely run twice. Each one gets a test with a folder in the old format.
   - New fields are optional or get a default value when read. Unknown or broken files lead to an empty default value, never to a crash.
+- Logging: only through `ILogger` (`debug|info|warn|error`, area, event key, plain fields); no `console.*` in `src/main`; a swallowed error logs a `warn` or has a `// Why silent:` comment; never log the child's content, names or raw kid ids. See `docs/architecture.md`, Logging.
 - Styles live in `*.styled.tsx` or in `styled` blocks; colours and spacing only through the tokens in `src/renderer/src/theme/tokens.css` (three layers: primitives, semantics, components; see `docs/design-system.md`).
 - No emojis as icons: icons only from `lucide-react` through `src/renderer/src/components/Icon.tsx`. Emojis are allowed only as content (for example a profile picture).
 - UI/UX: for everything that touches the UI or how it is used (pages, components, layout, colours, typography, interaction, accessibility, design system), always use the `ui-ux-pro-max` skills (for example `ui-ux-pro-max:ui-ux-pro-max`, `ui-ux-pro-max:design-system`, `ui-ux-pro-max:ui-styling`). The token and icon rules above still apply.

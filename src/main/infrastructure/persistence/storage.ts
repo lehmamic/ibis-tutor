@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
 import type { Profile, Session } from '../../domain/kids/types.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import { resolveHome } from './location.ts';
 import { normalizeKidFile } from './normalize.ts';
 
@@ -32,6 +33,7 @@ const ALLOWED_FILES: KidFileName[] = [
 const locks = new Map<string, Promise<unknown>>();
 export function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
   const run = (locks.get(key) ?? Promise.resolve()).then(work, work);
+  // Why silent: the caller gets `run` and handles its error; the lock only must not stop.
   const tail = run.catch(() => {});
   locks.set(key, tail);
   void tail.then(() => {
@@ -74,8 +76,12 @@ export async function removeLeftoverTemp(kidId: string): Promise<number> {
       continue;
     }
     for (const n of names.filter((n) => n.endsWith('.tmp'))) {
-      await fs.rm(path.join(dir, n), { force: true }).catch(() => {});
-      removed++;
+      try {
+        await fs.rm(path.join(dir, n), { force: true });
+        removed++;
+      } catch (e) {
+        appLogger.warn('storage', 'leftoverTemp.notRemoved', { kid: kidId }, e);
+      }
     }
   }
   return removed;
@@ -107,6 +113,7 @@ export async function writeFileAtomic(
     await fs.writeFile(temp, data, { encoding: 'utf8', flush: FSYNC });
     await fs.rename(temp, file);
   } catch (e) {
+    // Why silent: the write failed already and that error is thrown; a temp file left behind goes at the next start.
     await fs.rm(temp, { force: true }).catch(() => {});
     throw e;
   }
@@ -127,6 +134,7 @@ export async function syncFolder(dir: string): Promise<void> {
   } catch {
     /* Why: best effort, some systems (Windows) cannot sync a folder. */
   } finally {
+    // Why silent: best effort like the sync itself.
     await handle?.close().catch(() => {});
   }
 }

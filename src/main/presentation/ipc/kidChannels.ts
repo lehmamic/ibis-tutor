@@ -9,9 +9,13 @@ import { ReadKidFileQuery } from '../../application/kids/queries/ReadKidFile.ts'
 import { AddSubjectCommand } from '../../application/subjects/commands/AddSubject.ts';
 import { fields, id, type Register } from './channels.ts';
 
-export function registerKidChannels(register: Register, mediator: Mediator): void {
+export function registerKidChannels(register: Register, mediator: Mediator, kidAdded: (kidId: string) => void): void {
   register('kids:list', () => mediator.send(ListKidsQuery, {}));
-  register('kids:create', (kid) => mediator.send(AddKidCommand, fields(kid)));
+  register('kids:create', async (kid) => {
+    const profile = await mediator.send(AddKidCommand, fields(kid));
+    kidAdded(profile.id);
+    return profile;
+  });
   register('kids:update', (kidId, change) =>
     mediator.send(UpdateProfileCommand, { ...fields(change), kidId: id(kidId) }),
   );

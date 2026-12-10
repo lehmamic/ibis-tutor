@@ -6,4 +6,5 @@ export interface IAppLifecycle {
   // Why wait: the answer to the request must still reach the window before the app quits.
   restart(afterMs: number): void;
   pickFolder(): Promise<string | null>;
+  saveFileAs(defaultName: string): Promise<string | null>;
 }

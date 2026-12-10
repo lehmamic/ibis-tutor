@@ -30,6 +30,9 @@ const api = {
   setAutoUpdate: ask('updates:setAuto'),
   setUpdateChannel: ask('updates:setChannel'),
   installUpdate: ask('updates:install'),
+  reportError: ask('log:renderer'),
+  openLog: ask('log:open'),
+  saveLog: ask('log:save'),
   onUpdate: (fn: (view: unknown) => void) => {
     const listener = (_e: unknown, view: unknown) => fn(view);
     ipcRenderer.on('update', listener);
