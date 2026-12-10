@@ -8,6 +8,7 @@ import type {
 import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
+import type { LogPage, LogPageRequest } from '../views/log.ts';
 import type { InboxJob, MaterialEntry, MaterialTree } from '../views/material.ts';
 import type { PlanView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
@@ -42,7 +43,7 @@ import type {
 import type { KidFileName, KidFiles } from './kidFiles.ts';
 import type { AppMode, AppTheme, UpdateChannel, WeekStart } from './settings.ts';
 
-export type MenuAction = 'settings' | 'feedback:bug' | 'feedback:idea';
+export type MenuAction = 'settings' | 'feedback:bug' | 'feedback:idea' | 'log:view' | 'log:reveal' | 'log:save';
 
 export type Failed = { error: string };
 
@@ -77,7 +78,9 @@ export type IbisApi = {
   openLog: () => Promise<Maybe<void>>;
   saveLog: () => Promise<Maybe<{ saved: boolean }>>;
   markStartup: (mark: 'firstPaint' | 'dataLoaded') => Promise<unknown>;
-  prepareFeedback: (page: string) => Promise<Maybe<FeedbackPreview>>;
+  readLog: (request: LogPageRequest) => Promise<Maybe<LogPage>>;
+  openLogViewer: () => Promise<Maybe<void>>;
+  prepareFeedback: (page: string, logKeys?: string[]) => Promise<Maybe<FeedbackPreview>>;
   sendFeedback: (input: FeedbackInput) => Promise<Maybe<SentFeedback>>;
   submitFeedback: (input: FeedbackInput & { captureId: string }) => Promise<Maybe<{ feedbackId: string }>>;
   feedbackDrafts: () => Promise<Maybe<FeedbackDraftItem[]>>;

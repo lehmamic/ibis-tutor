@@ -60,6 +60,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
     copyText: async () => {},
     openIssue: async () => {},
     showFolder() {},
+    showLogViewer() {},
   } satisfies Shell;
   const engine = {
     platform: 'darwin',

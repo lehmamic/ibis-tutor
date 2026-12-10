@@ -10,7 +10,9 @@ import { ListFeedbackDraftsQuery } from '../../application/feedback/queries/List
 import { fields, id, type Register, sendFromWindow } from './channels.ts';
 
 export function registerFeedbackChannels(register: Register, mediator: Mediator): void {
-  register('feedback:prepare', (page) => sendFromWindow(mediator, PrepareFeedbackCommand, { page }));
+  register('feedback:prepare', (page, logKeys) =>
+    sendFromWindow(mediator, PrepareFeedbackCommand, logKeys === undefined ? { page } : { page, logKeys }),
+  );
   register('feedback:send', (input) => sendFromWindow(mediator, SendFeedbackCommand, fields(input)));
   register('feedback:submit', (input) => sendFromWindow(mediator, SubmitFeedbackCommand, fields(input)));
   register('feedback:drafts', () => mediator.send(ListFeedbackDraftsQuery, {}));

@@ -1,7 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
 
-export const MENU_ACTIONS = ['settings', 'feedback:bug', 'feedback:idea'] as const;
-export type MenuAction = (typeof MENU_ACTIONS)[number];
+import type { MenuAction } from '../../../shared/contracts/api.ts';
 
 const separator: MenuItemConstructorOptions = { type: 'separator' };
 
@@ -76,6 +75,10 @@ export function installAppMenu(send: (action: MenuAction) => void): void {
       submenu: [
         { label: 'Fehler melden …', click: () => send('feedback:bug') },
         { label: 'Feedback geben …', click: () => send('feedback:idea') },
+        separator,
+        { label: 'Protokoll anzeigen …', click: () => send('log:view') },
+        { label: 'Protokoll im Finder zeigen', click: () => send('log:reveal') },
+        { label: 'Protokoll sichern …', click: () => send('log:save') },
       ],
     },
   ];

@@ -45,6 +45,8 @@ const api = {
   openLog: ask('log:open'),
   saveLog: ask('log:save'),
   markStartup: ask('log:startup'),
+  readLog: ask('log:read'),
+  openLogViewer: ask('log:viewer'),
   prepareFeedback: ask('feedback:prepare'),
   sendFeedback: ask('feedback:send'),
   submitFeedback: ask('feedback:submit'),

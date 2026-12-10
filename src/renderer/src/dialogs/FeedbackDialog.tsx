@@ -17,7 +17,8 @@ import { Segmented } from '../pages/parents/parents.styled.tsx';
 import { ibis } from '../store.tsx';
 import { Attachments, Check, Details, Kinds, LogText, Shot } from './FeedbackDialog.styled.tsx';
 
-export type FeedbackStart = { preview: FeedbackPreview; kind: FeedbackKind } | { draft: FeedbackDraftView };
+export type FeedbackStart =
+  { preview: FeedbackPreview; kind: FeedbackKind; title?: string } | { draft: FeedbackDraftView };
 
 const KINDS: { value: FeedbackKind; label: string }[] = [
   { value: 'bug', label: 'Fehler' },
@@ -45,7 +46,7 @@ export function FeedbackDialog({ start, direct, onClose }: Props) {
   const firstKind = draft ? draft.text.kind : (start as { kind: FeedbackKind }).kind;
   const [kind, setKind] = useState<FeedbackKind>(firstKind);
   const [text, setText] = useState({
-    title: draft?.text.title ?? '',
+    title: draft?.text.title ?? ('title' in start ? start.title : undefined) ?? '',
     description: draft?.text.description ?? '',
     steps: draft?.text.steps ?? '',
     actual: draft?.text.actual ?? '',

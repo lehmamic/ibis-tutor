@@ -6,7 +6,8 @@ import type { Actor } from './ICurrentActor.ts';
 
 export type RequestKind = 'command' | 'query';
 
-export type Access = 'parents' | undefined;
+// Why parentsQuiet: a background read (live log polling) needs the open lock but must not keep it open.
+export type Access = 'parents' | 'parentsQuiet' | undefined;
 export type AccessRule<TInput> = 'parents' | ((input: TInput, context: IAccessContext) => Access | Promise<Access>);
 
 export interface RequestOptions<TInput> {

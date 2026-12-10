@@ -13,6 +13,8 @@ const Change = defineCommand()('Change', z.object({ kidId, title: text(5) }));
 
 const ForParents = defineCommand()('ForParents', z.object({}), { access: 'parents' });
 
+const ReadQuietly = defineCommand()('ReadQuietly', z.object({}), { access: () => 'parentsQuiet' });
+
 const Rename = defineCommand()('Rename', z.object({ age: z.number().optional() }), {
   access: (input) => (input.age !== undefined ? 'parents' : undefined),
 });
@@ -43,6 +45,17 @@ test("Authorization: a parents' request needs the open lock, keeps it open, and 
     const input = { kidId: 'kim', token: 't-live' };
     assert.deepEqual(await behavior.handle(Change, input, done), input, 'other requests run for everyone');
   }
+});
+
+test("Authorization: a quiet parents' request needs the open lock but does not keep it open", async () => {
+  const actor = new FakeActor();
+  const behavior = new AuthorizationBehavior(actor, LIVE_CONVERSATIONS);
+  await assert.rejects(behavior.handle(ReadQuietly, {}, done), new RegExp(PARENTS_NEEDED));
+  actor.parentsOpen = true;
+  assert.equal(await behavior.handle(ReadQuietly, 'ok', done), 'ok');
+  assert.equal(actor.touched, 0);
+  actor.actor = 'ibis';
+  await assert.rejects(behavior.handle(ReadQuietly, {}, done), new RegExp(PARENTS_NEEDED));
 });
 
 test('Authorization: a rule may ask for the parents only for some inputs', async () => {
