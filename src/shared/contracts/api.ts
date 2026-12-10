@@ -1,3 +1,10 @@
+import type {
+  FeedbackDraftItem,
+  FeedbackDraftView,
+  FeedbackInput,
+  FeedbackPreview,
+  SentFeedback,
+} from '../views/feedback.ts';
 import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, Session, Subject } from '../views/kids.ts';
@@ -35,6 +42,8 @@ import type {
 import type { KidFileName, KidFiles } from './kidFiles.ts';
 import type { AppMode, AppTheme, UpdateChannel, WeekStart } from './settings.ts';
 
+export type MenuAction = 'settings' | 'feedback:bug' | 'feedback:idea';
+
 export type Failed = { error: string };
 
 export type Maybe<T> = T | Failed;
@@ -68,6 +77,15 @@ export type IbisApi = {
   openLog: () => Promise<Maybe<void>>;
   saveLog: () => Promise<Maybe<{ saved: boolean }>>;
   markStartup: (mark: 'firstPaint' | 'dataLoaded') => Promise<unknown>;
+  prepareFeedback: (page: string) => Promise<Maybe<FeedbackPreview>>;
+  sendFeedback: (input: FeedbackInput) => Promise<Maybe<SentFeedback>>;
+  submitFeedback: (input: FeedbackInput & { captureId: string }) => Promise<Maybe<{ feedbackId: string }>>;
+  feedbackDrafts: () => Promise<Maybe<FeedbackDraftItem[]>>;
+  feedbackDraft: (feedbackId: string) => Promise<Maybe<FeedbackDraftView>>;
+  discardFeedback: (feedbackId: string) => Promise<Maybe<void>>;
+  showFeedbackFiles: (feedbackId: string) => Promise<Maybe<void>>;
+  copyFeedback: (feedbackId: string, what: 'text' | 'image') => Promise<Maybe<void>>;
+  onMenu: (fn: (action: MenuAction) => void) => () => void;
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
   tools: () => Promise<Maybe<ToolsView>>;
   checkTools: () => Promise<Maybe<ToolsView>>;

@@ -1,19 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeTheme, shell } from 'electron';
 
 import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
+import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
+import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
 
 // Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
 const DARK_PAPER = '#0c1020';
 const LIGHT_PAPER = '#f4f5fa';
 
-export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter {
+export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk {
   #win: BrowserWindow | null = null;
   readonly #icon: string;
   readonly #beforeRestart: () => void;
@@ -103,6 +105,34 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
 
   open(file: string): void {
     if (!process.env.IBIS_SMOKE) void shell.openPath(file);
+  }
+
+  async captureWindow(): Promise<Buffer | null> {
+    if (!this.#win || this.#win.isDestroyed()) return null;
+    const image = await this.#win.webContents.capturePage();
+    return image.isEmpty() ? null : image.toPNG();
+  }
+
+  osVersion(): string {
+    return process.getSystemVersion();
+  }
+
+  async copyImage(png: Buffer): Promise<void> {
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
+  }
+
+  async copyText(text: string): Promise<void> {
+    await clipboard.writeText(text);
+  }
+
+  // Why only this page: the URL is built from text the user typed, so nothing else may open from here.
+  async openIssue(url: string): Promise<void> {
+    if (!url.startsWith(ISSUE_PAGE + '?')) throw new Error('Not a GitHub issue URL of Ibis Tutor');
+    if (!process.env.IBIS_SMOKE) await shell.openExternal(url);
+  }
+
+  showFolder(folder: string): void {
+    if (!process.env.IBIS_SMOKE) void shell.openPath(folder);
   }
 
   // Why: no scripts in the print window: the worksheet HTML carries texts written by Claude.

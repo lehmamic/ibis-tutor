@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts';
 import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
+import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
@@ -14,6 +15,33 @@ import { AfterCommitQueue } from '../application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../application/behaviors/createMediator.ts';
 import { FOLDER_MOVING } from '../application/behaviors/DataFolderBehavior.ts';
 import { standardBehaviors } from '../application/behaviors/index.ts';
+import { CopyFeedbackCommand, CopyFeedbackCommandHandler } from '../application/feedback/commands/CopyFeedback.ts';
+import {
+  DiscardFeedbackCommand,
+  DiscardFeedbackCommandHandler,
+} from '../application/feedback/commands/DiscardFeedback.ts';
+import {
+  PrepareFeedbackCommand,
+  PrepareFeedbackCommandHandler,
+} from '../application/feedback/commands/PrepareFeedback.ts';
+import { SendFeedbackCommand, SendFeedbackCommandHandler } from '../application/feedback/commands/SendFeedback.ts';
+import {
+  ShowFeedbackFilesCommand,
+  ShowFeedbackFilesCommandHandler,
+} from '../application/feedback/commands/ShowFeedbackFiles.ts';
+import {
+  SubmitFeedbackCommand,
+  SubmitFeedbackCommandHandler,
+} from '../application/feedback/commands/SubmitFeedback.ts';
+import type { FeedbackDeps } from '../application/feedback/FeedbackDeps.ts';
+import {
+  GetFeedbackDraftQuery,
+  GetFeedbackDraftQueryHandler,
+} from '../application/feedback/queries/GetFeedbackDraft.ts';
+import {
+  ListFeedbackDraftsQuery,
+  ListFeedbackDraftsQueryHandler,
+} from '../application/feedback/queries/ListFeedbackDrafts.ts';
 import { AddAppointmentCommand, AddAppointmentCommandHandler } from '../application/goals/commands/AddAppointment.ts';
 import { AddGoalCommand, AddGoalCommandHandler } from '../application/goals/commands/AddGoal.ts';
 import {
@@ -202,6 +230,8 @@ import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
+import { FileFeedbackStore } from '../infrastructure/feedback/FileFeedbackStore.ts';
+import { MemoryFeedbackCaptures } from '../infrastructure/feedback/MemoryFeedbackCaptures.ts';
 import { FileJournal } from '../infrastructure/ibis/FileJournal.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
 import { toJournal } from '../infrastructure/ibis/transcript.ts';
@@ -242,6 +272,7 @@ import { createUpdater, type UpdateEngine, type Updater } from '../infrastructur
 import { fileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
 import { JsonWorksheetRepository } from '../infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { type Register, viaMediator } from './ipc/channels.ts';
+import { registerFeedbackChannels } from './ipc/feedbackChannels.ts';
 import { registerGoalChannels } from './ipc/goalChannels.ts';
 import { registerIbisChannels } from './ipc/ibisChannels.ts';
 import { registerJobChannels } from './ipc/jobChannels.ts';
@@ -258,7 +289,8 @@ import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 export type Shell = IWindow &
   IAppLifecycle &
   IFileOpener &
-  IPdfPrinter & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
+  IPdfPrinter &
+  IFeedbackDesk & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
 
 // Why: tests import this file without Electron; index.ts plugs the real shell in with plugIn().
 const NO_SHELL: Shell = {
@@ -272,6 +304,12 @@ const NO_SHELL: Shell = {
   saveFileAs: async () => null,
   open() {},
   print: async () => Buffer.from(''),
+  captureWindow: async () => null,
+  osVersion: () => '',
+  copyImage: async () => {},
+  copyText: async () => {},
+  openIssue: async () => {},
+  showFolder() {},
 };
 
 let shell: Shell = NO_SHELL;
@@ -289,6 +327,12 @@ const screen: Shell = {
   saveFileAs: (name) => shell.saveFileAs(name),
   open: (file) => shell.open(file),
   print: (html) => shell.print(html),
+  captureWindow: () => shell.captureWindow(),
+  osVersion: () => shell.osVersion(),
+  copyImage: (png) => shell.copyImage(png),
+  copyText: (text) => shell.copyText(text),
+  openIssue: (url) => shell.openIssue(url),
+  showFolder: (folder) => shell.showFolder(folder),
 };
 
 const claudeRunner = new CliClaudeRunner();
@@ -456,6 +500,20 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     clock: systemClock,
     startup: startupTimeline,
   };
+  const feedbackDeps: FeedbackDeps = {
+    desk: screen,
+    captures: new MemoryFeedbackCaptures(),
+    // Why not in the data folder: it may lie in iCloud, and a bug report must also work when that folder is missing.
+    store: new FileFeedbackStore(path.join(configDir(), 'feedback')),
+    logs,
+    app: screen,
+    setup,
+    updates,
+    window: screen,
+    clock: systemClock,
+    ids: idGenerator,
+    logger: appLogger,
+  };
   const worksheetDeps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets(screen),
@@ -608,6 +666,14 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenLogCommand, new OpenLogCommandHandler(loggingDeps)),
       register(SaveLogCommand, new SaveLogCommandHandler(loggingDeps)),
       register(MarkStartupCommand, new MarkStartupCommandHandler(loggingDeps)),
+      register(PrepareFeedbackCommand, new PrepareFeedbackCommandHandler(feedbackDeps)),
+      register(SendFeedbackCommand, new SendFeedbackCommandHandler(feedbackDeps)),
+      register(SubmitFeedbackCommand, new SubmitFeedbackCommandHandler(feedbackDeps)),
+      register(DiscardFeedbackCommand, new DiscardFeedbackCommandHandler(feedbackDeps)),
+      register(ShowFeedbackFilesCommand, new ShowFeedbackFilesCommandHandler(feedbackDeps)),
+      register(CopyFeedbackCommand, new CopyFeedbackCommandHandler(feedbackDeps)),
+      register(ListFeedbackDraftsQuery, new ListFeedbackDraftsQueryHandler(feedbackDeps)),
+      register(GetFeedbackDraftQuery, new GetFeedbackDraftQueryHandler(feedbackDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
       register(TestClaudeQuery, new TestClaudeQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
@@ -660,6 +726,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerKidChannels(register, kid, (kidId) => logs.rememberKids([kidId]));
   registerSettingsChannels(register, kid);
   registerLogChannels(register, kid);
+  registerFeedbackChannels(register, kid);
   registerMaterialChannels(register, kid);
   registerWorksheetChannels(register, kid);
   registerIbisChannels(register, kid);
@@ -677,13 +744,14 @@ export type LogPlug = { logger: ILogger; files: ILogFiles; rememberKids(ids: str
 
 const NO_LOG: LogPlug = {
   logger: appLogger,
-  files: { folder: () => '', exportTo: async () => {} },
+  files: { folder: () => '', exportTo: async () => {}, excerpt: async () => '' },
   rememberKids() {},
 };
 let logPlug: LogPlug = NO_LOG;
 const logs = {
   folder: () => logPlug.files.folder(),
   exportTo: (file: string) => logPlug.files.exportTo(file),
+  excerpt: (now: Date) => logPlug.files.excerpt(now),
   rememberKids: (ids: string[]) => logPlug.rememberKids(ids),
 };
 

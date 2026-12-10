@@ -60,6 +60,7 @@ export {
   Lock,
   Merge,
   MessageCircleQuestion,
+  MessageSquareWarning,
   Monitor,
   Moon,
   MoreHorizontal,

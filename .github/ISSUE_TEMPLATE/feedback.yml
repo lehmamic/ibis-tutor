@@ -1,0 +1,22 @@
+name: Question from the app
+description: A question about Ibis Tutor.
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Everyone can read it. Do not post names, answers, worksheets or photos of a child.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical details
+      description: Filled in by the app. Nothing about the child.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: Filled in by the app (recent errors and warnings, names already hidden).

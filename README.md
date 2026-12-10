@@ -95,6 +95,15 @@ In the settings:
 
 The settings are in `settings.json` in the data folder. Deleted profiles go to `deleted/` in the data folder.
 
+## Feedback
+
+Anyone using the app can report a bug, a wish or a question as an issue in the public repository `lehmamic/ibis-tutor`. In the menu bar: **Hilfe → «Fehler melden …»** (bug, screenshot and log excerpt chosen) or **«Feedback geben …»** (wish or question, nothing attached until chosen); in the app: «Feedback geben» in the sidebar (adults) or in the profile menu (kids).
+
+- The app takes a screenshot of its window before the form opens and a log excerpt (recent errors and warnings and the last 10 minutes, names already hidden). Both are shown and can be deselected, like each technical detail (app version, macOS, Claude Code, app page, update channel). Nothing about the child is added on its own. The form says clearly that the issue is public.
+- «Auf GitHub öffnen» opens a prefilled new issue in the browser (`/issues/new?template=…`, issue forms in `.github/ISSUE_TEMPLATE/`, which also set the labels `feedback` and `bug` or `enhancement`). The person reads the whole text there and submits it themselves; the app needs no token and no account. A picture cannot travel in a URL: the screenshot goes to the clipboard («in GitHub mit ⌘V einfügen»). A URL is kept under 8000 characters: the log is cut from its oldest lines, then the technical details are dropped; title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
+- In kids mode the child cannot send: «An die Eltern schicken» saves the feedback, and the parents find it under «Freigaben» → «Feedback», where they edit it, open it on GitHub or discard it. In adults mode it goes directly.
+- The files (`feedback.json`, `screenshot.png`, `log.txt`) are in `feedback/<id>/` in the config folder (on macOS `~/Library/Application Support/Ibis Tutor/`), not in the data folder, so feedback also works when the data folder is missing. The 5 newest sent ones are kept; drafts stay until the parents decide.
+
 ## Building and publishing the app
 
 `npm run dist` packs the app with [electron-builder](https://www.electron.build) (settings in `electron-builder.yml`). On the Mac, this makes a `.dmg` for Apple Silicon and Intel: open it and drag «Ibis Tutor» onto the folder «Programme».

@@ -301,6 +301,7 @@ const SILENT = new Set([
 const QUIET: Record<
   string,
   | 'app and parents'
+  | 'app feedback'
   | "Ibis' own action"
   | 'handed to a job'
   | 'no change'
@@ -331,6 +332,13 @@ const QUIET: Record<
   'logging/SaveLog': 'app and parents',
   'logging/ReportRendererError': 'no change',
   'logging/MarkStartup': 'no change',
+  // Why quiet: feedback is about the app, not about learning, also when the child writes it (ADR-013).
+  'feedback/PrepareFeedback': 'app feedback',
+  'feedback/SubmitFeedback': 'app feedback',
+  'feedback/SendFeedback': 'app feedback',
+  'feedback/DiscardFeedback': 'app feedback',
+  'feedback/ShowFeedbackFiles': 'app feedback',
+  'feedback/CopyFeedback': 'app feedback',
   'goals/SetDayTimes': "Ibis' own action",
   'goals/SetTopicLevels': "Ibis' own action",
   'worksheets/ClarifyWorksheetItem': "Ibis' own action",

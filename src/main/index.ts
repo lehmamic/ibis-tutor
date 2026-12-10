@@ -4,6 +4,7 @@ import path from 'node:path';
 import { app, ipcMain } from 'electron';
 
 import { fixPath } from './infrastructure/claude/shellPath.ts';
+import { installAppMenu } from './infrastructure/electron/appMenu.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
 import { FileLogFiles } from './infrastructure/logging/FileLogFiles.ts';
 import { loadLogKey } from './infrastructure/logging/logKey.ts';
@@ -39,8 +40,9 @@ logger.info('startup', 'app.started', {
   msSinceStart: Math.round(performance.now()),
 });
 
+const shell = new ElectronShell(ICON, stopIbis);
 plugIn({
-  shell: new ElectronShell(ICON, stopIbis),
+  shell,
   toolsEngine: toolsEngine(),
   updateEngine: () => updateEngine(),
   log: { logger, files: new FileLogFiles(LOG_FOLDER), rememberKids: (ids) => redactor.rememberKids(ids) },
@@ -52,6 +54,7 @@ void app.whenReady().then(async () => {
   // Why: an app started from the Finder lacks the terminal PATH and would not find "claude" in ~/.local/bin.
   const pathReady = app.isPackaged ? readPath() : Promise.resolve();
   app.dock?.setIcon(ICON);
+  installAppMenu((action) => shell.send('menu', action));
   // Why: macOS takes the About icon from app.dock.setIcon; only Windows and Linux use iconPath.
   app.setAboutPanelOptions({
     applicationName: 'Ibis Tutor',

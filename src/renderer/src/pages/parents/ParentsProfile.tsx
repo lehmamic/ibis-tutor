@@ -22,6 +22,7 @@ import { MaterialOverview } from '../../dialogs/MaterialOverview.tsx';
 import { useDropdown } from '../../lib/useDropdown.ts';
 import { ibis, KidProvider } from '../../store.tsx';
 import { ApprovalsTab } from './ApprovalsTab.tsx';
+import { useFeedbackDrafts } from './FeedbackDrafts.tsx';
 import { KidsTab } from './KidsTab.tsx';
 import { AdminLayout, AdminMain, KidChip, KidChips, ParentName, ParentPicture } from './parents.styled.tsx';
 import { ProgressTab } from './ProgressTab.tsx';
@@ -43,12 +44,13 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
   const [tab, setTab] = useState<Tab>('kids');
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : (kids[0]?.id ?? null));
   const menu = useDropdown();
-  const [waiting, setWaiting] = useState(0);
+  const [waitingJobs, setWaitingJobs] = useState(0);
+  const waiting = waitingJobs + useFeedbackDrafts().length;
   const kid = kids.find((k) => k.id === shownKid) ?? kids[0] ?? null;
 
   const countWaiting = useCallback(async () => {
     const all = await Promise.all(kids.map((k) => ibis.inbox(k.id)));
-    setWaiting(all.flat().filter((j) => j.status === 'waiting' && j.kind !== 'worksheet-check').length);
+    setWaitingJobs(all.flat().filter((j) => j.status === 'waiting' && j.kind !== 'worksheet-check').length);
   }, [kids]);
   useEffect(() => {
     void countWaiting();

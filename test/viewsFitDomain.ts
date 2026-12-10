@@ -1,6 +1,7 @@
 // Why: the view types (src/shared/views) and the saved domain shapes are written twice, because shared code
 // may not import the main process. `npm run typecheck` fails here when they drift.
 import type * as DomainContent from '../src/main/domain/content/types.ts';
+import type * as DomainFeedback from '../src/main/domain/feedback/types.ts';
 import type * as DomainGoals from '../src/main/domain/goals/types.ts';
 import type * as DomainKids from '../src/main/domain/kids/types.ts';
 import type * as DomainMaterial from '../src/main/domain/material/types.ts';
@@ -10,6 +11,7 @@ import type * as DomainTopics from '../src/main/domain/topics/types.ts';
 import type * as DomainWorksheets from '../src/main/domain/worksheets/types.ts';
 import type * as DomainWorkspace from '../src/main/domain/workspace/types.ts';
 import type * as ViewContent from '../src/shared/views/content.ts';
+import type * as ViewFeedback from '../src/shared/views/feedback.ts';
 import type * as ViewGoals from '../src/shared/views/goals.ts';
 import type * as ViewKids from '../src/shared/views/kids.ts';
 import type * as ViewMaterial from '../src/shared/views/material.ts';
@@ -44,4 +46,7 @@ export const fits: true[] = [
   true as Same<DomainWorkspace.SourceNotesFile, ViewWorkspace.SourceNotesFile>,
   true as Same<DomainWorkspace.Note, ViewWorkspace.Note>,
   true as Same<DomainRecords.LearningRecord, ViewWorkspace.LearningRecord>,
+  true as Same<DomainFeedback.FeedbackText, ViewFeedback.FeedbackText>,
+  true as Same<DomainFeedback.FeedbackChoices, ViewFeedback.FeedbackChoices>,
+  true as Same<DomainFeedback.TechDetail, ViewFeedback.TechDetail>,
 ];
