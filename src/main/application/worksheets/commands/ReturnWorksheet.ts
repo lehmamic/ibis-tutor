@@ -13,7 +13,7 @@ const MAX_PHOTO_BYTES = 25_000_000;
 const schema = z.object({ kidId, sheetId: z.string().regex(/^ws-[a-z0-9-]+$/, "a worksheet id looks like ws-…"), file: z.unknown() });
 type Input = z.output<typeof schema>;
 
-export const ReturnWorksheetCommand = defineCommand<true>()("ReturnWorksheet", schema);
+export const ReturnWorksheetCommand = defineCommand<true>()("ReturnWorksheet", schema, { contentLock: () => true });
 
 export class ReturnWorksheetCommandHandler implements RequestHandler<Input, true> {
   private readonly deps: WorksheetDeps;
