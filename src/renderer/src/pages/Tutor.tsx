@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
-import type { TutorView } from '../../../shared/views/ibis.ts';
-import { Check, Icon, Lightbulb, Send, Star, Timer } from '../components/Icon.tsx';
+import type { TutorTaskView, TutorView } from '../../../shared/views/ibis.ts';
+import { ArrowRight, Check, Icon, Lightbulb, Send, Star, Timer, X } from '../components/Icon.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
@@ -12,12 +12,14 @@ import { LevelBoxes } from './pages.styled.tsx';
 import {
   ACCENTS,
   Accents,
+  AnswerLine,
   AskRow,
   Choices,
   CoachBubble,
   CoachDots,
   CoachRow,
   Feedback,
+  IbisNote,
   Progress,
   QuestionText,
 } from './practice.styled.tsx';
@@ -154,11 +156,13 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
 }
 
 function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
+  const shown = view.coach;
+  const coach = shown && !view.task?.notes?.includes(shown.text) ? shown : undefined;
   return (
     <CoachRow>
       <Ibis size={56} />
       <div role="status" aria-live="polite" aria-atomic="true">
-        {busy && !view.coach ? (
+        {busy && !coach ? (
           <CoachBubble>
             <CoachDots aria-label="Ibis denkt nach">
               <i />
@@ -166,10 +170,10 @@ function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
               <i />
             </CoachDots>
           </CoachBubble>
-        ) : view.coach ? (
-          <CoachBubble key={view.coach.id}>
+        ) : coach ? (
+          <CoachBubble key={coach.id}>
             {view.kidQuestion && busy && <small>Du: {view.kidQuestion}</small>}
-            {view.coach.text}
+            {coach.text}
             {busy && (
               <>
                 <br />
@@ -251,11 +255,15 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
 
       {task.kind === 'choice' ? (
         <Choices>
-          {task.choices?.map((c) => (
-            <button key={c} type="button" disabled={over} onClick={() => send(c)}>
-              {c}
-            </button>
-          ))}
+          {task.choices?.map((c) => {
+            const mark = choiceMark(task, c);
+            return (
+              <button key={c} type="button" disabled={over} data-state={mark} onClick={() => send(c)}>
+                {mark && <Icon of={mark === 'right' ? Check : X} size={18} />}
+                {c}
+              </button>
+            );
+          })}
         </Choices>
       ) : (
         <form
@@ -312,8 +320,25 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       )}
       {task.state === 'shown' && (
         <Feedback $ok={false}>
-          <strong>Lösung: {task.solution}</strong>
+          {task.given && (
+            <AnswerLine $ok={false}>
+              <Icon of={X} size={18} />
+              <span>
+                Deine Antwort: <s>{task.given}</s>
+              </span>
+            </AnswerLine>
+          )}
+          <AnswerLine $ok>
+            <Icon of={Check} size={18} />
+            <strong>Lösung: {task.solution}</strong>
+          </AnswerLine>
           {task.explain && <span>{task.explain}</span>}
+          {task.notes?.map((note, i) => (
+            <IbisNote key={i}>
+              <Ibis size={28} />
+              <span>{note}</span>
+            </IbisNote>
+          ))}
         </Feedback>
       )}
       {task.state === 'answered' && (
@@ -328,10 +353,22 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
             <Icon of={Lightbulb} size={18} /> Hilfe
           </Button>
         )}
-        {over && <Muted $small>{busy ? 'Ibis überlegt, was als Nächstes kommt …' : ''}</Muted>}
+        {task.waiting ? (
+          <Button autoFocus onClick={() => act({ type: 'next' })}>
+            Weiter <Icon of={ArrowRight} size={18} />
+          </Button>
+        ) : (
+          over && <Muted $small>{busy ? 'Ibis überlegt, was als Nächstes kommt …' : ''}</Muted>
+        )}
       </Row>
     </Sheet>
   );
+}
+
+function choiceMark(task: TutorTaskView, choice: string): 'right' | 'wrong' | undefined {
+  if (choice === task.solution) return 'right';
+  if (choice === task.given) return 'wrong';
+  return undefined;
 }
 
 function End({ view }: { view: TutorView }) {

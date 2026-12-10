@@ -57,7 +57,7 @@ export const tutorAction = z.unknown().transform((v, ctx): TutorAction => {
     return { type: 'answer', text: clip(a.text, 300), ...(shownId ? { shownId } : {}) };
   }
   if (a.type === 'message') return { type: 'message', text: clip(a.text, 300) };
-  if (a.type === 'help' || a.type === 'stop') return { type: a.type };
+  if (a.type === 'help' || a.type === 'next' || a.type === 'stop') return { type: a.type };
   ctx.addIssue({ code: 'custom', message: 'Unknown action' });
   return z.NEVER;
 });

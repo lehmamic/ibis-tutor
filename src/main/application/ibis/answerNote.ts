@@ -1,12 +1,23 @@
 import type { AnswerOutcome } from '../../domain/practice/types.ts';
 
+const SOLUTION_STAYS =
+  'the screen shows the solution and keeps it until the kid presses «Weiter». Explain the mistake in one say; a task you show now waits for «Weiter».';
+
+export const HELD_TASK_NOTE =
+  'The kid is still reading the solution. This task appears when they press «Weiter»; you will get a message then. End your turn.';
+
+export const movedOnNote = (shownId?: string): string =>
+  shownId
+    ? `[app] The kid pressed «Weiter». Task ${shownId} is on the screen now.`
+    : '[app] The kid pressed «Weiter». Show the next task or finish.';
+
 function verdict(r: AnswerOutcome): string {
   if (r.ok) return 'right';
   const parts = [r.tag && `mistake: ${r.tag}`, r.hint && `the app showed: "${r.hint}"`].filter(Boolean).join('; ');
   return (
     'wrong' +
     (parts ? ` (${parts})` : '') +
-    (r.over ? '. No tries left: the screen shows the solution now.' : '. The task stays open for another try.')
+    (r.over ? `. No tries left: ${SOLUTION_STAYS}` : '. The task stays open for another try.')
   );
 }
 

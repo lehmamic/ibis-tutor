@@ -33,3 +33,18 @@ test('Ibis is told the answers in the order the kid sees them', () => {
     ['s1', 'Voici ___ cousins.', ['mes'], 'Mehrzahl'],
   );
 });
+
+test('a task shown while the kid reads a solution is held, and Ibis is told to wait for «Weiter»', () => {
+  const practice = Practice.withIbis(
+    'kim',
+    { mode: 'learn', subjectId: 'fr', topicIds: [], startedAt: '2026-12-10T10:00:00.000Z' },
+    {},
+    () => 0,
+  );
+  putTask(practice, choice);
+  practice.reveal();
+  const held = putTask(practice, { ...choice, id: 't-2' });
+  assert.equal(held.held, true);
+  assert.match(held.note!, /press «Weiter»/);
+  assert.equal(practice.current?.shownId, 's1');
+});

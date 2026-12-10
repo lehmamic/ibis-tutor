@@ -66,3 +66,39 @@ test('an answer for a task that is no longer on the screen is not counted, and I
   await act(w, { type: 'answer', text: 'sol-a2' });
   assert.equal(episode.view.task?.state, 'right');
 });
+
+test('after a wrong task the next one waits for «Weiter», and Ibis hears when the kid moves on', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  for (const text of ['x', 'y', 'z']) await act(w, { type: 'answer', text });
+  assert.match(episode.told.at(-1)!, /keeps it until the kid presses «Weiter»/);
+  assert.deepEqual([episode.view.task?.waiting, episode.view.task?.given], [true, 'z']);
+
+  const held = await w.tool(ShowTaskCommand, { taskId: 'a2' });
+  assert.equal(held.held, true);
+  assert.equal(episode.view.task?.solution, 'sol-a1');
+
+  await act(w, { type: 'next' });
+  assert.equal(episode.view.task?.shownId, held.shownId);
+  assert.equal(episode.view.task?.state, 'ask');
+  assert.equal(episode.told.at(-1), `[app] The kid pressed «Weiter». Task ${held.shownId} is on the screen now.`);
+  assert.equal((await w.practices.load(KID, 'ibis'))!.current?.shownId, held.shownId);
+
+  const told = episode.told.length;
+  await act(w, { type: 'next' });
+  assert.equal(episode.told.length, told);
+});
+
+test('«Weiter» before Ibis shows a task asks Ibis for the next one', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  for (const text of ['x', 'y', 'z']) await act(w, { type: 'answer', text });
+  await act(w, { type: 'next' });
+  assert.match(episode.told.at(-1)!, /Show the next task or finish/);
+  assert.equal(episode.view.task?.waiting, undefined);
+  const next = await w.tool(ShowTaskCommand, { taskId: 'a2' });
+  assert.equal(next.held, undefined);
+  assert.equal(episode.view.task?.shownId, next.shownId);
+});
