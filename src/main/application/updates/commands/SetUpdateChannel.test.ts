@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import type { UpdateChannel } from '../../../../shared/contracts/settings.ts';
 import type { UpdateView } from '../../../../shared/views/settings.ts';
+import { KidError } from '../../../domain/KidError.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
@@ -44,17 +45,29 @@ function setup(hasUpdater = true) {
 
 test('the parents choose the update channel', async () => {
   const w = setup();
-  await assert.rejects(w.mediator.send(SetUpdateChannelCommand, { channel: 'beta' }), { message: PARENTS_NEEDED });
+  await assert.rejects(w.mediator.send(SetUpdateChannelCommand, { channel: 'prerelease' }), {
+    message: PARENTS_NEEDED,
+  });
   w.actor.parentsOpen = true;
-  const view = await w.mediator.send(SetUpdateChannelCommand, { channel: 'beta' });
-  assert.equal(view.channel, 'beta');
-  assert.deepEqual(w.calls, ['beta']);
+  const view = await w.mediator.send(SetUpdateChannelCommand, { channel: 'prerelease' });
+  assert.equal(view.channel, 'prerelease');
+  assert.deepEqual(w.calls, ['prerelease']);
+});
+
+test('an unknown channel is refused for the parents before the updater is asked', async () => {
+  const w = setup();
+  w.actor.parentsOpen = true;
+  await assert.rejects(
+    w.mediator.send(SetUpdateChannelCommand, { channel: 'beta' }),
+    (e) => e instanceof KidError && e.message === 'Unbekannter Kanal.',
+  );
+  assert.deepEqual(w.calls, []);
 });
 
 test('without an updater the channel cannot be set', async () => {
   const w = setup(false);
   w.actor.parentsOpen = true;
-  await assert.rejects(w.mediator.send(SetUpdateChannelCommand, { channel: 'beta' }), {
+  await assert.rejects(w.mediator.send(SetUpdateChannelCommand, { channel: 'stable' }), {
     message: 'Updates sind gerade nicht möglich.',
   });
 });

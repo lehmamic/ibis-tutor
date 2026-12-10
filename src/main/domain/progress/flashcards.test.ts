@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { daysBetween } from '../../../shared/contracts/dates.ts';
-import { cardAfter, cardAfter as updateCard, dueWords, isDue } from './flashcards.ts';
+import { cardAfter, cardAfter as updateCard, dueWords, isDue, isKnown } from './flashcards.ts';
 
 test('flashcards: right moves up a box, wrong goes back to box 1', () => {
   let cards = updateCard({}, 'a', true, '2026-11-30');
@@ -31,4 +31,12 @@ test('a flashcard rests as many days as its box says', () => {
   assert.ok(isDue({ box: 2, last: null }, '2026-12-07', daysBetween));
   assert.ok(!isDue({ box: 2, last: '2026-12-06' }, '2026-12-07', daysBetween));
   assert.ok(isDue({ box: 2, last: '2026-12-05' }, '2026-12-07', daysBetween));
+});
+
+test('a word counts as known from box 2', () => {
+  assert.deepEqual([undefined, { box: 1, last: null }, { box: 2, last: '2026-12-01' }].map(isKnown), [
+    false,
+    false,
+    true,
+  ]);
 });

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
-import { daysBetween, inDays, pretty, today } from '../../../shared/contracts/dates.ts';
+import { inDays, pretty } from '../../../shared/contracts/dates.ts';
 import type { PracticeStart } from '../../../shared/contracts/inputs.ts';
-import type { Goal } from '../../../shared/views/goals.ts';
 import type { Subject } from '../../../shared/views/kids.ts';
+import type { PlanGoalView } from '../../../shared/views/plan.ts';
 import type { PracticeEndView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Topic } from '../../../shared/views/topics.ts';
 import { Fold } from '../components/Fold.tsx';
@@ -59,7 +59,6 @@ import { TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startWith } from './Tutor.tsx';
 
 const ROUND = 8;
-const RESTING_TILES = 3;
 
 export function Practice({ subjectId, focus }: { subjectId?: string; focus?: string }) {
   const { profile, subjects, plan, goals, allTopics, topicOf, scopes } = useKid();
@@ -202,9 +201,9 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
 }
 
 function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
-  const { subjects, topics, tasks, words, goals } = useKid();
+  const { subjects, topics, goals, scopes } = useKid();
   const stats = useTopicStats();
-  const hasContent = (id: string) => tasks.some((t) => t.subject === id) || words.some((w) => w.subject === id);
+  const hasContent = (id: string) => scopes.subjects[id]?.empty === false;
   const shown = subjects.filter((s) => hasContent(s.id) || topics.some((t) => t.subject === s.id));
   const active = goals
     .filter((g) => g.status === 'active' && subjects.some((s) => s.id === g.subject))
@@ -244,15 +243,7 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
       <Stack $gap="var(--space-5)">
         {shown.map((s) => {
           const own = topics.filter((t) => t.subject === s.id);
-          const recent = own
-            .filter(stats.isCurrent)
-            .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-          const tiles = recent.length
-            ? recent
-            : own
-                .filter((t) => t.status === 'active')
-                .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)))
-                .slice(0, RESTING_TILES);
+          const tiles = own.filter(stats.isTile).sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
           const earlier = own.filter((t) => !tiles.includes(t)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
           return (
             <SubjectBand key={s.id} aria-label={s.name}>
@@ -296,13 +287,12 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
   );
 }
 
-function GoalTile({ goal }: { goal: Goal }) {
+function GoalTile({ goal }: { goal: PlanGoalView }) {
   const { subjects, scopes } = useKid();
   const subject = subjects.find((s) => s.id === goal.subject)!;
   const topics = useGoalTopics(goal);
-  const area = scopes.goals[goal.id];
-  const empty = !area || area.tasks + area.words === 0;
-  const days = goal.targetDate ? daysBetween(today(), goal.targetDate) : null;
+  const empty = scopes.goals[goal.id]?.empty ?? true;
+  const days = goal.inDays ?? null;
   return (
     <Tile href={`#practice/${goal.subject}/${goal.id}`} $color={subject.color}>
       <Spread>
@@ -333,10 +323,7 @@ function TopicTile({ topic, color, stats }: { topic: Topic; color: string; stats
     nWords = stats.wordsOf(topic).length;
   const rate = stats.rate(topic);
   const empty = !nTasks && !nWords;
-  const exam = stats
-    .goalsOf(topic)
-    .filter((g) => g.kind === 'exam' && g.targetDate && g.targetDate >= today())
-    .sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0];
+  const exam = stats.nextExam(topic);
   return (
     <Tile
       href={empty ? `#subjects/${topic.subject}/${topic.id}` : `#practice/${topic.subject}/${topic.id}`}
@@ -357,7 +344,7 @@ function TopicTile({ topic, color, stats }: { topic: Topic; color: string; stats
         <Row>
           <Pill $tone="warn">
             <Icon of={ClipboardCheck} size={13} />
-            {exam.title} · {inDays(daysBetween(today(), exam.targetDate!))}
+            {exam.title} · {inDays(exam.inDays)}
           </Pill>
         </Row>
       )}

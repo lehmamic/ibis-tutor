@@ -38,7 +38,7 @@ import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
-import { fileMaterialStore } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
+import { FileMaterialStore } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
@@ -61,7 +61,8 @@ function readDeps(): MaterialDeps {
   const sessions = new JsonSessionRepository();
   return {
     materials,
-    material: fileMaterialStore,
+    material: new FileMaterialStore(),
+    mode: { isAdults: () => false },
     jobs,
     subjects,
     topics: new JsonTopicRepository(),
@@ -106,9 +107,11 @@ function mediator(
   const content = new JsonContentRepository();
   const sessions = new JsonSessionRepository();
   const worksheets = new JsonWorksheetRepository();
+  const materialFiles = new FileMaterialStore();
   const deps: MaterialDeps = {
     materials,
-    material: fileMaterialStore,
+    material: materialFiles,
+    mode: { isAdults: () => false },
     jobs,
     subjects,
     topics,
@@ -141,7 +144,7 @@ function mediator(
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, materials, content, jobs, worksheets],
+      participants: [subjects, topics, goals, materialFiles, materials, content, jobs, worksheets],
       events: eventLog,
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),

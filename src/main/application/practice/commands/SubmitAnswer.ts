@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-import type { PracticeView } from '../../../../shared/views/practice.ts';
+import type { PracticeAnswerView } from '../../../../shared/views/practice.ts';
 import type { AnswerOutcome } from '../../../domain/practice/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
 import { submitAnswer } from '../submitAnswer.ts';
-import { practiceView } from '../view.ts';
+import { practiceAnswerView } from '../view.ts';
 
 export const practiceKind = z.enum(['alone', 'ibis']).optional().default('alone');
 
@@ -21,7 +21,7 @@ const schema = z.object({
 });
 type Input = z.output<typeof schema>;
 
-export type SubmitAnswerResult = { outcome: AnswerOutcome; view?: PracticeView };
+export type SubmitAnswerResult = { outcome: AnswerOutcome; answer?: PracticeAnswerView };
 
 export const SubmitAnswerCommand = defineCommand<SubmitAnswerResult>()('SubmitAnswer', schema);
 
@@ -35,6 +35,6 @@ export class SubmitAnswerCommandHandler implements RequestHandler<Input, SubmitA
   async handle({ kidId, kind, text, startedAt, shownId }: Input): Promise<SubmitAnswerResult> {
     const practice = await this.deps.practices.load(kidId, kind);
     const outcome = submitAnswer(practice, { text, startedAt, shownId });
-    return { outcome, ...(kind === 'alone' && practice ? { view: practiceView(practice) } : {}) };
+    return { outcome, ...(kind === 'alone' && practice ? { answer: practiceAnswerView(practice, outcome) } : {}) };
   }
 }

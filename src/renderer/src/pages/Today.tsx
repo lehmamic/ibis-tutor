@@ -1,4 +1,4 @@
-import { pretty, toDate, today, WEEKDAYS } from '../../../shared/contracts/dates.ts';
+import { pretty, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import { Award, Flame, Hand, Icon, Inbox } from '../components/Icon.tsx';
 import { Ibis } from '../components/Pictures.tsx';
 import { StepCard } from '../components/StepCard.tsx';
@@ -8,20 +8,14 @@ import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } fr
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
-  const { profile, subjects, words, tasks, inbox, plan, goals, worksheets, today: summary } = useKid();
-  const now = today();
+  const { profile, subjects, words, tasks, inbox, goals, worksheets, planView } = useKid();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
-  const todays = plan.filter((s) => s.date === now && s.status !== 'skipped');
-  const late = plan.filter((s) => s.status === 'open' && s.date < now);
-  const next = plan
-    .filter((s) => s.status === 'open' && s.date > now)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 2);
+  const { today, week, level, rest, starsPerLevel } = planView;
+  const now = today.date;
+  const { steps: todays, late, next, openMinutes: minutes } = today;
   const active = goals.filter((g) => g.status === 'active');
-  const openSheets = worksheets.filter((w) => w.status !== 'checked');
-  const { level, rest, week } = summary;
-  const waiting = inbox.filter((j) => j.status === 'waiting').length;
-  const minutes = todays.filter((s) => s.status === 'open').reduce((n, s) => n + s.minutes, 0);
+  const openSheets = worksheets.filter((w) => w.open);
+  const waiting = inbox.filter((j) => j.actions.waitsForParents).length;
   const isEmpty = !words.length && !tasks.length;
 
   return (
@@ -30,7 +24,7 @@ export function Today() {
         <Hello>
           <Ibis size={70} />
           <div>
-            <Eyebrow>{pretty(now)}</Eyebrow>
+            <Eyebrow>{now && pretty(now)}</Eyebrow>
             <h1>Salut{profile.nickname ? ' ' + profile.nickname : ''}!</h1>
             <Muted>
               {minutes
@@ -49,7 +43,9 @@ export function Today() {
             </Stat>
             <Stat>
               <b>Stufe {level}</b>
-              <span>{rest}/400 Sterne</span>
+              <span>
+                {rest}/{starsPerLevel} Sterne
+              </span>
             </Stat>
             <Stat>
               <b>
@@ -59,7 +55,7 @@ export function Today() {
             </Stat>
           </Stats>
         </Hello>
-        <Bar percent={rest / 4} color="var(--orange)" />
+        <Bar percent={(100 * rest) / starsPerLevel} color="var(--orange)" />
       </Sheet>
 
       {isEmpty && (

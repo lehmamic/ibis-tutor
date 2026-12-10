@@ -53,3 +53,7 @@ export type Session = {
   worksheetId?: string;
   topicId?: string;
 };
+
+export type SessionView = Session & { band: 'good' | 'ok' | 'weak' | null };
+
+export type RecentSessionsView = { sessions: SessionView[]; rate: number | null };

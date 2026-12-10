@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { NewKid } from '../../../shared/contracts/inputs.ts';
+import { DAY_MINUTES, KID_AGE } from '../../../shared/contracts/kids.ts';
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
 import type { Profile } from '../../../shared/views/kids.ts';
 import { HeroRing, ProfileHead } from '../components/AvatarPicker.styled.tsx';
@@ -75,7 +76,13 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
             <Grid $min="140px">
               <Field>
                 Alter
-                <input type="number" min={6} max={20} value={age} onChange={(e) => setAge(Number(e.target.value))} />
+                <input
+                  type="number"
+                  min={KID_AGE.min}
+                  max={KID_AGE.max}
+                  value={age}
+                  onChange={(e) => setAge(Number(e.target.value))}
+                />
               </Field>
               <Field>
                 Klasse
@@ -94,8 +101,8 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
                 Höchstens Min. pro Tag
                 <input
                   type="number"
-                  min={10}
-                  max={120}
+                  min={DAY_MINUTES.min}
+                  max={DAY_MINUTES.max}
                   step={5}
                   value={maxMinutes}
                   onChange={(e) => setMaxMinutes(Number(e.target.value))}

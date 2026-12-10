@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { failed } from '../../../../shared/contracts/api.ts';
 import { ago } from '../../../../shared/contracts/dates.ts';
+import { KID_AGE } from '../../../../shared/contracts/kids.ts';
 import {
   type AppMode,
   type AppTheme,
@@ -290,14 +291,14 @@ function AgeInput({
   useEffect(() => setText(String(age)), [age]);
   const save = async () => {
     const n = Number(text);
-    if (!Number.isInteger(n) || n < 6 || n > 120 || n === age) return setText(String(age));
+    if (!Number.isInteger(n) || n < KID_AGE.min || n > KID_AGE.max || n === age) return setText(String(age));
     setText(String((await onSave(n)) ?? age));
   };
   return (
     <input
       type="number"
-      min={6}
-      max={120}
+      min={KID_AGE.min}
+      max={KID_AGE.max}
       aria-labelledby={ids.name}
       aria-describedby={ids.hint}
       value={text}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { jobActions } from '../../../domain/material/jobActions.ts';
 import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
 import type { InboxJob } from '../../../domain/material/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -19,6 +20,11 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
   }
 
   async handle(input: Input): Promise<InboxJob[]> {
-    return (await this.deps.jobs.readAll(input.kidId)).map((job) => ({ ...job, newSubject: newSubjectName(job) }));
+    const adults = this.deps.mode.isAdults();
+    return (await this.deps.jobs.readAll(input.kidId)).map((job) => ({
+      ...job,
+      newSubject: newSubjectName(job),
+      actions: jobActions(job, adults),
+    }));
   }
 }

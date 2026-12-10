@@ -94,7 +94,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
               {job.topics?.length ? ' · ' + job.topics.join(', ') : ''} ·{' '}
               {new Date(job.created).toLocaleString('de-CH')}
             </Muted>
-            {job.materialId && (adults ? job.status === 'approved' : job.status === 'waiting') && (
+            {job.actions.correct && (
               <Row>
                 <Combobox
                   aria-label="Fach"
@@ -170,7 +170,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
               const s = (adults && ADULTS[job.status]) || STATUS[job.status];
               return <Pill $tone={s.tone}>{s.label}</Pill>;
             })()}
-            {job.status === 'waiting' && adults && (
+            {job.actions.decide === 'retry' && (
               <Row>
                 <Button $small $variant="ghost" onClick={() => decide(job, true)}>
                   Nochmals versuchen
@@ -180,7 +180,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                 </Button>
               </Row>
             )}
-            {job.status === 'waiting' && !adults && (
+            {job.actions.decide === 'approve' && (
               <Row>
                 <Button $small onClick={() => decide(job, true)}>
                   Freigeben
@@ -190,7 +190,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                 </Button>
               </Row>
             )}
-            {job.status === 'failed' && (
+            {job.actions.retry && (
               <Row>
                 <Button
                   $small
@@ -202,7 +202,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                 >
                   Nochmals versuchen
                 </Button>
-                {adults && job.materialId && (
+                {job.actions.withdrawFailed && job.materialId && (
                   <Button $small $variant="quiet" onClick={() => withdraw(job.materialId!)}>
                     Verwerfen
                   </Button>

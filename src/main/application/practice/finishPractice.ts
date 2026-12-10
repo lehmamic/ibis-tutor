@@ -1,4 +1,4 @@
-import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
+import { practisedAlone } from '../../domain/goals/stepRules.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
@@ -52,7 +52,7 @@ export async function finishPractice(
       ? info.topicIds[0]
       : undefined;
   const step = info.stepId && !options.recovered ? goals.step(info.stepId) : undefined;
-  const ticks = !!step && (info.kind === 'ibis' || (practice.complete && ALONE_KINDS.includes(step.state.kind)));
+  const ticks = !!step && (info.kind === 'ibis' || (practice.complete && practisedAlone(step.state.kind)));
   const stepId = info.kind === 'ibis' ? info.stepId : ticks ? step!.id : undefined;
   const session = practice.toSession(deps.clock.now(), { summary: options.summary, stepId, goalId, topicId });
   if (session) {

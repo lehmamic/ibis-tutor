@@ -32,11 +32,10 @@ import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../application/goal
 import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from '../application/goals/commands/UpdatePlanStep.ts';
 import type { GoalDeps } from '../application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
+import { GetPlanViewQuery, GetPlanViewQueryHandler } from '../application/goals/queries/GetPlanView.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
-import { GetTodaySummaryQuery, GetTodaySummaryQueryHandler } from '../application/goals/queries/GetTodaySummary.ts';
 import { HandOverIbisEventsCommand } from '../application/ibis/commands/HandOverIbisEvents.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
-import { ibisHandlers } from '../application/ibis/ibisHandlers.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/commands/DecideJob.ts';
 import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
@@ -188,7 +187,6 @@ import {
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
-import { workspaceHandlers } from '../application/workspace/workspaceHandlers.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -209,7 +207,7 @@ import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
 import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
-import { fileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
+import { FileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
 import { JsonGlossaryRepository } from '../infrastructure/persistence/JsonGlossaryRepository.ts';
@@ -236,8 +234,10 @@ import { createTools, type Tools, type ToolsEngine } from '../infrastructure/set
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
 import { createUpdater, type UpdateEngine, type Updater } from '../infrastructure/updates/updates.ts';
-import { fileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
+import { FileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
 import { JsonWorksheetRepository } from '../infrastructure/worksheets/JsonWorksheetRepository.ts';
+import { ibisHandlers } from './handlers/ibisHandlers.ts';
+import { workspaceHandlers } from './handlers/workspaceHandlers.ts';
 import { type Register, viaMediator } from './ipc/channels.ts';
 import { registerGoalChannels } from './ipc/goalChannels.ts';
 import { registerIbisChannels } from './ipc/ibisChannels.ts';
@@ -364,6 +364,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     content,
+    flashcards,
     worksheets,
     practices: runningPractices,
     sessions,
@@ -429,9 +430,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     setup,
     logger: appLogger,
   };
+  const materialFiles = new FileMaterialStore();
   const materialDeps: MaterialDeps = {
     materials,
-    material: fileMaterialStore,
+    material: materialFiles,
+    mode: appMode,
     jobs,
     subjects,
     topics,
@@ -446,10 +449,13 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   };
   const subjectDeps: SubjectDeps = { subjects };
   const loggingDeps: LoggingDeps = { logger: appLogger, logs, app: screen, opener: screen, clock: systemClock };
+  const worksheetFiles = new FileWorksheets(screen);
+  const afterCommit = new AfterCommitQueue(appLogger);
   const worksheetDeps: WorksheetDeps = {
     worksheets,
-    files: fileWorksheets(screen),
+    files: worksheetFiles,
     opener: screen,
+    afterCommit,
     window: screen,
     subjects,
     topics,
@@ -477,7 +483,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     clock: systemClock,
     ids: idGenerator,
   };
-  const afterCommit = new AfterCommitQueue(appLogger);
   const ibisDeps: IbisDeps = {
     ...practiceDeps,
     ibis,
@@ -512,6 +517,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       sourceNotes,
       notes,
       records,
+      materialFiles,
+      worksheetFiles,
       materials,
       jobs,
       worksheets,
@@ -542,7 +549,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(UpdatePlanStepCommand, new UpdatePlanStepCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
-      register(GetTodaySummaryQuery, new GetTodaySummaryQueryHandler({ ...deps, profiles: progress })),
+      register(GetPlanViewQuery, new GetPlanViewQueryHandler({ ...deps, profiles: progress, settings: jsonSettings })),
       register(AddTopicCommand, new AddTopicCommandHandler(topicDeps)),
       register(MergeTopicsCommand, new MergeTopicsCommandHandler(topicDeps)),
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(topicDeps)),

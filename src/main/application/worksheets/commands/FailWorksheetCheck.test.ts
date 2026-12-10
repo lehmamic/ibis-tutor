@@ -26,7 +26,7 @@ function setup() {
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, ws.worksheets, w.practices],
+      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, ws.files, ws.worksheets, w.practices],
       events,
       eventHandlers: w.eventHandlers,
     }),

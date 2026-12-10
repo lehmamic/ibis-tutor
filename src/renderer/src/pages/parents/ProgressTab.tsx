@@ -1,4 +1,4 @@
-import type { Session } from '../../../../shared/views/kids.ts';
+import type { Session, SessionView } from '../../../../shared/views/kids.ts';
 import { Award, Flame, Icon, Star } from '../../components/Icon.tsx';
 import { Bar, Muted, Pill, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
 import { useKid } from '../../store.tsx';
@@ -11,16 +11,18 @@ const MODES: Record<Session['mode'], string> = {
   tutor: 'mit Ibis',
   worksheet: 'Arbeitsblatt',
 };
+const TONE: Record<NonNullable<SessionView['band']>, 'good' | 'warn' | undefined> = {
+  good: 'good',
+  ok: undefined,
+  weak: 'warn',
+};
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function ProgressTab() {
-  const { profile, subjects, goals, plan, sessions, words, tasks } = useKid();
+  const { profile, subjects, goals, sessions: last, recentRate, words, tasks } = useKid();
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name ?? id;
   const active = goals.filter((g) => g.status === 'active');
-  const last = sessions.slice(0, 12);
-  const right = last.reduce((n, s) => n + s.correct, 0);
-  const total = last.reduce((n, s) => n + s.total, 0);
 
   return (
     <Stack>
@@ -39,7 +41,7 @@ export function ProgressTab() {
           <span>Tage am Stück</span>
         </Stat>
         <Stat>
-          <b>{total ? Math.round((right / total) * 100) + '%' : '–'}</b>
+          <b>{recentRate === null ? '–' : Math.round(recentRate * 100) + '%'}</b>
           <span>richtig (letzte Übungen)</span>
         </Stat>
         <Stat>
@@ -57,18 +59,17 @@ export function ProgressTab() {
         <h2>Lernziele</h2>
         {!active.length && <Muted>Keine offenen Lernziele.</Muted>}
         {active.map((g) => {
-          const steps = plan.filter((p) => p.goalId === g.id && p.status !== 'skipped');
-          const done = steps.filter((p) => p.status === 'done').length;
+          const { done, total } = g.progress;
           return (
             <Stack key={g.id} $gap="var(--space-1-5)">
               <Spread>
                 <b>{g.title}</b>
                 <Muted $small>
                   {subjectName(g.subject)}
-                  {g.targetDate ? ' · bis ' + day(g.targetDate) : ''} · {done} von {steps.length} Schritten
+                  {g.targetDate ? ' · bis ' + day(g.targetDate) : ''} · {done} von {total} Schritten
                 </Muted>
               </Spread>
-              <Bar percent={steps.length ? (done / steps.length) * 100 : 0} />
+              <Bar percent={total ? (done / total) * 100 : 0} />
             </Stack>
           );
         })}
@@ -88,15 +89,7 @@ export function ProgressTab() {
                 {s.summary ? ' · ' + s.summary : ''}
               </Muted>
             </Stack>
-            <Pill
-              $tone={
-                s.total && s.correct / s.total >= 0.8
-                  ? 'good'
-                  : s.total && s.correct / s.total < 0.5
-                    ? 'warn'
-                    : undefined
-              }
-            >
+            <Pill $tone={s.band ? TONE[s.band] : undefined}>
               {s.correct} von {s.total}
             </Pill>
           </ListRow>
