@@ -330,6 +330,7 @@ const QUIET: Record<
   'logging/OpenLog': 'app and parents',
   'logging/SaveLog': 'app and parents',
   'logging/ReportRendererError': 'no change',
+  'logging/MarkStartup': 'no change',
   'goals/SetDayTimes': "Ibis' own action",
   'goals/SetTopicLevels': "Ibis' own action",
   'worksheets/ClarifyWorksheetItem': "Ibis' own action",
