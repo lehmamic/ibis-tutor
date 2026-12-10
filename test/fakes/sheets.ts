@@ -58,7 +58,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     topics = new JsonTopicRepository(),
     goals = new JsonGoalRepository(),
     progress = new JsonProgressRepository();
-  const jobs = new JsonJobRepository();
+  const jobs = new JsonJobRepository(subjects);
   const sessions = new JsonSessionRepository();
   const content = new JsonContentRepository();
   const deps: WorksheetDeps = {
@@ -116,9 +116,9 @@ export function fallbackWorksheet(kidId: string, input: SheetByRule, print?: Pri
 export const mergeCheck = (sheet: WorksheetRecord, answer: unknown): WorksheetItemResult[] =>
   Worksheet.restore('test', JSON.parse(JSON.stringify(sheet))).read(answer);
 
-export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]) {
+export async function applyCheck(kidId: string, sheet: WorksheetRecord, answer: unknown) {
   await writeWorksheet(kidId, sheet);
-  return mediator('app').send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.id, items });
+  return mediator('app').send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.id, answer });
 }
 
 export function checkFailed(kidId: string, sheetId: string, error: string) {

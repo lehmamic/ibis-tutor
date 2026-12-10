@@ -7,7 +7,6 @@ import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { type Mediator, messageFor } from '../../application/abstractions/Mediator.ts';
-import { autoApproves } from '../../application/jobs/autoApproval.ts';
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
 import { FailJobCommand } from '../../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand } from '../../application/jobs/commands/FinishCheckJob.ts';
@@ -15,20 +14,17 @@ import { RecordJobResultCommand } from '../../application/jobs/commands/RecordJo
 import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.ts';
 import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExercisesPrompt.ts';
 import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
-import type { Reading } from '../../application/jobs/recognise.ts';
+import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
+import { GetWorksheetCheckPromptQuery } from '../../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { KidError } from '../../domain/KidError.ts';
-import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
-import { Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { jsonFromText } from '../claude/claude.ts';
-import { clean } from '../claude/clean.ts';
-import { kidExists, kidFolder, listKids } from '../persistence/storage.ts';
-import { readWorksheet } from '../worksheets/JsonWorksheetRepository.ts';
+import { kidExists, kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
-import { inbox, readJob } from './JsonJobRepository.ts';
+import { PROFILE_GONE } from './JsonJobRepository.ts';
 import { materialPages, materialTime } from './pdfPages.ts';
 import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
 
@@ -39,18 +35,7 @@ export type JobRunnerDeps = {
   logger: ILogger;
 };
 
-type Outcome = { title?: string; result: ReturnType<typeof clean>; reading?: Reading } | { error: string };
-
-const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-
-const readingOf = (data: Record<string, unknown>): Reading => ({
-  subject: text(data.subject),
-  suggestedSubject: text(data.suggestedSubject),
-  topics: Array.isArray(data.topics) ? data.topics.map(String) : [],
-  goalId: text(data.goalId),
-  topic: text(data.topic),
-  suggestedTopic: text(data.suggestedTopic),
-});
+type Outcome = { answer: Record<string, unknown>; pages: number } | { error: string };
 
 export class JobRunner implements IJobs {
   readonly #busy = new Set<string>();
@@ -90,13 +75,9 @@ export class JobRunner implements IJobs {
   }
 
   start(kidId: string, jobId: string, notify: () => void): void {
-    readJob(kidId, jobId)
-      .then((job) => (job?.status === 'running' ? this.#run(kidId, job.id, notify) : false))
-      .catch((e) => this.deps.logger.error('jobs', 'job.notStarted', { kid: kidId, correlationId: jobId }, e));
-  }
-
-  inbox(kidId: string): Promise<Job[]> {
-    return inbox(kidId);
+    this.#run(kidId, jobId, notify).catch((e) =>
+      this.deps.logger.error('jobs', 'job.notStarted', { kid: kidId, correlationId: jobId }, e),
+    );
   }
 
   busyJobs(): number {
@@ -105,24 +86,16 @@ export class JobRunner implements IJobs {
 
   async resumeJobs(notify: (kidId: string) => void): Promise<number> {
     let resumed = 0;
-    for (const kid of await listKids()) {
-      for (const job of await inbox(kid.id)) {
-        if (job.status !== 'running') continue;
-        if (await this.#run(kid.id, job.id, () => notify(kid.id))) resumed++;
-      }
+    for (const { kidId, resume } of await this.deps.mediator.send(ListOpenJobsQuery, {})) {
+      for (const jobId of resume) if (await this.#run(kidId, jobId, () => notify(kidId))) resumed++;
     }
     return resumed;
   }
 
   async approveWaiting(notify: () => void): Promise<number> {
-    if (!this.deps.mode.isAdults()) return 0;
     let approved = 0;
-    for (const kid of await listKids()) {
-      for (const job of await inbox(kid.id)) {
-        if (job.status !== 'waiting' || !autoApproves(this.deps.mode, kid.id, MaterialJob.restore(kid.id, job).kind))
-          continue;
-        if (await this.#approve(kid.id, job.id)) approved++;
-      }
+    for (const { kidId, approve } of await this.deps.mediator.send(ListOpenJobsQuery, {})) {
+      for (const jobId of approve) if (await this.#approve(kidId, jobId)) approved++;
     }
     if (approved) notify();
     return approved;
@@ -184,9 +157,7 @@ export class JobRunner implements IJobs {
           : { answer: await this.#exercisesAnswer(kidId, job), pages: 1 };
       const data = answer.ok ? jsonFromText(answer.text) : null;
       if (!data) return { error: answer.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : answer.error };
-      return job.kind === 'material'
-        ? { title: text(data.title), result: clean(data, pages), reading: readingOf(data) }
-        : { result: clean(data, pages) };
+      return { answer: data, pages };
     } catch (e) {
       // Why: the inbox shows only messages written for people (KidError); the rest goes to the log.
       if (!(e instanceof KidError))
@@ -217,45 +188,39 @@ export class JobRunner implements IJobs {
   async #check(kidId: string, job: Job): Promise<void> {
     const { mediator } = this.deps;
     const finish = (title?: string) => mediator.send(FinishCheckJobCommand, { kidId, jobId: job.id, title });
-    const file = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
-    if (!file) throw new KidError('Das Arbeitsblatt gibt es nicht mehr.');
     const gone = () => kidExists(kidId).then((there) => !there);
-    // Why: the sheet may have been checked already before a crash.
-    if (file.status === 'checked') {
-      await finish();
-      return;
-    }
-    const sheet = Worksheet.restore(kidId, file);
-    let items;
+    let checked;
     try {
-      const result = await readScan(kidId, file, this.deps.claude);
-      const data = result.ok ? jsonFromText(result.text) : null;
-      if (!data) throw new KidError(result.ok ? 'Claude konnte das Foto nicht lesen.' : result.error);
-      items = sheet.read(data);
+      checked = await this.#readAndRecord(kidId, job, gone);
     } catch (e) {
-      if (!(await gone()))
+      if (job.worksheetId && !(await gone()))
         await mediator
-          .send(FailWorksheetCheckCommand, {
-            kidId,
-            sheetId: file.id,
-            error: e instanceof Error ? e.message : String(e),
-          })
+          .send(FailWorksheetCheckCommand, { kidId, sheetId: job.worksheetId, error: messageFor(e) })
           .catch((err) =>
             this.deps.logger.error('jobs', 'job.checkFailure.notSaved', { kid: kidId, correlationId: job.id }, err),
           );
       throw e;
     }
-    if (await gone()) throw new KidError('Das Profil wurde gelöscht.');
-    // Why only the id: the command reads the sheet again, it may have changed meanwhile.
-    const counted = await mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: file.id, items });
-    if (!counted) {
+    if (!checked) {
       await finish();
       return;
     }
+    const { code, counted } = checked;
     const { right, total, unsure } = counted;
-    await finish(
-      `Blatt ${file.code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`,
-    );
+    await finish(`Blatt ${code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`);
+  }
+
+  async #readAndRecord(kidId: string, job: Job, gone: () => Promise<boolean>) {
+    const { mediator } = this.deps;
+    const sheet = await mediator.send(GetWorksheetCheckPromptQuery, { kidId, jobId: job.id });
+    if (sheet.checked) return null;
+    const result = await readScan(kidId, sheet, this.deps.claude);
+    const answer = result.ok ? jsonFromText(result.text) : null;
+    if (!answer) throw new KidError(result.ok ? 'Claude konnte das Foto nicht lesen.' : result.error);
+    if (await gone()) throw new KidError(PROFILE_GONE);
+    // Why only the id and the raw answer: the command reads the sheet again and judges what Claude read.
+    const counted = await mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.sheetId, answer });
+    return counted ? { code: sheet.code, counted } : null;
   }
 
   async #materialAnswer(kidId: string, job: Job): Promise<{ answer: ClaudeReply; pages: number }> {

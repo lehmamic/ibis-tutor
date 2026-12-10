@@ -18,11 +18,9 @@ import {
   checkSilentCatches,
   checkUnitOfWork,
   checkUseCaseTests,
-  findJobWriters,
   findLogicInViews,
   KID_FILE_OWNERS,
-  KID_FOLDER_OWNERS,
-  ONE_JOB_WRITER,
+  KID_PATH_OWNERS,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
@@ -44,7 +42,7 @@ const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'architecture');
 // Why: a plain line grep cross-checks the scanner: if the scanner masks too much, this fails.
 const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
 
-const allViolations = async () => [...findViolations(ROOT), ...(await findLogicInViews(ROOT)), ...findJobWriters(ROOT)];
+const allViolations = async () => [...findViolations(ROOT), ...(await findLogicInViews(ROOT))];
 
 test('the code keeps the layer rules, apart from the exception list', async () => {
   const { open } = applyExceptions(await allViolations(), EXCEPTIONS);
@@ -62,7 +60,7 @@ test('the exception list has no stale entries', async () => {
 });
 
 test('the exception list only names known rules', () => {
-  const ids = new Set([...RULES.map((r) => r.id), VIEWS_NO_LOGIC.id, ONE_JOB_WRITER.id]);
+  const ids = new Set([...RULES.map((r) => r.id), VIEWS_NO_LOGIC.id]);
   assert.deepEqual(
     Object.keys(EXCEPTIONS).filter((rule) => !ids.has(rule)),
     [],
@@ -265,9 +263,9 @@ test('every kid file has an owner that exists and writes it', () => {
     const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
     assert.match(source, /\bwriteKidFile\(/, `${owner} owns ${name} but writes no kid file`);
   }
-  for (const [folder, owner] of Object.entries(KID_FOLDER_OWNERS)) {
+  for (const [where, { owner }] of Object.entries(KID_PATH_OWNERS)) {
     const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
-    assert.match(source, /\bwriteJson\(/, `${owner} owns ${folder} but writes no file`);
+    assert.match(source, /\b(?:writeJson|writeFileAtomic)\(/, `${owner} owns ${where} but writes no file`);
   }
 });
 
@@ -284,22 +282,36 @@ test('the raw read check catches a reader that is no repository and a stale name
   const fromStorage = (name: string) => `import { ${name} } from '../persistence/storage.ts';\n`;
   put('infrastructure/material/FileMaterialStore.ts', fromStorage('kidFolder, readKidFile'));
   put('infrastructure/kids/FileKidStore.ts', 'export const read = (id) => storage.readKidFile(id, n, f);\n');
-  put('infrastructure/content/FileTopicUsage.ts', fromStorage('recentSessions'));
+  put('infrastructure/content/Usage.ts', fromStorage('recentSessions'));
+  put(
+    'infrastructure/content/Open.ts',
+    `${fromStorage('kidFolder, readJson')}await readJson(path.join(kidFolder(kidId), 'tutor', 'current.json'), null);\n`,
+  );
+  put('infrastructure/jobs/Runner.ts', "import { inbox, readJob } from './JsonJobRepository.ts';\n");
+  put('infrastructure/jobs/Check.ts', "import { readWorksheet } from '../worksheets/JsonWorksheetRepository.ts';\n");
+  put('infrastructure/auth/Access.ts', fromStorage('listKids'));
+  put('infrastructure/settings/settings.ts', `${fromStorage('HOME, readJson')}await readJson(FILE(), null);\n`);
   put('infrastructure/content/JsonContentRepository.ts', fromStorage('readKidFile'));
   put('infrastructure/jobs/JsonJobRepository.ts', fromStorage('readKidFile'));
+  put('infrastructure/practice/FileRunningPractices.ts', fromStorage('kidFolder, readJson'));
   put('infrastructure/persistence/migrations/003-x.ts', fromStorage('readKidFile'));
   put('infrastructure/persistence/storage.ts', 'export async function readKidFile() {}\n');
   put('application/ibis/learner.ts', 'await deps.record.recentSessions(kidId, 5);\n');
   put('presentation/compositionRoot.ts', '');
+  const rule = 'reads raw kid data; read it through a repository (kid-files-through-repositories)';
   assert.deepEqual(
     checkKidFileReads(dir, {
       'infrastructure/kids/FileKidStore.ts': 'the window reads whole files',
       'infrastructure/jobs/Gone.ts': 'gone',
     }).sort(),
     [
-      'infrastructure/content/FileTopicUsage.ts: reads raw kid files; read them through a repository (kid-files-through-repositories)',
-      'infrastructure/jobs/Gone.ts: reads no raw kid file any more; remove it from RAW_KID_READERS',
-      'infrastructure/material/FileMaterialStore.ts: reads raw kid files; read them through a repository (kid-files-through-repositories)',
+      `infrastructure/auth/Access.ts: ${rule}`,
+      `infrastructure/content/Open.ts: ${rule}`,
+      `infrastructure/content/Usage.ts: ${rule}`,
+      `infrastructure/jobs/Check.ts: ${rule}`,
+      'infrastructure/jobs/Gone.ts: reads no raw kid data any more; remove it from RAW_KID_READERS',
+      `infrastructure/jobs/Runner.ts: ${rule}`,
+      `infrastructure/material/FileMaterialStore.ts: ${rule}`,
     ],
   );
   fs.rmSync(dir, { recursive: true, force: true });
@@ -340,9 +352,11 @@ test('the participant check catches an owner that is built but no participant', 
   put('infrastructure/B.ts', 'export class JsonB {}\n');
   put('infrastructure/C.ts', 'export class JsonC {}\n');
   put('infrastructure/d.ts', 'export const d = 1;\n');
+  put('infrastructure/E.ts', 'export class FileE {}\nexport const shared = new FileE();\n');
+  put('infrastructure/F.ts', 'export class FileF {}\nexport const lonely = new FileF();\n');
   put(
     'presentation/compositionRoot.ts',
-    'const a = new JsonA();\nconst b = new JsonB();\nconst behaviors = standardBehaviors({\n  participants: [\n    a,\n    afterCommit,\n  ],\n});\n',
+    "import { shared } from '../infrastructure/E.ts';\nimport { lonely } from '../infrastructure/F.ts';\nconst a = new JsonA();\nconst b = new JsonB();\nconst behaviors = standardBehaviors({\n  participants: [\n    a,\n    shared,\n    afterCommit,\n  ],\n});\n",
   );
   assert.deepEqual(
     checkOwnersTakePart(dir, [
@@ -350,11 +364,14 @@ test('the participant check catches an owner that is built but no participant', 
       'infrastructure/B.ts',
       'infrastructure/C.ts',
       'infrastructure/d.ts',
+      'infrastructure/E.ts',
+      'infrastructure/F.ts',
     ]),
     [
       'infrastructure/B.ts: JsonB (b) owns kid data but is not a unit of work participant',
       'infrastructure/C.ts: JsonC is not built in presentation/compositionRoot.ts',
       'infrastructure/d.ts: owns kid data but exports no class',
+      'infrastructure/F.ts: FileF (lonely) owns kid data but is not a unit of work participant',
     ],
   );
   fs.rmSync(dir, { recursive: true, force: true });
@@ -408,6 +425,19 @@ test('the unit of work check catches hand-written events, a skip without reason 
   );
   put('infrastructure/practice/JsonSessionRepository.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
   put('infrastructure/kids/Sneaky.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
+  put('infrastructure/jobs/JobRunner.ts', 'await saveJob(kidId, job);\n');
+  put('infrastructure/jobs/JsonJobRepository.ts', 'await writeFileAtomic(jobFile(kidId, job.id), text);\n');
+  put('infrastructure/persistence/migrations/002-x.ts', 'await saveJob(kidId, job);\n');
+  put('infrastructure/jobs/Inbox.ts', "await writeJson(path.join(kidFolder(kidId), 'inbox', name), job);\n");
+  put('infrastructure/jobs/Check.ts', 'await writeWorksheet(kidId, sheet);\n');
+  put('infrastructure/worksheets/JsonWorksheetRepository.ts', 'await writeJson(worksheetFile(kidId, id), sheet);\n');
+  put('infrastructure/content/Practice.ts', "await fs.rm(path.join(kidFolder(kidId), 'tutor', 'alone.json'));\n");
+  put('infrastructure/content/Ibis.ts', "await writeJson(path.join(kidFolder(kidId), 'tutor', 'current.json'), p);\n");
+  put(
+    'infrastructure/content/Talk.ts',
+    "await appendDurable(path.join(kidFolder(kidId), 'tutor', 'talk.jsonl'), t);\n",
+  );
+  put('infrastructure/practice/FileRunningPractices.ts', 'await writeJson(practiceFile(kidId, kind), state);\n');
   assert.deepEqual(checkUnitOfWork(dir).sort(), [
     'application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)',
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate',
@@ -415,8 +445,13 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'application/ibis/commands/F.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'application/ibis/commands/G.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
+    'infrastructure/content/Ibis.ts: writes tutor/current.json; only infrastructure/practice/FileRunningPractices.ts may',
+    'infrastructure/content/Practice.ts: writes tutor/alone.json; only infrastructure/practice/FileRunningPractices.ts may',
     'infrastructure/content/Retag.ts: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)',
+    'infrastructure/jobs/Check.ts: writes worksheets/ws-*.json; only infrastructure/worksheets/JsonWorksheetRepository.ts may',
     'infrastructure/jobs/FileJobContent.ts: writes words.json; only infrastructure/content/JsonContentRepository.ts may',
+    'infrastructure/jobs/Inbox.ts: writes into inbox/; only infrastructure/jobs/JsonJobRepository.ts may',
+    'infrastructure/jobs/JobRunner.ts: writes into inbox/; only infrastructure/jobs/JsonJobRepository.ts may',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
     'infrastructure/kids/Sneaky.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
     'infrastructure/kids/adultProfile.ts: writes profile.json; only infrastructure/practice/JsonProgressRepository.ts may',
@@ -477,22 +512,6 @@ test('the Ibis adapter check catches raw reads, use cases in an episode and a gl
     "infrastructure/ibis/PracticeEpisode.ts: reads the kid's data; the Ibis use cases read through repositories",
     'infrastructure/ibis/TalkEpisode.ts: sends requests through a global mediator; return them to the caller',
   ]);
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('the job writer check finds every writer of a job file but the repository and the migrations', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-jobs-'));
-  const put = (file: string, text: string) => {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), text);
-  };
-  put('src/main/infrastructure/jobs/JobRunner.ts', 'await saveJob(kidId, job);\n');
-  put('src/main/infrastructure/jobs/JsonJobRepository.ts', 'await writeJson(jobFile(kidId, job.id), job);\n');
-  put('src/main/infrastructure/persistence/migrations/002-x.ts', 'await saveJob(kidId, job);\n');
-  assert.deepEqual(
-    findJobWriters(dir).map((v) => v.file),
-    ['src/main/infrastructure/jobs/JobRunner.ts'],
-  );
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

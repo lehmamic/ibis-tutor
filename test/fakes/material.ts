@@ -35,7 +35,6 @@ import { leaveTopic } from '../../src/main/application/topics/leaveTopic.ts';
 import type { Session } from '../../src/main/domain/kids/types.ts';
 import type { Job, MaterialEntry, MaterialFile } from '../../src/main/domain/material/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
-import { FileTopicUsage } from '../../src/main/infrastructure/content/FileTopicUsage.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
@@ -46,27 +45,29 @@ import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { readKidFile, writeKidFile } from '../../src/main/infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
+import { runningPractices } from '../../src/main/infrastructure/practice/FileRunningPractices.ts';
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { newId } from '../../src/main/infrastructure/system/ids.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
+import { JsonWorksheetRepository } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { jobRunner } from '../../src/main/presentation/compositionRoot.ts';
 import type { MaterialChange, MaterialContext } from '../../src/shared/contracts/inputs.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
 
 function readDeps(): MaterialDeps {
-  const jobs = new JsonJobRepository();
-  const materials = new JsonMaterialRepository(jobs);
   const subjects = new JsonSubjectRepository();
+  const jobs = new JsonJobRepository(subjects);
+  const materials = new JsonMaterialRepository(jobs);
   const sessions = new JsonSessionRepository();
   return {
     materials,
     material: fileMaterialStore,
     jobs,
-    runner: jobRunner(),
     subjects,
     topics: new JsonTopicRepository(),
     content: new JsonContentRepository(),
-    usage: new FileTopicUsage({ subjects, sessions, materials }),
+    worksheets: new JsonWorksheetRepository(),
+    practices: runningPractices,
     goals: new JsonGoalRepository(),
     sessions,
     clock: systemClock,
@@ -98,29 +99,29 @@ function mediator(
   const actor = new FakeActor();
   actor.actor = by === 'ibis' ? 'ibis' : 'kid';
   actor.parentsOpen = by === 'parents';
-  const jobs = new JsonJobRepository();
-  const materials = new JsonMaterialRepository(jobs);
   const subjects = new JsonSubjectRepository(),
     topics = new JsonTopicRepository();
+  const jobs = new JsonJobRepository(subjects);
+  const materials = new JsonMaterialRepository(jobs);
   const content = new JsonContentRepository();
   const sessions = new JsonSessionRepository();
-  const usage = new FileTopicUsage({ subjects, sessions, materials });
+  const worksheets = new JsonWorksheetRepository();
   const deps: MaterialDeps = {
     materials,
     material: fileMaterialStore,
     jobs,
-    runner: jobRunner(),
     subjects,
     topics,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     goals,
     sessions,
     clock: systemClock,
     ids: idGenerator,
     actor,
   };
-  const topicDeps = { topics, goals, content, usage, materials, jobs };
+  const topicDeps = { topics, goals, content, worksheets, practices: runningPractices, materials, jobs };
   return createMediator(
     [
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(deps)),
@@ -140,7 +141,7 @@ function mediator(
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, materials, content, jobs],
+      participants: [subjects, topics, goals, materials, content, jobs, worksheets],
       events: eventLog,
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),
@@ -236,18 +237,20 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const topics = new JsonTopicRepository(),
     goals = new JsonGoalRepository(),
     content = new JsonContentRepository();
-  const jobs = new JsonJobRepository();
-  const usage = new FileTopicUsage({
-    subjects: new JsonSubjectRepository(),
-    sessions: new JsonSessionRepository(),
-    materials: new JsonMaterialRepository(jobs),
-  });
+  const worksheets = new JsonWorksheetRepository();
+  const use = {
+    content,
+    jobs: new JsonJobRepository(new JsonSubjectRepository()),
+    worksheets,
+    practices: runningPractices,
+  };
   topics.begin(kidId);
   goals.begin(kidId);
   content.begin(kidId);
+  worksheets.begin(kidId);
   try {
     const book = await topics.load(kidId);
-    await leaveTopic({ content, usage }, book, () => goals.load(kidId), topicId);
+    await leaveTopic(use, book, () => goals.load(kidId), topicId);
     for (const e of book.takeEvents() as TopicEvent[])
       if (e.type === 'TopicMerged') (await goals.load(kidId)).followTopicMerge(e.fromId, e.intoId);
     await topics.commit(kidId);
@@ -256,6 +259,7 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
     topics.end(kidId);
     goals.end(kidId);
     content.end(kidId);
+    worksheets.end(kidId);
   }
 }
 

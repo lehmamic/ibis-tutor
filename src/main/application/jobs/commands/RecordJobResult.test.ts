@@ -8,11 +8,18 @@ import { RecordJobResultCommand } from './RecordJobResult.ts';
 const KID = 'kim';
 const RESULT = waitingJob('job-1').result!;
 
+type Answer = { title?: string; reading?: Record<string, unknown>; result?: Record<string, unknown>; pages?: number };
+
 function running(job: Parameters<typeof jobMediator>[0] = {}) {
   const w = jobMediator({ status: 'running', result: undefined, ...job });
   w.actor.actor = 'app';
-  const record = (input: Record<string, unknown> = {}) =>
-    w.mediator.send(RecordJobResultCommand, { kidId: KID, jobId: 'job-1', result: RESULT, ...input });
+  const record = ({ title, reading, result = RESULT, pages = 1 }: Answer = {}) =>
+    w.mediator.send(RecordJobResultCommand, {
+      kidId: KID,
+      jobId: 'job-1',
+      answer: { ...result, title, ...reading },
+      pages,
+    });
   return { ...w, record };
 }
 
@@ -101,4 +108,46 @@ test('a job that is gone (a deleted profile) writes nothing', async () => {
   assert.equal(await w.record(), false);
   assert.equal(w.jobs.files.size, 0);
   assert.deepEqual(w.raised(), []);
+});
+
+test("the command cleans Claude's raw answer itself: junk fields, too many words, long titles and fields", async () => {
+  const w = running();
+  const words = Array.from({ length: 450 }, (_, i) => ({ question: 'w' + i, answer: 'a' + i, extra: true }));
+  await w.record({
+    title: 'T'.repeat(300),
+    reading: { subject: 'fr', suggestedTopic: 'Z'.repeat(200), topics: Array.from({ length: 30 }, () => 'x') },
+    result: { summary: 'S'.repeat(900), kind: 'nonsense', words, tasks: 'not a list', junk: { deep: 1 } },
+  });
+  const job = w.job();
+  assert.equal(job.title?.length, 120);
+  assert.equal(job.result?.summary.length, 400);
+  assert.equal(job.result?.kind, 'textbook');
+  assert.equal(job.result?.words.length, 200);
+  assert.deepEqual(job.result?.tasks, []);
+  assert.ok(!('junk' in job.result!));
+  assert.ok(!('extra' in job.result!.words[0]));
+  assert.ok((job.suggestedTopic?.length ?? 0) <= 60);
+  assert.ok((job.topics?.length ?? 0) <= 8);
+});
+
+test("text fields Claude sends as something else than text are dropped, not stored as '[object Object]'", async () => {
+  const w = running();
+  await w.record({
+    title: { text: 'Unité 3' } as unknown as string,
+    reading: { subject: 'fr', suggestedTopic: { name: 'Zahlen' }, topics: ['Familie', { x: 1 }, 7] },
+  });
+  const job = w.job();
+  assert.ok(!job.title?.includes('[object'));
+  assert.equal(job.suggestedTopic, undefined);
+  assert.deepEqual(job.topics, ['Familie']);
+});
+
+test('the limits grow with the pages Claude read, up to the page cap', async () => {
+  const words = Array.from({ length: 450 }, (_, i) => ({ question: 'w' + i, answer: 'a' + i }));
+  const three = running();
+  await three.record({ reading: { subject: 'fr' }, result: { words }, pages: 3 });
+  assert.equal(three.job().result?.words.length, 450);
+  const tooMany = running();
+  await assert.rejects(tooMany.record({ reading: { subject: 'fr' }, result: { words }, pages: 999 }));
+  assert.equal(tooMany.job().status, 'running');
 });

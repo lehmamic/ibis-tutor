@@ -24,6 +24,7 @@ import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
 } from '../../src/main/application/jobs/queries/GetMaterialPrompt.ts';
+import { ListOpenJobsQuery, ListOpenJobsQueryHandler } from '../../src/main/application/jobs/queries/ListOpenJobs.ts';
 import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
@@ -39,7 +40,7 @@ import {
 } from '../../src/main/application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
-import type { Session } from '../../src/main/domain/kids/types.ts';
+import type { Profile, Session } from '../../src/main/domain/kids/types.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
@@ -79,6 +80,12 @@ export class InMemoryRunningPractices implements IRunningPractices {
     this.memory.set(key, practice);
     this.#touched.get(kidId)?.add(practice);
     return practice;
+  }
+
+  async peek(kidId: string, kind: PracticeKind): Promise<Practice | null> {
+    const key = this.#key(kidId, kind);
+    const file = this.files.get(key);
+    return this.memory.get(key) ?? (file ? Practice.restore(kidId, { ...copy(file), kind }) : null);
   }
 
   start(practice: Practice): void {
@@ -199,10 +206,14 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     knownAdultProfile: async () => mode.adultProfile || null,
   };
   const jobDeps: JobDeps = {
-    kids: { exists: async (kidId) => kids.has(kidId) },
+    kids: {
+      exists: async (kidId) => kids.has(kidId),
+      list: async () => [...kids].map((id) => ({ id, name: id }) as unknown as Profile),
+    },
     jobs,
     content: world.content.repository,
-    usage: world.content.usage,
+    worksheets: world.content.worksheets,
+    practices,
     subjects,
     topics: world.topics,
     goals: world.goals,
@@ -278,6 +289,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(w.jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(w.jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(w.jobDeps)),
+      register(ListOpenJobsQuery, new ListOpenJobsQueryHandler(w.jobDeps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,

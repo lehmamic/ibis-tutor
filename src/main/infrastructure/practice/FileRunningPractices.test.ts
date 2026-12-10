@@ -42,3 +42,16 @@ test('a practice started by a command that failed before its save leaves the sav
   running.end(KID);
   assert.equal((await running.load(KID, 'ibis'))?.info.startedAt, saved.info.startedAt);
 });
+
+test('a practice that is only peeked at is not written again when the command commits', async () => {
+  const { saved } = await savedPractice();
+  const running = new FileRunningPractices(silentLogger);
+  const file = path.join(process.env.IBIS_HOME!, 'kids', KID, 'tutor', 'current.json');
+  await fs.writeFile(file, JSON.stringify({ ...saved.toState(), marker: 'kept' }));
+  running.begin(KID);
+  const peeked = await running.peek(KID, 'ibis');
+  await running.commit(KID);
+  running.end(KID);
+  assert.equal(peeked?.info.startedAt, saved.info.startedAt);
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).marker, 'kept');
+});

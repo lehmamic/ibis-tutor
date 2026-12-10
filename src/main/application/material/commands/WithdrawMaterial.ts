@@ -35,8 +35,6 @@ export class WithdrawMaterialCommandHandler implements RequestHandler<Input, tru
         await this.deps.topics.load(input.kidId),
         () => this.deps.goals.load(input.kidId),
         job.topicId,
-        undefined,
-        job.id,
       );
     return true;
   }
