@@ -1,0 +1,31 @@
+// ApproveJob.test.ts – Adults approve their own material through the mediator.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ApproveJobCommand } from "./ApproveJob.ts";
+import { eventText } from "../../../infrastructure/events/eventText.ts";
+import { jobMediator } from "../../../../../test/fakes/practice.ts";
+
+const KID = "kim";
+
+test("adults approve their own material, by itself: only in the adults mode and only for their profile", async () => {
+  const w = jobMediator({ subjectId: "", subject: "", suggestedSubject: "Geschichte" });
+  w.actor.actor = "app";
+  const approve = () => w.mediator.send(ApproveJobCommand, { kidId: KID, jobId: "job-1" });
+  assert.equal(await approve(), false);
+  w.mode.adults = true;
+  w.mode.adultProfile = "someone-else";
+  assert.equal(await approve(), false);
+  assert.equal(w.job().status, "waiting");
+  w.mode.adultProfile = KID;
+  assert.equal(await approve(), true);
+  assert.deepEqual([w.job().status, w.job().subject], ["approved", "Geschichte"]);
+  assert.match(eventText(w.raised()[0])!, /^The learner approved material/);
+});
+
+test("a returned worksheet is never approved by itself", async () => {
+  const w = jobMediator({ kind: "worksheet-check" });
+  w.actor.actor = "app";
+  w.mode.adults = true;
+  w.mode.adultProfile = KID;
+  assert.equal(await w.mediator.send(ApproveJobCommand, { kidId: KID, jobId: "job-1" }), false);
+});

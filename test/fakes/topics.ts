@@ -1,5 +1,6 @@
 // topics.ts – In-memory stand-ins for what the topic use cases need besides the repositories: the content (words,
-// tasks, material entries and jobs), and a world with goals and topics wired like the composition root.
+// tasks, material entries and jobs), and a world with goals and topics wired like the composition root. topicMediator
+// wires the topic use cases through the real behaviors for their tests.
 import type { ContentRetag, ITopicContent, MaterialOfTopic, TopicContent } from "../../src/main/application/abstractions/ITopicContent.ts";
 import type { TopicDeps } from "../../src/main/application/topics/TopicDeps.ts";
 import { ContentFollowsTopicMerge } from "../../src/main/application/topics/eventHandlers/ContentFollowsTopicMerge.ts";
@@ -9,6 +10,18 @@ import type { Job, MaterialEntry } from "../../src/shared/views/material.ts";
 import type { Session, Subject } from "../../src/shared/views/kids.ts";
 import type { Task, Word } from "../../src/shared/views/content.ts";
 import { TODAY, goalDeps } from "./goals.ts";
+import type { Actor } from "../../src/main/application/abstractions/ICurrentActor.ts";
+import { createMediator, register } from "../../src/main/application/behaviors/createMediator.ts";
+import { standardBehaviors } from "../../src/main/application/behaviors/index.ts";
+import { AddTopicCommand, AddTopicCommandHandler } from "../../src/main/application/topics/commands/AddTopic.ts";
+import { MergeTopicsCommand, MergeTopicsCommandHandler } from "../../src/main/application/topics/commands/MergeTopics.ts";
+import { MoveMaterialCommand, MoveMaterialCommandHandler } from "../../src/main/application/topics/commands/MoveMaterial.ts";
+import { RenameTopicCommand, RenameTopicCommandHandler } from "../../src/main/application/topics/commands/RenameTopic.ts";
+import { SetTopicStatusCommand, SetTopicStatusCommandHandler } from "../../src/main/application/topics/commands/SetTopicStatus.ts";
+import { GetPracticeScopeQuery, GetPracticeScopeQueryHandler } from "../../src/main/application/topics/queries/GetPracticeScope.ts";
+import { GetTopicStatsQuery, GetTopicStatsQueryHandler } from "../../src/main/application/topics/queries/GetTopicStats.ts";
+import type { TopicEvent } from "../../src/main/domain/topics/events.ts";
+import { FakeLocks, RecordingEventLog } from "./goals.ts";
 
 type Item = { id: string; topicId?: string; materialId?: string };
 
@@ -67,4 +80,37 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const deps: TopicDeps = { topics: world.topics, goals: world.goals, content, subjects: world.deps.subjects, clock: world.deps.clock, ids: world.deps.ids };
   const eventHandlers = [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(world.goals)];
   return { ...world, content, topicDeps: deps, eventHandlers };
+}
+
+export function topicMediator() {
+  const world = topicDeps();
+  const events = new RecordingEventLog();
+  const locks = new FakeLocks();
+  const deps = world.topicDeps;
+  const mediator = createMediator(
+    [
+      register(AddTopicCommand, new AddTopicCommandHandler(deps)),
+      register(RenameTopicCommand, new RenameTopicCommandHandler(deps)),
+      register(SetTopicStatusCommand, new SetTopicStatusCommandHandler(deps)),
+      register(MergeTopicsCommand, new MergeTopicsCommandHandler(deps)),
+      register(MoveMaterialCommand, new MoveMaterialCommandHandler(deps)),
+      register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(deps)),
+      register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(deps)),
+    ],
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} },
+      actor: world.actor,
+      folder: { missing: false, moving: false },
+      locks,
+      participants: [world.topics, world.goals],
+      events,
+      eventHandlers: world.eventHandlers,
+    }),
+  );
+  const as = (actor: Actor) => {
+    world.actor.actor = actor;
+    return mediator;
+  };
+  const told = () => events.written.flatMap((w) => w.events as TopicEvent[]);
+  return { ...world, as, told, locks };
 }

@@ -2,7 +2,7 @@
 //
 // A merged topic is never deleted: it stays with mergedInto, so an id that a running job, an open practice or a
 // saved session still holds leads to the topic that took over (canonical). The window has the same read helpers
-// in src/shared/topics.ts; test/topicDomain.test.ts keeps both the same.
+// in src/shared/views/topics.ts; Topic.test.ts keeps both the same.
 import { Entity } from "../Entity.ts";
 import { KidError } from "../KidError.ts";
 import type { TopicProps, TopicStatus } from "./types.ts";

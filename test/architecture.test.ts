@@ -5,24 +5,16 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
-import {
-  applyExceptions,
-  findImports,
-  findViolations,
-  formatViolations,
-  importSpecifiers,
-  listSources,
-  RULES,
-} from "./architecture/imports.ts";
+import { applyExceptions, findImports, findViolations, formatViolations, importSpecifiers, listSources, RULES } from "./architecture/imports.ts";
 import { EXCEPTIONS } from "./architecture/exceptions.ts";
 import { checkConventions, checkEventHandlers, checkUnitOfWork } from "./architecture/conventions.ts";
-import { Entity } from "../src/main/domain/Entity.ts";
-import type { DomainEvent } from "../src/main/domain/DomainEvent.ts";
-import { FALLBACK as DOMAIN_FALLBACK, KidError, messageFor } from "../src/main/domain/KidError.ts";
-import { FALLBACK, forKid } from "../src/main/presentation/ipc/errors.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "architecture");
+
+// A plain line grep for static imports, as a cross-check: if the scanner masks too much, this fails.
+const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
 
 test("the code keeps the layer rules, apart from the exception list", () => {
   const { open } = applyExceptions(findViolations(ROOT), EXCEPTIONS);
@@ -53,6 +45,8 @@ test("every layer rule catches its violation in the fixture tree", () => {
     "domain-no-layers: src/main/domain/Goal.ts -> src/main/infrastructure/Files.ts",
     "infrastructure-no-presentation: src/main/infrastructure/Files.ts -> src/main/presentation/ipc.ts",
     "main-in-layer: src/main/legacy.ts",
+    "no-test-code: src/main/infrastructure/SeededClock.ts -> src/main/domain/Goal.test.ts",
+    "no-test-code: src/main/infrastructure/SeededClock.ts -> test/fakes/clock.ts",
     "presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts",
     "presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts",
     "presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts",
@@ -149,9 +143,6 @@ test("the scanner finds imports after a regex and after quotes in JSX text", () 
   assert.deepEqual(after("const half = total / 2; const rest = 4 / half;"), ["../domain/Topic.ts"]);
 });
 
-// A plain line grep for static imports, as a cross-check: if the scanner masks too much, this fails.
-const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
-
 test("the scanner finds every static import a line grep finds in src", () => {
   const missed = listSources(ROOT).flatMap((file) => {
     const text = fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -225,45 +216,7 @@ test("the event handler check catches a misplaced handler and a file that is no 
   assert.deepEqual(check("not-a-handler"), ["application/topics/eventHandlers/helper.ts: lives in eventHandlers/ but implements no IDomainEventHandler"]);
 });
 
-class Goal extends Entity {
-  constructor(id: string) {
-    super(id);
-  }
-
-  rename(name: string) {
-    this.raise({ type: "GoalRenamed", name } as DomainEvent);
-  }
-}
-
-class Topic extends Entity {
-  constructor(id: string) {
-    super(id);
-  }
-}
-
-test("an entity hands out its raised events once", () => {
-  const goal = new Goal("g1");
-  goal.rename("Brüche");
-  goal.rename("Dezimalzahlen");
-  assert.deepEqual(
-    goal.takeEvents().map((e) => e.type),
-    ["GoalRenamed", "GoalRenamed"],
-  );
-  assert.deepEqual(goal.takeEvents(), []);
-});
-
-test("entities are equal by type and id", () => {
-  assert.equal(new Goal("a").equals(new Goal("a")), true);
-  assert.equal(new Goal("a").equals(new Goal("b")), false);
-  assert.equal(new Goal("a").equals(new Topic("a")), false);
-  assert.equal(new Goal("a").equals(undefined), false);
-});
-
-test("the window shows a domain KidError's message and FALLBACK for other errors", () => {
-  assert.equal(FALLBACK, DOMAIN_FALLBACK);
-  assert.equal(forKid(new KidError("Wähle ein Datum in der Zukunft.")), "Wähle ein Datum in der Zukunft.");
-  assert.equal(forKid(new Error("boom")), FALLBACK);
-  assert.equal(forKid({ forKid: true, message: "not an error" }), FALLBACK);
-  assert.equal(messageFor(new KidError("Kind nicht gefunden")), "Kind nicht gefunden");
-  assert.equal(messageFor(new Error("boom")), FALLBACK);
+test("index.ts writes no event sentence of its own any more", () => {
+  const source = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "main", "index.ts"), "utf8");
+  assert.doesNotMatch(source, /pushEvent/);
 });

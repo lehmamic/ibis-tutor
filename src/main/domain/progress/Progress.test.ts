@@ -1,0 +1,66 @@
+// Progress.test.ts – The rules of what a kid collects: streak, stars and badges. No files, no UI.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ALL_RIGHT_BADGE, Progress, WEEK_BADGE, dayBefore } from "./Progress.ts";
+
+const fresh = (over = {}) => Progress.restore("kim", { stars: 0, streak: 0, lastDay: null as string | null, badges: [] as string[], ...over });
+
+const session = (stars: unknown, correct = 1, total = 2) => ({ stars, correct, total });
+
+test("the day before crosses months and years", () => {
+  assert.equal(dayBefore("2026-12-01"), "2026-11-30");
+  assert.equal(dayBefore("2027-01-01"), "2026-12-31");
+  assert.equal(dayBefore("2028-03-01"), "2028-02-29");
+});
+
+test("the streak: the same day keeps it, the next day adds one, a gap starts again", () => {
+  const p = fresh();
+  p.record(session(10), "2026-12-07");
+  assert.deepEqual([p.state.streak, p.state.lastDay], [1, "2026-12-07"]);
+  p.record(session(10), "2026-12-07");
+  assert.equal(p.state.streak, 1);
+  p.record(session(10), "2026-12-08");
+  assert.equal(p.state.streak, 2);
+  p.record(session(10), "2026-12-11");
+  assert.equal(p.state.streak, 1);
+});
+
+test("a session brings 0 to 500 stars", () => {
+  const p = fresh({ stars: 100 });
+  p.record(session(-50), "2026-12-07");
+  assert.equal(p.state.stars, 100);
+  p.record(session(Number.NaN), "2026-12-07");
+  assert.equal(p.state.stars, 100);
+  p.record(session("lots"), "2026-12-07");
+  assert.equal(p.state.stars, 100);
+  p.record(session(9999), "2026-12-07");
+  assert.equal(p.state.stars, 600);
+  p.record(session(23), "2026-12-07");
+  assert.equal(p.state.stars, 623);
+});
+
+test("the week badge comes once, after 7 days in a row", () => {
+  const p = fresh({ streak: 5, lastDay: "2026-12-05" });
+  p.record(session(1), "2026-12-06");
+  assert.ok(!p.state.badges.includes(WEEK_BADGE));
+  p.record(session(1), "2026-12-07");
+  p.record(session(1), "2026-12-08");
+  assert.deepEqual(p.state.badges.filter((b) => b === WEEK_BADGE), [WEEK_BADGE]);
+});
+
+test("«Alles richtig» only for a session with every task right and at least one task", () => {
+  const p = fresh();
+  p.record(session(0, 0, 0), "2026-12-07");
+  assert.deepEqual(p.state.badges, []);
+  p.record(session(15, 1, 2), "2026-12-07");
+  assert.deepEqual(p.state.badges, []);
+  p.record(session(30, 2, 2), "2026-12-07");
+  p.record(session(30, 2, 2), "2026-12-07");
+  assert.deepEqual(p.state.badges, [ALL_RIGHT_BADGE]);
+});
+
+test("a profile without badges (an older file) gets them", () => {
+  const p = Progress.restore("kim", { stars: 0, streak: 0, lastDay: null, badges: undefined as unknown as string[] });
+  p.record(session(15, 1, 1), "2026-12-07");
+  assert.deepEqual(p.state.badges, [ALL_RIGHT_BADGE]);
+});
