@@ -12,15 +12,36 @@ The app starts **empty**. All content comes in through the app itself:
 
 ## Installing
 
-Ibis needs [Claude Code](https://claude.com/claude-code) and a Claude account with a subscription (for example Claude Pro). Ibis runs on it: the chat column, the learning plan, exercises and worksheets, and also reading material (photos or typed topics). Without Claude Code the app starts, but Ibis is missing, and because all content comes in through Ibis, the app stays empty.
+### What you need
 
-You do not have to install anything first: If Claude Code is missing or not logged in, the app shows «Ibis einrichten» (set up Ibis) at the start (see [Setting up Claude Code](#setting-up-claude-code)). Homebrew is not needed. Python is optional: With it, Ibis checks its math with a calculation program (see [Python for the math scripts](#python-for-the-math-scripts)).
+- A Mac with **macOS** version 12 (Monterey) or newer, Apple Silicon or Intel. There is no version for Windows and Linux yet.
+- A Claude account with a subscription (for example Claude Pro) for [Claude Code](https://claude.com/claude-code). Ibis runs on it: the chat column, the learning plan, exercises and worksheets, and also reading material (photos or typed topics). Without Claude Code the app starts, but Ibis is missing, and because all content comes in through Ibis, the app stays empty.
 
-The app itself comes from the [Releases](https://github.com/lehmamic/ibis-tutor/releases). The newest version is at the top; right now all of them are marked «Pre-release», and there is no «Latest» yet.
+You do not have to install anything first: the app sets up Claude Code itself (see [First start](#first-start)). Homebrew is not needed. Python is optional: With it, Ibis checks its math with a calculation program (see [Python for the math scripts](#python-for-the-math-scripts)).
 
-**macOS** version 12 (Monterey) or newer, Apple Silicon and Intel: download `Ibis-Tutor-<version>-mac-universal.dmg`, open it and drag «Ibis Tutor» onto the folder «Programme» (Applications).
+### Download and install
 
-New versions are signed with an Apple certificate and checked by Apple (notarized): They start with a double-click, and macOS asks at most once whether you want to open the app that was downloaded from the internet.
+1. Open the [Releases](https://github.com/lehmamic/ibis-tutor/releases). The newest version is at the top; right now all of them are marked «Pre-release», and there is no «Latest» yet.
+2. Download `Ibis-Tutor-<version>-mac-universal.dmg`.
+3. Open it and drag «Ibis Tutor» onto the folder «Programme» (Applications).
+4. Start «Ibis Tutor» with a double-click.
+
+The releases are signed with an Apple certificate and checked by Apple (notarized): macOS asks at most once whether you want to open the app that was downloaded from the internet. Only versions up to 1.0.0-alpha.3 and apps you packed yourself need an extra step, see [Older or self-packed versions](#older-or-self-packed-versions).
+
+### First start
+
+1. If Claude Code is missing or not logged in, the app first shows «Ibis einrichten» (set up Ibis). Install Claude Code there and log in with the Claude account; the app does both for you (details in [Setting up Claude Code](#setting-up-claude-code)). On the very first start this screen also shows when only Python is missing; «Weiter» (continue) goes on without it. «Später» (later) goes on without Ibis until the next start. Everything on this screen can also be done later in the settings under «Werkzeuge» (tools), see [Parents profile and settings](#parents-profile-and-settings).
+2. The app asks whether children or adults learn with it. For «Kinder» (children), the parents set a password and create the first child; from then on, setting up Claude Code needs this password. «Erwachsene» (adults) can start right away (see [Parents profile and settings](#parents-profile-and-settings)).
+
+### Keeping it up to date
+
+From version 1.0.0-alpha.5 on, the app updates itself from the releases. This is on by default. How it works, how to switch it off and how to choose another channel is in [Updates](#updates). What has changed: the release notes of every release.
+
+Versions up to 1.0.0-alpha.4 cannot update themselves. Update them once by hand: quit Ibis Tutor, download the newest `.dmg` as above and replace the app in «Programme». After that, the app updates itself.
+
+The data in `~/.ibis-tutor` stays, and the app brings it up to date at the start. Up to 1.0.0-alpha.2 it was in `~/.ibis-studio`; the new version moves the folder on the first start, but only if `~/.ibis-tutor` is still empty. Otherwise the old data stays unchanged in `~/.ibis-studio`.
+
+### Older or self-packed versions
 
 Versions up to 1.0.0-alpha.3 and apps you packed yourself (`npm run dist:unsigned`) are only signed ad hoc. On the first start, macOS therefore says that Apple cannot check the app for malware, and does not open it. Allow it and start it in the terminal (copy the two lines one by one):
 
@@ -29,17 +50,11 @@ xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
 open -a "Ibis Tutor"
 ```
 
-The `.dmg` files from the build runs of the pull requests are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
-
 If the app is in another place (for example `~/Applications`), type `xattr -dr com.apple.quarantine ` instead (with a space at the end), drag the app from the Finder into the terminal (this fills in the right path), press Enter and then start the app with a double-click.
 
 Or without the terminal: open the app once and close the message, then go to System Settings → Privacy & Security → «Dennoch öffnen» (Open Anyway), confirm with the Mac password and click «Dennoch öffnen» again in the next message. The button only shows up for about an hour after the start attempt; if it is gone, open the app again.
 
-There is no version for Windows and Linux yet.
-
-The app does not announce new versions by itself. To install a new version: quit Ibis Tutor, download the new `.dmg` as above and replace the app in «Programme». If the new version is not signed, macOS blocks it on the first start, then allow the app again as above. The data in `~/.ibis-tutor` stays, and the app brings it up to date at the start. Up to 1.0.0-alpha.2 it was in `~/.ibis-studio`; the new version moves the folder on the first start, but only if `~/.ibis-tutor` is still empty. Otherwise the old data stays unchanged in `~/.ibis-studio`.
-
-What has changed: the release notes of every release.
+The `.dmg` files from the build runs of the pull requests are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
 
 ## Starting
 
