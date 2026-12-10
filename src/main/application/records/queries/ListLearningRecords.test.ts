@@ -7,7 +7,7 @@ import { ListLearningRecordsQuery } from './ListLearningRecords.ts';
 
 test('Ibis lists the active records with their LR id; all shows the superseded ones too', async () => {
   const w = ibisWorld();
-  const one = { kind: 'understood', title: 'A', text: 'B' };
+  const one = { kind: 'understood' as const, title: 'A', text: 'B' };
   await w.flat(AddLearningRecordCommand, { ...one, subjectId: 'fr' });
   await w.flat(AddLearningRecordCommand, { ...one, subjectId: 'fr', supersedes: '1' });
   await w.flat(AddLearningRecordCommand, { ...one, subjectId: 'ma' });

@@ -28,7 +28,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   avatar: '🦉',
   age: 11,
   grade: '',
-  goal: '',
+  about: '',
   maxMinutes: 40,
   freeDays: [],
   stars: 0,

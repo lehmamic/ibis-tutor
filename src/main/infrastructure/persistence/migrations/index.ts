@@ -5,6 +5,7 @@ import { dropIbisChat } from './004-drop-ibis-chat.ts';
 import { topics } from './005-topics.ts';
 import { sheetTopics } from './006-sheet-topics.ts';
 import { materialFiles } from './007-material-files.ts';
+import { profileAbout } from './008-profile-about.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -15,6 +16,7 @@ export const MIGRATIONS: Migration[] = [
   topics,
   sheetTopics,
   materialFiles,
+  profileAbout,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

@@ -51,7 +51,7 @@ const profile = (id: string, over: Partial<Profile> = {}): Profile => ({
   avatar: '🦉',
   age: 11,
   grade: '5',
-  goal: '',
+  about: '',
   maxMinutes: 30,
   freeDays: [],
   stars: 0,

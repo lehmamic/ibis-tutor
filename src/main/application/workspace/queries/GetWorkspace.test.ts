@@ -11,10 +11,10 @@ test('get_workspace: mission, frame from profile and subject, active records wit
   const w = ibisWorld();
   w.actor.parentsOpen = true;
   await w.as('kid').send(SetMissionCommand, { kidId: KID, subjectId: 'fr', why: 'Paris.', success: ['Bestellen.'] });
-  await w.flat(AddLearningRecordCommand, { subjectId: 'fr', kind: 'understood', title: 'A', text: 'B' });
+  await w.flat(AddLearningRecordCommand, { subjectId: 'fr', kind: 'understood' as const, title: 'A', text: 'B' });
   await w.flat(AddLearningRecordCommand, {
     subjectId: 'fr',
-    kind: 'understood',
+    kind: 'understood' as const,
     title: 'C',
     text: 'D',
     supersedes: '1',

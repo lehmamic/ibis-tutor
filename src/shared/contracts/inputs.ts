@@ -44,13 +44,13 @@ export type NewKid = {
   avatar: string;
   age: number;
   grade: string;
-  goal: string;
+  about: string;
   maxMinutes: number;
   subjects: SubjectId[];
 };
 
 export type KidChanges = Partial<
-  Pick<Profile, 'nickname' | 'avatar' | 'age' | 'grade' | 'goal' | 'maxMinutes' | 'freeDays'>
+  Pick<Profile, 'nickname' | 'avatar' | 'age' | 'grade' | 'about' | 'maxMinutes' | 'freeDays'>
 >;
 
 export type RendererErrorKind = 'error' | 'unhandledrejection' | 'render';

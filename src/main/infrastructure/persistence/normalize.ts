@@ -18,7 +18,7 @@ const missionEntry = (m: unknown) => {
 const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'profile.json': (v) =>
     isObject(v) && typeof v.id === 'string'
-      ? ({ badges: [], freeDays: [], ...v } as unknown as KidFiles['profile.json'])
+      ? ({ badges: [], freeDays: [], about: '', ...v } as unknown as KidFiles['profile.json'])
       : null,
   'subjects.json': (v) =>
     list(

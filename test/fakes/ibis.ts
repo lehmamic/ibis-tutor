@@ -261,7 +261,7 @@ const profile = (over: Partial<Profile> = {}): Profile => ({
   avatar: '🦉',
   age: 11,
   grade: '5',
-  goal: '',
+  about: '',
   maxMinutes: 40,
   freeDays: [],
   stars: 0,
@@ -417,8 +417,10 @@ export function ibisWorld() {
     args: A,
     episode: { kidId: string; token: string } = host.practice() ?? host.talk,
   ): Promise<R> => as('ibis').send(type, { kidId: episode.kidId, token: episode.token, args });
-  const flat = <I, R, A>(type: RequestType<I, R, { kidId: string; token: string } & A>, args: A): Promise<R> =>
-    as('ibis').send(type, { kidId: KID, token: host.talk.token, ...args });
+  const flat = <I, R, Raw extends { kidId: string; token: string }>(
+    type: RequestType<I, R, Raw>,
+    args: Omit<Raw, 'kidId' | 'token'>,
+  ): Promise<R> => as('ibis').send(type, { kidId: KID, token: host.talk.token, ...args } as Raw);
   return {
     ...w,
     ...ws,

@@ -239,7 +239,7 @@ function outsideGoals(
     avatar: '🦉',
     age: 11,
     grade: '',
-    goal: '',
+    about: '',
     maxMinutes: 30,
     freeDays: [],
     stars: 0,

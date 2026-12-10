@@ -37,7 +37,7 @@ test('«Später» on a mission keeps the date; «Ja» saves it, and a changed mi
   assert.match(w.host.answered.at(-1)!.text, /later/);
   await w.tool(ProposeMissionCommand, mission);
   await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });
-  assert.equal(w.workspace.missions.of(KID).fr && 'why' in w.workspace.missions.of(KID).fr, true);
+  assert.ok('why' in (w.workspace.missions.of(KID) as Record<string, object>).fr);
   assert.deepEqual(w.workspace.records.of(KID), []);
   await w.tool(ProposeMissionCommand, { ...mission, why: 'Gymiprüfung.' });
   await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });

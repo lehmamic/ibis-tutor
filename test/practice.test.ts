@@ -41,7 +41,7 @@ async function setUp() {
     avatar: '🦉',
     age: 11,
     grade: '5. Klasse',
-    goal: '',
+    about: '',
     maxMinutes: 20,
     freeDays: [],
     stars: 0,

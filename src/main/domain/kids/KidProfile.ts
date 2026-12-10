@@ -23,7 +23,7 @@ export type NewKid = {
   avatar: string;
   age?: unknown;
   grade?: string;
-  goal?: string;
+  about?: string;
   maxMinutes?: unknown;
   freeDays?: number[];
 };
@@ -41,12 +41,12 @@ export type ProfileChange = {
   avatar?: string;
   age?: unknown;
   grade?: string;
-  goal?: string;
+  about?: string;
   maxMinutes?: unknown;
   freeDays?: unknown;
 };
 
-const PLANNED = ['nickname', 'grade', 'goal', 'maxMinutes', 'age'] as const;
+const PLANNED = ['nickname', 'grade', 'about', 'maxMinutes', 'age'] as const;
 
 export class KidProfile extends Progress<Profile> {
   static of(kidId: string, props: Profile): KidProfile {
@@ -60,7 +60,7 @@ export class KidProfile extends Progress<Profile> {
       avatar: kid.avatar,
       age: validAge(kid.age) ?? DEFAULT_AGE,
       grade: kid.grade ?? '',
-      goal: kid.goal ?? '',
+      about: kid.about ?? '',
       maxMinutes: clampMinutes(Number(kid.maxMinutes) || DEFAULT_MINUTES),
       freeDays: [...(kid.freeDays ?? DEFAULT_FREE_DAYS)],
       stars: 0,
@@ -81,7 +81,7 @@ export class KidProfile extends Progress<Profile> {
     const age = validAge(c.age);
     if (age !== undefined) p.age = age;
     if (c.grade !== undefined) p.grade = c.grade;
-    if (c.goal !== undefined) p.goal = c.goal;
+    if (c.about !== undefined) p.about = c.about;
     const minutes = Number(c.maxMinutes);
     if (c.maxMinutes !== undefined && Number.isFinite(minutes) && minutes > 0) p.maxMinutes = clampMinutes(minutes);
     const changed = Object.fromEntries(PLANNED.filter((f) => old[f] !== p[f]).map((f) => [f, p[f]]));

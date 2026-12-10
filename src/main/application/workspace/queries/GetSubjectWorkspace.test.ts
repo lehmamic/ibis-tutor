@@ -9,10 +9,10 @@ import { GetSubjectWorkspaceQuery } from './GetSubjectWorkspace.ts';
 test('the window gets all records of a subject, objectives on the topics and no mission yet', async () => {
   const w = ibisWorld();
   w.topics.topics.push(topic('tp-o', 'fr', { objectives: ['Ich kann zählen.'] }));
-  await w.flat(AddLearningRecordCommand, { subjectId: 'fr', kind: 'understood', title: 'A', text: 'B' });
+  await w.flat(AddLearningRecordCommand, { subjectId: 'fr', kind: 'understood' as const, title: 'A', text: 'B' });
   await w.flat(AddLearningRecordCommand, {
     subjectId: 'fr',
-    kind: 'understood',
+    kind: 'understood' as const,
     title: 'C',
     text: 'D',
     supersedes: '1',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
+import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { GetTalkOverviewQuery } from './GetTalkOverview.ts';
 import { ListIbisWorksheetsQuery } from './ListIbisWorksheets.ts';
 
@@ -31,4 +31,24 @@ test('the overview only notes the events on the talk and leaves them until they 
   assert.deepEqual(w.ibisEvents, [EVENT]);
   const again = (await w.tool(GetTalkOverviewQuery, {})) as { newEvents: string[] };
   assert.deepEqual(again.newEvents, ['Kid added homework']);
+});
+
+test('each subject in the overview has its mission in one sentence, «Später» and the open gaps', async () => {
+  const w = ibisWorld();
+  w.workspace.missions.files.set(KID, {
+    fr: { why: 'Ferien in Paris. Und mehr.', success: ['x'], notNow: [], frame: [], confirmedBy: 'kid', updated: '' },
+    ma: { postponed: '2026-12-01' },
+  });
+  const overview = (await w.tool(GetTalkOverviewQuery, {})) as {
+    kid: { about: string };
+    subjects: { id: string; mission: string | null; missionPostponed: string | null; openGaps: number }[];
+  };
+  assert.equal(overview.kid.about, '');
+  assert.deepEqual(
+    overview.subjects.map((s) => [s.id, s.mission, s.missionPostponed, s.openGaps]),
+    [
+      ['fr', 'Ferien in Paris.', null, 2],
+      ['ma', null, '2026-12-01', 1],
+    ],
+  );
 });
