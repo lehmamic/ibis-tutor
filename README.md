@@ -54,7 +54,7 @@ If the app is in another place (for example `~/Applications`), type `xattr -dr c
 
 Or without the terminal: open the app once and close the message, then go to System Settings → Privacy & Security → «Dennoch öffnen» (Open Anyway), confirm with the Mac password and click «Dennoch öffnen» again in the next message. The button only shows up for about an hour after the start attempt; if it is gone, open the app again.
 
-The `.dmg` files from the build runs of the pull requests are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
+The `.dmg` files from the full build runs of the pull requests (label `full-build`) are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
 
 ## Starting
 
@@ -64,7 +64,8 @@ npm run dev        # start the app for development (changes show right away when
 npm start          # build the finished app and start it
 npm run dist       # pack and sign the app: release/Ibis-Tutor-<version>-mac-universal.dmg (on the Mac, stops without a certificate in the keychain)
 npm run dist:unsigned  # the same without an Apple certificate (only signed ad hoc)
-npm run dist:nosign    # without any signature, this is how the build of the pull requests packs (does not start on Apple Silicon)
+npm run dist:nosign    # without any signature, this is how the full build of a pull request packs (does not start on Apple Silicon)
+npm run pack:smoke -- --mac --arm64  # only the app folder for one architecture, how every pull request checks packing
 npm test           # automatic tests of the logic
 npm run typecheck  # TypeScript 7 checks all files (ESLint reads the types through TypeScript 6, see ADR-007)
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
@@ -101,7 +102,8 @@ The settings are in `settings.json` in the data folder. Deleted profiles go to `
 
 Two workflows run on GitHub (`.github/workflows/`):
 
-- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `lint`, `format:check`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
+- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). The checks run at the same time, each as its own job on Linux: `Typecheck`, `Lint`, `Format` (`format:check`) and `Test`. Next to them, `Pack (smoke, mac arm64)` packs the app on a Mac for Apple Silicon only, as a folder without `.dmg` and without signing (`npm run pack:smoke -- --mac --arm64`); it only shows that packing works and keeps nothing. A pull request that changes only Markdown files or `docs/` skips packing. `All checks` waits for all jobs and is green when none failed; it is the one check to require before a merge.
+- **Full build**: give the pull request the label `full-build` (or start Actions → Build → Run workflow). Then `Build (mac)` packs the universal `.dmg` and `.zip` after the checks, without signing, and attaches them to the run under «Artifacts» (`ibis-tutor-mac-unsigned`). They do not start on Apple Silicon; to try the app on the Mac, use `npm run dist:unsigned`.
 - **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Bump the version first, otherwise the workflow stops because the tag already exists.
 
 Windows comes later: `electron-builder.yml` already has a `win` part; the build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).
