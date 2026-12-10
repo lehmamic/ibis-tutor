@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs";
+import os from "node:os";
 import {
   applyExceptions,
   findImports,
@@ -14,7 +15,7 @@ import {
   RULES,
 } from "./architecture/imports.ts";
 import { EXCEPTIONS } from "./architecture/exceptions.ts";
-import { checkConventions, checkEventHandlers } from "./architecture/conventions.ts";
+import { checkConventions, checkEventHandlers, checkUnitOfWork } from "./architecture/conventions.ts";
 import { Entity } from "../src/main/domain/Entity.ts";
 import type { DomainEvent } from "../src/main/domain/DomainEvent.ts";
 import { FALLBACK as DOMAIN_FALLBACK, KidError, messageFor } from "../src/main/domain/KidError.ts";
@@ -183,6 +184,30 @@ test("the convention check passes a good command and query and fails broken ones
   assert.deepEqual(await check("wrong-request-name"), ['goals/commands/RenameGoal.ts: RenameGoalCommand.name must be "RenameGoal"']);
   assert.deepEqual(await check("wrong-kind"), ['goals/queries/GoalList.ts: GoalListQuery.kind must be "query"']);
   assert.deepEqual(await check("no-entry"), ["goals/commands/RenameGoal: the folder needs RenameGoal.ts or index.ts"]);
+});
+
+test("commands save and raise their events through the unit of work; each aggregate file has one writer", () => {
+  assert.deepEqual(checkUnitOfWork(path.join(ROOT, "src", "main")), []);
+});
+
+test("the unit of work check catches hand-written events, a skip without reason and a second writer", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ibis-uow-"));
+  const put = (file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
+  put("application/goals/commands/A.ts", 'import type { IEventLog } from "../../abstractions/IEventLog.ts";\nawait this.deps.events.write(kidId, [e]);\n');
+  put("application/goals/commands/B.ts", 'export const B = defineCommand()("B", schema, { unitOfWork: false });\n');
+  put("application/ibis/commands/C.ts", '// shows a form\nexport const C = defineCommand()("C", schema, { unitOfWork: false });\n');
+  put("application/ibis/commands/D.ts", '// No UnitOfWork: only the panel.\nexport const D = defineCommand()("D", schema, { unitOfWork: false });\n');
+  put("application/behaviors/UnitOfWorkBehavior.ts", 'import type { IEventLog } from "../abstractions/IEventLog.ts";\nawait this.events.write(kidId, events);\n');
+  put("infrastructure/kids/FileKidStore.ts", 'await writeKidFile(kidId, "subjects.json", []);\n');
+  put("infrastructure/persistence/migrations/001-x.ts", 'await writeKidFile(kidId, "material.json", []);\n');
+  assert.deepEqual(checkUnitOfWork(dir).sort(), [
+    "application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)",
+    "application/goals/commands/A.ts: writes events by hand; raise them on an aggregate",
+    "application/goals/commands/B.ts: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)",
+    'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("No UnitOfWork: …")',
+    "infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may",
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("domain event handlers live in application/<aggregate>/eventHandlers/", () => {

@@ -7,6 +7,8 @@ import { kidId, token, toolArgs } from "../../schemas.ts";
 const schema = z.object({ kidId, token, args: toolArgs<{ text: string }>() });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the message is part of the running practice, which saves itself to tutor/current.json for a
+// crash (ADR 005); nothing else of the kid's data is written.
 export const PracticeSayCommand = defineCommand<unknown>()("PracticeSay", schema, { unitOfWork: false });
 
 export class PracticeSayCommandHandler implements RequestHandler<Input, unknown> {

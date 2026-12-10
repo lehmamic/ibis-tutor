@@ -7,6 +7,8 @@ import { kidId, token, toolArgs } from "../../schemas.ts";
 const schema = z.object({ kidId, token, args: toolArgs<object>() });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the talk sends ComposeWorksheet, which runs in its own unit of work; one here would wait for
+// the same locks.
 export const CreateIbisWorksheetCommand = defineCommand<object>()("CreateIbisWorksheet", schema, { unitOfWork: false });
 
 export class CreateIbisWorksheetCommandHandler implements RequestHandler<Input, object> {

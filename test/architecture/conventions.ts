@@ -86,3 +86,38 @@ export function checkEventHandlers(mainDir: string): { handlers: string[]; probl
   }
   return { handlers, problems };
 }
+
+// The unit of work (ADR 002, ADR 003): commands save through it and raise their events through it.
+//  • only the behaviors write events: no other file in application/ imports IEventLog or calls events.write
+//  • only Ibis' own commands (application/ibis/commands/) skip it, each with a comment above that says why
+//  • each aggregate file has one writer, its repository (migrations aside: they run before the app)
+const SKIPS_UNIT_OF_WORK = /unitOfWork:\s*false/;
+const OWN_FILES: Record<string, string> = {
+  "subjects.json": "infrastructure/persistence/JsonSubjectRepository.ts",
+  "material.json": "infrastructure/material/JsonMaterialRepository.ts",
+};
+
+export function checkUnitOfWork(mainDir: string): string[] {
+  const problems: string[] = [];
+  for (const file of tsFiles(mainDir)) {
+    const source = fs.readFileSync(path.join(mainDir, file), "utf8");
+    if (file.startsWith("application/") && !file.startsWith("application/behaviors/") && file !== "application/abstractions/IEventLog.ts") {
+      if (/\bIEventLog\b/.test(source.replace(/^\s*\/\/.*$/gm, ""))) problems.push(`${file}: uses IEventLog; events go through the unit of work (raise them on an aggregate)`);
+      if (/\bevents\.write\(/.test(source)) problems.push(`${file}: writes events by hand; raise them on an aggregate`);
+    }
+    const lines = source.split("\n");
+    lines.forEach((line, i) => {
+      if (!SKIPS_UNIT_OF_WORK.test(line)) return;
+      if (!file.startsWith("application/ibis/commands/")) return problems.push(`${file}: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)`);
+      let at = i - 1;
+      const comment: string[] = [];
+      while (at >= 0 && lines[at].trimStart().startsWith("//")) comment.unshift(lines[at--]);
+      if (!/UnitOfWork/.test(comment.join(" "))) problems.push(`${file}: skips the unit of work without a comment above that says why ("No UnitOfWork: …")`);
+    });
+    if (file.startsWith("infrastructure/persistence/migrations/")) continue;
+    for (const [name, owner] of Object.entries(OWN_FILES)) {
+      if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace(".", "\\.")}["']`).test(source)) problems.push(`${file}: writes ${name}; only ${owner} may`);
+    }
+  }
+  return problems;
+}

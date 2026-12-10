@@ -8,6 +8,7 @@ import { kidId, text } from "../../schemas.ts";
 const schema = z.object({ kidId, text: text(500), page });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the message goes into the panel and the transcript (Ibis' own notes, not the kid's data).
 export const KidSaysCommand = defineCommand<true>()("KidSays", schema, { unitOfWork: false });
 
 export class KidSaysCommandHandler implements RequestHandler<Input, true> {
