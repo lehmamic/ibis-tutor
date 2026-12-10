@@ -18,6 +18,12 @@ function sessionPath(kidId: string, file: string): string {
   return path.join(sessionsFolder(kidId), file);
 }
 
+function fixedName(id: string): string {
+  const file = id.replace(/[:.]/g, '-') + '.json';
+  if (!SESSION_FILE.test(file)) throw new Error('Invalid session id');
+  return file;
+}
+
 export class JsonSessionRepository implements ISessionRepository {
   readonly #open = new Map<string, Open>();
   #lastName = '';
@@ -41,9 +47,9 @@ export class JsonSessionRepository implements ISessionRepository {
     return name;
   }
 
-  add(kidId: string, session: Session): string {
+  add(kidId: string, session: Session, id?: string): string {
     const open = this.#session(kidId);
-    const file = this.#newName();
+    const file = id === undefined ? this.#newName() : fixedName(id);
     open.records.set(file, SessionRecord.restore(file, session));
     open.added.add(file);
     return file;
