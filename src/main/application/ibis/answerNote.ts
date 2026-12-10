@@ -12,6 +12,8 @@ export const movedOnNote = (shownId?: string): string =>
     : '[app] The kid pressed «Weiter». Show the next task or finish.';
 
 function verdict(r: AnswerOutcome): string {
+  if (r.ok && r.note)
+    return `right (small form slip, counted as right: ${r.tag}; the app showed: "Richtig! ${r.note}")`;
   if (r.ok) return 'right';
   const parts = [r.tag && `mistake: ${r.tag}`, r.hint && `the app showed: "${r.hint}"`].filter(Boolean).join('; ');
   return (

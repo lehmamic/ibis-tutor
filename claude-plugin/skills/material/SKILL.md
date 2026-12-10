@@ -51,3 +51,5 @@ Answer with JSON only:
 
 - `kind` of a task: `choice` (needs `choices`, the right one must be in it), `word` (the kid types text), `number` (the kid types a number).
 - `question`: a list of text parts; `{ "big": "…" }` marks the important part.
+- `solutions` of a `word` task: the exact spelling, with the right capitals (German nouns start with a capital), apostrophes and accents. The app counts small form slips (spaces, end punctuation, `oe` for `œ`, a small letter at the start of a French or English sentence) as right and shows a short note.
+- `strict` (optional, `word` tasks only): when a task practises exactly one of these forms, list it, and that slip counts as a mistake there: `"punctuation"`, `"spacing"`, `"ligature"` (œ) or `"capital"` (capital at the start of a sentence). Example: a task "Setz die Satzzeichen" gets `"strict": ["punctuation"]`. Vocabulary tasks and all other tasks get none: leave it out when unsure, so the kid does not lose a star for a slip the task is not about.

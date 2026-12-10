@@ -24,6 +24,8 @@ function taskView(practice: Practice): TutorView['task'] {
     attempts: r.attempts.length,
     state: !over ? (r.attempts.length ? 'retry' : 'ask') : test ? 'answered' : last?.ok ? 'right' : 'shown',
     appHint: last && !last.ok && !test ? last.hint : undefined,
+    ...(over && !test && last?.ok && last.note ? { note: last.note } : {}),
+    ...(over && !test && last?.ok && last.diff ? { diff: last.diff } : {}),
     // Why: the view never holds the solution of an open task, and none during a test.
     ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
     ...(over && !test && last && !last.ok ? { given: last.answer } : {}),

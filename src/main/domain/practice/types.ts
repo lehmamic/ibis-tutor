@@ -14,9 +14,15 @@ export type PracticeTask = {
   graphic?: { type: 'svg'; svg: string; alt: string };
   wordId?: string;
   topicId?: string;
+  strict?: FormKind[];
 };
 
-export type CheckResult = { ok: boolean; tag?: string; hint?: string };
+export type FormKind = 'capital' | 'ligature' | 'punctuation' | 'spacing';
+
+export type DiffPart = { text: string; mark?: true };
+export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
+
+export type CheckResult = { ok: boolean; tag?: string; hint?: string; note?: string; diff?: TextDiff };
 export type Attempt = CheckResult & { answer: string };
 
 export type Run = {
@@ -71,6 +77,8 @@ export type AnswerOutcome = {
   ok: boolean;
   tag?: string;
   hint?: string;
+  note?: string;
+  diff?: TextDiff;
   attempt: number;
   tries: number;
   over: boolean;
