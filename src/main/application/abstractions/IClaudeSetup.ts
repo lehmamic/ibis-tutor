@@ -1,4 +1,4 @@
-import type { ToolsView } from '../../../shared/views/setup.ts';
+import type { ClaudeTestResult, ToolsView } from '../../../shared/views/setup.ts';
 
 export interface IClaudeSetup {
   view(): ToolsView;
@@ -12,4 +12,5 @@ export interface IClaudeSetup {
   xcode(): Promise<ToolsView>;
   openPythonDownload(): void;
   terminal(kind: 'install' | 'login'): Promise<ToolsView>;
+  test(): Promise<ClaudeTestResult>;
 }

@@ -112,6 +112,7 @@ export class IbisHost implements IIbisHost {
     });
     this.deps.server.add(ep);
     const conversation = this.deps.start({
+      kind: 'talk',
       instructions: TALK_INSTRUCTIONS,
       folder: kidFolder(this.kidId),
       tools: ['Skill', 'Read'],
@@ -319,6 +320,7 @@ export class IbisHost implements IIbisHost {
     this.owner = 'practice';
     this.deps.server.add(ep);
     const conversation = this.deps.start({
+      kind: 'practice',
       instructions: PRACTICE_INSTRUCTIONS,
       folder: kidFolder(this.kidId),
       tools: ['Skill', 'Read'],

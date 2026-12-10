@@ -1,12 +1,24 @@
 import { type ReactNode, useId, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
-import { type ToolsView } from '../../../shared/views/setup.ts';
+import { type ClaudeTestResult, type ToolsView } from '../../../shared/views/setup.ts';
+import { CLAUDE_FAILURE_TEXT } from '../lib/claudeFailureText.ts';
 import { useTools } from '../lib/useTools.ts';
 import { RowControl, RowDetail, RowLabel, RowValue, SettingRow } from '../pages/parents/parents.styled.tsx';
 import { ibis } from '../store.tsx';
 import { CodeField, Command, Output, Ready, UnlockForm } from './ClaudeSetup.styled.tsx';
-import { CircleCheck, Copy, Download, ExternalLink, Icon, KeyRound, Lock, RefreshCw, SquareTerminal } from './Icon.tsx';
+import {
+  CircleCheck,
+  Copy,
+  Download,
+  ExternalLink,
+  Icon,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  SquareTerminal,
+  Timer,
+} from './Icon.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
 export const CLAUDE_ABOUT =
@@ -25,6 +37,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
   const [showCommand, setShowCommand] = useState(false);
   const [error, setError] = useState<{ row: Which; text: string } | null>(null);
   const [unlock, setUnlock] = useState<{ row: Which; run: () => Promise<unknown> } | null>(null);
+  const [testCall, setTestCall] = useState<'running' | ClaudeTestResult | null>(null);
   if (!view) return null;
   const { claude, python, job } = view;
   const busy = !!job?.running;
@@ -57,6 +70,13 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
   const loginJob = job?.kind === 'login' ? job : null;
   const pythonJob = job?.kind === 'python' ? job : null;
   const installed = claude.state === 'loggedOut' || claude.state === 'ready';
+
+  async function runTestCall() {
+    setTestCall('running');
+    const result = await ibis.testClaude();
+    setTestCall(failed(result) ? null : result);
+    return result;
+  }
 
   return (
     <>
@@ -97,6 +117,8 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
             {claude.state === 'missing' && claude.problem && (
               <Muted $small>Claude Code startet nicht: {claude.problem}</Muted>
             )}
+            {installed && claude.path && <Muted $small>Gefunden in {claude.path}</Muted>}
+            {installed && !busy && <TestCall result={testCall} onTest={() => act('claude', runTestCall)} />}
             {confirmingInstall && !busy && claude.state === 'missing' && (
               <Notice $tone="warm">
                 <Stack $gap="var(--space-2-5)">
@@ -360,6 +382,31 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
         />
       )}
     </>
+  );
+}
+
+function TestCall({ result, onTest }: { result: 'running' | ClaudeTestResult | null; onTest: () => void }) {
+  const seconds = (ms: number) => (ms / 1000).toFixed(1);
+  return (
+    <Stack $gap="var(--space-1-5)">
+      <Row>
+        <Button $small $variant="quiet" disabled={result === 'running'} onClick={onTest}>
+          <Icon of={Timer} size={16} /> {result === 'running' ? 'Testaufruf läuft …' : 'Testaufruf'}
+        </Button>
+        <Muted $small>Fragt Claude kurz etwas und misst, wie lange es dauert.</Muted>
+      </Row>
+      {result && result !== 'running' && result.ok && (
+        <Muted $small role="status">
+          Claude antwortet. Der Testaufruf dauerte {seconds(result.durationMs)} Sekunden.
+        </Muted>
+      )}
+      {result && result !== 'running' && !result.ok && (
+        <ErrorText role="alert">
+          {CLAUDE_FAILURE_TEXT[result.reason].what} {CLAUDE_FAILURE_TEXT[result.reason].parents} (nach{' '}
+          {seconds(result.durationMs)} Sekunden)
+        </ErrorText>
+      )}
+    </Stack>
   );
 }
 

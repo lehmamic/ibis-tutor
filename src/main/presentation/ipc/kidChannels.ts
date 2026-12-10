@@ -1,5 +1,6 @@
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddKidCommand } from '../../application/kids/commands/AddKid.ts';
+import { CancelAvatarDrawingCommand } from '../../application/kids/commands/CancelAvatarDrawing.ts';
 import { DrawAvatarCommand } from '../../application/kids/commands/DrawAvatar.ts';
 import { RemoveKidCommand } from '../../application/kids/commands/RemoveKid.ts';
 import { UpdateProfileCommand } from '../../application/kids/commands/UpdateProfile.ts';
@@ -28,4 +29,5 @@ export function registerKidChannels(register: Register, mediator: Mediator, kidA
     mediator.send(AddSubjectCommand, { ...fields(subject), kidId: id(kidId) }),
   );
   register('claude:avatar', (description) => mediator.send(DrawAvatarCommand, { description }));
+  register('claude:avatarCancel', () => mediator.send(CancelAvatarDrawingCommand, {}));
 }

@@ -1,5 +1,8 @@
 import type { Graphic, QuestionPart } from './content.ts';
 
+export type DiffPart = { text: string; mark?: true };
+export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
+
 export type PracticeTaskView = {
   topic: string;
   level: number;
@@ -12,6 +15,8 @@ export type PracticeTaskView = {
   state: 'ask' | 'retry' | 'right' | 'shown';
   appHint?: string;
   stars?: number;
+  note?: string;
+  diff?: TextDiff;
   // Why: set only once the task is over, so the window never holds the solution of an open task.
   solution?: string;
   explain?: string;

@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { shell } from 'electron';
 
+import { findOnPath } from './findOnPath.ts';
 import type { Running, RunResult, ToolsEngine } from './tools.ts';
 
 export function toolsEngine(): ToolsEngine {
@@ -81,5 +82,7 @@ export function toolsEngine(): ToolsEngine {
       const parts = (process.env.PATH || '').split(sep).filter((p) => p && p !== folder);
       process.env.PATH = [folder, ...parts].join(sep);
     },
+
+    which: (name) => findOnPath(name),
   };
 }

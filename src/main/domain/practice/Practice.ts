@@ -36,7 +36,7 @@ export const starsOf = (run: Readonly<Run>): number => {
   return i < 0 ? 0 : starsFor(i + 1);
 };
 export const mistakeTag = (run: Readonly<Run>): string | undefined =>
-  rightFirstTry(run) ? undefined : run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
+  rightFirstTry(run) ? run.attempts[0].tag : run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
 
 const SESSION_MODE = { mixed: 'mixed', flashcards: 'flashcards', learn: 'tutor', test: 'practiceTest' } as const;
 

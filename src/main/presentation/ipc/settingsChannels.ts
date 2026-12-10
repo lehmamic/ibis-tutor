@@ -16,6 +16,7 @@ import { GetSettingsQuery } from '../../application/settings/queries/GetSettings
 import { RunSetupStepCommand } from '../../application/setup/commands/RunSetupStep.ts';
 import { CheckSetupQuery } from '../../application/setup/queries/CheckSetup.ts';
 import { GetSetupQuery } from '../../application/setup/queries/GetSetup.ts';
+import { TestClaudeQuery } from '../../application/setup/queries/TestClaude.ts';
 import { CheckForUpdatesCommand } from '../../application/updates/commands/CheckForUpdates.ts';
 import { InstallUpdateCommand } from '../../application/updates/commands/InstallUpdate.ts';
 import { SetAutoUpdatesCommand } from '../../application/updates/commands/SetAutoUpdates.ts';
@@ -48,6 +49,7 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
 
   register('tools:get', () => mediator.send(GetSetupQuery, {}));
   register('tools:check', () => mediator.send(CheckSetupQuery, {}));
+  register('tools:test', () => mediator.send(TestClaudeQuery, {}));
   for (const step of ['install', 'login', 'openLogin', 'cancel', 'python', 'xcode', 'pythonDownload'] as const)
     register('tools:' + step, () => mediator.send(RunSetupStepCommand, { step }));
   register('tools:code', (code) => mediator.send(RunSetupStepCommand, { step: 'code', code }));

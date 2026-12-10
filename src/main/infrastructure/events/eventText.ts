@@ -15,6 +15,9 @@ const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id
 const topicNow = (id: string, name: string, status: TopicStatus) =>
   `Kid changed topic ${id}: now «${name}», ${status === 'done' ? 'done (only for repeating)' : 'active'}.`;
 
+const formSlips = (notes: readonly { n: number; note: string }[]) =>
+  ` Task ${notes.map((f) => f.n).join(', ')} counted as right with a small form slip; mention it briefly: ${[...new Set(notes.map((f) => f.note))].join(' ')}`;
+
 export function eventText(event: DomainEvent): string | undefined {
   const e = event as KnownEvent;
   switch (e.type) {
@@ -85,7 +88,8 @@ export function eventText(event: DomainEvent): string | undefined {
           ? `, ${e.unsure.length} unsure (task ${e.unsure.join(', ')}: ask the kid, then resolve_unsure)`
           : '') +
         '.' +
-        (e.step ? ` It did plan step "${e.step.title}" (${e.step.id}), which is ticked off now.` : '')
+        (e.step ? ` It did plan step "${e.step.title}" (${e.step.id}), which is ticked off now.` : '') +
+        (e.formNotes?.length ? formSlips(e.formNotes) : '')
       );
     case 'MaterialRead':
       return `Material "${e.title}" was read (${e.subject || 'no subject found'}${e.topics.length ? ': ' + e.topics.join(', ') : ''}, ${e.tasks} tasks). ${e.adults ? 'It could not be taken over yet.' : "It waits for the parents' approval."}`;

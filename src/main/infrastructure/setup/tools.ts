@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import type { PythonTool, ToolsJob, ToolsView } from '../../../shared/views/setup.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { stripAnsi } from '../system/stripAnsi.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
 
 export type RunResult = { code: number | null; out: string; err: string; missing: boolean };
@@ -21,6 +22,7 @@ export interface ToolsEngine {
   openUrl(url: string): void;
   openTerminal(command: string): Promise<void>;
   addToPath(folder: string): void;
+  which(name: string): string | undefined;
 }
 
 export const CHECK_TIMEOUT_MS = 15_000;
@@ -33,6 +35,7 @@ export const INSTALL = {
 };
 export const installCommand = (platform: NodeJS.Platform) => (platform === 'win32' ? INSTALL.windows : INSTALL.unix);
 const LOGIN_COMMAND = 'claude auth login';
+const FAKE_PATH = '/usr/local/bin/claude';
 export const PYTHON_DOWNLOAD = 'https://www.python.org/downloads/macos/';
 
 // Why: fixed paths, because the app does not see the PATH of the Terminal.
@@ -76,14 +79,6 @@ export const PYTHON_SETUP = [
 
 export type PythonOptions = { venv: string; requirements: () => Promise<string[]> };
 export type MathPython = { venv: string; readable: string[] };
-
-/* eslint-disable no-control-regex -- terminal escape codes are control characters */
-const stripAnsi = (s: string) =>
-  s
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
-    .replace(/\r/g, '');
-/* eslint-enable no-control-regex */
 
 // Why: only Anthropic's own pages, and only a whole link, because the output arrives in pieces.
 export function loginUrl(text: string): string | undefined {
@@ -163,8 +158,8 @@ export function createTools(
         fake === 'missing'
           ? { state: 'missing' }
           : fake === 'loggedOut'
-            ? { state: 'loggedOut', version: '2.0.0' }
-            : { state: 'ready', version: '2.0.0', account: 'eltern@example.com' };
+            ? { state: 'loggedOut', version: '2.0.0', path: FAKE_PATH }
+            : { state: 'ready', version: '2.0.0', account: 'eltern@example.com', path: FAKE_PATH };
       return;
     }
     const version = await engine.run('claude', ['--version'], CHECK_TIMEOUT_MS);
@@ -179,14 +174,16 @@ export function createTools(
       };
     } else {
       const v = /\d+\.\d+\.\d+\S*/.exec(version.out)?.[0];
+      const where = engine.which('claude');
+      const found = where ? { path: where } : {};
       const status = await engine.run('claude', ['auth', 'status', '--json'], CHECK_TIMEOUT_MS);
       const auth = readAuthStatus(status.out);
       // Why ready without a readable answer: an old Claude Code without `auth status` may still be logged in.
       claude = !auth
-        ? { state: 'ready', version: v, loginUnknown: true }
+        ? { state: 'ready', version: v, loginUnknown: true, ...found }
         : auth.loggedIn
-          ? { state: 'ready', version: v, account: auth.account }
-          : { state: 'loggedOut', version: v };
+          ? { state: 'ready', version: v, account: auth.account, ...found }
+          : { state: 'loggedOut', version: v, ...found };
     }
   }
 

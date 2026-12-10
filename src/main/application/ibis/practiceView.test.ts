@@ -91,3 +91,18 @@ test('a right answer and the test mode show no given answer and do not wait', ()
     ['answered', undefined, undefined, undefined],
   );
 });
+
+test('a right answer with a small form slip shows the note and the diff, never in the test mode', () => {
+  const p = withIbis('learn');
+  p.put({ ...word, solutions: ['la sœur'] });
+  p.answer('la soeur');
+  const task = practiceView(p, undefined).task!;
+  assert.deepEqual([task.state, task.note], ['right', 'Achte noch auf das œ (o und e zusammen).']);
+  assert.ok(task.diff);
+
+  const exam = withIbis('test');
+  exam.put({ ...word, solutions: ['la sœur'] });
+  exam.answer('la soeur');
+  const hidden = practiceView(exam, undefined).task!;
+  assert.deepEqual([hidden.note, hidden.diff], [undefined, undefined]);
+});

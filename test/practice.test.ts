@@ -478,3 +478,32 @@ test('after a wrong task the solution and the words of Ibis stay until «Weiter�
   assert.match(toClaude.at(-1)!, /pressed «Weiter»\. Task s2 is on the screen now/);
   host.close();
 });
+
+test('a small form slip counts as right with Ibis and alone, and shows the note', async () => {
+  await setUp();
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
+  const { StartPracticeCommand } = await import('../src/main/application/practice/commands/StartPractice.ts');
+  const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
+  const { host, session, toClaude, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ wordId: 'w-1' });
+  session.turnEnded(true);
+  await ibis.act(KID, { type: 'answer', text: 'la soeur' });
+  const task = session.view().task!;
+  assert.deepEqual([task.state, task.note], ['right', 'Achte noch auf das œ (o und e zusammen).']);
+  assert.ok(task.diff?.given.some((p) => p.mark));
+  assert.match(toClaude.at(-1)!, /right \(small form slip, counted as right: Form: œ/);
+  await ibis.act(KID, { type: 'stop' });
+  host.close();
+
+  const kid = mediatorFor('kid');
+  await kid.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  const { view } = await kid.send(SubmitAnswerCommand, { kidId: KID, text: 'la soeur' });
+  assert.deepEqual(
+    [view?.task?.state, view?.task?.stars, view?.task?.note],
+    ['right', 15, 'Achte noch auf das œ (o und e zusammen).'],
+  );
+  assert.equal(view?.hasNext, false);
+  const end = await kid.send(FinishPracticeCommand, { kidId: KID });
+  assert.deepEqual([end?.right, end?.total], [1, 1]);
+});

@@ -6,7 +6,7 @@ import type { TodaySummary } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { SettingsView, UpdateView } from '../views/settings.ts';
-import type { AvatarAnswer, ToolsView } from '../views/setup.ts';
+import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicStatsView } from '../views/topicStats.ts';
 import type { WorksheetListItem, WorksheetRecord } from '../views/worksheets.ts';
@@ -74,6 +74,7 @@ export type IbisApi = {
   sendLoginCode: (code: string) => Promise<Maybe<ToolsView>>;
   openLoginPage: () => Promise<Maybe<true>>;
   cancelTools: () => Promise<Maybe<ToolsView>>;
+  testClaude: () => Promise<Maybe<ClaudeTestResult>>;
   toolsInTerminal: (kind: 'install' | 'login') => Promise<Maybe<ToolsView>>;
   installPython: () => Promise<Maybe<ToolsView>>;
   installXcodeTools: () => Promise<Maybe<ToolsView>>;
@@ -84,7 +85,8 @@ export type IbisApi = {
   setParentPassword: (password: string) => Promise<Maybe<true>>;
   parentLogin: (password: string) => Promise<boolean>;
   parentLogout: () => Promise<true>;
-  drawAvatar: (description: string) => Promise<AvatarAnswer>;
+  drawAvatar: (description: string) => Promise<Maybe<AvatarAnswer>>;
+  cancelAvatar: () => Promise<Maybe<true>>;
   makeExercises: (id: string, subjectId: string, topicId: string) => Promise<Maybe<true>>;
   uploadMaterial: (
     id: string,

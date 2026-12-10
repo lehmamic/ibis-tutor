@@ -13,6 +13,7 @@ const item = z.object({
   read: z.string(),
   correct: z.boolean().nullable(),
   tag: z.string().optional(),
+  note: z.string().optional(),
 });
 const schema = z.object({ kidId, sheetId: z.string().regex(/^ws-[a-z0-9-]+$/), items: z.array(item) });
 type Input = z.output<typeof schema>;

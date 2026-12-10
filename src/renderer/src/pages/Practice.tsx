@@ -8,6 +8,7 @@ import type { Subject } from '../../../shared/views/kids.ts';
 import type { PracticeEndView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Topic } from '../../../shared/views/topics.ts';
 import { Fold } from '../components/Fold.tsx';
+import { FormDiff } from '../components/FormDiff.tsx';
 import {
   Archive,
   ArrowRight,
@@ -662,6 +663,8 @@ function Round({
       {state === 'right' && (
         <Feedback $ok>
           <strong>Richtig! +{task.stars ?? 0} Sterne</strong>
+          {task.note && <span>{task.note}</span>}
+          {task.diff && <FormDiff diff={task.diff} />}
           <span>{task.explain}</span>
         </Feedback>
       )}

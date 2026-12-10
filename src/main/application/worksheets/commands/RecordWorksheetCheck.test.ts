@@ -56,3 +56,17 @@ test('a check that fails after the session is made saves no session and leaves t
   assert.equal(w.record.sessions.length, 0);
   assert.notEqual(ws.worksheets.files.get(sheet.id)!.status, 'checked');
 });
+
+test('a right item with a form note keeps the note on the checked sheet', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
+  const items = sheet.tasks.map((_, i) => ({
+    n: i + 1,
+    read: 'x',
+    correct: true,
+    ...(i === 0 ? { tag: 'Form: Leerschlag', note: 'Achte noch auf die Leerschläge.' } : {}),
+  }));
+  w.actor.actor = 'app';
+  await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items });
+  assert.equal(ws.worksheets.files.get(sheet.id)!.check?.[0].note, 'Achte noch auf die Leerschläge.');
+});

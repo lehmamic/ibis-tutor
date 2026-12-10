@@ -16,6 +16,8 @@ export type QuestionPart = string | { big: string; lang?: string };
 
 export type Graphic = { type: 'svg'; svg: string; alt: string };
 
+export type FormKind = 'capital' | 'ligature' | 'punctuation' | 'spacing';
+
 export type Task = {
   id: string;
   subject: SubjectId;
@@ -34,4 +36,5 @@ export type Task = {
   jobId?: string;
   materialId?: string;
   topicId?: string;
+  strict?: FormKind[];
 };

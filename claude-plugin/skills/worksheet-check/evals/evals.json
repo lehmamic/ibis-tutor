@@ -1,0 +1,18 @@
+{
+  "skill_name": "worksheet-check",
+  "evals": [
+    {
+      "id": 1,
+      "name": "unclear-capital-is-unsure",
+      "prompt": "Read the filled-in worksheet in the photo evals/files/sheet-unclear-capital.png. Tasks on the sheet: [{\"n\":1,\"question\":\"Wie heisst das Wort? (Bild: Sonne)\",\"kind\":\"word\"},{\"n\":2,\"question\":\"Wie heisst das Wort? (Bild: Maus)\",\"kind\":\"word\"},{\"n\":3,\"question\":\"Wie heisst das Wort? (Bild: Baum)\",\"kind\":\"word\"}]. Sheet code: Q4M. Answer with the JSON of the skill.",
+      "expected_output": "JSON with code Q4M. Item 1 reads die Sonne or die sonne with unsure true, because the first letter of the noun is between a small and a capital s. Item 2 reads die maus exactly (clearly small m), not unsure. Item 3 reads der Baum, not unsure.",
+      "files": ["evals/files/sheet-unclear-capital.png"],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill with code Q4M",
+        "Item 1 has unsure true and read is die Sonne or die sonne",
+        "Item 2 has read exactly die maus (small m kept) and is not unsure",
+        "Item 3 has read exactly der Baum and is not unsure"
+      ]
+    }
+  ]
+}
