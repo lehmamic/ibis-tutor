@@ -1,7 +1,3 @@
-// UploadMaterial.ts – The kid uploads photos or PDFs. All files of one upload are one material (one job, one approval).
-// No subject to choose first, Claude finds it; from a subject or topic page the upload keeps that subject and
-// topic. Returns once the job is written (a subject or topic that is gone is an error the page shows); Claude
-// reads once the command is saved. The files go when the material could not be made.
 import { z } from 'zod';
 
 import {

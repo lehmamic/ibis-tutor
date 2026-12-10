@@ -1,4 +1,3 @@
-// events.ts – What happens to goals and the plan. The event log turns each into one English sentence for Ibis.
 import type { DomainEvent } from '../DomainEvent.ts';
 
 export type NamedTopic = { id: string; name: string };
@@ -46,7 +45,6 @@ export interface PlanStepChanged extends DomainEvent {
   date?: string;
 }
 
-// Raised by the app at start, for an exam that had no goal yet.
 export interface ExamPlannedByRule extends DomainEvent {
   type: 'ExamPlannedByRule';
   goalId: string;

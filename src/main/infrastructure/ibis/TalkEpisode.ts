@@ -1,10 +1,3 @@
-// talk.ts – A "talk" episode: Ibis greets, plans with the kid and answers questions.
-//
-// Each talk episode starts from a short overview (get_overview): goals and plan, the journal
-// (Ibis' notes from earlier conversations), the last sessions and what happened in between.
-// Before it ends, Ibis writes a note into the journal. So the next episode knows what happened.
-// Every message is also written down at once (transcript.ts), in case the talk ends without a note.
-
 import { addDays, toDate, today } from '../../../shared/contracts/dates.ts';
 import { IBIS_PAGES, type IbisPage, type PracticeStart } from '../../../shared/contracts/inputs.ts';
 import { type IbisForm } from '../../../shared/views/ibis.ts';
@@ -26,10 +19,10 @@ const short = (s: unknown, n: number) =>
     .slice(0, n);
 
 export type TalkHooks = {
-  onChange: () => void; // status changed (thinking, waiting …)
-  onSay: (text: string, options?: string[], form?: IbisForm) => boolean; // false: this episode may not talk now
-  onOpenPage: (page: IbisPage, focus?: string) => boolean; // false: the kid is practising, do not move it away
-  page: () => string; // the page the kid has open
+  onChange: () => void;
+  onSay: (text: string, options?: string[], form?: IbisForm) => boolean;
+  onOpenPage: (page: IbisPage, focus?: string) => boolean;
+  page: () => string;
   startPractice: (input: PracticeStart) => Promise<string>;
   print: (html: string) => Promise<Buffer>;
   openFile: (file: string) => void;
@@ -39,9 +32,9 @@ export type TalkHooks = {
 export class TalkEpisode extends Episode {
   readonly kind = 'talk';
   private hooks: TalkHooks;
-  noted = false; // wrote its journal note
-  notedUntil = 0; // the note covers the kid's and app's lines up to this transcript number
-  lastKid = 0; // transcript number of the kid's last message in this talk
+  noted = false;
+  notedUntil = 0;
+  lastKid = 0;
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);
@@ -52,7 +45,6 @@ export class TalkEpisode extends Episode {
     this.hooks.onChange();
   }
 
-  // ---------- Called by the talk tools (talkTools.ts) ----------
   async overview(): Promise<object> {
     const [profile, subjects, sessions, journal, events, sheets, topics, goals, tasks] = await Promise.all([
       storage.readKidFile(this.kidId, 'profile.json', null as never),
@@ -94,7 +86,7 @@ export class TalkEpisode extends Episode {
           stepId: w.stepId,
           goalId: w.goalId,
           topicId: sheetTopic(topics, w, tasks)?.id,
-        })), // as list_worksheets
+        })),
       lastSessions: sessions.map((s) => ({
         date: s.date.slice(0, 10),
         subject: s.subject,
@@ -119,7 +111,6 @@ export class TalkEpisode extends Episode {
     return 'Shown.';
   }
 
-  // Planning together, step 1: a form with the days until the exam; the kid says how much time it has.
   async askDays(input: { text: string; goalId?: string; to?: string }): Promise<string> {
     const [profile, goals, days] = await Promise.all([
       storage.readKidFile(this.kidId, 'profile.json', null as never),
@@ -144,13 +135,12 @@ export class TalkEpisode extends Episode {
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
 
-  // Planning together, step 2: the topics of the goal; the kid says what it knows already.
   async askTopics(input: { text: string; goalId: string }): Promise<string> {
     const goal = (await storage.readKidFile(this.kidId, 'goals.json', [])).find(
       (g) => g.id === input.goalId && g.status === 'active',
     );
     if (!goal) throw new Error('Unknown or finished goal: ' + input.goalId);
-    // The goal's topics (topics.json); an older goal without them, its free lines.
+    // Why: older goals have no topicIds, only free lines.
     const topics = await readTopics(this.kidId);
     const items = goal.topicIds?.length
       ? practiceScope(topics, undefined, goal).map((id) => ({
@@ -172,7 +162,6 @@ export class TalkEpisode extends Episode {
     return "The form is shown. Wait for the kid's answer (it comes as a [kid] (form) message).";
   }
 
-  // Something the kid wrote is not in a note yet: the talk should end with one.
   get needsNote(): boolean {
     return !this.noted || this.lastKid > this.notedUntil;
   }
@@ -182,7 +171,7 @@ export class TalkEpisode extends Episode {
     if (!t) throw new Error('Empty note.');
     await appendJournal(this.kidId, { kind: 'talk', text: t });
     this.noted = true;
-    // The note covers what Claude had seen when this turn started; a message typed since then stays.
+    // Why: the note covers only what Claude had seen when this turn started; a message typed since then stays.
     this.notedUntil = this.turnSentNumber;
     await forget(this.kidId, this.id, this.turnSentNumber).catch(() => {});
     return 'Saved in the journal.';
@@ -200,7 +189,6 @@ export class TalkEpisode extends Episode {
     return this.hooks.startPractice(input);
   }
 
-  // A worksheet for a plan step, or a free one for a goal or subject. The PDF opens, so the kid can print it.
   createWorksheet(input: ComposedSheet): Promise<object> {
     return mediatorFor('ibis').send(ComposeWorksheetCommand, { kidId: this.kidId, sheet: input });
   }

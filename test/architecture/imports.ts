@@ -1,7 +1,4 @@
-// imports.ts – Reads the imports of every source file and checks them against the layer rules (ADR-001).
-//
-// A small text scanner instead of the TypeScript compiler API: TypeScript 7 has no stable JS API. Comments
-// and the contents of strings are masked first, so an import in a comment or in a text is not counted.
+// Why: a text scanner, not the TypeScript compiler API: TypeScript 7 has no stable JS API.
 import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
@@ -26,8 +23,6 @@ export type Import =
   | { kind: 'package'; specifier: string; name: string }
   | { kind: 'file'; specifier: string; target: string; area: Area; names: string[] };
 
-// One import of a file. `names` are the imported bindings (`{ A, B as C }` gives A and B, a default import
-// "default"). "*" means the whole module: a namespace import, `export *` or a dynamic import.
 export type FoundImport = { specifier: string; names: string[] };
 
 export type SourceFile = { file: string; area: Area; imports: Import[] };
@@ -56,8 +51,6 @@ export function listSources(root: string, dir = 'src'): string[] {
   return found.sort();
 }
 
-// A test sits next to the file it tests (`Goal.test.ts` beside `Goal.ts`) or in test/. Tests keep no layer rule: they
-// may reach the fakes in test/ and wire what they need. Only the rule "no-test-code" looks at them.
 export function areaOf(file: string): Area {
   if (TEST.test(file) || file.startsWith('test/')) return 'test';
   if (file === 'src/main/index.ts') return 'entry';
@@ -81,14 +74,24 @@ const startsRegex = (lastCode: string) =>
   REGEX_AFTER_WORD.has(lastCode) ||
   (lastCode.length === 1 && '(,=:[!&|?{};+-*%<>~^'.includes(lastCode));
 
-// Replaces comments with spaces and the contents of strings, template literals and regex literals with
-// spaces, keeping quotes and every offset, so a regex on the result finds only real code.
-export function maskCode(text: string): string {
+export type Comment = { line: number; ownLine: boolean; text: string };
+
+function scanCode(text: string): { masked: string; comments: Comment[] } {
   const out = text.split('');
+  const comments: Comment[] = [];
   const blank = (from: number, to: number) => {
     for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' ';
   };
-  // The last code token: a word or one punctuation character. It tells a regex `/` from a division.
+  let line = 1;
+  let lineStart = 0;
+  const comment = (from: number, to: number): Comment => {
+    for (let k = lineStart; k < from; k++)
+      if (text[k] === '\n') {
+        line++;
+        lineStart = k + 1;
+      }
+    return { line, ownLine: !text.slice(lineStart, from).trim(), text: text.slice(from, to) };
+  };
   let lastCode = '';
   let i = 0;
   while (i < text.length) {
@@ -97,11 +100,13 @@ export function maskCode(text: string): string {
     if (c === '/' && next === '/') {
       const end = text.indexOf('\n', i);
       const stop = end === -1 ? text.length : end;
+      comments.push(comment(i, stop));
       blank(i, stop);
       i = stop;
     } else if (c === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2);
       const stop = end === -1 ? text.length : end + 2;
+      comments.push(comment(i, stop));
       blank(i, stop);
       i = stop;
     } else if (c === '"' || c === "'" || c === '`') {
@@ -112,14 +117,13 @@ export function maskCode(text: string): string {
         j++;
       }
       if (c === '`' && j >= text.length) {
-        // A lone backtick, for example in JSX text: not a template literal.
         i++;
         continue;
       }
       blank(i + 1, j);
       lastCode = c;
       i = j + 1;
-    } else if (c === '/' && startsRegex(lastCode)) {
+    } else if (c === '/' && text[i - 1] !== '<' && startsRegex(lastCode)) {
       let j = i + 1;
       let inClass = false;
       while (j < text.length && text[j] !== '\n' && (inClass || text[j] !== '/')) {
@@ -141,10 +145,13 @@ export function maskCode(text: string): string {
       i++;
     }
   }
-  return out.join('');
+  return { masked: out.join(''), comments };
 }
 
-// Each pattern captures the import clause (or nothing) and the opening quote of the specifier.
+export const maskCode = (text: string): string => scanCode(text).masked;
+
+export const findComments = (text: string): Comment[] => scanCode(text).comments;
+
 const IMPORT_PATTERNS: { pattern: RegExp; whole?: true }[] = [
   { pattern: /\bimport\s+(?:type\s+)?([\w*${},\s]+?)\s+from\s*(["'])/g },
   { pattern: /\bexport\s+(?:type\s+)?(\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(["'])/g },
@@ -152,7 +159,6 @@ const IMPORT_PATTERNS: { pattern: RegExp; whole?: true }[] = [
   { pattern: /\bimport\s*\(\s*()(["'])/g, whole: true },
 ];
 
-// `A, { type B, C as D }` gives B, C and "default"; `* as ns` and `*` give "*".
 function bindingNames(clause: string): string[] {
   const names: string[] = [];
   const braces = clause.match(/\{([^}]*)\}/);
@@ -221,7 +227,6 @@ export function readSources(root: string): SourceFile[] {
 
 const describe = (i: Import) => (i.kind === 'file' ? i.target : i.specifier);
 
-// A rule for the files of one area: every import that `allowed` rejects is a violation.
 const layerRule = (
   id: string,
   areas: Area[],
@@ -243,8 +248,8 @@ const SHARED: Area[] = ['shared-contracts', 'shared-views', 'shared-legacy'];
 
 const withoutExtension = (target: string) => target.replace(/\.(ts|tsx|js|mjs)$/, '');
 
-// The mediator, or a request type of a use case. The handler sits in the same file as the request type, so an
-// import from a use case may name neither a handler, the default export nor the whole module.
+// Why: the handler sits in the same file as its request type, so naming it, the default export or the
+// whole module would import the handler.
 const isMediatorOrRequest = (i: Extract<Import, { kind: 'file' }>) =>
   withoutExtension(i.target) === 'src/main/application/abstractions/Mediator' ||
   (/^src\/main\/application\/[^/]+\/(commands|queries)\//.test(i.target) &&
@@ -343,8 +348,7 @@ export function findViolations(root: string, rules: Rule[] = RULES): Violation[]
   return rules.flatMap((rule) => sources.flatMap((source) => rule.check(source)));
 }
 
-// An exception names a file that may still break a rule. Never an import target: that would excuse every new
-// file that imports it.
+// Why: keyed by the importing file, never by an import target: that would excuse every new file importing it.
 export type Exceptions = Record<string, readonly string[]>;
 
 const excepted = (v: Violation, exceptions: Exceptions) => (exceptions[v.rule] ?? []).includes(v.file);

@@ -1,4 +1,3 @@
-// PracticeSay.ts – Ibis' tool say in a practice: a message in the speech bubble next to the task.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -8,7 +7,7 @@ import type { IbisDeps } from '../IbisDeps.ts';
 const schema = z.object({ kidId, token, args: toolArgs<{ text: string }>() });
 type Input = z.output<typeof schema>;
 
-// No UnitOfWork: the message is part of the running practice, which saves itself to tutor/current.json for a
+// Why no UnitOfWork: the message is part of the running practice, which saves itself to tutor/current.json for a
 // crash (ADR 005); nothing else of the kid's data is written.
 export const PracticeSayCommand = defineCommand<unknown>()('PracticeSay', schema, { unitOfWork: false });
 

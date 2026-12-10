@@ -1,4 +1,3 @@
-// GetTopicStats.test.ts – The numbers of a topic, through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

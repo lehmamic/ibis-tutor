@@ -1,4 +1,3 @@
-// pdfPages.test.ts – A PDF counts its pages.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -20,8 +19,8 @@ test('a PDF counts its pages, so many pages get more time and room', async () =>
       ),
     ),
     7,
-  ); // the page tree says it
-  assert.equal(pdfPages(Buffer.from('%PDF-1.5\n<< /Type /ObjStm /N 40 >> stream ... << /Type /Page >>')), 10); // packed away: a guess
-  assert.equal(pdfPages(Buffer.from('%PDF-1.4\n<< /Type /Page >>\ntrailer << /Prev 1234 >>')), 10); // changed later: may hide pages
-  assert.equal(pdfPages(Buffer.alloc(0)), 10); // nothing readable
+  );
+  assert.equal(pdfPages(Buffer.from('%PDF-1.5\n<< /Type /ObjStm /N 40 >> stream ... << /Type /Page >>')), 10);
+  assert.equal(pdfPages(Buffer.from('%PDF-1.4\n<< /Type /Page >>\ntrailer << /Prev 1234 >>')), 10);
+  assert.equal(pdfPages(Buffer.alloc(0)), 10);
 });

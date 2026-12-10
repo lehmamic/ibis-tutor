@@ -1,5 +1,3 @@
-// ValidationBehavior.ts – Checks the input with the request's zod schema. The handler gets only what the schema
-// made of it (clipped, with defaults), never the raw input. The error is English: it is for Claude and the log.
 import type { AnyRequestType } from '../abstractions/Mediator.ts';
 import type { Behavior, Next } from './Behavior.ts';
 

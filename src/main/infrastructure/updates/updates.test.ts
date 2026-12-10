@@ -1,5 +1,3 @@
-// updates.test.ts – The app updates itself from the GitHub releases (updates.ts).
-// The engine (electron-updater) is replaced by a small fake one, so no network and no Electron are needed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -8,7 +6,8 @@ import { test } from 'node:test';
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-updates-'));
 
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+// Why the dynamic import below: IBIS_HOME must be set before storage.ts is loaded.
+process.env.IBIS_HOME = home;
 
 const updates = await import('./updates.ts');
 
@@ -16,7 +15,6 @@ const settings = await import('../settings/settings.ts');
 
 type Engine = import('./updates.ts').UpdateEngine;
 
-// A fake engine: «latest» is what the release page has for each channel.
 function fakeEngine(latest: { stable?: string; prerelease?: string } = {}) {
   const calls: string[] = [];
   let prerelease = false;
@@ -47,7 +45,6 @@ function fakeEngine(latest: { stable?: string; prerelease?: string } = {}) {
   return engine;
 }
 
-// A clock and a timer we move by hand.
 function fakeTimer() {
   let job: { fn: () => void; ms: number } | null = null;
   return {
@@ -96,7 +93,6 @@ test('updates: the channel is prerelease when the app was first opened with a pr
   await u.start();
   assert.equal(u.view().channel, 'prerelease');
   assert.equal(u.view().auto, true, 'auto updates are on by default');
-  // the choice is remembered, so a later stable version keeps the channel
   const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
   assert.deepEqual(file.updates, { auto: true, channel: 'prerelease' });
   assert.equal(file.mode, 'kids', 'other settings stay');
@@ -177,7 +173,7 @@ test('updates: with auto updates off, the app does not check by itself, but a ch
   assert.equal(timer.ms, null, 'no timer');
   assert.deepEqual((await u.checkNow()).status, { state: 'available', version: '1.1.0' });
   assert.ok(!engine.calls.includes('download'), 'no download without asking');
-  await u.install(); // downloads first, then installs
+  await u.install();
   assert.deepEqual(engine.calls.slice(-2), ['download', 'install']);
   u.stop();
 });
@@ -340,7 +336,7 @@ test('updates: switching the channel during a check waits for it and then looks 
   };
   const { u } = make(engine, { version: '1.0.0' });
   await u.start();
-  const first = u.checkNow(); // still running on «stable»
+  const first = u.checkNow();
   await new Promise((r) => setTimeout(r, 0));
   const switched = u.setChannel('prerelease');
   release();
@@ -462,7 +458,7 @@ test('updates: installing stops when the app is busy right before the restart (e
   engine.download = async (p) => {
     busy = 'Claude arbeitet gerade.';
     return download(p);
-  }; // a job starts while downloading
+  };
   await assert.rejects(u.install(), /Claude arbeitet gerade/);
   assert.equal(stopped, 0, 'Ibis keeps running');
   assert.ok(!engine.calls.includes('install'));
@@ -479,7 +475,7 @@ test('updates: «Installieren» during a check waits for the check instead of fa
   const { u } = make(engine, { version: '1.0.0' });
   await u.start();
   await u.checkNow();
-  const again = u.checkNow(); // status is «checking» now
+  const again = u.checkNow();
   await u.install();
   await again;
   assert.equal(engine.calls.at(-1), 'install');
@@ -493,7 +489,7 @@ test('updates: when saving fails, the old setting stays (view and engine agree)'
   await u.start();
   const file = path.join(home, 'settings.json');
   await fs.rm(file);
-  await fs.mkdir(file); // a folder where the file should be: writing fails
+  await fs.mkdir(file);
   try {
     await assert.rejects(u.setChannel('prerelease'));
     await assert.rejects(u.setAuto(true));

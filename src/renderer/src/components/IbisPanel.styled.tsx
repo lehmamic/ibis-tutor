@@ -1,10 +1,9 @@
-// IbisPanel.styled.tsx – How the Ibis panel looks: a column on the right of every page.
 import { keyframes, styled } from 'next-yak';
 
 import { NARROW } from '../theme/breakpoints.ts';
 import { ErrorText } from './ui.styled.tsx';
 
-// The three dots while Ibis thinks. (@keyframes must not be inside a styled block: CSS ignores them there.)
+// Why: @keyframes must not be inside a styled block: CSS ignores them there.
 const hop = keyframes`
   0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
   30% { transform: translateY(-5px); opacity: 1; }
@@ -107,7 +106,6 @@ export const Typing = styled.div`
   span:nth-child(3) {
     animation-delay: 0.3s;
   }
-  /* less motion wanted: the dots only glow, they do not jump */
   @media (prefers-reduced-motion: reduce) {
     span {
       animation: ${pulse} 1.4s ease-in-out infinite !important;
@@ -154,7 +152,6 @@ export const PanelToggle = styled.button`
   }
 `;
 
-// A problem with files dropped on Ibis (shown also during a practice, until the kid writes again).
 export const DropError = styled(ErrorText)`
   padding: 0 var(--space-4);
 `;

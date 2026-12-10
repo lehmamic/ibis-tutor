@@ -1,4 +1,3 @@
-// stepTopics.ts – The rules for the topics of a goal and its steps.
 import type { Topic } from '../../../shared/views/topics.ts';
 import { canonicalTopic, cleanTopicName, liveTopics, MAX_GOAL_TOPICS, sameName } from '../../../shared/views/topics.ts';
 import { KidError } from '../../domain/KidError.ts';
@@ -6,7 +5,6 @@ import { RuleError } from '../../domain/RuleError.ts';
 
 type GoalTopics = { topicIds?: string[] };
 
-// The live topics of a subject among these ids, without doubles. Ids of other subjects or of removed topics drop out.
 export const liveIds = (topics: Topic[], subject: string, ids: (string | undefined)[]): string[] => [
   ...new Set(
     ids
@@ -16,15 +14,12 @@ export const liveIds = (topics: Topic[], subject: string, ids: (string | undefin
   ),
 ];
 
-// The rule for a step's topic: it is one of its goal's topics (a merged id leads to the one that took over).
-// A goal without topics has steps without topics: they practise the whole subject. Every writer of steps uses this.
-// Both sides follow merges, so a goal that still holds an old id (a merge stopped halfway) keeps working.
+// Why both sides follow merges: a goal that still holds an old id (a merge stopped halfway) keeps working.
 export const stepTopicOf = (topics: Topic[], goal: GoalTopics, id: string | undefined): string | undefined => {
   const t = canonicalTopic(topics, id);
   return t && (goal.topicIds ?? []).some((g) => canonicalTopic(topics, g)?.id === t.id) ? t.id : undefined;
 };
 
-// The topics picked for a goal: every id must be a topic of its subject (a merged id leads to the one that took over).
 export function goalTopics(topics: Topic[], subject: string, ids: string[]): string[] {
   const found = ids.map((id) => canonicalTopic(topics, id));
   const bad = ids.filter((_, i) => !found[i] || found[i]!.subject !== subject);
@@ -36,16 +31,13 @@ export function goalTopics(topics: Topic[], subject: string, ids: string[]): str
   return [...new Set(found.map((t) => t!.id))].slice(0, MAX_GOAL_TOPICS);
 }
 
-// The kid may name new topics in the goal form. The first spelling of a name wins.
 export const cleanNames = (names: unknown[] | undefined): string[] =>
   (names ?? [])
     .map((n) => cleanTopicName(n))
     .filter((n, i, all) => n && all.findIndex((m) => sameName(m, n)) === i)
     .slice(0, MAX_GOAL_TOPICS);
 
-// The picked ids and the typed names: a name of a topic the subject has already counts as that topic, so the
-// limit is checked on what the goal really gets. The names that are really new are made by `make`, after
-// every check, so a goal never points to a topic that is not there.
+// Why `make` runs last: a goal that fails a check must not leave new topics behind.
 export function withNames(
   topics: Topic[],
   subject: string,

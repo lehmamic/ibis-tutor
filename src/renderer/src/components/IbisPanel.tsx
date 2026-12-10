@@ -1,7 +1,3 @@
-// IbisPanel.tsx – Ibis sits next to you on every page.
-// Messages from Ibis, your messages, and answer buttons when Ibis asks something.
-// What you write goes to the engine room (src/main/ibis/IbisHost.ts), which passes it to Claude.
-// When Claude Code is missing or not logged in, the panel says so and opens the same setup as the settings (ClaudeSetup).
 import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { uploadFiles } from '../lib/uploadMaterial.ts';
@@ -38,18 +34,18 @@ export function IbisPanel({ page }: { page: string }) {
   const view = useIbisView();
   const [dropError, setDropError] = useState('');
   const [input, setInput] = useState('');
-  const [open, setOpen] = useState(false); // only matters on small windows (drawer)
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [tools] = useTools();
-  const [setup, setSetup] = useState(false); // the window to set up Claude Code
-  // This is the kid's view: a parents' password typed in the window must not stay open after it.
+  const [setupOpen, setSetupOpen] = useState(false);
+  // Why: this is the kid's view: a parents' password typed in the setup window must not stay open after it.
   const closeSetup = () => {
-    setSetup(false);
+    setSetupOpen(false);
     void ibis.parentLogout();
   };
   const problem = claudeProblem(tools);
-  // Claude Code just became ready (installed or logged in): this panel is on screen, so Ibis greets now.
+  // Why: Ibis greets on open; when Claude Code becomes ready later, the panel is already open, so it greets now.
   const claudeOk = tools?.claude.state === 'ready';
-  const wasOk = useRef<boolean | null>(null); // null: not known yet (no answer, or still checking)
+  const wasOk = useRef<boolean | null>(null);
   useEffect(() => {
     if (claudeOk && wasOk.current === false && profile) void ibis.ibisOpen(profile.id, ibisPageName(page));
     if (tools && tools.claude.state !== 'checking') wasOk.current = claudeOk;
@@ -67,27 +63,25 @@ export function IbisPanel({ page }: { page: string }) {
   const send = (text: string) => {
     if (!text.trim()) return;
     void ibis.ibisSay(profile.id, text, ibisPageName(page));
-    setDropError(''); // the kid went on: an old upload problem is not news any more
+    setDropError('');
     setInput('');
   };
 
   return (
     <>
-      <PanelToggle type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <PanelToggle type="button" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)}>
         <Ibis size={28} /> Ibis
       </PanelToggle>
       <PanelColumn
-        $open={open}
+        $open={drawerOpen}
         aria-label="Ibis"
         onDragOver={(e) => e.preventDefault()}
         onDrop={async (e) => {
-          // Photos or PDFs dropped on Ibis are material: all of them together are one material.
-          // Ibis finds subject and topic itself, on every page (the panel shows no place they would go to;
-          // to put material into a subject or topic, the kid uploads it from there).
           e.preventDefault();
           const r = await uploadFiles(profile.id, Array.from(e.dataTransfer.files));
           if (r.sent.length) send(`Ich habe Material hochgeladen: ${r.sent.join(', ')}`);
-          setDropError(r.error); // after send: it clears older problems, this one stays (also during a practice)
+          // Why: after send(), which clears older problems, so this one stays (also during a practice)
+          setDropError(r.error);
         }}
       >
         <PanelHead>
@@ -96,8 +90,14 @@ export function IbisPanel({ page }: { page: string }) {
             <h2>Ibis</h2>
             <small>{problem ? 'ist nicht bereit' : STATUS[view?.status ?? 'starting']}</small>
           </div>
-          {open && (
-            <Button type="button" $small $variant="quiet" aria-label="Ibis schliessen" onClick={() => setOpen(false)}>
+          {drawerOpen && (
+            <Button
+              type="button"
+              $small
+              $variant="quiet"
+              aria-label="Ibis schliessen"
+              onClick={() => setDrawerOpen(false)}
+            >
               <Icon of={X} size={18} />
             </Button>
           )}
@@ -141,7 +141,7 @@ export function IbisPanel({ page }: { page: string }) {
                 <Stack $gap="var(--space-2)">
                   <span>Ibis kann nicht starten: {problem}</span>
                   <div>
-                    <Button type="button" $small onClick={() => setSetup(true)}>
+                    <Button type="button" $small onClick={() => setSetupOpen(true)}>
                       <Icon of={Wrench} size={16} /> Einrichten
                     </Button>
                   </div>
@@ -169,7 +169,7 @@ export function IbisPanel({ page }: { page: string }) {
           </Button>
         </Composer>
       </PanelColumn>
-      {setup && (
+      {setupOpen && (
         <Modal title="Ibis einrichten" onClose={closeSetup}>
           <Muted $small>
             {CLAUDE_ABOUT} {WITHOUT_CLAUDE}

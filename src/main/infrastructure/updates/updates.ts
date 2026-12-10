@@ -1,45 +1,25 @@
-// updates.ts – The app updates itself from the releases on GitHub.
-//
-// How it works:
-//  - With auto updates on (the default), the app looks for a newer version soon after the start and then every
-//    few hours. A newer version is downloaded in the background. The window then shows «Update bereit», and one
-//    click restarts the app with the new version. (Closing the app installs it too.)
-//  - With auto updates off, the app only looks when the parents press «Nach Updates suchen».
-//  - Channel «stable» takes only finished versions, «prerelease» also test versions (1.2.0-beta.1).
-//    The first start decides the default: a test version starts on «prerelease», a finished one on «stable».
-//
-// The settings are in settings.json ({ "updates": { "auto": true, "channel": "stable", "lastCheck": "…" } }).
-// The real downloading and installing is done by the engine (updateEngine.ts, with electron-updater).
-// This file has the rules only, so the tests can use a fake engine.
-//
-// Environment variables (tests, trying things out) win over the settings:
-//   IBIS_AUTO_UPDATE=on|off        auto updates on or off
-//   IBIS_UPDATE_CHANNEL=stable|prerelease
-//   IBIS_UPDATE_INTERVAL=<minutes> how often to look (default: every 4 hours)
-//   IBIS_UPDATE_URL, IBIS_UPDATE_FAKE: see updateEngine.ts
-
 import type { UpdateChannel } from '../../../shared/contracts/settings.ts';
 import type { UpdateStatus, UpdateView } from '../../../shared/views/settings.ts';
 import type { UpdateSettings } from '../../application/abstractions/ISettings.ts';
 import { KidError } from '../../domain/KidError.ts';
 import * as settings from '../settings/settings.ts';
 
-export const FIRST_CHECK_MS = 10_000; // the first look, soon after the start
-export const CHECK_EVERY_MS = 4 * 60 * 60_000; // then every 4 hours
-export const MAX_TIMER_MS = 2 ** 31 - 1; // setTimeout cannot wait longer (about 24 days); more would fire at once
+export const FIRST_CHECK_MS = 10_000;
+export const CHECK_EVERY_MS = 4 * 60 * 60_000;
+// Why: setTimeout cannot wait longer (about 24 days); more would fire at once.
+export const MAX_TIMER_MS = 2 ** 31 - 1;
 
-// What the engine must do. check() gives the newest version on the release page (or null when there is none).
 export interface UpdateEngine {
   configure(o: { prerelease: boolean }): void;
   check(): Promise<string | null>;
   download(onProgress?: (percent: number) => void): Promise<void>;
-  install(): void; // quits the app and starts the new version
-  restarts?: boolean; // false: install() does not really quit (the fake engine), so the app must not get ready for it
+  install(): void;
+  // Why: false means install() does not really quit (the fake engine), so the app must not get ready for it.
+  restarts?: boolean;
 }
 
-// Errors of electron-updater that only mean "there is nothing to update to": no release yet, no finished version yet
-// on the stable channel (/releases/latest answers 404), or a release without latest-mac.yml (from before auto updates).
-// Decided on the error code; network, rate limit and server errors stay errors.
+// Why these codes: electron-updater reports "nothing to update to" as errors (no release, /releases/latest answers 404
+// on stable, a release without latest-mac.yml). Network, rate limit and server errors must stay errors.
 export function nothingThere(err: unknown): boolean {
   const e = err as { code?: unknown; message?: unknown } | null;
   const code = e?.code;
@@ -50,21 +30,18 @@ export function nothingThere(err: unknown): boolean {
 export type UpdaterOptions = {
   engine: UpdateEngine;
   appVersion: string;
-  available: boolean; // false: this app cannot update itself (e.g. while developing)
+  available: boolean;
   env?: NodeJS.ProcessEnv;
   onChange?: (view: UpdateView) => void;
-  schedule?: (fn: () => void, ms: number) => () => void; // returns a function that cancels
+  schedule?: (fn: () => void, ms: number) => () => void;
   now?: () => Date;
-  canSave?: () => boolean; // false: do not write settings.json now (e.g. while the data folder moves)
-  canInstall?: () => string | null; // right before the restart: a reason not to restart now (e.g. Claude is busy), or null
-  beforeInstall?: () => void; // right before the engine quits the app (e.g. stop Ibis)
+  canSave?: () => boolean;
+  canInstall?: () => string | null;
+  beforeInstall?: () => void;
 };
 
-// A version like 1.0.0-alpha.4 is a test version (prerelease).
 export const defaultChannel = (version: string): UpdateChannel => (version.includes('-') ? 'prerelease' : 'stable');
 
-// Is version a newer than b? (semver: 1.2.0 > 1.2.0-beta.2 > 1.2.0-beta.1 > 1.1.0)
-// Build metadata (+build.5) does not count, as in semver.
 export function isNewer(a: string, b: string): boolean {
   const split = (v: string) => {
     const [core, pre] = v.replace(/^v/, '').replace(/\+.*$/s, '').split(/-(.*)/s);
@@ -73,7 +50,7 @@ export function isNewer(a: string, b: string): boolean {
   const x = split(a),
     y = split(b);
   for (let i = 0; i < 3; i++) if ((x.core[i] || 0) !== (y.core[i] || 0)) return (x.core[i] || 0) > (y.core[i] || 0);
-  if (!x.pre.length || !y.pre.length) return !x.pre.length && y.pre.length > 0; // a finished version beats its test versions
+  if (!x.pre.length || !y.pre.length) return !x.pre.length && y.pre.length > 0;
   for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
     const p = x.pre[i],
       q = y.pre[i];
@@ -83,7 +60,7 @@ export function isNewer(a: string, b: string): boolean {
     const pn = /^\d+$/.test(p),
       qn = /^\d+$/.test(q);
     if (pn && qn) return Number(p) > Number(q);
-    if (pn !== qn) return !pn; // words come after numbers
+    if (pn !== qn) return !pn;
     return p > q;
   }
   return false;
@@ -98,7 +75,8 @@ function envSwitch(value: string | undefined): boolean | undefined {
 
 const defaultSchedule = (fn: () => void, ms: number) => {
   const t = setTimeout(fn, ms);
-  t.unref?.(); // a waiting check never keeps the app alive
+  // Why: a waiting check must never keep the app alive.
+  t.unref?.();
   return () => clearTimeout(t);
 };
 
@@ -143,7 +121,7 @@ export function createUpdater(o: UpdaterOptions) {
   const save = async () => {
     if (o.canSave?.() ?? true) await settings.saveSettings({ updates: { ...saved } });
   };
-  // Change a setting only when it could be saved: otherwise the window would show a setting the app does not use.
+  // Why roll back when saving fails: otherwise the window would show a setting the app does not use.
   async function change(next: Partial<typeof saved>): Promise<void> {
     const before = saved;
     saved = { ...saved, ...next };
@@ -161,17 +139,17 @@ export function createUpdater(o: UpdaterOptions) {
     if (!o.available || !auto()) return;
     cancel = schedule(
       () => {
-        plan(false); // the next look is planned before this one runs, so an error never stops the checks
+        // Why first: an error in this check must never stop the next ones.
+        plan(false);
         work = check().catch(() => {});
       },
       first ? FIRST_CHECK_MS : every,
     );
   }
 
-  const DOWNLOAD_FAILED = 'Das Update hat nicht geklappt. Bitte später nochmals versuchen.'; // the reason is in the log
+  const DOWNLOAD_FAILED = 'Das Update hat nicht geklappt. Bitte später nochmals versuchen.';
   let downloading: Promise<void> | null = null;
-  // One download at a time (a double click waits for the running one). A failed download becomes an error,
-  // so the next check runs again (a status stuck at «downloading» would block all checks).
+  // Why a failed download becomes an error: a status stuck at «downloading» would block all checks.
   function download(version: string): Promise<void> {
     downloading ??= (async () => {
       set({ state: 'downloading', version, percent: 0 });
@@ -192,7 +170,7 @@ export function createUpdater(o: UpdaterOptions) {
   function check(): Promise<UpdateView> {
     if (!o.available) return Promise.resolve(view());
     if (running) return running;
-    // A downloaded update stays ready: looking again must not throw it away.
+    // Why: a downloaded update stays ready; looking again must not throw it away.
     if (status.state === 'ready' || status.state === 'downloading') return Promise.resolve(view());
     running = (async () => {
       set({ state: 'checking' });
@@ -201,8 +179,8 @@ export function createUpdater(o: UpdaterOptions) {
         saved.lastCheck = now().toISOString();
         await save().catch(() => {});
         if (!latest || !isNewer(latest, o.appVersion)) set({ state: 'none' });
-        else if (auto())
-          await download(latest).catch(() => {}); // the error is in the status already
+        // Why catch: download() already put the error into the status.
+        else if (auto()) await download(latest).catch(() => {});
         else set({ state: 'available', version: latest });
       } catch (err) {
         console.error('[updates]', err);
@@ -228,7 +206,7 @@ export function createUpdater(o: UpdaterOptions) {
         channel: stored.channel ?? defaultChannel(o.appVersion),
         ...(stored.lastCheck ? { lastCheck: stored.lastCheck } : {}),
       };
-      // Remember the defaults of the first start, so the channel stays when a finished version follows.
+      // Why save the defaults: the channel of the first start must stay when a finished version follows.
       if (stored.auto === undefined || stored.channel === undefined) await save().catch(() => {});
       if (o.available) o.engine.configure({ prerelease: channel() === 'prerelease' });
       plan(true);
@@ -237,7 +215,6 @@ export function createUpdater(o: UpdaterOptions) {
       cancel?.();
       cancel = null;
     },
-    // For tests: waits until the running check (or download) is done.
     async idle(): Promise<void> {
       await work;
     },
@@ -254,21 +231,22 @@ export function createUpdater(o: UpdaterOptions) {
       if (envChannel !== undefined) throw new KidError('Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.');
       await change({ channel: next });
       if (!o.available) return view();
-      await running?.catch(() => {}); // a check on the old channel finishes first, its result does not count
+      // Why wait: a check on the old channel finishes first, and its result does not count.
+      await running?.catch(() => {});
       await downloading?.catch(() => {});
       o.engine.configure({ prerelease: next === 'prerelease' });
-      // A downloaded update stays «ready», also a test version after switching to «stable»: on macOS it is already
-      // handed to the system and installed when the app quits, so hiding it would not be true (check() keeps it).
-      if (status.state !== 'ready' && status.state !== 'downloading') status = { state: 'idle' }; // found on the other channel: look again
+      // Why a ready update stays (also after switching to «stable»): macOS already installs it when the app quits.
+      if (status.state !== 'ready' && status.state !== 'downloading') status = { state: 'idle' };
       return check();
     },
-    // Restart with the new version. Not downloaded yet (auto updates off): download first.
     async install(): Promise<void> {
-      await running?.catch(() => {}); // a check is running (e.g. «Nach Updates suchen»): wait for its result
+      // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status.
+      await running?.catch(() => {});
       if (status.state === 'downloading') await downloading;
       else if (status.state === 'available') await download(status.version);
       if (status.state !== 'ready') throw new KidError('Kein Update zum Installieren da.');
-      const reason = o.canInstall?.(); // asked again now: the download may have taken minutes
+      // Why ask only now: the download may have taken minutes.
+      const reason = o.canInstall?.();
       if (reason) throw new KidError(reason);
       if (o.engine.restarts !== false) o.beforeInstall?.();
       o.engine.install();
@@ -278,9 +256,6 @@ export function createUpdater(o: UpdaterOptions) {
 
 export type Updater = ReturnType<typeof createUpdater>;
 
-// IBIS_UPDATE_FAKE: a pretend release page, for screenshots and trying the window out without GitHub.
-//   <version> (e.g. 9.9.0) a newer version is there · none: nothing newer · error: the check fails.
-// Installing only writes a line; the app keeps running.
 export function fakeEngine(value: string | undefined): UpdateEngine | null {
   if (!value) return null;
   return {

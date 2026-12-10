@@ -1,7 +1,3 @@
-// RunSetupStep.ts – One step of setting up Claude Code on this computer: install, log in (and send the code from the
-// login page), Python for the skills, Apple's command line tools, or the same in the Terminal. They use the
-// parents' Claude account, so they are for the parents once there is a password (before the very first password
-// nobody can unlock). Opening python.org is open to everyone.
 import { z } from 'zod';
 
 import type { ToolsView } from '../../../../shared/views/setup.ts';
@@ -25,6 +21,8 @@ const schema = z.object({ step: z.enum(STEPS), code: text(500), kind: z.unknown(
 type Input = z.output<typeof schema>;
 
 export const RunSetupStepCommand = defineCommand<ToolsView | true>()('RunSetupStep', schema, {
+  // Why: the steps use the parents' Claude account, so they need the parents once there is a password (before
+  // the very first password nobody could unlock).
   access: async (input, context) =>
     input.step !== 'pythonDownload' && (await context.hasPassword()) ? 'parents' : undefined,
 });

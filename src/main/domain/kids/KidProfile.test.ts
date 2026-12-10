@@ -1,4 +1,3 @@
-// KidProfile.test.ts – A profile change: the events it raises and the values it keeps.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,11 +1,3 @@
-// SubjectList.ts – All subjects of one kid (subjects.json): a name is there only once, an id comes from the name, a
-// new subject gets the next colour of the palette, and a subject made only for material (fromMaterial) goes away
-// when its last material left it and nothing else uses it. Approved material counts in its subject and brings its
-// stumbling blocks.
-//
-// A subject is made in three ways: the parents tick it when adding a kid (no command: ISubjectRepository.create),
-// the kid adds one on the Fächer page (add), or approved material needs a new one (findOrMake). So no id in a job, a
-// word or a topic ever points to a subject that is gone.
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { Subject } from '../kids/types.ts';
@@ -21,7 +13,7 @@ const MAX_BLOCKS = 6;
 
 export const SUBJECT_NAME_NEEDED = 'Gib dem Fach einen Namen.';
 
-// A new id from the name: at most 20 characters with the number, like every subject id the app takes.
+// Why 20: every subject id the app takes has at most 20 characters, the number included.
 function newSubjectId(name: string, subjects: Subject[]): string {
   const base =
     name
@@ -69,7 +61,6 @@ export class SubjectList extends Entity {
     return found && this.byId(found.id);
   }
 
-  // The kid adds a subject on the Fächer page. A name that is there already is an error the kid sees.
   add(input: NewSubject, palette: readonly string[]): Subject {
     const name = String(input.name ?? '').trim();
     if (this.named(name.slice(0, 30))) throw new KidError(`Das Fach «${name}» gibt es schon.`);
@@ -79,8 +70,7 @@ export class SubjectList extends Entity {
     return subject;
   }
 
-  // The subject with this name, or a new one. No colour given: the next one of the palette. Tells nothing: the
-  // approval tells about the material.
+  // Why no event: the approval tells about the material.
   findOrMake(input: NewSubject, fromMaterial: boolean, palette: readonly string[]): Subject {
     const name = String(input.name ?? '')
       .trim()
@@ -104,7 +94,6 @@ export class SubjectList extends Entity {
     return this.byId(subject.id)!;
   }
 
-  // Approved material came in: it counts once, and its stumbling blocks come first.
   materialArrived(subjectId: string, blocks: readonly string[]): void {
     const to = this.#subjects.find((s) => s.id === subjectId);
     if (!to) return;
@@ -112,9 +101,6 @@ export class SubjectList extends Entity {
     to.stumblingBlocks = [...new Set([...blocks, ...to.stumblingBlocks])].slice(0, MAX_BLOCKS);
   }
 
-  // Approved material moved from one subject to another: the count and the stumbling blocks move along (blocks that
-  // other material of the old subject gave too stay there). Returns the old subject when it may go away now: made
-  // only for material and without material. Whether something else still uses it is asked outside (remove).
   materialLeft(
     fromId: string,
     toId: string,
@@ -133,7 +119,6 @@ export class SubjectList extends Entity {
     this.#subjects = this.#subjects.filter((s) => s.id !== id);
   }
 
-  // The level a practice reached (domain/progress/level.ts decides how far it moves).
   setLevel(subjectId: string, level: number): void {
     const subject = this.#subjects.find((s) => s.id === subjectId);
     if (subject) subject.level = level;

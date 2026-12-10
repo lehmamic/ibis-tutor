@@ -1,8 +1,6 @@
-// plan.ts – The plan as the screens show it.
 import { addDays } from '../contracts/dates.ts';
 import type { PlanStep } from './goals.ts';
 
-// The steps of the next days, day by day (for the screens).
 export function daySummary(
   steps: PlanStep[],
   from: string,

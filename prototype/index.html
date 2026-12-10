@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&display=swap">
 <style>
-/* Designsystem der Lernstation: Heftseite auf Karopapier, Tinte, Blau als kühler und Kupfer als warmer Akzent. */
 :root {
   --paper: #f7f8fb; --grid: rgba(31, 79, 209, 0.07); --sheet: #ffffff; --ink: #1b2747; --muted: #5a647e; --line: #d8dce7;
   --blue: #1f4fd1; --blue-soft: #e7eeff; --orange: #b86d22; --orange-soft: #fcefdf;
@@ -39,7 +38,6 @@ p { margin: 0; }
 .muted { color: var(--muted); } .small { font-size: 0.86rem; } .num { font-variant-numeric: tabular-nums; }
 .eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--orange); }
 
-/* Rahmen: Seitenleiste auf breiten Bildschirmen, Leiste unten auf dem Handy */
 .app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
 aside.side { position: sticky; top: 0; height: 100vh; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; border-right: 1.5px solid var(--line); background: color-mix(in srgb, var(--sheet) 82%, transparent); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 14px; }
@@ -83,7 +81,6 @@ main { padding: 22px clamp(16px, 3vw, 36px) 90px; max-width: 1100px; width: 100%
   nav.main .badge { position: absolute; margin-left: 14px; }
 }
 
-/* Bausteine */
 .sheet { background: var(--sheet); border: 1.5px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .grid { display: grid; gap: 16px; }
 .g2 { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
@@ -106,7 +103,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .bar.good i { background: var(--good); } .bar.warn i { background: var(--orange); }
 .notice { padding: 10px 14px; border-radius: 10px; background: var(--blue-soft); font-size: 0.9rem; }
 
-/* Übersicht */
 .hello { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
 .stats { display: flex; gap: 10px; flex-wrap: wrap; }
 .stat { background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: center; min-width: 84px; }
@@ -129,7 +125,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .load .lbl { font-size: 0.72rem; color: var(--muted); }
 .load .col.today .lbl { color: var(--orange); font-weight: 700; }
 
-/* Fächer */
 .subj { display: flex; flex-direction: column; gap: 10px; cursor: pointer; text-align: left; color: var(--ink); font-weight: 400; }
 .subj:hover { border-color: var(--blue); }
 .topic { display: grid; grid-template-columns: 1fr 120px 44px; gap: 10px; align-items: center; padding: 6px 0; }
@@ -137,7 +132,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .lvl i { width: 9px; height: 9px; border-radius: 2px; background: var(--line); }
 .lvl i.on { background: var(--orange); }
 
-/* Plan */
 .week { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 8px; overflow-x: auto; }
 .day { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 180px; }
 .day.today { border-color: var(--orange); }
@@ -147,7 +141,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .slot.exam { background: var(--orange-soft); }
 .slot b { display: block; font-weight: 600; }
 
-/* Üben */
 .progress { display: flex; gap: 4px; }
 .progress i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
 .progress i.ok { background: var(--good); } .progress i.no { background: var(--bad); } .progress i.now { background: var(--blue); }
@@ -166,7 +159,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .levelup { padding: 10px 14px; border-radius: 10px; background: var(--orange-soft); font-weight: 600; }
 .xpfly { color: var(--orange); font-weight: 700; }
 
-/* Material */
 .drop { border: 2px dashed var(--line); border-radius: var(--r); padding: 26px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .drop.over { border-color: var(--blue); background: var(--blue-soft); }
 .job { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
@@ -176,7 +168,6 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500;
 .steps li.done::before { content: "✓ "; color: var(--good); }
 .steps li.run::before { content: "◔ "; color: var(--orange); }
 
-/* Chat mit Ibis */
 .fab { position: fixed; right: 22px; bottom: 22px; z-index: 30; border-radius: 999px; padding: 10px 16px 10px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 @media (max-width: 860px) { .fab { bottom: 78px; right: 12px; } }
 .chat { position: fixed; right: 22px; bottom: 80px; width: min(380px, calc(100vw - 24px)); max-height: min(560px, 70vh); z-index: 31; display: flex; flex-direction: column; padding: 0; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
@@ -214,10 +205,7 @@ dialog::backdrop { background: rgba(10, 14, 25, .45); }
 <dialog id="dlg"></dialog>
 
 <script>
-/* Ibis Tutor, klickbarer Prototyp. Alle Daten sind Beispiele, Ibis antwortet mit vorbereiteten Texten.
-   In der echten App kommen Daten aus dem Lern-Ordner und die Antworten von Claude Code (siehe docs/lernstation-history.md, Abschnitt 10). */
 
-/* ---------- Helfer ---------- */
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -230,7 +218,6 @@ function el(tag, attrs, ...kids) {
 }
 function svg(tag, attrs, ...kids) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); kids.forEach((c) => e.append(c)); return e; }
 function ibis(size) {
-  /* Maskottchen: ein Ibis mit gebogenem Schnabel */
   return svg("svg", { viewBox: "0 0 64 64", width: size, height: size, class: "ibis-svg", "aria-hidden": "true" },
     svg("ellipse", { cx: 30, cy: 38, rx: 15, ry: 11, class: "body" }),
     svg("path", { d: "M22 36 q8 -7 18 -2 q-6 8 -18 2z", class: "wing" }),
@@ -240,7 +227,8 @@ function ibis(size) {
     svg("path", { d: "M55 17 q7 3 6 14", class: "beak" }),
     svg("line", { x1: 27, y1: 48, x2: 25, y2: 60, class: "leg" }), svg("line", { x1: 33, y1: 48, x2: 35, y2: 60, class: "leg" }));
 }
-const TODAY = new Date(2026, 10, 30); /* Prototyp: Montag, 30. November 2026 */
+/* Why: a fixed day that the sample data fits. */
+const TODAY = new Date(2026, 10, 30);
 const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -250,7 +238,6 @@ const nice = (s) => { const d = parse(s); return WD[d.getDay()] + ", " + d.getDa
 const inDays = (n) => n === 0 ? "heute" : n === 1 ? "morgen" : n < 0 ? "vorbei" : "in " + n + " Tagen";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-/* ---------- Beispieldaten (später: Lern-Ordner) ---------- */
 const PROFILES = {
   levin: {
     name: "Levin", nick: "Levin", avatar: "🦉", alter: 11, klasse: "5. Klasse", ziel: "Gymi-Aufnahmeprüfung", xp: 1240, streak: 6, maxMin: 40, frei: [3, 6],
@@ -289,28 +276,22 @@ const PROFILES = {
   }
 };
 
-/* ---------- Zustand ---------- */
 const S = { who: "levin", erledigt: {}, plan: null, chatOpen: false, chat: [], uebung: null, jobs: [] };
 const P = () => PROFILES[S.who];
 const nick = (p) => p.nick || p.name;
-/* Bild: Foto (data-URL) oder ein Avatar-Zeichen. Das Foto bleibt auf diesem Gerät. */
 function avatar(p, size) {
   const st = "width:" + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.55) + "px";
   if (p.avatar && p.avatar.startsWith("data:image/")) return el("img", { class: "avatar", src: p.avatar, alt: "", style: st });
   return el("span", { class: "avatar", style: st, "aria-hidden": "true", text: p.avatar || nick(p).slice(0, 1).toUpperCase() });
 }
-/* Profile im Browser merken (nur Prototyp, nur auf diesem Gerät) */
 const STORE = "ibis-studio-profile";
-try { const saved = JSON.parse(localStorage.getItem(STORE) || "null"); if (saved) { for (const [k, v] of Object.entries(saved.profile || {})) PROFILES[k] = Object.assign(PROFILES[k] || {}, v); if (saved.who && PROFILES[saved.who]) S.who = saved.who; } } catch (e) { /* ohne Speicher weiter */ }
-function saveProfiles() { try { localStorage.setItem(STORE, JSON.stringify({ who: S.who, profile: PROFILES })); } catch (e) { /* voll oder gesperrt: egal im Prototyp */ } }
+try { const saved = JSON.parse(localStorage.getItem(STORE) || "null"); if (saved) { for (const [k, v] of Object.entries(saved.profile || {})) PROFILES[k] = Object.assign(PROFILES[k] || {}, v); if (saved.who && PROFILES[saved.who]) S.who = saved.who; } } catch (e) { }
+function saveProfiles() { try { localStorage.setItem(STORE, JSON.stringify({ who: S.who, profile: PROFILES })); } catch (e) { } }
 const fach = (id) => P().faecher.find((f) => f.id === id) || { name: id, farbe: "#888" };
 const level = (xp) => ({ n: Math.floor(xp / 400) + 1, rest: xp % 400 });
 
-/* ---------- Lernplan: Termine auf die Woche verteilen, mit Tageslimit ---------- */
-/* Prüfungen: Lerneinheiten 7, 5, 3, 2 und 1 Tag vorher. Hausaufgaben: am Tag davor. Freie Tage bleiben frei. */
 function makePlan() {
   const p = P(), days = Array.from({ length: 7 }, (_, i) => ({ date: iso(addDays(TODAY, i)), items: [], min: 0 }));
-  /* Zuerst am Wunschtag, sonst früher, sonst später (aber vor dem Termin). Freie Tage und Tageslimit gelten immer. */
   const fits = (k, item) => !p.frei.includes(parse(days[k].date).getDay()) && days[k].min + item.min <= p.maxMin;
   const put = (d, item, deadline) => {
     const want = days.findIndex((x) => x.date === d), dl = days.findIndex((x) => x.date === deadline), last = dl < 0 ? 6 : dl - 1;
@@ -327,12 +308,11 @@ function makePlan() {
     const offs = n > 30 ? [] : [7, 5, 3, 2, 1].filter((o) => o <= n);
     offs.forEach((o, i) => put(iso(addDays(parse(t.datum), -o)), { fach: t.fach, text: i === offs.length - 1 && o === 1 ? "Kurz wiederholen" : i === offs.length - 2 ? "Probeprüfung" : "Üben für die Prüfung", min: o === 1 ? 10 : 15, art: "Prüfung" }, t.datum));
   }
-  /* Lernkartei jeden Tag ein bisschen, wenn Platz ist: verteiltes Lernen */
+  /* Why: spaced learning, a little flashcard practice every day. */
   for (const d of days) if (!p.frei.includes(parse(d.date).getDay()) && d.min + 10 <= p.maxMin) { d.items.push({ fach: p.faecher[0].id, text: "Lernkartei", min: 10, art: "Wiederholen" }); d.min += 10; }
   return days;
 }
 
-/* ---------- Navigation ---------- */
 const VIEWS = [
   ["heute", "🏠", "Übersicht"], ["plan", "🗓️", "Lernplan"], ["termine", "📌", "Termine"], ["faecher", "📚", "Fächer"],
   ["ueben", "✏️", "Üben"], ["material", "📷", "Material"], ["blaetter", "🖨️", "Arbeitsblätter"]
@@ -345,7 +325,6 @@ function renderNav() {
   for (const [id, ic, label] of VIEWS) nav.append(el("a", { href: "#" + id, "aria-current": cur === id ? "page" : null },
     el("span", { class: "ic", "aria-hidden": "true", text: ic }), el("span", { class: "lbl", text: label }), el("span", { class: "lbl-short", text: SHORT[id] }), id === "material" && open ? el("span", { class: "badge", text: open }) : null));
   const pr = document.getElementById("profile"); pr.textContent = "";
-  /* Ein einziger Knopf: zeigt, wer lernt. Antippen öffnet die Liste zum Wechseln, Bearbeiten und Neu-Anlegen. */
   pr.append(el("button", { class: "me", type: "button", "aria-expanded": S.menu ? "true" : "false", onclick: () => { S.menu = !S.menu; renderNav(); } },
     avatar(P(), 44), el("span", { style: "flex:1;min-width:0" }, el("b", { text: nick(P()) }), el("span", { class: "small muted", text: P().klasse })), el("span", { class: "muted", "aria-hidden": "true", text: S.menu ? "▴" : "▾" })));
   if (S.menu) pr.append(profilListe());
@@ -360,7 +339,6 @@ function render() {
 }
 window.addEventListener("hashchange", render);
 
-/* ---------- Übersicht ---------- */
 function vHeute() {
   const p = P(), lv = level(p.xp), plan = S.plan || (S.plan = makePlan()), heute = plan[0];
   const hello = el("section", { class: "sheet" }, el("div", { class: "hello" }, el("div", { class: "row", style: "gap:6px" }, ibis(70), el("button", { class: "hello-me", type: "button", "aria-label": "Profil wechseln", onclick: () => { const d = document.getElementById("dlg"); d.textContent = ""; d.append(el("div", { class: "stack" }, el("div", { class: "spread" }, el("h2", { text: "Wer lernt?" }), el("button", { class: "small quiet", type: "button", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")), profilListe(() => d.close()))); d.showModal(); } }, avatar(p, 44))),
@@ -370,7 +348,6 @@ function vHeute() {
       el("div", { class: "stat" }, el("b", { class: "num", text: "🔥 " + p.streak }), el("span", { text: "Tage am Stück" })),
       el("div", { class: "stat" }, el("b", { class: "num", text: "Stufe " + lv.n }), el("span", { text: lv.rest + "/400 Sterne" })),
       el("div", { class: "stat" }, el("b", { class: "num", text: p.abzeichen.length }), el("span", { text: "Abzeichen" })))));
-  /* Heute dran */
   const todo = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Heute dran" }), el("a", { href: "#plan", class: "small", text: "Ganzer Plan →" })));
   if (!heute.items.length) todo.append(el("p", { class: "muted", text: "Nichts geplant." }));
   heute.items.forEach((it, i) => {
@@ -380,16 +357,13 @@ function vHeute() {
       el("div", {}, el("h3", {}, el("span", { class: "subj-dot", style: "background:" + fach(it.fach).farbe }), it.text), el("p", { class: "small muted", text: fach(it.fach).name + " · " + it.min + " Min. · " + it.art })),
       it.art !== "Hausaufgabe" ? el("button", { class: "small", onclick: () => startUebung(it.fach) }, "Los") : null));
   });
-  /* Termine */
   const next = p.termine.filter((t) => daysTo(t.datum) >= 0).sort((a, b) => a.datum.localeCompare(b.datum)).slice(0, 5);
   const ter = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Nächste Termine" }), el("a", { href: "#termine", class: "small", text: "Alle →" })),
     next.map((t) => dateRow(t)));
-  /* Stand pro Fach */
   const stand = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("h2", { text: "Mein Stand" }), el("a", { href: "#faecher", class: "small", text: "Fächer →" })),
     p.faecher.map((f) => { const m = Math.round(f.themen.reduce((s, t) => s + t[1], 0) / f.themen.length);
       return el("div", { class: "stack", style: "gap:4px" }, el("div", { class: "spread small" }, el("span", {}, el("span", { class: "subj-dot", style: "background:" + f.farbe }), f.name), el("span", { class: "num muted", text: m + " %" })),
         el("div", { class: m >= 75 ? "bar good" : m < 50 ? "bar warn" : "bar" }, el("i", { style: "width:" + m + "%" }))); }));
-  /* Wochenbelastung */
   const load = el("div", { class: "load", role: "img", "aria-label": "Lernminuten pro Tag diese Woche" }, plan.map((d, i) => {
     const dd = parse(d.date);
     return el("div", { class: "col" + (i === 0 ? " today" : "") }, el("span", { class: "small num muted", text: d.min ? d.min + "′" : "" }),
@@ -407,7 +381,6 @@ function dateRow(t) {
     el("span", { class: "pill " + (t.typ === "Prüfung" ? "warn" : ""), text: t.typ === "Prüfung" ? inDays(n) : t.typ }));
 }
 
-/* ---------- Lernplan ---------- */
 function vPlan() {
   const p = P(), plan = S.plan || (S.plan = makePlan());
   const set = el("section", { class: "sheet" }, el("div", { class: "spread" }, el("div", {}, el("h2", { text: "Lernplan" }), el("p", { class: "small muted", text: "Ibis verteilt Prüfungen und Hausaufgaben auf die Woche: lieber oft und kurz als einmal lang." })),
@@ -426,7 +399,6 @@ function vPlan() {
   return [el("div", { class: "stack" }, set, week)];
 }
 
-/* ---------- Termine ---------- */
 function vTermine() {
   const p = P(), list = p.termine.slice().sort((a, b) => a.datum.localeCompare(b.datum));
   const add = el("form", { class: "grid g3", onsubmit: (e) => { e.preventDefault(); const f = new FormData(e.target);
@@ -441,7 +413,6 @@ function vTermine() {
     el("section", { class: "sheet" }, el("h2", { text: "Prüfungen und Hausaufgaben" }), list.map(dateRow)))];
 }
 
-/* ---------- Fächer ---------- */
 function vFaecher(v) {
   const p = P();
   if (v[1]) return vFach(fach(v[1]));
@@ -476,8 +447,6 @@ function vFach(f) {
     el("p", { class: "muted", text: f.lehrmittel }), el("div", { class: "grid g2" }, themen, schwach))];
 }
 
-/* ---------- Üben (mit Schwierigkeitsstufen und Erklärungen) ---------- */
-/* Grafiken aus Arbeitsheften: Claude übernimmt sie später als SVG. Hier zwei Beispiele. */
 function zahlenstrahl(s, e, n, pfeil, label) {
   const g = svg("svg", { viewBox: "0 0 640 110", class: "grafik", role: "img", "aria-label": "Zahlenstrahl von " + s + " bis " + e });
   const x0 = 30, x1 = 610, y = 62;
@@ -561,7 +530,6 @@ function vUeben() {
   return [sec];
 }
 
-/* ---------- Material hochladen (Ibis liest es, Papa gibt frei) ---------- */
 function vMaterial() {
   const p = P();
   const inp = el("input", { type: "file", accept: "image/*,application/pdf", multiple: true, hidden: true, onchange: (e) => addJobs([...e.target.files]) });
@@ -594,7 +562,6 @@ function addJobs(files) {
   render();
 }
 
-/* ---------- Arbeitsblätter ---------- */
 function vBlaetter() {
   const p = P();
   return [el("div", { class: "stack" }, el("h1", { text: "Arbeitsblätter" }),
@@ -608,7 +575,6 @@ function vBlaetter() {
         el("div", { class: "notice small" }, "Zuletzt: Französisch-Blatt Nr. 1. Diktat fehlerfrei 🎉. Neu im Plan: «Mehrzahl üben» (grands-parents, mes cousins)."))))];
 }
 
-/* ---------- Chat mit Ibis (Support) ---------- */
 const ANTWORTEN = [
   [/plan|zeit|viel|woche/i, "Ich verteile deine Lerneinheiten so, dass du höchstens " + "{max}" + " Minuten pro Tag hast. Willst du einen Tag frei? Das kannst du im Lernplan einstellen."],
   [/prüfung|test/i, "Deine nächste Prüfung: {next}. Am besten machst du zwei Tage vorher eine Probeprüfung."],
@@ -635,8 +601,7 @@ function renderChat() {
 document.getElementById("fab").addEventListener("click", () => { S.chatOpen ? (S.chatOpen = false, renderChat()) : openChat(); });
 document.getElementById("logo").append(ibis(40));
 document.getElementById("fabIbis").append(ibis(28));
-/* ---------- Profil anlegen und bearbeiten ---------- */
-/* Avatare in Gruppen. Ninja und Piraten sind Themen-Zeichen, keine Figuren aus Animes (die gehören ihren Zeichnern). */
+/* Why: ninjas and pirates are theme signs, not anime characters (those belong to their artists). */
 const AVATAR_GRUPPEN = [
   ["Tiere", ["🦉", "🦊", "🐼", "🐬", "🦖", "🐯", "🦁", "🐺", "🐻", "🐨", "🐸", "🐵", "🐧", "🦅", "🐢", "🐙", "🦈", "🐳", "🦒", "🐘", "🦓", "🦄", "🐉", "🐱", "🐶", "🐰", "🦔", "🦦", "🦩", "🐝", "🦋", "🦥"]],
   ["Ninja", ["🥷", "🍥", "🍜", "🌀", "⚡", "🍃", "🔥", "💨", "🗡️", "📜", "⛩️", "🌙"]],
@@ -654,7 +619,6 @@ function profilListe(vorher) {
 }
 function switchTo(k) { S.who = k; S.plan = null; S.uebung = null; S.chat = []; saveProfiles(); render(); }
 function resizeImage(file, size) {
-  /* Foto quadratisch zuschneiden und verkleinern, damit es klein bleibt */
   return new Promise((ok, fail) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = size; const s = Math.min(img.width, img.height);
@@ -662,9 +626,7 @@ function resizeImage(file, size) {
     img.onerror = fail; img.src = url;
   });
 }
-/* ---------- Avatar aus einer Beschreibung zeichnen ----------
-   Prototyp: Ibis sucht Stichwörter (Tier, Farben, Zubehör, Hintergrund) und setzt daraus ein SVG zusammen.
-   In der echten App schreibt Claude das SVG. Der Text des Kindes landet nie im Bild, nur die erkannten Bausteine. */
+/* Why: the child's text never goes into the picture, only the recognised building blocks. */
 const GEN = {
   wesen: [[/eule/, "🦉"], [/fuchs/, "🦊"], [/panda/, "🐼"], [/delfin/, "🐬"], [/dino|t-?rex/, "🦖"], [/tiger/, "🐯"], [/löwe|loewe/, "🦁"], [/wolf/, "🐺"], [/bär|baer/, "🐻"],
     [/frosch/, "🐸"], [/affe/, "🐵"], [/pinguin/, "🐧"], [/adler/, "🦅"], [/schildkröte|schildkroete/, "🐢"], [/krake|oktopus/, "🐙"], [/hai/, "🦈"], [/wal/, "🐳"], [/drache/, "🐉"],
@@ -702,9 +664,6 @@ function avatarAusText(beschreibung, variante) {
   return { url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTxt), erkannt: [wesen.length ? "Figur" : null, farben.length ? "Farben" : null, zub.length ? "Zubehör" : null, szene ? "Hintergrund" : null].filter(Boolean) };
 }
 
-/* ---------- Eltern-Bereich ----------
-   Kinder werden durch die Eltern angelegt. Prototyp: Passwort wird beim ersten Mal festgelegt und als SHA-256 im Browser gespeichert.
-   In der echten App (Electron) liegt es verschlüsselt unter ~/.ibis-studio. */
 const PW_KEY = "ibis-studio-eltern";
 async function hash(s) {
   try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ibis:" + s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
@@ -712,13 +671,13 @@ async function hash(s) {
 }
 function elternLogin() {
   const d = document.getElementById("dlg"); d.textContent = "";
-  let gespeichert = null; try { gespeichert = localStorage.getItem(PW_KEY); } catch (e) { /* kein Speicher */ }
+  let gespeichert = null; try { gespeichert = localStorage.getItem(PW_KEY); } catch (e) { }
   const erst = !gespeichert, pw = el("input", { type: "password", required: true, minlength: "4", autocomplete: erst ? "new-password" : "current-password" });
   const pw2 = erst ? el("input", { type: "password", required: true, minlength: "4", autocomplete: "new-password" }) : null;
   const fehler = el("p", { class: "small", style: "color:var(--bad)", role: "alert" });
   const form = el("form", { class: "stack", onsubmit: async (e) => {
     e.preventDefault();
-    if (erst) { if (pw.value !== pw2.value) { fehler.textContent = "Die beiden Passwörter sind nicht gleich."; return; } try { localStorage.setItem(PW_KEY, await hash(pw.value)); } catch (err) { /* egal */ } d.close(); elternBereich(); return; }
+    if (erst) { if (pw.value !== pw2.value) { fehler.textContent = "Die beiden Passwörter sind nicht gleich."; return; } try { localStorage.setItem(PW_KEY, await hash(pw.value)); } catch (err) { } d.close(); elternBereich(); return; }
     if (await hash(pw.value) === gespeichert) { d.close(); elternBereich(); } else { fehler.textContent = "Falsches Passwort."; pw.value = ""; pw.focus(); }
   } },
     el("div", { class: "spread" }, el("h2", { text: "🔒 Eltern-Bereich" }), el("button", { type: "button", class: "small quiet", "aria-label": "Schliessen", onclick: () => d.close() }, "✕")),
@@ -744,7 +703,7 @@ function elternBereich() {
     offen ? el("div", { class: "row" }, el("button", { type: "button", class: "small ghost", onclick: () => { d.close(); location.hash = "material"; } }, "Zum Eingang")) : null,
     el("h3", { text: "Daten" }),
     el("p", { class: "small muted", text: "In der echten App liegen alle Daten als Dateien unter ~/.ibis-studio (pro Kind ein Ordner). Im Prototyp nur im Browser." }),
-    el("div", { class: "row" }, el("button", { type: "button", class: "small quiet", onclick: () => { try { localStorage.removeItem(PW_KEY); } catch (e) { /* egal */ } d.close(); } }, "Passwort zurücksetzen (nur Prototyp)"))));
+    el("div", { class: "row" }, el("button", { type: "button", class: "small quiet", onclick: () => { try { localStorage.removeItem(PW_KEY); } catch (e) { } d.close(); } }, "Passwort zurücksetzen (nur Prototyp)"))));
   if (!d.open) d.showModal();
 }
 
@@ -755,7 +714,7 @@ function profilDialog(key, eltern) {
   const vorschau = el("div", { class: "row" });
   const zeig = () => { vorschau.textContent = ""; vorschau.append(avatar({ avatar: bild, nick: nickIn.value || "?" }, 72), el("p", { class: "small muted", text: bild && bild.startsWith("data:") ? "Dein Foto" : "Dein Avatar" })); };
   const nickIn = el("input", { name: "nick", required: true, maxlength: "20", value: p.nick || p.name || "", placeholder: "z.B. Levi_11", oninput: zeig });
-  const datei = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { bild = await resizeImage(f, 160); zeig(); markAv(); } catch (err) { /* kein Bild */ } } });
+  const datei = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { bild = await resizeImage(f, 160); zeig(); markAv(); } catch (err) { } } });
   const avs = el("div", { class: "stack", style: "gap:6px", role: "group", "aria-label": "Avatar wählen" }, AVATAR_GRUPPEN.map(([gruppe, liste]) => [
     el("span", { class: "small muted", text: gruppe }),
     el("div", { class: "avatars" }, liste.map((a) => el("button", { type: "button", "aria-label": "Avatar " + a, "aria-pressed": a === bild ? "true" : "false", onclick: () => { bild = a; zeig(); markAv(); } }, a)))]));

@@ -1,4 +1,3 @@
-// ApprovalsTab.tsx – Tab «Freigaben»: what Claude made from material, for all kids at once.
 import type { Profile } from '../../../../shared/views/kids.ts';
 import { InboxList } from '../../components/InboxList.tsx';
 import { Avatar } from '../../components/Pictures.tsx';

@@ -1,4 +1,3 @@
-// flashcards.test.ts – The flashcard boxes and when a card is due.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

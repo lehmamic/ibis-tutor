@@ -1,4 +1,3 @@
-// planRules.test.ts – The rules every plan must follow, whoever wrote it (Ibis or the fixed rule).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -7,7 +6,6 @@ import type { Goal, PlanStep } from '../../../shared/views/goals.ts';
 import { daySummary } from '../../../shared/views/plan.ts';
 import { fallbackSteps, homeworkStep, validatePlan } from './planRules.ts';
 
-// 2026-11-30 is a Monday. Free days: Wednesday (3) and Saturday (6).
 const base = { today: '2026-11-30', maxMinutes: 40, freeDays: [3, 6] };
 
 const step = (date: string, minutes = 15, over: Partial<PlanStep> = {}): PlanStep => ({
@@ -52,7 +50,6 @@ test('validatePlan names every broken rule', () => {
     }).join(),
     /more than 40 minutes/,
   );
-  // done steps of other goals do not count for the daily limit
   assert.deepEqual(
     validatePlan({
       ...base,
@@ -126,7 +123,6 @@ test('time per day: a day without time is like a free day, a short day has a low
     /more than 10 minutes/,
   );
   assert.deepEqual(validatePlan({ ...base, dayLimits, steps: [step('2026-12-03', 10)], otherSteps: [] }), []);
-  // the parents' limit stays the top: a kid cannot give itself more than maxMinutes
   assert.match(
     validatePlan({ ...base, dayLimits: { '2026-12-04': 90 }, steps: [step('2026-12-04', 45)], otherSteps: [] }).join(),
     /more than 40 minutes/,

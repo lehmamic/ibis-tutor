@@ -1,6 +1,3 @@
-// MaterialJob.ts – A job that waits for a decision (material Claude read, or new exercises): the parents approve or
-// reject it, and adults approve their own. Only a waiting job is decided, and only once. Approved, it always has a
-// subject and a topic; it tells Ibis what can be practised now.
 import { Entity } from '../Entity.ts';
 import type { ExercisesRequested, JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from './events.ts';
 
@@ -30,14 +27,13 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return new MaterialJob(kidId, props);
   }
 
-  // A new job, on disk before Claude starts (a crash leaves it "running" and the next start resumes it).
+  // Why on disk first: a crash leaves the job "running", and the next start resumes it.
   static queue<P extends JobProps>(kidId: string, props: P, news: JobNews): MaterialJob<P> {
     const job = new MaterialJob(kidId, { ...props, status: 'running' });
     job.#queued(news);
     return job;
   }
 
-  // «Nochmals versuchen»: only a failed job starts again, with its attempts counted from zero. False: nothing to do.
   retry(news: JobNews): boolean {
     const p = this.#props as P & { attempts?: number; error?: string };
     if (p.status !== 'failed') return false;
@@ -48,7 +44,6 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return true;
   }
 
-  // The kid asked for new exercises on a topic: Ibis hears about it.
   requested(): void {
     const event: ExercisesRequested = {
       type: 'ExercisesRequested',
@@ -58,7 +53,6 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     this.raise(event);
   }
 
-  // For the material entry the job belongs to: it corrects subject, topic, tags and goal (MaterialEntry.correct).
   get props(): P {
     return this.#props;
   }
@@ -76,13 +70,11 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return this.#props.status === 'waiting';
   }
 
-  // Material without a fitting subject gets one from the parents (or the adults' approval).
   giveSubject(subjectId: string, name: string): void {
     this.#props.subjectId = subjectId;
     this.#props.subject = name;
   }
 
-  // The topic it goes to: the name it suggested is not needed any more.
   settleTopic(topicId: string): void {
     this.#props.topicId = topicId;
     delete this.#props.suggestedTopic;
@@ -107,7 +99,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     this.#props.status = 'rejected';
   }
 
-  // Nothing is linked by itself (the kid decides what a goal is about): Ibis hears it and can ask the kid.
+  // Why nothing is linked by itself: the kid decides what a goal is about; Ibis hears it and can ask.
   notForGoal(goalId: string, topic: { id: string; name: string }): void {
     const event: MaterialNotForGoal = {
       type: 'MaterialNotForGoal',

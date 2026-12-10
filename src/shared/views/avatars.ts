@@ -1,21 +1,13 @@
-// avatars.ts – The ready-made profile pictures: cute animals, drawn as SVG in the same style as the
-// pictures Claude draws (a little scene behind, big shiny eyes, pink cheeks). Inspired by anime and
-// Japan, but all our own figures: no characters from films, games or comics.
-//
-// Each picture is a small SVG (160×160). The colours are picture content, so hex values are fine here
-// (see docs/design-system.md).
-
 export type GalleryAvatar = { id: string; name: string; svg: string };
 
-// ---------- Small building blocks that many faces share ----------
-// Big anime eyes with two shiny dots.
+// Why hex colours: they are picture content, not UI colours (docs/design-system.md).
+
 const eye = (x: number, y: number, r = 5) =>
   `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.25}" fill="#2b2233"/>` +
   `<circle cx="${x + r * 0.35}" cy="${y - r * 0.45}" r="${r * 0.42}" fill="#fff"/><circle cx="${x - r * 0.4}" cy="${y + r * 0.5}" r="${r * 0.18}" fill="#fff"/>`;
 const eyes = (x1: number, x2: number, y: number, r = 5) => eye(x1, y, r) + eye(x2, y, r);
 const cheeks = (x1: number, x2: number, y: number, color = '#ff8fab') =>
   `<ellipse cx="${x1}" cy="${y}" rx="6" ry="3.5" fill="${color}" opacity=".75"/><ellipse cx="${x2}" cy="${y}" rx="6" ry="3.5" fill="${color}" opacity=".75"/>`;
-// The little "w" mouth of cats, bunnies and foxes.
 const catMouth = (x: number, y: number) =>
   `<path d="M${x - 6} ${y} q3 4 6 0 q3 4 6 0" fill="none" stroke="#2b2233" stroke-width="1.8" stroke-linecap="round"/>`;
 const smile = (x: number, y: number, w = 6) =>
@@ -24,7 +16,6 @@ const sky = (top: string, bottom: string) =>
   `<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="160" height="160" fill="url(#bg)"/>`;
 const stars = (points: [number, number, number][]) =>
   points.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join('');
-// A cherry blossom with five petals.
 const blossom = (x: number, y: number, s = 1) =>
   `<g transform="translate(${x} ${y}) scale(${s})">` +
   [0, 72, 144, 216, 288]
@@ -36,10 +27,8 @@ const bamboo = (x: number) =>
 const sea = (y: number) =>
   `<rect y="${y}" width="160" height="${160 - y}" fill="#2a8fd8"/><path d="M0 ${y} q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#e3f4ff" stroke-width="3"/>`;
 
-// The four-pointed sparkle from manga pictures.
 const sparkle = (x: number, y: number, s = 6, color = '#fff') =>
   `<path d="M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s}z" fill="${color}"/>`;
-// Happy closed eyes, like ^^ in a manga.
 const happyEyes = (x1: number, x2: number, y: number) =>
   [x1, x2]
     .map(
@@ -47,13 +36,11 @@ const happyEyes = (x1: number, x2: number, y: number) =>
         `<path d="M${x - 6} ${y + 2} q6 -8 12 0" fill="none" stroke="#2b2233" stroke-width="2.6" stroke-linecap="round"/>`,
     )
     .join('');
-// A Japanese paper lantern.
 const lantern = (x: number, y: number) =>
   `<line x1="${x}" y1="0" x2="${x}" y2="${y - 14}" stroke="#5d4037" stroke-width="1.5"/><rect x="${x - 8}" y="${y - 16}" width="16" height="4" rx="1" fill="#3b3040"/>` +
   `<ellipse cx="${x}" cy="${y}" rx="12" ry="14" fill="#e53935"/><path d="M${x - 12} ${y} h24 M${x - 10} ${y - 7} h20 M${x - 10} ${y + 7} h20" stroke="#b71c1c" stroke-width="1.2"/>` +
   `<rect x="${x - 8}" y="${y + 12}" width="16" height="4" rx="1" fill="#3b3040"/>`;
 
-// A kitten: ears, body, head, then the parts that make each one different.
 type KittenParts = {
   fur: string;
   inner: string;
@@ -82,7 +69,6 @@ const kitten = (k: KittenParts) => {
 
 const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">${body}</svg>`;
 
-// ---------- The figures ----------
 const sakuraBunny = svg(
   sky('#ffe6f0', '#ffd0e2') +
     blossom(24, 28, 1.3) +
@@ -365,7 +351,6 @@ const penguin = svg(
     cheeks(55, 105, 110),
 );
 
-// ---------- Kittens ----------
 const sakuraKitten = svg(
   sky('#ffe6f0', '#ffcfe0') +
     blossom(22, 30, 1.2) +
@@ -506,7 +491,6 @@ const rainKitten = svg(
     `<path d="M120 58 v76 q0 8 -8 8" fill="none" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>`,
 );
 
-// ---------- More Japanese animals ----------
 const kitsune = svg(
   sky('#ffb199', '#ffe0c2') +
     `<rect x="22" y="40" width="10" height="90" fill="#d84315"/><rect x="128" y="40" width="10" height="90" fill="#d84315"/>` +
@@ -583,7 +567,6 @@ const kimonoKoala = svg(
     `<path d="M96 66 q10 -10 18 -2 q-8 6 -18 2z" fill="#f48fb1"/><circle cx="104" cy="66" r="2.5" fill="#fff"/>`,
 );
 
-// The gallery in groups. The first one is the default for a new kid.
 export const AVATAR_GALLERY: { group: string; avatars: GalleryAvatar[] }[] = [
   {
     group: 'Kätzchen',

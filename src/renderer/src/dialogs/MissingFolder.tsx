@@ -1,5 +1,3 @@
-// MissingFolder.tsx – The data folder the parents chose is not there (e.g. an external drive that is not plugged in).
-// The app shows only this message and touches no files, so nothing looks like a first start.
 import { styled } from 'next-yak';
 import { useState } from 'react';
 
@@ -15,7 +13,7 @@ const Center = styled.div`
   padding: 0 var(--space-4);
 `;
 
-// hasPassword: going back to the default folder needs the parents' password (a kid must not get past the lock).
+// Why: going back to the default folder needs the parents' password, so a kid cannot get past the lock.
 export function MissingFolder({ folder, hasPassword }: { folder: string; hasPassword: boolean }) {
   const [error, setError] = useState('');
   const [pw, setPw] = useState('');

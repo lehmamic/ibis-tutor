@@ -1,5 +1,3 @@
-// GoalsFollowTopicMerge.ts – A topic went into another one: learning goals and plan steps take the id of the topic it
-// went into, in the same command.
 import type { TopicMerged } from '../../../domain/topics/events.ts';
 import type { IDomainEventHandler } from '../../abstractions/IDomainEventHandler.ts';
 import type { IGoalRepository } from '../../abstractions/IGoalRepository.ts';

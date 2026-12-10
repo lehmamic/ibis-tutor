@@ -1,7 +1,5 @@
-// talk.test.ts – Plays Claude in a talk episode: calls the ibis tools over HTTP like Claude Code does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -9,9 +7,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-talk-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-talk-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
@@ -57,7 +55,7 @@ await storage.writeKidFile(KID, 'words.json', [
 const server = new IbisServer(ibisTools);
 await server.start();
 const pages: string[] = [];
-const toClaude: string[] = []; // what the app tells Claude
+const toClaude: string[] = [];
 const practiceStart = () => toClaude.filter((t) => t.includes('A new practice session starts')).at(-1)!;
 const host = new IbisHost(KID, {
   start: () => ({
@@ -148,7 +146,6 @@ test('talk tools: goals, plan, steps', async () => {
   const stepId = good.json()[1].id;
   assert.equal((await call('update_step', { stepId, medium: 'paper' })).json().medium, 'paper');
 
-  // A goal about a topic: its first plan and the steps Ibis writes practise that topic.
   const onTopic = await call('add_goal', { title: 'Test Unité 2', subject: 'fr', kind: 'topic', topicIds: [topic.id] });
   assert.equal(onTopic.error, false);
   const topicGoal = onTopic.json().goal;
@@ -199,8 +196,6 @@ test('talk tools: goals, plan, steps', async () => {
     'a wrong topic id is an error, not an empty list',
   );
   assert.equal((await call('list_due_words', { subjectId: 'fr' })).json()[0].id, 'w-1');
-  // the scope is found by the query: one topic, or what a step practises (here the whole subject: the goal has no
-  // topics any more)
   assert.deepEqual(
     (await call('list_tasks', { subjectId: 'fr', topicId: topic.id })).json().tasks,
     [],
@@ -301,7 +296,6 @@ test('planning together: forms for time per day and for the topics', async () =>
   assert.deepEqual(saved.topicLevels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' });
   assert.equal((await call('ask_topics', { goalId: 'nope', text: '?' })).error, true);
 
-  // a goal with topics: a topic merged while the form is open is still answered and reported
   const before = await storage.readKidFile(KID, 'topics.json', []);
   await storage.writeKidFile(KID, 'topics.json', [
     ...before,
@@ -337,10 +331,9 @@ test('start_practice hands the panel to the practice, also for one topic', async
   await storage.writeKidFile(KID, 'words.json', [
     { id: 'w-t', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' },
   ]);
-  assert.equal((await call('start_practice', { topicId: 'tp-a' })).error, false); // the talk ends here: the panel belongs to the practice
+  assert.equal((await call('start_practice', { topicId: 'tp-a' })).error, false);
   assert.equal(host.view().owner, 'practice');
-  assert.equal(host.view().practice?.topicId, 'tp-a'); // the practice stays inside the topic
-  // A plan step on a topic: the practice stays inside it; an empty topic is said, never widened by itself.
+  assert.equal(host.view().practice?.topicId, 'tp-a');
   await storage.writeKidFile(KID, 'topics.json', [
     { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '2026-12-01' },
     { id: 'tp-e', subject: 'fr', name: 'Leer', status: 'active', created: '2026-12-01' },
@@ -372,16 +365,15 @@ test('start_practice hands the panel to the practice, also for one topic', async
   await host.startPractice({ stepId: 's-t' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
   await assert.rejects(host.startPractice({ stepId: 's-e' }), /Zu «Leer» gibt es noch nichts zum Üben/);
-  await host.startPractice({ stepId: 's-e', wholeSubject: true }); // the kid chose the whole subject
+  await host.startPractice({ stepId: 's-e', wholeSubject: true });
   assert.equal(host.view().practice?.topicId, undefined);
-  assert.match(practiceStart(), /whole subject this once/); // Ibis hears what is practised, not the step's topic
+  assert.match(practiceStart(), /whole subject this once/);
   assert.doesNotMatch(practiceStart(), /Only the topics/);
   assert.deepEqual(
     host.view().practice?.again,
     { stepId: 's-e', wholeSubject: true },
     '«Nochmals versuchen» starts it the same way',
   );
-  // A learning goal from the practice page: its topics; a goal without topics practises the whole subject.
   await storage.writeKidFile(KID, 'goals.json', [
     {
       id: 'g-t',
@@ -402,7 +394,6 @@ test('start_practice hands the panel to the practice, also for one topic', async
   assert.equal(host.view().practice?.topicId, undefined);
   await assert.rejects(host.startPractice({ goalId: 'g-x' }), /Lernziel gibt es nicht mehr/);
   await assert.rejects(host.startPractice({ goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
-  // A topic wins over a goal given with it (no special case): a finished goal does not matter then
   await host.startPractice({ goalId: 'g-x', topicId: 'tp-a' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
   assert.match(practiceStart(), /Only the topics "Unité 2"/);

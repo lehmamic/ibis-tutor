@@ -1,6 +1,3 @@
-// toolsEngine.ts – Starts the real programs for tools.ts: "claude", the installer, the Terminal app.
-// tools.ts has the rules; this file only does the work (the tests use a fake engine instead).
-
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -36,7 +33,7 @@ export function toolsEngine(): ToolsEngine {
           void on.exit(code, missing);
         }
       };
-      // Its own process group: «Abbrechen» stops the whole pipeline (curl | bash), not only bash.
+      // Why detached (own process group): «Abbrechen» stops the whole pipeline (curl | bash), not only bash.
       const child = spawn(cmd, args, {
         env: process.env,
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -46,7 +43,8 @@ export function toolsEngine(): ToolsEngine {
       child.stderr.on('data', (d) => on.output(String(d)));
       child.on('error', (e: NodeJS.ErrnoException) => end(null, e.code === 'ENOENT'));
       child.on('close', (code) => end(code, false));
-      child.stdin.on('error', () => {}); // writing after the end must not crash the app
+      // Why: writing after the end must not crash the app.
+      child.stdin.on('error', () => {});
       return {
         write: (text) => {
           if (!over) child.stdin.write(text);
@@ -57,7 +55,7 @@ export function toolsEngine(): ToolsEngine {
             if (child.pid && process.platform !== 'win32') process.kill(-child.pid);
             else child.kill();
           } catch {
-            /* already gone */
+            // Why: the process may have ended already; then there is nothing to stop.
           }
         },
       };
@@ -67,7 +65,7 @@ export function toolsEngine(): ToolsEngine {
       if (url.startsWith('https://')) void shell.openExternal(url);
     },
 
-    // A .command file opens in the Terminal app and runs there (no permission to control the Terminal needed).
+    // Why a .command file: it runs in the Terminal app without the permission to control the Terminal.
     async openTerminal(command) {
       const file = path.join(os.tmpdir(), 'ibis-tutor-claude.command');
       const script = `#!/bin/zsh -l\n# Ibis Tutor: Claude Code einrichten\n${command}\necho\necho "Fertig. Du kannst dieses Fenster schliessen und in Ibis Tutor auf «Erneut prüfen» klicken."\n`;
@@ -77,7 +75,7 @@ export function toolsEngine(): ToolsEngine {
       if (problem) throw new Error(problem);
     },
 
-    // At the front: the "claude" just installed there wins over an older one elsewhere in the PATH.
+    // Why at the front: the "claude" just installed there wins over an older one elsewhere in the PATH.
     addToPath(folder) {
       const sep = process.platform === 'win32' ? ';' : ':';
       const parts = (process.env.PATH || '').split(sep).filter((p) => p && p !== folder);

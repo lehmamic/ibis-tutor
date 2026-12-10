@@ -1,18 +1,15 @@
-// conventions.ts – Naming rules for use cases (ADR-001): application/<aggregate>/commands/<X> exports
-// XCommand and XCommandHandler, queries/<X> exports XQuery and XQueryHandler, and the request type carries
-// a zod schema for the Validation behavior (ADR-002). Domain event handlers live in
-// application/<aggregate>/eventHandlers/ (ADR-003). A file with a class is named like the class (ADR-007).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { z } from 'zod';
 
+import { type Comment, findComments } from './imports.ts';
+
 export type UseCase = { aggregate: string; kind: 'command' | 'query'; name: string; file?: string; at: string };
 
 const KINDS = { commands: 'command', queries: 'query' } as const;
 
-// A use case's test (`AddGoal.test.ts`) sits next to it and is neither a use case nor app code.
 const TEST = /\.test\.ts$/;
 
 const dirs = (dir: string) =>
@@ -23,7 +20,6 @@ const dirs = (dir: string) =>
         .map((e) => e.name)
     : [];
 
-// A use case is a file `<X>.ts` or a folder `<X>/` with `<X>.ts` or `index.ts`.
 export function findUseCases(applicationDir: string): UseCase[] {
   const found: UseCase[] = [];
   for (const aggregate of dirs(applicationDir)) {
@@ -105,10 +101,6 @@ export function checkEventHandlers(mainDir: string): { handlers: string[]; probl
   return { handlers, problems };
 }
 
-// The unit of work (ADR 002, ADR 003): commands save through it and raise their events through it.
-//  • only the behaviors write events: no other file in application/ imports IEventLog or calls events.write
-//  • only Ibis' own commands (application/ibis/commands/) skip it, each with a comment above that says why
-//  • each aggregate file has one writer, its repository (migrations aside: they run before the app)
 const SKIPS_UNIT_OF_WORK = /unitOfWork:\s*false/;
 const OWN_FILES: Record<string, string> = {
   'subjects.json': 'infrastructure/persistence/JsonSubjectRepository.ts',
@@ -135,14 +127,15 @@ export function checkUnitOfWork(mainDir: string): string[] {
         return problems.push(
           `${file}: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)`,
         );
-      // The comment sits above the whole statement: go up to its first line (the one that is not indented).
       let start = i;
       while (start > 0 && /^\s/.test(lines[start])) start--;
       let at = start - 1;
       const comment: string[] = [];
       while (at >= 0 && lines[at].trimStart().startsWith('//')) comment.unshift(lines[at--]);
-      if (!/UnitOfWork/.test(comment.join(' ')))
-        problems.push(`${file}: skips the unit of work without a comment above that says why ("No UnitOfWork: …")`);
+      if (!/^\s*\/\/\s*Why\b/.test(comment[0] ?? '') || !/UnitOfWork/.test(comment.join(' ')))
+        problems.push(
+          `${file}: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")`,
+        );
     });
     if (file.startsWith('infrastructure/persistence/migrations/')) continue;
     for (const [name, owner] of Object.entries(OWN_FILES)) {
@@ -153,12 +146,8 @@ export function checkUnitOfWork(mainDir: string): string[] {
   return problems;
 }
 
-// One class per file, and the file is named like its class (ADR-007): whoever looks for a class finds its file
-// by name, and a second class cannot hide in a file named after the first one. ESLint (max-classes-per-file)
-// counts the classes; this check reads the names. A use case file is named after the use case and holds its
-// handler: application/<aggregate>/commands/AddGoal.ts holds AddGoalCommandHandler (ADR-001).
+// Why: ESLint (max-classes-per-file) only counts the classes; this check reads their names.
 const CLASS = /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)/gm;
-// commands/AddGoal.ts, or the entry of a use case folder: commands/AddGoal/AddGoal.ts or commands/AddGoal/index.ts
 const USE_CASE_FILE = /^main\/application\/[^/]+\/(commands|queries)\/([^/.]+)(?:\.ts|\/(?:\2|index)\.ts)$/;
 
 function sourceFiles(dir: string, root = dir): string[] {
@@ -175,7 +164,8 @@ export function checkClassFiles(srcDir: string): string[] {
   const problems: string[] = [];
   for (const file of sourceFiles(srcDir)) {
     const names = [...fs.readFileSync(path.join(srcDir, file), 'utf8').matchAll(CLASS)].map((m) => m[1]);
-    if (names.length !== 1) continue; // none, or several: max-classes-per-file reports those
+    // Why: none, or several: max-classes-per-file reports those.
+    if (names.length !== 1) continue;
     const [name] = names;
     const useCase = file.match(USE_CASE_FILE);
     if (useCase) {
@@ -193,4 +183,50 @@ export function checkClassFiles(srcDir: string): string[] {
       );
   }
   return problems;
+}
+
+const TOOL_DIRECTIVE = /^(?:\/\/\/?|\/\*+)\s*(?:eslint-disable|eslint-enable|@ts-|prettier-ignore|<reference\b)/;
+const WHY = /^(?:\/\/|\/\*+)\s*Why\b/;
+
+const MAX_WHY_CONTINUATION_LINES = 2;
+
+export function forbiddenComments(text: string): Comment[] {
+  const forbidden: Comment[] = [];
+  let whyContinuesAt = 0;
+  let continuationLines = 0;
+  for (const comment of findComments(text)) {
+    const isWholeLineSlash = comment.ownLine && comment.text.startsWith('//');
+    const continuesWhy =
+      isWholeLineSlash && comment.line === whyContinuesAt && continuationLines < MAX_WHY_CONTINUATION_LINES;
+    if (WHY.test(comment.text) || continuesWhy) {
+      continuationLines = continuesWhy ? continuationLines + 1 : 0;
+      whyContinuesAt = isWholeLineSlash ? comment.line + 1 : 0;
+      continue;
+    }
+    whyContinuesAt = 0;
+    continuationLines = 0;
+    if (!TOOL_DIRECTIVE.test(comment.text)) forbidden.push(comment);
+  }
+  return forbidden;
+}
+
+function codeFiles(dir: string, root: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    const rel = path.relative(root, full).split(path.sep).join('/');
+    if (e.isDirectory()) return rel === 'test/fixtures' || e.name === 'node_modules' ? [] : codeFiles(full, root);
+    return /\.tsx?$/.test(e.name) ? [rel] : [];
+  });
+}
+
+export function checkComments(root: string, dirs = ['src', 'test', 'scripts']): string[] {
+  return dirs.flatMap((dir) =>
+    codeFiles(path.join(root, dir), root).flatMap((file) =>
+      forbiddenComments(fs.readFileSync(path.join(root, file), 'utf8')).map(
+        (c) =>
+          `${file}:${c.line}: ${c.text.split('\n')[0].slice(0, 80)} (no comments in code; only "// Why: …" or a tool directive: ADR 008)`,
+      ),
+    ),
+  );
 }

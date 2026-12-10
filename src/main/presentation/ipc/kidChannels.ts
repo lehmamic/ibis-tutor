@@ -1,5 +1,3 @@
-// kidChannels.ts – The kids:*, data:read, session:list, subjects:add and claude:avatar channels of the window.
-// Each one only sends its request; the parents' lock, checks, locks and events are the behaviors' (ADR-002).
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddKidCommand } from '../../application/kids/commands/AddKid.ts';
 import { DrawAvatarCommand } from '../../application/kids/commands/DrawAvatar.ts';

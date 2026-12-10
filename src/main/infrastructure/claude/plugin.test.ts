@@ -1,4 +1,3 @@
-// plugin.test.ts – The skills are copied into the data folder at start, only when something changed (plugin.ts).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -28,16 +27,17 @@ test('our skills and the skills from npx skills land in one plugin; the math ski
   assert.doesNotMatch(teach, /disable-model-invocation/);
   await assert.rejects(fs.access(path.join(target, 'skills/teach/agents')));
   await fs.access(path.join(target, 'skills/solve-math-rigorously/scripts/math_verify.py'));
-  await fs.access(path.join(target, 'skills/solve-math-rigorously/LICENSE')); // MIT: the license goes with the copy
+  // Why: the MIT license must go with the copy.
+  await fs.access(path.join(target, 'skills/solve-math-rigorously/LICENSE'));
   assert.equal(await fs.readlink(path.join(target, 'skills/solve-math-rigorously/.venv')), venv);
-  await assert.rejects(fs.lstat(path.join(target, 'skills/teach/.venv'))); // no scripts, no link
+  await assert.rejects(fs.lstat(path.join(target, 'skills/teach/.venv')));
 
   assert.deepEqual(scriptSkills(), [path.join(target, 'skills/solve-math-rigorously')]);
   assert.deepEqual(await requirementFiles(), [
     path.join(target, 'skills/solve-math-rigorously/scripts/requirements.txt'),
   ]);
 
-  // The files from npx skills stay as they are, so `npx skills update` sees no changes.
+  // Why: the files from npx skills must stay as they are, so `npx skills update` sees no changes.
   assert.match(await fs.readFile(path.join(repo, '.agents/skills/teach/SKILL.md'), 'utf8'), /disable-model-invocation/);
 });
 
@@ -54,7 +54,7 @@ test("a .venv in the repository (from the skill's bootstrap_env.sh) is not copie
   const target = await installPlugin(repo2, home, venv);
   assert.equal(await fs.readlink(path.join(target, 'skills/math/.venv')), venv);
   await fs.access(path.join(target, 'skills/companion/SKILL.md'));
-  await fs.access(path.join(repo2, '.agents/skills/math/.venv/bin/python3')); // the repository's own .venv stays as it is
+  await fs.access(path.join(repo2, '.agents/skills/math/.venv/bin/python3'));
 });
 
 test('the copy is made again at every start: changed or lost files are back, old files are gone', async () => {
@@ -64,7 +64,7 @@ test('the copy is made again at every start: changed or lost files are back, old
   const marker = path.join(target, 'skills/companion/marker.txt');
   await fs.writeFile(marker, 'x');
   await fs.rm(path.join(target, 'skills/teach/SKILL.md'));
-  await fs.rm(path.join(target, 'skills/solve-math-rigorously/.venv')); // a sync service dropped the link
+  await fs.rm(path.join(target, 'skills/solve-math-rigorously/.venv'));
   await installPlugin(repo, home, venv);
   await assert.rejects(fs.access(marker));
   await fs.access(path.join(target, 'skills/teach/SKILL.md'));
@@ -72,7 +72,7 @@ test('the copy is made again at every start: changed or lost files are back, old
   await fs.mkdir(venv, { recursive: true });
   await fs.writeFile(path.join(venv, 'keep.txt'), 'x');
   await installPlugin(repo, home, venv);
-  await fs.access(path.join(venv, 'keep.txt')); // removing the old copy removes the link, never the Python folder
+  await fs.access(path.join(venv, 'keep.txt'));
 });
 
 test('a drive without links: the skills are still copied, the script skill just has no scripts for Claude', async () => {

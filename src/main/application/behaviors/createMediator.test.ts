@@ -1,4 +1,3 @@
-// createMediator.test.ts – The mediator finds the handler and runs every request through the behaviors in order.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

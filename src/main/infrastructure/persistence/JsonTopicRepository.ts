@@ -1,4 +1,3 @@
-// JsonTopicRepository.ts – The kid's topics in topics.json, written atomically (storage.ts).
 import type { TopicFiles } from '../../domain/topics/TopicBook.ts';
 import { readKidFile, writeKidFile } from './storage.ts';
 import { TopicBookSessions } from './TopicBookSessions.ts';

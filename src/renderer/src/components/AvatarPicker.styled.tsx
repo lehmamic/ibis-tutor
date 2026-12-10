@@ -1,5 +1,3 @@
-// AvatarPicker.styled.tsx – How the profile picture chooser looks: big picture on top, three tabs
-// (gallery, Ibis draws, photo) and the drawing paper with the moving pen while Claude works.
 import { keyframes, styled } from 'next-yak';
 
 const pulse = keyframes`
@@ -11,7 +9,6 @@ const pop = keyframes`
   to { transform: none; opacity: 1; }
 `;
 
-// The top of the form: big picture next to the nickname.
 export const ProfileHead = styled.div`
   display: grid;
   grid-template-columns: auto 1fr;
@@ -22,7 +19,6 @@ export const ProfileHead = styled.div`
   background: color-mix(in srgb, var(--blue-soft) 60%, var(--sheet));
 `;
 
-// A gradient ring around the big picture.
 export const HeroRing = styled.div`
   padding: var(--avatar-ring);
   border-radius: var(--radius-full);
@@ -85,7 +81,6 @@ export const Gallery = styled.div`
   gap: var(--space-2-5);
 `;
 
-// One picture in the gallery or one drawing suggestion. The chosen one gets a copper ring and a tick.
 export const Tile = styled.button`
   position: relative;
   aspect-ratio: 1;
@@ -145,7 +140,6 @@ export const Ideas = styled.div`
   }
 `;
 
-// The paper Ibis draws on while Claude works. It stays until the picture is done.
 export const DrawingStage = styled.div`
   display: grid;
   grid-template-columns: var(--drawing-stage) 1fr;
@@ -203,7 +197,7 @@ export const StageText = styled.div`
   }
 `;
 
-// Bar that fills up slowly. It does not know the real progress, it only shows that Ibis is busy.
+// Why: Claude reports no real progress; the bar only fills slowly to show that Ibis is busy.
 export const SlowBar = styled.div<{ $percent: number }>`
   height: var(--bar-h);
   border-radius: var(--radius-full);

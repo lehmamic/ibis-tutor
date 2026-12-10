@@ -1,4 +1,3 @@
-// SetModel.ts – The Claude model Ibis uses (a name Claude Code knows).
 import { z } from 'zod';
 
 import type { SettingsView } from '../../../../shared/views/settings.ts';

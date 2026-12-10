@@ -1,8 +1,3 @@
-// Icon.tsx – All icons of the app, in one place. They come from Lucide (lucide.dev): simple line icons
-// that all look alike. No emojis as icons (rule of the design system, see docs/design-system.md).
-//
-//   <Icon of={Camera} />            an icon next to text (screen readers skip it)
-//   <Icon of={Camera} label="…" />  an icon on its own: screen readers read the label
 import type { LucideIcon } from 'lucide-react';
 
 export function Icon({

@@ -1,4 +1,3 @@
-// DataFolderBehavior.test.ts – A missing or moving data folder blocks requests (ADR-002).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

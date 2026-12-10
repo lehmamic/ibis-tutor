@@ -1,5 +1,3 @@
-// TopicBook.test.ts – The rules of topics, without files: names, status, merge, leaving material, and the events each
-// change raises.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -33,8 +31,8 @@ test('the kid adds a topic: a clean name, new among the live topics of the subje
   assert.deepEqual(told(b), [{ type: 'TopicAdded', topicId: t.id, name: 'Dezimal zahlen', subject: 'ma' }]);
   assert.throws(() => b.add('ma', 'dezimal zahlen', fresh()), kidError(/«dezimal zahlen» gibt es schon/));
   assert.throws(() => b.add('ma', '   ', fresh()), kidError(/Gib dem Thema einen Namen/));
-  b.add('fr', 'Dezimal zahlen', fresh()); // another subject may have the same name
-  b.add('ma', 'Brüche', fresh()); // the name of a merged topic is free again
+  b.add('fr', 'Dezimal zahlen', fresh());
+  b.add('ma', 'Brüche', fresh());
   assert.equal(b.live().length, 4);
 });
 
@@ -59,10 +57,10 @@ test("rename and status: the kid decides about the topic, so it is the kid's now
   );
   assert.throws(() => b.rename('tp-a', 'zahlen'), kidError(/gibt es schon/));
   assert.throws(() => b.rename('tp-gone', 'X'), kidError(/gibt es nicht mehr/));
-  const renamed = b.rename('tp-m', 'Brüche und Zahlen'); // a merged id leads to the live topic
+  const renamed = b.rename('tp-m', 'Brüche und Zahlen');
   assert.equal(renamed.id, 'tp-a');
   assert.equal(renamed.fromMaterial, false);
-  b.rename('tp-a', 'brüche und zahlen'); // the same topic may change its spelling
+  b.rename('tp-a', 'brüche und zahlen');
   b.setStatus('tp-b', 'done');
   assert.deepEqual(told(b), [
     { type: 'TopicRenamed', topicId: 'tp-a', before: 'Brüche', name: 'Brüche und Zahlen', status: 'active' },

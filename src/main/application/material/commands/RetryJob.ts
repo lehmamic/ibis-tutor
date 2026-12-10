@@ -1,4 +1,3 @@
-// RetryJob.ts – A job that failed starts again («Nochmals versuchen»): Claude works on it once the command is saved.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

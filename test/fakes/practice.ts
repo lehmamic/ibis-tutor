@@ -1,7 +1,3 @@
-// practice.ts – In-memory stand-ins for what the practice and job use cases need: running practices (with a "file"
-// per kid and kind, for the crash), the practice record, the progress, the job inbox and its content, and worlds
-// wired like the composition root: practiceWithPlan (a plan with goals and tasks to practise) and jobMediator (a job
-// waiting for its decision) for the practice and job use case tests.
 import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
 import type { IJobContent } from '../../src/main/application/abstractions/IJobContent.ts';
 import type { IJobRepository } from '../../src/main/application/abstractions/IJobRepository.ts';
@@ -47,7 +43,6 @@ const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 export class InMemoryRunningPractices implements IRunningPractices {
   readonly memory = new Map<string, Practice>();
-  // The crash copies, like tutor/alone.json and tutor/current.json.
   readonly files = new Map<string, PracticeState>();
   readonly #touched = new Map<string, Set<Practice>>();
 
@@ -90,7 +85,6 @@ export class InMemoryRunningPractices implements IRunningPractices {
     this.#touched.delete(kidId);
   }
 
-  // The app stopped: only the files are left.
   crash(): void {
     this.memory.clear();
   }
@@ -144,7 +138,6 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const practices = new InMemoryRunningPractices();
   const record = new InMemoryPracticeRecord();
   const progress = new InMemoryProgressRepository();
-  // The practice record reads the same subjects the repository writes (subjects.json).
   const subjects = new InMemorySubjectRepository({
     get: () => record.content.subjects as Subject[],
     set: (list) => {
@@ -245,7 +238,6 @@ export class InMemoryJobRepository implements IJobRepository {
 
 export class InMemoryJobContent implements IJobContent {
   kids = new Set(['kim']);
-  // How often each job's words and tasks were added.
   readonly added: string[] = [];
 
   async kidExists(kidId: string): Promise<boolean> {
@@ -261,7 +253,6 @@ export class InMemoryJobContent implements IJobContent {
   }
 }
 
-// A job Claude has read: it waits for the parents.
 export const waitingJob = (id: string, over: Partial<Job> = {}): Job =>
   ({
     id,
@@ -293,7 +284,6 @@ export const waitingJob = (id: string, over: Partial<Job> = {}): Job =>
     ...over,
   }) as Job;
 
-// A mediator with the practice and job commands, wired like the composition root.
 export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) {
   const w = practiceWorld(options);
   const events = new RecordingEventLog();
@@ -386,7 +376,6 @@ export function practiceWithPlan(stepKind = 'practice') {
   };
   const send = w.mediator.send.bind(w.mediator);
   const question = (v: { task?: { question: unknown[] } } | null | undefined) => String(v?.task?.question[0]);
-  // Answers the task on the screen: right, or wrong as often as it takes to be over.
   const answer = async (right: boolean) => {
     let r = await send(SubmitAnswerCommand, { kidId: KID, text: right ? 'sol-' + question(await view()) : 'nein' });
     while (r.view?.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });

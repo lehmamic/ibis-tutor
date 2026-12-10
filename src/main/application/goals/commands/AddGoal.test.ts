@@ -1,4 +1,3 @@
-// AddGoal.test.ts – Adding a goal through the mediator, against in-memory repositories and a fixed day.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -43,7 +42,6 @@ test('an exam needs a date in the future; it gets an appointment, a first plan a
     w.told().map((e) => e.type),
     ['GoalAdded'],
   );
-  // a second goal for the same exam shares the appointment; Ibis adding a goal is no news for Ibis
   const second = await w
     .as('ibis')
     .send(AddGoalCommand, { kidId: KID, title: 'Wörter', subject: 'fr', kind: 'exam', date: '2026-12-17' });
@@ -63,7 +61,6 @@ test("only the kid makes new topics from typed names; a topic of another subject
     w.as('ibis').send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-m'] }),
     (e) => !(e instanceof KidError) && /Unknown topic tp-m for subject fr/.test((e as Error).message),
   );
-  // a goal that fails makes no topic
   await assert.rejects(
     w.as('kid').send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'exam', newTopics: ['Neu'] }),
     /Datum/,

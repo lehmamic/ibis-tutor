@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- What the signed app may do with the hardened runtime on (electron-builder.yml, mac.entitlements).
-     Electron needs these two: V8 compiles JavaScript at run time (JIT), and the app loads
-     Electron's own frameworks. Nothing else (no camera, no microphone, no network server). -->
+<!-- Why: Electron needs exactly these two (JIT for V8, loading its own frameworks); grant nothing else. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>

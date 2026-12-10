@@ -1,5 +1,3 @@
-// GoalBook.ts – The goals, plan steps and appointments of one kid: the changes that span them (a goal and its
-// steps and exam appointment) and the domain events they raise.
 import type { DomainEvent } from '../DomainEvent.ts';
 import { Entity } from '../Entity.ts';
 import type { GoalEvent, NamedTopic } from './events.ts';
@@ -9,7 +7,6 @@ import type { AppointmentProps, GoalProps, PlanStepProps } from './types.ts';
 
 export type GoalFiles = { goals: GoalProps[]; plan: PlanStepProps[]; appointments: AppointmentProps[] };
 
-// The topic an open step of the goal keeps (undefined: it practises the goal's topics, or the whole subject).
 export type StepTopic = (goal: Readonly<GoalProps>, topicId: string | undefined) => string | undefined;
 
 export const homeworkStepId = (appointmentId: string) => 'hw-' + appointmentId;
@@ -54,7 +51,6 @@ export class GoalBook extends Entity {
     return id === undefined ? undefined : this.#appointments.find((a) => a.id === id);
   }
 
-  // The exam of a subject on a day: two goals for the same exam share it.
   examOn(subject: string, date: string): Readonly<AppointmentProps> | undefined {
     return this.#appointments.find((a) => a.type === 'exam' && a.subject === subject && a.date === date);
   }
@@ -77,8 +73,6 @@ export class GoalBook extends Entity {
     });
   }
 
-  // For an exam, its appointment changes along. Open steps follow the goal (stepTopic); the ones that are now on
-  // or after the exam date are removed, so Ibis plans again.
   changeGoal(goal: Goal, change: GoalChange, newTopics: NamedTopic[], stepTopic: StepTopic): void {
     const before = { title: goal.title, date: goal.targetDate, topicIds: goal.topicIds };
     goal.change(change);
@@ -103,7 +97,6 @@ export class GoalBook extends Entity {
     });
   }
 
-  // A goal is dropped: its open steps go away, and an exam's appointment too. Dropping it twice does nothing.
   removeGoal(goalId: string): void {
     const goal = this.goal(goalId);
     if (!goal || goal.status === 'dropped') return;
@@ -115,20 +108,17 @@ export class GoalBook extends Entity {
     this.#tell({ type: 'GoalRemoved', goalId, title: goal.title });
   }
 
-  // The plan of one goal from today on: its open steps from today are replaced, done and skipped steps stay.
   replacePlan(goalId: string, steps: PlanStepProps[], today: string): void {
     const keep = this.#steps.filter((s) => s.goalId !== goalId || !s.isOpen || s.date < today);
     this.#steps = [...keep, ...steps.map(PlanStep.restore)].sort((a, b) => a.date.localeCompare(b.date));
     this.#tell({ type: 'PlanWritten', goalId, title: this.goal(goalId)?.title ?? '', steps: steps.length });
   }
 
-  // A topic went into another one (TopicMerged): goals and plan steps take the id of the topic it went into.
   followTopicMerge(fromId: string, intoId: string): void {
     for (const g of this.#goals) g.followTopicMerge(fromId, intoId);
     for (const s of this.#steps) s.followTopicMerge(fromId, intoId);
   }
 
-  // Did the kid choose this topic: an active goal or an open step is about it (isHere: an id stands for it)?
   choosesTopic(isHere: (topicId: string | undefined) => boolean): boolean {
     return (
       this.#goals.some((g) => g.isActive && g.topicIds.some(isHere)) ||
@@ -136,7 +126,6 @@ export class GoalBook extends Entity {
     );
   }
 
-  // Is a goal, a step or an appointment of this subject? Then the subject stays.
   usesSubject(subjectId: string): boolean {
     return (
       this.#goals.some((g) => g.subject === subjectId) ||
@@ -145,7 +134,6 @@ export class GoalBook extends Entity {
     );
   }
 
-  // A topic goal whose steps are all done or skipped is finished.
   finishIfDone(goalId: string | undefined): void {
     const goal = this.goal(goalId);
     if (!goal || !goal.isActive || goal.kind !== 'topic') return;
@@ -153,19 +141,17 @@ export class GoalBook extends Entity {
     if (steps.length && steps.every((s) => !s.isOpen)) goal.finish();
   }
 
-  // An exam entered elsewhere (an older version) gets its goal and a first plan by the fixed rule at start.
   planExam(goal: Goal, steps: PlanStepProps[], appointment: Readonly<AppointmentProps>): void {
     this.#goals.push(goal);
     this.#steps.push(...steps.map(PlanStep.restore));
     this.#tell({ type: 'ExamPlannedByRule', goalId: goal.id, title: appointment.title, date: appointment.date });
   }
 
-  // Homework entered elsewhere gets its step at start (no news: the kid entered it).
+  // Why no event: the kid entered the homework itself.
   addHomeworkStep(step: PlanStepProps): void {
     this.#steps.push(PlanStep.restore(step));
   }
 
-  // Exams that are over are finished goals: their open steps stay, but Ibis does not plan for them any more.
   closePastExams(today: string): number {
     const past = this.#goals.filter(
       (g) => g.isActive && g.kind === 'exam' && g.targetDate !== undefined && g.targetDate < today,
@@ -185,7 +171,6 @@ export class GoalBook extends Entity {
     });
   }
 
-  // An appointment is deleted: an exam's goals are dropped, and their open steps (or the homework's step) go away.
   deleteAppointment(appointmentId: string): void {
     const appointment = this.appointment(appointmentId);
     if (!appointment) return;

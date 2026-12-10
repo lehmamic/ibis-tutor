@@ -1,12 +1,3 @@
-// StepCard.tsx – One step of the plan as one compact row: what it is, and the button to start it.
-//   practice, review, flashcards → «Mit Ibis» or «Allein» (practice and review also «Auf Papier» in the … menu)
-//   worksheet or «Auf Papier»    → make the sheet, open it, give it back as a photo
-//   practice test                → choose «Auf Papier» or «Am Bildschirm»
-//   homework                     → just tick it off
-// The round button ticks the step off. Rare actions (skip, move, print) sit in the … menu.
-// The meta line names subject and the step's scope («Mathe › Brüche, Dezimalzahlen», ScopePath), as the practice page.
-// What the step practises is folded («Darum geht es (3)») and opens with a click.
-// Ticking off, skipping and moving a step also tells Ibis (UpdatePlanStep, src/main/application/goals).
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -54,7 +45,7 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   homework: { icon: Paperclip, label: 'Hausaufgabe' },
 };
 
-// Plan steps and topics often come from a pasted list: «- Schritte», «• Runden». Drop the bullet, we draw our own.
+// Why: steps and topics often come from a pasted list («- Schritte», «• Runden»); the card draws its own bullets.
 export const tidy = (text: string) => text.replace(/^\s*(?:[-–•*]\s+)+/, '').trim();
 
 export function StepCard({
@@ -76,7 +67,6 @@ export function StepCard({
   const sheet = worksheets.find((w) => w.stepId === step.id);
   const late = step.status === 'open' && daysBetween(step.date, today()) > 0;
 
-  // Run an action, show its error, and load the data again.
   const run = (work: () => Promise<unknown>) => async () => {
     setBusy(true);
     try {
@@ -93,10 +83,6 @@ export function StepCard({
     run(() => ibis.updateStep(profile.id, step.id, change));
   const onPaper =
     step.kind === 'worksheet' || (step.medium === 'paper' && step.kind !== 'flashcards' && step.kind !== 'homework');
-  // The step's scope (shared/topics.ts): its topic, else its goal's topics. The card never widens it by itself:
-  // when a way the card offers has too little in the scope (scopeEnough, the same rule as the start and the sheet),
-  // it says so and offers «Diesmal ganzes Fach». That click (wide) widens only the ways that are too thin (wideFor):
-  // a practice test whose topic is too thin for a sheet still runs on screen inside its topic.
   const scope = practiceScope(
     allTopics,
     step,
@@ -109,8 +95,8 @@ export function StepCard({
   const [wide, setWide] = useState(false);
   const onScreen: ScopeUse = step.kind === 'flashcards' ? 'flashcards' : 'screen';
   const canPrint =
-    !done && step.status !== 'skipped' && !onPaper && (step.kind === 'practice' || step.kind === 'review'); // «Auf Papier machen» in the menu
-  // Every way the card offers, the menu included, so no way can fail on a thin scope without the card saying so.
+    !done && step.status !== 'skipped' && !onPaper && (step.kind === 'practice' || step.kind === 'review');
+  // Why every way the menu offers: none may fail on a thin scope without the card saying so.
   const ways: ScopeUse[] =
     step.kind === 'homework'
       ? []
@@ -129,11 +115,11 @@ export function StepCard({
     tasks,
     words,
   );
-  const thin = ways.filter((u) => check[u].thin); // the ways with too little
-  const widen = thin.filter((u) => check[u].widen); // … where the whole subject has enough (else no button that fails)
+  const thin = ways.filter((u) => check[u].thin);
+  const widen = thin.filter((u) => check[u].widen);
   const wideFor = (use: ScopeUse) => wide && widen.includes(use);
   const onlySheet = thin.length === 1 && thin[0] === 'sheet';
-  const wideSheetOnly = widen.length === 1 && widen[0] === 'sheet'; // after the click: says what was widened, not what is thin
+  const wideSheetOnly = widen.length === 1 && widen[0] === 'sheet';
   const withIbis = (mode: 'learn' | 'test' = 'learn') =>
     run(() =>
       startTutor(
@@ -146,8 +132,7 @@ export function StepCard({
       ).then((e) => e || ''),
     );
   const makeSheet = run(() => ibis.createWorksheet(profile.id, { stepId: step.id, wholeSubject: wideFor('sheet') }));
-  // «Auf Papier»: the step is done on a printed sheet. The sheet stays linked to the step.
-  const [making, setMaking] = useState(false); // the sheet for «Auf Papier» is being made
+  const [making, setMaking] = useState(false);
   const toPaper = run(async () => {
     setMaking(true);
     try {
@@ -160,13 +145,13 @@ export function StepCard({
   const open = !done && step.status !== 'skipped';
   const focusItems = [...new Set(step.focus.map(tidy).filter(Boolean))];
   const [moving, setMoving] = useState(false);
-  // «Verschieben»: the keyboard focus goes to the date field that just appeared (after the menu gave it back)
   const moveBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) setMoving(false);
-  }, [open]); // ticked off or skipped: nothing to move any more
+  }, [open]);
   useEffect(() => {
     if (!moving) return;
+    // Why: setTimeout, so the focus moves only after the menu has given it back.
     const t = setTimeout(() => moveBox.current?.querySelector<HTMLButtonElement>('button')?.focus());
     return () => clearTimeout(t);
   }, [moving]);
@@ -265,11 +250,7 @@ export function StepCard({
           <Meta>
             {subject && (
               <TopicPath>
-                <ScopePath
-                  subject={subject}
-                  scope={scope}
-                  whole={step.kind !== 'homework'} /* homework practises nothing */
-                />
+                <ScopePath subject={subject} scope={scope} whole={step.kind !== 'homework'} />
               </TopicPath>
             )}
             {STEP[step.kind].label !== step.title && (

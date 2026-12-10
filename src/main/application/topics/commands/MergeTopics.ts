@@ -1,5 +1,3 @@
-// MergeTopics.ts – The kid merges a topic into another one of the same subject. The old topic stays as a pointer;
-// words, tasks, jobs, goals and plan steps follow TopicMerged (eventHandlers/), so the files stay tidy.
 import { z } from 'zod';
 
 import type { TopicProps } from '../../../domain/topics/types.ts';
@@ -11,7 +9,6 @@ import { checkTopicId } from '../topicId.ts';
 const schema = z.object({ kidId, topicId: text(60), intoId: text(60) });
 type Input = z.output<typeof schema>;
 
-// The topics the ids led to (an id may have been merged before).
 export type MergedTopics = { from: TopicProps; into: TopicProps };
 
 export const MergeTopicsCommand = defineCommand<MergedTopics>()('MergeTopics', schema, { contentLock: () => true });

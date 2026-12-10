@@ -1,4 +1,3 @@
-// RequestLoggingBehavior.test.ts – What the RequestLogging behavior logs and how it turns errors into messages (ADR-002).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

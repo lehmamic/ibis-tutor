@@ -1,9 +1,3 @@
-// avatarDrawer.ts – Draws an avatar from a description, without the internet.
-//
-// Ibis looks for keywords (animal, colours, accessories, place) and builds an SVG picture from them,
-// like building with Lego. If Claude Code is available, Claude draws a real picture as well.
-// The kid's text itself never goes into the picture, only the recognised building blocks.
-
 import { avatarUrl as svgToUrl } from '../../../shared/views/avatars.ts';
 
 type Rule = [RegExp, string];
@@ -94,6 +88,7 @@ const SCENES: Record<string, [string, string, string]> = {
 };
 const matches = (list: Rule[], text: string): string[] => list.filter(([re]) => re.test(text)).map(([, v]) => v);
 
+// Why: the kid's text never goes into the SVG, only the recognised building blocks.
 export function drawAvatar(description: string, variant: number): { url: string; found: string[] } {
   const text = description.toLowerCase();
   const figures = matches(RULES.figure, text),
@@ -132,8 +127,9 @@ export function drawAvatar(description: string, variant: number): { url: string;
   return { url: svgToUrl(svg), found };
 }
 
-// Make a photo square and small (160×160), so the profile file stays small.
-export function shrinkPhoto(file: File, size = 160): Promise<string> {
+const SMALL_PROFILE_PHOTO_PIXELS = 160;
+
+export function shrinkPhoto(file: File, size = SMALL_PROFILE_PHOTO_PIXELS): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image(),
       url = URL.createObjectURL(file);

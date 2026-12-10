@@ -1,4 +1,3 @@
-// events.ts – Worksheets: the kid makes one by hand, and Claude's check of a returned sheet (the app).
 import type { DomainEvent } from '../DomainEvent.ts';
 
 export interface WorksheetMade extends DomainEvent {
@@ -16,7 +15,6 @@ export interface WorksheetCheckFailed extends DomainEvent {
   error: string;
 }
 
-// unsure: the task numbers Claude could not read. step: the plan step it did, found by the app (ticked off now).
 export interface WorksheetChecked extends DomainEvent {
   type: 'WorksheetChecked';
   sheetId: string;

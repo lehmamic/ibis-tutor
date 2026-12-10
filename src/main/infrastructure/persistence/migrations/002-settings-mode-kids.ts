@@ -1,8 +1,5 @@
-// v1 → v2: The app can be used by kids (with a parents' profile and password) or by adults (no password).
-// The very first start asks. Folders from before already have a password or kids: they are for kids.
-// Shipped with 1.0.0-alpha.4. Never change this file; a fix is a new migration.
-//
-// Safe to run twice: a settings.json that already has a mode is left as it is.
+// Why never change this file: it shipped with 1.0.0-alpha.4; a fix is a new migration.
+// Why safe to run twice: a settings.json that already has a mode is left as it is.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -32,7 +29,8 @@ export const settingsModeKids: Migration = {
     const raw = await readJson<unknown>(file, null);
     const settings = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
     if (settings.mode === 'kids' || settings.mode === 'adults') return;
-    if (!(await exists(path.join(home, 'parents.json'))) && !(await hasKids(home))) return; // a new folder: the first start asks
+    // Why no mode for a new folder: the first start asks.
+    if (!(await exists(path.join(home, 'parents.json'))) && !(await hasKids(home))) return;
     await writeJson(file, { ...settings, mode: 'kids' });
     log('settings.json: mode kids');
   },

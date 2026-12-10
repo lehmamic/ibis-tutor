@@ -1,5 +1,3 @@
-// ReadKidFile.ts – The window reads one of a kid's files (only those in KidFiles). It never writes them: every change goes
-// through a command that reads the file fresh under its lock.
 import { z } from 'zod';
 
 import type { KidFileName, KidFiles } from '../../../../shared/contracts/kidFiles.ts';

@@ -1,4 +1,3 @@
-// DeleteAppointment.test.ts – An exam entered as an appointment, and deleting it through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

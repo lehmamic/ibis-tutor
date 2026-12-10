@@ -1,4 +1,3 @@
-// UpdatePlanStep.test.ts – Moving, ticking off and opening a plan step through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,5 +1,3 @@
-// view.ts – The screen of a practice alone (PracticeView), made from the running practice. The solution of a task
-// shows only once the task is over.
 import type { PracticeTaskView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry, starsOf } from '../../domain/practice/Practice.ts';

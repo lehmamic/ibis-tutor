@@ -1,5 +1,3 @@
-// practiceChannels.ts – The practice:* channels of the window for a practice alone. Each one only sends its command:
-// the window sends what the kid did (start, an answer, «Weiter», the end), never a result, stars or a level.
 import type { PracticeAnswerView, PracticeEndView } from '../../../shared/views/practice.ts';
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { FinishPracticeCommand } from '../../application/practice/commands/FinishPractice.ts';
@@ -8,6 +6,7 @@ import { StartPracticeCommand } from '../../application/practice/commands/StartP
 import { SubmitAnswerCommand } from '../../application/practice/commands/SubmitAnswer.ts';
 import { fields, id, type Register } from './channels.ts';
 
+// Why: the window sends only what the kid did, never a result, stars or a level; the app decides those.
 export function registerPracticeChannels(register: Register, mediator: Mediator): void {
   register('practice:start', (kidId, start) => {
     const { subjectId, mode, stepId, goalId, topicId, wholeSubject } = fields(start);
@@ -36,7 +35,6 @@ export function registerPracticeChannels(register: Register, mediator: Mediator)
   });
 }
 
-// At start: a practice alone that a crash left is saved (what was answered counts, no step is ticked).
 export async function recoverPracticeAlone(mediator: Mediator, kidId: string): Promise<boolean> {
   return !!(await mediator.send(FinishPracticeCommand, { kidId, kind: 'alone', recovered: true }));
 }

@@ -1,4 +1,3 @@
-// index.ts – The behaviors in the order of ADR-002. The composition root builds the mediator with this chain.
 import type { IAccessContext } from '../abstractions/IAccessContext.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IDataFolder } from '../abstractions/IDataFolder.ts';

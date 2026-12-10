@@ -1,4 +1,3 @@
-// palette.test.ts – The palette of the app gives a colour to every new subject.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

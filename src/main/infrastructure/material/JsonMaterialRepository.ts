@@ -1,5 +1,3 @@
-// JsonMaterialRepository.ts – The kid's material entries in material.json, each with its job from the job repository
-// (which saves the job). The only code that writes material.json: new entries and withdrawn ones that had no job.
 import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
 import type { IMaterialRepository } from '../../application/abstractions/IMaterialRepository.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';

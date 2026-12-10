@@ -1,4 +1,3 @@
-// ApproveJob.test.ts – Adults approve their own material through the mediator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,7 +1,3 @@
-// RecordWorksheetCheck.ts – Claude read a returned sheet and the sheet judged it (Worksheet.read): the result is saved
-// like a practice session (stars, stumbling blocks) and ticks off the plan step. A free sheet (made without a step)
-// does the next open step whose scope holds all its tasks (stepForSheet). Sent by the job that checks the sheet.
-// null: the sheet is gone or was checked already (e.g. before a crash).
 import { z } from 'zod';
 
 import { sheetTopic } from '../../../../shared/views/topics.ts';
@@ -54,12 +50,12 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
         matched = { id: step.id, title: step.title };
       }
     }
-    const topic = sheetTopic(topics, sheet.state, tasks); // the session counts for the sheet's topic (shared/topics.ts)
+    const topic = sheetTopic(topics, sheet.state, tasks);
     const session = sheet.session(items as WorksheetItemResult[], this.deps.clock.now(), topic?.id);
     const file = await this.deps.files.saveSession(kidId, session);
     (await this.deps.progress.load(kidId)).record(session, this.deps.clock.today());
     const count = sheet.recordCheck(items as WorksheetItemResult[], file, matched);
-    const step = sheet.state.stepId ? goals.step(sheet.state.stepId) : undefined; // a step deleted meanwhile is left alone
+    const step = sheet.state.stepId ? goals.step(sheet.state.stepId) : undefined;
     if (step) {
       step.update(
         { status: 'done', result: { right: count.right, total: count.total, worksheetId: sheetId } },

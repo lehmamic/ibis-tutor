@@ -1,4 +1,3 @@
-// ProfileDialog.tsx – "Profil bearbeiten": a kid changes nickname and picture (the rest is up to the parents).
 import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';

@@ -1,8 +1,3 @@
-// InboxList.tsx – What Claude made from material, waiting to be approved.
-// Shown on the Material page (for the kid) and in the parents' profile (tab «Freigaben»).
-// Approving needs the parents' password; on the Material page we ask for it right here.
-// Adults approve nothing: their material is taken over by itself (ApproveJob), so they only see how far it is.
-// Files uploaded together are one material: one row, one approval, one subject and topic for all of them.
 import { styled } from 'next-yak';
 import { useState } from 'react';
 
@@ -38,7 +33,6 @@ const Steps = styled.ul`
   }
 `;
 
-// Adults: «waiting» lasts only a moment (or until the next start, if taking it over failed).
 const ADULTS: Partial<typeof STATUS> = {
   waiting: { label: 'wird übernommen' },
   approved: { label: 'bereit zum Üben', tone: 'good' },
@@ -55,16 +49,14 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
   const { profile, subjects, topics, allTopics, material, reload } = useKid();
   const filesOf = (job: Job) => material.find((m) => m.id === job.materialId)?.files ?? [];
   const adults = useAdults();
-  // «› Dezimalzahlen», or «› Unité 3 (neues Thema)» when the topic is made on approval
   const topicLabel = (job: Job) => {
-    const name = canonicalTopic(allTopics, job.topicId)?.name; // a merged topic: the one it went into
+    const name = canonicalTopic(allTopics, job.topicId)?.name;
     return name ? ' › ' + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : '';
   };
   const [error, setError] = useState('');
   const [needPassword, setNeedPassword] = useState<null | { job: Job; approve: boolean }>(null);
 
   async function decide(job: Job, approve: boolean) {
-    // A new subject typed in the field is saved as the job's suggestion (correct); adults take the app's name.
     const name = adults ? newSubjectName(job) : job.suggestedSubject;
     const r = await ibis.decide(
       profile.id,
@@ -72,7 +64,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
       approve,
       approve && !job.subjectId && name ? { name, color: adults ? '' : SUBJECT_COLORS.teal } : undefined,
     );
-    if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error); // the parents' area is locked
+    if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error);
     setError('');
     void reload();
   }
@@ -104,10 +96,8 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
               {job.topics?.length ? ' · ' + job.topics.join(', ') : ''} ·{' '}
               {new Date(job.created).toLocaleString('de-CH')}
             </Muted>
-            {/* Adults correct the subject after it was taken over (their material does not wait). */}
             {job.materialId && (adults ? job.status === 'approved' : job.status === 'waiting') && (
               <Row>
-                {/* Choose one in the list, or type a new name (made on approval). */}
                 <Combobox
                   aria-label="Fach"
                   small
@@ -214,7 +204,6 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                 >
                   Nochmals versuchen
                 </Button>
-                {/* Adults: away with it, so it does not stay in the Material badge. */}
                 {adults && job.materialId && (
                   <Button $small $variant="quiet" onClick={() => withdraw(job.materialId!)}>
                     Verwerfen
@@ -241,7 +230,6 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
   );
 }
 
-// Asks for the parents' password right here, so they don't have to open the parents' profile first.
 function ParentUnlock({ onUnlocked }: { onUnlocked: () => void }) {
   const [pw, setPw] = useState('');
   const [wrong, setWrong] = useState(false);

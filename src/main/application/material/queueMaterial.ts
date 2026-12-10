@@ -1,7 +1,3 @@
-// queueMaterial.ts – New material (files uploaded together, or a text) and its job, saved by the command; Claude reads
-// it after the save (JobQueued). Nobody has to choose a subject first: Claude finds subject and topic. Uploaded from
-// a subject or topic page, the material keeps that subject and topic: checked here, so a subject or topic that is
-// gone is an error the page shows (a merged topic leads to the one that took over).
 import type { MaterialContext } from '../../../shared/contracts/inputs.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
 import { KidError } from '../../domain/KidError.ts';
@@ -34,7 +30,7 @@ export function chosenPlace(subjects: SubjectList, topics: TopicBook, context?: 
   };
 }
 
-// The subject and topic of new exercises. Always one topic: exercises without one would land in no chapter.
+// Why always one topic: exercises without one would land in no chapter.
 export function exercisesPlace(subjects: SubjectList, topics: TopicBook, subjectId: string, topicId: string) {
   const subject = subjects.byId(subjectId);
   if (!subject) throw new KidError('Fach nicht gefunden');
@@ -63,7 +59,9 @@ export async function queueMaterial(
     jobId: id,
     created,
   };
-  const title = text ? text.slice(0, 40) : uploadedName(files[0]) + (files.length > 1 ? ` (+${files.length - 1})` : ''); // until Claude gives it a title
+  const placeholderTitle = text
+    ? text.slice(0, 40)
+    : uploadedName(files[0]) + (files.length > 1 ? ` (+${files.length - 1})` : '');
   const job = MaterialJob.queue<Job>(
     kidId,
     {
@@ -75,7 +73,7 @@ export async function queueMaterial(
       subjectId: '',
       subject: '',
       ...given,
-      title,
+      title: placeholderTitle,
       status: 'running',
       created,
     },

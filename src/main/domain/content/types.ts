@@ -1,4 +1,3 @@
-// types.ts – The saved shape of words and exercises (words.json, tasks.json).
 import type { SubjectId } from '../kids/types.ts';
 
 export type Word = {

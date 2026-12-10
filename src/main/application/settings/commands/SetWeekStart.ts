@@ -1,4 +1,3 @@
-// SetWeekStart.ts – The first day of the week in the calendars (0 = Sunday, 1 = Monday … 6 = Saturday).
 import { z } from 'zod';
 
 import type { SettingsView } from '../../../../shared/views/settings.ts';

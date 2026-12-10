@@ -1,11 +1,8 @@
-// createMediator.ts – The mediator: finds the handler of a request type and runs the request through the
-// behaviors, in the order given, then the handler.
 import type { AnyRequestType, Mediator, RequestHandler, RequestType } from '../abstractions/Mediator.ts';
 import type { Behavior, Next } from './Behavior.ts';
 
 export type Registration = readonly [AnyRequestType, RequestHandler<never, unknown>];
 
-// Keeps the request type and its handler together, so a wrong pair does not compile.
 export const register = <TInput, TResponse, TRaw>(
   type: RequestType<TInput, TResponse, TRaw>,
   handler: RequestHandler<TInput, TResponse>,

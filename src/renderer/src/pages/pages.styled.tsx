@@ -1,4 +1,3 @@
-// pages.styled.tsx – How the pages look (lists, the week, stats …). The pages themselves are in the other files here.
 import { styled } from 'next-yak';
 
 import { WIDE } from '../theme/breakpoints.ts';
@@ -40,7 +39,6 @@ export const Stat = styled.div`
   }
 `;
 
-// One line in a list (a to-do, an appointment …), with a dashed line between lines
 export const ListRow = styled.div<{ $columns?: string }>`
   display: grid;
   grid-template-columns: ${({ $columns }) => $columns || '26px 1fr auto'};
@@ -61,8 +59,6 @@ export const ListRow = styled.div<{ $columns?: string }>`
   }
 `;
 
-// One printed worksheet: icon, title with its facts, and the buttons. In a narrow column the buttons
-// move below the text instead of squeezing the title into a thin strip.
 export const SheetRow = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -160,7 +156,7 @@ export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
     -webkit-box-orient: vertical;
     overflow: hidden;
     font-weight: 600;
-    hyphens: auto; /* German words are split at syllables, not anywhere */
+    hyphens: auto;
     overflow-wrap: break-word;
   }
   &[data-done='true'] b {
@@ -172,7 +168,6 @@ export const Slot = styled.button<{ $color: string; $exam?: boolean }>`
   }
 `;
 
-// The little bars "minutes per day" on the overview
 export const LoadChart = styled.div`
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -272,7 +267,6 @@ export const DropZone = styled.label<{ $over?: boolean }>`
   cursor: pointer;
 `;
 
-// A learning goal: title, date and how far you are.
 export const GoalCardBox = styled.article<{ $color: string }>`
   display: flex;
   flex-direction: column;
@@ -299,7 +293,6 @@ export const GoalCardBox = styled.article<{ $color: string }>`
   min-width: 0;
 `;
 
-// Steps one under the other, with a line like a path between them.
 export const Timeline = styled.ol`
   list-style: none;
   margin: 0;
@@ -310,7 +303,6 @@ export const Timeline = styled.ol`
   gap: var(--space-3);
 `;
 
-// The top of «Lernplan»: title on the left, «+ Lernziel», «Hausaufgabe», «Freie Tage» on the right.
 export const PlanHead = styled.header`
   display: flex;
   flex-wrap: wrap;
@@ -319,7 +311,6 @@ export const PlanHead = styled.header`
   gap: var(--space-3) var(--space-5);
 `;
 
-// The goals: one column, or two side by side when the window is very wide.
 export const GoalGrid = styled.div`
   display: grid;
   gap: var(--space-5);
@@ -327,7 +318,6 @@ export const GoalGrid = styled.div`
   grid-template-columns: repeat(auto-fit, minmax(min(var(--goal-min), 100%), 1fr));
 `;
 
-// «Arbeitsblätter» and the button for a new sheet on one line.
 export const SheetsHead = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -337,7 +327,6 @@ export const SheetsHead = styled.div`
   margin-top: var(--space-2);
 `;
 
-// «Heute» on a wide window: steps on the left, goals and the week on the right.
 export const TodayColumns = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr);

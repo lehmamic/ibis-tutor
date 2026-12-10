@@ -1,4 +1,3 @@
-// kids.ts – An in-memory stand-in for the profiles (profile.json per kid), as a unit of work participant.
 import type { IProfileRepository } from '../../src/main/application/abstractions/IProfileRepository.ts';
 import { KidError } from '../../src/main/domain/KidError.ts';
 import { KidProfile } from '../../src/main/domain/kids/KidProfile.ts';

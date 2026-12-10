@@ -1,7 +1,3 @@
-// CorrectMaterial.ts – Subject, topic, tags or goal of material are corrected: by the kid while it waits for approval, by
-// the parents always (MaterialEntry.correct). Approved material takes its words and tasks along, the subject it left
-// gives up its count (and goes when it was made only for that material and nothing uses it any more), and the topic
-// it left may go away (leaveTopic). Ibis hears what the kid changed.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
@@ -66,10 +62,10 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
       }
     }
     if (done.moveTo) {
-      topics.reopen(done.moveTo); // material moved in: current again
+      topics.reopen(done.moveTo);
       topics.materialMoved(input.materialId, done.moveTo, done.left);
     }
-    // the topics it left: one rule for every way (leaveTopic), told where the material went, so goals and steps follow
+    // Why tell where the material went: goals and steps about the topic it left follow it.
     for (const topicId of new Set([done.left, done.oldTopic])) {
       if (topicId && topicId !== job.topicId)
         await leaveTopic(this.deps.topicContent, topics, async () => goals, topicId, job.topicId, job.id);

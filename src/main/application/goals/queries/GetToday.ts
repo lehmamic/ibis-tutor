@@ -1,4 +1,3 @@
-// GetToday.ts – Today's open steps of a kid, as Ibis sees them.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

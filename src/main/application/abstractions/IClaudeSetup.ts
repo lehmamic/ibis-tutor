@@ -1,4 +1,3 @@
-// IClaudeSetup.ts – Claude Code and Python for the skills on this computer: checking, installing, logging in.
 import type { ToolsView } from '../../../shared/views/setup.ts';
 
 export interface IClaudeSetup {

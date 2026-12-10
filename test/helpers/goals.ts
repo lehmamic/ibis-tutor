@@ -1,5 +1,3 @@
-// goals.ts – The goal use cases as plain functions over the mediator, for the tests that drive the app the way
-// its entry points do (each call sends one command or query with its actor).
 import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
 import { AddAppointmentCommand } from '../../src/main/application/goals/commands/AddAppointment.ts';
 import { AddGoalCommand } from '../../src/main/application/goals/commands/AddGoal.ts';
@@ -55,7 +53,6 @@ export const updateGoal = (
 export const dropGoal = (kidId: string, goalId: string, by: Actor): Promise<void> =>
   mediatorFor(by).send(RemoveGoalCommand, { kidId, goalId });
 
-// Ibis writes the plan of one goal from today on. Done and skipped steps stay.
 export const planGoal = (kidId: string, goalId: string, steps: NewStep[]): Promise<PlanStep[]> =>
   mediatorFor('ibis').send(PlanGoalCommand, { kidId, goalId, steps });
 
@@ -74,7 +71,6 @@ export const addAppointment = (
 export const deleteAppointment = (kidId: string, appointmentId: string): Promise<void> =>
   mediatorFor('kid').send(DeleteAppointmentCommand, { kidId, appointmentId });
 
-// For Ibis: a short overview (get_overview).
 export const goalsOverview = (kidId: string): Promise<PlanOverview> => mediatorFor('app').send(GetPlanQuery, { kidId });
 
 export const setDayTimes = (kidId: string, days: Record<string, unknown>, by: Actor) =>

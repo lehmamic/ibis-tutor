@@ -1,5 +1,3 @@
-// TopicBookSessions.ts – The unit of work part of a topic repository (AggregateSessions). Where the file lives is
-// up to the subclass.
 import type { ITopicRepository } from '../../application/abstractions/ITopicRepository.ts';
 import { TopicBook, type TopicFiles } from '../../domain/topics/TopicBook.ts';
 import { AggregateSessions } from './AggregateSessions.ts';

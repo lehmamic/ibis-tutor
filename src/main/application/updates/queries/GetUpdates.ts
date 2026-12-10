@@ -1,4 +1,3 @@
-// GetUpdates.ts – Whether an update is there and how updates work. Everyone sees it; null while the data folder is missing.
 import { z } from 'zod';
 
 import type { UpdateView } from '../../../../shared/views/settings.ts';

@@ -1,6 +1,3 @@
-// DataFolderBehavior.ts – Nothing runs while the chosen data folder is missing (it would make a new, empty folder
-// there), and nothing changes while the app moves to another folder (the change would stay in the old one).
-// A request with folder "none" does not touch the data folder: it runs anyway.
 import { KidError } from '../../domain/KidError.ts';
 import type { IDataFolder } from '../abstractions/IDataFolder.ts';
 import type { AnyRequestType } from '../abstractions/Mediator.ts';
@@ -18,6 +15,8 @@ export class DataFolderBehavior implements Behavior {
 
   handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
     if (type.folder === 'none') return next(input);
+    // Why: a request while the folder is missing would make a new, empty folder there, and a change while it moves
+    // would stay in the old one.
     if (this.folder.missing) return Promise.reject(new KidError(FOLDER_MISSING));
     if (this.folder.moving && type.kind === 'command') return Promise.reject(new KidError(FOLDER_MOVING));
     return next(input);

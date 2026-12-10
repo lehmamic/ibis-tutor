@@ -1,5 +1,3 @@
-// addGoal.ts – Adding a goal, shared by AddGoal and AddAppointment (an exam entered as an appointment is a goal).
-// It runs inside the caller's unit of work.
 import { Goal } from '../../domain/goals/Goal.ts';
 import { DATE, type GoalKind, type GoalProps, type PlanStepProps } from '../../domain/goals/types.ts';
 import { KidError } from '../../domain/KidError.ts';
@@ -7,7 +5,6 @@ import type { GoalDeps } from './GoalDeps.ts';
 import { fallbackSteps } from './planRules.ts';
 import { goalTopics, withNames } from './stepTopics.ts';
 
-// What comes in an exam: one line each (e.g. "Seiten 74–90", "Wörter zur Familie").
 export const MAX_TOPIC_LINES = 15;
 export const SUBJECT_GONE = 'Dieses Fach gibt es nicht. Lade die Seite neu.';
 
@@ -25,7 +22,7 @@ export type AddedGoal = { goal: GoalProps; steps: PlanStepProps[] };
 
 export const topicLines = (lines: string[]): string[] => lines.filter(Boolean).slice(0, MAX_TOPIC_LINES);
 
-// names: topics the kid typed in the goal form; they are made only now, after every check.
+// Why: the typed topic names are made only after every check, so a goal that fails makes no topic.
 export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[]): Promise<AddedGoal> {
   const { kidId, subject, kind } = input;
   if (!(await deps.subjects.exists(kidId, subject))) throw new KidError(SUBJECT_GONE);

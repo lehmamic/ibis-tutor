@@ -1,5 +1,3 @@
-// materialChannels.ts – The material:*, exercises:make and inbox:list|retry channels of the window, and the
-// worksheets:* channels. Each one only sends its request; Claude works in the background.
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
 import { CorrectMaterialCommand } from '../../application/material/commands/CorrectMaterial.ts';

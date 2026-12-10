@@ -1,8 +1,8 @@
-// StorageLockManager.ts – The kid's locks of storage.ts, so old code that still locks by hand and the UnitOfWork
-// wait for each other. Content before plan, the profile last.
 import type { ILockManager, LockScope } from '../../application/abstractions/ILockManager.ts';
 import { locked, planLock, practiceLock, profileLock } from './storage.ts';
 
+// Why storage.ts locks in a fixed order: old code that still locks by hand and the unit of work wait for each
+// other, and taking them always content, plan, profile avoids a deadlock.
 const ORDER: LockScope[] = ['content', 'plan', 'profile'];
 const KEYS: Record<LockScope, (kidId: string) => string> = {
   content: practiceLock,

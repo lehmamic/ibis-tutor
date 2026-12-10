@@ -1,12 +1,3 @@
-// IbisSessions.ts – Ibis for every kid: one IbisHost per kid, all sharing one MCP server.
-//
-//   user interface ──(window.ibis.ibisSay …)──▶ IbisHost ──(message)──▶ Claude Code
-//         ▲                                        ▲                       │
-//         └────────────(panel view, page)──────────┴──(MCP tools, HTTP)────┘
-//
-// See host.ts for how conversations ("episodes") are cut, and docs/architecture.md. An MCP tool sends a request;
-// its handler finds the episode again with talk() or practice() by the token the tool came with.
-
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
@@ -23,22 +14,22 @@ import type { TalkEpisode } from './TalkEpisode.ts';
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
   openPage: (kidId: string, page: IbisPage, focus?: string) => void;
-  print: (html: string) => Promise<Buffer>; // HTML → PDF (an invisible window in the engine room)
+  print: (html: string) => Promise<Buffer>;
   openFile: (file: string) => void;
-  news: () => void; // data changed: the screen loads again
-  recheckClaude: () => void; // Ibis did not answer or answers again: the setup checks
+  news: () => void;
+  recheckClaude: () => void;
 };
 
 export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
   readonly #screen: Screen;
-  readonly #hosts = new Map<string, IbisHost>(); // kid id → host
-  readonly #starting = new Map<string, Promise<IbisHost>>(); // a host being made (two calls at once must get the same one)
+  readonly #hosts = new Map<string, IbisHost>();
+  // Why: two calls at once must get the same host.
+  readonly #starting = new Map<string, Promise<IbisHost>>();
 
   constructor(tools: RegisterTools, screen: Screen) {
     this.#server = new IbisServer(tools);
     this.#screen = screen;
-    // Events the app writes go straight to Ibis when it is talking (else into events.jsonl).
     setEventSink((kidId, text) => this.#hosts.get(kidId)?.appEvent(text) ?? false);
   }
 
@@ -54,7 +45,8 @@ export class IbisSessions implements IIbisSessions {
   }
 
   async #makeHost(kidId: string): Promise<IbisHost> {
-    if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden'); // e.g. a deleted profile: no new folder
+    // Why: a deleted profile must not get a new folder.
+    if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden');
     await this.#server.start();
     const screen = this.#screen;
     const h = new IbisHost(kidId, {
@@ -66,9 +58,10 @@ export class IbisSessions implements IIbisSessions {
       news: () => screen.news(),
       recheckClaude: () => screen.recheckClaude(),
       server: this.#server,
+      // Why: a getter, read at every new conversation, so a change in the settings counts right away.
       get model() {
         return claudeModel();
-      }, // read at every new conversation: a change in the settings counts right away
+      },
     });
     this.#hosts.set(kidId, h);
     return h;
@@ -86,7 +79,7 @@ export class IbisSessions implements IIbisSessions {
     return episode;
   }
 
-  // A deleted profile: its Ibis stops talking (also one that is still being made).
+  // Why: a host that is still being made must stop too.
   stop(kidId: string): void {
     this.#hosts.get(kidId)?.close();
     this.#hosts.delete(kidId);

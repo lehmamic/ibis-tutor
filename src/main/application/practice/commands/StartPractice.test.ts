@@ -1,5 +1,3 @@
-// StartPractice.test.ts – Starting a practice through the mediator, with in-memory repositories: the main process
-// chooses the tasks from the scope and keeps the practice before.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

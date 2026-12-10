@@ -1,6 +1,3 @@
-// material.ts – The material use cases as the file tests use them: commands sent through a mediator wired with the
-// real repositories (IBIS_HOME), the real job runner (a fake "claude" on PATH answers) and its start after the save.
-// Import it after IBIS_HOME is set.
 import { z } from 'zod';
 
 import { defineCommand } from '../../src/main/application/abstractions/Mediator.ts';
@@ -51,7 +48,6 @@ import { FakeActor } from './goals.ts';
 export { materialList };
 export const materialOverview = (kidId: string) => fileMaterialStore.overview(kidId);
 
-// Material whose files are in material/ already (the upload itself is UploadMaterial's): queued like an upload.
 const ReadFiles = defineCommand<Job>()(
   'ReadFiles',
   z.object({ kidId: z.string(), files: z.array(z.string()), context: z.unknown() }),
@@ -109,7 +105,6 @@ function mediator(by: 'kid' | 'parents' | 'ibis', notify: () => void = () => {})
   );
 }
 
-// The job a command queued: the one that was not in the inbox before.
 async function queued(kidId: string, send: () => Promise<unknown>): Promise<Job> {
   const before = new Set((await inbox(kidId)).map((j) => j.id));
   await send();
@@ -155,7 +150,6 @@ export function withdrawMaterial(kidId: string, materialId: string): Promise<tru
   return mediator('parents').send(WithdrawMaterialCommand, { kidId, materialId });
 }
 
-// The subject and topic of new exercises, checked as MakeExercises does.
 export async function checkExercises(kidId: string, subjectId: string, topicId: string) {
   const { subject, topic } = exercisesPlace(
     await new JsonSubjectRepository().read(kidId),
@@ -166,7 +160,6 @@ export async function checkExercises(kidId: string, subjectId: string, topicId: 
   return { subject, topic: { ...topic.state } };
 }
 
-// A material entry written as test setup (its job is written by the test).
 export async function addEntryNow(
   kidId: string,
   source: { source: 'file' | 'text'; files?: string[]; text?: string },
@@ -184,7 +177,6 @@ export async function addEntryNow(
   return entry;
 }
 
-// The topic a material left may go away now (leaveTopic), in a unit of work of its own.
 export async function dropIfEmpty(kidId: string, topicId: string | undefined): Promise<void> {
   const topics = new JsonTopicRepository(),
     goals = new JsonGoalRepository();
@@ -203,7 +195,6 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   }
 }
 
-// The kid adds a subject on the Fächer page (AddSubject).
 export async function addSubject(kidId: string, input: { name: string; book?: string; color?: string }) {
   const { AddSubjectCommand, AddSubjectCommandHandler } =
     await import('../../src/main/application/subjects/commands/AddSubject.ts');

@@ -1,6 +1,3 @@
-// Practice.test.ts – The rules of a running practice (domain/practice), the same for practising alone and with
-// Ibis: tries, stars, «right», the mistake tag, the level in mixed, the flashcard that comes back, the session it
-// becomes and the file it is kept in. No files, no UI.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -67,7 +64,7 @@ test('an empty answer uses no try and says so', () => {
   const out = p.answer('   ');
   assert.deepEqual([out.counted, out.hint, p.current!.attempts.length], [false, WRITE_SOMETHING, 0]);
   const choice = alone([task('c', { kind: 'choice', choices: ['x', 'y'], solutions: ['x'] })]);
-  assert.equal(choice.answer('').counted, true); // a choice has no empty answer
+  assert.equal(choice.answer('').counted, true);
 });
 
 test('an answer to a task that is over counts nothing', () => {
@@ -80,10 +77,10 @@ test('an answer to a task that is over counts nothing', () => {
 test('«right» means right on the first try; the mistake tag is the first tagged wrong try, else the topic', () => {
   const p = alone([task('a'), task('b'), task('c')]);
   p.answer('la mere');
-  p.answer('la mère'); // Akzent, then right on the second try
+  p.answer('la mère');
   p.next();
   p.answer('xyz');
-  p.answer('qqq'); // "Wort" has a tag too
+  p.answer('qqq');
   p.next();
   p.answer('la mère');
   const s = p.toSession('2026-12-07T10:30:00.000Z')!;
@@ -110,7 +107,7 @@ test('mixed: the level goes up after 2 right and down after 2 wrong', () => {
   p.next();
   p.answer('x');
   assert.equal(p.answer('x').levelChange, 'down');
-  assert.equal(p.levelChange, undefined); // back where it started
+  assert.equal(p.levelChange, undefined);
 });
 
 test('flashcards: a word that was not right comes back once at the end', () => {
@@ -124,7 +121,7 @@ test('flashcards: a word that was not right comes back once at the end', () => {
   assert.equal(p.current!.task.wordId, 'w1');
   p.answer('x');
   p.answer('y');
-  assert.equal(p.left, 0); // not a third time
+  assert.equal(p.left, 0);
   assert.ok(!p.next());
   assert.equal(p.toSession('2026-12-07')!.mode, 'flashcards');
 });
@@ -153,8 +150,8 @@ test('with Ibis: a task left open after a try counts as not right, and the test 
   p.finish();
   const s = p.toSession('2026-12-07', { summary: 'Gut', stepId: 's-1' })!;
   assert.deepEqual([s.mode, s.correct, s.total, s.summary, s.stepId], ['tutor', 1, 2, 'Gut', 's-1']);
-  assert.equal(s.tasks[1].taskId, 'a'); // a variant counts for its task
-  assert.deepEqual(p.takeEvents(), []); // Ibis was there: no event
+  assert.equal(s.tasks[1].taskId, 'a');
+  assert.deepEqual(p.takeEvents(), []);
 });
 
 test('a practice alone raises PracticeFinished once when it ends with answers', () => {

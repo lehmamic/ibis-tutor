@@ -1,6 +1,3 @@
-// FinishPractice.ts – A practice ends: alone at the end of the round or when the kid leaves it, with Ibis when Ibis
-// calls finish_session or the kid stops without Claude, and at the start for a practice a crash left (recovered).
-// Saves only what the practice counted (finishPractice.ts). null: there was no practice of this kind.
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -12,7 +9,6 @@ import { practiceKind } from './SubmitAnswer.ts';
 const schema = z.object({
   kidId,
   kind: practiceKind,
-  // With Ibis: 2–3 sentences for the parents, and the subject's new level (it moves at most one step).
   summary: text(600),
   level: z.number().int().min(1).max(5).optional(),
   recovered: z.boolean().optional().default(false),

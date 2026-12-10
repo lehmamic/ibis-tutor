@@ -1,4 +1,3 @@
-// updaterOrFail.ts – The updater, or a message: there is none while the data folder is missing.
 import { KidError } from '../../domain/KidError.ts';
 import type { IUpdater, IUpdates } from '../abstractions/IUpdater.ts';
 

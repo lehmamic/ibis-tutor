@@ -1,4 +1,3 @@
-// RemoveKid.ts – The parents delete a kid: its Ibis stops, and its folder moves to deleted/ (nothing is lost by mistake).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

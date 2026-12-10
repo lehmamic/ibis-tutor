@@ -1,11 +1,3 @@
-// Subjects.tsx – «Fächer»: all subjects, the topics of one subject, and one topic.
-//
-//   #subjects                 every subject as a card: its level, its current topics, the next exam
-//   #subjects/<subject>       the topics of a subject (current ones, done ones folded away)
-//   #subjects/<subject>/<topic>  one topic: how well it sits, what is inside, stumbling blocks, material, sheets
-//
-// Practising, worksheets and new exercises started on a topic page stay inside that topic.
-// Topics are changed by the engine room (ibis.addTopic …, see src/main/topics.ts), never written directly.
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -66,7 +58,6 @@ import { startTutor } from './Tutor.tsx';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => Math.round(x * 100);
 
-// The next exam of a subject (or of a topic, with `fits`).
 function nextExam(goals: Goal[], subjectId: string, fits: (g: Goal) => boolean = () => true): Goal | undefined {
   const now = today();
   return goals
@@ -78,7 +69,7 @@ const examLabel = (g: Goal) => `${g.title} · ${inDays(daysBetween(today(), g.ta
 export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?: string }) {
   const { subjects, allTopics } = useKid();
   const subject = subjects.find((s) => s.id === subjectId);
-  const found = canonicalTopic(allTopics, topicId); // a link to a merged topic opens the one that took over
+  const found = canonicalTopic(allTopics, topicId);
   const topic = found?.subject === subject?.id ? found : undefined;
   useEffect(() => {
     if (subject && topic && topic.id !== topicId) goTo(`subjects/${subject.id}/${topic.id}`);
@@ -88,7 +79,6 @@ export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?:
   return <Overview />;
 }
 
-// ---------- All subjects ----------
 const Levels = ({ level }: { level: number }) => (
   <LevelBoxes title={`Stufe ${level} von 5`} aria-label={`Stufe ${level} von 5`}>
     {[1, 2, 3, 4, 5].map((k) => (
@@ -96,7 +86,6 @@ const Levels = ({ level }: { level: number }) => (
     ))}
   </LevelBoxes>
 );
-// «75 % richtig» (beim ersten Versuch), or «noch nicht geübt»
 const RatePill = ({ rate }: { rate: number | null }) =>
   rate === null ? (
     <Pill $tone="past">noch nicht geübt</Pill>
@@ -108,7 +97,7 @@ function Overview() {
   const { profile, subjects, topics, tasks, words, goals, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
-  const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length; // only topics of subjects that still exist
+  const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length;
 
   return (
     <Stack>
@@ -208,7 +197,6 @@ function Overview() {
   );
 }
 
-// The engine room makes the subject (id, checks); a name that is there already comes back as an error.
 function NewSubject({
   onClose,
   onSave,
@@ -254,10 +242,8 @@ function NewSubject({
   );
 }
 
-// ---------- One subject: its topics ----------
-// Topics that are not current (GetTopicStats, RECENT_DAYS) move from the cards to the list «Frühere Themen».
-const LIST_SEARCH_FROM = 8; // from this many earlier topics, the list gets a search field
-const SUBJECT_PILLS = 3; // topics named on a subject card
+const LIST_SEARCH_FROM = 8;
+const SUBJECT_PILLS = 3;
 
 function SubjectPage({ subject }: { subject: Subject }) {
   const { profile, topics, allTopics, tasks, words, worksheets, reload } = useKid();
@@ -270,12 +256,12 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const earlier = own
     .filter((t) => !stats.isCurrent(t))
     .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w, tasks)); // the others are with their goal or topic
+  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !sheetTopic(allTopics, w, tasks));
   const n = {
     tasks: tasks.filter((t) => t.subject === subject.id).length,
     words: words.filter((w) => w.subject === subject.id).length,
   };
-  // Stumbling blocks of the subject that no topic shows (e.g. from material whose job file is gone): shown here, so none gets lost.
+  // Why: blocks no topic shows (e.g. from material whose job file is gone) are listed here, so none gets lost.
   const shownAtTopics = new Set(own.flatMap((t) => stats.blocks(t).fromSheets));
   const loose = subject.stumblingBlocks.filter((b) => !shownAtTopics.has(b));
   const makeSheet = async () => {
@@ -366,7 +352,6 @@ function SubjectPage({ subject }: { subject: Subject }) {
 
 type Stats = ReturnType<typeof useTopicStats>;
 
-// A topic, like a learning goal: title, how well it sits (bar), what is inside.
 function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats: Stats }) {
   const tasks = stats.ofTopic(topic),
     words = stats.wordsOf(topic),
@@ -425,7 +410,6 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
   );
 }
 
-// Earlier topics: one short line each (newest first), folded away. With many, a search field.
 function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats; open: boolean }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -477,7 +461,6 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
   );
 }
 
-// ---------- One topic ----------
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const { profile, topics, allTopics, cards, worksheets, inbox, reload, tasks: allTasks } = useKid();
   const stats = useTopicStats();
@@ -485,14 +468,14 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [asked, setAsked] = useState(false); // new exercises asked for once on this visit
+  const [asked, setAsked] = useState(false);
   const tasks = stats.ofTopic(topic),
     words = stats.wordsOf(topic),
     material = stats.materialOf(topic);
   const rate = stats.rate(topic);
   const { fromPractice, fromSheets } = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
-  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w, allTasks)?.id === topic.id); // the one rule for a sheet's topic (shared/topics.ts)
+  const sheets = worksheets.filter((w) => sheetTopic(allTopics, w, allTasks)?.id === topic.id);
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
   const known = words.filter((w) => (cards[w.id]?.box ?? 0) >= 2).length;
   const parts = [...new Set(tasks.map((t) => t.topic))]
@@ -750,7 +733,6 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   );
 }
 
-// One line of «Was drin ist». The weakest ones come first, so the kid sees where to work.
 const PARTS_SHOWN = 7;
 function Part({ tag, count, rate, color }: { tag: string; count: number; rate: number | null; color: string }) {
   return (
@@ -766,7 +748,6 @@ function Part({ tag, count, rate, color }: { tag: string; count: number; rate: n
   );
 }
 
-// ---------- Dialogs ----------
 function TopicNameDialog({ subject, topic, onClose }: { subject: Subject; topic?: Topic; onClose: () => void }) {
   const { profile, reload } = useKid();
   const [name, setName] = useState(topic?.name ?? '');

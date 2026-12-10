@@ -1,17 +1,3 @@
-// claude.ts – This is where Claude Code works in the background.
-//
-// The app starts the program "claude" (Claude Code) for ONE clear task and waits for the answer.
-// Like in Magpie there is no open chat that may do everything:
-//  • every task has a fixed instruction (system prompt),
-//  • Claude only gets the tools this task needs (often none at all),
-//  • Claude only works inside the kid's folder.
-// If Claude Code is not installed or not logged in, the app notices and keeps working without it.
-//
-// There are two ways to use Claude:
-//  • askClaude: one question, one answer (reading material, drawing an avatar …).
-//  • startConversation: Claude stays open for a whole practice session. The app sends it
-//    messages ("the kid answered …"), and Claude acts through the ibis MCP tools (see tutor/).
-
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { appendFile, mkdirSync } from 'node:fs';
 
@@ -21,15 +7,11 @@ import type { MathPython } from '../setup/tools.ts';
 import { mathShell } from './mathShell.ts';
 import { pluginDir, scriptSkills } from './plugin.ts';
 
-// The app's Python folder once it is ready (the composition root sets it from tools.ts). Then jobs with skills may run their scripts.
 let mathPython: MathPython | null = null;
 export function setMathPython(python: MathPython | null): void {
   mathPython = python;
 }
 
-// Settings every Claude job gets: our skills, and nothing from the computer's own Claude setup
-// (no user skills, plugins, CLAUDE.md, hooks or MCP servers). A kid's session must not see a parent's work tools.
-// Jobs that may use skills also get Bash for the skills' Python scripts, in a sandbox (see mathShell.ts).
 export function commonArgs(
   tools: string[],
   allowed: string[],
@@ -39,7 +21,7 @@ export function commonArgs(
 ): string[] {
   const plugin = pluginDir();
   let shell = tools.includes('Skill') ? mathShell(python, scriptSkills(), plugin, folder) : null;
-  // No scratch folder (disk full …): the job runs without the scripts instead of failing.
+  // Why: without a scratch folder (disk full …) the job runs without the scripts instead of failing.
   if (shell)
     try {
       mkdirSync(shell.scratch, { recursive: true });
@@ -52,29 +34,30 @@ export function commonArgs(
     '--system-prompt',
     shell ? `${instructions}\n\n${shell.note}` : instructions,
     '--tools',
-    allTools.join(','), // "" = no tools at all
+    allTools.join(','),
     ...(allAllowed.length ? ['--allowedTools', allAllowed.join(',')] : []),
-    '--no-session-persistence', // keep nothing afterwards
-    '--strict-mcp-config', // no other MCP servers
+    '--no-session-persistence',
+    '--strict-mcp-config',
+    // Why: a kid's session must not see the parents' own skills, plugins, hooks, MCP servers or CLAUDE.md.
     '--setting-sources',
-    'project', // skip the user's settings, skills, plugins and CLAUDE.md
+    'project',
     '--settings',
     JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox, env: shell.env } : {}) }),
-    ...(plugin ? ['--plugin-dir', plugin, '--add-dir', plugin] : []), // --add-dir: Claude may read the skills' extra files
-    ...(shell ? ['--add-dir', shell.scratch] : []), // and the pictures the scripts made
+    ...(plugin ? ['--plugin-dir', plugin, '--add-dir', plugin] : []),
+    ...(shell ? ['--add-dir', shell.scratch] : []),
   ];
 }
 
 type ClaudeJob = {
-  instructions: string; // what Claude should do (system prompt)
-  prompt: string; // the actual question
-  folder: string; // where Claude may work
-  tools?: string[]; // which tools Claude may use ([] = none)
-  model?: string; // e.g. "haiku" for quick answers (default: the model from the settings)
-  timeLimitMs?: number; // more time for bigger work, e.g. many pages of one material (default: TIME_LIMIT_MS)
+  instructions: string;
+  prompt: string;
+  folder: string;
+  tools?: string[];
+  model?: string;
+  timeLimitMs?: number;
 };
 
-export const TIME_LIMIT_MS = 120_000; // give up after 2 minutes
+export const TIME_LIMIT_MS = 120_000;
 
 export function askClaude({
   instructions,
@@ -125,21 +108,19 @@ export function askClaude({
   });
 }
 
-// ---------- A conversation that stays open ----------
 export type ConversationJob = {
   instructions: string;
   folder: string;
-  tools: string[]; // built-in tools, e.g. ["Skill", "Read"]
-  allowed: string[]; // what Claude may use without asking, e.g. ["mcp__ibis", "Skill"]
-  mcpConfig: object; // our own MCP server (and only that one)
+  tools: string[];
+  allowed: string[];
+  mcpConfig: object;
   model?: string;
-  onTurnEnd: (ok: boolean, error?: string) => void; // Claude is done with one message
-  onExit: (error?: string) => void; // the program stopped
+  onTurnEnd: (ok: boolean, error?: string) => void;
+  onExit: (error?: string) => void;
 };
 
 export type Conversation = { send: (text: string) => void; stop: () => void };
 
-// Starts Claude in "stream-json" mode: we write one message per line into it, it writes one event per line back.
 export function startConversation(job: ConversationJob): Conversation {
   const args = [
     '-p',
@@ -175,13 +156,13 @@ export function startConversation(job: ConversationJob): Conversation {
       const line = rest.slice(0, i).trim();
       rest = rest.slice(i + 1);
       if (!line) continue;
-      if (process.env.IBIS_CLAUDE_LOG) appendFile(process.env.IBIS_CLAUDE_LOG, line + '\n', () => {}); // for finding problems: every event of Claude
+      if (process.env.IBIS_CLAUDE_LOG) appendFile(process.env.IBIS_CLAUDE_LOG, line + '\n', () => {});
       try {
         const event = JSON.parse(line);
         if (event.type === 'result')
           job.onTurnEnd(!event.is_error, event.is_error ? String(event.result || 'Fehler').slice(0, 300) : undefined);
       } catch {
-        /* not JSON: ignore */
+        // Why: a line that is not JSON carries no turn result and must not stop the stream.
       }
     }
   });
@@ -190,7 +171,8 @@ export function startConversation(job: ConversationJob): Conversation {
   });
   child.on('error', () => exit('Claude Code ist nicht installiert.'));
   child.on('close', (code) => exit(code ? (errors.trim() || 'Claude hat aufgehört.').slice(0, 300) : undefined));
-  child.stdin.on('error', () => {}); // writing after the end must not crash the app
+  // Why: writing after the process ended must not crash the app.
+  child.stdin.on('error', () => {});
   return {
     send(text) {
       if (stopped || !child) return;
@@ -206,7 +188,7 @@ export function startConversation(job: ConversationJob): Conversation {
   };
 }
 
-// Takes the first JSON object out of a text (Claude sometimes writes a sentence before it).
+// Why: Claude sometimes writes a sentence before the JSON object.
 export function jsonFromText(text: string): Record<string, unknown> | null {
   const a = text.indexOf('{'),
     b = text.lastIndexOf('}');

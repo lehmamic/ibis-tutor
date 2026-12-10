@@ -1,10 +1,3 @@
-// normalize.ts – Every kid file is checked once, when it is read (storage.readKidFile).
-//
-// The files are plain JSON that a parent may edit by hand, or that an older version wrote. Instead of
-// checking «is it a list? does the entry have an id?» everywhere, the reader gives back a clean value:
-// a list is a list, broken entries are left out, missing fields get their default. A file that is not
-// usable at all gives the fallback. So no page and no function crashes because of a broken file.
-
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
 
 type Entry = Record<string, unknown>;
@@ -15,7 +8,6 @@ const list = <T>(value: unknown, ok: (x: Entry) => boolean, fix: (x: Entry) => T
 const textList = (x: unknown): string[] =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : [];
 
-// What each file must look like. null: not usable, the reader gives the fallback.
 const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'profile.json': (v) =>
     isObject(v) && typeof v.id === 'string'
@@ -49,7 +41,7 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'words.json': (v) => list(v, (w) => strings(w, 'id', 'subject', 'question', 'answer')),
   'tasks.json': (v) =>
     list(v, (t) => strings(t, 'id', 'subject') && Array.isArray(t.question) && Array.isArray(t.solutions)),
-  // files: always a list (an entry from before migration v7 had one "file")
+  // Why "file": an entry from before migration v7 had one "file" instead of the "files" list.
   'material.json': (v) =>
     list(
       v,
@@ -94,6 +86,7 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
 };
 
 export function normalizeKidFile<N extends KidFileName>(name: N, value: unknown, fallback: KidFiles[N]): KidFiles[N] {
-  if (value === fallback) return fallback; // the file is not there
+  // Why identity: readKidFile hands back the fallback itself when the file is not there.
+  if (value === fallback) return fallback;
   return (CHECKS[name] as (v: unknown) => KidFiles[N] | null)(value) ?? fallback;
 }

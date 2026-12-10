@@ -1,9 +1,8 @@
-// UpdateNotice.styled.tsx – How the update notice in the sidebar looks. (What it does is in UpdateNotice.tsx.)
 import { styled } from 'next-yak';
 
-// Sits at the bottom of the sidebar, right above the profile button.
 export const Card = styled.section`
-  margin-top: auto; /* the profile area right below it then needs no push (see ProfileArea) */
+  /* Why: pushes itself and the profile area below it to the bottom (see ProfileArea) */
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

@@ -1,5 +1,3 @@
-// UseDefaultFolder.ts – The chosen data folder is missing: go back to ~/.ibis-tutor. In the kids mode only with the parents'
-// password saved with the choice.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

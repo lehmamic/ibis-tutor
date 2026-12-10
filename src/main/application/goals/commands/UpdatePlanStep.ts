@@ -1,5 +1,3 @@
-// UpdatePlanStep.ts – A step is ticked off, skipped, opened again, moved, or gets its result or medium. The kid,
-// Ibis or the app (a practice or a checked sheet ticks off its step) can do it.
 import { z } from 'zod';
 
 import type { PlanStepProps } from '../../../domain/goals/types.ts';
@@ -53,7 +51,6 @@ export class UpdatePlanStepCommandHandler implements RequestHandler<Input, PlanS
         otherSteps: book.steps.filter((s) => s !== step).map((s) => s.state),
         deadline: goal?.kind === 'exam' ? goal.targetDate : undefined,
       });
-      // The rules are written for Ibis (shared/plan.ts); the kid gets the short version.
       if (errors.length)
         throw new RuleError(
           'An diesem Tag geht das nicht: Es ist ein freier Tag, du hast keine Zeit oder es ist schon zu viel geplant.',

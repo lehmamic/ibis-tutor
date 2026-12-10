@@ -1,4 +1,3 @@
-// pick.test.ts – Which tasks a practice picks, and the task a flashcard becomes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

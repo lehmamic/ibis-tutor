@@ -1,4 +1,3 @@
-// NextTask.ts – «Weiter» in a practice alone: the next task comes on the screen, once the one before is over.
 import { z } from 'zod';
 
 import type { PracticeView } from '../../../../shared/views/practice.ts';

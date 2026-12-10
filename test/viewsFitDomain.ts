@@ -1,5 +1,5 @@
-// viewsFitDomain.ts – The window's view types (src/shared/views) and the domain's saved shapes (src/main/domain) are
-// written twice, because shared code may not import the main process. `npm run typecheck` fails here when they drift.
+// Why: the view types (src/shared/views) and the saved domain shapes are written twice, because shared code
+// may not import the main process. `npm run typecheck` fails here when they drift.
 import type * as DomainContent from '../src/main/domain/content/types.ts';
 import type * as DomainGoals from '../src/main/domain/goals/types.ts';
 import type * as DomainKids from '../src/main/domain/kids/types.ts';

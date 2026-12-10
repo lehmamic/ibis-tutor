@@ -1,7 +1,3 @@
-// useDropdown.ts – Open and close a dropdown menu, like the profile menu in the sidebar.
-//
-// While the menu is open, it closes on a click somewhere else, when the keyboard focus leaves it, or on Escape.
-// Put `areaRef` on the element around the button and the menu, and `buttonRef` on the button.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 export function useDropdown() {
@@ -10,7 +6,6 @@ export function useDropdown() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
-  // Close the menu. If the keyboard focus was in it, give the focus back to the button so it is not lost.
   const close = useCallback(() => {
     const hadFocus = areaRef.current?.contains(document.activeElement) ?? false;
     setOpen(false);
@@ -22,7 +17,6 @@ export function useDropdown() {
     const onPointer = (e: PointerEvent) => {
       if (!areaRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    // Only focus that leaves the area (the button or the menu) counts. Focus that moves elsewhere without starting here does not.
     const onFocusOut = (e: FocusEvent) => {
       const area = areaRef.current;
       const to = e.relatedTarget as Node | null;
@@ -30,7 +24,7 @@ export function useDropdown() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
-      // Only an Escape pressed in the area is used up. Elsewhere (a search field, a dialog) it keeps its own meaning too.
+      // Why: only an Escape pressed in the area is used up; elsewhere (a search field, a dialog) it keeps its meaning.
       if (areaRef.current?.contains(e.target as Node)) e.preventDefault();
       close();
     };
@@ -49,7 +43,6 @@ export function useDropdown() {
     close,
     areaRef,
     buttonRef,
-    // Spread on the button that opens the menu.
     buttonProps: { 'aria-expanded': open, 'aria-controls': open ? menuId : undefined, onClick: () => setOpen(!open) },
     menuId,
   };

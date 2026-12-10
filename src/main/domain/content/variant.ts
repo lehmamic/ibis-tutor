@@ -1,12 +1,8 @@
-// variant.ts – The rules for one exercise that comes from Claude: only the fields we expect, every text short, and
-// exercises that cannot work (e.g. the right answer is missing) are thrown away. A variant of an approved task
-// follows the same rules (a practice with Ibis, a worksheet Ibis puts together).
-// Claude's answers are untrusted JSON: cleanTask reads them field by field and checks each one, so they are typed any here.
+// Why any: Claude's answers are untrusted JSON; cleanTask reads them field by field and checks each one.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { safeSvg } from '../svg.ts';
 import type { Graphic, Task } from './types.ts';
 
-// Check one exercise from Claude. Anything strange is thrown away.
 export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   const str = (s: unknown, n: number) => String(s ?? '').slice(0, n);
   const kind = ['choice', 'word', 'number'].includes(x?.kind) ? x.kind : null;
@@ -31,7 +27,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     kind === 'choice' && Array.isArray(x.choices)
       ? ([...new Set(x.choices.slice(0, 5).map((c: unknown) => str(c, 120)))] as string[])
       : undefined;
-  if (kind === 'choice' && !choices?.includes(solutions[0])) return null; // the right answer must be one of the choices
+  if (kind === 'choice' && !choices?.includes(solutions[0])) return null;
   return {
     topic: str(x.topic, 60) || 'Übung',
     level: Math.min(5, Math.max(1, Number(x.level) || 1)),
@@ -50,8 +46,6 @@ function cleanGraphic(g: any): Graphic | undefined {
   return svg ? { type: 'svg', svg, alt: String(g.alt || 'Grafik').slice(0, 120) } : undefined;
 }
 
-// A variant of an approved task: same kind and topic, at most one level easier or harder, no picture.
-// Throws an error Claude can read when something does not fit.
 export type VariantInput = {
   question: unknown;
   choices?: string[];

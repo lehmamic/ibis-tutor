@@ -1,5 +1,3 @@
-// AddAppointment.ts – The kid enters an exam or homework by hand. An exam becomes a goal with a first plan;
-// homework becomes a step on the day before it is due.
 import { z } from 'zod';
 
 import { type AppointmentProps, DATE } from '../../../domain/goals/types.ts';

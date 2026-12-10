@@ -1,6 +1,3 @@
-// UpdateProfile.ts – The kid or the parents change a profile. Only the parents may change age, grade, goal and daily
-// time: then the whole change needs them (no silent half save). Runs under the profile lock, like the stars of a
-// practice. The profile tells Ibis what changed (ProfileChanged).
 import { z } from 'zod';
 
 import type { Profile } from '../../../domain/kids/types.ts';
@@ -25,6 +22,7 @@ type Input = z.output<typeof schema>;
 
 export const UpdateProfileCommand = defineCommand<Profile>()('UpdateProfile', schema, {
   profileLock: true,
+  // Why the whole change: one parents' field makes it need the parents, so nothing is saved halfway in silence.
   access: (input) => (PARENTS_FIELDS.some((f) => input[f] !== undefined) ? 'parents' : undefined),
 });
 

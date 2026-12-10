@@ -1,5 +1,3 @@
-// AddGoal.ts – The kid or Ibis adds a learning goal: an exam (with a date in the future) or a topic. It gets a first
-// plan by the fixed rule. Only the kid can name new topics here; Ibis takes topics from the material.
 import { z } from 'zod';
 
 import type { GoalKind } from '../../../domain/goals/types.ts';

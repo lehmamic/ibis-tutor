@@ -1,8 +1,3 @@
-// Worksheet.ts – A printed worksheet (worksheets/<id>.json) with exactly the tasks on it. It has 4 to 20 tasks and a
-// short code. The kid gives it back as a photo once ("created" → "returned"); Claude reads what the kid wrote and the
-// sheet judges it against its own solutions (read, like in a practice). Checked, it counts like a practice session
-// (recordCheck); a check that failed lets the kid give it back again. An item the photo left unsure counts once the
-// kid tells Ibis what was written (clarify).
 import type { Task } from '../content/types.ts';
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
@@ -12,12 +7,12 @@ import { starsFor } from '../practice/Practice.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
-// How many tasks a sheet holds (shared/views/topics.ts MIN_SHEET_TASKS is the same minimum, a test keeps them equal).
+// Why: shared/views/topics.ts MIN_SHEET_TASKS repeats the minimum; a test keeps them equal.
 export const SHEET_TASKS = { min: 4, max: 20 } as const;
 
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1: they look alike in handwriting
+// Why no I, O, 0, 1: they look alike in handwriting.
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-// A code no other sheet of the kid has.
 export function freeCode(used: ReadonlySet<string>, random: () => number = Math.random): string {
   for (let i = 0; i < 1000; i++) {
     const code = Array.from({ length: 3 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
@@ -26,7 +21,7 @@ export function freeCode(used: ReadonlySet<string>, random: () => number = Math.
   throw new Error('No free worksheet code');
 }
 
-const baseId = (t: Task) => t.id.replace(/~w\d+$/, ''); // a variant counts for the task it was made from
+const baseId = (t: Task) => t.id.replace(/~w\d+$/, '');
 
 function judge(t: Task, read: string): { ok: boolean; tag?: string } {
   if (t.kind === 'choice') return { ok: simplify(read) === simplify(t.solutions[0]) };
@@ -48,7 +43,6 @@ export class Worksheet extends Entity {
     return new Worksheet(kidId, sheet);
   }
 
-  // A new sheet. The errors are for Ibis (only Ibis picks the tasks itself).
   static create(kidId: string, sheet: Omit<WorksheetRecord, 'status'>): Worksheet {
     const n = sheet.tasks.length;
     if (n < SHEET_TASKS.min || n > SHEET_TASKS.max)
@@ -73,7 +67,6 @@ export class Worksheet extends Entity {
     return this.#sheet.status === 'checked';
   }
 
-  // The filled-in sheet comes back as a photo (saved as scan). Only once: a double click gives it back once.
   giveBack(scan: string): void {
     const s = this.#sheet;
     if (s.status !== 'created')
@@ -84,8 +77,7 @@ export class Worksheet extends Entity {
     s.status = 'returned';
   }
 
-  // Claude's answer (what the kid wrote per task number) → one result per task. Never trusts the answer blindly.
-  // Where Claude was not sure what was written, the result is unsure (null) and Ibis asks the kid.
+  // Why: Claude's answer is never trusted blindly; what it was not sure about stays unsure (null) and Ibis asks.
   read(answer: unknown): WorksheetItemResult[] {
     const sheet = this.#sheet;
     const a = (answer && typeof answer === 'object' ? answer : {}) as { code?: unknown; items?: unknown };
@@ -106,7 +98,7 @@ export class Worksheet extends Entity {
       if (!read) {
         out.set(n, { n, read, correct: false, tag: 'leer' });
         continue;
-      } // left empty = not right
+      }
       const r = judge(sheet.tasks[n - 1], read);
       out.set(n, { n, read, correct: r.ok, ...(r.ok || !r.tag ? {} : { tag: r.tag }) });
     }
@@ -114,12 +106,11 @@ export class Worksheet extends Entity {
       throw new KidError(
         'Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.',
       );
-    // A task number Claude did not report is unsure (not dropped): Ibis asks the kid about it.
+    // Why not dropped: Ibis asks the kid about a task number Claude did not report.
     for (let n = 1; n <= sheet.tasks.length; n++) if (!out.has(n)) out.set(n, { n, read: '', correct: null });
     return [...out.values()].sort((x, y) => x.n - y.n);
   }
 
-  // The check did not work (wrong sheet, unreadable photo, no Claude): the kid may give the sheet back again.
   checkFailed(error: string): void {
     const s = this.#sheet;
     if (s.status === 'checked') return;
@@ -129,13 +120,11 @@ export class Worksheet extends Entity {
     this.raise(event);
   }
 
-  // A free sheet does the plan step the app found for it (stepForSheet); it belongs to that step's goal then.
   doesStep(step: { id: string; goalId?: string }): void {
     this.#sheet.stepId = step.id;
     this.#sheet.goalId ??= step.goalId;
   }
 
-  // The checked sheet as a practice session: the unsure items do not count yet.
   session(items: WorksheetItemResult[], date: string, topicId: string | undefined): Session {
     const s = this.#sheet;
     const tasks = items.filter((i) => i.correct !== null).map((i) => this.#sessionTask(i.n, !!i.correct, i.tag));
@@ -155,7 +144,6 @@ export class Worksheet extends Entity {
     };
   }
 
-  // Saves the result on the sheet. step: the plan step the app found for a free sheet (ticked off now).
   recordCheck(items: WorksheetItemResult[], sessionFile: string, step?: { id: string; title: string }): CheckCount {
     const s = this.#sheet;
     const counted = items.filter((i) => i.correct !== null);
@@ -175,7 +163,6 @@ export class Worksheet extends Entity {
     return { right, total: counted.length, unsure };
   }
 
-  // The kid told Ibis what was written where the photo was unclear: the item counts now. The errors are for Ibis.
   clarify(n: number, correct: boolean): SessionTask {
     const s = this.#sheet;
     if (s.status !== 'checked') throw new Error('Unknown or unchecked worksheet: ' + s.id);

@@ -1,5 +1,3 @@
-// ReturnWorksheet.ts – The filled-in sheet comes back as a photo (only once: a double click gives it back once).
-// Claude checks it in the background: a job that is on disk before it starts, so it survives a crash.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

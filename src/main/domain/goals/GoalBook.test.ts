@@ -1,4 +1,3 @@
-// GoalBook.test.ts – The rules of goals and plan steps together, and the events they raise.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

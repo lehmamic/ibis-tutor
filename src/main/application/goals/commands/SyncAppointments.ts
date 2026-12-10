@@ -1,5 +1,3 @@
-// SyncAppointments.ts – At start (the app): every future exam gets a goal with a first plan by the fixed rule,
-// every future homework its step, and exams that are over become finished goals. Safe to run again and again.
 import { z } from 'zod';
 
 import { Goal } from '../../../domain/goals/Goal.ts';
@@ -11,7 +9,6 @@ import { fallbackSteps, homeworkStep } from '../planRules.ts';
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
 
-// Returns how many goals and steps were made.
 export const SyncAppointmentsCommand = defineCommand<number>()('SyncAppointments', schema);
 
 export class SyncAppointmentsCommandHandler implements RequestHandler<Input, number> {

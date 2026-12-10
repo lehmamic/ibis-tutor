@@ -1,11 +1,3 @@
-// Popover.styled.tsx – The parts our own form fields share: the field you click (FieldButton) and the
-// little window that opens below it (PopoverPanel). Used by Select (a dropdown) and DatePicker (a calendar).
-// We do not use the browser's own <select> or date field: they look different on every system and
-// cannot be styled with our tokens.
-//
-// The panel uses the browser's popover feature: it lies above everything (also above a <dialog>),
-// closes with Escape or a click outside, and sits next to its field with CSS anchor positioning.
-// If there is no room below the field, it opens above it (position-try-fallbacks: flip-block).
 import { css, styled } from 'next-yak';
 import {
   type CSSProperties,
@@ -89,8 +81,7 @@ export const PopoverPanel = styled.div`
   max-height: var(--popover-max-h);
 `;
 
-// The name of a field inside a <label>: only the label's own text («Fach»), not the open list or calendar,
-// which also lies inside the label. Set as aria-label when the caller gave none.
+// Why: only the label's own text nodes, because the open list or calendar also lies inside the label.
 export function useFieldName(field: RefObject<HTMLElement | null>, given: string | undefined) {
   useEffect(() => {
     const el = field.current;
@@ -105,9 +96,6 @@ export function useFieldName(field: RefObject<HTMLElement | null>, given: string
   });
 }
 
-// Wires a field and its popover together. Put {...field} on the button and {...panel} on the PopoverPanel.
-// `field` is the button: focus goes back to it when the popover closes while the focus was inside,
-// and the popover closes when the focus leaves it (Tab).
 export function usePopover(field: RefObject<HTMLElement | null>) {
   const id = useId();
   const anchor = '--pop-' + id.replace(/[^a-zA-Z0-9]/g, '');
@@ -117,15 +105,14 @@ export function usePopover(field: RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!el) return;
     let focusInside = false;
-    // Just before it closes, the focus is still where it was
+    // Why: only just before it closes is the focus still where it was.
     const onBeforeToggle = (e: Event) => {
       if ((e as ToggleEvent).newState === 'closed') focusInside = el.contains(document.activeElement);
     };
     const onToggle = (e: Event) => {
       const isOpen = (e as ToggleEvent).newState === 'open';
       setOpen(isOpen);
-      // Closed with Escape while a day had the focus: that day is gone, so focus goes back to the field.
-      // A click somewhere else keeps the focus there.
+      // Why: closed with Escape while a day had the focus, that day is gone; a click elsewhere keeps the focus there.
       if (!isOpen && focusInside && (document.activeElement === document.body || el.contains(document.activeElement)))
         field.current?.focus();
     };
@@ -152,8 +139,7 @@ export function usePopover(field: RefObject<HTMLElement | null>) {
       ref,
       popover: 'auto' as const,
       style: { positionAnchor: anchor } as CSSProperties,
-      // Our fields often sit inside a <label>. A click inside the panel would otherwise "click the label"
-      // again, and that would toggle the popover.
+      // Why: our fields often sit inside a <label>; a click in the panel would click the label again and toggle it.
       onClick: (e: MouseEvent) => e.preventDefault(),
       onBlur: (e: FocusEvent) => {
         const next = e.relatedTarget as Node | null;

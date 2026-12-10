@@ -1,15 +1,8 @@
-// shellPath.ts – Find "claude" when the app was started from the Finder.
-//
-// In the terminal, PATH lists all folders with programs (also ~/.local/bin, where Claude Code lives).
-// An app started from the Finder or the Dock only gets a short PATH (/usr/bin:/bin:/usr/sbin:/sbin),
-// so spawn("claude") would fail. Here we ask the login shell for its PATH once at start and
-// also add the usual install folders. On Windows nothing changes.
-
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 
-// Adds the folders of the user's login shell and the usual install folders to PATH.
+// Why: an app started from the Finder or the Dock gets only /usr/bin:/bin:/usr/sbin:/sbin, so spawn('claude') fails.
 export function fixPath(env: NodeJS.ProcessEnv = process.env): void {
   if (process.platform === 'win32') return;
   const parts = (env.PATH || '').split(':');
@@ -25,7 +18,7 @@ export function fixPath(env: NodeJS.ProcessEnv = process.env): void {
     });
     add(/__PATH__(.*)__PATH__/.exec(out)?.[1]?.split(':') ?? []);
   } catch {
-    /* no login shell, the folders below still help */
+    // Why: without a login shell the install folders below still help.
   }
   const home = os.homedir();
   add([path.join(home, '.local/bin'), path.join(home, '.claude/local'), '/opt/homebrew/bin', '/usr/local/bin']);

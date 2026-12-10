@@ -1,5 +1,3 @@
-// ListDueWords.ts – Flashcard words of a subject due today for Ibis (list_due_words). stepId or topicId: only what
-// that step practises, or that topic (scopeFor.ts).
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

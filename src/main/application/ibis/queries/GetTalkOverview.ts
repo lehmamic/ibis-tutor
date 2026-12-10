@@ -1,4 +1,3 @@
-// GetTalkOverview.ts – Ibis' tool get_overview: everything a talk needs to start.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

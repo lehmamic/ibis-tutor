@@ -1,4 +1,3 @@
-// ListPracticeWords.ts – Ibis' tool list_due_words in a practice: the words due today in its subject and scope.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

@@ -1,6 +1,3 @@
-// prompts.ts – The fixed instructions (system prompts) for Ibis' conversations. In English (rule of the project),
-// but everything the kid reads is German. The details are in the skills (claude-plugin/skills/).
-
 const COMMON = [
   'Everything the kid reads is German with Swiss spelling (ss, never ß), short and kind.',
   'Messages starting with [app] come from the app, messages starting with [kid] were typed by the kid.',

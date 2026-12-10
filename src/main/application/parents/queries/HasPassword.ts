@@ -1,4 +1,3 @@
-// HasPassword.ts – Is there a parents' password yet? Answers while the data folder is missing.
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

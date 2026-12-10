@@ -1,5 +1,3 @@
-// DecideJob.ts – The parents approve or reject a waiting job (Freigaben). Material without a fitting subject needs a
-// new subject from them (newSubject). Only after the parents' password (or in the adults mode).
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';

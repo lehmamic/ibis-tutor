@@ -1,6 +1,3 @@
-// topics.ts – In-memory stand-ins for what the topic use cases need besides the repositories: the content (words,
-// tasks, material entries and jobs), and a world with goals and topics wired like the composition root. topicMediator
-// wires the topic use cases through the real behaviors for their tests.
 import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
 import type {
   ContentRetag,
@@ -55,7 +52,6 @@ export class InMemoryTopicContent implements ITopicContent {
   entries: MaterialEntry[] = [];
   jobs: Job[] = [];
   subjects: Subject[] = [];
-  // Topic ids an open practice holds.
   practising: string[] = [];
   readonly retags: { which: ContentRetag; topicId: string }[] = [];
 
@@ -118,7 +114,6 @@ export const topic = (id: string, subject = 'fr', extra: Partial<TopicProps> = {
   ...extra,
 });
 
-// One material with its job (and one task made from it), as approval leaves it.
 export function addMaterial(
   content: InMemoryTopicContent,
   id: string,

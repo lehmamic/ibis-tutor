@@ -1,5 +1,3 @@
-// FileWorksheets.ts – The files around a worksheet in worksheets/: the PDF (printed by the printer it is given), the
-// photo it came back as, and the session files of checked sheets.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 

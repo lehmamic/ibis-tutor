@@ -1,12 +1,3 @@
-// DatePicker.tsx – Our date field with a small calendar, instead of the browser's date field.
-//
-//   <DatePicker value={date} onChange={setDate} min={addDays(today(), 1)} required />
-//
-// The value is a date as text ("2026-12-04"), "" means no date (only with `clearable` can it be removed again). Days before `min` cannot be chosen.
-// Keyboard in the calendar: arrow keys move by a day or a week, Page Up/Down by a month,
-// Home/End to the start or end of the week, Enter chooses, Escape closes.
-// For `required` and `min`, a hidden input takes part in the form check: the form does not submit,
-// the calendar opens and says why.
 import { css, styled } from 'next-yak';
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
@@ -35,7 +26,7 @@ const Wrap = styled.span<{ $auto?: boolean }>`
   max-width: 100%;
 `;
 
-// Invisible, only for the form check. It lies under the field, so the browser's hint points at it.
+// Why: it lies under the field, so the browser's validation hint points at the field.
 const Check = styled.input`
   position: absolute;
   inset: 0;
@@ -125,10 +116,8 @@ const Foot = styled.div`
   padding-top: var(--space-1-5);
 `;
 
-// The year is only shown when it is not this year
 const shortDate = (s: string) => (s.slice(0, 4) === today().slice(0, 4) ? pretty(s) : prettyLong(s));
 const monthTitle = (s: string) => MONTH_NAMES[toDate(s).getMonth()] + ' ' + toDate(s).getFullYear();
-// The same day in another month, or its last day if the month is shorter (31 January → 28 February)
 const shiftMonth = (s: string, n: number) => {
   const target = addMonths(s, n);
   const last = addDays(addMonths(target, 1), -1);
@@ -140,11 +129,11 @@ type Props = {
   value: string;
   onChange: (date: string) => void;
   min?: string;
-  keep?: string; // a date that stays valid although it is before `min` (the date a goal already has)
+  keep?: string;
   required?: boolean;
-  clearable?: boolean; // shows «Kein Datum», for an optional date
+  clearable?: boolean;
   small?: boolean;
-  auto?: boolean; // as wide as its text instead of the full width
+  auto?: boolean;
   placeholder?: string;
   'aria-label'?: string;
   style?: CSSProperties;
@@ -166,26 +155,23 @@ export function DatePicker({
   const button = useRef<HTMLButtonElement>(null);
   const pop = usePopover(button);
   useFieldName(button, rest['aria-label']);
-  const [problem, setProblem] = useState(''); // why the form check failed, shown in the calendar
+  const [problem, setProblem] = useState('');
   const grid = useRef<HTMLDivElement>(null);
   const check = useRef<HTMLInputElement>(null);
   const [focus, setFocus] = useState(value || today());
   const allowed = (d: string) => !min || d >= min;
   const month = monthStart(focus);
-  const first = useWeekStart(); // the week starts on this day (settings, Monday by default)
+  const first = useWeekStart();
 
-  // When it opens: start at the chosen day, or the first day that may be chosen
   useEffect(() => {
     if (!pop.open) return;
     const start = value && allowed(value) ? value : min && min > today() ? min : today();
     setFocus(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the calendar opens
   }, [pop.open]);
-  // Keep the keyboard focus on the active day
   useEffect(() => {
     if (pop.open) grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
   }, [focus, pop.open]);
-  // The form check: missing or too early date
   const invalid =
     required && !value
       ? 'Wähle ein Datum.'
@@ -204,7 +190,6 @@ export function DatePicker({
     button.current?.focus();
   };
 
-  // An optional date can be removed again
   const clear = () => {
     onChange('');
     pop.hide();
@@ -251,7 +236,7 @@ export function DatePicker({
         <Icon of={CalendarDays} size={small ? 16 : 18} />
         <span>{value ? shortDate(value) : placeholder}</span>
       </FieldButton>
-      {/* After the button, so a wrapping <label> belongs to the button. A failed check opens the calendar instead. */}
+      {/* Why: after the button, so a wrapping <label> belongs to the button */}
       <Check
         ref={check}
         tabIndex={-1}
@@ -262,7 +247,7 @@ export function DatePicker({
         onInvalid={(e) => {
           e.preventDefault();
           setProblem(invalid);
-          // Only the first wrong field of the form gets the focus; otherwise the browser shows its own hint there
+          // Why: only the form's first invalid field takes the focus; otherwise the browser shows its own hint there
           const input = e.currentTarget;
           if (input.form?.querySelector(':invalid') === input) {
             button.current?.focus();

@@ -1,4 +1,3 @@
-// Goal.test.ts – The rules of one goal: its date, its title, and a step opened again.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

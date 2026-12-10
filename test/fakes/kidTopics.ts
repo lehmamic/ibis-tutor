@@ -1,5 +1,3 @@
-// kidTopics.ts – The kid's topic changes through the mediator, as the window sends them (topicChannels.ts), against
-// the real files. Import it only after IBIS_HOME is set: it loads storage.ts.
 import { AddTopicCommand } from '../../src/main/application/topics/commands/AddTopic.ts';
 import { MergeTopicsCommand } from '../../src/main/application/topics/commands/MergeTopics.ts';
 import { MoveMaterialCommand } from '../../src/main/application/topics/commands/MoveMaterial.ts';
@@ -14,7 +12,6 @@ const kid = mediatorFor('kid');
 export const addTopic = (kidId: string, subjectId: string, name: string) =>
   kid.send(AddTopicCommand, { kidId, subjectId, name });
 
-// A new name, a new status, or both one after the other.
 export async function updateTopic(
   kidId: string,
   topicId: string,

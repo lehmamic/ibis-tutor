@@ -1,4 +1,3 @@
-// GetSettings.ts – What the settings page shows. Answers while the data folder is missing (then it says so).
 import { z } from 'zod';
 
 import type { SettingsView } from '../../../../shared/views/settings.ts';

@@ -1,5 +1,3 @@
-// PlanGoal.ts – Ibis writes the plan of one goal from today on. Done and skipped steps stay. The plan rules
-// (shared/plan.ts) are checked first; their English text goes back to Claude.
 import { z } from 'zod';
 
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
@@ -50,7 +48,6 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
     const today = this.deps.clock.today();
     const settings = await this.deps.planSettings.read(kidId);
     const topics = (await this.deps.topics.load(kidId)).list();
-    // A step's topic must be one of the goal's topics (stepTopicOf). Ibis gets both with get_overview.
     const topicOf = (id: unknown): string | undefined => {
       if (id === undefined || id === '') return undefined;
       const topicId = stepTopicOf(topics, goal.state, typeof id === 'string' ? id : undefined);

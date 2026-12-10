@@ -1,8 +1,3 @@
-// Tutor.tsx – "Mit Ibis üben": Ibis (Claude) leads the whole session.
-//
-// This page decides nothing by itself. It shows what Ibis puts on the screen (src/main/ibis/)
-// and sends what you do back: your answer, «Hilfe» or «Fertig für heute». Questions go to the Ibis panel.
-// Whether an answer is right is checked by the engine room, not by Claude.
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
@@ -27,9 +22,6 @@ import {
   QuestionText,
 } from './practice.styled.tsx';
 
-// Start a session and open the page. Without a subject, Ibis chooses one. With a step, it counts in the plan.
-// With a topic, the session stays inside that topic. wholeSubject: the kid chose the whole subject because the
-// step's scope has nothing yet (shared/topics.ts, practiceScope).
 export async function startTutor(
   kidId: string,
   subjectId?: string,
@@ -83,7 +75,6 @@ function NoSession() {
   );
 }
 
-// The task area. Ibis talks in the panel on the right (IbisPanel), not here.
 function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void }) {
   const { profile } = useKid();
   const [retryError, setRetryError] = useState('');
@@ -125,7 +116,6 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         <Notice $tone="warm">
           {view.error || 'Ibis ist gerade nicht da.'} Du kannst trotzdem weiterüben.{' '}
           <Row style={{ marginTop: 8 }}>
-            {/* both from how it was started (shared/topics.ts): the same step, goal, topic or subject, never wider */}
             {view.subject && (
               <Button
                 $small
@@ -172,8 +162,6 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
   );
 }
 
-// Ibis right next to the task: one speech bubble with its latest message (a new one replaces the old one).
-// Screen readers read it as one polite status message.
 function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
   return (
     <CoachRow>
@@ -208,7 +196,6 @@ function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
   );
 }
 
-// A question about the task goes to Ibis; the answer comes in the bubble above.
 function Ask({ act }: { act: (a: TutorAction) => void }) {
   const [question, setQuestion] = useState('');
   return (
@@ -399,7 +386,6 @@ function End({ view }: { view: TutorView }) {
   );
 }
 
-// How long the practice test has been running (like the clock in a real exam).
 function Clock({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {

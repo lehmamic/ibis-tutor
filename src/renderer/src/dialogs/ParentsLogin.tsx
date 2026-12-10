@@ -1,5 +1,3 @@
-// ParentsLogin.tsx – Choosing the parents' profile asks for the password first.
-// (If there is no password yet, for example after switching from «Erwachsene», the parents set one here.)
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';

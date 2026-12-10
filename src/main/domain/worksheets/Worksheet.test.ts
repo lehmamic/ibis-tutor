@@ -1,5 +1,3 @@
-// Worksheet.test.ts – The rules of a worksheet, without files: the task limits, the code, giving it back once, the
-// check that fails or counts, and clarifying an unsure item.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -87,7 +85,7 @@ test('a checked sheet counts without the unsure items, and the kid clarifies one
   assert.deepEqual(
     items.map((i) => i.correct),
     [true, false, null, null],
-  ); // a number Claude did not report is unsure
+  );
   const session = sheet.session(items, '2026-12-07T10:00:00.000Z', 'tp-a');
   assert.deepEqual([session.mode, session.total, session.correct, session.topicId], ['worksheet', 2, 1, 'tp-a']);
   const count = sheet.recordCheck(items, 's.json', { id: 's-1', title: 'Üben' });

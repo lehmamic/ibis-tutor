@@ -1,4 +1,3 @@
-// prompts.ts – What Claude is told for each job: draw an avatar, read material, make new exercises.
 import type { Job } from '../../domain/material/types.ts';
 
 export const AVATAR_INSTRUCTIONS =
@@ -18,7 +17,6 @@ export const exercisesInstructions = (age: number, topicName: string | undefined
   (topicName ? ` and only with the topic «${topicName}»` : '') +
   '. Everything the kid reads is German (Swiss spelling, ss). Answer with JSON only (kind = "exercises").';
 
-// What a person chose, for Claude: keep it, find only the rest.
 export function chosenText(job: Job): string {
   if (!job.chosen || !(job.subjectId || job.suggestedSubject)) return '';
   const subject = job.subjectId

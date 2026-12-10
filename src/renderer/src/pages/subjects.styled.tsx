@@ -1,17 +1,7 @@
-// subjects.styled.tsx – How the subject pages look. They use the same pieces as «Heute» and «Lernplan»:
-// the page head of the plan (PlanHead), cards like a learning goal (GoalCardBox), rows like a worksheet
-// (SheetRow) and the fact line of a step (Meta). Only what those do not have is here.
-//
-//   [Library] Mathe                 ■■■□□       a subject or a topic: a card like a goal, clickable
-//   Mathbuch 5
-//   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//   Dezimalzahlen  Brüche
-//   ✎ 51 Übungen · 2 Material      [Prüfung morgen]
 import { styled } from 'next-yak';
 
 import { Dot } from '../components/ui.styled.tsx';
 
-// A goal card you can click: it opens the subject or the topic.
 export const CardLink = styled.a<{ $color: string; $done?: boolean }>`
   display: flex;
   flex-direction: column;
@@ -54,7 +44,6 @@ export const CardLink = styled.a<{ $color: string; $done?: boolean }>`
   }
 `;
 
-// The cards of subjects and topics: as many columns as fit.
 export const CardGrid = styled.div`
   display: grid;
   gap: var(--space-5);
@@ -62,7 +51,6 @@ export const CardGrid = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(min(var(--subject-card-min), 100%), 1fr));
 `;
 
-// One line of «Was drin ist»: tag, bar, how often right on the first try.
 export const PartRow = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
@@ -80,7 +68,6 @@ export const PartRow = styled.div`
   }
 `;
 
-// An earlier topic in the list: like a worksheet row (SheetRow), but the whole line is a link.
 export const TopicRow = styled.a`
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -107,7 +94,6 @@ export const TopicRow = styled.a`
   }
 `;
 
-// The subject dot in a page title, bigger than in a line of text.
 export const TitleDot = styled(Dot)`
   width: var(--dot-lg);
   height: var(--dot-lg);

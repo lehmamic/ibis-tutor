@@ -1,4 +1,3 @@
-// SetUpdateChannel.ts – The parents choose finished versions only, or test versions too.
 import { z } from 'zod';
 
 import type { UpdateChannel } from '../../../../shared/contracts/settings.ts';

@@ -1,4 +1,3 @@
-// FinishPractice.test.ts – The end of a practice through the mediator: it counts only what the practice counted.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -25,7 +24,7 @@ test('the end counts only what the practice counted: stars sent by the window ha
     [15, 1, 'tp-a'],
   );
   assert.deepEqual([w.progress.profile.stars, w.progress.profile.streak, w.progress.profile.lastDay], [15, 1, TODAY]);
-  assert.ok(!w.practices.memory.size && !w.practices.files.size); // the practice is gone, also its file
+  assert.ok(!w.practices.memory.size && !w.practices.files.size);
   assert.deepEqual(w.raised().map(eventText), [
     'Kid practised alone: 1 of 2 right (mixed, Französisch, topics "tp-a").',
   ]);
@@ -35,7 +34,7 @@ test('a step is ticked off only after a full round, and only when it can be done
   const half = practiceWithPlan();
   await half.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-1' });
   await half.answer(true);
-  const left = await half.send(FinishPracticeCommand, { kidId: KID }); // left halfway: what was answered counts
+  const left = await half.send(FinishPracticeCommand, { kidId: KID });
   assert.deepEqual([left?.right, left?.total], [1, 1]);
   assert.equal(half.goals.of(KID).plan[0].status, 'open');
   assert.equal(half.record.sessions[0].stepId, undefined);
@@ -88,8 +87,8 @@ test('flashcards: the boxes follow the answers, in order', async () => {
   w.record.content.cards = { w1: { box: 2, last: '2026-11-01' }, other: { box: 4, last: '2026-11-01' } };
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mere' });
-  await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' }); // right, but on the second try
-  const again = await w.send(NextTaskCommand, { kidId: KID }); // a word that was not right comes back once
+  await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
+  const again = await w.send(NextTaskCommand, { kidId: KID });
   assert.equal(again.task?.state, 'ask');
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   await w.send(FinishPracticeCommand, { kidId: KID });

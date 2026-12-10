@@ -1,12 +1,9 @@
-// settingsView.ts – What the settings page shows. No mode saved yet: the very first start (null), unless kids or a
-// password are there (e.g. a migration failed): then it is a folder for kids. Adults learn with a profile of their
-// own; a missing data folder gets no new files, and while the folder moves nothing is made. A failure here must not
-// break the settings: the app then shows the first step again.
 import type { SettingsView } from '../../../shared/views/settings.ts';
 import type { SettingsDeps } from './SettingsDeps.ts';
 
 export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
   const { settings, location } = deps;
+  // Why the catch below: a failure here must not break the settings; the app then shows the first step again.
   const adultProfile =
     !settings.isAdults() || location.missing
       ? null
@@ -17,6 +14,7 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
             return null;
           });
   return {
+    // Why: no mode saved but kids or a password there (e.g. a migration failed) is a folder for kids.
     mode: settings.mode() ?? ((await deps.access.isFirstStart()) ? null : 'kids'),
     model: settings.model(),
     modelFixed: settings.modelFixed,

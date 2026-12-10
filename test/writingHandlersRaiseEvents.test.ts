@@ -1,8 +1,3 @@
-// writingHandlersRaiseEvents.test.ts – Every command tells what it changed (ADR-003): each command under
-// application/*/commands runs once on a happy path and raises at least one domain event. A new command without a
-// case here fails the test, so nothing the kid does by hand stays hidden from Ibis. The steps inside a running
-// practice (SILENT) only change the practice: Ibis hears about it when it ends (FinishPractice, PracticeFinished).
-// ADR-005 records this exception to ADR-003. Commands outside the kid's learning (QUIET) raise none: ADR-006.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -209,7 +204,6 @@ function world() {
   };
   w.jobs.files.set('job-1', waitingJob('job-1'));
   mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
-  // a sheet that came back and waits for its check
   ws.worksheets.files.set('ws-r', {
     id: 'ws-r',
     code: 'A2B',
@@ -224,8 +218,7 @@ function world() {
   return { mediator, events, w };
 }
 
-// The kid's profile, subjects, material and worksheets: stores that answer like after a save, so only the event
-// of the command counts.
+// Why: these stores answer like after a save, so only the command's own events count.
 function outsideGoals(
   w: ReturnType<typeof practiceWorld>,
   events: RecordingEventLog,
@@ -260,7 +253,6 @@ function outsideGoals(
 
 type World = ReturnType<typeof world>;
 
-// What must be there before the command runs (its events are not counted).
 const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   'practice/FinishPractice': async ({ mediator }: { mediator: Mediator }) => {
     await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
@@ -282,10 +274,8 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   },
 };
 
-// Steps inside a running practice: no event of their own.
 const SILENT = new Set(['practice/StartPractice', 'practice/SubmitAnswer', 'practice/NextTask']);
 
-// Commands outside the kid's learning (ADR-006), with their group.
 const QUIET: Record<
   string,
   'app and parents' | "Ibis' own action" | 'handed to a job' | 'no change' | 'parents take material back'
@@ -339,7 +329,6 @@ const QUIET: Record<
   'material/WithdrawMaterial': 'parents take material back',
 };
 
-// One happy path per command, by "<aggregate>/<name>".
 const CASES: Record<string, Record<string, unknown>> = {
   'goals/AddAppointment': { type: 'homework', subject: 'fr', title: 'Heft', date: addDays(TODAY, 3) },
   'goals/AddGoal': { title: 'Wörter', subject: 'fr', kind: 'topic', topicIds: ['tp-b'] },
@@ -408,7 +397,7 @@ for (const command of commands) {
     await SETUP[key]?.(made);
     events.written.length = 0;
     await mediator.send(module[`${command.name}Command`], { kidId: KID, ...input });
-    const raised = events.written.flatMap((w) => w.events).filter((e) => !INTERNAL_EVENTS.includes(e.type)); // the app's own never reach Ibis
+    const raised = events.written.flatMap((w) => w.events).filter((e) => !INTERNAL_EVENTS.includes(e.type));
     assert.ok(raised.length > 0, `${key} raised no event`);
     for (const e of raised) assert.ok(eventText(e), `no sentence for ${e.type}`);
   });

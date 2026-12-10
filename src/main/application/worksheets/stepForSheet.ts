@@ -1,6 +1,3 @@
-// stepForSheet.ts – A free sheet: which open plan step does it do? The scopes are worked out here with the topic
-// helpers (shared/views/topics.ts, practiceScope); the rule that picks the step is the domain's (pickStep).
-// kid: what the scopes and the sheet's tasks are read from now (topics, goals, tasks).
 import { inScope, oneTopic, practiceScope, sheetTaskTopics, type Topic } from '../../../shared/views/topics.ts';
 import type { Task } from '../../domain/content/types.ts';
 import type { GoalProps, PlanStepProps } from '../../domain/goals/types.ts';
@@ -14,7 +11,7 @@ export function stepForSheet(
   kid: { topics: Topic[]; goals: GoalProps[]; tasks: Task[] },
 ): PlanStepProps | undefined {
   const { topics, goals } = kid;
-  const taskTopics = sheetTaskTopics(sheet, kid.tasks); // the topics its tasks have now, not when it was printed
+  const taskTopics = sheetTaskTopics(sheet, kid.tasks);
   const taken = new Set(sheets.filter((w) => w.id !== sheet.id && w.stepId).map((w) => w.stepId!));
   const oneTopicSheet = !!oneTopic(topics, taskTopics);
   const candidates = plan.map((step) => {

@@ -1,6 +1,3 @@
-// leaveTopic.ts – A material left a topic (moved, corrected to another subject, withdrawn, rejected): the topic it
-// left may go away now (TopicBook.leave). The one way for every caller; it runs inside the caller's unit of work.
-// leavingJob: the job of the material, when its new state is saved only at the commit (a rejection).
 import type { GoalBook } from '../../domain/goals/GoalBook.ts';
 import type { LeaveOutcome, TopicBook } from '../../domain/topics/TopicBook.ts';
 import type { ITopicContent } from '../abstractions/ITopicContent.ts';

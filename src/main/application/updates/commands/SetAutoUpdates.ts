@@ -1,4 +1,3 @@
-// SetAutoUpdates.ts – The parents switch automatic updates on or off.
 import { z } from 'zod';
 
 import type { UpdateView } from '../../../../shared/views/settings.ts';

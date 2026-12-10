@@ -1,4 +1,3 @@
-// types.ts – The saved shape of goals, plan steps and appointments (goals.json, plan.json, appointments.json).
 export type GoalKind = 'exam' | 'topic';
 export type GoalStatus = 'active' | 'done' | 'dropped';
 export type TopicLevel = 'known' | 'unsure' | 'new';

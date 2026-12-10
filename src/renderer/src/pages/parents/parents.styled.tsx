@@ -1,9 +1,7 @@
-// parents.styled.tsx – How the parents' profile looks. (What it does is in ParentsProfile.tsx and the tabs.)
 import { styled } from 'next-yak';
 
 import { SETTING_ROW } from '../../theme/breakpoints.ts';
 
-// menu · page (no Ibis column: Ibis talks with the kids, not in the parents' profile)
 export const AdminLayout = styled.div`
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -20,7 +18,6 @@ export const AdminMain = styled.main`
   gap: var(--space-4);
 `;
 
-// The picture of the parents' profile: an icon in a round badge (no photo, no emoji).
 export const ParentPicture = styled.span`
   display: inline-grid;
   place-items: center;
@@ -32,12 +29,10 @@ export const ParentPicture = styled.span`
   color: var(--on-blue);
 `;
 
-// Name and hint next to the picture of the parents' profile (fills the button)
 export const ParentName = styled.span`
   flex: 1;
 `;
 
-// Choose the kid for the tabs about one kid (Material, Fortschritt).
 export const KidChips = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -65,7 +60,6 @@ export const KidChip = styled.button`
   }
 `;
 
-// One kid in the list of the tab «Kinder»
 export const KidCard = styled.div`
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -80,7 +74,6 @@ export const KidCard = styled.div`
   }
 `;
 
-// A choice that is a whole card (for kids / for adults, the Claude model)
 export const ChoiceCard = styled.label`
   display: grid;
   grid-template-columns: auto 1fr;
@@ -124,7 +117,6 @@ export const FolderPath = styled.code`
   overflow-wrap: anywhere;
 `;
 
-// An on/off switch: <Switch><input type="checkbox" role="switch" /><span><b>…</b><small>…</small></span></Switch>
 export const Switch = styled.label`
   display: grid;
   grid-template-columns: auto 1fr;
@@ -179,13 +171,6 @@ export const Switch = styled.label`
   }
 `;
 
-// ---------- The settings page (like a settings window: groups of rows) ----------
-//   <SettingsGroup>
-//     <GroupHead><h2>Updates</h2><p>What the group is about</p></GroupHead>
-//     <SettingsCard>
-//       <SettingRow><RowLabel><b>Name</b><small>Hint</small></RowLabel><RowControl>…</RowControl><RowDetail>…</RowDetail></SettingRow>
-//     </SettingsCard>
-//   </SettingsGroup>
 export const SettingsPage = styled.div`
   display: flex;
   flex-direction: column;
@@ -200,7 +185,6 @@ export const SettingsGroup = styled.section`
   gap: var(--space-3);
 `;
 
-// Title and a short line about the group, side by side (the line wraps below on narrow pages)
 export const GroupHead = styled.header`
   display: flex;
   flex-wrap: wrap;
@@ -227,7 +211,6 @@ export const SettingsCard = styled.div`
   container-type: inline-size;
 `;
 
-// One setting: name and hint on the left, the control on the right. Narrow: the control goes below.
 export const SettingRow = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
@@ -257,7 +240,6 @@ export const RowLabel = styled.div`
   }
 `;
 
-// The control side. An element with $end sits at the right end (e.g. «Nach Updates suchen»).
 export const RowControl = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -269,13 +251,11 @@ export const RowControl = styled.div`
   }
 `;
 
-// A value that is only shown (version, last check)
 export const RowValue = styled.span`
   font-weight: 500;
   overflow-wrap: anywhere;
 `;
 
-// What opens below a row over its whole width: a form, a question, a note
 export const RowDetail = styled.div`
   grid-column: 1 / -1;
   display: flex;
@@ -284,7 +264,6 @@ export const RowDetail = styled.div`
   min-width: 0;
 `;
 
-// Choose one of a few: Kinder | Erwachsene, System | Hell | Dunkel (role="radiogroup" with role="radio" buttons)
 export const Segmented = styled.div`
   display: inline-flex;
   flex-wrap: wrap;
@@ -328,7 +307,6 @@ export const Segmented = styled.div`
   }
 `;
 
-// The data folder in its settings row: a line of its own above the button
 export const RowFolderPath = styled(FolderPath)`
   flex: 1 1 100%;
 `;

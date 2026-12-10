@@ -1,5 +1,3 @@
-// migrations.test.ts – The data folder from an older version must come up to date at the start,
-// and Ibis must never crash because of it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -59,11 +57,9 @@ test('runs only the migrations that have not run yet, in order', async () => {
     v.migrations.map((m) => m.version),
     [1, 2, 3],
   );
-  // a backup of the old folder was made before
   assert.ok(report.backup && (await exists(path.join(report.backup, 'kids/kim/profile.json'))));
   assert.equal(JSON.parse(await fs.readFile(path.join(report.backup!, 'version.json'), 'utf8')).format, 1);
 
-  // the second start has nothing to do
   ran.length = 0;
   const again = await migrate({ home, appVersion: '1.0.0-alpha.3', migrations: list, log: quiet });
   assert.deepEqual(ran, []);
@@ -72,7 +68,8 @@ test('runs only the migrations that have not run yet, in order', async () => {
 
 test('a failing migration stops the row, does not crash, and runs again at the next start', async () => {
   const home = await tempDir('fail');
-  await write(path.join(home, 'parents.json'), { hash: 'x' }); // a folder with data (a new one would skip all)
+  // Why: a folder with data; a new one would skip all migrations.
+  await write(path.join(home, 'parents.json'), { hash: 'x' });
   let broken = true;
   const list: Migration[] = [
     { version: 1, name: 'ok', run: async () => {} },
@@ -106,7 +103,6 @@ test('a new folder starts in the newest format and runs no migrations', async ()
     },
   }));
 
-  // no folder at all, and no old folder either
   const root = await tempDir('fresh');
   const home = path.join(root, '.ibis-tutor');
   const report = await migrate({
@@ -122,7 +118,6 @@ test('a new folder starts in the newest format and runs no migrations', async ()
   assert.equal(report.failed, undefined);
   assert.deepEqual(await readVersion(home), { format: 3, app: '1.2.0', since: '1.2.0', migrations: [] });
 
-  // a later version brings migration 4: only that one runs
   const more: Migration[] = [
     ...list,
     {
@@ -142,7 +137,6 @@ test('a new folder starts in the newest format and runs no migrations', async ()
   assert.equal(v.since, '1.2.0');
   assert.equal(v.app, '1.3.0');
 
-  // an empty folder the parents chose, with only the copied skills and a broken version.json, is new too
   const chosen = await tempDir('chosen');
   await write(path.join(chosen, 'claude-plugin/skills/x.md'), 'x');
   await write(path.join(chosen, 'version.json'), '{ not json');
@@ -151,10 +145,10 @@ test('a new folder starts in the newest format and runs no migrations', async ()
   assert.deepEqual(ran, []);
   assert.equal((await readVersion(chosen)).format, 3);
 
-  // a folder the parents just chose with "use" holds only an empty kids/: also new
   const used = await tempDir('used');
   await fs.mkdir(path.join(used, 'kids'));
-  await write(path.join(used, 'kids/.DS_Store'), 'x'); // the parents had a look in the Finder
+  // Why: the Finder leaves a .DS_Store when the parents look into the folder.
+  await write(path.join(used, 'kids/.DS_Store'), 'x');
   await migrate({ home: used, appVersion: '1.2.0', migrations: list, log: quiet });
   assert.deepEqual(ran, []);
   assert.equal((await readVersion(used)).since, '1.2.0');
@@ -213,7 +207,8 @@ test('a kid called backups is data', async () => {
 test('cleaning up old backups never deletes the new one', async () => {
   const home = await tempDir('clock');
   await write(path.join(home, 'parents.json'), { hash: 'x' });
-  await fs.mkdir(path.join(home, 'backups', '9999-from-the-future-v0'), { recursive: true }); // the clock was set back
+  // Why: a backup from the future, as if the clock was set back.
+  await fs.mkdir(path.join(home, 'backups', '9999-from-the-future-v0'), { recursive: true });
   const report = await migrate({
     home,
     appVersion: '1.0.0',
@@ -242,7 +237,7 @@ test('an old folder that cannot be read right now is not taken for new', async (
     },
   }));
   const report = await migrate({ home, legacyHome, appVersion: '1.2.0', migrations: list, log: quiet });
-  assert.deepEqual(ran, [1, 2]); // the normal way: the migrations run, no shortcut for new folders
+  assert.deepEqual(ran, [1, 2]);
   assert.equal(report.failed, undefined);
   assert.equal((await readVersion(home)).since, undefined);
 });
@@ -316,7 +311,7 @@ test('an old backup that cannot be deleted does not stop the migrations', async 
   await write(path.join(home, 'parents.json'), { hash: 'x' });
   const old = path.join(home, 'backups', '0000-old-v0');
   await write(path.join(old, 'parents.json'), { hash: 'x' });
-  await fs.chmod(old, 0o555); // its files cannot be deleted
+  await fs.chmod(old, 0o555);
   t.after(() => fs.chmod(old, 0o755));
   let ran = false;
   const report = await migrate({
@@ -340,7 +335,6 @@ test('an old backup that cannot be deleted does not stop the migrations', async 
 });
 
 test('migrate never throws', async () => {
-  // a wrong list of migrations (a bug in the app)
   const home = await tempDir('nothrow');
   const wrong = await migrate({
     home,
@@ -349,15 +343,13 @@ test('migrate never throws', async () => {
     log: quiet,
   });
   assert.match(wrong.failed!.error, /expected 1/);
-  assert.equal(wrong.failed!.version, undefined); // no migration ran, so none is blamed
+  assert.equal(wrong.failed!.version, undefined);
 
-  // the data folder is a file: nothing can be written
   const file = path.join(home, 'a-file');
   await write(file, 'x');
   const blocked = await migrate({ home: file, appVersion: '1.0.0', migrations: MIGRATIONS, log: quiet });
   assert.ok(blocked.failed);
 
-  // the backup cannot be made: no migration touches the data
   const noBackup = await tempDir('nobackup');
   await write(path.join(noBackup, 'parents.json'), { hash: 'x' });
   await write(path.join(noBackup, 'backups'), 'a file where the folder should be');
@@ -380,7 +372,6 @@ test('migrate never throws', async () => {
   assert.match(report.failed!.error, /backup failed/);
   assert.equal(report.to, 0);
 
-  // version.json cannot be written after a migration: the row stops, nothing is thrown
   const noWrite = await tempDir('nowrite');
   await write(path.join(noWrite, 'parents.json'), { hash: 'x' });
   const list: Migration[] = [
@@ -390,7 +381,7 @@ test('migrate never throws', async () => {
       run: async () => {
         await fs.mkdir(path.join(noWrite, 'version.json', 'x'), { recursive: true });
       },
-    }, // a folder where the file should be
+    },
     {
       version: 2,
       name: 'never',
@@ -425,7 +416,8 @@ test('only the newest backups are kept', async () => {
       run: async () => {},
     }));
     await migrate({ home, appVersion: '1.0.0', migrations: list, keepBackups: 2, log: quiet });
-    await new Promise((r) => setTimeout(r, 5)); // backups are named after the time
+    // Why: backups are named after the time.
+    await new Promise((r) => setTimeout(r, 5));
   }
   const backups = await fs.readdir(path.join(home, 'backups'));
   assert.equal(backups.length, 2);
@@ -445,7 +437,7 @@ test('v1: the old folder ~/.ibis-studio moves to ~/.ibis-tutor', async () => {
     appVersion: '1.0.0-alpha.3',
     migrations: MIGRATIONS.slice(0, 1),
     log: quiet,
-  }); // the app as shipped with v1
+  });
   assert.equal(report.to, 1);
   assert.equal(report.failed, undefined);
   assert.ok(await exists(path.join(home, 'kids/kim/profile.json')));
@@ -453,7 +445,6 @@ test('v1: the old folder ~/.ibis-studio moves to ~/.ibis-tutor', async () => {
   assert.equal(await exists(legacyHome), false);
   assert.equal((await readVersion(home)).format, 1);
 
-  // safe to run twice
   await MIGRATIONS[0].run({ home, legacyHome, log: quiet });
   assert.ok(await exists(path.join(home, 'kids/kim/profile.json')));
 });
@@ -471,7 +462,6 @@ test('v1: a fresh start without old data, and both folders with data', async () 
   assert.equal(fresh.to, 1);
   assert.equal(fresh.backup, null);
 
-  // both have data: the new folder wins, the old one stays untouched
   const legacyHome = path.join(root, 'old');
   await write(path.join(legacyHome, 'parents.json'), { hash: 'old' });
   await write(path.join(home, 'parents.json'), { hash: 'new' });
@@ -484,7 +474,6 @@ test('v2: folders with kids or a password are for kids, a new folder asks at the
   const run = (home: string) => MIGRATIONS[1].run({ home, legacyHome: null, log: quiet });
   const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
 
-  // an old folder with a kid (format v1)
   const withKid = await tempDir('v2a');
   await write(path.join(withKid, 'version.json'), { format: 1, app: '1.0.0-alpha.3', migrations: [] });
   await write(path.join(withKid, 'kids/kim/profile.json'), { id: 'kim' });
@@ -498,14 +487,12 @@ test('v2: folders with kids or a password are for kids, a new folder asks at the
   assert.equal(report.failed, undefined);
   assert.equal((await settingsOf(withKid)).mode, 'kids');
 
-  // only a password, and a settings.json with other fields: they stay
   const withPassword = await tempDir('v2b');
   await write(path.join(withPassword, 'parents.json'), { hash: 'x' });
   await write(path.join(withPassword, 'settings.json'), { model: 'opus' });
   await run(withPassword);
   assert.deepEqual(await settingsOf(withPassword), { model: 'opus', mode: 'kids' });
 
-  // a mode that is already there is never changed, also when it runs twice
   const adults = await tempDir('v2c');
   await write(path.join(adults, 'kids/sam/profile.json'), { id: 'sam' });
   await write(path.join(adults, 'settings.json'), { mode: 'adults' });
@@ -513,7 +500,6 @@ test('v2: folders with kids or a password are for kids, a new folder asks at the
   await run(adults);
   assert.equal((await settingsOf(adults)).mode, 'adults');
 
-  // a broken settings.json does not crash; a new, empty folder gets no settings.json
   const broken = await tempDir('v2d');
   await write(path.join(broken, 'parents.json'), { hash: 'x' });
   await write(path.join(broken, 'settings.json'), '{ not json');
@@ -528,7 +514,6 @@ test('v3: a folder for adults names the profile used last, kids and new folders 
   const run = (home: string) => MIGRATIONS[2].run({ home, legacyHome: null, log: quiet });
   const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
 
-  // adults from alpha.4 with profiles (format v2): the one practised last keeps its data
   const adults = await tempDir('v3a');
   await write(path.join(adults, 'version.json'), { format: 2, app: '1.0.0-alpha.4', migrations: [] });
   await write(path.join(adults, 'settings.json'), { mode: 'adults', model: 'opus' });
@@ -555,12 +540,10 @@ test('v3: a folder for adults names the profile used last, kids and new folders 
   assert.ok(report.backup);
   assert.deepEqual(await settingsOf(adults), { mode: 'adults', model: 'opus', adultProfile: 'zoe-2' });
 
-  // running twice changes nothing, also when a profile is added
   await write(path.join(adults, 'kids/aaa/profile.json'), { id: 'aaa', created: '2026-01-01', lastDay: '2026-12-01' });
   await run(adults);
   assert.equal((await settingsOf(adults)).adultProfile, 'zoe-2');
 
-  // nobody practised yet: the oldest, and a profile without dates is never first
   const unused = await tempDir('v3e');
   await write(path.join(unused, 'settings.json'), { mode: 'adults' });
   await write(path.join(unused, 'kids/a/profile.json'), { id: 'a' });
@@ -569,7 +552,6 @@ test('v3: a folder for adults names the profile used last, kids and new folders 
   await run(unused);
   assert.equal((await settingsOf(unused)).adultProfile, 'c');
 
-  // kids, adults without a profile, and a broken settings.json are left alone
   const kids = await tempDir('v3b');
   await write(path.join(kids, 'settings.json'), { mode: 'kids' });
   await write(path.join(kids, 'kids/kim/profile.json'), { id: 'kim' });
@@ -595,17 +577,16 @@ test('v4: ibis-chat.json goes away, everything else in the kid folder stays', as
     { from: 'kid', text: 'Morgen ist Prüfung' },
     { from: 'app', text: 'Pause' },
   ]);
-  await write(path.join(home, 'kids/lou/ibis-chat.json'), [{ from: 'ibis', text: 'Hallo Lou' }]); // only a greeting
-  await write(path.join(home, 'kids/max/ibis-chat.json'), '{ kaputt'); // broken
+  await write(path.join(home, 'kids/lou/ibis-chat.json'), [{ from: 'ibis', text: 'Hallo Lou' }]);
+  await write(path.join(home, 'kids/max/ibis-chat.json'), '{ kaputt');
   await write(path.join(home, 'kids/kim/journal.jsonl'), '{}\n');
-  await write(path.join(home, 'kids/sam/profile.json'), { id: 'sam' }); // a kid without a chat file
+  await write(path.join(home, 'kids/sam/profile.json'), { id: 'sam' });
   const report = await migrate({ home, appVersion: '1.0.0-alpha.5', migrations: MIGRATIONS.slice(0, 4), log: quiet });
   assert.equal(report.to, 4);
   assert.equal(report.failed, undefined);
   assert.equal(await exists(path.join(home, 'kids/kim/ibis-chat.json')), false);
   assert.equal(await exists(path.join(home, 'kids/lou/ibis-chat.json')), false);
   assert.equal(await exists(path.join(home, 'kids/max/ibis-chat.json')), false);
-  // the last chat of kim is kept in the journal (after the line that was there), lou's greeting and max's broken file are not
   const journal = (await fs.readFile(path.join(home, 'kids/kim/journal.jsonl'), 'utf8')).trim().split('\n');
   assert.equal(journal.length, 2);
   assert.match(
@@ -615,9 +596,8 @@ test('v4: ibis-chat.json goes away, everything else in the kid folder stays', as
   assert.equal(await exists(path.join(home, 'kids/lou/journal.jsonl')), false);
   assert.equal(await exists(path.join(home, 'kids/max/journal.jsonl')), false);
   assert.ok(await exists(path.join(home, 'kids/sam/profile.json')));
-  assert.ok(report.backup && (await exists(path.join(report.backup, 'kids/kim/ibis-chat.json')))); // still in the backup
+  assert.ok(report.backup && (await exists(path.join(report.backup, 'kids/kim/ibis-chat.json'))));
 
-  // twice is fine (also when the app stopped between journal and delete), and so is a folder without kids
   await write(path.join(home, 'kids/kim/ibis-chat.json'), [
     { from: 'ibis', text: 'Hallo' },
     { from: 'kid', text: 'Morgen ist Prüfung' },
@@ -707,7 +687,7 @@ test('v5: words, tasks and approved material get one topic per subject, safe to 
   assert.deepEqual(topics.map((t: { id: string; subject: string; name: string }) => [t.id, t.subject, t.name]).sort(), [
     ['tp-fr-bisher', 'fr', 'Bisheriger Stoff'],
     ['tp-ma-bisher', 'ma', 'Bisheriger Stoff'],
-  ]); // Musik has nothing: no topic
+  ]);
   assert.ok(
     topics.every((t: { fromMaterial?: boolean }) => t.fromMaterial),
     'made by the app: removed once empty, keeps no subject alive',
@@ -717,10 +697,9 @@ test('v5: words, tasks and approved material get one topic per subject, safe to 
     ['tp-ma-bisher', 'tp-fr-bisher', undefined],
   );
   assert.equal((await read(home, 'words.json'))[0].topicId, 'tp-fr-bisher');
-  // the topic of material lives in its job; the entry keeps only where it came from
   assert.equal((await read(home, 'inbox/job-1.json')).topicId, 'tp-ma-bisher');
-  assert.equal((await read(home, 'inbox/job-2.json')).topicId, undefined); // waiting: gets its topic on approval
-  assert.equal((await read(home, 'inbox/job-3.json')).topicId, undefined); // a checked worksheet is no material of a topic
+  assert.equal((await read(home, 'inbox/job-2.json')).topicId, undefined);
+  assert.equal((await read(home, 'inbox/job-3.json')).topicId, undefined);
   assert.deepEqual(Object.keys((await read(home, 'material.json'))[0]).sort(), [
     'created',
     'file',
@@ -729,7 +708,6 @@ test('v5: words, tasks and approved material get one topic per subject, safe to 
     'source',
   ]);
 
-  // a second run (e.g. after a crash) adds nothing twice and keeps a renamed topic
   topics[0].name = 'Dezimalzahlen';
   await write(path.join(home, 'kids/kim/topics.json'), topics);
   await run(home);
@@ -737,15 +715,13 @@ test('v5: words, tasks and approved material get one topic per subject, safe to 
   assert.equal(again.length, 2);
   assert.equal(again[0].name, 'Dezimalzahlen');
 
-  // broken or missing files do not crash
   const broken = await tempDir('v5b');
   await write(path.join(broken, 'kids/kim/subjects.json'), '{ not json');
   await write(path.join(broken, 'kids/kim/tasks.json'), [{ id: 't1', subject: 'ma' }]);
   await run(broken);
   assert.equal(await exists(path.join(broken, 'kids/kim/topics.json')), false);
-  await run(await tempDir('v5c')); // no kids folder at all
+  await run(await tempDir('v5c'));
 
-  // subject ids that look alike after cleaning still get their own topic
   const alike = await tempDir('v5d');
   await write(path.join(alike, 'kids/kim/subjects.json'), [{ id: 'a_b' }, { id: 'a-b' }]);
   await write(path.join(alike, 'kids/kim/tasks.json'), [
@@ -773,7 +749,6 @@ test('v5: material only the inbox knew gets its entry, and words and tasks learn
     JSON.parse(await fs.readFile(path.join(home, 'kids/kim', file), 'utf8'));
   const home = await tempDir('v5e');
   await write(path.join(home, 'kids/kim/subjects.json'), [{ id: 'fr', name: 'Französisch' }]);
-  // an older version kept this material only in the inbox; its words and tasks know it only by the title
   await write(path.join(home, 'kids/kim/inbox/job-1.json'), {
     id: 'job-1',
     file: '1.jpg',
@@ -783,7 +758,6 @@ test('v5: material only the inbox knew gets its entry, and words and tasks learn
     status: 'approved',
     created: '2026-10-01',
   });
-  // two jobs with the same title: their items cannot be told apart and stay without a job
   await write(path.join(home, 'kids/kim/inbox/job-2.json'), {
     id: 'job-2',
     kind: 'exercises',
@@ -812,7 +786,7 @@ test('v5: material only the inbox knew gets its entry, and words and tasks learn
     { id: 't2', subject: 'fr', source: 'Neue Übungen' },
   ]);
   await run(home);
-  await run(home); // twice is fine
+  await run(home);
   const material = await read(home, 'material.json');
   assert.deepEqual(material, [{ id: 'm-job-1', source: 'file', file: '1.jpg', jobId: 'job-1', created: '2026-10-01' }]);
   assert.equal((await read(home, 'inbox/job-1.json')).materialId, 'm-job-1');
@@ -820,8 +794,8 @@ test('v5: material only the inbox knew gets its entry, and words and tasks learn
   assert.deepEqual([w1.jobId, w1.materialId, w1.topicId], ['job-1', 'm-job-1', 'tp-fr-bisher']);
   const [t1, t2] = await read(home, 'tasks.json');
   assert.deepEqual([t1.jobId, t1.materialId], ['job-1', 'm-job-1']);
-  assert.equal(t2.jobId, undefined); // the title is not unique: no guess
-  assert.equal(t2.topicId, 'tp-fr-bisher'); // it still belongs to the subject's topic
+  assert.equal(t2.jobId, undefined);
+  assert.equal(t2.topicId, 'tp-fr-bisher');
 });
 
 test("v6: old goals stay over the whole subject; the task copies on old sheets get their task's topic; safe to run twice", async () => {
@@ -841,7 +815,6 @@ test("v6: old goals stay over the whole subject; the task copies on old sheets g
     { id: 't-1', subject: 'ma', topicId: 'tp-ma-bisher' },
     { id: 't-2', subject: 'ma' },
   ]);
-  // a sheet printed before the update: its task copies get their task's topic (a variant its base's), so it still does its step
   await write(path.join(home, 'kids/kim/worksheets/ws-old.json'), {
     id: 'ws-old',
     subject: 'ma',
@@ -865,12 +838,11 @@ test("v6: old goals stay over the whole subject; the task copies on old sheets g
     ['tp-ma-bisher', 'tp-ma-bisher', undefined, 'tp-x'],
   );
 
-  // broken or missing files do not crash
   const broken = await tempDir('v6b');
   await write(path.join(broken, 'kids/kim/goals.json'), '{ not json');
   await write(path.join(broken, 'kids/kim/plan.json'), [null, 3]);
   await run(broken);
-  await run(await tempDir('v6c')); // no kids folder at all
+  await run(await tempDir('v6c'));
 });
 
 test('v7: material entries hold a list of files, jobs lose batch and their own file; safe to run twice', async () => {
@@ -916,7 +888,7 @@ test('v7: material entries hold a list of files, jobs lose batch and their own f
     title: 'C',
     status: 'approved',
     created: '2026-09-01',
-  }); // very old: no kind, no entry
+  });
   await write(path.join(home, 'kids/kim/inbox/job-4.json'), {
     id: 'job-4',
     kind: 'worksheet-check',
@@ -931,19 +903,19 @@ test('v7: material entries hold a list of files, jobs lose batch and their own f
   const report = await migrate({ home, appVersion: '1.0.0-alpha.5', migrations: MIGRATIONS.slice(0, 7), log: quiet });
   assert.equal(report.failed, undefined);
   assert.equal(report.to, 7);
-  await run(home); // twice is fine
+  await run(home);
   assert.deepEqual(await read(home, 'material.json'), [
     { id: 'm1', source: 'file', files: ['1-a.jpg'], jobId: 'job-1', created: '2026-10-01' },
     { id: 'm2', source: 'text', text: 'Brüche', jobId: 'job-2', created: '2026-10-02' },
     'broken',
   ]);
   const one = await read(home, 'inbox/job-1.json');
-  assert.deepEqual([one.file, 'batch' in one, one.status], ['', false, 'waiting']); // its files are in material.json
+  assert.deepEqual([one.file, 'batch' in one, one.status], ['', false, 'waiting']);
   const three = await read(home, 'inbox/job-3.json');
-  assert.deepEqual([three.kind, three.file], ['material', '3-c.jpg']); // no entry: it keeps its file
-  assert.equal((await read(home, 'inbox/job-4.json')).file, 's1-scan.jpg'); // a worksheet scan is no material
+  assert.deepEqual([three.kind, three.file], ['material', '3-c.jpg']);
+  assert.equal((await read(home, 'inbox/job-4.json')).file, 's1-scan.jpg');
 
-  await run(await tempDir('v7b')); // no kids folder at all
+  await run(await tempDir('v7b'));
   const broken = await tempDir('v7c');
   await write(path.join(broken, 'kids/kim/material.json'), '{ not json');
   await write(path.join(broken, 'kids/kim/inbox/job-1.json'), '{ not json');

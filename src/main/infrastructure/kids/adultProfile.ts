@@ -1,7 +1,3 @@
-// adultProfile.ts – For adults (settings mode "adults") the app has one profile of its own.
-// Nobody adds, chooses or deletes it. settings.json → adultProfile names it; new folders get kids/default,
-// older ones keep the profile migration v3 chose. The settings page changes its name and learning time,
-// and the kids' list leaves it out (in the kids mode only kids/default, see kids:list).
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import { kidExists, locked, writeKidFile } from '../persistence/storage.ts';
@@ -11,9 +7,8 @@ export const ADULT_ID = 'default';
 
 export const isAdultProfile = (id: string): boolean => id === (getSettings().adultProfile ?? ADULT_ID);
 
-// The profile adults learn with. Made (and saved in the settings) when there is none yet. It starts without
-// subjects.json: the subjects come from the material (the first subject command writes the file).
-// One call at a time: two at once could both make kids/default and write its files twice.
+// Why the lock: two calls at once could both make kids/default and write its files twice.
+// Why no subjects.json: the subjects come from the material (the first subject command writes the file).
 export function adultProfileId(): Promise<string> {
   return locked('adult-profile', findOrMake);
 }

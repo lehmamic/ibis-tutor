@@ -1,5 +1,3 @@
-// SubmitAnswer.ts – The kid answers the task on the screen, alone or with Ibis. The practice checks it (domain/practice)
-// and counts the try; the window only sends the text. Returns what the answer did and, alone, the new screen.
 import { z } from 'zod';
 
 import type { PracticeView } from '../../../../shared/views/practice.ts';
@@ -18,9 +16,9 @@ const schema = z.object({
   kidId,
   kind: practiceKind,
   text: text(200),
-  // With Ibis: the practice the answer is for (its start), so an answer never goes to a newer practice.
+  // Why: an answer must never go to a newer practice.
   startedAt: filledText(40),
-  // With Ibis: the task that was on the screen when the kid answered; an answer to a task that is gone is not counted.
+  // Why: an answer to a task that is gone must not count.
   shownId: filledText(20),
 });
 type Input = z.output<typeof schema>;

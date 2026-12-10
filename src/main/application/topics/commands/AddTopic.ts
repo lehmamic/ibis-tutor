@@ -1,4 +1,3 @@
-// AddTopic.ts – The kid adds a topic on the subject page. Its name must be new in the subject.
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';

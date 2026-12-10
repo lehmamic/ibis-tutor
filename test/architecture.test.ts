@@ -1,15 +1,20 @@
-// architecture.test.ts – The layer rules (ADR-001) and the use case conventions (ADR-002) as tests.
-// Why each rule exists: docs/architecture.md, "Architecture rules".
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { checkClassFiles, checkConventions, checkEventHandlers, checkUnitOfWork } from './architecture/conventions.ts';
+import {
+  checkClassFiles,
+  checkComments,
+  checkConventions,
+  checkEventHandlers,
+  checkUnitOfWork,
+} from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
   applyExceptions,
+  findComments,
   findImports,
   findViolations,
   formatViolations,
@@ -22,7 +27,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'architecture');
 
-// A plain line grep for static imports, as a cross-check: if the scanner masks too much, this fails.
+// Why: a plain line grep cross-checks the scanner: if the scanner masks too much, this fails.
 const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
 
 test('the code keeps the layer rules, apart from the exception list', () => {
@@ -222,15 +227,19 @@ test('the unit of work check catches hand-written events, a skip without reason 
   );
   put(
     'application/ibis/commands/D.ts',
-    '// No UnitOfWork: only the panel.\nexport const D = defineCommand()("D", schema, { unitOfWork: false });\n',
+    '// Why no UnitOfWork: only the panel.\nexport const D = defineCommand()("D", schema, { unitOfWork: false });\n',
   );
   put(
     'application/ibis/commands/E.ts',
-    '// No UnitOfWork: a long statement, the option on its own line.\nexport const E = defineCommand()("E", schema, {\n  unitOfWork: false,\n});\n',
+    '// Why no UnitOfWork: a long statement,\n// the option on its own line.\nexport const E = defineCommand()("E", schema, {\n  unitOfWork: false,\n});\n',
   );
   put(
     'application/ibis/commands/F.ts',
     '// shows a form\nexport const F = defineCommand()("F", schema, {\n  unitOfWork: false,\n});\n',
+  );
+  put(
+    'application/ibis/commands/G.ts',
+    '// No UnitOfWork: only the panel.\nexport const G = defineCommand()("G", schema, { unitOfWork: false });\n',
   );
   put(
     'application/behaviors/UnitOfWorkBehavior.ts',
@@ -242,11 +251,44 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)',
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate',
     "application/goals/commands/B.ts: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)",
-    'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("No UnitOfWork: …")',
-    'application/ibis/commands/F.ts: skips the unit of work without a comment above that says why ("No UnitOfWork: …")',
+    'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
+    'application/ibis/commands/F.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
+    'application/ibis/commands/G.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the code has no comments apart from why comments and tool directives', () => {
+  assert.deepEqual(checkComments(ROOT), []);
+});
+
+test('the comment check catches what and how comments and lets why comments and tool directives pass', () => {
+  const found = checkComments(path.join(FIXTURES, 'comments'), ['src']).map((p) => p.replace(/ \(no comments.*$/, ''));
+  assert.deepEqual(found, [
+    'src/bad.tsx:1: // Adds two numbers.',
+    'src/bad.tsx:2: /** The sum of a and b. */',
+    'src/bad.tsx:3: // add them',
+    'src/bad.tsx:6: /* the total */',
+    'src/bad.tsx:11: // but a gap ends it',
+    'src/bad.tsx:13: /* the label */',
+    'src/bad.tsx:14: /* after a closing tag */',
+    'src/bad.tsx:23: // but not for a third',
+  ]);
+});
+
+test('the comment scanner tells comments from strings, regex and template literals', () => {
+  const text = [
+    "const url = 'https://example.org'; // one",
+    'const re = /\\/*x/;',
+    'const t = `/* not a comment ${"//"} */`;',
+    '/* two',
+    '   lines */ const a = 1;',
+  ].join('\n');
+  assert.deepEqual(findComments(text), [
+    { line: 1, ownLine: false, text: '// one' },
+    { line: 4, ownLine: true, text: '/* two\n   lines */' },
+  ]);
 });
 
 test('domain event handlers live in application/<aggregate>/eventHandlers/', () => {

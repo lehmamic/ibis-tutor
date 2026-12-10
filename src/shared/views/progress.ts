@@ -1,15 +1,11 @@
-// progress.ts – What the pages show of the progress: the kid's level from its stars, and the stumbling blocks.
-
 import type { Session } from './kids.ts';
 
-// Every 400 stars = one level up (the rules for stars, the level of a subject and the flashcard boxes live in
-// src/main/domain: practice and progress).
+const STARS_PER_LEVEL = 400;
 export const levelFromStars = (stars: number): { level: number; rest: number } => ({
-  level: Math.floor((stars || 0) / 400) + 1,
-  rest: (stars || 0) % 400,
+  level: Math.floor((stars || 0) / STARS_PER_LEVEL) + 1,
+  rest: (stars || 0) % STARS_PER_LEVEL,
 });
 
-// Stumbling blocks: the most common kinds of mistakes in the recent sessions.
 export function stumblingBlocks(sessions: Session[], subjectId: string): { tag: string; n: number }[] {
   const count: Record<string, number> = {};
   for (const s of sessions)

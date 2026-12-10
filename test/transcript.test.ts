@@ -1,13 +1,11 @@
-// transcript.test.ts – What was said in a talk is written down at once, and reaches the journal
-// even when the talk ends without a note (app closed, crashed, Claude did not answer).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-transcript-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
+
+await useTempIbisHome('ibis-transcript-');
 const learning = {
   ...(await import('../src/main/infrastructure/events/eventFile.ts')),
   ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
@@ -63,7 +61,7 @@ test('a note makes the lines of its talk go away, other talks stay', async () =>
     ['neu'],
   );
   await transcript.forget(kid, 't2');
-  await assert.rejects(fs.access(transcript.transcriptFile(kid))); // nothing left: no file
+  await assert.rejects(fs.access(transcript.transcriptFile(kid)));
 });
 
 test('a talk without a note goes into the journal, word for word, one entry per talk', async () => {
@@ -72,13 +70,13 @@ test('a talk without a note goes into the journal, word for word, one entry per 
   await transcript.record(kid, 't1', 'kid', 'Franz Wörter');
   await transcript.record(kid, 't2', 'ibis', 'Gerne.');
   await transcript.record(kid, 't2', 'kid', 'Noch da?');
-  await transcript.record(kid, 't3', 'ibis', 'Hallo Kim!'); // only the greeting: not worth an entry
+  await transcript.record(kid, 't3', 'ibis', 'Hallo Kim!');
   assert.equal(await transcript.toJournal(kid, 't1'), 1);
   assert.deepEqual(
     (await linesOf(kid)).map((l) => l.talk),
     ['t2', 't2', 't3'],
-  ); // only that talk
-  assert.equal(await transcript.toJournal(kid), 1); // app start: all that is left
+  );
+  assert.equal(await transcript.toJournal(kid), 1);
   const journal = await learning.readJournal(kid);
   assert.deepEqual(
     journal.map((j) => j.kind),
@@ -86,14 +84,15 @@ test('a talk without a note goes into the journal, word for word, one entry per 
   );
   assert.equal(journal[0].text, 'Talk ended without a note. Last messages: Ibis: Was ist dran? | Kind: Franz Wörter');
   assert.match(journal[1].text, /Kind: Noch da\?$/);
-  assert.equal(await transcript.toJournal(kid), 0); // twice is fine
-  await assert.rejects(fs.access(transcript.transcriptFile(kid))); // the greeting-only talk is gone too
+  assert.equal(await transcript.toJournal(kid), 0);
+  await assert.rejects(fs.access(transcript.transcriptFile(kid)));
 });
 
 test("a note covers Ibis' lines and what Claude had seen of the kid when its turn started", async () => {
   const kid = await makeKid();
   const seen = transcript.record(kid, 't1', 'kid', 'gesehen');
-  const turnSent = transcript.currentNumber(); // the turn is sent right after the message, in the same millisecond
+  // Why: the turn is sent right after the message, in the same millisecond.
+  const turnSent = transcript.currentNumber();
   const later = transcript.record(kid, 't1', 'kid', 'später getippt');
   await Promise.all([seen, later]);
   await transcript.record(kid, 't1', 'ibis', 'Antwort in der Notiz-Runde');
@@ -124,7 +123,7 @@ test('the event keeps the newest messages within its 300 characters', () => {
 });
 
 test('a deleted profile gets no new folder', async () => {
-  const kid = newKid(); // no folder
+  const kid = newKid();
   await transcript.record(kid, 't1', 'kid', 'noch unterwegs');
   await assert.rejects(fs.access(storage.kidFolder(kid)));
 });
@@ -142,7 +141,7 @@ test('a long talk keeps its newest messages, within one journal entry', () => {
   assert.doesNotMatch(text, /Nachricht 0 /);
   const emoji = transcript.journalText([{ at: '', talk: 't', from: 'kid', text: '🦉'.repeat(400) }]);
   assert.ok(emoji.length <= 500);
-  assert.doesNotMatch(emoji, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/); // no emoji cut in half
+  assert.doesNotMatch(emoji, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
 });
 
 test('a broken file or broken lines never crash', async () => {
@@ -158,7 +157,7 @@ test('a broken file or broken lines never crash', async () => {
   );
   assert.equal(await transcript.toJournal(kid), 1);
   assert.match((await learning.readJournal(kid))[0].text, /Kind: ok$/);
-  assert.equal(await transcript.toJournal(await makeKid()), 0); // no file at all
+  assert.equal(await transcript.toJournal(await makeKid()), 0);
 });
 
 test('app events that no note covers go back to events.jsonl', async () => {
@@ -170,15 +169,16 @@ test('app events that no note covers go back to events.jsonl', async () => {
     (await learning.takeEvents(kid)).map((e) => e.text),
     ['Kid added exam "Franz" on 2026-12-04'],
   );
-  assert.deepEqual(await learning.readJournal(kid), []); // no kid message: no journal entry
+  assert.deepEqual(await learning.readJournal(kid), []);
 });
 
 test('when one talk cannot be written, only that talk stays in the file', async () => {
   const kid = await makeKid();
   await transcript.record(kid, 't1', 'ibis', 'Hallo!');
   await transcript.record(kid, 't1', 'kid', 'Mathe bitte');
-  await transcript.record(kid, 't2', 'kid', 'Bist du da?'); // Ibis never answered: becomes an event
-  await fs.mkdir(path.join(storage.kidFolder(kid), 'events.jsonl')); // writing events fails
+  await transcript.record(kid, 't2', 'kid', 'Bist du da?');
+  // Why: a folder in place of events.jsonl makes writing events fail.
+  await fs.mkdir(path.join(storage.kidFolder(kid), 'events.jsonl'));
   assert.equal(await transcript.toJournal(kid), 1);
   assert.deepEqual(
     (await linesOf(kid)).map((l) => l.talk),

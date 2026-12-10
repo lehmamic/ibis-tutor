@@ -1,6 +1,3 @@
-// MakeExercises.ts – The kid asks for new exercises on a topic. Returns once the job is saved (a topic that is gone is an
-// error the page shows; a merge of the topic comes before or after, never in between); Claude works after the save.
-// Ibis hears about it.
 import { z } from 'zod';
 
 import { MaterialJob } from '../../../domain/material/MaterialJob.ts';

@@ -1,5 +1,3 @@
-// ProgressTab.tsx – Tab «Fortschritt»: how one kid is doing. Stars and days in a row, the learning goals
-// with their plan, and the last practice sessions (with Ibis' summary for the parents).
 import type { Session } from '../../../../shared/views/kids.ts';
 import { Award, Flame, Icon, Star } from '../../components/Icon.tsx';
 import { Bar, Muted, Pill, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';

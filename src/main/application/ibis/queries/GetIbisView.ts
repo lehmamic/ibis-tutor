@@ -1,4 +1,3 @@
-// GetIbisView.ts – What the Ibis panel shows now.
 import { z } from 'zod';
 
 import type { IbisView } from '../../../../shared/views/ibis.ts';

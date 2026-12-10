@@ -1,5 +1,3 @@
-// JsonGoalRepository.ts – Goals, plan steps and appointments in the kid's folder: goals.json, plan.json and
-// appointments.json, each written atomically (storage.ts).
 import type { GoalFiles } from '../../domain/goals/GoalBook.ts';
 import { GoalBookSessions, type GoalFileName } from './GoalBookSessions.ts';
 import { readKidFile, writeKidFile } from './storage.ts';

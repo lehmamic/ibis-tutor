@@ -1,20 +1,3 @@
-// host.ts – Ibis next to the kid: the panel on every page, and the conversations behind it.
-//
-//   kid types / clicks ──▶ IbisHost ──▶ the episode that owns the panel ──▶ Claude Code
-//   Claude's tools ──▶ episode ──▶ IbisHost ──▶ panel (view)
-//
-// One episode owns the panel at a time:
-//  • talk: greeting, planning, questions. Ends after 15 minutes without activity or 30 turns,
-//    after writing a note into the journal. The next message starts a fresh one.
-//  • practice: a practice session. While it runs, a new talk episode is started in the background
-//    ("prewarmed"), so Ibis is ready at once when the practice is over.
-// Things the kid does by hand (adds an exam …) reach Ibis as [app] events (see appEvent).
-//
-// The panel only shows the messages since the app started: every start begins with an empty panel and
-// the greeting. What Ibis must remember lives in files (journal, plan, events), not in the chat.
-// Every message of a talk is written down at once (transcript.ts). A talk that ends without a note
-// (closed, crashed, Claude did not answer) still reaches the journal: the app writes its last messages there.
-
 import { toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import type { IbisFormAnswer, IbisPage, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
@@ -44,21 +27,21 @@ import { currentNumber, record, toJournal, type TranscriptFrom } from './transcr
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
 const NOTE_WAIT_MS = 20_000;
-const RETRY_AFTER_MS = 2 * 60_000; // when Claude was not there, try again after this time
-const KEEP_MESSAGES = 60; // in memory only, for this app start
+const RETRY_AFTER_MS = 2 * 60_000;
+const KEEP_MESSAGES = 60;
 
 type Episode = TalkEpisode | PracticeEpisode;
 export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpConfig(e: Episode): object };
 export type HostDeps = {
-  start: (job: ConversationJob) => Conversation; // starts Claude (a fake one in tests)
-  push: (view: IbisView) => void; // send the panel view to the screen
+  start: (job: ConversationJob) => Conversation;
+  push: (view: IbisView) => void;
   openPage: (page: IbisPage, focus?: string) => void;
   server: ServerLike;
   model?: string;
   print?: (html: string) => Promise<Buffer>;
   openFile?: (file: string) => void;
-  news?: () => void; // plan or worksheets changed: reload the screen
-  recheckClaude?: () => void; // Claude did not answer, or answers again: check it (tools.ts), so the panel says the truth
+  news?: () => void;
+  recheckClaude?: () => void;
 };
 
 export class IbisHost {
@@ -68,10 +51,10 @@ export class IbisHost {
   private talk: TalkEpisode | null = null;
   private warm: TalkEpisode | null = null;
   private practice: PracticeEpisode | null = null;
-  private covers = ''; // what the open practice covers, in words (topics.ts, scopeText): named again when it ends
+  private covers = '';
   private practiceView?: TutorView;
   private owner: 'talk' | 'practice' | null = null;
-  private offSince = 0; // when Claude was found missing (0 = Claude is there)
+  private offSince = 0;
   private page = 'today';
   private sentPage = '';
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -81,7 +64,6 @@ export class IbisHost {
     this.deps = deps;
   }
 
-  // ---------- The view of the panel ----------
   view(): IbisView {
     const ep = this.owner === 'practice' ? this.practice : this.talk;
     const status: IbisView['status'] =
@@ -103,10 +85,9 @@ export class IbisHost {
     this.changed();
   }
 
-  // ---------- Talk episodes ----------
   private startTalk(first: string): TalkEpisode {
     const ep: TalkEpisode = new TalkEpisode(this.kidId, {
-      // A failed episode (Claude not logged in, no answer in time …) is gone: claude.ts does not report the end after stop().
+      // Why: claude.ts does not report the end after stop(), so a failed episode must be cleaned up here.
       onChange: () => {
         if (ep.status === 'failed') this.talkGone(ep);
         this.changed();
@@ -118,13 +99,13 @@ export class IbisHost {
         return true;
       },
       onOpenPage: (page, focus) => {
-        if (ep !== this.talk || this.owner === 'practice') return false; // never pull the kid out of a practice
+        if (ep !== this.talk || this.owner === 'practice') return false;
         this.page = page;
         this.deps.openPage(page, focus);
         return true;
       },
       page: () => this.page,
-      // A talk that is ending may not start a practice any more (it would replace the kid's practice).
+      // Why: a talk that is ending may not start a practice any more: it would replace the kid's practice.
       startPractice: (input) =>
         ep === this.talk ? this.startPractice(input) : Promise.reject(new Error('This conversation has ended.')),
       print: (html) => (this.deps.print ? this.deps.print(html) : Promise.resolve(Buffer.from(''))),
@@ -154,11 +135,11 @@ export class IbisHost {
   }
 
   private remember(ep: TalkEpisode, from: TranscriptFrom, text: string): void {
-    record(this.kidId, ep.id, from, text).catch(() => {}); // a full disk must not stop the talk
-    if (from === 'kid') ep.lastKid = currentNumber(); // record() numbers the line at once
+    // Why: a full disk must not stop the talk. record() numbers the line at once, so currentNumber() is its number.
+    record(this.kidId, ep.id, from, text).catch(() => {});
+    if (from === 'kid') ep.lastKid = currentNumber();
   }
 
-  // The talk is over. Whatever was said after its last note goes into the journal (see transcript.ts).
   private keepInJournal(ep: TalkEpisode): void {
     toJournal(this.kidId, ep.id).catch(() => {});
   }
@@ -167,18 +148,18 @@ export class IbisHost {
     if (ep.okTurns && this.offSince) {
       this.offSince = 0;
       this.deps.recheckClaude?.();
-    } // works again (e.g. logged in in the Terminal)
+    }
     if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) void this.retire(ep);
     else if (ep === this.talk) this.touch();
     this.changed();
   }
 
   private talkGone(ep: TalkEpisode): void {
-    if (ep.status !== 'failed' && ep.status !== 'done') ep.exited(); // make sure it counts as ended
+    if (ep.status !== 'failed' && ep.status !== 'done') ep.exited();
     this.deps.server.remove(ep);
     if (ep.okTurns === 0 && ep.error) {
-      // Claude did not even answer once
-      if (!this.claudeMissing()) this.deps.recheckClaude?.(); // ask why only once per failure (this runs twice for one end)
+      // Why: this runs twice for one end, so ask only once per failure.
+      if (!this.claudeMissing()) this.deps.recheckClaude?.();
       this.offSince = Date.now();
     }
     if (ep === this.talk) this.talk = null;
@@ -187,8 +168,7 @@ export class IbisHost {
     this.changed();
   }
 
-  // Ends a talk episode: first Ibis writes its note into the journal. If Claude is slower than NOTE_WAIT_MS,
-  // the talk is stopped (a late note never arrives) and the app keeps the messages itself (keepInJournal).
+  // Why: stopped even without a note after NOTE_WAIT_MS (a late note never arrives); keepInJournal keeps the messages.
   private async retire(ep: TalkEpisode): Promise<void> {
     if (ep === this.talk) this.talk = null;
     if (ep.isOpen && ep.needsNote && ep.okTurns > 0) {
@@ -202,7 +182,6 @@ export class IbisHost {
     this.changed();
   }
 
-  // Restart the idle clock: a talk episode with no activity for TALK_IDLE_MS ends.
   private touch(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
@@ -215,8 +194,6 @@ export class IbisHost {
     return this.offSince > 0 && Date.now() - this.offSince < RETRY_AFTER_MS;
   }
 
-  // ---------- What the kid does ----------
-  // The app opened (or the kid came back): Ibis greets, if no conversation is running.
   open(page: string): void {
     this.page = page;
     if (this.owner === 'practice' || (this.talk && this.talk.isOpen) || this.claudeMissing()) return this.changed();
@@ -231,9 +208,8 @@ export class IbisHost {
     this.page = page;
   }
 
-  // Claude Code is ready again (installed or logged in from the app): no waiting for RETRY_AFTER_MS.
-  // The talk starts at the next open; the Ibis panel on screen opens at once (IbisPanel.tsx), so only the kid
-  // who is there gets a greeting.
+  // Why: no talk starts here but at the next open (IbisPanel.tsx opens at once), so only the kid who is there
+  // gets a greeting.
   claudeBack(): void {
     this.offSince = 0;
   }
@@ -242,7 +218,6 @@ export class IbisHost {
     const t = String(text).trim().slice(0, 500);
     if (!t) return;
     this.page = page;
-    // During a practice, questions belong to the task (shown there), not to the chat.
     if (this.owner === 'practice' && this.practice?.isOpen) {
       void this.practice.act({ type: 'message', text: t });
       return;
@@ -261,13 +236,11 @@ export class IbisHost {
     this.touch();
   }
 
-  // Claude is not there: the kid sees the pause, and the next talk hears what the kid wrote (an event).
   private pausedMessage(text: string): void {
     this.add({ from: 'app', text: PAUSE_TEXT });
     eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text }).catch(() => {});
   }
 
-  // The kid filled in a planning form in the panel. Saved first, then Ibis hears what was chosen.
   async formAnswer(answer: IbisFormAnswer): Promise<void> {
     const message = [...this.messages].reverse().find((m) => m.form?.kind === answer.kind && !m.form.answered);
     if (!message?.form) throw new Error('No open form.');
@@ -275,7 +248,8 @@ export class IbisHost {
     if (answer.kind === 'days' && message.form.kind === 'days') {
       const allowed = new Set(message.form.days.filter((d) => !d.free).map((d) => d.date));
       const chosen = Object.fromEntries(Object.entries(answer.days || {}).filter(([d]) => allowed.has(d)));
-      const saved = await mediatorFor('ibis').send(SetDayTimesCommand, { kidId: this.kidId, days: chosen }); // Ibis gets the message below
+      // Why: sent as Ibis, because Ibis gets the message below.
+      const saved = await mediatorFor('ibis').send(SetDayTimesCommand, { kidId: this.kidId, days: chosen });
       message.form.answered = Object.fromEntries(Object.entries(saved).filter(([d]) => allowed.has(d)));
       const form = message.form,
         answered = form.answered ?? {};
@@ -300,8 +274,8 @@ export class IbisHost {
       });
       message.form.answered = saved;
       const label = { known: 'kann ich', unsure: 'unsicher', new: 'neu' };
-      // the topics of the form, in its order; a key that was merged meanwhile is saved under the topic it went into
-      // (setTopicLevels), so it is looked up the same way
+      // Why: a key merged meanwhile is saved under the topic it went into (setTopicLevels),
+      // so it is looked up the same way.
       const all = await readTopics(this.kidId);
       const rated = message.form.topics
         .map((t) => ({ t, key: canonicalTopic(all, t.topic)?.id ?? t.topic }))
@@ -310,7 +284,7 @@ export class IbisHost {
       text = 'Stoff: ' + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ''}: ${t.level}`).join('; ');
       shown = rated.map((t) => `${t.name}: ${t.level}`).join(' · ');
     } else throw new Error('Wrong form.');
-    this.add({ from: 'kid', text: shown }); // Levin sees a short summary, Ibis gets the exact dates
+    this.add({ from: 'kid', text: shown });
     if (this.claudeMissing()) {
       this.pausedMessage('(form) ' + text);
       return;
@@ -322,11 +296,11 @@ export class IbisHost {
     this.touch();
   }
 
-  // Something happened in the app. Returns true when Ibis got it now (else it goes to events.jsonl).
   appEvent(text: string): boolean {
-    if (this.owner === 'practice') return false; // into events.jsonl: the next overview reads it, nothing is lost on a crash
+    // Why: during a practice it goes into events.jsonl: the next overview reads it, and nothing is lost on a crash.
+    if (this.owner === 'practice') return false;
     if (this.talk && this.talk.isOpen && !this.claudeMissing()) {
-      this.remember(this.talk, 'app', text); // if no note covers it, it goes back to events.jsonl (transcript.ts)
+      this.remember(this.talk, 'app', text);
       this.talk.tell('[app] ' + text);
       this.touch();
       return true;
@@ -334,11 +308,8 @@ export class IbisHost {
     return false;
   }
 
-  // ---------- Practice ----------
-  // wholeSubject: the kid chose to practise the whole subject this once, because the step's scope has nothing yet.
   async startPractice(input: PracticeStart): Promise<string> {
     let subjectId = input.subjectId;
-    // A practice on one topic: only its tasks and words (the topic page). A plan step wins: then its own topic is used, if it has one.
     const topic = input.topicId && !input.stepId ? await findTopic(this.kidId, input.topicId) : undefined;
     if (input.topicId && !input.stepId && !topic)
       throw new KidError('Dieses Thema gibt es nicht mehr. Lade die Seite neu.');
@@ -350,8 +321,6 @@ export class IbisHost {
       : undefined;
     if (input.stepId && !step) throw new Error('Unknown step: ' + input.stepId);
     if (step) subjectId = step.subject;
-    // A learning goal: its topics, mixed. The order everywhere: step, topic, goal (shared/topics.ts, practicePage).
-    // A topic wins over a goal given with it (as on the practice page, which knows one of them): no special case.
     const goals = await readKidFile(this.kidId, 'goals.json', []);
     const goal =
       input.goalId && !step && !topic ? goals.find((g) => g.id === input.goalId && g.status === 'active') : undefined;
@@ -367,8 +336,7 @@ export class IbisHost {
       throw new KidError(
         topic ? 'Das Fach dieses Themas gibt es nicht mehr.' : 'Dieses Fach gibt es nicht mehr. Lade die Seite neu.',
       );
-    // The scope (shared/topics.ts): a step's topic or its goal's topics, a topic page's topic, else the whole subject.
-    // Never widened by itself: an empty scope is said, and the kid chooses the whole subject (wholeSubject).
+    // Why: the scope is never widened by itself: an empty scope is said, and the kid chooses the whole subject.
     const scopeOf = async (ask: { stepId: string } | { goalId: string }) =>
       (await mediatorFor('app').send(GetPracticeScopeQuery, {
         kidId: this.kidId,
@@ -384,7 +352,7 @@ export class IbisHost {
           : goal
             ? await scopeOf({ goalId: goal.id })
             : [];
-    const all = await readTopics(this.kidId); // read once: everything below is worked out from it, without waiting
+    const all = await readTopics(this.kidId);
     if (scope.length && subject) {
       const words = await readKidFile(this.kidId, 'words.json', []),
         tasks = await readKidFile(this.kidId, 'tasks.json', []);
@@ -400,7 +368,7 @@ export class IbisHost {
         );
       }
     }
-    // The practice before is saved first (it may have failed with answered tasks only in memory).
+    // Why: the practice before is saved first: it may have failed with answered tasks only in memory.
     const before = this.practice;
     this.practice = null;
     if (before && before.status !== 'done') {
@@ -412,7 +380,7 @@ export class IbisHost {
       this.warm.stop();
       this.deps.server.remove(this.warm);
       this.warm = null;
-    } // never two prewarmed episodes
+    }
 
     const ep: PracticeEpisode = new PracticeEpisode(
       this.kidId,
@@ -430,12 +398,13 @@ export class IbisHost {
       },
       {
         stepId: step?.id,
+        // Why: a practice widened to the whole subject counts for no goal.
         goalId: input.wholeSubject ? undefined : (step?.goalId ?? goal?.id),
         topicIds: scope,
         mode,
         again: input,
       },
-    ); // widened: it counts for no goal
+    );
     this.practice = ep;
     this.covers = input.wholeSubject
       ? 'the whole subject'
@@ -460,9 +429,7 @@ export class IbisHost {
       },
     });
     ep.connect(conversation);
-    // What Ibis hears comes from the scope that is practised, the kid's choice of the whole subject included.
     const covers = scopeText(all, goals, { topicIds: scope });
-    // widened: it counts for no goal, so Ibis is not told it is for one
     const about =
       (step
         ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ', focus: ' + step.focus.join(', ') : ''}).`
@@ -488,7 +455,6 @@ export class IbisHost {
     );
     this.practiceView = await ep.view();
 
-    // The talk episode ends (with its note), and a fresh one gets ready in the background.
     if (this.talk) void this.retire(this.talk);
     this.talk = null;
     if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
@@ -514,7 +480,7 @@ export class IbisHost {
         ep.stop();
         this.deps.server.remove(ep);
         this.keepInJournal(ep);
-      } // the prewarmed talk is not needed
+      }
       this.changed();
       return;
     }
@@ -524,7 +490,6 @@ export class IbisHost {
     this.changed();
   }
 
-  // ---------- End ----------
   close(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     for (const ep of [this.talk, this.warm, this.practice])

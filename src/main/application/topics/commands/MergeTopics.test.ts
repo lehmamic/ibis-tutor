@@ -1,4 +1,3 @@
-// MergeTopics.test.ts – Merging topics through the mediator: content, goals and steps follow.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

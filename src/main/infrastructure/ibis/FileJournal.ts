@@ -1,5 +1,3 @@
-// FileJournal.ts – Ibis' memory between conversations: one note per conversation in journal.jsonl, written by Ibis.
-// Ibis (Claude) starts a fresh, short conversation for each activity; the journal is how it does not forget.
 import path from 'node:path';
 
 import type { JournalEntry } from '../../application/abstractions/IJournal.ts';

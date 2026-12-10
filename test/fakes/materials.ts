@@ -1,6 +1,3 @@
-// materials.ts – In-memory stand-ins for the material entries and the content around them, and the material deps of a
-// practice world (its subjects, topics, goals and jobs). materialMediator wires the material use cases through the real
-// behaviors for their tests.
 import type { IMaterialRepository } from '../../src/main/application/abstractions/IMaterialRepository.ts';
 import type { ContentPlace, IMaterialStore } from '../../src/main/application/abstractions/IMaterialStore.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';

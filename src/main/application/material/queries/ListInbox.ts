@@ -1,4 +1,3 @@
-// ListInbox.ts – Claude's jobs of a kid: running, waiting for approval, done.
 import { z } from 'zod';
 
 import type { Job } from '../../../domain/material/types.ts';

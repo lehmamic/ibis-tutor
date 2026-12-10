@@ -1,14 +1,12 @@
-// review.test.ts – Cases found in the final review. Each one failed before its fix.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-review-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-review-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const learning = {
   ...(await import('../src/main/infrastructure/events/eventFile.ts')),
@@ -55,7 +53,7 @@ await storage.writeKidFile(
   })),
 );
 
-// A fake Claude that behaves like the real one (claude.ts): after stop(), onExit is NOT called any more.
+// Why: like the real Claude (claude.ts), the fake no longer calls onExit after stop().
 type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
 function makeHost() {
   const fakes: Fake[] = [];
@@ -111,7 +109,7 @@ test('I1: events during a practice are not lost', async () => {
   fakes[0].job.onTurnEnd(true);
   await host.startPractice({ subjectId: 'ma' });
   await learning.takeEvents(KID);
-  assert.equal(host.appEvent('Kid added homework'), false); // goes to events.jsonl
+  assert.equal(host.appEvent('Kid added homework'), false);
   host.close();
 });
 
@@ -141,7 +139,7 @@ test('I3+I4: a check without usable answers fails, and the sheet can be given ba
   assert.deepEqual(
     items.map((i) => i.correct),
     [true, null, null, null],
-  ); // missing numbers are unsure
+  );
   await check.checkFailed(KID, sheet.id, 'Das Foto passt nicht zu Blatt ' + sheet.code + '.');
   assert.equal((await learning.readWorksheet(KID, sheet.id))?.status, 'created');
   assert.match((await learning.takeEvents(KID)).at(-1)!.text, /could not be checked/);

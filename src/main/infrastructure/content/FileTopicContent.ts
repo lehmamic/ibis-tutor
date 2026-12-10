@@ -1,5 +1,3 @@
-// FileTopicContent.ts – Words, tasks, material, jobs, worksheets and the open practice in the kid's folder, as far
-// as topics need them. Callers of retag hold the content lock, so nobody else writes these files in between.
 import path from 'node:path';
 
 import { sheetTopic } from '../../../shared/views/topics.ts';
@@ -29,6 +27,7 @@ export class FileTopicContent implements ITopicContent {
     };
   }
 
+  // Why no lock here: callers of retag hold the content lock, so nobody writes these files in between.
   async retag(kidId: string, which: ContentRetag, topicId: string): Promise<void> {
     const byTopic = (id?: string) => !!id && !!which.topics?.includes(id);
     const made = (x: { topicId?: string; materialId?: string }) =>
@@ -50,8 +49,8 @@ export class FileTopicContent implements ITopicContent {
       delete job.suggestedTopic;
       await saveJob(kidId, job);
     }
-    // Worksheets are not rewritten: a sheet with the id of a merged topic leads on through the pointer, and their
-    // own writers (checking a returned sheet) never race with a merge.
+    // Why no worksheets: a sheet with a merged topic's id leads on through the pointer, and rewriting them
+    // here would race with their own writer (checking a returned sheet).
   }
 
   async usesTopic(

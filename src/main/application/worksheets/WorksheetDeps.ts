@@ -1,6 +1,3 @@
-// WorksheetDeps.ts – What the worksheet use cases need: the sheets and their files, what a sheet is made from
-// (subjects, topics, goals and plan), the stars of a checked sheet, the job that checks a returned one, opening a
-// PDF, the clock and the actor.
 import type { IClock } from '../abstractions/IClock.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IFileOpener } from '../abstractions/IFiles.ts';

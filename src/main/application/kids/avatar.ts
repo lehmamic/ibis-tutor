@@ -1,5 +1,3 @@
-// avatar.ts – A profile picture from the window: an emoji, a photo (JPEG or PNG) or a drawing (checked SVG).
-// Anything else becomes the default picture.
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
 import { safeSvg } from '../../domain/svg.ts';
 

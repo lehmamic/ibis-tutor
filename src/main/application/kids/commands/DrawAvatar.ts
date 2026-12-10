@@ -1,4 +1,3 @@
-// DrawAvatar.ts – Claude draws a profile picture from a short description (an SVG, checked before it is used).
 import { z } from 'zod';
 
 import type { AvatarAnswer } from '../../../../shared/views/setup.ts';

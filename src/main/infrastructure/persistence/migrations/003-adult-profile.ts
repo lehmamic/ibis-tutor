@@ -1,10 +1,5 @@
-// v2 → v3: Adults learn with one profile of their own, saved as settings.json → adultProfile.
-// Before (up to 1.0.0-alpha.4) adults made their profiles on the welcome page. A folder used by adults
-// keeps the one used last (newest lastDay, else the oldest): its plan, material and history stay where they are.
-// Other profiles stay in their folders untouched: in the kids mode they show up as kids again.
-// Shipped with 1.0.0-alpha.5. Never change this file; a fix is a new migration.
-//
-// Safe to run twice: a settings.json that already names the profile is left as it is.
+// Why never change this file: it shipped with 1.0.0-alpha.5; a fix is a new migration.
+// Why safe to run twice: a settings.json that already names the profile is left as it is.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -29,7 +24,6 @@ async function lastUsedProfile(home: string): Promise<string | null> {
         created: typeof p.created === 'string' ? p.created : '',
       });
   }
-  // Practised last comes first. Without practice: the oldest. Missing dates go last.
   const later = (a: string, b: string) => (a && b ? b.localeCompare(a) : a ? -1 : b ? 1 : 0);
   const earlier = (a: string, b: string) => (a && b ? a.localeCompare(b) : a ? -1 : b ? 1 : 0);
   found.sort((a, b) => later(a.lastDay, b.lastDay) || earlier(a.created, b.created) || a.id.localeCompare(b.id));
@@ -43,9 +37,10 @@ export const adultProfile: Migration = {
     const file = path.join(home, 'settings.json');
     const raw = await readJson<unknown>(file, null);
     const settings = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-    if (settings.mode !== 'adults' || typeof settings.adultProfile === 'string') return; // kids, a new folder, or done already
+    if (settings.mode !== 'adults' || typeof settings.adultProfile === 'string') return;
     const id = await lastUsedProfile(home);
-    if (!id) return; // no profile yet: the app makes kids/default when it needs one
+    // Why nothing to do without a profile: the app makes kids/default when it needs one.
+    if (!id) return;
     await writeJson(file, { ...settings, adultProfile: id });
     log('settings.json: adultProfile ' + id);
   },

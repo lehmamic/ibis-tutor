@@ -1,6 +1,3 @@
-// CreateWorksheet.ts – A sheet by the fixed rule: for a plan step, a goal (with an optional topic) or a subject. The PDF opens
-// for the kid, and Ibis hears about it (WorksheetMade). Ibis makes its own sheets with its tool create_worksheet
-// (ComposeWorksheet).
 import { z } from 'zod';
 
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';

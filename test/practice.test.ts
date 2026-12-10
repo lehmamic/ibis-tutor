@@ -1,9 +1,5 @@
-// tutor.test.ts – Plays Claude: talks to the ibis MCP server over HTTP like Claude Code does,
-// and checks that every tool changes what the kid sees, and that answers are checked by the app.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -11,9 +7,9 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 import type { Task } from '../src/shared/views/content.ts';
 import type { TutorView } from '../src/shared/views/ibis.ts';
+import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tutor-'));
-process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
+await useTempIbisHome('ibis-tutor-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
@@ -119,20 +115,17 @@ test('Claude leads a session through the ibis tools', async () => {
 
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);
 
-  // show a task: the kid sees the question, but not the solution
   const shown = JSON.parse((await call('show_task', { taskId: 't-1' })).text);
-  assert.deepEqual(shown.solutions, ['le frère']); // Claude gets the solution …
+  assert.deepEqual(shown.solutions, ['le frère']);
   let view = await last();
   assert.equal(view.task?.state, 'ask');
-  assert.equal(view.task?.solution, undefined); // … the screen does not
+  assert.equal(view.task?.solution, undefined);
   assert.ok(!JSON.stringify(view).includes('le frère'));
 
   await call('say', { text: "Los geht's!" });
-  // Ibis talks right next to the task (coach), not in the chat panel
   assert.equal((await last()).coach?.text, "Los geht's!");
   assert.ok(!said.length);
 
-  // the kid answers: the app checks it and tells Claude
   session.turnEnded(true);
   await session.act({ type: 'answer', text: 'le frére' });
   view = await last();
@@ -143,9 +136,8 @@ test('Claude leads a session through the ibis tools', async () => {
   view = await last();
   assert.equal(view.task?.state, 'right');
   assert.equal(view.task?.solution, 'le frère');
-  assert.equal(view.stars, 8); // right on the second try
+  assert.equal(view.stars, 8);
 
-  // a variant must keep the kind, and for choice the right answer must be a choice
   const bad = await call('show_variant', {
     baseTaskId: 't-2',
     question: ['Voici ___ sœur.'],
@@ -176,7 +168,6 @@ test('Claude leads a session through the ibis tools', async () => {
   await session.act({ type: 'answer', text: 'ma' });
   assert.equal((await last()).results.join(), 'false,true');
 
-  // a flashcard
   await call('show_task', { wordId: 'w-1' });
   await call('show_solution');
   assert.equal((await last()).task?.state, 'shown');
@@ -187,11 +178,10 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal(view.status, 'done');
   assert.equal(finished, 'Gut geübt. 1/2');
 
-  // saved like a normal session, the level moves at most one step
   const [saved] = await storage.recentSessions(KID);
   assert.equal(saved.mode, 'tutor');
-  assert.equal(saved.total, 2); // the flashcard was never answered, so it does not count
-  assert.equal(saved.tasks[1].taskId, 't-2'); // a variant counts for its base task
+  assert.equal(saved.total, 2);
+  assert.equal(saved.tasks[1].taskId, 't-2');
   assert.equal((await storage.readKidFile(KID, 'subjects.json', []))[0].level, 3);
   assert.equal((await storage.readKidFile(KID, 'profile.json', null as never)).stars, 23);
 
@@ -233,7 +223,7 @@ test('an answer that cannot be checked is not swallowed: Ibis is told so', async
   const sent: string[] = [];
   session.connect({ send: (text: string) => sent.push(text), stop: () => {} } as never);
   await session.showTask({ taskId: 't-1' });
-  await mediatorFor('kid').send(FinishPracticeCommand, { kidId: KID, kind: 'ibis' }); // the practice is gone
+  await mediatorFor('kid').send(FinishPracticeCommand, { kidId: KID, kind: 'ibis' });
   session.turnEnded(true);
   sent.length = 0;
   await session.act({ type: 'answer', text: 'le frère' });
@@ -281,15 +271,15 @@ test('test mode: one try, no feedback until the end, saved as practice test', as
   await session.showTask({ taskId: 't-1' });
   session.turnEnded(true);
   await session.act({ type: 'help' });
-  assert.equal(toClaude.length, 0); // no help in a test
+  assert.equal(toClaude.length, 0);
   await session.act({ type: 'answer', text: 'le frére' });
   let view = await session.view();
   assert.equal(view.mode, 'test');
-  assert.equal(view.task?.state, 'answered'); // no right or wrong on the screen
+  assert.equal(view.task?.state, 'answered');
   assert.equal(view.task?.solution, undefined);
   assert.ok(!JSON.stringify(view).includes('le frère'));
   assert.match(toClaude.at(-1)!, /test mode/);
-  await session.act({ type: 'answer', text: 'le frère' }); // no second try
+  await session.act({ type: 'answer', text: 'le frère' });
   await session.finish({ summary: '' });
   view = await session.view();
   assert.equal(view.review?.[0].given, 'le frére');
@@ -315,13 +305,12 @@ test('an interrupted practice is saved at the next start', async () => {
   await session.act({ type: 'answer', text: 'le frère' });
   await session.showTask({ taskId: 't-2' });
   await session.act({ type: 'answer', text: 'ma' });
-  await session.persisted(); // the state is on disk after every change
-  // … the app crashes here …
+  await session.persisted();
   const before = (await storage.recentSessions(KID, 99)).length;
   assert.equal(await recoverPractice(KID), true);
   assert.equal((await storage.recentSessions(KID, 99)).length, before + 1);
   assert.match((await learning.takeEvents(KID))[0].text, /interrupted after 2 tasks/);
-  assert.equal(await recoverPractice(KID), false); // only once
+  assert.equal(await recoverPractice(KID), false);
 });
 
 test('after an interruption Ibis is told to go on in the same scope: a goal stays a goal', async () => {
@@ -334,7 +323,7 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
   };
   const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   await learning.takeEvents(KID);
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } }); // a goal without topics: the whole subject, but still the goal
+  const session = new PracticeEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } });
   await session.showTask({ taskId: 't-1' });
   await session.act({ type: 'answer', text: 'le frère' });
   await session.persisted();
@@ -386,12 +375,12 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
     JSON.parse((await call('list_due_words')).text).map((w: { id: string }) => w.id),
     ['w-1'],
   );
-  assert.equal((await call('show_task', { taskId: 't-2' })).error, true); // another topic
+  assert.equal((await call('show_task', { taskId: 't-2' })).error, true);
   assert.equal((await call('show_task', { wordId: 'w-2' })).error, true);
   assert.equal((await call('show_task', { taskId: 't-1' })).error, false);
   assert.match((await call('get_learner')).text, /"onlyTopics":\["Unité 2"\]/);
   const fr = JSON.parse((await call('get_learner')).text).subjects.find((x: { id: string }) => x.id === 'fr');
-  assert.deepEqual([fr.tasks, fr.words, fr.dueWords], [1, 1, 1]); // counted like list_tasks and list_due_words: only the topic
+  assert.deepEqual([fr.tasks, fr.words, fr.dueWords], [1, 1, 1]);
 
   await client.close();
   await server.stop();
@@ -409,9 +398,9 @@ test('saving an older practice never touches the crash file of the newer one of 
   running.register(older, true);
   running.register(newer, true);
   await running.saved(KID, 'ibis');
-  await running.save(older); // not done: must not write its state over the newer one's
+  await running.save(older);
   older.finish();
-  await running.save(older); // done: must not remove the newer one's file
+  await running.save(older);
   const file = JSON.parse(await fs.readFile(practiceFile(KID, 'ibis'), 'utf8'));
   assert.equal(file.startedAt, newer.info.startedAt);
   assert.equal(await running.load(KID, 'ibis'), newer);

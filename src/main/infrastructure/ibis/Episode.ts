@@ -1,31 +1,23 @@
-// episode.ts – One short conversation with Claude ("episode"). Base for talk and practice.
-//
-// Ibis does not keep one endless conversation. Each activity is its own small episode:
-//   talk      planning, greeting, questions (TalkEpisode in talk.ts)
-//   practice  one practice session (PracticeEpisode in practice.ts)
-// What Ibis must remember lives in files (plan, journal, events), not in the conversation.
-// This class only does the talking: it sends messages to Claude one turn at a time,
-// waits for Claude to finish a turn, and notices when Claude is stuck or gone.
-
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import type { TutorStatus } from '../../../shared/views/ibis.ts';
 import type { Conversation } from '../claude/claude.ts';
 import { currentNumber } from './transcript.ts';
 
-const TURN_LIMIT_MS = 120_000; // Claude must finish a turn within 2 minutes
+const TURN_LIMIT_MS = 120_000;
 
 export abstract class Episode {
   abstract readonly kind: 'talk' | 'practice';
   readonly id = randomUUID();
-  readonly token = randomBytes(24).toString('hex'); // the MCP server only answers with this token
+  // Why: the MCP server answers only requests that carry this token.
+  readonly token = randomBytes(24).toString('hex');
   readonly kidId: string;
   status: TutorStatus = 'starting';
-  turns = 0; // finished turns, so the host can end a conversation that got long
-  okTurns = 0; // turns that worked (0 after a failed start means: Claude is not there)
+  turns = 0;
+  okTurns = 0;
   error?: string;
   lastActivity = Date.now();
-  turnSentNumber = 0; // transcript number when the running turn was sent: later lines Claude has not seen yet
+  turnSentNumber = 0;
   private conversation: Conversation | null = null;
   private busy = false;
   private queue: string[] = [];
@@ -36,7 +28,6 @@ export abstract class Episode {
     this.kidId = kidId;
   }
 
-  // Called after every change, so the screen can update.
   protected abstract changed(): void;
 
   get isBusy(): boolean {
@@ -50,7 +41,6 @@ export abstract class Episode {
     this.conversation = conversation;
   }
 
-  // Send a message to Claude. If Claude is still busy, it waits and goes with the next one.
   tell(text: string): void {
     if (!this.conversation || !this.isOpen) return;
     this.lastActivity = Date.now();
@@ -69,10 +59,10 @@ export abstract class Episode {
     this.conversation.send(text);
     if (this.turnTimer) clearTimeout(this.turnTimer);
     this.turnTimer = setTimeout(() => this.fail('Ibis antwortet gerade nicht.'), TURN_LIMIT_MS);
-    this.turnTimer.unref?.(); // a waiting timer must not keep the program alive
+    // Why: a waiting timer must not keep the program alive.
+    this.turnTimer.unref?.();
   }
 
-  // Claude finished one turn.
   turnEnded(ok: boolean, error?: string): void {
     this.busy = false;
     this.turns++;
@@ -86,7 +76,6 @@ export abstract class Episode {
     this.changed();
   }
 
-  // Resolves when the current turn is over (or after `ms`).
   waitForTurn(ms: number): Promise<void> {
     if (!this.busy) return Promise.resolve();
     return new Promise((resolve) => {
@@ -95,7 +84,6 @@ export abstract class Episode {
     });
   }
 
-  // Claude stopped (or never started).
   exited(error?: string): void {
     if (this.status !== 'done') this.fail(error || 'Ibis hat das Gespräch verlassen.');
   }
@@ -111,7 +99,6 @@ export abstract class Episode {
     this.changed();
   }
 
-  // End the conversation. Nothing is sent to the screen any more.
   stop(): void {
     if (this.turnTimer) clearTimeout(this.turnTimer);
     this.conversation?.stop();
@@ -121,6 +108,7 @@ export abstract class Episode {
   protected markDone(): void {
     this.status = 'done';
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    setTimeout(() => this.conversation?.stop(), 500).unref?.(); // let Claude finish its last tool call
+    // Why: the delay lets Claude finish its last tool call.
+    setTimeout(() => this.conversation?.stop(), 500).unref?.();
   }
 }

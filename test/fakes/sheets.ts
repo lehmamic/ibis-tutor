@@ -1,5 +1,3 @@
-// sheets.ts – The worksheet use cases as the file tests use them: commands sent through a mediator wired with the
-// real repositories (IBIS_HOME), and a printer the test gives. Import it after IBIS_HOME is set.
 import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
@@ -96,7 +94,6 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
   );
 }
 
-// A sheet Ibis puts together (create_worksheet); the errors are for Ibis.
 export async function createWorksheet(kidId: string, input: NewWorksheet, print?: Print): Promise<WorksheetRecord> {
   const made = await mediator('ibis', print).send(ComposeWorksheetCommand, { kidId, sheet: input });
   return (await import('../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')).readWorksheet(
@@ -105,7 +102,6 @@ export async function createWorksheet(kidId: string, input: NewWorksheet, print?
   ) as Promise<WorksheetRecord>;
 }
 
-// A sheet by the fixed rule, as the kid makes it.
 export function fallbackWorksheet(kidId: string, input: SheetByRule, print?: Print): Promise<WorksheetRecord> {
   return mediator('kid', print).send(CreateWorksheetCommand, { kidId, ...input });
 }
@@ -113,7 +109,6 @@ export function fallbackWorksheet(kidId: string, input: SheetByRule, print?: Pri
 export const mergeCheck = (sheet: WorksheetRecord, answer: unknown): WorksheetItemResult[] =>
   Worksheet.restore('test', JSON.parse(JSON.stringify(sheet))).read(answer);
 
-// The result of a returned sheet. The sheet as given is saved first (a test may set its step).
 export async function applyCheck(kidId: string, sheet: WorksheetRecord, items: WorksheetItemResult[]) {
   await writeWorksheet(kidId, sheet);
   return mediator('app').send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.id, items });

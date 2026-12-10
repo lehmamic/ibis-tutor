@@ -1,8 +1,3 @@
-// Fold.tsx – A list you can fold open and closed, with a fixed heading and how many entries it has.
-//
-//   <Fold label="Was kommt dran" count={5}>…</Fold>   → «› Was kommt dran (5)»
-//
-// The heading never changes, open or closed. Used for the topics of a goal and of a plan step.
 import { styled } from 'next-yak';
 import { type ReactNode, useState } from 'react';
 
@@ -44,7 +39,7 @@ const Box = styled.details`
   }
 `;
 
-// open: only how it starts. After that the kid decides (a later change of the prop does not close it).
+// Why: `open` is only the initial state; after that the kid decides, a later prop change does not close it.
 export function Fold({
   label,
   count,

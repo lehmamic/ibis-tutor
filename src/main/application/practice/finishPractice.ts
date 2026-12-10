@@ -1,8 +1,3 @@
-// finishPractice.ts – A practice ends, the same way for both kinds (alone and with Ibis), for the end, for leaving
-// halfway and for a practice a crash left: the session gets its file, the profile its stars, the words their
-// flashcard boxes and the subject its level. A plan step is ticked off by a practice with Ibis, and by a practice
-// alone only when every task of the round was answered. Only what the practice itself counted is saved: nothing
-// the window sends. Runs inside the command's unit of work (content, plan and profile locks).
 import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
 import { scopeText } from '../../../shared/views/topics.ts';
 import type { Profile } from '../../domain/kids/types.ts';
@@ -15,9 +10,7 @@ import type { PracticeDeps } from './PracticeDeps.ts';
 
 export type FinishOptions = {
   summary?: string;
-  // With Ibis: the level Ibis chose for the subject (it moves at most one step).
   level?: number;
-  // Left by a crash: what was answered counts, no step is ticked.
   recovered?: boolean;
 };
 
@@ -53,7 +46,6 @@ export async function finishPractice(
   ]);
   const topics = book.list();
   const subject = content.subjects.find((s) => s.id === info.subjectId);
-  // goal and topic are kept only while they belong to the kid and the subject
   const goal = info.goalId ? goals.goal(info.goalId) : undefined;
   const goalId = goal?.isActive && goal.subject === info.subjectId ? goal.id : undefined;
   const topicId =
@@ -72,7 +64,7 @@ export async function finishPractice(
     const words = session.tasks.filter((t) => t.wordId);
     if (words.length) {
       let cards = content.cards;
-      for (const t of words) cards = cardAfter(cards, t.wordId!, t.correct, deps.clock.today()); // in the order they were answered
+      for (const t of words) cards = cardAfter(cards, t.wordId!, t.correct, deps.clock.today());
       await deps.record.writeCards(kidId, cards);
     }
     const wanted = info.kind === 'alone' ? practice.levelChange : options.level;

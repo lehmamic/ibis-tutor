@@ -1,4 +1,3 @@
-// ListSessions.ts – The last practice sessions of a kid (newest first).
 import { z } from 'zod';
 
 import type { Session } from '../../../domain/kids/types.ts';

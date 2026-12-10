@@ -1,4 +1,3 @@
-// UpdateGoal.test.ts – Changing a goal through the mediator: its appointment, its open steps and its topics follow.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
