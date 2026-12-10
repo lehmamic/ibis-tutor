@@ -149,7 +149,10 @@ The skills are in the folder `claude-plugin/` (a Claude Code plugin called `ibis
 | `ibis:practice-session` | lead an exercise: flow, tools, rules, test mode |
 | `ibis:worksheet-check` | read off a filled-in sheet from a photo (without grading it) |
 | `ibis:teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
+| `ibis:teach-in-ibis` | how `teach` runs in Ibis: which tool stands for which file of `teach`, mission questions for a kid, explain only from sources, learning records only with evidence |
 | `ibis:solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |
+
+`companion` and `practice-session` load `ibis:teach` first and `ibis:teach-in-ibis` right after it; when the two disagree, `teach-in-ibis` wins. `test/skillTools.test.ts` checks that every tool a skill names exists in its kind of session.
 
 `teach` and `solve-math-rigorously` were written by other people (MIT licence). They lie unchanged in `.agents/skills/` and are updated with `npx skills update -p -y`. Where they come from and what the app changes when copying is in `claude-plugin/VENDORED.md`. Claude may only run the Python scripts of `solve-math-rigorously` in the sandbox of Claude Code (`src/main/infrastructure/claude/mathShell.ts`, README "Python for the math scripts").
 

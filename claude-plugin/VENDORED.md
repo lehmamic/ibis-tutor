@@ -27,4 +27,6 @@ Never change the files in `.agents/skills/` by hand: an update would overwrite t
 - The folder `agents/` is left out (settings for other AI tools).
 - A skill with `scripts/` gets a link `.venv` to the app's own Python folder, so its commands (`.venv/bin/python3 scripts/…`) work as written. Claude may run them only in a sandbox (`src/main/infrastructure/claude/mathShell.ts`); the packages come from the skill's `scripts/requirements.txt` (`src/main/infrastructure/setup/tools.ts`).
 
+What Ibis needs differently in behaviour (no files, the ibis tools instead of `MISSION.md` and the other files, rules for a kid) is not changed in `teach` but written in our own skill `ibis:teach-in-ibis`, which is loaded right after it.
+
 The app copies the skills into the data folder again at every start, so the copy always fits the app version.
