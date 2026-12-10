@@ -25,6 +25,7 @@ A learning app for children (Levin, 11, helps build it). It follows the Magpie p
   - New fields are optional or get a default value when read. Unknown or broken files lead to an empty default value, never to a crash.
 - Styles live in `*.styled.tsx` or in `styled` blocks; colours and spacing only through the tokens in `src/renderer/src/theme/tokens.css` (three layers: primitives, semantics, components; see `docs/design-system.md`).
 - No emojis as icons: icons only from `lucide-react` through `src/renderer/src/components/Icon.tsx`. Emojis are allowed only as content (for example a profile picture).
+- UI/UX: for everything that touches the UI or how it is used (pages, components, layout, colours, typography, interaction, accessibility, design system), always use the `ui-ux-pro-max` skills (for example `ui-ux-pro-max:ui-ux-pro-max`, `ui-ux-pro-max:design-system`, `ui-ux-pro-max:ui-styling`). The token and icon rules above still apply.
 - No pre-filled content and no teaching material in the code (no words, tasks, book names or characters). Content comes only through material upload → Claude → approval by the parents.
 - Security:
   - The UI may talk to the main process only through `window.ibis` (preload).
