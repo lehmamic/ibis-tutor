@@ -1,33 +1,23 @@
-# ADR-003: Domain events from the aggregates
+# ADR-003: Aggregates raise domain events, the unit of work writes them
 
-- **Status:** Accepted
-- **Date:** 2026-12-08
-- **Amended by:** [ADR-005](005-practice-steps-raise-no-events.md)
-- **Updated:** 2026-12-09: the subscribers are called domain event handlers; both kinds described (CA 9)
+## Status
+
+Accepted
 
 ## Context
 
-Ibis learns what the child does by hand through events in `events.jsonl`. The rule is: every action becomes an event. Today events are created in different places:
+Ibis learns what the child does by hand through events in `events.jsonl`. The rule is that every action of the child becomes an event. Goals reported their events in the domain, but topics, subjects, material and worksheets called `pushEvent` in the IPC handler, with free text.
 
-- Goals (`goals.ts`) report their events in the domain.
-- Topics, subjects, material and worksheets call `pushEvent` in the IPC handler, with free text.
-
-A new entry point (such as an MCP tool) can forget the event, and the same action reads differently depending on where it happens.
+A new entry point such as an MCP tool could forget the event, and the same action read differently depending on where it happened. Some actions also have to change a second aggregate, for example goals follow when two topics are merged. World-builder, the model for the layers, only reports events to the outside.
 
 ## Decision
 
-The aggregates raise domain events themselves, as part of the change: `goal.rename(…)` creates `GoalRenamed`. Handlers and tools no longer call `pushEvent`.
-
-The `UnitOfWorkBehavior` (see [ADR-002](002-mediator-with-behaviors.md)) collects the events from the aggregates after a successful save, writes them to `events.jsonl` and turns them into the English text for Ibis, in one place.
-
-Other aggregates may follow events of an aggregate, for example goals follow along on `TopicMerged`. This goes beyond world-builder, which only reports events to the outside. What follows an event is a domain event handler: a class that implements `IDomainEventHandler<E>` with `handle(kidId, event)`, lives in `application/<aggregate>/eventHandlers/` and is registered in the composition root. Its name says what follows, for example `GoalsFollowTopicMerge`. There are two kinds:
-
-- **Before the save** (the default): the handler changes another participant of the UnitOfWork (an aggregate). It is part of the command: the UnitOfWork runs it before it saves, its change is saved together with the command, and when it throws nothing is saved and no event is written. Events it raises are handled in the next round; after a fixed number of rounds the command fails instead of looping.
-- **After the save** (`afterCommit`): the handler writes outside the participants (content that is no aggregate yet). It runs once per event after all participants are saved and before the events are written. This is best effort with no guarantee: a failure is only logged, the other handlers still run and the command succeeds; there is no retry, and the handler must not raise events. Raising one is a programming error: the command then fails after the save, and its events are not written to `events.jsonl`. An outbox or a retry comes only when there are more such handlers.
+We will let the aggregates raise domain events as part of each change, and the unit of work behavior writes them and turns them into the text for Ibis after a successful save. Other aggregates follow an event through domain event handlers that run before the save, inside the same command.
 
 ## Consequences
 
-- The rule "every action becomes an event" holds for every entry point by itself. A convention test checks that every writing handler creates an event.
+- "Every action becomes an event" holds for every entry point by itself. A convention test checks that every writing command raises an event.
 - Event types are code and can be tested; the text for Ibis lives in one place.
-- It requires robust reading and clearing of events (`takeEvents`, CA 3).
-- Once the mediator and UnitOfWork exist (CA 4/5), new code creates domain events only. Until then, and in old code, `pushEvent` stays.
+- Saving must read and clear events robustly, so no event is lost (PR #25).
+- Domain event handlers make one command change several aggregates. A handler that writes content outside the aggregates runs after the save as best effort, with no retry and no events of its own. An outbox comes only when there are more of them. How both kinds run is in [docs/architecture.md](../architecture.md#mediator-and-behaviors).
+- [ADR-005](005-practice-steps-raise-no-events.md) and [ADR-006](006-commands-outside-learning-raise-no-events.md) narrow the rule for the steps of a running practice and for commands outside the child's learning.

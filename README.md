@@ -51,7 +51,7 @@ npm run dist       # pack and sign the app: release/Ibis-Tutor-<version>-mac-uni
 npm run dist:unsigned  # the same without an Apple certificate (only signed ad hoc)
 npm run dist:nosign    # without any signature, this is how the build of the pull requests packs (does not start on Apple Silicon)
 npm test           # automatic tests of the logic
-npm run typecheck  # TypeScript checks all files
+npm run typecheck  # TypeScript 7 checks all files (ESLint reads the types through TypeScript 6, see ADR-007)
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits

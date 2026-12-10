@@ -1,16 +1,16 @@
 # Decisions (ADRs)
 
-This folder holds the architecture decisions of Ibis Tutor in Michael Nygard's format: context, decision, status, consequences. An ADR is written when a decision shapes the structure of the code or the way we work with Claude, and someone will later ask "why is it like this?".
+This folder holds the architecture decisions of Ibis Tutor in Michael Nygard's format, following the Nygard template in [`000-template.md`](000-template.md). An ADR records a decision the team has made, or a proposal put to the team, when it shapes the structure of the code or the way we work with Claude and someone will later ask "why is it like this?".
 
-Accepted ADRs apply and are not renegotiated. An ADR is not changed afterwards: whoever wants something different writes a new ADR that supersedes the old one, and sets the old one's status to "Superseded by ADR-NNN". Template: [`000-template.md`](000-template.md).
+The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `Superseded by ADR-NNN`. Accepted ADRs are not changed: whoever wants something different writes a new ADR that supersedes the old one, and only the old one's status changes.
 
-| No. | Title | Status | Date |
-| --- | --- | --- | --- |
-| [001](001-clean-architecture.md) | Clean Architecture with four layers in `src/main` | Accepted | 2026-12-08 |
-| [002](002-mediator-with-behaviors.md) | One mediator with behaviors for IPC and MCP | Accepted | 2026-12-08 |
-| [003](003-domain-events.md) | Domain events from the aggregates | Accepted, amended by ADR-005 and ADR-006 | 2026-12-08 |
-| [004](004-no-rust-for-now.md) | No native Rust part for now | Accepted | 2026-12-08 |
-| [005](005-practice-steps-raise-no-events.md) | The steps of a running practice raise no events | Accepted | 2026-12-08 |
-| [006](006-commands-outside-learning-raise-no-events.md) | Commands outside the kid's learning raise no events | Accepted | 2026-12-09 |
-| [007](007-lint-format-and-file-layout.md) | ESLint checks, Prettier formats, one class per file | Accepted | 2026-12-10 |
-| [008](008-no-comments-in-code.md) | No comments in code, only "why" comments | Accepted | 2026-12-10 |
+| ADR | Title | Status |
+| --- | --- | --- |
+| [ADR-001](001-clean-architecture.md) | Split the main process into four layers with inward dependencies | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-002](002-mediator-with-behaviors.md) | Start every use case through one mediator with a fixed behavior chain | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-003](003-domain-events.md) | Aggregates raise domain events, the unit of work writes them | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-004](004-no-rust-for-now.md) | Keep Ibis Tutor fully TypeScript, with no native Rust part | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-005](005-practice-steps-raise-no-events.md) | A running practice raises one event when it ends, not one per step | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-006](006-commands-outside-learning-raise-no-events.md) | Commands outside the child's learning raise no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-007](007-lint-format-and-file-layout.md) | Format with Prettier, check with ESLint, one class per file | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-008](008-no-comments-in-code.md) | Write no comments in code, only "why" comments | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
