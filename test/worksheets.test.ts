@@ -106,7 +106,7 @@ test('a worksheet is saved with a code, printed without the name, and variants a
         subject: 'ma',
         title: 'x',
         taskIds: ['t-1', 't-2', 't-3'],
-        variants: [{ baseTaskId: 't-1', question: ['?'], solutions: [], hint: '', explain: '' }],
+        variants: [{ baseTaskId: 't-1', question: ['?'], solutions: [''], hint: '', explain: '' }],
       },
       print,
     ),

@@ -1,11 +1,20 @@
-import type { IContentLibrary } from '../abstractions/IContentLibrary.ts';
-import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
+import type { IAfterCommit } from '../abstractions/IAfterCommit.ts';
+import type { IIbisEvents } from '../abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
-import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
+import type { IJournal } from '../abstractions/IJournal.ts';
+import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
+import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { PracticeDeps } from '../practice/PracticeDeps.ts';
+import type { WorksheetDeps } from '../worksheets/WorksheetDeps.ts';
 
-export type IbisDeps = {
+export type IbisDeps = PracticeDeps & {
   ibis: IIbisSessions;
-  library: IContentLibrary;
-  topics: Pick<ITopicRepository, 'read'>;
-  goals: Pick<IGoalRepository, 'read'>;
+  afterCommit: IAfterCommit;
+  profiles: Pick<IProfileRepository, 'read'>;
+  planSettings: IPlanSettings;
+  journal: IJournal;
+  ibisEvents: IIbisEvents;
+  sheets: WorksheetDeps;
+  logger: ILogger;
 };

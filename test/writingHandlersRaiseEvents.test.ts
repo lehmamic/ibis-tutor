@@ -282,7 +282,16 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   },
 };
 
-const SILENT = new Set(['practice/StartPractice', 'practice/SubmitAnswer', 'practice/NextTask']);
+const SILENT = new Set([
+  'practice/StartPractice',
+  'practice/SubmitAnswer',
+  'practice/NextTask',
+  'ibis/ActInPractice',
+  'ibis/ChooseSubject',
+  'ibis/ShowTask',
+  'ibis/ShowVariant',
+  'ibis/ShowSolution',
+]);
 
 const QUIET: Record<
   string,
@@ -320,8 +329,6 @@ const QUIET: Record<
   'ibis/AnswerIbisForm': "Ibis' own action",
   'ibis/SetIbisPage': "Ibis' own action",
   'ibis/StartIbisPractice': "Ibis' own action",
-  'practice/StartPracticeWithIbis': "Ibis' own action",
-  'ibis/ActInPractice': "Ibis' own action",
   'ibis/TalkSay': "Ibis' own action",
   'ibis/WriteNote': "Ibis' own action",
   'ibis/OpenPage': "Ibis' own action",
@@ -329,11 +336,7 @@ const QUIET: Record<
   'ibis/AskTopics': "Ibis' own action",
   'ibis/StartPracticeFromTalk': "Ibis' own action",
   'ibis/CreateIbisWorksheet': "Ibis' own action",
-  'ibis/ChooseSubject': "Ibis' own action",
-  'ibis/ShowTask': "Ibis' own action",
-  'ibis/ShowVariant': "Ibis' own action",
   'ibis/PracticeSay': "Ibis' own action",
-  'ibis/ShowSolution': "Ibis' own action",
   'ibis/FinishSession': "Ibis' own action",
   'material/UploadMaterial': 'handed to a job',
   'material/AddMaterialText': 'handed to a job',

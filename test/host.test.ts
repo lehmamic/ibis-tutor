@@ -16,9 +16,10 @@ const learning = {
   ...(await import('../src/main/infrastructure/system/ids.ts')),
 };
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
+const { WriteNoteCommand } = await import('../src/main/application/ibis/commands/WriteNote.ts');
 const transcript = await import('../src/main/infrastructure/ibis/transcript.ts');
-// Why: imported for its side effect: it plugs in the mediator a practice saves through.
-await import('../src/main/presentation/compositionRoot.ts');
+const ibis = await import('./helpers/ibis.ts');
 
 const KID = 'kim-host';
 const dropLeftoverLines = () => transcript.toJournal(KID);
@@ -48,7 +49,7 @@ function setUp() {
   const off: number[] = [];
   const views: IbisView[] = [];
   const pages: string[] = [];
-  const server = { add() {}, remove() {}, mcpConfig: () => ({}) };
+  const server = new IbisServer(() => {});
   const host = new IbisHost(KID, {
     start: (job) => {
       const f: Fake = { job, sent: [], stopped: false };
@@ -96,8 +97,9 @@ test('a new app start begins with an empty panel, even when the last start had m
   second.host.close();
 });
 
-type TalkLike = { note: (t: string) => Promise<string>; say: (t: string) => string };
+type TalkLike = { kidId: string; token: string; say: (t: string) => boolean; isCurrent: () => boolean };
 const talkOf = (host: object) => (host as { talk: TalkLike | null }).talk!;
+const note = (host: object, text: string) => ibis.tool(WriteNoteCommand, talkOf(host), { text });
 const transcriptLines = async () => {
   try {
     return (await fs.readFile(transcript.transcriptFile(KID), 'utf8'))
@@ -143,7 +145,7 @@ test('a note covers the talk so far: its lines go away, and the end adds nothing
   host.kidSays('Was ist heute dran?', 'today');
   await settle();
   const journalBefore = (await learning.readJournal(KID, 100)).length;
-  await talkOf(host).note('Levin fragt nach heute.');
+  await note(host, 'Levin fragt nach heute.');
   assert.deepEqual(await transcriptLines(), []);
   fakes[0].job.onExit('gone');
   await settle();
@@ -158,7 +160,7 @@ test('a message typed while Ibis writes its note is not covered by it, so it sta
   host.kidSays('Erste Frage', 'today');
   await new Promise((r) => setTimeout(r, 5));
   host.kidSays('Noch etwas', 'today');
-  await talkOf(host).note('Erste Frage beantwortet.');
+  await note(host, 'Erste Frage beantwortet.');
   await settle();
   assert.deepEqual(
     (await transcriptLines()).map((l) => l.text),
@@ -173,11 +175,11 @@ test('after a note in the middle of a talk, new messages get a note again at the
   const f = fakes[0];
   f.job.onTurnEnd(true);
   host.kidSays('Erste Frage', 'today');
-  await talkOf(host).note('Erste Frage beantwortet.');
+  await note(host, 'Erste Frage beantwortet.');
   f.job.onTurnEnd(true);
   host.kidSays('Und noch etwas', 'today');
   f.job.onTurnEnd(true);
-  await host.startPractice({ subjectId: 'fr' });
+  await ibis.startPractice(KID, { subjectId: 'fr' });
   await new Promise((r) => setTimeout(r, 10));
   assert.match(f.sent.at(-1)!, /Write your note/);
   host.close();
@@ -231,9 +233,10 @@ test('a talk that is ending may not start a practice any more', async () => {
   const { host, fakes } = setUp();
   host.open('today');
   fakes[0].job.onTurnEnd(true);
-  const old = talkOf(host) as unknown as { startPractice: (i: object) => Promise<string> };
-  await host.startPractice({ subjectId: 'fr' });
-  await assert.rejects(old.startPractice({ subjectId: 'fr' }), /ended/);
+  const old = talkOf(host);
+  assert.equal(old.isCurrent(), true);
+  await ibis.startPractice(KID, { subjectId: 'fr' });
+  assert.equal(old.isCurrent(), false);
   host.close();
 });
 
@@ -264,14 +267,14 @@ test('a practice owns the panel, a talk episode is prewarmed, and hears the resu
   const { host, fakes, last } = setUp();
   host.open('today');
   fakes[0].job.onTurnEnd(true);
-  await host.startPractice({ subjectId: 'fr' });
+  await ibis.startPractice(KID, { subjectId: 'fr' });
   assert.equal(last().owner, 'practice');
   const practice = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!;
   const warm = fakes.find((f) => f.sent[0]?.includes('wait without saying anything'))!;
   assert.ok(practice && warm);
   assert.equal(host.appEvent('Kid added homework'), false);
   practice.job.onExit('gone');
-  await host.practiceAct({ type: 'stop' });
+  await ibis.act(KID, { type: 'stop' });
   assert.equal(last().owner, 'talk');
   warm.job.onTurnEnd(true);
   assert.match(warm.sent.at(-1)!, /Practice finished: 0 of 0/);
@@ -329,13 +332,12 @@ test('say with options shows buttons, and talk may not speak during a practice',
   const { host, fakes, last } = setUp();
   host.open('today');
   fakes[0].job.onTurnEnd(true);
-  // Why the cast: the test calls the episode's tool method the way the MCP tool does.
-  const ep = (host as unknown as { talk: { say: (t: string, o?: string[]) => string } }).talk;
-  ep.say('Zusammen planen?', ['Zusammen planen', 'Mach du']);
+  // Why the cast: the test calls the episode the way the TalkSay command does.
+  const ep = (host as unknown as { talk: { say: (t: string, o?: string[]) => boolean } }).talk;
+  assert.equal(ep.say('Zusammen planen?', ['Zusammen planen', 'Mach du']), true);
   assert.deepEqual(last().messages.at(-1)?.options, ['Zusammen planen', 'Mach du']);
-  assert.throws(() => ep.say('x', ['1', '2', '3', '4', '5']), /At most 4/);
-  await host.startPractice({ subjectId: 'fr' });
-  assert.throws(() => ep.say('Hallo'), /practising/);
+  await ibis.startPractice(KID, { subjectId: 'fr' });
+  assert.equal(ep.say('Hallo'), false);
   host.close();
 });
 
@@ -343,9 +345,9 @@ test('during a practice, the prewarmed talk episode may not open pages', async (
   const { host, fakes, pages } = setUp();
   host.open('today');
   fakes[0].job.onTurnEnd(true);
-  await host.startPractice({ subjectId: 'fr' });
-  const warm = (host as unknown as { warm: { openPage: (p: string) => string } }).warm;
-  assert.throws(() => warm.openPage('practice'), /practising/);
+  await ibis.startPractice(KID, { subjectId: 'fr' });
+  const warm = (host as unknown as { warm: { openPage: (p: string) => boolean } }).warm;
+  assert.equal(warm.openPage('practice'), false);
   assert.deepEqual(pages, []);
   host.close();
 });

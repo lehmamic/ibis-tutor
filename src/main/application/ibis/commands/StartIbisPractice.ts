@@ -4,13 +4,16 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { kidId } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { practiceStart } from '../ibisSchemas.ts';
+import { startIbisPractice } from '../startPractice.ts';
 
 const schema = z.object({ kidId, start: practiceStart });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the host sends StartPracticeWithIbis, which holds the locks and the unit of work itself;
-// one here would make that nested command wait for its locks forever.
-export const StartIbisPracticeCommand = defineCommand<string>()('StartIbisPractice', schema, { unitOfWork: false });
+export const StartIbisPracticeCommand = defineCommand<string>()('StartIbisPractice', schema, {
+  contentLock: () => true,
+  profileLock: true,
+  ibisNews: true,
+});
 
 export class StartIbisPracticeCommandHandler implements RequestHandler<Input, string> {
   private readonly deps: IbisDeps;
@@ -19,7 +22,7 @@ export class StartIbisPracticeCommandHandler implements RequestHandler<Input, st
     this.deps = deps;
   }
 
-  async handle(input: Input): Promise<string> {
-    return (await this.deps.ibis.host(input.kidId)).startPractice(input.start);
+  async handle({ kidId, start }: Input): Promise<string> {
+    return startIbisPractice(this.deps, kidId, await this.deps.ibis.host(kidId), start);
   }
 }

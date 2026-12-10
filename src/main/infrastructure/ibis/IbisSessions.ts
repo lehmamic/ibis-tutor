@@ -6,7 +6,7 @@ import { startConversation } from '../claude/claude.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
 import { claudeModel } from '../settings/settings.ts';
-import { IbisHost } from './IbisHost.ts';
+import { allHosts, hostOf, IbisHost } from './IbisHost.ts';
 import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
 import type { PracticeEpisode } from './PracticeEpisode.ts';
 import type { TalkEpisode } from './TalkEpisode.ts';
@@ -14,27 +14,25 @@ import type { TalkEpisode } from './TalkEpisode.ts';
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
   openPage: (kidId: string, page: IbisPage, focus?: string) => void;
-  print: (html: string) => Promise<Buffer>;
-  openFile: (file: string) => void;
-  news: () => void;
   recheckClaude: () => void;
 };
+
+const CONVERSATION_ENDED = 'This conversation has ended.';
 
 export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
   readonly #screen: Screen;
-  readonly #hosts = new Map<string, IbisHost>();
   // Why: two calls at once must get the same host.
   readonly #starting = new Map<string, Promise<IbisHost>>();
 
   constructor(tools: RegisterTools, screen: Screen) {
     this.#server = new IbisServer(tools);
     this.#screen = screen;
-    setEventSink((kidId, text) => this.#hosts.get(kidId)?.appEvent(text) ?? false);
+    setEventSink((kidId, text) => hostOf(kidId)?.appEvent(text) ?? false);
   }
 
   host(kidId: string): Promise<IbisHost> {
-    const ready = this.#hosts.get(kidId);
+    const ready = hostOf(kidId);
     if (ready) return Promise.resolve(ready);
     let p = this.#starting.get(kidId);
     if (!p) {
@@ -49,13 +47,10 @@ export class IbisSessions implements IIbisSessions {
     if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden');
     await this.#server.start();
     const screen = this.#screen;
-    const h = new IbisHost(kidId, {
+    return new IbisHost(kidId, {
       start: startConversation,
       push: (view) => screen.push(kidId, view),
       openPage: (page, focus) => screen.openPage(kidId, page, focus),
-      print: (html) => screen.print(html),
-      openFile: (file) => screen.openFile(file),
-      news: () => screen.news(),
       recheckClaude: () => screen.recheckClaude(),
       server: this.#server,
       // Why: a getter, read at every new conversation, so a change in the settings counts right away.
@@ -63,42 +58,35 @@ export class IbisSessions implements IIbisSessions {
         return claudeModel();
       },
     });
-    this.#hosts.set(kidId, h);
-    return h;
   }
 
   talk(token: string, kidId: string): TalkEpisode {
     const episode = episodeFor(token);
-    if (episode?.kind !== 'talk' || episode.kidId !== kidId) throw new Error('This conversation has ended.');
+    if (episode?.kind !== 'talk' || episode.kidId !== kidId) throw new Error(CONVERSATION_ENDED);
     return episode;
   }
 
   practice(token: string, kidId: string): PracticeEpisode {
     const episode = episodeFor(token);
-    if (episode?.kind !== 'practice' || episode.kidId !== kidId) throw new Error('This conversation has ended.');
+    if (episode?.kind !== 'practice' || episode.kidId !== kidId) throw new Error(CONVERSATION_ENDED);
     return episode;
   }
 
   // Why: a host that is still being made must stop too.
   stop(kidId: string): void {
-    this.#hosts.get(kidId)?.close();
-    this.#hosts.delete(kidId);
+    hostOf(kidId)?.close();
     this.#starting.get(kidId)?.then(
-      (h) => {
-        h.close();
-        if (this.#hosts.get(kidId) === h) this.#hosts.delete(kidId);
-      },
+      (h) => h.close(),
       () => {},
     );
   }
 
   claudeReady(): void {
-    for (const h of this.#hosts.values()) h.claudeBack();
+    for (const h of allHosts()) h.claudeBack();
   }
 
   stopAll(): void {
-    for (const h of this.#hosts.values()) h.close();
-    this.#hosts.clear();
+    for (const h of allHosts()) h.close();
     this.#starting.clear();
     this.#server.stop();
   }

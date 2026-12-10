@@ -9,7 +9,8 @@ import { SetTopicLevelsCommand } from '../../src/main/application/goals/commands
 import { SyncAppointmentsCommand } from '../../src/main/application/goals/commands/SyncAppointments.ts';
 import { UpdateGoalCommand } from '../../src/main/application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand } from '../../src/main/application/goals/commands/UpdatePlanStep.ts';
-import { GetPlanQuery, type PlanOverview } from '../../src/main/application/goals/queries/GetPlan.ts';
+import type { PlanOverview } from '../../src/main/application/goals/planOverview.ts';
+import { GetPlanQuery } from '../../src/main/application/goals/queries/GetPlan.ts';
 import { mediatorFor } from '../../src/main/presentation/compositionRoot.ts';
 import type { Appointment, Goal, PlanStep } from '../../src/shared/views/goals.ts';
 

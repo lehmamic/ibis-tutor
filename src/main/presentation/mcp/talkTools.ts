@@ -7,17 +7,23 @@ import { PlanGoalCommand } from '../../application/goals/commands/PlanGoal.ts';
 import { RemoveGoalCommand } from '../../application/goals/commands/RemoveGoal.ts';
 import { UpdateGoalCommand } from '../../application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand } from '../../application/goals/commands/UpdatePlanStep.ts';
-import { AskDaysCommand } from '../../application/ibis/commands/AskDays.ts';
-import { AskTopicsCommand } from '../../application/ibis/commands/AskTopics.ts';
-import { CreateIbisWorksheetCommand } from '../../application/ibis/commands/CreateIbisWorksheet.ts';
-import { OpenPageCommand } from '../../application/ibis/commands/OpenPage.ts';
-import { StartPracticeFromTalkCommand } from '../../application/ibis/commands/StartPracticeFromTalk.ts';
-import { TalkSayCommand } from '../../application/ibis/commands/TalkSay.ts';
-import { WriteNoteCommand } from '../../application/ibis/commands/WriteNote.ts';
-import { GetTalkOverviewQuery } from '../../application/ibis/queries/GetTalkOverview.ts';
-import { ListDueWordsQuery } from '../../application/ibis/queries/ListDueWords.ts';
-import { ListIbisWorksheetsQuery } from '../../application/ibis/queries/ListIbisWorksheets.ts';
-import { ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
+import { askDaysArgs, AskDaysCommand } from '../../application/ibis/commands/AskDays.ts';
+import { askTopicsArgs, AskTopicsCommand } from '../../application/ibis/commands/AskTopics.ts';
+import {
+  CreateIbisWorksheetCommand,
+  createWorksheetArgs,
+} from '../../application/ibis/commands/CreateIbisWorksheet.ts';
+import { openPageArgs, OpenPageCommand } from '../../application/ibis/commands/OpenPage.ts';
+import {
+  startPracticeArgs,
+  StartPracticeFromTalkCommand,
+} from '../../application/ibis/commands/StartPracticeFromTalk.ts';
+import { talkSayArgs, TalkSayCommand } from '../../application/ibis/commands/TalkSay.ts';
+import { writeNoteArgs, WriteNoteCommand } from '../../application/ibis/commands/WriteNote.ts';
+import { getOverviewArgs, GetTalkOverviewQuery } from '../../application/ibis/queries/GetTalkOverview.ts';
+import { listDueWordsArgs, ListDueWordsQuery } from '../../application/ibis/queries/ListDueWords.ts';
+import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
+import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
 import { AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
 import { ClarifyWorksheetItemCommand } from '../../application/worksheets/commands/ClarifyWorksheetItem.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
@@ -30,29 +36,29 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'get_overview',
     "Everything you need to start: the kid, subjects with their topics (ids for start_practice), learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
-    {},
-    () => ibis.send(GetTalkOverviewQuery, { ...own, args: {} }),
+    getOverviewArgs,
+    (args) => ibis.send(GetTalkOverviewQuery, { ...own, args }),
   );
 
   tool(
     'say',
     'Show a message from Ibis in the panel. German, Swiss spelling, at most 3 short sentences. options: up to 4 short answers the kid can click (the click comes back as a [kid] message).',
-    { text: z.string(), options: z.array(z.string()).optional() },
-    (a) => ibis.send(TalkSayCommand, { ...own, args: a }),
+    talkSayArgs,
+    (args) => ibis.send(TalkSayCommand, { ...own, args }),
   );
 
   tool(
     'note',
     'Write 2–3 lines into your journal: what happened, what was decided, what to do next time. The next conversation reads it. Call it when the app asks you to.',
-    { text: z.string() },
-    (a) => ibis.send(WriteNoteCommand, { ...own, args: a }),
+    writeNoteArgs,
+    (args) => ibis.send(WriteNoteCommand, { ...own, args }),
   );
 
   tool(
     'open_page',
     'Open a page of the app for the kid. focus: the id of a plan step or worksheet to highlight.',
-    { page: z.string(), focus: z.string().optional() },
-    (a) => ibis.send(OpenPageCommand, { ...own, args: a }),
+    openPageArgs,
+    (args) => ibis.send(OpenPageCommand, { ...own, args }),
   );
 
   const stepKind = z.enum(['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework']);
@@ -74,15 +80,15 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'ask_days',
     'Planning together, step 1: show the kid a small form with the days until the exam (or until `to`), where it picks how many minutes it has each day (0 = no time). Its answer is saved and comes back as a [kid] (form) message. Free week days are shown as free.',
-    { text: z.string(), goalId: z.string().optional(), to: z.string().optional() },
-    (a) => ibis.send(AskDaysCommand, { ...own, args: a }),
+    askDaysArgs,
+    (args) => ibis.send(AskDaysCommand, { ...own, args }),
   );
 
   tool(
     'ask_topics',
     'Planning together, step 2: show the topics of a goal with the buttons «kann ich», «unsicher», «neu». The answer is saved (topicLevels) and comes back as a [kid] (form) message.',
-    { text: z.string(), goalId: z.string() },
-    (a) => ibis.send(AskTopicsCommand, { ...own, args: a }),
+    askTopicsArgs,
+    (args) => ibis.send(AskTopicsCommand, { ...own, args }),
   );
 
   tool(
@@ -144,79 +150,29 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'list_tasks',
     "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",
-    {
-      subjectId: z.string(),
-      stepId: z.string().optional(),
-      topicId: z.string().optional(),
-      topic: z.string().optional(),
-      level: z.number().int().min(1).max(5).optional(),
-      limit: z.number().int().min(1).max(60).optional(),
-    },
-    (a) =>
-      ibis.send(ListTasksQuery, {
-        kidId: id,
-        subjectId: a.subjectId,
-        filter: a,
-        ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}),
-      }),
+    listTasksArgs,
+    (args) => ibis.send(ListTasksQuery, { kidId: id, ...args }),
   );
 
   tool(
     'list_due_words',
     'Flashcard words of a subject that are due today (spaced repetition). stepId or topicId: only the words of what that step practises, or of that topic.',
-    {
-      subjectId: z.string(),
-      stepId: z.string().optional(),
-      topicId: z.string().optional(),
-      limit: z.number().int().min(1).max(30).optional(),
-    },
-    (a) =>
-      ibis.send(ListDueWordsQuery, {
-        kidId: id,
-        subjectId: a.subjectId,
-        limit: a.limit,
-        ...(a.stepId ? { stepId: a.stepId } : a.topicId ? { topicId: a.topicId } : {}),
-      }),
+    listDueWordsArgs,
+    (args) => ibis.send(ListDueWordsQuery, { kidId: id, ...args }),
   );
 
-  const part = z.union([z.string(), z.object({ big: z.string(), lang: z.string().optional() })]);
   tool(
     'create_worksheet',
     "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. What it may hold: a step's sheet only tasks of what the step practises (its topic, else its goal's topics; list_tasks with stepId), a goal's free sheet only tasks of the goal's topics; a goal without topics, the whole subject. topicId: the topic a free sheet is about (else the one all its tasks come from). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
-    {
-      stepId: z.string().optional(),
-      subject: z.string().optional(),
-      goalId: z.string().optional(),
-      topicId: z.string().optional(),
-      wholeSubject: z.boolean().optional(),
-      focus: z.array(z.string()).max(10).optional(),
-      title: z.string().optional(),
-      test: z.boolean().optional(),
-      minutes: z.number().optional(),
-      taskIds: z.array(z.string()).max(20),
-      variants: z
-        .array(
-          z.object({
-            baseTaskId: z.string(),
-            question: z.array(part).min(1).max(6),
-            choices: z.array(z.string()).max(5).optional(),
-            solutions: z.array(z.string()).min(1).max(6),
-            hint: z.string(),
-            explain: z.string(),
-            level: z.number().int().min(1).max(5).optional(),
-          }),
-        )
-        .max(20)
-        .optional(),
-    },
-    (a) => ibis.send(CreateIbisWorksheetCommand, { ...own, args: a }),
+    createWorksheetArgs,
+    (args) => ibis.send(CreateIbisWorksheetCommand, { ...own, args }),
   );
 
   tool(
     'list_worksheets',
     'The last worksheets: id, code, title, status (created, returned, checked), step, goal, focus.',
-    {},
-    () => ibis.send(ListIbisWorksheetsQuery, { ...own, args: {} }),
+    listWorksheetsArgs,
+    (args) => ibis.send(ListIbisWorksheetsQuery, { ...own, args }),
   );
 
   tool(
@@ -239,14 +195,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   tool(
     'start_practice',
     "Start a practice session with Ibis. Give the stepId of a plan step (best: it practises the step's topic, else its goal's topics), or a goalId (the goal's topics mixed, the whole subject when it has none), or a topicId (only that topic), or a subjectId. When the step's topics have nothing to practise yet, the start fails: tell the kid; only if the kid wants to practise the whole subject instead, start again with wholeSubject true. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
-    {
-      stepId: z.string().optional(),
-      goalId: z.string().optional(),
-      topicId: z.string().optional(),
-      subjectId: z.string().optional(),
-      mode: z.enum(['learn', 'test']).optional(),
-      wholeSubject: z.boolean().optional(),
-    },
-    (a) => ibis.send(StartPracticeFromTalkCommand, { ...own, args: a }),
+    startPracticeArgs,
+    (args) => ibis.send(StartPracticeFromTalkCommand, { ...own, args }),
   );
 }

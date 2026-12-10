@@ -11,10 +11,13 @@ export type AccessRule<TInput> = 'parents' | ((input: TInput, context: IAccessCo
 export interface RequestOptions<TInput> {
   readonly access?: AccessRule<TInput>;
   readonly folder?: 'needed' | 'none';
-  // Why no lock: the Ibis conversation sends its own commands, and the locks are not re-entrant.
+  // Why no lock: a request that only changes Ibis' panel or Ibis' own journal writes none of the kid's data.
   readonly unitOfWork?: false;
   readonly contentLock?: (input: TInput, actor: Actor) => boolean;
   readonly profileLock?: boolean;
+  // Why: a practice Ibis ends or replaces saves the session and ticks off the plan step; that is news for the next
+  // talk, unlike Ibis' own changes.
+  readonly ibisNews?: true;
 }
 
 export interface RequestType<TInput, TResponse, TRaw = TInput> extends RequestOptions<TInput> {

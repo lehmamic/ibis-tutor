@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { IbisEvent } from '../../application/abstractions/IEventLog.ts';
+import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import { appendLine, parseLines } from '../persistence/jsonLines.ts';
 import { appendDurable, eventsLock, kidFolder, locked } from '../persistence/storage.ts';
 

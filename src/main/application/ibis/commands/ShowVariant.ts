@@ -1,36 +1,38 @@
 import { z } from 'zod';
 
+import { makeVariant } from '../../../domain/content/variant.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token, toolArgs } from '../../schemas.ts';
+import { variantArgs } from '../../content/taskArgs.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { practiceSubject, runningPractice, showPractice } from '../runningPractice.ts';
+import { putTask, type ShownTask } from '../showTask.ts';
 
-const schema = z.object({
-  kidId,
-  token,
-  args: toolArgs<{
-    baseTaskId: string;
-    question: unknown;
-    choices?: string[];
-    solutions: string[];
-    hint: string;
-    explain: string;
-    level?: number;
-  }>(),
-});
+export const showVariantArgs = { baseTaskId: z.string(), ...variantArgs };
+
+const schema = z.object({ kidId, token, args: z.object(showVariantArgs) });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: it changes only the running practice, which saves itself to tutor/current.json for a crash
-// (ADR 005); nothing else of the kid's data is written.
-export const ShowVariantCommand = defineCommand<object>()('ShowVariant', schema, { unitOfWork: false });
+export const ShowVariantCommand = defineCommand<ShownTask>()('ShowVariant', schema);
 
-export class ShowVariantCommandHandler implements RequestHandler<Input, object> {
+export class ShowVariantCommandHandler implements RequestHandler<Input, ShownTask> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<object> {
-    return Promise.resolve(this.deps.ibis.practice(input.token, input.kidId).showVariant(input.args));
+  async handle({ kidId, token, args }: Input): Promise<ShownTask> {
+    const running = await runningPractice(this.deps, token, kidId);
+    const { practice } = running;
+    const subject = await practiceSubject(this.deps, kidId, practice);
+    const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
+    const topics = book.list();
+    const base = content.tasks.find((t) => t.id === args.baseTaskId && practice.allows(t, topics));
+    if (!base) throw new Error('A variant needs an approved task as its base. Use an id from list_tasks.');
+    const variant = { ...makeVariant(base, args), id: base.id + '~v' + (practice.shownCount + 1), subject: subject.id };
+    const shown = putTask(practice, variant, base.id);
+    await showPractice(this.deps, kidId, running);
+    return shown;
   }
 }

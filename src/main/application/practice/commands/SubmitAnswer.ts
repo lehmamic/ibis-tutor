@@ -1,14 +1,12 @@
 import { z } from 'zod';
 
 import type { PracticeView } from '../../../../shared/views/practice.ts';
-import { KidError } from '../../../domain/KidError.ts';
 import type { AnswerOutcome } from '../../../domain/practice/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
+import { submitAnswer } from '../submitAnswer.ts';
 import { practiceView } from '../view.ts';
-
-export const NO_PRACTICE = 'Keine Übung offen.';
 
 export const practiceKind = z.enum(['alone', 'ibis']).optional().default('alone');
 
@@ -36,13 +34,7 @@ export class SubmitAnswerCommandHandler implements RequestHandler<Input, SubmitA
 
   async handle({ kidId, kind, text, startedAt, shownId }: Input): Promise<SubmitAnswerResult> {
     const practice = await this.deps.practices.load(kidId, kind);
-    if (!practice || practice.isDone || (startedAt && practice.info.startedAt !== startedAt))
-      throw new KidError(NO_PRACTICE);
-    const current = practice.current;
-    const outcome: AnswerOutcome =
-      shownId && current?.shownId !== shownId
-        ? { counted: false, ok: false, attempt: 0, tries: practice.tries, shownId, over: false }
-        : practice.answer(text);
-    return { outcome, ...(kind === 'alone' ? { view: practiceView(practice) } : {}) };
+    const outcome = submitAnswer(practice, { text, startedAt, shownId });
+    return { outcome, ...(kind === 'alone' && practice ? { view: practiceView(practice) } : {}) };
   }
 }

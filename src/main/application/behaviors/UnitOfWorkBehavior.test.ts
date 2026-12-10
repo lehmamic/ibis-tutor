@@ -28,6 +28,8 @@ const Look = defineQuery<string>()('Look', z.object({ kidId }));
 
 const WithTopics = defineCommand()('WithTopics', z.object({ kidId }), { contentLock: () => true });
 
+const EndPractice = defineCommand()('EndPractice', z.object({ kidId }), { ibisNews: true });
+
 const Drive = defineCommand()('Drive', z.object({ kidId }), { unitOfWork: false });
 
 const done = async (input: unknown) => input;
@@ -124,6 +126,16 @@ test("UnitOfWork: Ibis' own changes are saved but are no news for Ibis", async (
   await behavior.handle(Change, { kidId: 'kim' }, done);
   assert.deepEqual(order, ['begin kim', 'save kim', 'end kim']);
   assert.deepEqual(log.written, []);
+});
+
+test('UnitOfWork: a practice Ibis ends is news for the next talk', async () => {
+  const { behavior, log, actor } = unitOfWork();
+  actor.actor = 'ibis';
+  await behavior.handle(EndPractice, { kidId: 'kim' }, done);
+  assert.deepEqual(
+    log.written.flatMap((w) => w.events.map((e) => e.type)),
+    ['Happened'],
+  );
 });
 
 test('UnitOfWork: commands of one kid run one after the other, two kids at the same time; queries take no lock', async () => {

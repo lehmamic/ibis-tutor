@@ -1,16 +1,21 @@
 import { z } from 'zod';
 
+import type { IbisFormAnswer } from '../../../../shared/contracts/inputs.ts';
+import type { IbisForm } from '../../../../shared/views/ibis.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { saveDayTimes } from '../../goals/dayTimes.ts';
+import { rateTopicLevels } from '../../goals/topicLevels.ts';
 import { kidId } from '../../schemas.ts';
+import { daysReply, type FormReply, topicsReply } from '../forms.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { formAnswer } from '../ibisSchemas.ts';
 
 const schema = z.object({ kidId, answer: formAnswer });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the host saves the answer with its own command (SetDayTimes or SetTopicLevels), which takes the
-// locks; a unit of work here would wait for the same locks.
-export const AnswerIbisFormCommand = defineCommand<true>()('AnswerIbisForm', schema, { unitOfWork: false });
+export const AnswerIbisFormCommand = defineCommand<true>()('AnswerIbisForm', schema);
+
+type Saved = FormReply & { answered: NonNullable<IbisForm['answered']> };
 
 export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true> {
   private readonly deps: IbisDeps;
@@ -19,8 +24,29 @@ export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true>
     this.deps = deps;
   }
 
-  async handle(input: Input): Promise<true> {
-    await (await this.deps.ibis.host(input.kidId)).formAnswer(input.answer);
+  async handle({ kidId, answer }: Input): Promise<true> {
+    const host = await this.deps.ibis.host(kidId);
+    const form = host.openForm(answer.kind);
+    if (!form) throw new Error('No open form.');
+    const { answered, text, shown } = await this.save(kidId, form, answer);
+    await this.deps.afterCommit.run(kidId, () => host.formAnswered(form, answered, text, shown));
     return true;
+  }
+
+  private async save(kidId: string, form: IbisForm, answer: IbisFormAnswer): Promise<Saved> {
+    if (answer.kind === 'days' && form.kind === 'days') {
+      const allowed = new Set(form.days.filter((d) => !d.free).map((d) => d.date));
+      const onlyAllowed = <T>(days: Record<string, T>) =>
+        Object.fromEntries(Object.entries(days).filter(([d]) => allowed.has(d)));
+      const saved = await saveDayTimes(this.deps, kidId, onlyAllowed(answer.days));
+      const answered = onlyAllowed(saved);
+      return { answered, ...daysReply(form, answered) };
+    }
+    if (answer.kind === 'topics' && form.kind === 'topics') {
+      const saved = await rateTopicLevels(this.deps, kidId, answer.goalId, answer.levels);
+      const all = (await this.deps.topics.read(kidId)).list();
+      return { answered: saved, ...topicsReply(form, saved, all) };
+    }
+    throw new Error('Wrong form.');
   }
 }

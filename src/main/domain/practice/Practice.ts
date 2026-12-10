@@ -1,4 +1,6 @@
 import { Entity } from '../Entity.ts';
+import { sameTopic } from '../topics/scope.ts';
+import type { TopicProps } from '../topics/types.ts';
 import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
 import type { PracticeFinished, PracticeInterrupted } from './events.ts';
 import { type RepeatStart, repeatStart } from './repeatStart.ts';
@@ -64,6 +66,9 @@ export class Practice extends Entity {
   readonly #startLevel: number | undefined;
   readonly #repeated: Set<string>;
   readonly #extra: Record<string, unknown>;
+  // Why: what this practice listed stays allowed even when its material is moved or its topic merged meanwhile:
+  // Claude may show what it has seen in list_tasks and list_due_words.
+  readonly #listed: Set<string>;
   #done = false;
 
   private constructor(
@@ -83,6 +88,7 @@ export class Practice extends Entity {
     this.#startLevel = typeof state.startLevel === 'number' ? state.startLevel : this.#level;
     this.#repeated = new Set(Array.isArray(state.repeated) ? state.repeated.filter((x) => typeof x === 'string') : []);
     this.#extra = extra;
+    this.#listed = new Set(Array.isArray(state.listed) ? state.listed.filter((x) => typeof x === 'string') : []);
   }
 
   static alone(kidId: string, info: Omit<PracticeInfo, 'kind'>, tasks: PracticeTask[], level: number): Practice {
@@ -113,6 +119,7 @@ export class Practice extends Entity {
       level: _l,
       startLevel: _sl,
       repeated: _r,
+      listed: _li,
       ...extra
     } = state;
     const kind = k === 'alone' ? 'alone' : 'ibis';
@@ -195,7 +202,23 @@ export class Practice extends Entity {
   }
 
   chooseSubject(subjectId: string): void {
+    if (this.#shown) throw new Error('The subject is fixed once a task was shown.');
+    if (this.info.topicIds.length && subjectId !== this.info.subjectId)
+      throw new Error('This practice is about certain topics: the subject is fixed.');
+    if (subjectId !== this.info.subjectId) this.#listed.clear();
     this.info.subjectId = subjectId;
+  }
+
+  markListed(ids: readonly string[]): void {
+    for (const id of ids) this.#listed.add(id);
+  }
+
+  allows(item: { id: string; subject: string; topicId?: string }, topics: readonly TopicProps[]): boolean {
+    const { subjectId, topicIds } = this.info;
+    return (
+      item.subject === subjectId &&
+      (this.#listed.has(item.id) || !topicIds.length || topicIds.some((id) => sameTopic(topics, item.topicId, id)))
+    );
   }
 
   answer(given: string): AnswerOutcome {
@@ -360,6 +383,7 @@ export class Practice extends Entity {
       ...(i.kind === 'alone'
         ? { queue: this.#queue, level: this.#level, startLevel: this.#startLevel, repeated: [...this.#repeated] }
         : {}),
+      ...(this.#listed.size ? { listed: [...this.#listed] } : {}),
       shown: this.#shown,
     };
   }

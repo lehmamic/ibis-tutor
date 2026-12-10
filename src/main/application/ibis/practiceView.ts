@@ -1,0 +1,64 @@
+import type { TutorView } from '../../../shared/views/ibis.ts';
+import type { Subject } from '../../domain/kids/types.ts';
+import { type Practice, rightFirstTry } from '../../domain/practice/Practice.ts';
+import { type RepeatStart, repeatStart } from '../../domain/practice/repeatStart.ts';
+import type { PracticePart } from '../abstractions/IIbisSessions.ts';
+import { plainText } from './library.ts';
+
+export const ibisMode = (practice: Practice): 'learn' | 'test' => (practice.info.mode === 'test' ? 'test' : 'learn');
+
+function taskView(practice: Practice): TutorView['task'] {
+  const r = practice.current;
+  if (!r) return undefined;
+  const test = ibisMode(practice) === 'test';
+  const over = practice.isOver(r),
+    last = r.attempts[r.attempts.length - 1];
+  return {
+    shownId: r.shownId,
+    topic: r.task.topic,
+    level: r.task.level,
+    kind: r.task.kind,
+    question: r.task.question,
+    choices: r.task.choices,
+    graphic: r.task.graphic,
+    attempts: r.attempts.length,
+    state: !over ? (r.attempts.length ? 'retry' : 'ask') : test ? 'answered' : last?.ok ? 'right' : 'shown',
+    appHint: last && !last.ok && !test ? last.hint : undefined,
+    // Why: the view never holds the solution of an open task, and none during a test.
+    ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
+  };
+}
+
+export function practiceView(practice: Practice, subject: Subject | undefined, summary?: string): PracticePart {
+  const { info } = practice;
+  const test = ibisMode(practice) === 'test';
+  const done = practice.isDone;
+  const runs = practice.over;
+  return {
+    subject: subject && { id: subject.id, name: subject.name, color: subject.color },
+    task: taskView(practice),
+    results: test && !done ? runs.map(() => true) : runs.map(rightFirstTry),
+    stars: test && !done ? 0 : practice.stars,
+    summary,
+    mode: ibisMode(practice),
+    stepId: info.stepId,
+    ...(info.topicIds.length === 1 ? { topicId: info.topicIds[0] } : {}),
+    again: repeatStart({
+      subjectId: subject?.id,
+      stepId: info.stepId,
+      goalId: info.goalId,
+      topicIds: info.topicIds,
+      again: practice.extra.again as RepeatStart | undefined,
+    }),
+    startedAt: info.startedAt,
+    review:
+      test && done
+        ? practice.finished.map((x) => ({
+            question: plainText(x.task.question),
+            given: x.attempts.at(-1)?.answer ?? '',
+            solution: x.task.solutions[0],
+            correct: rightFirstTry(x),
+          }))
+        : undefined,
+  };
+}

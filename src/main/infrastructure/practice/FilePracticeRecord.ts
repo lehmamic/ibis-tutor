@@ -1,7 +1,8 @@
 import type { IPracticeRecord, PracticeContent } from '../../application/abstractions/IPracticeRecord.ts';
+import type { Session } from '../../domain/kids/types.ts';
 import type { PracticeSession } from '../../domain/practice/types.ts';
 import type { Cards } from '../../domain/progress/flashcards.ts';
-import { readKidFile, saveSession, writeKidFile } from '../persistence/storage.ts';
+import { readKidFile, recentSessions, saveSession, writeKidFile } from '../persistence/storage.ts';
 
 // Why no lock here: the callers hold the content lock.
 export class FilePracticeRecord implements IPracticeRecord {
@@ -13,6 +14,10 @@ export class FilePracticeRecord implements IPracticeRecord {
       readKidFile(kidId, 'flashcards.json', {}),
     ]);
     return { subjects, tasks, words, cards };
+  }
+
+  recentSessions(kidId: string, count: number): Promise<Session[]> {
+    return recentSessions(kidId, count);
   }
 
   saveSession(kidId: string, session: PracticeSession): Promise<string> {

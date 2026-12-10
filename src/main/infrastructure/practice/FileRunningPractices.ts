@@ -17,6 +17,7 @@ export const practiceFile = (kidId: string, kind: PracticeKind): string =>
 export class FileRunningPractices implements IRunningPractices {
   readonly #memory = new Map<string, Practice>();
   readonly #touched = new Map<string, Set<Practice>>();
+  readonly #committed = new Set<string>();
   readonly #writes = new Map<string, Promise<void>>();
   private readonly logger: ILogger;
 
@@ -28,6 +29,7 @@ export class FileRunningPractices implements IRunningPractices {
 
   begin(kidId: string): void {
     this.#touched.set(kidId, new Set());
+    this.#committed.delete(kidId);
   }
 
   async load(kidId: string, kind: PracticeKind): Promise<Practice | null> {
@@ -49,10 +51,19 @@ export class FileRunningPractices implements IRunningPractices {
 
   async commit(kidId: string): Promise<void> {
     for (const practice of this.#touched.get(kidId) ?? []) await this.save(practice);
+    this.#committed.add(kidId);
   }
 
   end(kidId: string): void {
+    if (!this.#committed.delete(kidId)) this.#forget(this.#touched.get(kidId));
     this.#touched.delete(kidId);
+  }
+
+  // Why: a command that failed before its save may have finished or replaced a practice in memory; the next load must
+  // read what is on disk again.
+  #forget(touched: Set<Practice> | undefined): void {
+    if (!touched?.size) return;
+    for (const [key, practice] of this.#memory) if (touched.has(practice)) this.#memory.delete(key);
   }
 
   save(practice: Practice): Promise<void> {

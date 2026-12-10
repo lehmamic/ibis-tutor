@@ -26,15 +26,12 @@ import {
   StartPracticeCommandHandler,
 } from '../../src/main/application/practice/commands/StartPractice.ts';
 import {
-  StartPracticeWithIbisCommand,
-  StartPracticeWithIbisCommandHandler,
-} from '../../src/main/application/practice/commands/StartPracticeWithIbis.ts';
-import {
   SubmitAnswerCommand,
   SubmitAnswerCommandHandler,
 } from '../../src/main/application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
+import type { Session } from '../../src/main/domain/kids/types.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeSession, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
@@ -56,11 +53,13 @@ export class InMemoryRunningPractices implements IRunningPractices {
   readonly memory = new Map<string, Practice>();
   readonly files = new Map<string, PracticeState>();
   readonly #touched = new Map<string, Set<Practice>>();
+  readonly #committed = new Set<string>();
 
   #key = (kidId: string, kind: PracticeKind) => `${kidId}/${kind}`;
 
   begin(kidId: string): void {
     this.#touched.set(kidId, new Set());
+    this.#committed.delete(kidId);
   }
 
   async load(kidId: string, kind: PracticeKind): Promise<Practice | null> {
@@ -90,10 +89,20 @@ export class InMemoryRunningPractices implements IRunningPractices {
         this.files.delete(key);
       } else this.files.set(key, copy(p.toState()));
     }
+    this.#committed.add(kidId);
   }
 
   end(kidId: string): void {
+    const touched = this.#touched.get(kidId) ?? new Set();
+    if (!this.#committed.delete(kidId))
+      for (const [key, practice] of this.memory) if (touched.has(practice)) this.memory.delete(key);
     this.#touched.delete(kidId);
+  }
+
+  saveAsIs(practice: Practice): void {
+    const key = this.#key(practice.id, practice.info.kind);
+    this.memory.set(key, practice);
+    this.files.set(key, copy(practice.toState()));
   }
 
   crash(): void {
@@ -107,6 +116,10 @@ export class InMemoryPracticeRecord implements IPracticeRecord {
 
   async read(): Promise<PracticeContent> {
     return copy(this.content);
+  }
+
+  async recentSessions(_kidId: string, count: number): Promise<Session[]> {
+    return copy(this.sessions).reverse().slice(0, count) as Session[];
   }
 
   async saveSession(_kidId: string, session: PracticeSession): Promise<string> {
@@ -227,7 +240,6 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
   const mediator = createMediator(
     [
       register(StartPracticeCommand, new StartPracticeCommandHandler(w.practiceDeps)),
-      register(StartPracticeWithIbisCommand, new StartPracticeWithIbisCommandHandler(w.practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(w.practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(w.practiceDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),

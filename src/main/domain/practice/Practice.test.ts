@@ -215,3 +215,39 @@ test('the file keeps everything (round trip), and an old current.json is read', 
   );
   assert.deepEqual(restored.extra, { again: { topicId: 'tp-a' } });
 });
+
+const topicOf = (id: string, subject = 'fr') => ({ id, subject, name: id, status: 'active' as const, created: '' });
+
+test('with Ibis the subject may change until the first task, and never in a topic practice', () => {
+  const free = Practice.withIbis('kim', { ...info('learn'), subjectId: null });
+  free.chooseSubject('ma');
+  free.chooseSubject('fr');
+  assert.equal(free.info.subjectId, 'fr');
+  free.put(task('a'));
+  assert.throws(() => free.chooseSubject('ma'), /fixed once a task was shown/);
+  const topical = Practice.withIbis('kim', { ...info('learn'), topicIds: ['tp-a'] });
+  assert.throws(() => topical.chooseSubject('ma'), /about certain topics/);
+});
+
+test('a practice allows items of its subject and scope, and what it listed before stays allowed', () => {
+  const topics = [topicOf('tp-a'), topicOf('tp-b')];
+  const p = Practice.withIbis('kim', { ...info('learn'), topicIds: ['tp-a'] });
+  const a = { id: 'a', subject: 'fr', topicId: 'tp-a' };
+  const b = { id: 'b', subject: 'fr', topicId: 'tp-b' };
+  assert.equal(p.allows(a, topics), true);
+  assert.equal(p.allows(b, topics), false);
+  assert.equal(p.allows({ ...a, subject: 'ma' }, topics), false);
+  p.markListed(['b']);
+  assert.equal(p.allows(b, topics), true);
+  const restored = Practice.restore('kim', { ...p.toState(), kind: 'ibis' });
+  assert.equal(restored.allows(b, topics), true);
+});
+
+test('changing the subject forgets what was listed, and an old state without a list restores', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.markListed(['x']);
+  p.chooseSubject('ma');
+  assert.equal(p.toState().listed, undefined);
+  const { listed: _listed, ...old } = p.toState();
+  assert.equal(Practice.restore('kim', { ...old, kind: 'ibis' }).allows({ id: 'x', subject: 'fr' }, []), false);
+});

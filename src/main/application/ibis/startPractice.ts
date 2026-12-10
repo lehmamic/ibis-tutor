@@ -1,0 +1,108 @@
+import type { PracticeStart } from '../../../shared/contracts/inputs.ts';
+import { KidError } from '../../domain/KidError.ts';
+import type { Subject } from '../../domain/kids/types.ts';
+import { Practice } from '../../domain/practice/Practice.ts';
+import { type ResolvedPracticeStart, resolvePracticeStart } from '../../domain/practice/practiceStart.ts';
+import { scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
+import type { TopicProps } from '../../domain/topics/types.ts';
+import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
+import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
+import { finishOpenPractice } from '../practice/finishPractice.ts';
+import { scopeText } from '../topics/scopeText.ts';
+import type { IbisDeps } from './IbisDeps.ts';
+import { practiceView } from './practiceView.ts';
+
+export const PRACTICE_STARTED = 'Practice started. The panel belongs to the practice now.';
+
+type Chosen = ResolvedPracticeStart<Subject>;
+
+const nothingToPractise = (names: string) =>
+  `Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`;
+
+// Why: the scope is never widened by itself: an empty scope is said, and the kid chooses the whole subject.
+function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeContent): void {
+  const { subject, scope, step } = c;
+  if (!scope.length || !subject) return;
+  const count = <T extends { subject: string; topicId?: string }>(items: T[]) =>
+    scopeItems(topics, subject.id, scope, items).length;
+  if (
+    scopeEnough(step?.state.kind === 'flashcards' ? 'flashcards' : 'screen', count(content.tasks), count(content.words))
+  )
+    return;
+  const names = scope
+    .map((id) => topics.find((t) => t.id === id)?.name)
+    .filter(Boolean)
+    .join(', ');
+  throw new KidError(nothingToPractise(names));
+}
+
+function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', covers: string): string {
+  const { subject, goal } = c;
+  const step = c.step?.state;
+  const about =
+    (step
+      ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ', focus: ' + step.focus.join(', ') : ''}).`
+      : goal && !input.wholeSubject
+        ? ` It is for the learning goal "${goal.title}".`
+        : '') +
+    (input.wholeSubject
+      ? ' The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject.'
+      : covers
+        ? ` Only the ${covers}: list_tasks, list_due_words and get_learner show only their tasks and words.`
+        : '');
+  const test =
+    mode === 'test'
+      ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session.'
+      : '';
+  return (
+    (subject
+      ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
+      : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
+    about +
+    test +
+    ' Load the skill ibis:practice-session and begin.'
+  );
+}
+
+export async function startIbisPractice(
+  deps: IbisDeps,
+  kidId: string,
+  host: IIbisHost,
+  input: PracticeStart,
+): Promise<string> {
+  const [book, goalBook, subjects, content] = await Promise.all([
+    deps.topics.read(kidId),
+    deps.goals.read(kidId),
+    deps.subjects.read(kidId),
+    deps.record.read(kidId),
+  ]);
+  const chosen = resolvePracticeStart(input, { book, goals: goalBook, subjects: subjects.list() });
+  const { subject, step, scope, goalId } = chosen;
+  const topics = book.list();
+  const goals = goalBook.goals.map((g) => g.state);
+  refuseThinScope(chosen, topics, content);
+  // Why: the practice before is saved first: it may have failed with answered tasks that are not saved yet.
+  await finishOpenPractice(deps, kidId, 'ibis');
+  const mode = input.mode ?? (step?.state.kind === 'practiceTest' ? 'test' : 'learn');
+  const practice = Practice.withIbis(
+    kidId,
+    {
+      mode,
+      subjectId: subject?.id ?? null,
+      topicIds: scope,
+      startedAt: deps.clock.now(),
+      ...(step ? { stepId: step.id } : {}),
+      ...(goalId ? { goalId } : {}),
+    },
+    { again: input },
+  );
+  deps.practices.start(practice);
+  const begin = {
+    startedAt: practice.info.startedAt,
+    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { topicIds: scope })),
+    covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, topicIds: scope }),
+    view: practiceView(practice, subject),
+  };
+  await deps.afterCommit.run(kidId, () => host.beginPractice(begin));
+  return PRACTICE_STARTED;
+}

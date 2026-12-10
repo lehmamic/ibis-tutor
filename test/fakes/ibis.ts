@@ -1,0 +1,415 @@
+import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
+import type { IbisEvent } from '../../src/main/application/abstractions/IIbisEvents.ts';
+import type {
+  IIbisHost,
+  IIbisSessions,
+  IPracticeEpisode,
+  ITalkEpisode,
+  PracticeBegin,
+  PracticeEnd,
+  PracticePart,
+} from '../../src/main/application/abstractions/IIbisSessions.ts';
+import type { JournalEntry } from '../../src/main/application/abstractions/IJournal.ts';
+import type { IUnitOfWorkParticipant } from '../../src/main/application/abstractions/IUnitOfWork.ts';
+import type { Mediator } from '../../src/main/application/abstractions/Mediator.ts';
+import type { RequestType } from '../../src/main/application/abstractions/Mediator.ts';
+import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
+import { createMediator } from '../../src/main/application/behaviors/createMediator.ts';
+import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import { StartIbisPracticeCommand } from '../../src/main/application/ibis/commands/StartIbisPractice.ts';
+import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
+import { ibisHandlers } from '../../src/main/application/ibis/ibisHandlers.ts';
+import type { Profile } from '../../src/main/domain/kids/types.ts';
+import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
+import { addDays } from '../../src/shared/contracts/dates.ts';
+import type { IbisPage } from '../../src/shared/contracts/inputs.ts';
+import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
+import type { IbisForm, IbisView } from '../../src/shared/views/ibis.ts';
+import { FakeLocks, RecordingEventLog, TODAY } from './goals.ts';
+import { InMemoryProfileRepository } from './kids.ts';
+import { practiceWorld } from './practice.ts';
+import { topic } from './topics.ts';
+import { worksheetWorld } from './worksheets.ts';
+
+export const KID = 'kim';
+
+export class FailingCommit implements IUnitOfWorkParticipant {
+  failNext = false;
+
+  begin(): void {}
+
+  pendingEvents(): never[] {
+    return [];
+  }
+
+  async commit(): Promise<void> {
+    if (!this.failNext) return;
+    this.failNext = false;
+    throw new Error('disk full');
+  }
+
+  end(): void {}
+}
+
+export class FakePracticeEpisode implements IPracticeEpisode {
+  readonly token: string;
+  readonly kidId: string;
+  readonly startedAt: string;
+  readonly intro: string;
+  readonly covers: string;
+  readonly told: string[] = [];
+  readonly said: string[] = [];
+  readonly asked: string[] = [];
+  view: PracticePart;
+  end: PracticeEnd | null = null;
+  isOpen = true;
+
+  constructor(token: string, kidId: string, begin: PracticeBegin) {
+    this.token = token;
+    this.kidId = kidId;
+    this.startedAt = begin.startedAt;
+    this.intro = begin.intro;
+    this.covers = begin.covers;
+    this.view = begin.view;
+  }
+
+  get isDone(): boolean {
+    return this.end !== null;
+  }
+
+  tell(text: string): void {
+    this.told.push(text);
+  }
+
+  show(view: PracticePart): void {
+    this.view = view;
+  }
+
+  say(text: string): void {
+    this.said.push(text);
+  }
+
+  ask(text: string): void {
+    this.asked.push(text);
+  }
+
+  finished(end: PracticeEnd): void {
+    this.end = end;
+    if (end.view) this.view = end.view;
+  }
+}
+
+export class FakeTalkEpisode implements ITalkEpisode {
+  readonly token: string;
+  readonly kidId: string;
+  readonly said: { text: string; options?: string[] }[] = [];
+  readonly forms: { text: string; form: IbisForm }[] = [];
+  readonly pages: { page: IbisPage; focus?: string }[] = [];
+  current = true;
+  practising = false;
+  shownPage = 'today';
+  notes = 0;
+
+  constructor(token: string, kidId: string) {
+    this.token = token;
+    this.kidId = kidId;
+  }
+
+  isCurrent(): boolean {
+    return this.current;
+  }
+
+  page(): string {
+    return this.shownPage;
+  }
+
+  say(text: string, options?: string[]): boolean {
+    if (this.practising) return false;
+    this.said.push({ text, ...(options ? { options } : {}) });
+    return true;
+  }
+
+  showForm(text: string, form: IbisForm): boolean {
+    if (this.practising) return false;
+    this.forms.push({ text, form });
+    return true;
+  }
+
+  openPage(page: IbisPage, focus?: string): boolean {
+    if (this.practising) return false;
+    this.pages.push({ page, ...(focus ? { focus } : {}) });
+    return true;
+  }
+
+  async noted(): Promise<void> {
+    this.notes++;
+  }
+}
+
+export class FakeIbisHost implements IIbisHost {
+  readonly kidId: string;
+  readonly talk: FakeTalkEpisode;
+  readonly answered: { form: IbisForm; answered: unknown; text: string; shown: string }[] = [];
+  readonly practices: FakePracticeEpisode[] = [];
+  readonly opened: string[] = [];
+  readonly heard: { text: string; page: string }[] = [];
+  readonly #register: (episode: FakePracticeEpisode) => void;
+
+  constructor(kidId: string, talk: FakeTalkEpisode, register: (episode: FakePracticeEpisode) => void) {
+    this.kidId = kidId;
+    this.talk = talk;
+    this.#register = register;
+  }
+
+  open(page: string): void {
+    this.opened.push(page);
+  }
+
+  view(): IbisView {
+    return { status: 'waiting', owner: this.practice() ? 'practice' : 'talk', messages: [] };
+  }
+
+  kidSays(text: string, page: string): void {
+    this.heard.push({ text, page });
+  }
+
+  setPage(page: string): void {
+    this.talk.shownPage = page;
+  }
+
+  openForm(kind: IbisForm['kind']): IbisForm | undefined {
+    return this.talk.forms.findLast((f) => f.form.kind === kind && !f.form.answered)?.form;
+  }
+
+  formAnswered(form: IbisForm, answered: NonNullable<IbisForm['answered']>, text: string, shown: string): void {
+    form.answered = answered as never;
+    this.answered.push({ form, answered, text, shown });
+  }
+
+  practice(): FakePracticeEpisode | null {
+    const last = this.practices.at(-1);
+    return last && !last.isDone ? last : null;
+  }
+
+  beginPractice(begin: PracticeBegin): void {
+    const episode = new FakePracticeEpisode(`p${this.practices.length + 1}`, this.kidId, begin);
+    this.practices.push(episode);
+    this.talk.practising = true;
+    this.#register(episode);
+  }
+}
+
+export class FakeIbisSessions implements IIbisSessions {
+  readonly #talks = new Map<string, FakeTalkEpisode>();
+  readonly #practices = new Map<string, FakePracticeEpisode>();
+  readonly #hosts = new Map<string, FakeIbisHost>();
+
+  claudeReady(): void {}
+
+  async host(kidId: string): Promise<FakeIbisHost> {
+    return this.hostOf(kidId);
+  }
+
+  hostOf(kidId: string): FakeIbisHost {
+    let host = this.#hosts.get(kidId);
+    if (!host) {
+      const talk = new FakeTalkEpisode(`t${kidId}`, kidId);
+      this.#talks.set(talk.token, talk);
+      host = new FakeIbisHost(kidId, talk, (p) => this.#practices.set(p.token, p));
+      this.#hosts.set(kidId, host);
+    }
+    return host;
+  }
+
+  talk(token: string, kidId: string): FakeTalkEpisode {
+    const talk = this.#talks.get(token);
+    if (!talk || talk.kidId !== kidId) throw new Error('This conversation has ended.');
+    return talk;
+  }
+
+  practice(token: string, kidId: string): FakePracticeEpisode {
+    const practice = this.#practices.get(token);
+    if (!practice || practice.kidId !== kidId) throw new Error('This conversation has ended.');
+    return practice;
+  }
+
+  stop(): void {}
+
+  stopAll(): void {}
+}
+
+const profile = (over: Partial<Profile> = {}): Profile => ({
+  id: KID,
+  nickname: 'Kim',
+  avatar: '🦉',
+  age: 11,
+  grade: '5',
+  goal: '',
+  maxMinutes: 40,
+  freeDays: [],
+  stars: 0,
+  streak: 0,
+  lastDay: null,
+  badges: [],
+  created: '2026-01-01',
+  ...over,
+});
+
+export const ibisTask = (id: string, topicId: string, subject = 'fr'): PracticeTask & { topicId: string } => ({
+  id,
+  subject,
+  topic: 'Familie',
+  level: 2,
+  kind: 'word',
+  question: ['Frage ' + id],
+  solutions: ['sol-' + id],
+  explain: 'weil ' + id,
+  hint: 'Tipp ' + id,
+  topicId,
+});
+
+function seed(w: ReturnType<typeof practiceWorld>): void {
+  w.topics.topics.push(topic('tp-a'), topic('tp-b'), topic('tp-m', 'ma'));
+  w.goals.seed(KID, {
+    goals: [
+      {
+        id: 'g-1',
+        title: 'Unité 2',
+        subject: 'fr',
+        kind: 'exam',
+        targetDate: addDays(TODAY, 5),
+        topics: [],
+        topicIds: ['tp-a'],
+        status: 'active',
+        created: TODAY,
+      },
+    ],
+    plan: [
+      {
+        id: 's-1',
+        goalId: 'g-1',
+        subject: 'fr',
+        date: TODAY,
+        minutes: 15,
+        kind: 'practice',
+        title: 'Üben',
+        focus: [],
+        status: 'open',
+      } as never,
+    ],
+  });
+  w.record.content = {
+    subjects: [
+      { id: 'fr', name: 'Französisch', level: 2 },
+      { id: 'ma', name: 'Mathe', level: 2 },
+    ] as never,
+    tasks: [ibisTask('a1', 'tp-a'), ibisTask('a2', 'tp-a'), ibisTask('b1', 'tp-b'), ibisTask('m1', 'tp-m', 'ma')],
+    words: [
+      { id: 'w-a', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' },
+      { id: 'w-b', subject: 'fr', question: 'eins', answer: 'un', topicId: 'tp-b' },
+    ] as never,
+    cards: {},
+  };
+}
+
+type ToolInput<A> = { kidId: string; token: string; args: A };
+
+export function ibisWorld() {
+  const w = practiceWorld();
+  seed(w);
+  const ws = worksheetWorld(w);
+  const ibis = new FakeIbisSessions();
+  const journal: JournalEntry[] = [];
+  const ibisEvents: IbisEvent[] = [];
+  const errors: string[] = [];
+  const profiles = new InMemoryProfileRepository(new Map([[KID, profile()]]));
+  let seconds = 0;
+  const afterCommit = new AfterCommitQueue({
+    debug: () => {},
+    error: (message: string) => {
+      errors.push(message);
+    },
+  });
+  const commits = new FailingCommit();
+  const deps: IbisDeps = {
+    ...w.practiceDeps,
+    afterCommit,
+    // Why it ticks: a practice is told apart from the one before by its start time.
+    clock: { today: () => TODAY, now: () => `${TODAY}T10:00:${String(seconds++ % 60).padStart(2, '0')}.000Z` },
+    ibis,
+    profiles,
+    planSettings: w.deps.planSettings,
+    journal: {
+      read: async (_kidId, last) => journal.slice(-last),
+      append: async (_kidId, entry) => {
+        journal.push({ at: `${TODAY}T10:00:00.000Z`, ...entry });
+      },
+    },
+    ibisEvents: {
+      take: async () => ibisEvents.splice(0),
+    },
+    sheets: ws.worksheetDeps,
+    logger: {
+      debug: () => {},
+      error: (message: string) => {
+        errors.push(message);
+      },
+    },
+  };
+  const events = new RecordingEventLog();
+  const locks = new FakeLocks();
+  const mediator: Mediator = createMediator(
+    ibisHandlers(deps),
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} },
+      actor: w.actor,
+      folder: { missing: false, moving: false },
+      locks,
+      participants: [
+        w.subjects,
+        w.topics,
+        w.goals,
+        w.progress,
+        w.jobs,
+        ws.worksheets,
+        commits,
+        w.practices,
+        afterCommit,
+      ],
+      events,
+      afterCommitSteps: afterCommit,
+      eventHandlers: w.eventHandlers,
+    }),
+  );
+  const host = ibis.hostOf(KID);
+  const as = (actor: Actor) => {
+    w.actor.actor = actor;
+    return mediator;
+  };
+  const start = async (input: PracticeStart = { subjectId: 'fr' }) => {
+    await as('kid').send(StartIbisPracticeCommand, { kidId: KID, start: input });
+    return host.practice()!;
+  };
+  const tool = <I, R, A>(
+    type: RequestType<I, R, ToolInput<A>>,
+    args: A,
+    episode: { kidId: string; token: string } = host.practice() ?? host.talk,
+  ): Promise<R> => as('ibis').send(type, { kidId: episode.kidId, token: episode.token, args });
+  return {
+    ...w,
+    ...ws,
+    deps,
+    ibis,
+    host,
+    talk: host.talk,
+    journal,
+    ibisEvents,
+    errors,
+    events,
+    locks,
+    commits,
+    as,
+    start,
+    tool,
+  };
+}

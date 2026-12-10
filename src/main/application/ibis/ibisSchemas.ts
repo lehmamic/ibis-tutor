@@ -52,7 +52,11 @@ export const practiceStart = z.unknown().transform((v): PracticeStart => {
 
 export const tutorAction = z.unknown().transform((v, ctx): TutorAction => {
   const a = object(v);
-  if (a.type === 'answer' || a.type === 'message') return { type: a.type, text: clip(a.text, 300) };
+  if (a.type === 'answer') {
+    const shownId = clip(a.shownId, 60);
+    return { type: 'answer', text: clip(a.text, 300), ...(shownId ? { shownId } : {}) };
+  }
+  if (a.type === 'message') return { type: 'message', text: clip(a.text, 300) };
   if (a.type === 'help' || a.type === 'stop') return { type: a.type };
   ctx.addIssue({ code: 'custom', message: 'Unknown action' });
   return z.NEVER;
