@@ -7,7 +7,18 @@ import type { MaterialDeps } from '../MaterialDeps.ts';
 import { materialContext } from '../materialSchemas.ts';
 import { queueMaterial } from '../queueMaterial.ts';
 
-const schema = z.object({ kidId, text: z.unknown().transform((v) => String(v ?? '')), context: materialContext });
+const MAX_MATERIAL_TEXT = 4000;
+const MIN_MATERIAL_TEXT = 10;
+
+const schema = z.object({
+  kidId,
+  text: z.unknown().transform((v) =>
+    String(v ?? '')
+      .trim()
+      .slice(0, MAX_MATERIAL_TEXT),
+  ),
+  context: materialContext,
+});
 type Input = z.output<typeof schema>;
 
 export const AddMaterialTextCommand = defineCommand<true>()('AddMaterialText', schema, { contentLock: () => true });
@@ -21,9 +32,8 @@ export class AddMaterialTextCommandHandler implements RequestHandler<Input, true
 
   async handle(input: Input): Promise<true> {
     const area = this.deps.actor.actor === 'ibis' ? 'plan' : 'inbox';
-    const text = input.text.trim();
-    if (text.length < 10 || text.length > 4000) throw new KidError('Schreib zwischen 10 und 4000 Zeichen.');
-    await queueMaterial(this.deps, input.kidId, { source: 'text', text }, area, input.context);
+    if (input.text.length < MIN_MATERIAL_TEXT) throw new KidError('Schreib mindestens 10 Zeichen.');
+    await queueMaterial(this.deps, input.kidId, { source: 'text', text: input.text }, area, input.context);
     return true;
   }
 }

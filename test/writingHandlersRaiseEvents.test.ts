@@ -87,8 +87,8 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
-import { INTERNAL_EVENTS } from '../src/main/domain/material/events.ts';
 import { eventText } from '../src/main/infrastructure/events/eventText.ts';
+import { APP_ONLY_EVENTS } from '../src/main/infrastructure/events/JsonlEventLog.ts';
 import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
 import { findUseCases } from './architecture/conventions.ts';
@@ -340,7 +340,7 @@ const QUIET: Record<
   'ibis/FinishSession': "Ibis' own action",
   'material/UploadMaterial': 'handed to a job',
   'material/AddMaterialText': 'handed to a job',
-  'material/RetryJob': 'handed to a job',
+  'jobs/RetryJob': 'handed to a job',
   'worksheets/ReturnWorksheet': 'handed to a job',
   'worksheets/OpenWorksheet': 'no change',
   'material/WithdrawMaterial': 'parents take material back',
@@ -358,6 +358,7 @@ const CASES: Record<string, Record<string, unknown>> = {
     steps: [{ date: addDays(TODAY, 1), minutes: 15, kind: 'practice', title: 'Üben' }],
   },
   'goals/RemoveGoal': { goalId: 'g-1' },
+  'goals/SyncAppointments': {},
   'goals/UpdateGoal': { goalId: 'g-1', title: 'Unité 3' },
   'goals/UpdatePlanStep': { stepId: 's-1', status: 'done' },
   'topics/AddTopic': { subjectId: 'fr', name: 'Unité 3' },
@@ -369,7 +370,6 @@ const CASES: Record<string, Record<string, unknown>> = {
   'jobs/DecideJob': { jobId: 'job-1', approve: true },
   'jobs/ApproveJob': { jobId: 'job-1' },
   'jobs/RecordJobResult': { jobId: 'job-1', title: 'Unité 2', result: waitingJob('job-1').result },
-  'goals/SyncAppointments': {},
   'kids/UpdateProfile': { nickname: 'Kimi' },
   'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },
   'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },
@@ -418,7 +418,7 @@ for (const command of commands) {
     await SETUP[key]?.(made);
     events.written.length = 0;
     await mediator.send(module[`${command.name}Command`], { kidId: KID, ...input });
-    const raised = events.written.flatMap((w) => w.events).filter((e) => !INTERNAL_EVENTS.includes(e.type));
+    const raised = events.written.flatMap((w) => w.events).filter((e) => !APP_ONLY_EVENTS.includes(e.type));
     assert.ok(raised.length > 0, `${key} raised no event`);
     for (const e of raised) assert.ok(eventText(e), `no sentence for ${e.type}`);
   });

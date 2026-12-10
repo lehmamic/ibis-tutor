@@ -15,6 +15,10 @@ import {
 } from '../../src/main/application/goals/commands/DeleteAppointment.ts';
 import { PlanGoalCommand, PlanGoalCommandHandler } from '../../src/main/application/goals/commands/PlanGoal.ts';
 import { RemoveGoalCommand, RemoveGoalCommandHandler } from '../../src/main/application/goals/commands/RemoveGoal.ts';
+import {
+  SyncAppointmentsCommand,
+  SyncAppointmentsCommandHandler,
+} from '../../src/main/application/goals/commands/SyncAppointments.ts';
 import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../../src/main/application/goals/commands/UpdateGoal.ts';
 import {
   UpdatePlanStepCommand,
@@ -163,6 +167,7 @@ export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
       register(UpdatePlanStepCommand, new UpdatePlanStepCommandHandler(deps)),
       register(AddAppointmentCommand, new AddAppointmentCommandHandler(deps)),
       register(DeleteAppointmentCommand, new DeleteAppointmentCommandHandler(deps)),
+      register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
     ],

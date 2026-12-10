@@ -1,5 +1,6 @@
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { DecideJobCommand } from '../../application/jobs/commands/DecideJob.ts';
+import { RetryJobCommand } from '../../application/jobs/commands/RetryJob.ts';
 import { fields, id, type Register } from './channels.ts';
 
 export function registerJobChannels(register: Register, mediator: Mediator, decided: () => void): void {
@@ -14,4 +15,5 @@ export function registerJobChannels(register: Register, mediator: Mediator, deci
     decided();
     return true;
   });
+  register('inbox:retry', (kidId, jobId) => mediator.send(RetryJobCommand, { kidId: id(kidId), jobId: String(jobId) }));
 }

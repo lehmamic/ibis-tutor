@@ -5,7 +5,7 @@ import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
 import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
-import type { Mediator } from '../../application/abstractions/Mediator.ts';
+import { type Mediator, messageFor } from '../../application/abstractions/Mediator.ts';
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
 import { FailJobCommand } from '../../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand } from '../../application/jobs/commands/FinishCheckJob.ts';
@@ -14,7 +14,7 @@ import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.
 import type { Reading } from '../../application/jobs/recognise.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
-import { KidError, messageFor } from '../../domain/KidError.ts';
+import { KidError } from '../../domain/KidError.ts';
 import type { Profile, Subject } from '../../domain/kids/types.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
@@ -24,7 +24,6 @@ import type { TopicProps } from '../../domain/topics/types.ts';
 import { Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { jsonFromText } from '../claude/claude.ts';
 import { clean } from '../claude/clean.ts';
-import { readTopics } from '../content/topics.ts';
 import { kidExists, kidFolder, listKids, readKidFile, recentSessions } from '../persistence/storage.ts';
 import { readWorksheet } from '../worksheets/JsonWorksheetRepository.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
@@ -232,7 +231,7 @@ export class JobRunner implements IJobs {
     const folder = kidFolder(kidId);
     const subjects: Subject[] = await readKidFile(kidId, 'subjects.json', []);
     const goals = (await readKidFile(kidId, 'goals.json', [])).filter((g) => g.status === 'active');
-    const all = await readTopics(kidId);
+    const all: TopicProps[] = await readKidFile(kidId, 'topics.json', []);
     // Why: merged topics are only pointers, Claude must never see them.
     const topics = liveTopics(all);
     const context = JSON.stringify({
@@ -293,7 +292,7 @@ export class JobRunner implements IJobs {
     const subject = subjects.find((s) => s.id === job.subjectId);
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');
     const profile = await readKidFile(kidId, 'profile.json', {} as Profile);
-    const all = await readTopics(kidId);
+    const all: TopicProps[] = await readKidFile(kidId, 'topics.json', []);
     const topic = canonical(all, job.topicId);
     if (job.topicId && !topic) throw new KidError('Das Thema gibt es nicht mehr.');
     const fits = (x: { subject: string; topicId?: string }) =>

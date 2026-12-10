@@ -1,6 +1,7 @@
 import type { IMaterialStore } from '../../src/main/application/abstractions/IMaterialStore.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import { RetryJobCommand, RetryJobCommandHandler } from '../../src/main/application/jobs/commands/RetryJob.ts';
 import { StartQueuedJob } from '../../src/main/application/jobs/eventHandlers/StartQueuedJob.ts';
 import {
   AddMaterialTextCommand,
@@ -14,7 +15,6 @@ import {
   MakeExercisesCommand,
   MakeExercisesCommandHandler,
 } from '../../src/main/application/material/commands/MakeExercises.ts';
-import { RetryJobCommand, RetryJobCommandHandler } from '../../src/main/application/material/commands/RetryJob.ts';
 import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,

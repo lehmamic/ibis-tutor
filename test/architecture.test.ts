@@ -12,6 +12,7 @@ import {
   checkEventWriters,
   checkIbisAdapters,
   checkUnitOfWork,
+  checkUseCaseTests,
   findJobWriters,
   findLogicInViews,
   KID_FILE_OWNERS,
@@ -225,6 +226,30 @@ test('the convention check passes a good command and query and fails broken ones
   assert.deepEqual(await check('no-entry'), ['goals/commands/RenameGoal: the folder needs RenameGoal.ts or index.ts']);
 });
 
+test('every command, query and domain event handler has its test next to it', () => {
+  assert.deepEqual(checkUseCaseTests(path.join(ROOT, 'src', 'main', 'application')), []);
+});
+
+test('the use case test check finds a missing test file and a folder without a test', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-use-case-tests-'));
+  const put = (file: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), '');
+  };
+  put('goals/commands/AddGoal.ts');
+  put('goals/commands/AddGoal.test.ts');
+  put('goals/commands/RenameGoal.ts');
+  put('goals/queries/GetPlan/index.ts');
+  put('goals/eventHandlers/PlanFollows.ts');
+  put('goals/planRules.ts');
+  assert.deepEqual(checkUseCaseTests(dir).sort(), [
+    'goals/commands/RenameGoal.ts: has no RenameGoal.test.ts next to it',
+    'goals/eventHandlers/PlanFollows.ts: has no PlanFollows.test.ts next to it',
+    'goals/queries/GetPlan: has no test inside',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('commands save and raise their events through the unit of work; each aggregate file has one writer', () => {
   assert.deepEqual(checkUnitOfWork(path.join(ROOT, 'src', 'main')), []);
 });
@@ -339,7 +364,7 @@ test('the Ibis adapter check catches raw reads, use cases in an episode and a gl
   );
   put('infrastructure/ibis/TalkEpisode.ts', "import { useMediator } from '../system/mediator.ts';\n");
   put('infrastructure/ibis/IbisServer.ts', 'export class IbisServer {}\n');
-  put('infrastructure/content/topics.ts', "export const readTopics = () => readKidFile(kidId, 'topics.json', []);\n");
+  put('infrastructure/jobs/Reader.ts', "export const readTopics = () => readKidFile(kidId, 'topics.json', []);\n");
   assert.deepEqual(checkIbisAdapters(dir).sort(), [
     'infrastructure/ibis/IbisHost.ts: uses a command or query; an episode is only an adapter',
     "infrastructure/ibis/PracticeEpisode.ts: reads the kid's data; the Ibis use cases read through repositories",
