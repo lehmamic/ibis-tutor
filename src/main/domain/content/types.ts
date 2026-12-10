@@ -34,3 +34,9 @@ export type Task = {
   materialId?: string;
   topicId?: string;
 };
+
+export type ContentPlace = { subjectId: string; topicId?: string };
+
+export type ContentFiles = { words: Word[]; tasks: Task[] };
+
+export type ContentRetag = { topics?: string[]; material?: string };

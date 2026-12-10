@@ -48,23 +48,25 @@ type Input = z.output<typeof schema>;
 export const GetTopicStatsQuery = defineQuery<TopicStatsView>()('GetTopicStats', schema);
 
 export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicStatsView> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'clock'>;
+  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'clock'>;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'clock'>) {
+  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'clock'>) {
     this.deps = deps;
   }
 
   async handle({ kidId }: Input): Promise<TopicStatsView> {
-    const [book, goalBook, content] = await Promise.all([
+    const [book, goalBook, content, activity] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
+      this.deps.usage.activity(kidId),
     ]);
     const all = book.list();
     const today = this.deps.clock.today();
-    const { tasks, words, sessions, inbox, subjects } = content;
+    const { tasks, words } = content;
+    const { sessions, inbox, subjects } = activity;
     const goals = goalBook.goals.map((g) => g.state);
-    const material = content.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
+    const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
     const record = taskRecord(sessions);
     const tid = (id?: string) => canonicalTopic(all, id)?.id;
     const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));

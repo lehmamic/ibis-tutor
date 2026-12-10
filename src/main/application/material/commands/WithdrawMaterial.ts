@@ -25,13 +25,13 @@ export class WithdrawMaterialCommandHandler implements RequestHandler<Input, tru
   async handle(input: Input): Promise<true> {
     const entry = await this.deps.materials.load(input.kidId, input.materialId);
     if (!entry) throw new KidError(MATERIAL_GONE);
-    await this.deps.material.removeContent(input.kidId, input.materialId);
+    (await this.deps.content.load(input.kidId)).removeMaterial(input.materialId);
     entry.withdraw();
     if (entry.job) await this.deps.jobs.save(entry.job);
     const job = entry.job?.state;
     if (job)
       await leaveTopic(
-        this.deps.topicContent,
+        this.deps,
         await this.deps.topics.load(input.kidId),
         () => this.deps.goals.load(input.kidId),
         job.topicId,

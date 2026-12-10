@@ -10,7 +10,7 @@ import { KidError } from '../../domain/KidError.ts';
 import { materialView } from '../../domain/material/MaterialEntry.ts';
 import type { MaterialEntry } from '../../domain/material/types.ts';
 import { inbox } from '../jobs/JsonJobRepository.ts';
-import { FSYNC, kidFolder, readKidFile, recentSessions, syncFolder, writeKidFile } from '../persistence/storage.ts';
+import { FSYNC, kidFolder, readKidFile, recentSessions, syncFolder } from '../persistence/storage.ts';
 
 export async function materialList(kidId: string): Promise<MaterialEntry[]> {
   const [list, jobs] = await Promise.all([readKidFile(kidId, 'material.json', []), inbox(kidId)]);
@@ -85,52 +85,10 @@ export const fileMaterialStore: IMaterialStore = {
   list: (kidId) => materialList(kidId),
   overview: (kidId) => materialOverview(kidId),
 
-  async moveContent(kidId, materialId, to, tag) {
-    const own = (x: { materialId?: string }) => x.materialId === materialId;
-    const tasks = await readKidFile(kidId, 'tasks.json', []);
-    if (tasks.some(own)) {
-      for (const t of tasks)
-        if (own(t)) {
-          t.subject = to.subjectId;
-          t.topicId = to.topicId;
-        }
-      await writeKidFile(kidId, 'tasks.json', tasks);
-    }
-    const words = await readKidFile(kidId, 'words.json', []);
-    if (words.some(own)) {
-      for (const w of words)
-        if (own(w)) {
-          w.subject = to.subjectId;
-          w.topicId = to.topicId;
-          if (tag) w.topic = tag;
-        }
-      await writeKidFile(kidId, 'words.json', words);
-    }
-  },
-
-  async removeContent(kidId, materialId) {
-    await writeKidFile(
-      kidId,
-      'tasks.json',
-      (await readKidFile(kidId, 'tasks.json', [])).filter((t) => t.materialId !== materialId),
-    );
-    await writeKidFile(
-      kidId,
-      'words.json',
-      (await readKidFile(kidId, 'words.json', [])).filter((w) => w.materialId !== materialId),
-    );
-  },
-
   async subjectUsed(kidId, subjectId, exceptJob) {
-    const [words, tasks, jobs, sessions] = await Promise.all([
-      readKidFile(kidId, 'words.json', []),
-      readKidFile(kidId, 'tasks.json', []),
-      inbox(kidId),
-      recentSessions(kidId, 10_000),
-    ]);
+    const [jobs, sessions] = await Promise.all([inbox(kidId), recentSessions(kidId, 10_000)]);
     return (
-      [...words, ...tasks, ...sessions].some((x) => x.subject === subjectId) ||
-      jobs.some((j) => j.id !== exceptJob && j.subjectId === subjectId)
+      sessions.some((x) => x.subject === subjectId) || jobs.some((j) => j.id !== exceptJob && j.subjectId === subjectId)
     );
   },
 

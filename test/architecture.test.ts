@@ -10,6 +10,7 @@ import {
   checkConventions,
   checkEventHandlers,
   checkUnitOfWork,
+  KID_FILE_OWNERS,
 } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
@@ -210,6 +211,13 @@ test('commands save and raise their events through the unit of work; each aggreg
   assert.deepEqual(checkUnitOfWork(path.join(ROOT, 'src', 'main')), []);
 });
 
+test('every kid file has an owner that exists and writes it', () => {
+  for (const [name, owner] of Object.entries(KID_FILE_OWNERS)) {
+    const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
+    assert.match(source, /\bwriteKidFile\(/, `${owner} owns ${name} but writes no kid file`);
+  }
+});
+
 test('the unit of work check catches hand-written events, a skip without reason and a second writer', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-uow-'));
   const put = (file: string, text: string) => {
@@ -246,6 +254,11 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'import type { IEventLog } from "../abstractions/IEventLog.ts";\nawait this.events.write(kidId, events);\n',
   );
   put('infrastructure/kids/FileKidStore.ts', 'await writeKidFile(kidId, "subjects.json", []);\n');
+  put('infrastructure/kids/adultProfile.ts', "await writeKidFile(ADULT_ID, 'profile.json', profile);\n");
+  put('infrastructure/jobs/FileJobContent.ts', "await writeKidFile(kidId, 'words.json', words);\n");
+  put('infrastructure/content/Retag.ts', 'await writeKidFile(kidId, FILE_NAMES[name], content);\n');
+  put('infrastructure/content/JsonContentRepository.ts', 'await writeKidFile(kidId, FILE_NAMES[name], content);\n');
+  put('infrastructure/persistence/storage.ts', 'export async function writeKidFile(id, name, content) {}\n');
   put('infrastructure/persistence/migrations/001-x.ts', 'await writeKidFile(kidId, "material.json", []);\n');
   assert.deepEqual(checkUnitOfWork(dir).sort(), [
     'application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)',
@@ -254,7 +267,10 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'application/ibis/commands/F.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
     'application/ibis/commands/G.ts: skips the unit of work without a comment above that says why ("// Why no UnitOfWork: …")',
+    'infrastructure/content/Retag.ts: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)',
+    'infrastructure/jobs/FileJobContent.ts: writes words.json; only infrastructure/content/JsonContentRepository.ts may',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
+    'infrastructure/kids/adultProfile.ts: writes profile.json; only infrastructure/practice/JsonProgressRepository.ts may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

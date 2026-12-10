@@ -26,6 +26,7 @@ export class JsonSubjectRepository extends AggregateSessions<SubjectFiles, Subje
     return (await this.read(kidId)).has(subjectId);
   }
 
+  // Why outside a unit of work: a new kid has none yet. An existing file is never written over.
   async create(kidId: string, subjects: Subject[]): Promise<void> {
     try {
       await fs.access(path.join(kidFolder(kidId), 'subjects.json'));

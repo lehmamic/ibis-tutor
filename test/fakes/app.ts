@@ -78,10 +78,6 @@ export function appMediator() {
   const kids: IKidStore = {
     list: async () => [...profiles.values()],
     exists: async (id) => profiles.has(id),
-    create: async (p) => {
-      created.push({ profile: p, subjects: [] });
-      profiles.set(p.id, p);
-    },
     remove: async (id) => {
       profiles.delete(id);
     },
@@ -90,6 +86,11 @@ export function appMediator() {
     recentSessions: async () => [],
   };
   const profileRepo = new InMemoryProfileRepository(profiles);
+  const createProfile = profileRepo.create.bind(profileRepo);
+  profileRepo.create = async (p) => {
+    created.push({ profile: p, subjects: [] });
+    await createProfile(p);
+  };
   const mode = { adults: false, settingsMode: 'kids' as 'kids' | 'adults' | null };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
