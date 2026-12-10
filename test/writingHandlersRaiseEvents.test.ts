@@ -320,6 +320,7 @@ const QUIET: Record<
   'ibis/AnswerIbisForm': "Ibis' own action",
   'ibis/SetIbisPage': "Ibis' own action",
   'ibis/StartIbisPractice': "Ibis' own action",
+  'practice/StartPracticeWithIbis': "Ibis' own action",
   'ibis/ActInPractice': "Ibis' own action",
   'ibis/TalkSay': "Ibis' own action",
   'ibis/WriteNote': "Ibis' own action",

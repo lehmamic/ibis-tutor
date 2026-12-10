@@ -2,6 +2,8 @@ import { Entity } from '../Entity.ts';
 import type { PlanStepChanged, StepChange } from './events.ts';
 import type { PlanStepProps, StepMedium, StepResult, StepStatus } from './types.ts';
 
+export const STEP_GONE = 'Diesen Schritt gibt es nicht mehr. Lade die Seite neu.';
+
 export type StepUpdate = { date?: string; status?: StepStatus; result?: StepResult; medium?: StepMedium };
 
 export class PlanStep extends Entity {

@@ -33,13 +33,6 @@ export type PracticeHooks = {
   onFinished: (summary: string, right: number, total: number) => void;
 };
 
-export type PracticeOptions = {
-  stepId?: string;
-  goalId?: string;
-  topicIds?: string[];
-  mode?: 'learn' | 'test';
-  again?: PracticeStart;
-};
 export class PracticeEpisode extends Episode {
   readonly kind = 'practice';
   private readonly practice: Practice;
@@ -49,25 +42,11 @@ export class PracticeEpisode extends Episode {
   private coach?: { id: number; text: string };
   private kidQuestion?: string;
 
-  constructor(kidId: string, subjectId: string | null, hooks: PracticeHooks, options: PracticeOptions = {}) {
-    super(kidId);
+  constructor(practice: Practice, hooks: PracticeHooks) {
+    super(practice.id);
     this.hooks = hooks;
-    this.again = options.again;
-    const topicIds = options.topicIds ?? [];
-    this.practice = Practice.withIbis(
-      kidId,
-      {
-        mode: options.mode === 'test' ? 'test' : 'learn',
-        subjectId,
-        topicIds,
-        startedAt: new Date().toISOString(),
-        ...(options.stepId ? { stepId: options.stepId } : {}),
-        ...(options.goalId ? { goalId: options.goalId } : {}),
-      },
-      options.again ? { again: options.again } : {},
-    );
-    // Why: on disk from the start, so an open practice keeps its topic (topics.ts, dropIfEmpty) before the first task.
-    runningPractices.register(this.practice, topicIds.length > 0);
+    this.practice = practice;
+    this.again = practice.extra.again as PracticeStart | undefined;
   }
 
   get subjectId(): string | null {
@@ -94,6 +73,11 @@ export class PracticeEpisode extends Episode {
 
   close(): void {
     this.stop();
+  }
+
+  replaced(): void {
+    this.stop();
+    this.markDone();
   }
 
   async act(action: TutorAction): Promise<void> {

@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import type { PracticeEpisode } from '../src/main/infrastructure/ibis/PracticeEpisode.ts';
 import type { Task } from '../src/shared/views/content.ts';
 import type { TutorView } from '../src/shared/views/ibis.ts';
+import { type EpisodeOptions, practiceEpisode } from './helpers/practiceEpisode.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-tutor-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
-const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
 
@@ -63,7 +64,7 @@ async function setUp() {
   ]);
 }
 
-async function connect(server: InstanceType<typeof IbisServer>, session: InstanceType<typeof PracticeEpisode>) {
+async function connect(server: InstanceType<typeof IbisServer>, session: PracticeEpisode) {
   const config = server.mcpConfig(session) as {
     mcpServers: { ibis: { url: string; headers: Record<string, string> } };
   };
@@ -83,7 +84,7 @@ test('Claude leads a session through the ibis tools', async () => {
   const toClaude: string[] = [];
   const said: string[] = [];
   let finished = '';
-  const session = new PracticeEpisode(KID, 'fr', {
+  const session = await practiceEpisode(KID, 'fr', {
     onView: (v) => views.push(v),
     onFinished: (s, right, total) => {
       finished = `${s} ${right}/${total}`;
@@ -192,7 +193,7 @@ test('Claude leads a session through the ibis tools', async () => {
 test('the MCP server only answers with the right token', async () => {
   const server = new IbisServer(ibisTools);
   await server.start();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
+  const session = await practiceEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
   server.add(session);
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };
   const res = await fetch(config.mcpServers.ibis.url, {
@@ -206,7 +207,7 @@ test('the MCP server only answers with the right token', async () => {
 
 test('without Claude, stopping still saves what was done', async () => {
   await setUp();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
+  const session = await practiceEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
   await session.showTask({ taskId: 't-1' });
   await session.act({ type: 'answer', text: 'le frère' });
   session.exited('Claude Code ist nicht installiert.');
@@ -219,7 +220,7 @@ test('an answer that cannot be checked is not swallowed: Ibis is told so', async
   await setUp();
   const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
   const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
+  const session = await practiceEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} });
   const sent: string[] = [];
   session.connect({ send: (text: string) => sent.push(text), stop: () => {} } as never);
   await session.showTask({ taskId: 't-1' });
@@ -251,7 +252,7 @@ test('a practice for a plan step ticks the step off with its result', async () =
     { title: 'Prüfung', subject: 'fr', kind: 'exam', date: addDays(today(), 10) },
     'ibis',
   );
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { stepId: steps[0].id, goalId: steps[0].goalId });
+  const session = await practiceEpisode(KID, 'fr', noHooks(), { stepId: steps[0].id, goalId: steps[0].goalId });
   await session.showTask({ taskId: 't-1' });
   await session.act({ type: 'answer', text: 'le frère' });
   await session.finish({ summary: 'gut' });
@@ -266,7 +267,7 @@ test('a practice for a plan step ticks the step off with its result', async () =
 test('test mode: one try, no feedback until the end, saved as practice test', async () => {
   await setUp();
   const toClaude: string[] = [];
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { mode: 'test' });
+  const session = await practiceEpisode(KID, 'fr', noHooks(), { mode: 'test' });
   session.connect({ send: (t) => toClaude.push(t), stop: () => {} });
   await session.showTask({ taskId: 't-1' });
   session.turnEnded(true);
@@ -300,7 +301,7 @@ test('an interrupted practice is saved at the next start', async () => {
   };
   const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   await learning.takeEvents(KID);
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
+  const session = await practiceEpisode(KID, 'fr', noHooks());
   await session.showTask({ taskId: 't-1' });
   await session.act({ type: 'answer', text: 'le frère' });
   await session.showTask({ taskId: 't-2' });
@@ -323,7 +324,7 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
   };
   const { recoverPractice } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
   await learning.takeEvents(KID);
-  const session = new PracticeEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } });
+  const session = await practiceEpisode(KID, 'fr', noHooks(), { goalId: 'g-1', again: { goalId: 'g-1' } });
   await session.showTask({ taskId: 't-1' });
   await session.act({ type: 'answer', text: 'le frère' });
   await session.persisted();
@@ -333,8 +334,8 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
 
 test('the practice view says how to start it again: the saved start, else the step, else one topic, else the subject', async () => {
   await setUp();
-  const again = (options: ConstructorParameters<typeof PracticeEpisode>[3]) =>
-    new PracticeEpisode(KID, 'fr', noHooks(), options).view().then((v) => v.again);
+  const again = async (options: EpisodeOptions) =>
+    (await practiceEpisode(KID, 'fr', noHooks(), options)).view().then((v) => v.again);
   assert.deepEqual(await again({ goalId: 'g-1', again: { goalId: 'g-1', wholeSubject: true } }), {
     goalId: 'g-1',
     wholeSubject: true,
@@ -347,7 +348,7 @@ test('the practice view says how to start it again: the saved start, else the st
 
 test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {
   await setUp();
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
+  const session = await practiceEpisode(KID, 'fr', noHooks());
   session.connect({ send: () => {}, stop: () => {} });
   await session.showTask({ taskId: 't-1' });
   session.say('Erste Nachricht');
@@ -376,7 +377,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   ]);
   const server = new IbisServer(ibisTools);
   await server.start();
-  const session = new PracticeEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: ['tp-a'] });
+  const session = await practiceEpisode(KID, 'fr', { onView: () => {}, onFinished: () => {} }, { topicIds: ['tp-a'] });
   server.add(session);
   const { client, call } = await connect(server, session);
 
@@ -409,8 +410,10 @@ test('saving an older practice never touches the crash file of the newer one of 
   const info = (startedAt: string) => ({ mode: 'learn' as const, subjectId: 'fr', topicIds: [], startedAt });
   const older = Practice.withIbis(KID, info('2026-01-01T10:00:00.000Z'));
   const newer = Practice.withIbis(KID, info('2026-01-01T11:00:00.000Z'));
-  running.register(older, true);
-  running.register(newer, true);
+  running.start(older);
+  void running.save(older);
+  running.start(newer);
+  void running.save(newer);
   await running.saved(KID, 'ibis');
   await running.save(older);
   older.finish();
@@ -424,7 +427,7 @@ test('an answer for a task that is no longer on the screen is not counted', asyn
   await setUp();
   const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
   const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
-  const session = new PracticeEpisode(KID, 'fr', noHooks());
+  const session = await practiceEpisode(KID, 'fr', noHooks());
   await session.showTask({ taskId: 't-1' });
   const first = (await session.view()).task!.shownId;
   await session.showTask({ taskId: 't-2' });

@@ -8,8 +8,8 @@ import { practiceStart } from '../ibisSchemas.ts';
 const schema = z.object({ kidId, start: practiceStart });
 type Input = z.output<typeof schema>;
 
-// Why no UnitOfWork: the new practice saves itself to tutor/current.json for a crash (ADR 005), and a practice it
-// replaces is saved by FinishPractice, its own command with its own unit of work (one here would wait for its locks).
+// Why no UnitOfWork: the host sends StartPracticeWithIbis, which holds the locks and the unit of work itself;
+// one here would make that nested command wait for its locks forever.
 export const StartIbisPracticeCommand = defineCommand<string>()('StartIbisPractice', schema, { unitOfWork: false });
 
 export class StartIbisPracticeCommandHandler implements RequestHandler<Input, string> {

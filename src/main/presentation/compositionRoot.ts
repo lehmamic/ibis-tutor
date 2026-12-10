@@ -128,6 +128,10 @@ import {
 } from '../application/practice/commands/FinishPractice.ts';
 import { NextTaskCommand, NextTaskCommandHandler } from '../application/practice/commands/NextTask.ts';
 import { StartPracticeCommand, StartPracticeCommandHandler } from '../application/practice/commands/StartPractice.ts';
+import {
+  StartPracticeWithIbisCommand,
+  StartPracticeWithIbisCommandHandler,
+} from '../application/practice/commands/StartPracticeWithIbis.ts';
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from '../application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../application/practice/PracticeDeps.ts';
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
@@ -466,6 +470,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(practiceDeps)),
       register(StartPracticeCommand, new StartPracticeCommandHandler(practiceDeps)),
+      register(StartPracticeWithIbisCommand, new StartPracticeWithIbisCommandHandler(practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(practiceDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(jobDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(jobDeps)),

@@ -28,6 +28,10 @@ import {
   StartPracticeCommandHandler,
 } from '../../src/main/application/practice/commands/StartPractice.ts';
 import {
+  StartPracticeWithIbisCommand,
+  StartPracticeWithIbisCommandHandler,
+} from '../../src/main/application/practice/commands/StartPracticeWithIbis.ts';
+import {
   SubmitAnswerCommand,
   SubmitAnswerCommandHandler,
 } from '../../src/main/application/practice/commands/SubmitAnswer.ts';
@@ -302,6 +306,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
   const mediator = createMediator(
     [
       register(StartPracticeCommand, new StartPracticeCommandHandler(w.practiceDeps)),
+      register(StartPracticeWithIbisCommand, new StartPracticeWithIbisCommandHandler(w.practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(w.practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(w.practiceDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
