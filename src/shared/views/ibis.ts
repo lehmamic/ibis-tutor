@@ -2,6 +2,7 @@ import type { PracticeStart } from '../contracts/inputs.ts';
 import type { Graphic, QuestionPart, Task } from './content.ts';
 import type { DayTimes, TopicLevel } from './goals.ts';
 import type { SubjectId } from './kids.ts';
+import type { TextDiff } from './practice.ts';
 
 export type TutorStatus = 'starting' | 'thinking' | 'waiting' | 'done' | 'failed';
 
@@ -16,6 +17,8 @@ export type TutorTaskView = {
   attempts: number;
   state: 'ask' | 'retry' | 'right' | 'shown' | 'answered';
   appHint?: string;
+  note?: string;
+  diff?: TextDiff;
   // Why: set only once the task is over, so the window never holds the solution of an open task.
   solution?: string;
   explain?: string;

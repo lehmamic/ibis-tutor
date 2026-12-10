@@ -125,3 +125,43 @@ test('a checked sheet counts without the unsure items, and the kid clarifies one
   assert.throws(() => sheet.clarify(3, false), /Task 3 is not unsure/);
   assert.throws(() => Worksheet.restore(KID, { ...record(), status: 'created' }).clarify(1, true), /unchecked/);
 });
+
+test('a small form slip on a sheet counts as right, keeps its tag and note, and Ibis hears about it', () => {
+  const tasks = [
+    sheetTask(1, { solutions: ["l'oncle"] }),
+    sheetTask(2, { solutions: ['Bonjour, Paul.'], strict: ['punctuation'] }),
+    sheetTask(3, { solutions: ['Hund'], subject: 'de' }),
+    sheetTask(4),
+  ];
+  const sheet = Worksheet.restore(KID, { ...record({ tasks }), status: 'returned' });
+  const items = sheet.read({
+    items: [
+      { n: 1, read: "l' oncle" },
+      { n: 2, read: 'Bonjour Paul' },
+      { n: 3, read: 'hund' },
+      { n: 4, read: 'mot4' },
+    ],
+  });
+  assert.deepEqual(
+    items.map((i) => [i.correct, i.tag, i.note]),
+    [
+      [true, 'Form: Leerschlag', 'Achte noch auf die Leerschläge.'],
+      [false, 'Satzzeichen', undefined],
+      [false, 'Gross/klein', undefined],
+      [true, undefined, undefined],
+    ],
+  );
+  const session = sheet.session(items, '2026-12-10T10:00:00.000Z', undefined);
+  assert.deepEqual(session.tasks[0], {
+    topic: 'Familie',
+    level: 1,
+    correct: true,
+    attempts: 1,
+    tag: 'Form: Leerschlag',
+    taskId: 't-1',
+  });
+  sheet.recordCheck(items, 's.json');
+  const [event] = sheet.takeEvents();
+  assert.deepEqual((event as { formNotes?: unknown }).formNotes, [{ n: 1, note: 'Achte noch auf die Leerschläge.' }]);
+  assert.match(eventText(event) ?? '', /Task 1 counted as right with a small form slip/);
+});

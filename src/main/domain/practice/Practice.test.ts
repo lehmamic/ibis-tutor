@@ -95,6 +95,28 @@ test('«right» means right on the first try; the mistake tag is the first tagge
   assert.deepEqual([s.correct, s.total, s.mode], [1, 3, 'mixed']);
 });
 
+test('a small form slip on the first try is right: full stars, the form tag stays, flashcards do not repeat it', () => {
+  const p = alone([word('w1'), word('w2')], 'flashcards');
+  const out = p.answer('la  mère');
+  assert.deepEqual(
+    [out.ok, out.over, out.tag, out.note],
+    [true, true, 'Form: Leerschlag', 'Achte noch auf die Leerschläge.'],
+  );
+  assert.ok(out.diff);
+  p.next();
+  p.answer('la mère');
+  assert.ok(!p.next());
+  const s = p.toSession('2026-12-07')!;
+  assert.equal(s.stars, 30);
+  assert.deepEqual(
+    s.tasks.map((t) => [t.correct, t.tag]),
+    [
+      [true, 'Form: Leerschlag'],
+      [true, undefined],
+    ],
+  );
+});
+
 test('mixed: the level goes up after 2 right and down after 2 wrong', () => {
   const p = alone([task('a'), task('b'), task('c'), task('d')], 'mixed', 3);
   assert.equal(p.answer('la mère').levelChange, undefined);

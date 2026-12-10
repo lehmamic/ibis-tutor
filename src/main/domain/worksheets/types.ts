@@ -1,7 +1,7 @@
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 
-export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string };
+export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string; note?: string };
 
 export type WorksheetRecord = {
   id: string;

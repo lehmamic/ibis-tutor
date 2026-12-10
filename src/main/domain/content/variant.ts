@@ -1,5 +1,6 @@
 // Why any: Claude's answers are untrusted JSON; cleanTask reads them field by field and checks each one.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { isFormKind } from '../practice/formKinds.ts';
 import { safeSvg } from '../svg.ts';
 import type { Graphic, Task } from './types.ts';
 
@@ -28,6 +29,8 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
       ? ([...new Set(x.choices.slice(0, 5).map((c: unknown) => str(c, 120)))] as string[])
       : undefined;
   if (kind === 'choice' && !choices?.includes(solutions[0])) return null;
+  const strict =
+    kind === 'word' && Array.isArray(x.strict) ? [...new Set((x.strict as unknown[]).filter(isFormKind))] : [];
   return {
     topic: str(x.topic, 60) || 'Übung',
     level: Math.min(5, Math.max(1, Number(x.level) || 1)),
@@ -38,6 +41,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     explain: str(x.explain, 400),
     hint: str(x.hint, 200),
     graphic: cleanGraphic(x.graphic),
+    ...(strict.length ? { strict } : {}),
   };
 }
 
@@ -58,7 +62,14 @@ export function makeVariant(base: Task, input: VariantInput): Omit<Task, 'id' | 
   const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
   if (Math.abs(level - base.level) > 1)
     throw new Error('A variant may be at most one level easier or harder than its base.');
-  const clean = cleanTask({ ...input, kind: base.kind, topic: base.topic, level, graphic: undefined });
+  const clean = cleanTask({
+    ...input,
+    kind: base.kind,
+    topic: base.topic,
+    level,
+    graphic: undefined,
+    strict: base.strict,
+  });
   if (!clean)
     throw new Error(
       base.kind === 'choice'

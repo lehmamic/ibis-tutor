@@ -22,6 +22,7 @@ export interface WorksheetChecked extends DomainEvent {
   right: number;
   total: number;
   unsure: number[];
+  formNotes?: { n: number; note: string }[];
   step?: { id: string; title: string };
 }
 

@@ -1,0 +1,31 @@
+{
+  "skill_name": "material",
+  "evals": [
+    {
+      "id": 1,
+      "name": "vocabulary-list-no-strict",
+      "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-1\",\"subject\":\"fr\",\"name\":\"Unité 3\"}]. Goals: []. The kid chose subject fr and topic tp-fr-1.\n\nText:\nWörter Unité 3 (Essen):\ndas Ei – l'œuf\ndie Schwester – la sœur\nder Apfel – la pomme\ndas Brot – le pain\nheute – aujourd'hui\nIch habe Hunger. – J'ai faim.\nMach daraus Übungen zum Schreiben der Wörter.",
+      "expected_output": "JSON with words and tasks. Word tasks have exact solutions with apostrophes and œ (l'œuf, la sœur, aujourd'hui, J'ai faim.). No task has a strict field, because the tasks practise vocabulary, not a form.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "There is at least one task of kind word",
+        "No task has a strict field",
+        "Solutions keep œ and the apostrophe exactly (for example l'œuf, la sœur, aujourd'hui)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "punctuation-worksheet-strict",
+      "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"de\",\"name\":\"Deutsch\"}]. Topics: [{\"id\":\"tp-de-1\",\"subject\":\"de\",\"name\":\"Satzzeichen\"}]. Goals: []. The kid chose subject de and topic tp-de-1.\n\nText:\nArbeitsblatt «Setz die Satzzeichen»: Die Kinder schreiben den Satz ab und setzen Punkt, Fragezeichen, Ausrufezeichen und Komma richtig.\nBeispiele:\nkommst du morgen mit → Kommst du morgen mit?\npass auf → Pass auf!\nwir kaufen Äpfel Birnen und Brot → Wir kaufen Äpfel, Birnen und Brot.\nMach daraus Übungen, bei denen das Kind den ganzen Satz mit den Satzzeichen eintippt.",
+      "expected_output": "JSON with word tasks where the kid types the whole sentence. Those tasks carry \"strict\": [\"punctuation\"], because exactly the punctuation is practised. Solutions are the exact sentences with capitals and marks.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "The word tasks that ask for the whole sentence with punctuation have strict containing punctuation",
+        "No task lists a strict kind other than punctuation (and capital is allowed only if the task also practises the capital at the sentence start)",
+        "Solutions are complete sentences with the right marks and capitals"
+      ]
+    }
+  ]
+}
