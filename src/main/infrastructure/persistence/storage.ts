@@ -177,21 +177,6 @@ export async function deleteKid(id: string): Promise<string> {
   return to;
 }
 
-let lastName = '';
-export async function saveSession(id: string, session: Session): Promise<string> {
-  let name = new Date().toISOString().replace(/[:.]/g, '-') + '.json';
-  // Why: two sessions in the same millisecond must not share a file.
-  if (name <= lastName) name = lastName.replace(/\.json$/, '') + '-1.json';
-  lastName = name;
-  await writeJson(path.join(kidFolder(id), 'sessions', name), session);
-  return name;
-}
-
-export const sessionPath = (id: string, name: string) => {
-  if (!/^[\w.-]+\.json$/.test(name)) throw new Error('Invalid session file');
-  return path.join(kidFolder(id), 'sessions', name);
-};
-
 export async function recentSessions(id: string, count = 30): Promise<Session[]> {
   const folder = path.join(kidFolder(id), 'sessions');
   let names: string[];

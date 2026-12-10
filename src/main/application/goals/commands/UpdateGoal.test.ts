@@ -47,6 +47,10 @@ test('changing an exam moves the appointment, removes the open steps after the n
     w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: 'g-gone', title: 'x' }),
     /Lernziel gibt es nicht mehr/,
   );
+  await assert.rejects(
+    w.as('ibis').send(UpdateGoalCommand, { kidId: KID, goalId: ' ', title: 'x' }),
+    /Invalid input for UpdateGoal: goalId/,
+  );
 });
 
 test("another subject takes the goal's topics away and its open steps follow", async () => {

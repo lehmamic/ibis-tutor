@@ -22,6 +22,8 @@ import {
   WithdrawMaterialCommandHandler,
 } from '../../src/main/application/material/commands/WithdrawMaterial.ts';
 import type { MaterialDeps } from '../../src/main/application/material/MaterialDeps.ts';
+import { GetMaterialOverviewQueryHandler } from '../../src/main/application/material/queries/GetMaterialOverview.ts';
+import { ListMaterialQueryHandler } from '../../src/main/application/material/queries/ListMaterial.ts';
 import { exercisesPlace, queueMaterial } from '../../src/main/application/material/queueMaterial.ts';
 import {
   MoveMaterialCommand,
@@ -30,27 +32,51 @@ import {
 import { ContentFollowsTopicMerge } from '../../src/main/application/topics/eventHandlers/ContentFollowsTopicMerge.ts';
 import { GoalsFollowTopicMerge } from '../../src/main/application/topics/eventHandlers/GoalsFollowTopicMerge.ts';
 import { leaveTopic } from '../../src/main/application/topics/leaveTopic.ts';
+import type { Session } from '../../src/main/domain/kids/types.ts';
 import type { Job, MaterialEntry, MaterialFile } from '../../src/main/domain/material/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import { FileTopicUsage } from '../../src/main/infrastructure/content/FileTopicUsage.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
-import { fileMaterialStore, materialList } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
+import { fileMaterialStore } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { readKidFile, writeKidFile } from '../../src/main/infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
+import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { newId } from '../../src/main/infrastructure/system/ids.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { jobRunner } from '../../src/main/presentation/compositionRoot.ts';
 import type { MaterialChange, MaterialContext } from '../../src/shared/contracts/inputs.ts';
-import { FakeActor } from './goals.ts';
+import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
 
-export { materialList };
-export const materialOverview = (kidId: string) => fileMaterialStore.overview(kidId);
+function readDeps(): MaterialDeps {
+  const jobs = new JsonJobRepository();
+  const materials = new JsonMaterialRepository(jobs);
+  const subjects = new JsonSubjectRepository();
+  const sessions = new JsonSessionRepository();
+  return {
+    materials,
+    material: fileMaterialStore,
+    jobs,
+    runner: jobRunner(),
+    subjects,
+    topics: new JsonTopicRepository(),
+    content: new JsonContentRepository(),
+    usage: new FileTopicUsage({ subjects, sessions, materials }),
+    goals: new JsonGoalRepository(),
+    sessions,
+    clock: systemClock,
+    ids: idGenerator,
+    actor: new FakeActor(),
+  };
+}
+
+export const materialList = (kidId: string) => new ListMaterialQueryHandler(readDeps()).handle({ kidId });
+export const materialOverview = (kidId: string) => new GetMaterialOverviewQueryHandler(readDeps()).handle({ kidId });
 
 const ReadFiles = defineCommand<Job>()(
   'ReadFiles',
@@ -77,7 +103,8 @@ function mediator(
   const subjects = new JsonSubjectRepository(),
     topics = new JsonTopicRepository();
   const content = new JsonContentRepository();
-  const usage = new FileTopicUsage();
+  const sessions = new JsonSessionRepository();
+  const usage = new FileTopicUsage({ subjects, sessions, materials });
   const deps: MaterialDeps = {
     materials,
     material: fileMaterialStore,
@@ -88,6 +115,7 @@ function mediator(
     content,
     usage,
     goals,
+    sessions,
     clock: systemClock,
     ids: idGenerator,
     actor,
@@ -107,6 +135,7 @@ function mediator(
       }),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor,
       folder: { missing: false, moving: false },
@@ -207,12 +236,18 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   const topics = new JsonTopicRepository(),
     goals = new JsonGoalRepository(),
     content = new JsonContentRepository();
+  const jobs = new JsonJobRepository();
+  const usage = new FileTopicUsage({
+    subjects: new JsonSubjectRepository(),
+    sessions: new JsonSessionRepository(),
+    materials: new JsonMaterialRepository(jobs),
+  });
   topics.begin(kidId);
   goals.begin(kidId);
   content.begin(kidId);
   try {
     const book = await topics.load(kidId);
-    await leaveTopic({ content, usage: new FileTopicUsage() }, book, () => goals.load(kidId), topicId);
+    await leaveTopic({ content, usage }, book, () => goals.load(kidId), topicId);
     for (const e of book.takeEvents() as TopicEvent[])
       if (e.type === 'TopicMerged') (await goals.load(kidId)).followTopicMerge(e.fromId, e.intoId);
     await topics.commit(kidId);
@@ -232,6 +267,7 @@ export async function addSubject(kidId: string, input: { name: string; book?: st
   const m = createMediator(
     [register(AddSubjectCommand, new AddSubjectCommandHandler({ subjects }))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor,
       folder: { missing: false, moving: false },
@@ -241,4 +277,16 @@ export async function addSubject(kidId: string, input: { name: string; book?: st
     }),
   );
   return m.send(AddSubjectCommand, { kidId, ...input });
+}
+
+export async function saveSession(kidId: string, session: Session): Promise<string> {
+  const sessions = new JsonSessionRepository();
+  sessions.begin(kidId);
+  try {
+    const file = sessions.add(kidId, session);
+    await sessions.commit(kidId);
+    return file;
+  } finally {
+    sessions.end(kidId);
+  }
 }

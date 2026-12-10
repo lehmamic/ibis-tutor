@@ -1,5 +1,6 @@
 import type { IClock } from '../abstractions/IClock.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
+import type { IDayTimesRepository } from '../abstractions/IDayTimesRepository.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
@@ -11,6 +12,7 @@ export type GoalDeps = {
   topics: ITopicRepository;
   subjects: ISubjectCatalog;
   planSettings: IPlanSettings;
+  days: IDayTimesRepository;
   clock: IClock;
   ids: IIdGenerator;
   actor: ICurrentActor;

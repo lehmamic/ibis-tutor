@@ -31,6 +31,7 @@ import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from '../applicat
 import type { GoalDeps } from '../application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
+import { GetTodaySummaryQuery, GetTodaySummaryQueryHandler } from '../application/goals/queries/GetTodaySummary.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
 import { ibisHandlers } from '../application/ibis/ibisHandlers.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
@@ -162,6 +163,7 @@ import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts'
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
+import { JsonDayTimesRepository } from '../infrastructure/catalogs/JsonDayTimesRepository.ts';
 import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts';
 import { setMathPython } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
@@ -187,9 +189,11 @@ import { configDir } from '../infrastructure/persistence/location.ts';
 import { migrate, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
 import { HOME, LEGACY_HOME, listKids, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
-import { FilePracticeRecord } from '../infrastructure/practice/FilePracticeRecord.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
+import { JsonFlashcardRepository } from '../infrastructure/practice/JsonFlashcardRepository.ts';
 import { JsonProgressRepository } from '../infrastructure/practice/JsonProgressRepository.ts';
+import { JsonSessionRepository } from '../infrastructure/practice/JsonSessionRepository.ts';
+import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
 import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
@@ -285,15 +289,20 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const goals = new JsonGoalRepository();
   const topics = new JsonTopicRepository();
   const content = new JsonContentRepository();
-  const usage = new FileTopicUsage();
   const subjects = new JsonSubjectRepository();
   const jobs = new JsonJobRepository();
   const materials = new JsonMaterialRepository(jobs);
+  const sessions = new JsonSessionRepository();
+  const flashcards = new JsonFlashcardRepository();
+  const days = new JsonDayTimesRepository();
+  const progress = new JsonProgressRepository();
+  const usage = new FileTopicUsage({ subjects, sessions, materials });
   const deps: GoalDeps = {
     goals,
     topics,
     subjects,
-    planSettings: new JsonPlanSettings(),
+    planSettings: new JsonPlanSettings(days, progress),
+    days,
     clock: systemClock,
     ids: idGenerator,
     actor: actors,
@@ -309,10 +318,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     clock: systemClock,
     ids: idGenerator,
   };
-  const progress = new JsonProgressRepository();
   const practiceDeps: PracticeDeps = {
     practices: runningPractices,
-    record: new FilePracticeRecord(),
+    record: new PracticeRecord({ subjects, content, flashcards, sessions }),
+    sessions,
+    flashcards,
     progress,
     goals,
     topics,
@@ -335,6 +345,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const kidDeps: KidDeps = {
     kids: fileKidStore,
     profiles: progress,
+    sessions,
     subjects,
     mode: appMode,
     ibis,
@@ -368,6 +379,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     content,
     usage,
     goals,
+    sessions,
     clock: systemClock,
     ids: idGenerator,
     actor: actors,
@@ -383,6 +395,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     progress,
+    sessions,
+    content,
     jobs,
     clock: systemClock,
     ids: idGenerator,
@@ -395,6 +409,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     afterCommit,
     profiles: progress,
     planSettings: deps.planSettings,
+    days,
     journal: new FileJournal(),
     ibisEvents: new FileIbisEvents(),
     sheets: worksheetDeps,
@@ -405,14 +420,16 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, an entry without
-    // its job shows as failed, a sheet without its job can be returned again, a running practice leaves its file only
-    // once its counts are saved, and Ibis hears of it only after that (docs/architecture.md, Repository).
+    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, a practice leaves
+    // its file only once its session and counts are saved, and Ibis hears of it last (docs/architecture.md, Repository).
     participants: [
       subjects,
       topics,
       goals,
+      days,
+      sessions,
       progress,
+      flashcards,
       content,
       materials,
       jobs,
@@ -428,6 +445,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       new StartQueuedJob(runner, screen),
     ],
     access,
+    conversations: ibis,
   });
   const mediator = createMediator(
     [
@@ -443,6 +461,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(UpdatePlanStepCommand, new UpdatePlanStepCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
+      register(GetTodaySummaryQuery, new GetTodaySummaryQueryHandler({ ...deps, profiles: progress })),
       register(AddTopicCommand, new AddTopicCommandHandler(topicDeps)),
       register(MergeTopicsCommand, new MergeTopicsCommandHandler(topicDeps)),
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(topicDeps)),

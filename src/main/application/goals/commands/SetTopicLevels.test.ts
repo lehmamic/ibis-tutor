@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeLocks, goalDeps, RecordingEventLog, TODAY } from '../../../../../test/fakes/goals.ts';
+import { FakeLocks, goalDeps, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from '../../../../../test/fakes/goals.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import { SetTopicLevelsCommand, SetTopicLevelsCommandHandler } from './SetTopicLevels.ts';
@@ -27,6 +27,7 @@ function world() {
   const mediator = createMediator(
     [register(SetTopicLevelsCommand, new SetTopicLevelsCommandHandler(w.deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },

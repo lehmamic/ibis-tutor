@@ -35,10 +35,24 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
     'Task 1 counts as right now.',
   );
   assert.equal(w.progress.profile.stars, (count!.right + 1) * 15);
-  const session = [...ws.files.sessions.values()][0];
+  const [session] = w.record.sessions;
   assert.deepEqual([session.total, session.correct], [count!.total + 1, count!.right + 1]);
   await assert.rejects(
     mediator.send(ClarifyWorksheetItemCommand, { kidId: KID, worksheetId: sheet.id, n: 1, correct: false }),
     /not unsure/,
   );
+});
+
+test('a check that fails after the session is made saves no session and leaves the sheet unchecked', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
+  const items = sheet.tasks.map((_, i) => ({ n: i + 1, read: 'x', correct: true }));
+  w.actor.actor = 'app';
+  w.progress.load = () => Promise.reject(new Error('disk full'));
+  await assert.rejects(
+    mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items }),
+    /disk full/,
+  );
+  assert.equal(w.record.sessions.length, 0);
+  assert.notEqual(ws.worksheets.files.get(sheet.id)!.status, 'checked');
 });

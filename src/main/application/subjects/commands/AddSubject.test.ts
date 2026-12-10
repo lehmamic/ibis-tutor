@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { InMemorySubjectRepository, subject } from '../../../../../test/fakes/subjects.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
@@ -15,6 +15,7 @@ function world() {
   const mediator = createMediator(
     [register(AddSubjectCommand, new AddSubjectCommandHandler({ subjects }))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },

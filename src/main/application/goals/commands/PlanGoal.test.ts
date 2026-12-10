@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { goalMediator, TODAY } from '../../../../../test/fakes/goals.ts';
+import type { StepKind } from '../../../domain/goals/types.ts';
 import { AddGoalCommand } from './AddGoal.ts';
 import { PlanGoalCommand } from './PlanGoal.ts';
 import { UpdatePlanStepCommand } from './UpdatePlanStep.ts';
@@ -32,7 +33,7 @@ test("Ibis' plan follows the rules and the goal's topics, and keeps done steps",
     .as('app')
     .send(UpdatePlanStepCommand, { kidId: KID, stepId: steps[0].id, status: 'done', result: { right: 4, total: 5 } });
   const plan = (
-    s: { date: string; minutes: number; kind: string; title: string; focus?: string[]; topicId?: string }[],
+    s: { date: string; minutes: number; kind: StepKind; title: string; focus?: string[]; topicId?: string }[],
   ) => w.as('ibis').send(PlanGoalCommand, { kidId: KID, goalId: goal.id, steps: s });
   await assert.rejects(plan([{ date: '2026-12-09', minutes: 15, kind: 'practice', title: 'Üben' }]), /free day/);
   await assert.rejects(
@@ -43,10 +44,20 @@ test("Ibis' plan follows the rules and the goal's topics, and keeps done steps",
     plan([{ date: '2026-12-17', minutes: 15, kind: 'practice', title: 'Üben' }]),
     /not before the exam/,
   );
+  const before = w.files().plan;
+  await assert.rejects(
+    plan([{ date: '2026-12-10', minutes: 20, kind: 'worksheets' as StepKind, title: 'Üben' }]),
+    /Invalid input for PlanGoal: steps\.0\.kind/,
+  );
+  await assert.rejects(
+    plan([{ date: '2026-12-10', minutes: 20, kind: 'practice', title: ' ' }]),
+    /Invalid input for PlanGoal: steps\.0\.title/,
+  );
+  assert.deepEqual(w.files().plan, before, 'a refused plan saves nothing');
   const fresh = await plan([
-    { date: '2026-12-10', minutes: 20, kind: 'nonsense', title: '', focus: ['Familie'], topicId: 'tp-1' },
+    { date: '2026-12-10', minutes: 20, kind: 'flashcards', title: 'Wörter', focus: ['Familie'], topicId: 'tp-1' },
   ]);
-  assert.deepEqual([fresh[0].kind, fresh[0].title, fresh[0].topicId], ['practice', 'Üben', 'tp-1']);
+  assert.deepEqual([fresh[0].kind, fresh[0].title, fresh[0].topicId], ['flashcards', 'Wörter', 'tp-1']);
   const mine = w.files().plan.filter((s) => s.goalId === goal.id);
   assert.equal(mine.length, 2);
   assert.ok(mine.some((s) => s.status === 'done' && s.result?.right === 4 && s.doneAt));

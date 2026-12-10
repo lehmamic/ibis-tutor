@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import type { Job } from '../../../domain/material/types.ts';
+import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
+import type { InboxJob } from '../../../domain/material/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
@@ -8,16 +9,16 @@ import type { MaterialDeps } from '../MaterialDeps.ts';
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
 
-export const ListInboxQuery = defineQuery<Job[]>()('ListInbox', schema);
+export const ListInboxQuery = defineQuery<InboxJob[]>()('ListInbox', schema);
 
-export class ListInboxQueryHandler implements RequestHandler<Input, Job[]> {
+export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> {
   private readonly deps: MaterialDeps;
 
   constructor(deps: MaterialDeps) {
     this.deps = deps;
   }
 
-  handle(input: Input): Promise<Job[]> {
-    return this.deps.runner.inbox(input.kidId);
+  async handle(input: Input): Promise<InboxJob[]> {
+    return (await this.deps.runner.inbox(input.kidId)).map((job) => ({ ...job, newSubject: newSubjectName(job) }));
   }
 }

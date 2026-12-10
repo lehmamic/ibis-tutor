@@ -130,17 +130,21 @@ export const KID_FILE_OWNERS: Record<KidFileName, string> = {
   'profile.json': 'infrastructure/practice/JsonProgressRepository.ts',
   'subjects.json': 'infrastructure/persistence/JsonSubjectRepository.ts',
   'appointments.json': 'infrastructure/persistence/JsonGoalRepository.ts',
-  'flashcards.json': 'infrastructure/practice/FilePracticeRecord.ts',
+  'flashcards.json': 'infrastructure/practice/JsonFlashcardRepository.ts',
   'words.json': 'infrastructure/content/JsonContentRepository.ts',
   'tasks.json': 'infrastructure/content/JsonContentRepository.ts',
   'goals.json': 'infrastructure/persistence/JsonGoalRepository.ts',
   'plan.json': 'infrastructure/persistence/JsonGoalRepository.ts',
   'material.json': 'infrastructure/material/JsonMaterialRepository.ts',
-  'days.json': 'infrastructure/catalogs/JsonPlanSettings.ts',
+  'days.json': 'infrastructure/catalogs/JsonDayTimesRepository.ts',
   'topics.json': 'infrastructure/persistence/JsonTopicRepository.ts',
 };
+export const KID_FOLDER_OWNERS = {
+  'sessions/': 'infrastructure/practice/JsonSessionRepository.ts',
+} as const;
 const OWNERS = new Set(Object.values(KID_FILE_OWNERS));
 const STORAGE = 'infrastructure/persistence/storage.ts';
+const SESSIONS_WRITE = /\bsessionPath\(|\b(?:writeJson|writeFileAtomic)\([^;]*["']sessions["']/;
 
 export function checkUnitOfWork(mainDir: string): string[] {
   const problems: string[] = [];
@@ -180,8 +184,34 @@ export function checkUnitOfWork(mainDir: string): string[] {
     }
     if (problems.length === before && !OWNERS.has(file) && file !== STORAGE && /\bwriteKidFile\(/.test(source))
       problems.push(`${file}: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)`);
+    const sessionsOwner = KID_FOLDER_OWNERS['sessions/'];
+    if (file !== sessionsOwner && SESSIONS_WRITE.test(source))
+      problems.push(`${file}: writes into sessions/; only ${sessionsOwner} may`);
   }
   return problems;
+}
+
+const COMPOSITION_ROOT = 'presentation/compositionRoot.ts';
+const PARTICIPANTS = /\bparticipants:\s*\[([^\]]*)\]/;
+
+export function kidDataOwners(): string[] {
+  return [...new Set([...Object.values(KID_FILE_OWNERS), ...Object.values(KID_FOLDER_OWNERS)])].sort();
+}
+
+// Why: an owner outside the participants would write at once, so a failed command would leave half its change.
+export function checkOwnersTakePart(mainDir: string, owners = kidDataOwners()): string[] {
+  const root = fs.readFileSync(path.join(mainDir, COMPOSITION_ROOT), 'utf8');
+  const participants = new Set((PARTICIPANTS.exec(root)?.[1] ?? '').split(',').map((name) => name.trim()));
+  return owners.flatMap((owner) => {
+    const source = fs.readFileSync(path.join(mainDir, owner), 'utf8');
+    const className = /\bexport\s+class\s+(\w+)/.exec(source)?.[1];
+    if (!className) return [`${owner}: owns kid data but exports no class`];
+    const variable = new RegExp(`\\bconst\\s+(\\w+)\\s*=\\s*new\\s+${className}\\(`).exec(root)?.[1];
+    if (!variable) return [`${owner}: ${className} is not built in ${COMPOSITION_ROOT}`];
+    return participants.has(variable)
+      ? []
+      : [`${owner}: ${className} (${variable}) owns kid data but is not a unit of work participant`];
+  });
 }
 
 export const EVENT_WRITERS = [
@@ -348,4 +378,56 @@ export async function findLogicInViews(root: string): Promise<Violation[]> {
         found.push({ rule: VIEWS_NO_LOGIC.id, file, target: exported, why: VIEWS_NO_LOGIC.why });
   }
   return found;
+}
+
+const RAW_KID_READ =
+  /\bimport\s*\{[^}]*\b(?:readKidFile|recentSessions)\b[^}]*\}\s*from\s*["'][^"']*persistence\/storage(?:\.ts)?["']|\bstorage\.(?:readKidFile|recentSessions)\(/;
+const REPOSITORY = /^infrastructure\/[^/]+\/Json\w+Repository\.ts$/;
+const RAW_READ_PLACES = [STORAGE, 'infrastructure/persistence/normalize.ts'];
+
+export const RAW_KID_READERS: Record<string, string> = {
+  'infrastructure/jobs/JobRunner.ts':
+    'reads the prompt context for Claude; a context query replaces it in CA 19 «Kleine Regel-Duplikate und Reste nach CA»',
+  'infrastructure/kids/FileKidStore.ts': "serves the window's read-only data:read channel, which returns whole files",
+};
+
+export const KID_FILES_THROUGH_REPOSITORIES = {
+  id: 'kid-files-through-repositories',
+  why: 'Only repositories and migrations read raw kid files, so every rule about a file sits next to its one reader.',
+};
+
+export function checkKidFileReads(mainDir: string, named = RAW_KID_READERS): string[] {
+  const owners = new Set(kidDataOwners());
+  const allowed = (file: string) =>
+    owners.has(file) ||
+    REPOSITORY.test(file) ||
+    RAW_READ_PLACES.includes(file) ||
+    file.startsWith('infrastructure/persistence/migrations/');
+  const readers = tsFiles(mainDir).filter((file) =>
+    RAW_KID_READ.test(fs.readFileSync(path.join(mainDir, file), 'utf8')),
+  );
+  const open = readers
+    .filter((file) => !allowed(file) && !(file in named))
+    .map(
+      (file) => `${file}: reads raw kid files; read them through a repository (${KID_FILES_THROUGH_REPOSITORIES.id})`,
+    );
+  const stale = Object.keys(named)
+    .filter((file) => !readers.includes(file))
+    .map((file) => `${file}: reads no raw kid file any more; remove it from RAW_KID_READERS`);
+  return [...open, ...stale];
+}
+
+const MCP_DIR = 'presentation/mcp/';
+const ZOD_VALUE_IMPORT = /\bimport\s+(?!type\b)[^;]*\bfrom\s*["']zod["']/;
+const ZOD_BUILDER = /\bz\.\w+\(/;
+
+// Why: a tool takes the shape its command exports, so a limit exists once and the window and Claude get the same rules.
+export function checkMcpShapes(mainDir: string): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => file.startsWith(MCP_DIR))
+    .filter((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      return ZOD_VALUE_IMPORT.test(source) || ZOD_BUILDER.test(source);
+    })
+    .map((file) => `${file}: builds its own zod shapes; take the *Args shape the command or query exports`);
 }

@@ -42,7 +42,7 @@ import {
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
-import { FakeActor, FakeLocks, RecordingEventLog, TODAY } from './goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
 
 const profile = (id: string, over: Partial<Profile> = {}): Profile => ({
@@ -80,7 +80,6 @@ export function appMediator() {
     },
     read: (async (id: string, _name: string, fallback: unknown) =>
       profiles.has(id) ? { ...profiles.get(id)! } : fallback) as IKidStore['read'],
-    recentSessions: async () => [],
   };
   const profileRepo = new InMemoryProfileRepository(profiles);
   const createProfile = profileRepo.create.bind(profileRepo);
@@ -260,6 +259,7 @@ export function appMediator() {
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: deps.logger,
       actor,
       folder: deps.location,

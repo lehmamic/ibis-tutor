@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { z } from 'zod';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../test/fakes/goals.ts';
 import { defineCommand, defineQuery } from '../abstractions/Mediator.ts';
 import type { Behavior } from './Behavior.ts';
 import { createMediator, register } from './createMediator.ts';
@@ -48,6 +48,7 @@ test('a request without a handler fails clearly, and a request type gets one han
 
 test('the standard chain has the order of ADR-002', () => {
   const behaviors = standardBehaviors({
+    conversations: LIVE_CONVERSATIONS,
     logger: { debug: () => {}, error: () => {} },
     actor: new FakeActor(),
     folder: { missing: false, moving: false },

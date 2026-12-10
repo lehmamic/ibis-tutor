@@ -34,7 +34,7 @@ import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import type { Task } from '../../src/shared/views/content.ts';
 import type { Job } from '../../src/shared/views/material.ts';
 import { InMemoryContent } from './content.ts';
-import { goalDeps, TODAY } from './goals.ts';
+import { goalDeps, LIVE_CONVERSATIONS, TODAY } from './goals.ts';
 import { FakeLocks, RecordingEventLog } from './goals.ts';
 
 export const topic = (id: string, subject = 'fr', extra: Partial<TopicProps> = {}): TopicProps => ({
@@ -120,6 +120,7 @@ export function topicMediator() {
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(deps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: world.actor,
       folder: { missing: false, moving: false },

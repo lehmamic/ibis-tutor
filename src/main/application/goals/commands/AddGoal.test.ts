@@ -19,6 +19,21 @@ const topic = (id: string, subject = 'fr', extra = {}) => ({
   ...extra,
 });
 
+test('a goal needs a title, a subject and a known kind; nothing else is saved', async () => {
+  const w = goalMediator();
+  const goal = { kidId: KID, title: 'Wörter', subject: 'fr', kind: 'topic' } as const;
+  await assert.rejects(
+    w.as('ibis').send(AddGoalCommand, { ...goal, kind: 'Exam' as 'exam' }),
+    /Invalid input for AddGoal: kind/,
+  );
+  await assert.rejects(w.as('ibis').send(AddGoalCommand, { ...goal, title: '  ' }), /Invalid input for AddGoal: title/);
+  await assert.rejects(
+    w.as('ibis').send(AddGoalCommand, { ...goal, subject: undefined as unknown as string }),
+    /Invalid input for AddGoal: subject/,
+  );
+  assert.deepEqual([w.files().goals, w.told()], [[], []]);
+});
+
 test('an exam needs a date in the future; it gets an appointment, a first plan and one event for the kid', async () => {
   const w = goalMediator();
   await assert.rejects(

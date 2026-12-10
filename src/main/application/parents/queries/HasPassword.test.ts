@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
@@ -12,6 +12,7 @@ function asking(has: boolean) {
   return createMediator(
     [register(HasPasswordQuery, new HasPasswordQueryHandler(deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },

@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import { type MaterialChange } from '../../../shared/contracts/inputs.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
-import { type Job } from '../../../shared/views/material.ts';
-import { newSubjectName } from '../../../shared/views/newSubject.ts';
+import { type InboxJob } from '../../../shared/views/material.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { ListRow } from '../pages/pages.styled.tsx';
 import { ibis, useAdults, useKid } from '../store.tsx';
@@ -36,7 +35,7 @@ const ADULTS: Partial<typeof STATUS> = {
   waiting: { label: 'wird übernommen' },
   approved: { label: 'bereit zum Üben', tone: 'good' },
 };
-const STATUS: Record<Job['status'], { label: string; tone?: 'warn' | 'good' | 'bad' | 'past' }> = {
+const STATUS: Record<InboxJob['status'], { label: string; tone?: 'warn' | 'good' | 'bad' | 'past' }> = {
   running: { label: 'Claude liest …', tone: 'warn' },
   waiting: { label: 'wartet auf Freigabe' },
   approved: { label: 'freigegeben', tone: 'good' },
@@ -44,19 +43,19 @@ const STATUS: Record<Job['status'], { label: string; tone?: 'warn' | 'good' | 'b
   failed: { label: 'hat nicht geklappt', tone: 'bad' },
 };
 
-export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
+export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) {
   const { profile, subjects, topics, topicOf, material, reload } = useKid();
-  const filesOf = (job: Job) => material.find((m) => m.id === job.materialId)?.files ?? [];
+  const filesOf = (job: InboxJob) => material.find((m) => m.id === job.materialId)?.files ?? [];
   const adults = useAdults();
-  const topicLabel = (job: Job) => {
+  const topicLabel = (job: InboxJob) => {
     const name = topicOf(job.topicId)?.name;
     return name ? ' › ' + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : '';
   };
   const [error, setError] = useState('');
-  const [needPassword, setNeedPassword] = useState<null | { job: Job; approve: boolean }>(null);
+  const [needPassword, setNeedPassword] = useState<null | { job: InboxJob; approve: boolean }>(null);
 
-  async function decide(job: Job, approve: boolean) {
-    const name = adults ? newSubjectName(job) : job.suggestedSubject;
+  async function decide(job: InboxJob, approve: boolean) {
+    const name = adults ? job.newSubject : job.suggestedSubject;
     const r = await ibis.decide(
       profile.id,
       job.id,
@@ -75,7 +74,7 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
     void reload();
   }
 
-  async function correct(job: Job, change: MaterialChange) {
+  async function correct(job: InboxJob, change: MaterialChange) {
     if (!job.materialId) return;
     const r = await ibis.correctMaterial(profile.id, job.materialId, change);
     if (failed(r)) setError(r.error);

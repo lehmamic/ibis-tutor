@@ -92,7 +92,7 @@ import { APP_ONLY_EVENTS } from '../src/main/infrastructure/events/JsonlEventLog
 import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
 import { findUseCases } from './architecture/conventions.ts';
-import { FakeLocks, RecordingEventLog, TODAY } from './fakes/goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './fakes/goals.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
 import { materialWorld } from './fakes/materials.ts';
 import { practiceWorld, waitingJob } from './fakes/practice.ts';
@@ -139,6 +139,7 @@ function world() {
       ...outsideGoals(w, events, profiles),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
@@ -147,7 +148,10 @@ function world() {
         w.subjects,
         w.topics,
         w.goals,
+        w.days,
+        w.sessions,
         w.progress,
+        w.flashcards,
         mw.materials,
         w.content.repository,
         w.jobs,
@@ -215,7 +219,7 @@ function world() {
     subject: 'fr',
     title: 'Blatt',
     test: false,
-    tasks: ws.files.tasks_.slice(0, 4),
+    tasks: w.content.repository.tasks.slice(0, 4),
     created: TODAY,
     status: 'returned',
     scan: 'ws-r-scan.jpg',
@@ -282,6 +286,7 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   },
 };
 
+// Why silent: the steps of a running practice raise no event, alone (ADR-005) and with Ibis (ADR-010).
 const SILENT = new Set([
   'practice/StartPractice',
   'practice/SubmitAnswer',

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { daysBetween } from '../../../shared/contracts/dates.ts';
-import { levelFromStars } from '../../../shared/views/progress.ts';
 import { cardAfter, cardAfter as updateCard, dueWords, isDue } from './flashcards.ts';
 
 test('flashcards: right moves up a box, wrong goes back to box 1', () => {
@@ -15,7 +14,6 @@ test('flashcards: right moves up a box, wrong goes back to box 1', () => {
     dueWords(words, cards, '2026-12-01', 2, daysBetween).map((w) => w.id),
     ['a', 'b'],
   );
-  assert.deepEqual(levelFromStars(820), { level: 3, rest: 20 });
 });
 
 test('a flashcard goes one box up when right (at most 5) and back to 0 when wrong', () => {

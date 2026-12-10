@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, text } from '../../schemas.ts';
+import { kidId, requiredText, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 
-const schema = z.object({ kidId, goalId: text(60) });
+export const removeGoalArgs = { goalId: requiredText(60) };
+
+const schema = z.object({ kidId, token: token.optional(), ...removeGoalArgs });
 type Input = z.output<typeof schema>;
 
 export const RemoveGoalCommand = defineCommand()('RemoveGoal', schema);

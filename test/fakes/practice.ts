@@ -33,16 +33,16 @@ import type { PracticeDeps } from '../../src/main/application/practice/PracticeD
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { Session } from '../../src/main/domain/kids/types.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
-import type { PracticeKind, PracticeSession, PracticeState } from '../../src/main/domain/practice/types.ts';
+import type { PracticeKind, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
-import type { Cards } from '../../src/main/domain/progress/flashcards.ts';
 import { Progress, type ProgressProps } from '../../src/main/domain/progress/Progress.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { Subject } from '../../src/shared/views/kids.ts';
 import type { Job } from '../../src/shared/views/material.ts';
-import { FakeLocks, RecordingEventLog } from './goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { TODAY } from './goals.ts';
+import { InMemoryFlashcardRepository, InMemorySessionRepository } from './sessions.ts';
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
 import { topic } from './topics.ts';
@@ -112,7 +112,7 @@ export class InMemoryRunningPractices implements IRunningPractices {
 
 export class InMemoryPracticeRecord implements IPracticeRecord {
   content: PracticeContent = { subjects: [], tasks: [], words: [], cards: {} };
-  readonly sessions: PracticeSession[] = [];
+  readonly sessions: Session[] = [];
 
   async read(): Promise<PracticeContent> {
     return copy(this.content);
@@ -120,15 +120,6 @@ export class InMemoryPracticeRecord implements IPracticeRecord {
 
   async recentSessions(_kidId: string, count: number): Promise<Session[]> {
     return copy(this.sessions).reverse().slice(0, count) as Session[];
-  }
-
-  async saveSession(_kidId: string, session: PracticeSession): Promise<string> {
-    this.sessions.push(copy(session));
-    return `session-${this.sessions.length}.json`;
-  }
-
-  async writeCards(_kidId: string, cards: Cards): Promise<void> {
-    this.content.cards = copy(cards);
   }
 }
 
@@ -161,6 +152,13 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const world = topicDeps(options);
   const practices = new InMemoryRunningPractices();
   const record = new InMemoryPracticeRecord();
+  const sessions = new InMemorySessionRepository(record.sessions);
+  const flashcards = new InMemoryFlashcardRepository({
+    get: () => record.content.cards,
+    set: (cards) => {
+      record.content.cards = cards;
+    },
+  });
   const progress = new InMemoryProgressRepository();
   const subjects = new InMemorySubjectRepository({
     get: () => record.content.subjects as Subject[],
@@ -172,6 +170,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const practiceDeps: PracticeDeps = {
     practices,
     record,
+    sessions,
+    flashcards,
     progress,
     goals: world.goals,
     topics: world.topics,
@@ -200,7 +200,20 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     clock: world.deps.clock,
     ids: world.deps.ids,
   };
-  return { ...world, practices, record, progress, subjects, practiceDeps, jobs, kids, mode, jobDeps };
+  return {
+    ...world,
+    practices,
+    record,
+    sessions,
+    flashcards,
+    progress,
+    subjects,
+    practiceDeps,
+    jobs,
+    kids,
+    mode,
+    jobDeps,
+  };
 }
 
 export const waitingJob = (id: string, over: Partial<Job> = {}): Job =>
@@ -251,11 +264,22 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(w.jobDeps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.subjects, w.topics, w.goals, w.progress, w.content.repository, w.jobs, w.practices],
+      participants: [
+        w.subjects,
+        w.topics,
+        w.goals,
+        w.sessions,
+        w.progress,
+        w.flashcards,
+        w.content.repository,
+        w.jobs,
+        w.practices,
+      ],
       events,
       eventHandlers: w.eventHandlers,
     }),

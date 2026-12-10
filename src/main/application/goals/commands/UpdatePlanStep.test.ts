@@ -30,9 +30,22 @@ test('moving a step: the kid reads why not in German, Ibis the rules in English'
     w.as('ibis').send(UpdatePlanStepCommand, { kidId: KID, stepId: steps[0].id, date: '2026-12-09' }),
     /2026-12-09 is a free day/,
   );
-  const moved = await w
-    .as('kid')
-    .send(UpdatePlanStepCommand, { kidId: KID, stepId: steps[0].id, date: '2026-12-14', status: 'bogus' });
+  const before = w.files().plan;
+  await assert.rejects(
+    w.as('ibis').send(UpdatePlanStepCommand, {
+      kidId: KID,
+      stepId: steps[0].id,
+      date: '2026-12-14',
+      status: 'Done' as 'done',
+    }),
+    /Invalid input for UpdatePlanStep: status/,
+  );
+  await assert.rejects(
+    w.as('ibis').send(UpdatePlanStepCommand, { kidId: KID, stepId: '', status: 'done' }),
+    /Invalid input for UpdatePlanStep: stepId/,
+  );
+  assert.deepEqual(w.files().plan, before, 'a refused change saves nothing');
+  const moved = await w.as('kid').send(UpdatePlanStepCommand, { kidId: KID, stepId: steps[0].id, date: '2026-12-14' });
   assert.deepEqual([moved.date, moved.status], ['2026-12-14', 'open']);
   assert.deepEqual(w.told().at(-1), {
     type: 'PlanStepChanged',

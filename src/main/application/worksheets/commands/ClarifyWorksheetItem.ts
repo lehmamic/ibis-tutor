@@ -2,15 +2,16 @@ import { z } from 'zod';
 
 import { starsFor } from '../../../domain/practice/Practice.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 
-const schema = z.object({
-  kidId,
+export const clarifyItemArgs = {
   worksheetId: z.string().regex(/^ws-[a-z0-9-]+$/, 'a worksheet id looks like ws-…'),
   n: z.number().int().min(1),
   correct: z.boolean(),
-});
+};
+
+const schema = z.object({ kidId, token: token.optional(), ...clarifyItemArgs });
 type Input = z.output<typeof schema>;
 
 export const ClarifyWorksheetItemCommand = defineCommand<string>()('ClarifyWorksheetItem', schema, {
@@ -29,8 +30,9 @@ export class ClarifyWorksheetItemCommandHandler implements RequestHandler<Input,
     if (!sheet) throw new Error('Unknown or unchecked worksheet: ' + worksheetId);
     const task = sheet.clarify(n, correct);
     const file = sheet.state.sessionFile;
-    const counted = !!file && (await this.deps.files.addToSession(kidId, file, task, starsFor(1)));
-    if (counted && correct)
+    const record = file ? await this.deps.sessions.load(kidId, file) : null;
+    record?.clarify(task, starsFor(1));
+    if (record && correct)
       (await this.deps.progress.load(kidId)).record(
         { stars: starsFor(1), total: 0, correct: 0 },
         this.deps.clock.today(),

@@ -24,31 +24,13 @@ import {
   WithdrawMaterialCommandHandler,
 } from '../../src/main/application/material/commands/WithdrawMaterial.ts';
 import type { MaterialDeps } from '../../src/main/application/material/MaterialDeps.ts';
-import { materialView } from '../../src/main/domain/material/MaterialEntry.ts';
-import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
-import type { MaterialTree } from '../../src/shared/views/material.ts';
-import { FakeLocks, RecordingEventLog } from './goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 
 export class InMemoryMaterialStore implements IMaterialStore {
   uploadFails = false;
   removedUploads = 0;
-  jobs: () => Job[] = () => [];
-  files: () => MaterialFile[] = () => [];
-
-  async list() {
-    return this.files().map((e) =>
-      materialView(
-        e,
-        this.jobs().find((j) => j.id === e.jobId),
-      ),
-    );
-  }
-
-  async overview(): Promise<MaterialTree> {
-    return [];
-  }
 
   async saveUpload(_kidId: string, files: { name: string }[]) {
     if (this.uploadFails) throw new Error('upload failed');
@@ -59,21 +41,11 @@ export class InMemoryMaterialStore implements IMaterialStore {
       },
     };
   }
-
-  async subjectUsed() {
-    return false;
-  }
-
-  async stumblingBlocksGiven() {
-    return new Set<string>();
-  }
 }
 
 export function materialWorld(w: ReturnType<typeof practiceWorld>) {
   const materials = w.content.materials;
   const store = new InMemoryMaterialStore();
-  store.jobs = () => [...w.jobs.files.values()];
-  store.files = () => materials.files;
   const deps: MaterialDeps = {
     materials,
     material: store,
@@ -84,6 +56,7 @@ export function materialWorld(w: ReturnType<typeof practiceWorld>) {
     content: w.content.repository,
     usage: w.content.usage,
     goals: w.goals,
+    sessions: w.sessions,
     clock: w.deps.clock,
     ids: w.deps.ids,
     actor: w.actor,
@@ -119,6 +92,7 @@ export function materialMediator() {
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(d)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },

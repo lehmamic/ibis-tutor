@@ -212,7 +212,7 @@ test("the parents' overview groups material by subject and topic and shows how w
   const id = await waitingJob('job-5', { suggestedTopic: 'Stellenwerte' });
   await jobs.decide(KID, 'job-5', true);
   const [t] = await storage.readKidFile(KID, 'tasks.json', []);
-  await storage.saveSession(KID, {
+  await material.saveSession(KID, {
     subject: 'fr',
     mode: 'tutor',
     date: new Date().toISOString(),

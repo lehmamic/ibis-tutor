@@ -23,3 +23,12 @@ test('removing a goal twice is fine, and only the first time is news', async () 
     ['GoalAdded', 'GoalRemoved'],
   );
 });
+
+test('removing a goal needs its id', async () => {
+  const w = goalMediator();
+  await assert.rejects(
+    w.as('ibis').send(RemoveGoalCommand, { kidId: KID } as { kidId: string; goalId: string }),
+    /Invalid input for RemoveGoal: goalId/,
+  );
+  assert.deepEqual(w.told(), []);
+});

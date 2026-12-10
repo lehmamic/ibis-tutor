@@ -1,34 +1,37 @@
 import { z } from 'zod';
 
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
-import type { PlanStepProps, StepKind } from '../../../domain/goals/types.ts';
+import { type PlanStepProps, STEP_KINDS } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, text } from '../../schemas.ts';
+import { kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { validatePlan } from '../planRules.ts';
 import { stepTopicOf } from '../stepTopics.ts';
 
-const KINDS: StepKind[] = ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework'];
+const MAX_STEPS = 30;
 const clip = (s: unknown, n: number) =>
   String(s ?? '')
     .trim()
     .slice(0, n);
 
-const schema = z.object({
-  kidId,
-  goalId: text(60),
-  steps: z.array(
-    z.object({
-      date: z.unknown(),
-      minutes: z.unknown(),
-      kind: z.unknown(),
-      title: z.unknown(),
-      focus: z.array(z.unknown()).optional(),
-      topicId: z.unknown().optional(),
-    }),
-  ),
-});
+export const planGoalArgs = {
+  goalId: requiredText(60),
+  steps: z
+    .array(
+      z.object({
+        date: requiredText(10),
+        minutes: z.number(),
+        kind: strictOneOf(STEP_KINDS),
+        title: requiredText(80),
+        focus: z.array(z.string()).optional(),
+        topicId: z.string().optional(),
+      }),
+    )
+    .max(MAX_STEPS),
+};
+
+const schema = z.object({ kidId, token: token.optional(), ...planGoalArgs });
 type Input = z.output<typeof schema>;
 
 export const PlanGoalCommand = defineCommand<PlanStepProps[]>()('PlanGoal', schema);
@@ -63,10 +66,10 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         id: this.deps.ids.newId('s'),
         goalId,
         subject: goal.subject,
-        date: String(s.date),
+        date: s.date,
         minutes: Math.round(Number(s.minutes)),
-        kind: KINDS.includes(s.kind as StepKind) ? (s.kind as StepKind) : 'practice',
-        title: clip(s.title, 80) || 'Üben',
+        kind: s.kind,
+        title: s.title,
         focus: (s.focus || [])
           .map((f) => clip(f, 60))
           .filter(Boolean)
