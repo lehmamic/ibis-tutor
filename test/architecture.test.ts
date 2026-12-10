@@ -188,6 +188,8 @@ test("the unit of work check catches hand-written events, a skip without reason 
   put("application/goals/commands/B.ts", 'export const B = defineCommand()("B", schema, { unitOfWork: false });\n');
   put("application/ibis/commands/C.ts", '// shows a form\nexport const C = defineCommand()("C", schema, { unitOfWork: false });\n');
   put("application/ibis/commands/D.ts", '// No UnitOfWork: only the panel.\nexport const D = defineCommand()("D", schema, { unitOfWork: false });\n');
+  put("application/ibis/commands/E.ts", "// No UnitOfWork: a long statement, the option on its own line.\nexport const E = defineCommand()(\"E\", schema, {\n  unitOfWork: false,\n});\n");
+  put("application/ibis/commands/F.ts", "// shows a form\nexport const F = defineCommand()(\"F\", schema, {\n  unitOfWork: false,\n});\n");
   put("application/behaviors/UnitOfWorkBehavior.ts", 'import type { IEventLog } from "../abstractions/IEventLog.ts";\nawait this.events.write(kidId, events);\n');
   put("infrastructure/kids/FileKidStore.ts", 'await writeKidFile(kidId, "subjects.json", []);\n');
   put("infrastructure/persistence/migrations/001-x.ts", 'await writeKidFile(kidId, "material.json", []);\n');
@@ -196,6 +198,7 @@ test("the unit of work check catches hand-written events, a skip without reason 
     "application/goals/commands/A.ts: writes events by hand; raise them on an aggregate",
     "application/goals/commands/B.ts: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)",
     'application/ibis/commands/C.ts: skips the unit of work without a comment above that says why ("No UnitOfWork: …")',
+    'application/ibis/commands/F.ts: skips the unit of work without a comment above that says why ("No UnitOfWork: …")',
     "infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may",
   ]);
   fs.rmSync(dir, { recursive: true, force: true });

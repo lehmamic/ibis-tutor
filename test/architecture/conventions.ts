@@ -112,7 +112,10 @@ export function checkUnitOfWork(mainDir: string): string[] {
     lines.forEach((line, i) => {
       if (!SKIPS_UNIT_OF_WORK.test(line)) return;
       if (!file.startsWith("application/ibis/commands/")) return problems.push(`${file}: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)`);
-      let at = i - 1;
+      // The comment sits above the whole statement: go up to its first line (the one that is not indented).
+      let start = i;
+      while (start > 0 && /^\s/.test(lines[start])) start--;
+      let at = start - 1;
       const comment: string[] = [];
       while (at >= 0 && lines[at].trimStart().startsWith("//")) comment.unshift(lines[at--]);
       if (!/UnitOfWork/.test(comment.join(" "))) problems.push(`${file}: skips the unit of work without a comment above that says why ("No UnitOfWork: …")`);
