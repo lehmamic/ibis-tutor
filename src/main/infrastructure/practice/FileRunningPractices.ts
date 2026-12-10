@@ -40,6 +40,10 @@ export class FileRunningPractices implements IRunningPractices {
     return practice;
   }
 
+  async peek(kidId: string, kind: PracticeKind): Promise<Practice | null> {
+    return this.#memory.get(this.#key(kidId, kind)) ?? (await this.#fromFile(kidId, kind));
+  }
+
   start(practice: Practice): void {
     this.#memory.set(this.#key(practice.id, practice.info.kind), practice);
     this.#touched.get(practice.id)?.add(practice);

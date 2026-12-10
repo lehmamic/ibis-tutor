@@ -31,7 +31,7 @@ export class GetMaterialOverviewQueryHandler implements RequestHandler<Input, Ma
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
       this.deps.sessions.recent(kidId, SESSIONS_FOR_SOLVE_RATE),
-      this.deps.runner.inbox(kidId),
+      this.deps.jobs.readAll(kidId),
       this.deps.topics.read(kidId),
     ]);
     return materialOverview({

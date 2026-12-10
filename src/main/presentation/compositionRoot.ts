@@ -54,6 +54,7 @@ import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
 } from '../application/jobs/queries/GetMaterialPrompt.ts';
+import { ListOpenJobsQuery, ListOpenJobsQueryHandler } from '../application/jobs/queries/ListOpenJobs.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
 import {
   CancelAvatarDrawingCommand,
@@ -180,6 +181,10 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetWorksheetCheckPromptQuery,
+  GetWorksheetCheckPromptQueryHandler,
+} from '../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
@@ -193,7 +198,6 @@ import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts
 import { setMathPython } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
-import { FileTopicUsage } from '../infrastructure/content/FileTopicUsage.ts';
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
@@ -218,7 +222,7 @@ import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubject
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
 import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
-import { HOME, LEGACY_HOME, listKids, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
+import { HOME, LEGACY_HOME, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
 import { JsonFlashcardRepository } from '../infrastructure/practice/JsonFlashcardRepository.ts';
@@ -334,7 +338,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const topics = new JsonTopicRepository();
   const content = new JsonContentRepository();
   const subjects = new JsonSubjectRepository();
-  const jobs = new JsonJobRepository();
+  const jobs = new JsonJobRepository(subjects);
   const materials = new JsonMaterialRepository(jobs);
   const sessions = new JsonSessionRepository();
   const flashcards = new JsonFlashcardRepository();
@@ -345,7 +349,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const sourceNotes = new JsonSourceNotesRepository();
   const notes = new JsonNoteRepository();
   const records = new JsonLearningRecordRepository();
-  const usage = new FileTopicUsage({ subjects, sessions, materials });
+  const worksheets = new JsonWorksheetRepository();
   const deps: GoalDeps = {
     goals,
     topics,
@@ -360,7 +364,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
+    sessions,
     materials,
     jobs,
     subjects,
@@ -382,7 +388,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     kids: fileKidStore,
     jobs,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     subjects,
     topics,
     goals,
@@ -426,11 +433,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     materials,
     material: fileMaterialStore,
     jobs,
-    runner,
     subjects,
     topics,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     goals,
     sessions,
     clock: systemClock,
@@ -439,7 +446,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   };
   const subjectDeps: SubjectDeps = { subjects };
   const loggingDeps: LoggingDeps = { logger: appLogger, logs, app: screen, opener: screen, clock: systemClock };
-  const worksheets = new JsonWorksheetRepository();
   const worksheetDeps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets(screen),
@@ -559,6 +565,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
+      register(ListOpenJobsQuery, new ListOpenJobsQueryHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(kidDeps)),
@@ -610,6 +617,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
+      register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
       ...workspaceHandlers(workspaceDeps),
     ],
@@ -751,7 +759,7 @@ function logMigrations(report: MigrationReport | null): void {
 }
 
 async function prepareKids(app: Mediator): Promise<void> {
-  const kids = await listKids();
+  const kids = await fileKidStore.list();
   logs.rememberKids(kids.map((kid) => kid.id));
   for (const kid of kids) {
     const kidId = kid.id;

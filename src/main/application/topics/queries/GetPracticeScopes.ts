@@ -5,7 +5,10 @@ import { liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from '..
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
+import { topicActivity } from '../topicActivity.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
+
+type Deps = Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'sessions' | 'materials' | 'jobs' | 'subjects'>;
 
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
@@ -33,9 +36,9 @@ function area({ topics, tasks, words }: Kid, subject: string, topicIds: string[]
 export const GetPracticeScopesQuery = defineQuery<PracticeScopesView>()('GetPracticeScopes', schema);
 
 export class GetPracticeScopesQueryHandler implements RequestHandler<Input, PracticeScopesView> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>;
+  private readonly deps: Deps;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage'>) {
+  constructor(deps: Deps) {
     this.deps = deps;
   }
 
@@ -44,7 +47,7 @@ export class GetPracticeScopesQueryHandler implements RequestHandler<Input, Prac
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
-      this.deps.usage.activity(kidId),
+      topicActivity(this.deps, kidId),
     ]);
     const kid: Kid = { topics: book.list(), tasks: content.tasks, words: content.words };
     const of = <T>(list: readonly T[], key: (x: T) => string, make: (x: T) => PracticeScopeView) =>

@@ -70,7 +70,7 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
     // Why tell where the material went: goals and steps about the topic it left follow it.
     for (const topicId of new Set([done.left, done.oldTopic])) {
       if (topicId && topicId !== job.topicId)
-        await leaveTopic(this.deps, topics, async () => goals, topicId, job.topicId, job.id);
+        await leaveTopic(this.deps, topics, async () => goals, topicId, job.topicId);
     }
     return entry.view();
   }

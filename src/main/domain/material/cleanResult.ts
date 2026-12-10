@@ -1,10 +1,12 @@
-import type { Task } from '../../domain/content/types.ts';
-import { cleanTask } from '../../domain/content/variant.ts';
-import type { MaterialResult } from '../../domain/material/types.ts';
+import type { Task } from '../content/types.ts';
+import { cleanTask } from '../content/variant.ts';
+import type { MaterialResult } from './types.ts';
+
+export const MAX_MATERIAL_PAGES = 40;
 
 // Why: the limits grow with the pages Claude read, because each page of a material may bring its own words and tasks.
-export function clean(d: Record<string, unknown>, pages = 1): MaterialResult {
-  const pageCount = Math.max(1, Math.floor(pages));
+export function cleanResult(d: Record<string, unknown>, pages = 1): MaterialResult {
+  const pageCount = Math.min(MAX_MATERIAL_PAGES, Math.max(1, Math.floor(pages)));
   const str = (s: unknown, n: number) => String(s || '').slice(0, n);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untrusted items from Claude; every field is checked below
   const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);

@@ -36,6 +36,11 @@ export abstract class AggregateSessions<F extends object, A extends Aggregate<F>
     return this.restore(kidId, await this.readFiles(kidId));
   }
 
+  // Why: another owner that needs this aggregate inside a command must see the change the command made, not the file.
+  async current(kidId: string): Promise<A> {
+    return this.#sessions.get(kidId)?.aggregate ?? this.read(kidId);
+  }
+
   pendingEvents(kidId: string): DomainEvent[] {
     return this.#sessions.get(kidId)?.aggregate.takeEvents() ?? [];
   }

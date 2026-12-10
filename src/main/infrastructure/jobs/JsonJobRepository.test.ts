@@ -7,6 +7,7 @@ import type { Job } from '../../../shared/views/material.ts';
 await useTempIbisHome('ibis-job-repository-');
 const storage = await import('../persistence/storage.ts');
 const { JsonJobRepository, saveJob, PROFILE_GONE } = await import('./JsonJobRepository.ts');
+const { JsonSubjectRepository } = await import('../persistence/JsonSubjectRepository.ts');
 
 const job = (id: string, over: Partial<Job>): Job => ({
   id,
@@ -33,7 +34,7 @@ test('a read gives the saved job, not the changed one of an open command, and to
   const kid = 'kim-read';
   await storage.writeKidFile(kid, 'subjects.json', []);
   await saveJob(kid, job('job-7', {}));
-  const jobs = new JsonJobRepository();
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
   jobs.begin(kid);
   const open = await jobs.load(kid, 'job-7');
   open!.fail('broken');
@@ -46,4 +47,44 @@ test('a read gives the saved job, not the changed one of an open command, and to
   assert.deepEqual(jobs.pendingEvents(kid), []);
   assert.equal(await jobs.load(kid, 'job-7'), open);
   jobs.end(kid);
+});
+
+test('loadAll gives the jobs added in the open command, newest first, once each', async () => {
+  const kid = 'kim-added';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  await saveJob(kid, job('job-1', { created: '2026-12-01T08:00:00.000Z' }));
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  jobs.begin(kid);
+  const { MaterialJob } = await import('../../domain/material/MaterialJob.ts');
+  const added = MaterialJob.restore(kid, job('job-2', { created: '2026-12-02T08:00:00.000Z' }));
+  jobs.add(added);
+  const all = await jobs.loadAll(kid);
+  assert.deepEqual(
+    all.map((j) => j.state.id),
+    ['job-2', 'job-1'],
+  );
+  assert.equal(all[0], added);
+  assert.equal((await jobs.loadAll(kid))[1], all[1]);
+  jobs.end(kid);
+});
+
+test('an open job forgets a subject removed in the same command, while queries keep the saved subjects', async () => {
+  const kid = 'kim-subject-gone';
+  const fr = { id: 'fr', name: 'Französisch', color: '', book: '', level: 1, stumblingBlocks: [], material: 0 };
+  await storage.writeKidFile(kid, 'subjects.json', [fr]);
+  await saveJob(kid, job('job-3', { subjectId: 'fr', subject: 'Französisch', status: 'waiting' }));
+  const subjects = new JsonSubjectRepository();
+  const jobs = new JsonJobRepository(subjects);
+  assert.equal((await jobs.read(kid, 'job-3'))?.subjectId, 'fr');
+  subjects.begin(kid);
+  jobs.begin(kid);
+  (await subjects.load(kid)).remove('fr');
+  const open = await jobs.load(kid, 'job-3');
+  assert.equal(open?.state.subjectId, '');
+  assert.equal(open?.state.suggestedSubject, 'Französisch');
+  assert.equal((await jobs.loadAll(kid))[0].state.subjectId, '');
+  assert.equal((await jobs.readAll(kid))[0].subjectId, 'fr');
+  assert.equal((await jobs.read(kid, 'job-3'))?.subjectId, 'fr');
+  jobs.end(kid);
+  subjects.end(kid);
 });

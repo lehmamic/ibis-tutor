@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { photoAnswer, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { ClarifyWorksheetItemCommand } from './ClarifyWorksheetItem.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 import { RecordWorksheetCheckCommand } from './RecordWorksheetCheck.ts';
@@ -29,9 +29,12 @@ test('a worksheet id without the ws- prefix is rejected', async () => {
 test('a clarified item is counted by the session, and a failed clarify leaves the session as it was', async () => {
   const { w, mediator } = worksheetMediator();
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
-  const items = sheet.tasks.map((_, i) => ({ n: i + 1, read: 'x', correct: i < 2 ? null : true }));
+  const answer = photoAnswer(
+    sheet,
+    sheet.tasks.map((_, i) => (i < 2 ? null : true)),
+  );
   w.actor.actor = 'app';
-  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items });
+  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
   const before = structuredClone(w.record.sessions[0]);
   w.actor.actor = 'ibis';
   const load = w.progress.load.bind(w.progress);
