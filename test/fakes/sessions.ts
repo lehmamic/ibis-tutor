@@ -35,8 +35,8 @@ export class InMemorySessionRepository implements ISessionRepository {
     return open;
   }
 
-  add(kidId: string, session: Session): string {
-    const file = `session-${++this.#count}.json`;
+  add(kidId: string, session: Session, id?: string): string {
+    const file = id === undefined ? `session-${++this.#count}.json` : `${id}.json`;
     this.#records(kidId).set(file, SessionRecord.restore(file, copy(session)));
     this.#added.add(file);
     return file;

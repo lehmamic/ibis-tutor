@@ -7,6 +7,11 @@ import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
+import { startupTimeline } from '../system/StartupTimeline.ts';
+
+// Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
+const DARK_PAPER = '#0c1020';
+const LIGHT_PAPER = '#f4f5fa';
 
 export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter {
   #win: BrowserWindow | null = null;
@@ -26,7 +31,7 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
       minHeight: 600,
       title: 'Ibis Tutor',
       icon: this.#icon,
-      backgroundColor: '#11141c',
+      backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_PAPER : LIGHT_PAPER,
       webPreferences: {
         preload: path.join(import.meta.dirname, '../preload/index.cjs'),
         contextIsolation: true,
@@ -35,6 +40,7 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
       },
     });
     this.#win = w;
+    w.once('ready-to-show', () => startupTimeline.mark('window.rendered'));
     // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
     w.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://')) void shell.openExternal(url);
@@ -133,5 +139,26 @@ function smokeTest(w: BrowserWindow, picture: string): void {
     await fs.writeFile(picture + '.log', errors.join('\n'));
     app.quit();
   };
-  w.webContents.once('did-finish-load', () => setTimeout(() => void capture(), 1500));
+  const loaded = new Promise<void>((resolve) =>
+    w.webContents.once('did-finish-load', () => setTimeout(resolve, SMOKE_SETTLE_MS)),
+  );
+  const dataLoaded = Promise.race([
+    startupTimeline.reached('renderer.dataLoaded'),
+    new Promise((resolve) => setTimeout(resolve, SMOKE_MAX_WAIT_MS)),
+  ]);
+  void Promise.all([loaded, dataLoaded]).then(async () => {
+    await writeStartupTimes(picture);
+    await capture();
+  });
+}
+
+const SMOKE_SETTLE_MS = 1500;
+const SMOKE_MAX_WAIT_MS = 10_000;
+const SUMMARY_MARKS = ['window.rendered', 'renderer.firstPaint', 'renderer.dataLoaded'];
+
+async function writeStartupTimes(picture: string): Promise<void> {
+  const marks = startupTimeline.marks();
+  await fs.writeFile(picture + '.startup.json', JSON.stringify(marks, null, 2));
+  const at = (event: string) => marks.find((m) => m.event === event)?.msSinceStart ?? '-';
+  process.stdout.write(`ibis startup: ${SUMMARY_MARKS.map((event) => `${event}=${at(event)}ms`).join(' ')}\n`);
 }

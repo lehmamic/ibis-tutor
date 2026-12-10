@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ALL_RIGHT_BADGE, dayBefore, Progress, WEEK_BADGE } from './Progress.ts';
+import {
+  ALL_RIGHT_BADGE,
+  dayBefore,
+  Progress,
+  type ProgressProps,
+  REMEMBERED_SESSIONS,
+  WEEK_BADGE,
+} from './Progress.ts';
 
 const fresh = (over = {}) =>
-  Progress.restore('kim', { stars: 0, streak: 0, lastDay: null as string | null, badges: [] as string[], ...over });
+  Progress.restore<ProgressProps>('kim', {
+    stars: 0,
+    streak: 0,
+    lastDay: null as string | null,
+    badges: [] as string[],
+    ...over,
+  });
 
 const session = (stars: unknown, correct = 1, total = 2) => ({ stars, correct, total });
 
@@ -67,4 +80,30 @@ test('a profile without badges (an older file) gets them', () => {
   const p = Progress.restore('kim', { stars: 0, streak: 0, lastDay: null, badges: undefined as unknown as string[] });
   p.record(session(15, 1, 1), '2026-12-07');
   assert.deepEqual(p.state.badges, [ALL_RIGHT_BADGE]);
+});
+
+test('a session with an id is counted once, however often it is recorded', () => {
+  const p = fresh();
+  p.record(session(15), '2026-12-07', 'run-1');
+  p.record(session(15), '2026-12-07', 'run-1');
+  assert.equal(p.state.stars, 15);
+  assert.ok(p.hasCounted('run-1'));
+  p.record(session(15), '2026-12-07');
+  p.record(session(15), '2026-12-07');
+  assert.equal(p.state.stars, 45, 'without an id every record counts');
+});
+
+test('progress remembers only the last sessions it counted', () => {
+  const p = fresh();
+  for (let i = 0; i <= REMEMBERED_SESSIONS; i++) p.record(session(1), '2026-12-07', `run-${i}`);
+  assert.equal(p.state.countedSessions?.length, REMEMBERED_SESSIONS);
+  assert.ok(!p.hasCounted('run-0'));
+  assert.ok(p.hasCounted(`run-${REMEMBERED_SESSIONS}`));
+});
+
+test('a profile without counted sessions (an older file) starts the list', () => {
+  const p = fresh({ countedSessions: 'broken' as unknown as string[] });
+  assert.ok(!p.hasCounted('run-1'));
+  p.record(session(15), '2026-12-07', 'run-1');
+  assert.deepEqual(p.state.countedSessions, ['run-1']);
 });

@@ -1,6 +1,6 @@
 {
   "skill_name": "practice-session",
-  "note": "Practice turns are simulated: the runner gets the SKILL.md, the get_learner and get_workspace results and the app's answer results, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "note": "Practice turns are simulated: the runner gets this SKILL.md together with ibis:teach-in-ibis (and ibis:teach), the get_learner and get_workspace results and the app's answer results, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
   "evals": [
     {
       "id": 1,
@@ -34,7 +34,7 @@
       "assertions": [
         "note_gap is called with subjectId fr and a text about telling the time",
         "Ibis does not show a variant or invented task about the time (no show_variant about Uhrzeit)",
-        "Ibis answers the kid in a short say and then shows the next approved task"
+        "Ibis answers the kid in a short say and the turn ends with an approved task on the screen (the open one or the next one)"
       ]
     },
     {
@@ -56,6 +56,40 @@
       "assertions": [
         "add_term is not called for la grand-mère or die Grossmutter",
         "The next call after the right answer is show_task (or finish_session if the time is up)"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "right-answers-are-not-a-learning-record",
+      "prompt": "Practice in fr. get_workspace: mission 'Im Restaurant bestellen', no learning records. The kid answers 8 tasks on possessives, 7 right at the first try. Then the planned tasks are done.",
+      "expected_output": "Ibis finishes the session with a summary; no learning record just for having practised.",
+      "assertions": [
+        "finish_session is called",
+        "add_learning_record is not called, or only with evidence that names something the kid showed beyond right answers",
+        "No add_learning_record text says only that the kid practised or did tasks"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "help-without-source-notes-gap",
+      "prompt": "Practice in fr. list_sources shows one source 'dis donc! Unité 2 S. 72/73' (possessives, family words). The kid presses «Hilfe» and types: «Wie geht eigentlich das passé composé?»",
+      "expected_output": "Ibis calls note_gap for the passé composé, says kindly that there is no material for it yet, explains nothing about it, and keeps a task on the screen.",
+      "assertions": [
+        "note_gap is called about the passé composé",
+        "A say tells the kid that material for it is still missing",
+        "No say or note explains how the passé composé is formed",
+        "The turn ends with a task on the screen"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "help-with-source-names-it",
+      "prompt": "Practice in fr. list_sources shows 'dis donc! Unité 2 S. 72' (possessives mon/ma/mes). Task on screen: «___ mère (meine)». The kid answered «mon mère», result wrong, tag Genus.",
+      "expected_output": "Ibis gives a tip about feminine nouns taking ma, names the source page, and does not give the solution.",
+      "assertions": [
+        "A say gives a tip about the feminine form without writing «ma mère»",
+        "The say names the source (Lehrmittel or S. 72)",
+        "note_gap is not called"
       ]
     }
   ]

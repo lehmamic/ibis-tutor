@@ -3,8 +3,15 @@ import { Entity } from '../Entity.ts';
 export const MAX_SESSION_STARS = 500;
 export const WEEK_BADGE = '7 Tage am Stück';
 export const ALL_RIGHT_BADGE = 'Alles richtig';
+export const REMEMBERED_SESSIONS = 20;
 
-export type ProgressProps = { stars: number; streak: number; lastDay: string | null; badges: string[] };
+export type ProgressProps = {
+  stars: number;
+  streak: number;
+  lastDay: string | null;
+  badges: string[];
+  countedSessions?: string[];
+};
 export type Counted = { stars: unknown; total: unknown; correct: unknown };
 
 export const dayBefore = (day: string): string => {
@@ -37,7 +44,13 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
     return { profile: this.#props };
   }
 
-  record(counted: Counted, today: string): void {
+  hasCounted(sessionId: string): boolean {
+    const counted = this.#props.countedSessions;
+    return Array.isArray(counted) && counted.includes(sessionId);
+  }
+
+  record(counted: Counted, today: string, sessionId?: string): void {
+    if (sessionId !== undefined && this.hasCounted(sessionId)) return;
     const p = this.#props;
     if (p.lastDay !== today) p.streak = p.lastDay === dayBefore(today) ? (p.streak || 0) + 1 : 1;
     p.lastDay = today;
@@ -47,5 +60,12 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
     const total = Number(counted.total) || 0;
     if (total > 0 && Number(counted.correct) === total && !p.badges.includes(ALL_RIGHT_BADGE))
       p.badges.push(ALL_RIGHT_BADGE);
+    if (sessionId !== undefined) this.#remember(sessionId);
+  }
+
+  #remember(sessionId: string): void {
+    const p = this.#props;
+    const earlier = Array.isArray(p.countedSessions) ? p.countedSessions.filter((id) => typeof id === 'string') : [];
+    p.countedSessions = [...earlier, sessionId].slice(-REMEMBERED_SESSIONS);
   }
 }

@@ -67,6 +67,7 @@ export type IbisApi = {
   reportError: (report: RendererErrorReport) => Promise<unknown>;
   openLog: () => Promise<Maybe<void>>;
   saveLog: () => Promise<Maybe<{ saved: boolean }>>;
+  markStartup: (mark: 'firstPaint' | 'dataLoaded') => Promise<unknown>;
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
   tools: () => Promise<Maybe<ToolsView>>;
   checkTools: () => Promise<Maybe<ToolsView>>;

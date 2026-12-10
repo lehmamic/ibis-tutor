@@ -1,5 +1,9 @@
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import {
+  MarkStartupCommand,
+  MarkStartupCommandHandler,
+} from '../../src/main/application/logging/commands/MarkStartup.ts';
 import { OpenLogCommand, OpenLogCommandHandler } from '../../src/main/application/logging/commands/OpenLog.ts';
 import {
   ReportRendererErrorCommand,
@@ -15,6 +19,7 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
   const logger = new MemoryLogger();
   const opened: string[] = [];
   const exported: string[] = [];
+  const startupMarks: string[] = [];
   let millis = Date.parse('2026-12-10T08:00:00.000Z');
   const deps: LoggingDeps = {
     logger,
@@ -33,12 +38,14 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
     },
     opener: { open: (file) => opened.push(file) },
     clock: { today: () => '2026-12-10', now: () => new Date(millis).toISOString() },
+    startup: { mark: (event) => startupMarks.push(event) },
   };
   const mediator = createMediator(
     [
       register(ReportRendererErrorCommand, new ReportRendererErrorCommandHandler(deps)),
       register(OpenLogCommand, new OpenLogCommandHandler(deps)),
       register(SaveLogCommand, new SaveLogCommandHandler(deps)),
+      register(MarkStartupCommand, new MarkStartupCommandHandler(deps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
@@ -53,5 +60,5 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
   const later = (ms: number) => {
     millis += ms;
   };
-  return { mediator, actor, logger, opened, exported, later };
+  return { mediator, actor, logger, opened, exported, startupMarks, later };
 }
