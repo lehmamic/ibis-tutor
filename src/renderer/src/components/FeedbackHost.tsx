@@ -7,7 +7,9 @@ import { ibis } from '../store.tsx';
 import { Modal } from './Modal.tsx';
 import { ErrorText } from './ui.styled.tsx';
 
-export type OpenFeedback = (what: { kind: FeedbackKind } | { draftId: string }) => void;
+export type OpenFeedback = (
+  what: { kind: FeedbackKind; title?: string; logKeys?: string[] } | { draftId: string },
+) => void;
 
 const FeedbackContext = createContext<OpenFeedback>(() => {});
 export const useOpenFeedback = () => useContext(FeedbackContext);
@@ -45,9 +47,9 @@ export function FeedbackHost({ page, direct, onSettings, children }: Props) {
         return;
       }
       await nextPaint();
-      const preview = await ibis.prepareFeedback(pageNow.current());
+      const preview = await ibis.prepareFeedback(pageNow.current(), what.logKeys);
       if (failed(preview)) setError(preview.error);
-      else setStart({ preview, kind: what.kind });
+      else setStart({ preview, kind: what.kind, title: what.title });
     } finally {
       opening.current = false;
     }

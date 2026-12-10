@@ -8,6 +8,7 @@ import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
+import type { ILogViewer } from '../application/abstractions/ILogViewer.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
@@ -96,12 +97,14 @@ import { ListSessionsQuery, ListSessionsQueryHandler } from '../application/kids
 import { ReadKidFileQuery, ReadKidFileQueryHandler } from '../application/kids/queries/ReadKidFile.ts';
 import { MarkStartupCommand, MarkStartupCommandHandler } from '../application/logging/commands/MarkStartup.ts';
 import { OpenLogCommand, OpenLogCommandHandler } from '../application/logging/commands/OpenLog.ts';
+import { OpenLogViewerCommand, OpenLogViewerCommandHandler } from '../application/logging/commands/OpenLogViewer.ts';
 import {
   ReportRendererErrorCommand,
   ReportRendererErrorCommandHandler,
 } from '../application/logging/commands/ReportRendererError.ts';
 import { SaveLogCommand, SaveLogCommandHandler } from '../application/logging/commands/SaveLog.ts';
 import type { LoggingDeps } from '../application/logging/LoggingDeps.ts';
+import { ReadLogQuery, ReadLogQueryHandler } from '../application/logging/queries/ReadLog.ts';
 import {
   AddMaterialTextCommand,
   AddMaterialTextCommandHandler,
@@ -290,7 +293,8 @@ export type Shell = IWindow &
   IAppLifecycle &
   IFileOpener &
   IPdfPrinter &
-  IFeedbackDesk & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
+  IFeedbackDesk &
+  ILogViewer & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
 
 // Why: tests import this file without Electron; index.ts plugs the real shell in with plugIn().
 const NO_SHELL: Shell = {
@@ -310,6 +314,7 @@ const NO_SHELL: Shell = {
   copyText: async () => {},
   openIssue: async () => {},
   showFolder() {},
+  showLogViewer() {},
 };
 
 let shell: Shell = NO_SHELL;
@@ -333,6 +338,7 @@ const screen: Shell = {
   copyText: (text) => shell.copyText(text),
   openIssue: (url) => shell.openIssue(url),
   showFolder: (folder) => shell.showFolder(folder),
+  showLogViewer: () => shell.showLogViewer(),
 };
 
 const claudeRunner = new CliClaudeRunner();
@@ -502,6 +508,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     opener: screen,
     clock: systemClock,
     startup: startupTimeline,
+    viewer: screen,
   };
   const feedbackDeps: FeedbackDeps = {
     desk: screen,
@@ -673,6 +680,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenLogCommand, new OpenLogCommandHandler(loggingDeps)),
       register(SaveLogCommand, new SaveLogCommandHandler(loggingDeps)),
       register(MarkStartupCommand, new MarkStartupCommandHandler(loggingDeps)),
+      register(OpenLogViewerCommand, new OpenLogViewerCommandHandler(loggingDeps)),
+      register(ReadLogQuery, new ReadLogQueryHandler(loggingDeps)),
       register(PrepareFeedbackCommand, new PrepareFeedbackCommandHandler(feedbackDeps)),
       register(SendFeedbackCommand, new SendFeedbackCommandHandler(feedbackDeps)),
       register(SubmitFeedbackCommand, new SubmitFeedbackCommandHandler(feedbackDeps)),
@@ -751,7 +760,13 @@ export type LogPlug = { logger: ILogger; files: ILogFiles; rememberKids(ids: str
 
 const NO_LOG: LogPlug = {
   logger: appLogger,
-  files: { folder: () => '', exportTo: async () => {}, excerpt: async () => '' },
+  files: {
+    folder: () => '',
+    exportTo: async () => {},
+    excerpt: async () => '',
+    records: async () => [],
+    excerptOf: async () => '',
+  },
   rememberKids() {},
 };
 let logPlug: LogPlug = NO_LOG;
@@ -759,6 +774,8 @@ const logs = {
   folder: () => logPlug.files.folder(),
   exportTo: (file: string) => logPlug.files.exportTo(file),
   excerpt: (now: Date) => logPlug.files.excerpt(now),
+  records: () => logPlug.files.records(),
+  excerptOf: (keys: string[]) => logPlug.files.excerptOf(keys),
   rememberKids: (ids: string[]) => logPlug.rememberKids(ids),
 };
 

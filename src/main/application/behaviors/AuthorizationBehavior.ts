@@ -33,9 +33,9 @@ export class AuthorizationBehavior implements Behavior {
 
   async handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
     const access = typeof type.access === 'function' ? await type.access(input, this.context) : type.access;
-    if (access === 'parents') {
+    if (access === 'parents' || access === 'parentsQuiet') {
       if (this.actor.actor !== 'kid' || !this.actor.parentsPresent()) throw new KidError(PARENTS_NEEDED);
-      this.actor.keepParentsPresent();
+      if (access === 'parents') this.actor.keepParentsPresent();
     }
     if (this.actor.actor === 'ibis') {
       const { kidId, token } = conversationOf(input);

@@ -43,3 +43,68 @@ test('the excerpt reads all log files, also an archived one, and has no log file
   );
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+const entry = (t: string, level: string, event: string, fields: Record<string, unknown> = {}) =>
+  JSON.stringify({ t, level, area: 'jobs', event, fields });
+
+test('the records come from all rotated files, oldest first, without broken lines', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-log-records-'));
+  fs.writeFileSync(path.join(dir, 'main.2.log'), entry('2026-12-08T10:00:00.000Z', 'info', 'oldest') + '\n');
+  fs.writeFileSync(path.join(dir, 'main.1.log'), entry('2026-12-09T10:00:00.000Z', 'warn', 'older') + '\n{"cut');
+  fs.writeFileSync(path.join(dir, 'main.log'), entry('2026-12-10T10:00:00.000Z', 'error', 'newest') + '\n');
+  const records = await new FileLogFiles(dir).records();
+  assert.deepEqual(
+    records.map((r) => [r.key, r.event]),
+    [
+      ['2026-12-08T10:00:00.000Z#0', 'oldest'],
+      ['2026-12-09T10:00:00.000Z#0', 'older'],
+      ['2026-12-10T10:00:00.000Z#0', 'newest'],
+    ],
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('an unchanged file is not parsed again, a grown one is', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-log-cache-'));
+  const file = path.join(dir, 'main.log');
+  const changed = new Date('2026-12-10T10:00:00.000Z');
+  fs.writeFileSync(file, entry('2026-12-10T10:00:00.000Z', 'info', 'first') + '\n');
+  fs.utimesSync(file, changed, changed);
+  const files = new FileLogFiles(dir);
+  assert.deepEqual(
+    (await files.records()).map((r) => r.event),
+    ['first'],
+  );
+  fs.writeFileSync(file, entry('2026-12-10T10:00:00.000Z', 'info', 'other') + '\n');
+  fs.utimesSync(file, changed, changed);
+  assert.deepEqual(
+    (await files.records()).map((r) => r.event),
+    ['first'],
+  );
+  fs.appendFileSync(file, entry('2026-12-10T10:00:01.000Z', 'info', 'second') + '\n');
+  assert.deepEqual(
+    (await files.records()).map((r) => r.event),
+    ['other', 'second'],
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the excerpt of chosen entries holds exactly them, and without a choice the latest problems', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-log-chosen-'));
+  fs.writeFileSync(
+    path.join(dir, 'main.log'),
+    [
+      entry('2026-12-10T10:00:00.000Z', 'info', 'a', { jobId: 'j1' }),
+      entry('2026-12-10T10:00:01.000Z', 'warn', 'b'),
+      entry('2026-12-10T10:00:02.000Z', 'info', 'c'),
+      '',
+    ].join('\n'),
+  );
+  const files = new FileLogFiles(dir);
+  assert.equal(
+    await files.excerptOf(['2026-12-10T10:00:02.000Z#0', '2026-12-10T10:00:00.000Z#0', 'unknown#0']),
+    '2026-12-10T10:00:00.000Z INFO [jobs] a jobId=j1\n2026-12-10T10:00:02.000Z INFO [jobs] c',
+  );
+  assert.equal(await files.excerptOf([]), '2026-12-10T10:00:01.000Z WARN [jobs] b');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

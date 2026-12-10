@@ -332,6 +332,7 @@ const QUIET: Record<
   'setup/RunSetupStep': 'app and parents',
   'logging/OpenLog': 'app and parents',
   'logging/SaveLog': 'app and parents',
+  'logging/OpenLogViewer': 'app and parents',
   'logging/ReportRendererError': 'no change',
   'logging/MarkStartup': 'no change',
   // Why quiet: feedback is about the app, not about learning, also when the child writes it (ADR-013).

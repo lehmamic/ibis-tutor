@@ -103,7 +103,18 @@ Anyone using the app can report a bug, a wish or a question as an issue in the p
 - The app takes a screenshot of its window before the form opens and a log excerpt (recent errors and warnings and the last 10 minutes, names already hidden). Both are shown and can be deselected, like each technical detail (app version, macOS, Claude Code, app page, update channel). Nothing about the child is added on its own. The form says clearly that the issue is public.
 - «Auf GitHub öffnen» opens a prefilled new issue in the browser (`/issues/new?template=…`, issue forms in `.github/ISSUE_TEMPLATE/`, which also set the labels `feedback` and `bug` or `enhancement`). The person reads the whole text there and submits it themselves; the app needs no token and no account. A picture cannot travel in a URL: the screenshot goes to the clipboard («in GitHub mit ⌘V einfügen»). A URL is kept under 8000 characters: the log is cut from its oldest lines, then the technical details are dropped; title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
 - In kids mode the child cannot send: «An die Eltern schicken» saves the feedback, and the parents find it under «Freigaben» → «Feedback», where they edit it, open it on GitHub or discard it. In adults mode it goes directly.
+- From the log viewer (below), «Fehler melden» takes the chosen entries (or a group, or else the latest warnings and errors) as the log excerpt, the title from the worst of them and a screenshot of the main window.
 - The files (`feedback.json`, `screenshot.png`, `log.txt`) are in `feedback/<id>/` in the config folder (on macOS `~/Library/Application Support/Ibis Tutor/`), not in the data folder, so feedback also works when the data folder is missing. The 5 newest sent ones are kept; drafts stay until the parents decide.
+
+## Log viewer
+
+The app writes a log (JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden). The menu bar has three entries for it under **Hilfe**; each needs the parents' password (in mode «Erwachsene» they are open):
+
+- **«Protokoll anzeigen …»** opens the log viewer in a window of its own: newest first over all parts, time, level, area, event and duration per row. A row opens with a click on the arrow, a double click or Enter and shows its fields and error as highlighted JSON, the stack folded. Filters: search text, time range, levels, «Nur Fehler und Warnungen», areas. Entries with the same id (`correlationId`, else `jobId`, else `sessionId`) form a group: the chip on the row shows only the group with its total time. «Live mitlesen» adds new entries every 2 seconds. Click, ⌘-click and ⇧-click choose entries; «Kopieren», ⌘C or the context menu copy them as JSON lines. «Fehler melden» opens the feedback form (see «Feedback»).
+- **«Protokoll im Finder zeigen»** opens the log folder.
+- **«Protokoll sichern …»** writes all parts into one `.jsonl` file.
+
+The viewer reads only through the query `ReadLog` (pages of 300 entries, broken lines skipped). While «Live mitlesen» is on, each read keeps the parents' access open, at most for the usual hour.
 
 ## Building and publishing the app
 
@@ -171,6 +182,7 @@ For testing and trying out, environment variables win over the settings:
 | `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code counts as missing, not logged in or ready (see «Setting up Claude Code») |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see «Python for the math scripts») |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
+| `IBIS_VIEW=log-viewer` | the main window shows the log viewer (with `IBIS_SMOKE` for a screenshot of it) |
 | `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
 | `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits |

@@ -140,7 +140,7 @@ export function feedbackWorld() {
     desk,
     captures: new MemoryFeedbackCaptures(),
     store,
-    logs: { excerpt: async () => log },
+    logs: { excerpt: async () => log, excerptOf: async (keys) => keys.map((key) => `chosen ${key}`).join('\n') },
     app: { version: () => '1.0.0-alpha.5' },
     setup: {
       view: () => {

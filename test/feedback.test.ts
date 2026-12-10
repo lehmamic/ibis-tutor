@@ -34,6 +34,7 @@ const shell: Shell = {
     opened.push(url);
   },
   showFolder() {},
+  showLogViewer() {},
 };
 root.plugIn({
   shell,

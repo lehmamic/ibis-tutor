@@ -38,6 +38,7 @@
 
   --font-display: 'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
   --font-body: 'Lexend', 'Avenir Next', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
@@ -86,6 +87,7 @@
   --good-soft: var(--green-50);
   --bad: var(--red-600);
   --bad-soft: var(--red-50);
+  --violet: var(--violet-500);
   --on-blue: var(--slate-0);
   --gradient: linear-gradient(135deg, var(--indigo-600), var(--violet-500));
   --ring: 0 0 0 3px var(--slate-0), 0 0 0 6px var(--copper-400);
@@ -170,6 +172,29 @@
   --calendar-day-min: 118px;
   --chart-h: 130px;
   --chart-bar-max: 38px;
+  --log-row-h: 34px;
+  --log-time-w: 17ch;
+  --log-level-w: 7ch;
+  --log-area-w: 12ch;
+  --log-row-columns: var(--control-h-small) var(--log-time-w) var(--log-level-w) var(--log-area-w) minmax(0, 1fr) auto
+    auto;
+  --log-debug-ink: var(--muted);
+  --log-debug-bg: var(--line);
+  --log-info-ink: var(--blue);
+  --log-info-bg: var(--blue-soft);
+  --log-warn-ink: var(--orange);
+  --log-warn-bg: var(--orange-soft);
+  --log-error-ink: var(--bad);
+  --log-error-bg: var(--bad-soft);
+  --log-selected-bg: var(--blue-soft);
+  --log-focus: inset 0 0 0 2px var(--copper-400);
+  --log-mark-bg: var(--orange-soft);
+  --log-mark-ink: var(--ink);
+  --json-key: var(--blue);
+  --json-string: var(--good);
+  --json-number: var(--orange);
+  --json-literal: var(--violet);
+  --json-punct: var(--muted);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -191,6 +216,7 @@
     --good-soft: var(--green-900);
     --bad: var(--red-400);
     --bad-soft: var(--red-900);
+    --violet: var(--violet-400);
     --on-blue: #ffffff;
     --gradient: linear-gradient(135deg, var(--indigo-500), var(--violet-500));
     --ring: 0 0 0 3px var(--slate-950), 0 0 0 6px var(--copper-400);

@@ -4,8 +4,12 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App.tsx';
+import { LogMenu } from './components/LogMenu.tsx';
 import { reportError, reportUncaughtErrors } from './lib/reportErrors.ts';
 import { markStartupOnce } from './lib/startupMarks.ts';
+import { LogViewerApp } from './log/LogViewerApp.tsx';
+
+const LOG_VIEWER = '#log-viewer';
 
 reportUncaughtErrors();
 loadFonts();
@@ -22,8 +26,15 @@ createRoot(document.getElementById('root')!, {
   },
 }).render(
   <StrictMode>
-    <FirstPaint />
-    <App />
+    {location.hash === LOG_VIEWER ? (
+      <LogViewerApp />
+    ) : (
+      <>
+        <FirstPaint />
+        <App />
+        <LogMenu />
+      </>
+    )}
   </StrictMode>,
 );
 

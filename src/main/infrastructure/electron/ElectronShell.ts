@@ -1,12 +1,22 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeTheme, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  nativeTheme,
+  shell,
+} from 'electron';
 
 import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
 import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
+import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
@@ -15,8 +25,46 @@ import { startupTimeline } from '../system/StartupTimeline.ts';
 const DARK_PAPER = '#0c1020';
 const LIGHT_PAPER = '#f4f5fa';
 
-export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk {
+const LOG_VIEWER_VIEW = 'log-viewer';
+
+type WindowSize = Pick<
+  BrowserWindowConstructorOptions,
+  'width' | 'height' | 'minWidth' | 'minHeight' | 'title' | 'icon'
+>;
+
+// Why one place: every window gets the preload bridge (window.ibis), so each must have exactly these guards.
+function guardedWindow(size: WindowSize): BrowserWindow {
+  const w = new BrowserWindow({
+    ...size,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_PAPER : LIGHT_PAPER,
+    webPreferences: {
+      preload: path.join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  w.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://') && !(devUrl && url.startsWith(devUrl))) e.preventDefault();
+  });
+  return w;
+}
+
+function loadRenderer(w: BrowserWindow, view: string): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) void w.loadURL(devUrl + '#' + view);
+  else void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: view });
+}
+
+export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer {
   #win: BrowserWindow | null = null;
+  #logViewer: BrowserWindow | null = null;
   readonly #icon: string;
   readonly #beforeRestart: () => void;
 
@@ -26,37 +74,41 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
   }
 
   openWindow(): void {
-    const w = new BrowserWindow({
+    const w = guardedWindow({
       width: 1280,
       height: 860,
       minWidth: 900,
       minHeight: 600,
       title: 'Ibis Tutor',
       icon: this.#icon,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_PAPER : LIGHT_PAPER,
-      webPreferences: {
-        preload: path.join(import.meta.dirname, '../preload/index.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      },
     });
     this.#win = w;
     w.once('ready-to-show', () => startupTimeline.mark('window.rendered'));
-    // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
-    w.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith('https://')) void shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    const devUrl = process.env.ELECTRON_RENDERER_URL;
-    w.webContents.on('will-navigate', (e, url) => {
-      if (!url.startsWith('file://') && !(devUrl && url.startsWith(devUrl))) e.preventDefault();
-    });
-
-    if (devUrl) void w.loadURL(devUrl + '#' + (process.env.IBIS_VIEW || ''));
-    else
-      void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: process.env.IBIS_VIEW || '' });
+    w.on('closed', () => this.#logViewer?.close());
+    loadRenderer(w, process.env.IBIS_VIEW || '');
     if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
+  }
+
+  showLogViewer(): void {
+    const open = this.#logViewer;
+    if (open && !open.isDestroyed()) {
+      if (open.isMinimized()) open.restore();
+      open.focus();
+      return;
+    }
+    const w = guardedWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 720,
+      minHeight: 480,
+      title: 'Protokoll',
+      icon: this.#icon,
+    });
+    this.#logViewer = w;
+    w.on('closed', () => {
+      if (this.#logViewer === w) this.#logViewer = null;
+    });
+    loadRenderer(w, LOG_VIEWER_VIEW);
   }
 
   send(channel: string, ...args: unknown[]): void {

@@ -12,7 +12,7 @@ export type FeedbackDeps = {
   desk: IFeedbackDesk;
   captures: IFeedbackCaptures;
   store: IFeedbackStore;
-  logs: Pick<ILogFiles, 'excerpt'>;
+  logs: Pick<ILogFiles, 'excerpt' | 'excerptOf'>;
   app: Pick<IAppLifecycle, 'version'>;
   setup: Pick<IClaudeSetup, 'view'>;
   updates: IUpdates;
