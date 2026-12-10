@@ -12,6 +12,7 @@ import { configDir } from './infrastructure/persistence/location.ts';
 import { HOME } from './infrastructure/persistence/storage.ts';
 import { toolsEngine } from './infrastructure/setup/toolsEngine.ts';
 import { ElectronLogLogger } from './infrastructure/system/ElectronLogLogger.ts';
+import { startupTimeline } from './infrastructure/system/StartupTimeline.ts';
 import { updateEngine } from './infrastructure/updates/updateEngine.ts';
 import { plugIn, registerChannels, startApp, stopApp, stopIbis } from './presentation/compositionRoot.ts';
 
@@ -35,6 +36,7 @@ logger.info('startup', 'app.started', {
   arch: process.arch,
   electron: process.versions.electron,
   packaged: app.isPackaged,
+  msSinceStart: Math.round(performance.now()),
 });
 
 plugIn({
@@ -46,8 +48,9 @@ plugIn({
 registerChannels((channel, listener) => ipcMain.handle(channel, listener));
 
 void app.whenReady().then(async () => {
+  startupTimeline.mark('whenReady');
   // Why: an app started from the Finder lacks the terminal PATH and would not find "claude" in ~/.local/bin.
-  if (app.isPackaged) fixPath();
+  const pathReady = app.isPackaged ? readPath() : Promise.resolve();
   app.dock?.setIcon(ICON);
   // Why: macOS takes the About icon from app.dock.setIcon; only Windows and Linux use iconPath.
   app.setAboutPanelOptions({
@@ -57,7 +60,13 @@ void app.whenReady().then(async () => {
     iconPath: ICON,
   });
   if (process.env.IBIS_ABOUT) setTimeout(() => app.showAboutPanel(), 1500);
-  await startApp(ROOT);
+  await startApp(ROOT, pathReady);
 });
+async function readPath(): Promise<void> {
+  const started = performance.now();
+  const { fromShell } = await fixPath();
+  startupTimeline.mark('path.ready', { durationMs: Math.round(performance.now() - started), fromShell });
+}
+
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => stopApp());

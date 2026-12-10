@@ -6,7 +6,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
-import { askClaude, endProcess, FORCE_KILL_AFTER_MS, startConversation } from './claude.ts';
+import {
+  askClaude,
+  endProcess,
+  FORCE_KILL_AFTER_MS,
+  setPathReady,
+  startConversation,
+  whenPathReady,
+} from './claude.ts';
 
 const unixOnly = { skip: process.platform === 'win32' };
 const WISH = 'a secret wish about a purple fox';
@@ -151,4 +158,29 @@ test('a process that ignores SIGTERM is killed for sure', unixOnly, async () => 
     new Promise((resolve) => setTimeout(() => resolve('still running'), FORCE_KILL_AFTER_MS + 2000)),
   ]);
   assert.equal(signal, 'SIGKILL');
+});
+
+test('a Claude call waits until the PATH is ready', unixOnly, async () => {
+  let pathIsReady: () => void = () => {};
+  setPathReady(new Promise<void>((resolve) => (pathIsReady = resolve)));
+  try {
+    let done = false;
+    const call = ask('ok').then((result) => ((done = true), result));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(done, false);
+    pathIsReady();
+    const { answer } = await call;
+    assert.deepEqual(answer, { ok: true, text: '<svg></svg>' });
+  } finally {
+    setPathReady(Promise.resolve());
+  }
+});
+
+test('a failed PATH lookup still lets Claude calls run', async () => {
+  setPathReady(Promise.reject(new Error('no shell')));
+  try {
+    await whenPathReady();
+  } finally {
+    setPathReady(Promise.resolve());
+  }
 });

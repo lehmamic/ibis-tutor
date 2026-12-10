@@ -18,7 +18,7 @@ test('adaptSkill lets Claude load a skill by itself', () => {
 test('our skills and the skills from npx skills land in one plugin; the math skill keeps its scripts and gets .venv', async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
   const venv = path.join(home, 'python');
-  const target = await installPlugin(repo, home, venv);
+  const { target } = await installPlugin(repo, home, venv);
   const skills = (await fs.readdir(path.join(target, 'skills'))).sort();
   for (const name of ['companion', 'practice-session', 'solve-math-rigorously', 'teach'])
     assert.ok(skills.includes(name), name);
@@ -51,28 +51,83 @@ test("a .venv in the repository (from the skill's bootstrap_env.sh) is not copie
   await fs.writeFile(path.join(repo2, '.agents/skills/math/.venv/bin/python3'), '');
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
   const venv = path.join(home, 'python');
-  const target = await installPlugin(repo2, home, venv);
+  const { target } = await installPlugin(repo2, home, venv);
   assert.equal(await fs.readlink(path.join(target, 'skills/math/.venv')), venv);
   await fs.access(path.join(target, 'skills/companion/SKILL.md'));
   await fs.access(path.join(repo2, '.agents/skills/math/.venv/bin/python3'));
 });
 
-test('the copy is made again at every start: changed or lost files are back, old files are gone', async () => {
+test('the copy stays as it is while nothing changed, so a start writes nothing into the data folder', async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
   const venv = path.join(home, 'python');
-  const target = await installPlugin(repo, home, venv);
-  const marker = path.join(target, 'skills/companion/marker.txt');
+  const first = await installPlugin(repo, home, venv, '1.0.0');
+  assert.equal(first.rewritten, true);
+  const marker = path.join(first.target, 'skills/companion/marker.txt');
   await fs.writeFile(marker, 'x');
-  await fs.rm(path.join(target, 'skills/teach/SKILL.md'));
-  await fs.rm(path.join(target, 'skills/solve-math-rigorously/.venv'));
-  await installPlugin(repo, home, venv);
-  await assert.rejects(fs.access(marker));
+  const again = await installPlugin(repo, home, venv, '1.0.0');
+  assert.equal(again.rewritten, false);
+  await fs.access(marker);
+  assert.deepEqual(scriptSkills(), [path.join(first.target, 'skills/solve-math-rigorously')]);
+});
+
+test('the copy is made again after an app update, a new venv or a lost file, and old files are gone then', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+  const venv = path.join(home, 'python');
+  const { target } = await installPlugin(repo, home, venv, '1.0.0');
+  const marker = path.join(target, 'skills/companion/marker.txt');
+  const rewrittenAfter = async (change: () => Promise<unknown>, version = '1.0.0', link = venv) => {
+    await fs.writeFile(marker, 'x');
+    await change();
+    const { rewritten } = await installPlugin(repo, home, link, version);
+    assert.equal(rewritten, true);
+    await assert.rejects(fs.access(marker));
+  };
+  await rewrittenAfter(async () => {}, '1.0.1');
+  await rewrittenAfter(async () => {}, '1.0.1', path.join(home, 'python2'));
+  await rewrittenAfter(() => fs.rm(path.join(target, 'skills/teach/SKILL.md')), '1.0.1', path.join(home, 'python2'));
   await fs.access(path.join(target, 'skills/teach/SKILL.md'));
+  await rewrittenAfter(() => fs.rm(path.join(target, 'skills/solve-math-rigorously/.venv')));
   assert.equal(await fs.readlink(path.join(target, 'skills/solve-math-rigorously/.venv')), venv);
+  await rewrittenAfter(() => fs.writeFile(path.join(target, '.install.json'), '{broken'));
   await fs.mkdir(venv, { recursive: true });
   await fs.writeFile(path.join(venv, 'keep.txt'), 'x');
-  await installPlugin(repo, home, venv);
+  await installPlugin(repo, home, venv, '1.0.2');
   await fs.access(path.join(venv, 'keep.txt'));
+});
+
+test('a file changed in the data folder (other size or only a new time) is written again', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+  const { target } = await installPlugin(repo, home, null, '1.0.0');
+  const skill = path.join(target, 'skills/companion/SKILL.md');
+  const original = await fs.readFile(skill, 'utf8');
+  await fs.writeFile(skill, 'cut off');
+  assert.equal((await installPlugin(repo, home, null, '1.0.0')).rewritten, true);
+  assert.equal(await fs.readFile(skill, 'utf8'), original);
+  await fs.utimes(skill, new Date(2000, 0, 1), new Date(2000, 0, 1));
+  assert.equal((await installPlugin(repo, home, null, '1.0.0')).rewritten, true);
+  assert.equal((await installPlugin(repo, home, null, '1.0.0')).rewritten, false);
+});
+
+test('a stamp from the version before (a plain list of files) makes one new copy, then nothing more', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+  const { target } = await installPlugin(repo, home, null, '1.0.0');
+  const stampFile = path.join(target, '.install.json');
+  const stamp = JSON.parse(await fs.readFile(stampFile, 'utf8')) as { files: Record<string, unknown> };
+  await fs.writeFile(stampFile, JSON.stringify({ ...stamp, files: Object.keys(stamp.files) }));
+  assert.equal((await installPlugin(repo, home, null, '1.0.0')).rewritten, true);
+  assert.equal((await installPlugin(repo, home, null, '1.0.0')).rewritten, false);
+});
+
+test('a changed skill in the app is copied again even with the same version', async () => {
+  const repo2 = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-repo-'));
+  const skill = path.join(repo2, 'claude-plugin/skills/companion/SKILL.md');
+  await fs.mkdir(path.dirname(skill), { recursive: true });
+  await fs.writeFile(skill, '---\nname: companion\n---\nold\n');
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+  const { target } = await installPlugin(repo2, home, null, '1.0.0');
+  await fs.writeFile(skill, '---\nname: companion\n---\nnew\n');
+  assert.equal((await installPlugin(repo2, home, null, '1.0.0')).rewritten, true);
+  assert.match(await fs.readFile(path.join(target, 'skills/companion/SKILL.md'), 'utf8'), /new/);
 });
 
 test('a drive without links: the skills are still copied, the script skill just has no scripts for Claude', async () => {
@@ -82,7 +137,7 @@ test('a drive without links: the skills are still copied, the script skill just 
     throw Object.assign(new Error('not supported'), { code: 'ENOTSUP' });
   };
   try {
-    const target = await installPlugin(repo, home, path.join(home, 'python'));
+    const { target } = await installPlugin(repo, home, path.join(home, 'python'));
     await fs.access(path.join(target, 'skills/companion/SKILL.md'));
     await fs.access(path.join(target, 'skills/solve-math-rigorously/SKILL.md'));
     assert.deepEqual(scriptSkills(), []);

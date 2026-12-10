@@ -33,6 +33,7 @@ const api = {
   reportError: ask('log:renderer'),
   openLog: ask('log:open'),
   saveLog: ask('log:save'),
+  markStartup: ask('log:startup'),
   onUpdate: (fn: (view: unknown) => void) => {
     const listener = (_e: unknown, view: unknown) => fn(view);
     ipcRenderer.on('update', listener);

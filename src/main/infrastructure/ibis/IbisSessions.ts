@@ -3,7 +3,7 @@ import type { IbisView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
 import { KidError } from '../../domain/KidError.ts';
-import { startConversation } from '../claude/claude.ts';
+import { startConversation, whenPathReady } from '../claude/claude.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
 import { claudeModel } from '../settings/settings.ts';
@@ -51,6 +51,7 @@ export class IbisSessions implements IIbisSessions {
     // Why: a deleted profile must not get a new folder.
     if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden');
     await this.#server.start();
+    await whenPathReady();
     const screen = this.#screen;
     return new IbisHost(kidId, {
       start: startConversation,

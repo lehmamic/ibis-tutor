@@ -1,12 +1,14 @@
 import './theme/tokens.css';
 
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App.tsx';
 import { reportError, reportUncaughtErrors } from './lib/reportErrors.ts';
+import { markStartupOnce } from './lib/startupMarks.ts';
 
 reportUncaughtErrors();
+loadFonts();
 
 createRoot(document.getElementById('root')!, {
   // Why console too: these options replace React's own console report.
@@ -20,6 +22,21 @@ createRoot(document.getElementById('root')!, {
   },
 }).render(
   <StrictMode>
+    <FirstPaint />
     <App />
   </StrictMode>,
 );
+
+// Why not a <link> in index.html: a stylesheet in the head holds back the first paint until Google answers.
+function loadFonts(): void {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href =
+    'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&display=swap';
+  document.head.append(link);
+}
+
+function FirstPaint() {
+  useEffect(() => markStartupOnce('firstPaint'), []);
+  return null;
+}

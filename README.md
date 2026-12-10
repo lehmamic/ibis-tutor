@@ -71,6 +71,7 @@ npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 2 minutes)
+node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
 ```
 
 For the Claude functions, [Claude Code](https://claude.com/claude-code) must be installed and logged in (`claude` in the terminal, or in the app under Einstellungen → «Werkzeuge»). Without Claude Code the app starts, but Ibis is missing (chat, learning plan, exercises, worksheets, reading material).
@@ -160,6 +161,7 @@ For testing and trying out, environment variables win over the settings:
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
 | `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
+| `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | no download, a pretend release page (for screenshots and for trying out the interface) |
 
 Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the finished update after «Nach Updates suchen».
