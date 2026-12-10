@@ -43,6 +43,7 @@ export interface IIbisSessions {
   host(kidId: string): Promise<IIbisHost>;
   talk(token: string, kidId: string): ITalkEpisode;
   practice(token: string, kidId: string): IPracticeEpisode;
+  isLive(token: string | undefined, kidId: string): boolean;
   stop(kidId: string): void;
   stopAll(): void;
 }

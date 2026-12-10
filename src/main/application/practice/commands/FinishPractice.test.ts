@@ -129,3 +129,23 @@ test('recovering without an open practice changes nothing, so a second start sav
   assert.deepEqual(w.goals.of(KID), plan);
   assert.equal(w.record.sessions.length, 0);
 });
+
+test('a practice end that fails after counting saves no session and no flashcards', async () => {
+  const w = practiceWithPlan();
+  w.record.content.words = [{ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère' }];
+  w.record.content.cards = { w1: { box: 2, last: '2026-11-01' } };
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
+  const finish = Practice.prototype.finish;
+  Practice.prototype.finish = () => {
+    throw new Error('disk full');
+  };
+  try {
+    await assert.rejects(w.send(FinishPracticeCommand, { kidId: KID }), /disk full/);
+  } finally {
+    Practice.prototype.finish = finish;
+  }
+  assert.equal(w.record.sessions.length, 0);
+  assert.deepEqual(w.record.content.cards, { w1: { box: 2, last: '2026-11-01' } });
+  assert.equal(w.progress.profile.stars, 0);
+});

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { KidDeps } from '../KidDeps.ts';
@@ -21,6 +21,7 @@ function drawing() {
   const mediator = createMediator(
     [register(DrawAvatarCommand, new DrawAvatarCommandHandler(deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },

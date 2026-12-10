@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 // Why clip instead of refuse: the window always sent clipped values; only a broken kid id is refused.
+// Why meta: the MCP tools take these shapes too, so Claude sees the type while the window stays lenient.
+const STRING = { type: 'string' } as const;
+const STRINGS = { type: 'array', items: STRING } as const;
 export const kidId = z.string().regex(/^[a-z0-9-]{1,40}$/, 'a kid id has 1–40 lowercase letters, digits or dashes');
 
 export const text = (n: number) =>
@@ -11,7 +14,8 @@ export const text = (n: number) =>
       String(v ?? '')
         .trim()
         .slice(0, n),
-    );
+    )
+    .meta(STRING);
 
 export const optionalText = (n: number) =>
   z
@@ -23,7 +27,8 @@ export const optionalText = (n: number) =>
         : String(v ?? '')
             .trim()
             .slice(0, n),
-    );
+    )
+    .meta(STRING);
 
 export const filledText = (n: number) =>
   z
@@ -34,7 +39,8 @@ export const filledText = (n: number) =>
         String(v ?? '')
           .trim()
           .slice(0, n) || undefined,
-    );
+    )
+    .meta(STRING);
 
 export const optionalList = (max: number, n: number) =>
   z
@@ -48,14 +54,28 @@ export const optionalList = (max: number, n: number) =>
               .slice(0, n),
           )
         : undefined,
-    );
-export const list = (max: number, n: number) => optionalList(max, n).transform((v) => v ?? []);
+    )
+    .meta({ ...STRINGS, maxItems: max });
+export const list = (max: number, n: number) =>
+  optionalList(max, n)
+    .transform((v) => v ?? [])
+    .meta({ ...STRINGS, maxItems: max });
 
-// Why not refuse: an unknown value was always ignored.
+// Why not refuse: an unknown value from the window was always ignored; Claude's required fields use strictOneOf.
 export const oneOf = <const T extends readonly string[]>(values: T) =>
   z
     .unknown()
     .optional()
-    .transform((v): T[number] | undefined => (values.includes(v as string) ? (v as T[number]) : undefined));
+    .transform((v): T[number] | undefined => (values.includes(v as string) ? (v as T[number]) : undefined))
+    .meta({ ...STRING, enum: [...values] });
+
+export const requiredText = (n: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform((s) => s.slice(0, n));
+
+export const strictOneOf = <const T extends readonly [string, ...string[]]>(values: T) => z.enum(values);
 
 export const token = z.string().regex(/^\w{1,100}$/, 'a token is a word');

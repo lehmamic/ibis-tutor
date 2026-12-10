@@ -619,5 +619,4 @@ export const AVATAR_GALLERY: { group: string; avatars: GalleryAvatar[] }[] = [
   },
 ];
 
-export const avatarUrl = (svg: string): string => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-export const DEFAULT_AVATAR = avatarUrl(sakuraKitten);
+export const DEFAULT_AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sakuraKitten);

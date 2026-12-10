@@ -217,6 +217,53 @@ test('talk tools: goals, plan, steps', async () => {
   );
 });
 
+test('the talk tools show the types of the command shapes to Claude', async () => {
+  const tools = Object.fromEntries((await client.listTools()).tools.map((t) => [t.name, t.inputSchema]));
+  const props = (name: string) => tools[name].properties as Record<string, Record<string, unknown>>;
+  assert.equal(props('add_goal').title.type, 'string');
+  assert.deepEqual(props('add_goal').kind.enum, ['exam', 'topic']);
+  assert.equal(props('add_goal').topicIds.maxItems, 20);
+  const step = (props('plan_goal').steps.items as { properties: Record<string, { enum?: string[] }> }).properties;
+  assert.deepEqual(step.kind.enum, ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework']);
+  assert.equal(props('plan_goal').steps.maxItems, 30);
+  assert.equal(props('resolve_unsure').n.type, 'integer');
+  assert.ok(!('token' in props('add_goal')) && !('kidId' in props('add_goal')), 'the app adds kid and token');
+  assert.deepEqual([...(tools.add_goal.required ?? [])].sort(), ['kind', 'subject', 'title']);
+  assert.deepEqual(tools.update_step.required, ['stepId']);
+  const stepRequired = (props('plan_goal').steps.items as { required: string[] }).required;
+  assert.deepEqual([...stepRequired].sort(), ['date', 'kind', 'minutes', 'title']);
+});
+
+test('a talk tool refuses a wrong argument instead of guessing', async () => {
+  const before = await storage.readKidFile(KID, 'goals.json', []);
+  const wrongKind = await call('add_goal', { title: 'Wörter', subject: 'fr', kind: 'Exam' });
+  assert.equal(wrongKind.error, true);
+  assert.match(wrongKind.text, /kind/);
+  assert.equal((await call('add_goal', { title: 'Wörter', kind: 'topic' })).error, true);
+  assert.equal((await call('drop_goal', {})).error, true);
+  assert.deepEqual(await storage.readKidFile(KID, 'goals.json', []), before);
+});
+
+test('a talk that has ended can no longer change goals', async () => {
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const { AddGoalCommand } = await import('../src/main/application/goals/commands/AddGoal.ts');
+  const before = await storage.readKidFile(KID, 'goals.json', []);
+  const goal = { kidId: KID, token: talk.token, title: 'Zu spät', subject: 'fr', kind: 'topic' } as const;
+  server.remove(talk);
+  try {
+    await assert.rejects(mediatorFor('ibis').send(AddGoalCommand, goal), /conversation has ended/);
+    await assert.rejects(mediatorFor('ibis').send(AddGoalCommand, { ...goal, token: undefined }), /has ended/);
+  } finally {
+    server.add(talk);
+  }
+  await assert.rejects(
+    mediatorFor('ibis').send(AddGoalCommand, { ...goal, kidId: 'someone-else' }),
+    /conversation has ended/,
+  );
+  assert.deepEqual(await storage.readKidFile(KID, 'goals.json', []), before);
+  assert.equal((await call('add_goal', { title: 'Mit Token', subject: 'fr', kind: 'topic' })).error, false);
+});
+
 test('talk tools: a free worksheet for a goal keeps its goal and focus', async () => {
   await storage.writeKidFile(
     KID,

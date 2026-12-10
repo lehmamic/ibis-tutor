@@ -11,11 +11,15 @@ import {
   checkEventHandlers,
   checkEventWriters,
   checkIbisAdapters,
+  checkKidFileReads,
+  checkMcpShapes,
+  checkOwnersTakePart,
   checkUnitOfWork,
   checkUseCaseTests,
   findJobWriters,
   findLogicInViews,
   KID_FILE_OWNERS,
+  KID_FOLDER_OWNERS,
   ONE_JOB_WRITER,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
@@ -259,6 +263,99 @@ test('every kid file has an owner that exists and writes it', () => {
     const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
     assert.match(source, /\bwriteKidFile\(/, `${owner} owns ${name} but writes no kid file`);
   }
+  for (const [folder, owner] of Object.entries(KID_FOLDER_OWNERS)) {
+    const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
+    assert.match(source, /\bwriteJson\(/, `${owner} owns ${folder} but writes no file`);
+  }
+});
+
+test('only repositories, migrations and the named readers read raw kid files', () => {
+  assert.deepEqual(checkKidFileReads(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the raw read check catches a reader that is no repository and a stale named reader', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-raw-reads-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  const fromStorage = (name: string) => `import { ${name} } from '../persistence/storage.ts';\n`;
+  put('infrastructure/material/FileMaterialStore.ts', fromStorage('kidFolder, readKidFile'));
+  put('infrastructure/kids/FileKidStore.ts', 'export const read = (id) => storage.readKidFile(id, n, f);\n');
+  put('infrastructure/content/FileTopicUsage.ts', fromStorage('recentSessions'));
+  put('infrastructure/content/JsonContentRepository.ts', fromStorage('readKidFile'));
+  put('infrastructure/jobs/JsonJobRepository.ts', fromStorage('readKidFile'));
+  put('infrastructure/persistence/migrations/003-x.ts', fromStorage('readKidFile'));
+  put('infrastructure/persistence/storage.ts', 'export async function readKidFile() {}\n');
+  put('application/ibis/learner.ts', 'await deps.record.recentSessions(kidId, 5);\n');
+  put('presentation/compositionRoot.ts', '');
+  assert.deepEqual(
+    checkKidFileReads(dir, {
+      'infrastructure/kids/FileKidStore.ts': 'the window reads whole files',
+      'infrastructure/jobs/Gone.ts': 'gone',
+    }).sort(),
+    [
+      'infrastructure/content/FileTopicUsage.ts: reads raw kid files; read them through a repository (kid-files-through-repositories)',
+      'infrastructure/jobs/Gone.ts: reads no raw kid file any more; remove it from RAW_KID_READERS',
+      'infrastructure/material/FileMaterialStore.ts: reads raw kid files; read them through a repository (kid-files-through-repositories)',
+    ],
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the MCP tools build no zod shapes of their own', () => {
+  assert.deepEqual(checkMcpShapes(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the MCP shape check catches a zod import and a zod builder, and lets a type import pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-mcp-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('presentation/mcp/toolMaker.ts', "import type { z } from 'zod';\nexport type S = z.ZodRawShape;\n");
+  put('presentation/mcp/talkTools.ts', "import { z } from 'zod';\nconst shape = { goalId: z.string() };\n");
+  put('presentation/mcp/practiceTools.ts', 'const shape = { n: z.number() };\n');
+  put('presentation/ipc/channels.ts', "import { z } from 'zod';\n");
+  assert.deepEqual(checkMcpShapes(dir).sort(), [
+    'presentation/mcp/practiceTools.ts: builds its own zod shapes; take the *Args shape the command or query exports',
+    'presentation/mcp/talkTools.ts: builds its own zod shapes; take the *Args shape the command or query exports',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('every owner of kid data takes part in the unit of work', () => {
+  assert.deepEqual(checkOwnersTakePart(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the participant check catches an owner that is built but no participant', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-participants-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put('infrastructure/A.ts', 'export class JsonA {}\n');
+  put('infrastructure/B.ts', 'export class JsonB {}\n');
+  put('infrastructure/C.ts', 'export class JsonC {}\n');
+  put('infrastructure/d.ts', 'export const d = 1;\n');
+  put(
+    'presentation/compositionRoot.ts',
+    'const a = new JsonA();\nconst b = new JsonB();\nconst behaviors = standardBehaviors({\n  participants: [\n    a,\n    afterCommit,\n  ],\n});\n',
+  );
+  assert.deepEqual(
+    checkOwnersTakePart(dir, [
+      'infrastructure/A.ts',
+      'infrastructure/B.ts',
+      'infrastructure/C.ts',
+      'infrastructure/d.ts',
+    ]),
+    [
+      'infrastructure/B.ts: JsonB (b) owns kid data but is not a unit of work participant',
+      'infrastructure/C.ts: JsonC is not built in presentation/compositionRoot.ts',
+      'infrastructure/d.ts: owns kid data but exports no class',
+    ],
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('the unit of work check catches hand-written events, a skip without reason and a second writer', () => {
@@ -303,6 +400,12 @@ test('the unit of work check catches hand-written events, a skip without reason 
   put('infrastructure/content/JsonContentRepository.ts', 'await writeKidFile(kidId, FILE_NAMES[name], content);\n');
   put('infrastructure/persistence/storage.ts', 'export async function writeKidFile(id, name, content) {}\n');
   put('infrastructure/persistence/migrations/001-x.ts', 'await writeKidFile(kidId, "material.json", []);\n');
+  put(
+    'infrastructure/worksheets/FileWorksheets.ts',
+    "await writeJson(path.join(kidFolder(kidId), 'sessions', name), session);\n",
+  );
+  put('infrastructure/practice/JsonSessionRepository.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
+  put('infrastructure/kids/Sneaky.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
   assert.deepEqual(checkUnitOfWork(dir).sort(), [
     'application/goals/commands/A.ts: uses IEventLog; events go through the unit of work (raise them on an aggregate)',
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate',
@@ -313,7 +416,9 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'infrastructure/content/Retag.ts: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)',
     'infrastructure/jobs/FileJobContent.ts: writes words.json; only infrastructure/content/JsonContentRepository.ts may',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
+    'infrastructure/kids/Sneaky.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
     'infrastructure/kids/adultProfile.ts: writes profile.json; only infrastructure/practice/JsonProgressRepository.ts may',
+    'infrastructure/worksheets/FileWorksheets.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

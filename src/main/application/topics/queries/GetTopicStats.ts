@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 import { addDays } from '../../../../shared/contracts/dates.ts';
-import { stumblingBlocks } from '../../../../shared/views/progress.ts';
 import type { TopicStat, TopicStatsView } from '../../../../shared/views/topicStats.ts';
 import type { Session } from '../../../domain/kids/types.ts';
+import { stumblingBlocks } from '../../../domain/progress/stumblingBlocks.ts';
 import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';

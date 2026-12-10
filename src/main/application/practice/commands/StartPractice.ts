@@ -8,6 +8,7 @@ import { resolvePracticeStart, SUBJECT_GONE } from '../../../domain/practice/pra
 import type { PracticeTask } from '../../../domain/practice/types.ts';
 import { dueWords } from '../../../domain/progress/flashcards.ts';
 import { scopeItems } from '../../../domain/topics/scope.ts';
+import type { PracticeContent } from '../../abstractions/IPracticeRecord.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { pickTasks, wordTask } from '../../content/pick.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
@@ -52,8 +53,7 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
     if (!start.subject) throw new KidError(SUBJECT_GONE);
     const { scope, step } = start;
     const finished = await finishOpenPractice(this.deps, kidId, 'alone');
-    // Why read again: the finish moved the level and the flashcards.
-    const fresh = finished ? await this.deps.record.read(kidId) : content;
+    const fresh = finished ? await this.afterFinish(kidId, content) : content;
     const subject = fresh.subjects.find((s) => s.id === start.subject!.id) ?? start.subject;
     const topics = book.list();
     const today = this.deps.clock.today();
@@ -79,5 +79,11 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
     );
     this.deps.practices.start(practice);
     return practiceView(practice);
+  }
+
+  // Why load: the finish only staged the new level and flashcards in the unit of work, a read sees the old files.
+  private async afterFinish(kidId: string, content: PracticeContent): Promise<PracticeContent> {
+    const [deck, subjects] = await Promise.all([this.deps.flashcards.load(kidId), this.deps.subjects.load(kidId)]);
+    return { ...content, subjects: subjects.list(), cards: deck.cards };
   }
 }

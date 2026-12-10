@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import type { UpdateView } from '../../../../shared/views/settings.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
@@ -26,6 +26,7 @@ function setup() {
   const mediator = createMediator(
     [register(SetAutoUpdatesCommand, new SetAutoUpdatesCommandHandler(deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor,
       folder: location,

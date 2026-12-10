@@ -3,7 +3,6 @@ import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
-import { cardAfter } from '../../domain/progress/flashcards.ts';
 import { subjectLevelAfter } from '../../domain/progress/level.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
@@ -57,15 +56,14 @@ export async function finishPractice(
   const stepId = info.kind === 'ibis' ? info.stepId : ticks ? step!.id : undefined;
   const session = practice.toSession(deps.clock.now(), { summary: options.summary, stepId, goalId, topicId });
   if (session) {
-    await deps.record.saveSession(kidId, session);
+    deps.sessions.add(kidId, session);
     const progress = await deps.progress.load(kidId);
     progress.record(session, deps.clock.today());
     result.profile = progress.state as Profile;
     const words = session.tasks.filter((t) => t.wordId);
     if (words.length) {
-      let cards = content.cards;
-      for (const t of words) cards = cardAfter(cards, t.wordId!, t.correct, deps.clock.today());
-      await deps.record.writeCards(kidId, cards);
+      const deck = await deps.flashcards.load(kidId);
+      for (const t of words) deck.answer(t.wordId!, t.correct, deps.clock.today());
     }
     const wanted = info.kind === 'alone' ? practice.levelChange : options.level;
     if (subject && wanted !== undefined) {

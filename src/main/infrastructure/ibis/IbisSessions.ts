@@ -72,6 +72,10 @@ export class IbisSessions implements IIbisSessions {
     return episode;
   }
 
+  isLive(token: string | undefined, kidId: string): boolean {
+    return token !== undefined && episodeFor(token)?.kidId === kidId;
+  }
+
   // Why: a host that is still being made must stop too.
   stop(kidId: string): void {
     hostOf(kidId)?.close();

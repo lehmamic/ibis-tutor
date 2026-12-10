@@ -26,10 +26,9 @@ import {
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { Task } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
-import type { Session, SessionTask } from '../../src/main/domain/kids/types.ts';
 import type { WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
-import { FakeLocks, RecordingEventLog, TODAY } from './goals.ts';
+import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 
@@ -73,14 +72,8 @@ export class InMemoryWorksheetRepository implements IWorksheetRepository {
 }
 
 export class InMemoryWorksheetFiles implements IWorksheetFiles {
-  tasks_: Task[] = [];
   readonly pdfs: string[] = [];
   readonly scans: string[] = [];
-  readonly sessions = new Map<string, Session>();
-
-  async tasks(): Promise<Task[]> {
-    return copy(this.tasks_);
-  }
 
   async savePdf(_kidId: string, sheet: WorksheetRecord): Promise<void> {
     this.pdfs.push(sheet.id);
@@ -96,24 +89,6 @@ export class InMemoryWorksheetFiles implements IWorksheetFiles {
 
   async saveScan(_kidId: string, name: string): Promise<void> {
     this.scans.push(name);
-  }
-
-  async saveSession(_kidId: string, session: Session): Promise<string> {
-    const name = `session-${this.sessions.size + 1}.json`;
-    this.sessions.set(name, copy(session));
-    return name;
-  }
-
-  async addToSession(_kidId: string, file: string, task: SessionTask, stars: number): Promise<boolean> {
-    const s = this.sessions.get(file);
-    if (!s) return false;
-    s.tasks.push(task);
-    s.total++;
-    if (task.correct) {
-      s.correct++;
-      s.stars += stars;
-    }
-    return true;
   }
 }
 
@@ -134,7 +109,7 @@ export const sheetTask = (i: number, over: Partial<Task> = {}): Task => ({
 export function worksheetWorld(w: ReturnType<typeof practiceWorld>) {
   const worksheets = new InMemoryWorksheetRepository();
   const files = new InMemoryWorksheetFiles();
-  files.tasks_ = [1, 2, 3, 4, 5].map((i) => sheetTask(i));
+  w.content.repository.tasks = [1, 2, 3, 4, 5].map((i) => sheetTask(i));
   const opened: string[] = [];
   const news: string[] = [];
   const deps: WorksheetDeps = {
@@ -154,6 +129,8 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>) {
     topics: w.topics,
     goals: w.goals,
     progress: w.progress,
+    sessions: w.sessions,
+    content: w.content.repository,
     jobs: w.jobs,
     clock: w.deps.clock,
     ids: w.deps.ids,
@@ -190,11 +167,22 @@ export function worksheetMediator() {
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(ws.worksheetDeps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.subjects, w.topics, w.goals, w.progress, w.jobs, ws.worksheets, w.practices],
+      participants: [
+        w.subjects,
+        w.topics,
+        w.goals,
+        w.sessions,
+        w.progress,
+        w.content.repository,
+        w.jobs,
+        ws.worksheets,
+        w.practices,
+      ],
       events,
       eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, ws.worksheetDeps.window)],
     }),

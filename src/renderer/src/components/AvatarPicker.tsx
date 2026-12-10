@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { AVATAR_GALLERY, avatarUrl } from '../../../shared/views/avatars.ts';
+import { AVATAR_GALLERY } from '../../../shared/views/avatars.ts';
 import { drawAvatar as buildAvatar, shrinkPhoto } from '../lib/avatarDrawer.ts';
+import { svgUrl } from '../lib/svgUrl.ts';
 import { ibis } from '../store.tsx';
 import {
   DrawingStage,
@@ -62,7 +63,7 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
     try {
       const answer = await ibis.drawAvatar(wish);
       if (answer.ok) {
-        const url = avatarUrl(answer.svg);
+        const url = svgUrl(answer.svg);
         setDrawn(url);
         onChange(url);
       } else {
@@ -98,7 +99,7 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
               <GroupTitle>{group}</GroupTitle>
               <Gallery role="group" aria-label={group}>
                 {avatars.map((a) => {
-                  const url = avatarUrl(a.svg);
+                  const url = svgUrl(a.svg);
                   return (
                     <Choice key={a.id} url={url} name={a.name} chosen={value === url} onPick={() => onChange(url)} />
                   );

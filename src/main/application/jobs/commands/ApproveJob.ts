@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { newSubjectName } from '../../../../shared/views/newSubject.ts';
+import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import { autoApproves } from '../autoApproval.ts';

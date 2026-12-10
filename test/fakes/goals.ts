@@ -2,6 +2,7 @@ import type { Actor, ICurrentActor } from '../../src/main/application/abstractio
 import type { IEventLog } from '../../src/main/application/abstractions/IEventLog.ts';
 import type { ILockManager, LockScope } from '../../src/main/application/abstractions/ILockManager.ts';
 import type { PlanSettings } from '../../src/main/application/abstractions/IPlanSettings.ts';
+import type { Conversations } from '../../src/main/application/behaviors/AuthorizationBehavior.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import {
@@ -34,6 +35,7 @@ import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
 import { TopicBookSessions } from '../../src/main/infrastructure/persistence/TopicBookSessions.ts';
+import { InMemoryDayTimesRepository } from './sessions.ts';
 
 // Why: a Monday, the first day of the week by default.
 export const TODAY = '2026-12-07';
@@ -75,6 +77,8 @@ export class InMemoryTopicRepository extends TopicBookSessions {
     this.topics.splice(0, this.topics.length, ...copy(content));
   }
 }
+
+export const LIVE_CONVERSATIONS: Conversations = { isLive: () => true };
 
 export class FakeActor implements ICurrentActor {
   actor: Actor = 'kid';
@@ -135,21 +139,23 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
   let made = 0;
   const subjects = options.subjects ?? ['fr', 'ma'];
   const settings: PlanSettings = { maxMinutes: 40, freeDays: [3, 6], dayLimits: {}, ...options.settings };
+  const days = new InMemoryDayTimesRepository({
+    get: () => settings.dayLimits,
+    set: (value) => {
+      settings.dayLimits = value;
+    },
+  });
   const deps: GoalDeps = {
     goals,
     topics,
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
-    planSettings: {
-      read: async () => copy(settings),
-      saveDays: async (_kidId: string, days: Record<string, number>) => {
-        settings.dayLimits = { ...days };
-      },
-    },
+    planSettings: { read: async () => copy(settings) },
+    days,
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
     ids: { newId: (prefix) => (prefix === 'tp' ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
-  return { deps, goals, topics, actor, settings };
+  return { deps, goals, topics, days, actor, settings };
 }
 
 const KID = 'kim';
@@ -172,11 +178,12 @@ export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
     ],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: world.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [world.topics, world.goals],
+      participants: [world.topics, world.goals, world.days],
       events,
     }),
   );

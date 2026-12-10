@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { toDate } from '../../../shared/contracts/dates.ts';
+import { addDays, toDate } from '../../../shared/contracts/dates.ts';
 import type { Goal, PlanStep } from '../../../shared/views/goals.ts';
-import { daySummary } from '../../../shared/views/plan.ts';
+import { daySummary } from '../../domain/goals/daySummary.ts';
 import { fallbackSteps, homeworkStep, validatePlan } from './planRules.ts';
 
 const base = { today: '2026-11-30', maxMinutes: 40, freeDays: [3, 6] };
@@ -103,7 +103,8 @@ test('homework is done the day before, and daySummary adds up the minutes', () =
   assert.equal(hw.date, '2026-12-03');
   assert.equal(hw.kind, 'homework');
   assert.equal(hw.goalId, undefined);
-  const days = daySummary([hw, step('2026-12-03', 10)], '2026-12-01', 7);
+  const week = Array.from({ length: 7 }, (_, i) => addDays('2026-12-01', i));
+  const days = daySummary([hw, step('2026-12-03', 10)], week);
   assert.equal(days.length, 7);
   assert.equal(days.find((d) => d.date === '2026-12-03')?.minutes, 30);
 });

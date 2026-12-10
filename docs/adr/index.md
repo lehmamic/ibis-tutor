@@ -15,3 +15,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-007](007-lint-format-and-file-layout.md) | Format with Prettier, check with ESLint, one class per file | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-008](008-no-comments-in-code.md) | Write no comments in code, only "why" comments | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-009](009-jobs-report-through-commands.md) | Background jobs report through commands, only the Ibis conversation writes events by hand | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-010](010-ibis-practice-steps-raise-no-events.md) | The steps of a practice with Ibis raise no events either | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

@@ -569,7 +569,7 @@ test('material of a deleted subject keeps the old subject name as suggestion, an
   await assert.rejects(jobs.decide(KID, 'job-1', true), /braucht ein Fach/);
   const job = (await jobs.inbox(KID)).find((j) => j.id === 'job-1')!;
   assert.equal(job.suggestedSubject, 'Mathe');
-  const { newSubjectName } = await import('../src/shared/views/newSubject.ts');
+  const { newSubjectName } = await import('../src/main/domain/material/newSubjectName.ts');
   await jobs.decide(KID, 'job-1', true, { name: newSubjectName(job), color: '' });
   const subjects = await storage.readKidFile(KID, 'subjects.json', []);
   assert.equal(subjects.filter((s) => s.name === 'Mathe').length, 1);

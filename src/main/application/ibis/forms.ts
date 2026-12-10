@@ -1,10 +1,10 @@
 import { addDays, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
+import type { DayMinutes } from '../../domain/goals/DayTimes.ts';
 import type { TopicLevel } from '../../domain/goals/types.ts';
 import { goalLevels, practiceScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
-import type { DayTimes } from '../goals/dayTimes.ts';
 import type { TopicLevels } from '../goals/topicLevels.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 
@@ -73,7 +73,7 @@ export type FormReply = { text: string; shown: string };
 const dayLabel = (date: string) =>
   `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
 
-export function daysReply(form: DaysForm, answered: DayTimes): FormReply {
+export function daysReply(form: DaysForm, answered: DayMinutes): FormReply {
   const open = form.days.filter((d) => !d.free);
   const minutes = (date: string) => answered[date] ?? form.max;
   return {

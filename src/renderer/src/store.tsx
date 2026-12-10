@@ -6,7 +6,8 @@ import type { Task, Word } from '../../shared/views/content.ts';
 import type { Appointment, DayTimes, Goal, PlanStep } from '../../shared/views/goals.ts';
 import type { IbisView } from '../../shared/views/ibis.ts';
 import type { Cards, Profile, Session, Subject } from '../../shared/views/kids.ts';
-import type { Job, MaterialEntry } from '../../shared/views/material.ts';
+import type { InboxJob, MaterialEntry } from '../../shared/views/material.ts';
+import type { TodaySummary } from '../../shared/views/plan.ts';
 import type { PracticeScopesView } from '../../shared/views/practiceScopes.ts';
 import type { SettingsView } from '../../shared/views/settings.ts';
 import type { Topic, TopicsView } from '../../shared/views/topics.ts';
@@ -28,7 +29,7 @@ type KidData = {
   words: Word[];
   tasks: Task[];
   sessions: Session[];
-  inbox: Job[];
+  inbox: InboxJob[];
   goals: Goal[];
   plan: PlanStep[];
   worksheets: WorksheetListItem[];
@@ -39,6 +40,7 @@ type KidData = {
   material: MaterialEntry[];
   stats: TopicStatsView;
   scopes: PracticeScopesView;
+  today: TodaySummary;
 };
 
 type KidStore = KidData & {
@@ -49,6 +51,7 @@ type KidStore = KidData & {
 
 const NO_TOPICS: TopicsView = { all: [], live: [], liveId: {} };
 const NO_SCOPES: PracticeScopesView = { steps: {}, goals: {}, topics: {}, subjects: {} };
+const NO_TODAY: TodaySummary = { level: 1, rest: 0, week: [] };
 
 const KidContext = createContext<KidStore | null>(null);
 
@@ -79,6 +82,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       material,
       stats,
       scopes,
+      today,
     ] = await Promise.all([
       ibis.read(kidId, 'profile.json', null as unknown as Profile),
       ibis.read(kidId, 'subjects.json', []),
@@ -96,6 +100,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.materialList(kidId),
       ibis.topicStats(kidId),
       ibis.practiceScopes(kidId),
+      ibis.todaySummary(kidId),
     ]);
     // Why: no checks here; the engine room checks every file when it reads it (shared/normalize.ts).
     setData((previous) => {
@@ -123,6 +128,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
         material,
         stats: failed(stats) ? {} : stats,
         scopes: failed(scopes) ? (previous?.scopes ?? NO_SCOPES) : scopes,
+        today: failed(today) ? (previous?.today ?? NO_TODAY) : today,
       };
     });
   }, [kidId]);

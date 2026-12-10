@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId } from '../../schemas.ts';
+import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { type DueWord, findSubject, listDueWords } from '../library.ts';
@@ -13,7 +13,7 @@ export const listDueWordsArgs = {
   limit: z.number().int().min(1).max(30).optional(),
 };
 
-const schema = z.object({ kidId, ...listDueWordsArgs });
+const schema = z.object({ kidId, token: token.optional(), ...listDueWordsArgs });
 type Input = z.output<typeof schema>;
 
 export const ListDueWordsQuery = defineQuery<DueWord[]>()('ListDueWords', schema);

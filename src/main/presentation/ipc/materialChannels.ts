@@ -7,14 +7,14 @@ import { WithdrawMaterialCommand } from '../../application/material/commands/Wit
 import { GetMaterialOverviewQuery } from '../../application/material/queries/GetMaterialOverview.ts';
 import { ListInboxQuery } from '../../application/material/queries/ListInbox.ts';
 import { ListMaterialQuery } from '../../application/material/queries/ListMaterial.ts';
-import { id, type Register } from './channels.ts';
+import { id, type Register, sendFromWindow } from './channels.ts';
 
 export function registerMaterialChannels(register: Register, mediator: Mediator): void {
   register('material:upload', (kidId, files, context) =>
     mediator.send(UploadMaterialCommand, { kidId: id(kidId), files, context }),
   );
   register('material:text', (kidId, text, context) =>
-    mediator.send(AddMaterialTextCommand, { kidId: id(kidId), text, context }),
+    sendFromWindow(mediator, AddMaterialTextCommand, { kidId, text, context }),
   );
   register('material:correct', (kidId, materialId, change) =>
     mediator.send(CorrectMaterialCommand, { kidId: id(kidId), materialId, change }),

@@ -51,6 +51,8 @@ export type MaterialResult = {
   goals: string[];
 };
 
+export type InboxJob = Job & { newSubject: string };
+
 export type Job = {
   id: string;
   materialId?: string;

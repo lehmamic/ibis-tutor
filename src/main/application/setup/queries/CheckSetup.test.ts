@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
@@ -13,6 +13,7 @@ test('the check is open to everyone and returns the fresh tools view', async () 
   const mediator = createMediator(
     [register(CheckSetupQuery, new CheckSetupQueryHandler(deps))],
     standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, error: () => {} },
       actor: new FakeActor(),
       folder: { missing: false, moving: false },

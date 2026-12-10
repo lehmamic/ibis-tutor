@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 test('every gallery avatar is a safe, small SVG with its own id', async () => {
-  const { AVATAR_GALLERY, DEFAULT_AVATAR, avatarUrl } = await import('./avatars.ts');
+  const { AVATAR_GALLERY, DEFAULT_AVATAR } = await import('./avatars.ts');
   const { safeSvg } = await import('../../main/domain/svg.ts');
   const all = AVATAR_GALLERY.flatMap((g) => g.avatars);
   assert.ok(all.length >= 12);
@@ -11,5 +11,5 @@ test('every gallery avatar is a safe, small SVG with its own id', async () => {
     assert.equal(safeSvg(a.svg), a.svg, a.id + ' must pass the SVG check unchanged');
     assert.ok(a.svg.length < 12_000, a.id + ' is too big');
   }
-  assert.equal(DEFAULT_AVATAR, avatarUrl(all[0].svg));
+  assert.equal(DEFAULT_AVATAR, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(all[0].svg));
 });

@@ -1,7 +1,8 @@
 import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, Session, Subject } from '../views/kids.ts';
-import type { Job, MaterialEntry, MaterialTree } from '../views/material.ts';
+import type { InboxJob, MaterialEntry, MaterialTree } from '../views/material.ts';
+import type { TodaySummary } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { SettingsView, UpdateView } from '../views/settings.ts';
@@ -80,7 +81,7 @@ export type IbisApi = {
   materialList: (id: string) => Promise<MaterialEntry[]>;
   materialOverview: (id: string) => Promise<Maybe<MaterialTree>>;
   withdrawMaterial: (id: string, materialId: string) => Promise<Maybe<true>>;
-  inbox: (id: string) => Promise<Job[]>;
+  inbox: (id: string) => Promise<InboxJob[]>;
   decide: (
     id: string,
     jobId: string,
@@ -157,6 +158,7 @@ export type IbisApi = {
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;
   topics: (id: string) => Promise<Maybe<TopicsView>>;
   practiceScopes: (id: string) => Promise<Maybe<PracticeScopesView>>;
+  todaySummary: (id: string) => Promise<Maybe<TodaySummary>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;

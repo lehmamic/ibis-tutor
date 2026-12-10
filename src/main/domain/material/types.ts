@@ -20,6 +20,25 @@ export type MaterialEntry = MaterialFile & {
   tasks: number;
 };
 
+export type MaterialTree = {
+  subject: string;
+  topics: {
+    topic: string;
+    entries: {
+      id: string;
+      source: 'file' | 'text';
+      title: string;
+      created: string;
+      status: JobStatus;
+      words: number;
+      tasks: number;
+      topics: string[];
+      goal?: string;
+      solveRate: number | null;
+    }[];
+  }[];
+}[];
+
 export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'failed';
 
 export type MaterialResult = {
@@ -30,6 +49,8 @@ export type MaterialResult = {
   stumblingBlocks: string[];
   goals: string[];
 };
+
+export type InboxJob = Job & { newSubject: string };
 
 export type Job = {
   id: string;

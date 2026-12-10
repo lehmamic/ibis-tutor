@@ -43,7 +43,7 @@ const storage = await import('../src/main/infrastructure/persistence/storage.ts'
 const settings = await import('../src/main/infrastructure/settings/settings.ts');
 const jobs = await import('./fakes/jobs.ts');
 const adult = await import('../src/main/infrastructure/kids/adultProfile.ts');
-const { newSubjectName } = await import('../src/shared/views/newSubject.ts');
+const { newSubjectName } = await import('../src/main/domain/material/newSubjectName.ts');
 
 const KID = 'sam-adults';
 async function setUp() {

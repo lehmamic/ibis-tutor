@@ -5,6 +5,7 @@ import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
 import { FinishPracticeCommand } from './FinishPractice.ts';
 import { NextTaskCommand } from './NextTask.ts';
 import { StartPracticeCommand } from './StartPractice.ts';
+import { SubmitAnswerCommand } from './SubmitAnswer.ts';
 
 const KID = 'kim';
 
@@ -69,4 +70,24 @@ test('a start that fails its checks leaves the practice before open and unsaved'
   assert.ok(w.practices.files.has(`${KID}/alone`));
   w.practices.crash();
   assert.equal((await w.practices.load(KID, 'alone'))?.isDone, false);
+});
+
+test('a new flashcard practice does not offer again the words the open one just answered', async () => {
+  const w = practiceWithPlan();
+  const words = Array.from({ length: 11 }, (_, i) => ({
+    id: `w${i + 1}`,
+    subject: 'fr',
+    question: `q${i + 1}`,
+    answer: `sol-q${i + 1}`,
+  }));
+  w.record.content = { ...w.record.content, words };
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  const first = (await w.practices.load(KID, 'alone'))!.current!.task.wordId!;
+  await w.send(SubmitAnswerCommand, { kidId: KID, text: `sol-q${first.slice(1)}` });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  const state = (await w.practices.load(KID, 'alone'))!.toState();
+  const offered = [state.current?.task.wordId, ...(state.queue ?? []).map((t) => t.wordId)];
+  assert.equal(offered.length, 10);
+  assert.ok(!offered.includes(first), `${first} was answered right a moment ago`);
+  assert.equal(w.record.content.cards[first]?.box, 1);
 });

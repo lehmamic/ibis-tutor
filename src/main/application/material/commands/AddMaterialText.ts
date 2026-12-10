@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId } from '../../schemas.ts';
+import { kidId, requiredText, token } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
 import { materialContext } from '../materialSchemas.ts';
 import { queueMaterial } from '../queueMaterial.ts';
@@ -10,15 +10,9 @@ import { queueMaterial } from '../queueMaterial.ts';
 const MAX_MATERIAL_TEXT = 4000;
 const MIN_MATERIAL_TEXT = 10;
 
-const schema = z.object({
-  kidId,
-  text: z.unknown().transform((v) =>
-    String(v ?? '')
-      .trim()
-      .slice(0, MAX_MATERIAL_TEXT),
-  ),
-  context: materialContext,
-});
+export const addMaterialTextArgs = { text: requiredText(MAX_MATERIAL_TEXT) };
+
+const schema = z.object({ kidId, token: token.optional(), ...addMaterialTextArgs, context: materialContext });
 type Input = z.output<typeof schema>;
 
 export const AddMaterialTextCommand = defineCommand<true>()('AddMaterialText', schema, { contentLock: () => true });
