@@ -97,7 +97,7 @@ test("I5: exam goals whose date is over are finished at start", async () => {
 });
 
 test("I6: the kid cannot correct material while Claude is still reading it", async () => {
-  const material = await import("../src/main/infrastructure/material/material.ts");
+  const material = await import("./fakes/material.ts");
   const entry = await storage.locked(storage.practiceLock(KID), () => material.addEntryNow(KID, { source: "text", text: "Dezimalzahlen" }, "job-500"));
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-500.json"),
     { id: "job-500", kind: "material", materialId: entry.id, file: "", subjectId: "", subject: "", title: "Dezimalzahlen", status: "running", created: new Date().toISOString() });

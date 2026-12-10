@@ -147,6 +147,7 @@ import { JsonJobRepository } from "../infrastructure/jobs/JsonJobRepository.ts";
 import { fileKidStore } from "../infrastructure/kids/FileKidStore.ts";
 import { appMode } from "../infrastructure/kids/SettingsAppMode.ts";
 import { fileMaterialStore } from "../infrastructure/material/FileMaterialStore.ts";
+import { JsonMaterialRepository } from "../infrastructure/material/JsonMaterialRepository.ts";
 import { dataFolder } from "../infrastructure/persistence/DataFolder.ts";
 import { JsonGoalRepository } from "../infrastructure/persistence/JsonGoalRepository.ts";
 import { JsonSubjectRepository } from "../infrastructure/persistence/JsonSubjectRepository.ts";
@@ -262,8 +263,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     settings: jsonSettings, password: parentsPassword, lock: parentsLock, location: dataFolder, app: screen, mode: appMode, kids: fileKidStore,
     jobs: runner, window: screen, ibis, access, updates, setup, logger: consoleLogger,
   };
+  const materials = new JsonMaterialRepository(jobs);
   const materialDeps: MaterialDeps = {
-    material: fileMaterialStore, jobs: runner, window: screen, files: screen, events: eventLog, actor: actors,
+    materials, material: fileMaterialStore, jobs, runner, subjects, topics, topicContent: content, goals, clock: systemClock, ids: idGenerator, actor: actors,
   };
   const subjectDeps: SubjectDeps = { subjects };
   const worksheets = new JsonWorksheetRepository();
@@ -280,9 +282,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     // never points to a topic that is not saved yet; the running practice last, so a practice is gone from its file
     // only once what it counted is saved; jobs after topics, so an approved job never points to a topic that is not
     // saved
+    // material before jobs: an entry whose job was not saved shows as failed and the parents can withdraw it
     // jobs before worksheets: a crash in between leaves a returned sheet without its job, and the kid gives it back
     // again (the other way the sheet would stay "returned" with no job)
-    participants: [subjects, topics, goals, progress, jobs, worksheets, runningPractices],
+    participants: [subjects, topics, goals, progress, materials, jobs, worksheets, runningPractices],
     events: eventLog,
     eventHandlers: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals), new StartQueuedJob(runner, screen)],
     access,

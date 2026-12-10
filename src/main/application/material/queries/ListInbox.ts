@@ -18,6 +18,6 @@ export class ListInboxQueryHandler implements RequestHandler<Input, Job[]> {
   }
 
   handle(input: Input): Promise<Job[]> {
-    return this.deps.jobs.inbox(input.kidId);
+    return this.deps.runner.inbox(input.kidId);
   }
 }

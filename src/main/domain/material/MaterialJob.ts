@@ -2,7 +2,7 @@
 // reject it, and adults approve their own. Only a waiting job is decided, and only once. Approved, it always has a
 // subject and a topic; it tells Ibis what can be practised now.
 import { Entity } from "../Entity.ts";
-import type { JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from "./events.ts";
+import type { ExercisesRequested, JobNews, JobQueued, MaterialApproved, MaterialNotForGoal } from "./events.ts";
 
 export type JobStatus = "running" | "waiting" | "approved" | "rejected" | "failed";
 
@@ -46,6 +46,17 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     delete p.error;
     this.#queued(news);
     return true;
+  }
+
+  // The kid asked for new exercises on a topic: Ibis hears about it.
+  requested(): void {
+    const event: ExercisesRequested = { type: "ExercisesRequested", ...(this.#props.topicId ? { topicId: this.#props.topicId } : {}), jobId: this.#props.id };
+    this.raise(event);
+  }
+
+  // For the material entry the job belongs to: it corrects subject, topic, tags and goal (MaterialEntry.correct).
+  get props(): P {
+    return this.#props;
   }
 
   #queued(news: JobNews): void {

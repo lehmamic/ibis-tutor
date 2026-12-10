@@ -10,11 +10,11 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-topics-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const jobs = await import("./fakes/jobs.ts");
-const material = await import("../src/main/infrastructure/material/material.ts");
+const material = await import("./fakes/material.ts");
 // A material entry as an upload makes it (the job is written by the test).
 const addEntry = (kid: string, source: { source: "file" | "text"; file?: string; text?: string }, jobId: string) =>
   storage.locked(storage.practiceLock(kid), () => material.addEntryNow(kid, source, jobId));
-const topics = await import("../src/main/infrastructure/content/topics.ts");
+const topics = { ...(await import("../src/main/infrastructure/content/topics.ts")), ...(await import("./fakes/material.ts")) };
 const kidTopics = await import("./fakes/kidTopics.ts");
 
 const KID = "kim-topics";
@@ -346,7 +346,7 @@ test("material moved to another subject loses a goal of the old one", async () =
 
 test("subject names are the same with other capitals or accents: no second subject", async () => {
   await setUp();
-  const subjects = await import("../src/main/infrastructure/content/subjects.ts");
+  const subjects = await import("./fakes/material.ts");
   await assert.rejects(subjects.addSubject(KID, { name: "franzosisch" }), /gibt es schon/); // «Französisch» is there
 });
 

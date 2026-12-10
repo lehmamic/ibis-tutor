@@ -185,7 +185,7 @@ test("adults: a kid's material that finishes after the switch still waits for th
 });
 
 test("adults: correcting the subject after the take-over moves the count and removes the subject made for it", async () => {
-  const material = await import("../src/main/infrastructure/material/material.ts");
+  const material = await import("./fakes/material.ts");
   await setUp();
   await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
   await settings.saveSettings({ mode: "adults", adultProfile: KID });
@@ -249,7 +249,7 @@ test("a half saved approval (only the words were written) gets its tasks and sub
 });
 
 test("a subject made for material stays when a waiting job still uses it", async () => {
-  const material = await import("../src/main/infrastructure/material/material.ts");
+  const material = await import("./fakes/material.ts");
   await setUp();
   await settings.saveSettings({ mode: "kids" });
   await storage.writeKidFile(KID, "subjects.json", [{ id: "frz", name: "Französisch", color: "#1f4fd1", book: "", level: 1, stumblingBlocks: [], material: 0 }]);
