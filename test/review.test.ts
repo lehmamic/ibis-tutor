@@ -9,7 +9,7 @@ import type { ConversationJob } from "../src/main/infrastructure/claude/claude.t
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-review-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const goals = await import("./helpers/goals.ts");
 const { IbisHost } = await import("../src/main/infrastructure/ibis/host.ts");
 const { addDays, today } = await import("../src/shared/contracts/dates.ts");
@@ -79,8 +79,8 @@ test("I2: starting a new practice saves the answers of the one before", async ()
 });
 
 test("I3+I4: a check without usable answers fails, and the sheet can be given back again", async () => {
-  const sheets = await import("../src/main/infrastructure/worksheets/worksheets.ts");
-  const check = await import("../src/main/infrastructure/worksheets/worksheetCheck.ts");
+  const sheets = await import("./fakes/sheets.ts");
+  const check = await import("./fakes/sheets.ts");
   const sheet = await sheets.createWorksheet(KID, { subject: "ma", title: "B", taskIds: ["t-0", "t-1", "t-2", "t-3"] }, async () => Buffer.from(""));
   assert.throws(() => check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 9, read: "1" }] }), /keine Antworten/);
   const items = check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: "1" }] });
@@ -97,7 +97,7 @@ test("I5: exam goals whose date is over are finished at start", async () => {
 });
 
 test("I6: the kid cannot correct material while Claude is still reading it", async () => {
-  const material = await import("../src/main/infrastructure/material/material.ts");
+  const material = await import("./fakes/material.ts");
   const entry = await storage.locked(storage.practiceLock(KID), () => material.addEntryNow(KID, { source: "text", text: "Dezimalzahlen" }, "job-500"));
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-500.json"),
     { id: "job-500", kind: "material", materialId: entry.id, file: "", subjectId: "", subject: "", title: "Dezimalzahlen", status: "running", created: new Date().toISOString() });

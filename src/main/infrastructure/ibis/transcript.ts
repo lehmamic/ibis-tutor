@@ -20,7 +20,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { appendDurable, kidFolder, writeFileAtomic } from "../persistence/storage.ts";
-import { appendJournal } from "../events/learning.ts";
+import { appendJournal } from "./FileJournal.ts";
 import { eventLog } from "../events/JsonlEventLog.ts";
 
 export type TranscriptFrom = "kid" | "ibis" | "app";
@@ -33,7 +33,7 @@ let lastNumber = 0;
 export const currentNumber = (): number => lastNumber;
 
 const JOURNAL_MAX = 500; // a journal entry is at most this long (see appendJournal)
-const EVENT_MAX = 300;   // an event is at most this long (see infrastructure/events/learning.ts, saveEvent)
+const EVENT_MAX = 300;   // an event is at most this long (see infrastructure/events/eventFile.ts, saveEvent)
 const LABEL = { kid: "Kind", ibis: "Ibis", app: "App" };
 
 const fileOf = (kidId: string) => path.join(kidFolder(kidId), "tutor", "talk.jsonl");

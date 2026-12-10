@@ -9,7 +9,7 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-learning-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 delete process.env.IBIS_FSYNC; // these tests write to the disk for real (fsync), like the app
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const KID = "kim-learning";
 
 test("the journal returns the last entries and skips broken lines", async () => {
@@ -131,4 +131,16 @@ test("telling an event never throws, also when it cannot be saved", async () => 
   await log.tell("../not-a-kid", { type: "ProfileChanged", nickname: "Kim" });
   await log.tell("kim", { type: "NoSuchEvent" } as never);
   assert.equal(errors.length, 1, "an event without a text is logged");
+});
+
+test("an event the app raises for itself (JobQueued) never reaches Ibis and is no error", async () => {
+  const { JsonlEventLog } = await import("../src/main/infrastructure/events/JsonlEventLog.ts");
+  const errors: string[] = [];
+  const log = new JsonlEventLog({ debug: () => {}, error: (m: string) => { errors.push(m); } });
+  await learning.takeEvents(KID);
+  await log.write(KID, [{ type: "JobQueued", jobId: "job-1", news: "inbox" } as never, { type: "SubjectAdded", subjectId: "ma", name: "Mathe" } as never]);
+  const taken = await learning.takeEvents(KID);
+  assert.equal(taken.length, 1);
+  assert.doesNotMatch(taken[0].text, /job-1/);
+  assert.deepEqual(errors, []);
 });

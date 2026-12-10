@@ -10,7 +10,7 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-goals-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
 const goals = await import("./helpers/goals.ts");
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 
 const KID = "kim-goals";
 const now = today();

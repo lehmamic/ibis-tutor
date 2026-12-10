@@ -5,9 +5,8 @@ import type { IKidStore } from "../../application/abstractions/IKidStore.ts";
 export const fileKidStore: IKidStore = {
   list: () => storage.listKids(),
   exists: (kidId) => storage.kidExists(kidId),
-  async create(profile, subjects) {
+  async create(profile) {
     await storage.writeKidFile(profile.id, "profile.json", profile);
-    await storage.writeKidFile(profile.id, "subjects.json", subjects);
     await storage.writeKidFile(profile.id, "appointments.json", []);
   },
   // Deleting moves the folder to deleted/, so nothing is lost by mistake.

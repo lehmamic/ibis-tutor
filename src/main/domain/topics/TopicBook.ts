@@ -48,6 +48,16 @@ export class TopicBook extends Entity {
     return this.#topics.filter((t) => t.isLive);
   }
 
+  // Did the kid make or decide about a topic of the subject (one Ibis made only leads the material)? Then it stays.
+  keepsSubject(subjectId: string): boolean {
+    return this.#topics.some((t) => t.subject === subjectId && t.isLive && !t.fromMaterial);
+  }
+
+  // A subject went away: its topics go with it (merged ones too).
+  dropSubject(subjectId: string): void {
+    this.#topics = this.#topics.filter((t) => t.subject !== subjectId);
+  }
+
   // The live topic with this name in the subject.
   named(subject: string, name: string, except?: Topic): Topic | undefined {
     return this.live().find((t) => t !== except && t.subject === subject && sameName(t.name, name));

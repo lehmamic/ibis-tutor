@@ -1,4 +1,4 @@
-// appHandlers.test.ts – The use cases of kids, parents, settings, material and Ibis' requests, through the real
+// appHandlers.test.ts – The use cases of kids, parents, settings and Ibis' requests, through the real
 // behaviors and against fakes: who may do what, the messages the window shows, and what Ibis hears.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,8 @@ import type { IAppMode } from "../src/main/application/abstractions/IAppMode.ts"
 import type { IKidStore } from "../src/main/application/abstractions/IKidStore.ts";
 import type { KidDeps } from "../src/main/application/kids/KidDeps.ts";
 import type { SettingsDeps } from "../src/main/application/settings/SettingsDeps.ts";
-import type { MaterialDeps } from "../src/main/application/material/MaterialDeps.ts";
+import type { WorksheetDeps } from "../src/main/application/worksheets/WorksheetDeps.ts";
+import { Worksheet } from "../src/main/domain/worksheets/Worksheet.ts";
 import type { IbisDeps } from "../src/main/application/ibis/IbisDeps.ts";
 import { AddKidCommand, AddKidCommandHandler } from "../src/main/application/kids/commands/AddKid.ts";
 import { RemoveKidCommand, RemoveKidCommandHandler } from "../src/main/application/kids/commands/RemoveKid.ts";
@@ -23,8 +24,6 @@ import { GetSettingsQuery, GetSettingsQueryHandler } from "../src/main/applicati
 import { SetPasswordCommand, SetPasswordCommandHandler } from "../src/main/application/parents/commands/SetPassword.ts";
 import { InstallUpdateCommand, InstallUpdateCommandHandler } from "../src/main/application/updates/commands/InstallUpdate.ts";
 import { RunSetupStepCommand, RunSetupStepCommandHandler } from "../src/main/application/setup/commands/RunSetupStep.ts";
-import { UploadMaterialCommand, UploadMaterialCommandHandler } from "../src/main/application/material/commands/UploadMaterial.ts";
-import { CorrectMaterialCommand, CorrectMaterialCommandHandler } from "../src/main/application/material/commands/CorrectMaterial.ts";
 import { ReturnWorksheetCommand, ReturnWorksheetCommandHandler } from "../src/main/application/worksheets/commands/ReturnWorksheet.ts";
 import { TalkSayCommand, TalkSayCommandHandler } from "../src/main/application/ibis/commands/TalkSay.ts";
 import { ShowTaskCommand, ShowTaskCommandHandler } from "../src/main/application/ibis/commands/ShowTask.ts";
@@ -48,7 +47,7 @@ function world() {
   const kids: IKidStore = {
     list: async () => [...profiles.values()],
     exists: async (id) => profiles.has(id),
-    create: async (p, subjects) => { created.push({ profile: p, subjects }); profiles.set(p.id, p); },
+    create: async (p) => { created.push({ profile: p, subjects: [] }); profiles.set(p.id, p); },
     remove: async (id) => { profiles.delete(id); },
     read: (async (id: string, _name: string, fallback: unknown) => (profiles.has(id) ? { ...profiles.get(id)! } : fallback)) as IKidStore["read"],
     recentSessions: async () => [],
@@ -62,7 +61,7 @@ function world() {
     adultProfileId: async () => "default",
     knownAdultProfile: async () => "default",
   };
-  const state = { password: true, firstStart: false, busy: 0, updateReady: false, lockOpen: false, approved: 0, setupSteps: [] as string[], jobFails: false, removedUploads: 0, saved: {} as Record<string, unknown> };
+  const state = { password: true, firstStart: false, busy: 0, updateReady: false, lockOpen: false, approved: 0, setupSteps: [] as string[], saved: {} as Record<string, unknown> };
   const access: IAccessContext = { hasPassword: async () => state.password, isFirstStart: async () => state.firstStart, updateReady: () => state.updateReady };
   const ibis = {
     host: async () => { throw new Error("no host here"); },
@@ -81,11 +80,11 @@ function world() {
   const jobs = {
     busyJobs: () => state.busy,
     approveWaiting: async () => { state.approved++; return 0; },
-    readMaterial: async () => { if (state.jobFails) throw new Error("job not written"); return {}; },
-    returnWorksheet: async () => ({}),
   };
   const deps = {
-    kids, profiles: profileRepo, mode: appMode, ibis, jobs, location: {
+    kids, profiles: profileRepo, mode: appMode, ibis, jobs,
+    subjects: { create: async (id: string, subjects: unknown[]) => { const kid = created.find((c) => c.profile.id === id); if (kid) kid.subjects = subjects; } },
+    location: {
       ...folder,
       setMoving: (m: boolean) => { folder.moving = m; },
       chosenLock: () => null, refreshLock: async () => {}, forgetChosen: async () => {},
@@ -104,13 +103,16 @@ function world() {
     updates: { current: () => ({ view: () => ({}), checkNow: async () => ({}), setAuto: async () => ({}), setChannel: async () => ({}), install: async () => { state.setupSteps.push("installed"); } }) },
     setup: { view: () => ({}), check: async () => ({}), install: () => { state.setupSteps.push("install"); return {}; }, openPythonDownload: () => { state.setupSteps.push("pythonDownload"); } },
     logger: { debug: () => {}, error: () => {} },
-    material: {
-      saveUpload: async (_k: string, files: { name: string }[]) => ({ names: files.map((f) => f.name), remove: async () => { state.removedUploads++; } }),
-      correct: async (_k: string, materialId: string) => ({ id: materialId, jobId: "job-1", subject: "fr" }),
-    },
     actor, files: { open: () => {} }, library: {},
   };
-  const k = deps as unknown as KidDeps, s = deps as unknown as SettingsDeps, m = deps as unknown as MaterialDeps, i = deps as unknown as IbisDeps;
+  // A sheet that waits to be given back, and the job that will check it.
+  const sheets = {
+    worksheets: { load: async (kidId: string, id: string) => Worksheet.restore(kidId, { id, code: "A2B", subject: "fr", title: "Blatt", test: false, tasks: [], created: TODAY, status: "created" }) },
+    files: { scanName: (id: string) => id + "-scan.jpg", saveScan: async () => {} },
+    jobs: { nextId: () => "job-9", add: () => {} },
+    clock: deps.clock,
+  } as unknown as WorksheetDeps;
+  const k = deps as unknown as KidDeps, s = deps as unknown as SettingsDeps, i = deps as unknown as IbisDeps;
   const mediator = createMediator(
     [
       register(AddKidCommand, new AddKidCommandHandler(k)),
@@ -125,9 +127,7 @@ function world() {
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),
       register(InstallUpdateCommand, new InstallUpdateCommandHandler(s)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
-      register(UploadMaterialCommand, new UploadMaterialCommandHandler(m)),
-      register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(m)),
-      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(m)),
+      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
       register(TalkSayCommand, new TalkSayCommandHandler(i)),
       register(ShowTaskCommand, new ShowTaskCommandHandler(i)),
     ],
@@ -271,27 +271,6 @@ test("setting up Claude Code is for the parents once there is a password; python
   w.state.password = false;
   await w.mediator.send(RunSetupStepCommand, { step: "install" });
   assert.deepEqual(w.state.setupSteps, ["pythonDownload", "install"]);
-});
-
-test("an upload keeps its limits and messages, and its files go when the job cannot be written", async () => {
-  const w = world();
-  const file = (size: number) => ({ name: "seite.jpg", bytes: new ArrayBuffer(size) });
-  await assert.rejects(w.mediator.send(UploadMaterialCommand, { kidId: "kim", files: [] }), { message: "Wähl mindestens eine Datei." });
-  await assert.rejects(w.mediator.send(UploadMaterialCommand, { kidId: "kim", files: Array.from({ length: 21 }, () => file(1)) }), { message: "Höchstens 20 Dateien auf einmal." });
-  await assert.rejects(w.mediator.send(UploadMaterialCommand, { kidId: "kim", files: Array.from({ length: 5 }, () => file(24_000_000)) }), { message: TOO_BIG_UPLOAD });
-  w.state.jobFails = true;
-  await assert.rejects(w.mediator.send(UploadMaterialCommand, { kidId: "kim", files: [file(10)] }), { message: "job not written" });
-  assert.equal(w.state.removedUploads, 1);
-});
-
-test("a correction tells Ibis only when the kid made it", async () => {
-  const w = world();
-  await w.mediator.send(CorrectMaterialCommand, { kidId: "kim", materialId: "m-1", change: { subject: "fr" } });
-  assert.deepEqual(fired(w).map((e) => e.type), ["MaterialCorrected"]);
-  w.events.written.length = 0;
-  w.actor.parentsOpen = true;
-  await w.mediator.send(CorrectMaterialCommand, { kidId: "kim", materialId: "m-1", change: { subject: "fr" } });
-  assert.deepEqual(fired(w), []);
 });
 
 test("a returned sheet needs a sheet id and a photo that is not too big", async () => {

@@ -9,7 +9,7 @@ import type { Task } from "../src/shared/views/content.ts";
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-sheets-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const sheets = await import("../src/main/infrastructure/worksheets/worksheets.ts");
+const sheets = await import("./fakes/sheets.ts");
 const { worksheetHtml } = await import("../src/main/infrastructure/worksheets/worksheetHtml.ts");
 
 const KID = "kim-sheets";
@@ -138,7 +138,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
 });
 
 // ---------- Giving a sheet back ----------
-const check = await import("../src/main/infrastructure/worksheets/worksheetCheck.ts");
+const check = await import("./fakes/sheets.ts");
 const jobs = await import("./fakes/jobs.ts");
 
 async function sheetWithTasks() {
@@ -188,7 +188,7 @@ test("a check that was interrupted is started again at the next start", async ()
   const sheet = await sheetWithTasks();
   sheet.status = "returned";
   sheet.scan = sheet.id + "-scan.jpg"; // the photo is missing: the job ends with a clear error instead of hanging
-  const { writeWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
+  const { writeWorksheet } = await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts");
   await writeWorksheet(KID, sheet);
   await storage.writeJson(path.join(storage.kidFolder(KID), "inbox", "job-77.json"), { id: "job-77", kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan, subjectId: "ma", subject: "Mathe", title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() });
   assert.ok((await jobs.resumeJobs(() => {})) >= 1);
@@ -263,7 +263,7 @@ test("a free sheet that comes back checked ticks off the matching step", async (
   assert.equal(saved.stepId, "s-free");
   assert.equal(saved.goalId, "g-1");
   assert.equal(saved.tasks.filter((t) => !t.correct).length, 1); // the mistake counts as a stumbling block
-  const { readWorksheet } = await import("../src/main/infrastructure/events/learning.ts");
+  const { readWorksheet } = await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts");
   assert.equal((await readWorksheet(KID, sheet.id))?.stepId, "s-free");
 });
 

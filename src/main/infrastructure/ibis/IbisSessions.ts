@@ -10,7 +10,7 @@
 import { startConversation } from "../claude/claude.ts";
 import { claudeModel } from "../settings/settings.ts";
 import { kidExists } from "../persistence/storage.ts";
-import { setEventSink } from "../events/learning.ts";
+import { setEventSink } from "../events/eventFile.ts";
 import { episodeFor, IbisServer, type RegisterTools } from "./server.ts";
 import { IbisHost } from "./host.ts";
 import type { PracticeEpisode } from "./practice.ts";

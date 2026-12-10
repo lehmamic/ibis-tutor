@@ -11,8 +11,9 @@ export const ADULT_ID = "default";
 
 export const isAdultProfile = (id: string): boolean => id === (getSettings().adultProfile ?? ADULT_ID);
 
-// The profile adults learn with. Made (and saved in the settings) when there is none yet.
-// One call at a time: two at once could both make kids/default and the second would empty its subjects.
+// The profile adults learn with. Made (and saved in the settings) when there is none yet. It starts without
+// subjects.json: the subjects come from the material (the first subject command writes the file).
+// One call at a time: two at once could both make kids/default and write its files twice.
 export function adultProfileId(): Promise<string> {
   return locked("adult-profile", findOrMake);
 }
@@ -25,7 +26,6 @@ async function findOrMake(): Promise<string> {
       stars: 0, streak: 0, lastDay: null, badges: [], created: new Date().toISOString(),
     };
     await writeKidFile(ADULT_ID, "profile.json", profile);
-    await writeKidFile(ADULT_ID, "subjects.json", []); // subjects come from the material
     await writeKidFile(ADULT_ID, "appointments.json", []);
   }
   await saveSettings({ adultProfile: ADULT_ID });

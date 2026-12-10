@@ -20,7 +20,8 @@ const storage = await import(repo + "/src/main/infrastructure/persistence/storag
 const { installPlugin } = await import(repo + "/src/main/infrastructure/claude/plugin.ts");
 const { AddGoalCommand } = await import(repo + "/src/main/application/goals/commands/AddGoal.ts");
 const { ibisTools, jobRunner, mediatorFor } = await import(repo + "/src/main/presentation/compositionRoot.ts");
-const learning = await import(repo + "/src/main/infrastructure/events/learning.ts");
+const { ReturnWorksheetCommand } = await import(repo + "/src/main/application/worksheets/commands/ReturnWorksheet.ts");
+const learning = { ...(await import(repo + "/src/main/infrastructure/events/eventFile.ts")), ...(await import(repo + "/src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")) };
 const { worksheetHtml } = await import(repo + "/src/main/infrastructure/worksheets/worksheetHtml.ts");
 const { addDays, today } = await import(repo + "/src/shared/contracts/dates.ts");
 const { startConversation } = await import(repo + "/src/main/infrastructure/claude/claude.ts");
@@ -140,7 +141,7 @@ const htmlFile = path.join(home, "filled.html"), png = path.join(home, "filled.p
 await fs.writeFile(htmlFile, filled);
 execFileSync(EDGE, ["--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1240,1754", `--screenshot=${png}`, htmlFile], { stdio: "ignore" });
 const bytes = await fs.readFile(png);
-await jobRunner().returnWorksheet(KID, sheet.id, { name: "blatt.png", bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }, () => {});
+await mediatorFor("kid").send(ReturnWorksheetCommand, { kidId: KID, sheetId: sheet.id, file: { name: "blatt.png", bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer } });
 const checkUntil = Date.now() + 240_000;
 let checked = await learning.readWorksheet(KID, sheet.id);
 while (checked?.status !== "checked" && Date.now() < checkUntil) { await new Promise((r) => setTimeout(r, 2000)); checked = await learning.readWorksheet(KID, sheet.id); }

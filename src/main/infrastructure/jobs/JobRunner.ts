@@ -8,27 +8,26 @@
 // result is decided elsewhere: the parents approve it (DecideJob), adults approve their own (approve, ApproveJob).
 import fs from "node:fs/promises";
 import path from "node:path";
-import { FSYNC, kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions, sheetLock, writeKidFile } from "../persistence/storage.ts";
+import { kidExists, kidFolder, listKids, locked, practiceLock, readKidFile, recentSessions } from "../persistence/storage.ts";
 import { jsonFromText } from "../claude/claude.ts";
 import { safeSvg } from "../../domain/svg.ts";
 import { clean } from "../claude/clean.ts";
-import { readWorksheet, writeWorksheet } from "../events/learning.ts";
+import { readWorksheet } from "../worksheets/JsonWorksheetRepository.ts";
+import { Worksheet, type CheckCount } from "../../domain/worksheets/Worksheet.ts";
+import type { WorksheetItemResult } from "../../domain/worksheets/types.ts";
 import { eventLog } from "../events/JsonlEventLog.ts";
-import { addEntryNow, type MaterialSource } from "../material/material.ts";
-import { applyCheck, checkFailed, mergeCheck, readScan } from "../worksheets/worksheetCheck.ts";
+import { readScan } from "../worksheets/worksheetCheck.ts";
 import { cleanTopicName, findTopic, readTopics } from "../content/topics.ts";
 import { KidError, messageFor } from "../../domain/KidError.ts";
 import type { IAppMode } from "../../application/abstractions/IAppMode.ts";
 import type { IJobs } from "../../application/abstractions/IJobs.ts";
 import type { ClaudeReply, IClaudeRunner } from "../../application/abstractions/IClaudeRunner.ts";
-import { uploadedName } from "../../../shared/contracts/material.ts";
 import { canonicalTopic, liveScope, liveTopics, sameTopic } from "../../../shared/views/topics.ts";
 import type { AvatarAnswer } from "../../../shared/views/setup.ts";
 import type { Job } from "../../domain/material/types.ts";
-import type { MaterialContext } from "../../../shared/contracts/inputs.ts";
 import type { Profile, Subject } from "../../domain/kids/types.ts";
 import type { Topic } from "../../../shared/views/topics.ts";
-import { inbox, newJobId, readJob, saveJob } from "./JsonJobRepository.ts";
+import { inbox, readJob, saveJob } from "./JsonJobRepository.ts";
 import { materialPages, materialTime } from "./pdfPages.ts";
 import { AVATAR_INSTRUCTIONS, MATERIAL_INSTRUCTIONS, chosenText, exercisesInstructions } from "./prompts.ts";
 
@@ -39,19 +38,13 @@ export type JobRunnerDeps = {
   mode: IAppMode;
   // Adults approve their own material (ApproveJob). False when nothing was approved.
   approve: (kidId: string, jobId: string) => Promise<boolean>;
+  // The result of a returned worksheet (RecordWorksheetCheck); null when the sheet is gone or checked already.
+  recordCheck: (kidId: string, sheetId: string, items: WorksheetItemResult[]) => Promise<CheckCount | null>;
+  // Its check did not work (FailWorksheetCheck).
+  failCheck: (kidId: string, sheetId: string, error: string) => Promise<unknown>;
 };
 
 const saveJobLocked = (kidId: string, job: Job) => locked(practiceLock(kidId), () => saveJob(kidId, job));
-
-// The subject and topic a new exercises job is for. Checked before the job starts, so the page hears about a topic
-// that is gone. Always one topic: exercises without one would land in no chapter.
-export async function checkExercises(kidId: string, subjectId: string, topicId: string): Promise<{ subject: Subject; topic: Topic }> {
-  const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === subjectId);
-  if (!subject) throw new KidError("Fach nicht gefunden");
-  const topic = await findTopic(kidId, topicId); // a merged topic leads to the one that took over
-  if (!topic || topic.subject !== subject.id) throw new KidError("Das Thema gibt es nicht mehr. Lade die Seite neu.");
-  return { subject, topic };
-}
 
 export class JobRunner implements IJobs {
   readonly #busy = new Set<string>(); // jobs running right now (never run the same job twice at once)
@@ -68,74 +61,10 @@ export class JobRunner implements IJobs {
     return svg ? { ok: true, svg } : { ok: false, error: "Das Bild von Claude war nicht in Ordnung." };
   }
 
-  // Material (photos, PDFs or a text). Files uploaded together are one material: Claude reads them in one go and the
-  // parents approve them once. Nobody has to choose a subject first: Claude finds subject and topic. Uploaded from a
-  // subject or topic page (context), the material keeps that subject and topic. Returns once the entry and its job
-  // are written; Claude works in the background.
-  readMaterial(kidId: string, files: string[], notify: () => void, context?: MaterialContext): Promise<Job> {
-    if (!files.length) return Promise.reject(new KidError("Wähl mindestens eine Datei."));
-    return this.#startMaterial(kidId, { source: "file", files }, notify, context);
-  }
-
-  addMaterialText(kidId: string, text: string, notify: () => void, context?: MaterialContext): Promise<Job> {
-    const t = String(text ?? "").trim();
-    if (t.length < 10 || t.length > 4000) return Promise.reject(new KidError("Schreib zwischen 10 und 4000 Zeichen."));
-    return this.#startMaterial(kidId, { source: "text", text: t }, notify, context);
-  }
-
-  async #startMaterial(kidId: string, source: MaterialSource, notify: () => void, context?: MaterialContext): Promise<Job> {
-    const job = await locked(practiceLock(kidId), async () => { // the entry and its job come together
-      const given = await chosenPlace(kidId, context); // checked under the lock: a merge or a deletion comes before or after
-      const id = newJobId();
-      const entry = await addEntryNow(kidId, source, id);
-      const files = entry.files;
-      const drop = () => readKidFile(kidId, "material.json", []).then((list) => writeKidFile(kidId, "material.json", list.filter((e) => e.id !== entry.id)));
-      const title = source.text ? source.text.slice(0, 40) : uploadedName(files[0]) + (files.length > 1 ? ` (+${files.length - 1})` : ""); // until Claude gives it a title
-      const made: Job = { id, kind: "material", materialId: entry.id, file: "", ...(source.text ? { text: source.text } : {}), subjectId: "", subject: "",
-        ...given, title, status: "running", created: entry.created };
-      try { await saveJob(kidId, made); } catch (e) { await drop().catch(() => {}); throw e; } // no entry without its job (the upload removes its files)
-      return made;
-    });
-    notify();
-    this.#run(kidId, job, notify).catch(() => {});
-    return job;
-  }
-
-  // Claude makes new exercises for one topic of a subject, aimed at the kid's stumbling blocks. They go to the inbox,
-  // too. Returns once the job file is written (checked and written under the content lock, so a merge of the topic
-  // either comes before and the check fails, or after and sees the running job).
-  async makeExercises(kidId: string, subjectId: string, notify: () => void, topicId: string): Promise<Job> {
-    const job = await locked(practiceLock(kidId), async () => {
-      const { subject, topic } = await checkExercises(kidId, subjectId, topicId);
-      const made: Job = { id: newJobId(), kind: "exercises", file: "", subjectId, subject: subject.name, title: "Neue Übungen: " + topic.name,
-        topicId: topic.id, status: "running", created: new Date().toISOString() };
-      await saveJob(kidId, made);
-      return made;
-    });
-    notify();
-    this.#run(kidId, job, notify).catch(() => {});
-    return job;
-  }
-
-  // A worksheet came back as a photo: Claude reads it, the app checks it (worksheetCheck.ts).
-  async returnWorksheet(kidId: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }, notify: () => void): Promise<Job> {
-    const ext = (SCAN.exec(String(file.name))?.[1] || "").toLowerCase();
-    if (!ext) throw new KidError("Nur Fotos (JPG, PNG, HEIC) oder PDF.");
-    const sheet = await locked(sheetLock(kidId, sheetId), async () => { // a double click gives the sheet back only once
-      const sheet = await readWorksheet(kidId, sheetId);
-      if (!sheet) throw new KidError("Dieses Arbeitsblatt gibt es nicht.");
-      if (sheet.status !== "created") throw new KidError(sheet.status === "checked" ? "Dieses Blatt ist schon geprüft." : "Ibis prüft dieses Blatt gerade.");
-      sheet.scan = sheet.id + "-scan." + ext;
-      sheet.status = "returned";
-      await fs.writeFile(path.join(kidFolder(kidId), "worksheets", sheet.scan), Buffer.from(file.bytes), { flush: FSYNC });
-      await writeWorksheet(kidId, sheet);
-      return sheet;
-    });
-    const job: Job = { id: newJobId(), kind: "worksheet-check", worksheetId: sheet.id, file: sheet.scan!, subjectId: sheet.subject, subject: sheet.subject, title: "Blatt " + sheet.code, status: "running", created: new Date().toISOString() };
-    await saveJobLocked(kidId, job);
-    notify();
-    this.#run(kidId, job, notify).catch(() => {});
-    return job;
+  start(kidId: string, jobId: string, notify: () => void): void {
+    readJob(kidId, jobId)
+      .then((job) => (job?.status === "running" ? this.#run(kidId, job, notify) : undefined))
+      .catch((e) => console.error("[jobs] not started", jobId, e));
   }
 
   inbox(kidId: string): Promise<Job[]> {
@@ -165,14 +94,6 @@ export class JobRunner implements IJobs {
       }
     }
     return resumed;
-  }
-
-  // "Nochmals versuchen" for a failed job.
-  async retryJob(kidId: string, jobId: string, notify: () => void): Promise<void> {
-    const job = await readJob(kidId, jobId);
-    if (!job || job.status !== "failed") return;
-    job.attempts = 0;
-    await this.#run(kidId, job, notify);
   }
 
   // Adults approve their own material. Material that still waits (the mode was "kids" before, or the app stopped
@@ -245,29 +166,29 @@ export class JobRunner implements IJobs {
     notify();
   }
 
+  // A returned worksheet: Claude reads the photo, the sheet judges it (Worksheet.read), and RecordWorksheetCheck
+  // saves the result. A check that fails lets the kid give the sheet back again (FailWorksheetCheck).
   async #check(kidId: string, job: Job): Promise<void> {
-    const sheet = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
-    if (!sheet) throw new KidError("Das Arbeitsblatt gibt es nicht mehr.");
+    const file = job.worksheetId ? await readWorksheet(kidId, job.worksheetId) : null;
+    if (!file) throw new KidError("Das Arbeitsblatt gibt es nicht mehr.");
     const gone = () => kidExists(kidId).then((there) => !there);
-    if (sheet.status === "checked") { job.status = "approved"; return; } // already done (e.g. checked before a crash)
+    if (file.status === "checked") { job.status = "approved"; return; } // already done (e.g. checked before a crash)
+    const sheet = Worksheet.restore(kidId, file);
     let items;
     try {
-      const result = await readScan(kidId, sheet, this.deps.claude);
+      const result = await readScan(kidId, file, this.deps.claude);
       const data = result.ok ? jsonFromText(result.text) : null;
       if (!data) throw new KidError(result.ok ? "Claude konnte das Foto nicht lesen." : result.error); // shown in the inbox like a failed material job
-      items = mergeCheck(sheet, data);
+      items = sheet.read(data);
     } catch (e) {
-      if (!(await gone())) await checkFailed(kidId, sheet.id, e instanceof Error ? e.message : String(e)); // the kid can give the sheet back again
+      if (!(await gone())) await this.deps.failCheck(kidId, file.id, e instanceof Error ? e.message : String(e)).catch((err) => console.error("[jobs] check failed, not saved", err));
       throw e;
     }
     if (await gone()) throw new KidError("Das Profil wurde gelöscht."); // a deleted profile stays deleted
-    const counted = await locked(sheetLock(kidId, sheet.id), async () => { // read again: the sheet may have changed while Claude read the photo
-      const now = await readWorksheet(kidId, sheet.id);
-      return now && now.status !== "checked" ? applyCheck(kidId, now, items!) : null;
-    });
+    const counted = await this.deps.recordCheck(kidId, file.id, items); // the command reads the sheet again: it may have changed meanwhile
     if (!counted) { job.status = "approved"; return; }
     const { right, total, unsure } = counted;
-    Object.assign(job, { status: "approved", title: `Blatt ${sheet.code}: ${right} von ${total} richtig${unsure ? `, ${unsure} unklar` : ""}` });
+    Object.assign(job, { status: "approved", title: `Blatt ${file.code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ""}` });
   }
 
   // pages: how many pages Claude reads (a PDF can have many): its time and how many words and tasks it may bring.
@@ -311,20 +232,8 @@ export class JobRunner implements IJobs {
   }
 }
 
-const SCAN = /\.(jpe?g|png|heic|pdf)$/i;
-
 // The subject (and topic) material is uploaded for, as the job keeps it. The topic's name stays as suggestion: if the
 // topic is gone by the approval, it is made again (like a topic Claude found).
-async function chosenPlace(kidId: string, context?: MaterialContext): Promise<Partial<Job>> {
-  if (!context?.subjectId) return {};
-  const subject = (await readKidFile(kidId, "subjects.json", [])).find((s) => s.id === context.subjectId);
-  if (!subject) throw new KidError("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
-  if (!context.topicId) return { subjectId: subject.id, subject: subject.name, chosen: "subject" };
-  const topic = await findTopic(kidId, context.topicId); // a merged topic leads to the one that took over
-  if (!topic || topic.subject !== subject.id) throw new KidError("Das Thema gibt es nicht mehr. Lade die Seite neu.");
-  return { subjectId: subject.id, subject: subject.name, topicId: topic.id, suggestedTopic: topic.name, chosen: "topic" };
-}
-
 // The files of a material job: in its entry in material.json; a job from before entries existed has its own file.
 async function materialFiles(kidId: string, job: Job): Promise<string[]> {
   const entry = job.materialId ? (await readKidFile(kidId, "material.json", [])).find((e) => e.id === job.materialId) : undefined;

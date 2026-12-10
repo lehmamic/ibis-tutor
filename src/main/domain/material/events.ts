@@ -46,4 +46,18 @@ export interface MaterialRead extends DomainEvent {
   adults: boolean;
 }
 
+// A new or retried job is on disk with status "running": Claude starts on it once the command is saved
+// (application/jobs/eventHandlers/StartQueuedJob.ts). For the app only, never for Ibis. news: the area of the window
+// that loads again when the job is done.
+export interface JobQueued extends DomainEvent {
+  type: "JobQueued";
+  jobId: string;
+  news: JobNews;
+}
+
+export type JobNews = "inbox" | "plan" | "worksheets";
+
+// Events the app raises for itself: they never reach Ibis (no sentence in eventText).
+export const INTERNAL_EVENTS: readonly string[] = ["JobQueued"];
+
 export type MaterialEvent = MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal | MaterialRead;

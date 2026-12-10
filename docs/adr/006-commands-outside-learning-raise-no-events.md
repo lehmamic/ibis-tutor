@@ -24,3 +24,9 @@ Every other command raises at least one event, as ADR-003 says. A new command go
 
 - `events.jsonl` keeps only what the kid did in its learning, as before CA 8.
 - The convention test still forces a decision for every new command: an event, or a line in `QUIET` with its group.
+
+## Amendment (CA 10, 2026-12-10)
+
+Every command outside `application/ibis/commands/` now runs in the unit of work and raises its events there. The commands in the group **Handed to a job** (`UploadMaterial`, `AddMaterialText`, `RetryJob`, `ReturnWorksheet`) now raise one event: `JobQueued`, which starts Claude once the job is saved (`StartQueuedJob`). It is an event for the app, not for Ibis: it has no sentence in `eventText` and `JsonlEventLog` skips it (`INTERNAL_EVENTS`). So for Ibis these commands stay quiet, as this ADR says; the convention test leaves internal events out when it looks for a sentence. `MakeExercises` raises `JobQueued` too, next to `ExercisesRequested`, which still reaches Ibis.
+
+The checking of a returned sheet became two commands the job runner sends, `RecordWorksheetCheck` (raises `WorksheetChecked`) and `FailWorksheetCheck` (raises `WorksheetCheckFailed`); a sheet Ibis puts together is the command `ComposeWorksheet` (raises `WorksheetMade`, which, like every event of Ibis' own actions, is not written for Ibis). None of them goes into `QUIET`.

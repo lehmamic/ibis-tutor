@@ -5,12 +5,14 @@ import type { IGoalRepository } from "../abstractions/IGoalRepository.ts";
 import type { IIdGenerator } from "../abstractions/IIdGenerator.ts";
 import type { IJobContent } from "../abstractions/IJobContent.ts";
 import type { IJobRepository } from "../abstractions/IJobRepository.ts";
+import type { ISubjectRepository } from "../abstractions/ISubjectRepository.ts";
 import type { ITopicContent } from "../abstractions/ITopicContent.ts";
 import type { ITopicRepository } from "../abstractions/ITopicRepository.ts";
 
 export type JobDeps = {
   jobs: IJobRepository;
   content: IJobContent;
+  subjects: ISubjectRepository;
   topics: ITopicRepository;
   topicContent: ITopicContent;
   goals: IGoalRepository;

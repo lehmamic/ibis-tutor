@@ -126,6 +126,11 @@ export class GoalBook extends Entity {
     return this.#goals.some((g) => g.isActive && g.topicIds.some(isHere)) || this.#steps.some((s) => s.isOpen && isHere(s.topicId));
   }
 
+  // Is a goal, a step or an appointment of this subject? Then the subject stays.
+  usesSubject(subjectId: string): boolean {
+    return this.#goals.some((g) => g.subject === subjectId) || this.#steps.some((s) => s.state.subject === subjectId) || this.#appointments.some((a) => a.subject === subjectId);
+  }
+
   // A topic goal whose steps are all done or skipped is finished.
   finishIfDone(goalId: string | undefined): void {
     const goal = this.goal(goalId);

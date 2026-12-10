@@ -7,6 +7,7 @@ import { kidId, token, toolArgs } from "../../schemas.ts";
 const schema = z.object({ kidId, token, args: toolArgs<{ text: string; goalId: string }>() });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: it only shows a form in the panel (memory); nothing of the kid's data is written.
 export const AskTopicsCommand = defineCommand<string>()("AskTopics", schema, { unitOfWork: false });
 
 export class AskTopicsCommandHandler implements RequestHandler<Input, string> {

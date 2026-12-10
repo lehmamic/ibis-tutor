@@ -9,6 +9,8 @@ import { kidId } from "../../schemas.ts";
 const schema = z.object({ kidId, answer: formAnswer });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the host saves the answer with its own command (SetDayTimes or SetTopicLevels), which takes the
+// locks; a unit of work here would wait for the same locks.
 export const AnswerIbisFormCommand = defineCommand<true>()("AnswerIbisForm", schema, { unitOfWork: false });
 
 export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true> {

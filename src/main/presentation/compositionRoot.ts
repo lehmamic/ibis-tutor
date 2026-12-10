@@ -23,6 +23,9 @@ import type { KidDeps } from "../application/kids/KidDeps.ts";
 import type { SettingsDeps } from "../application/settings/SettingsDeps.ts";
 import type { MaterialDeps } from "../application/material/MaterialDeps.ts";
 import type { IbisDeps } from "../application/ibis/IbisDeps.ts";
+import type { SubjectDeps } from "../application/subjects/SubjectDeps.ts";
+import type { WorksheetDeps } from "../application/worksheets/WorksheetDeps.ts";
+import { StartQueuedJob } from "../application/jobs/eventHandlers/StartQueuedJob.ts";
 import { ContentFollowsTopicMerge } from "../application/topics/eventHandlers/ContentFollowsTopicMerge.ts";
 import { GoalsFollowTopicMerge } from "../application/topics/eventHandlers/GoalsFollowTopicMerge.ts";
 import { AddAppointmentCommand, AddAppointmentCommandHandler } from "../application/goals/commands/AddAppointment.ts";
@@ -90,7 +93,10 @@ import { GetMaterialOverviewQuery, GetMaterialOverviewQueryHandler } from "../ap
 import { ListInboxQuery, ListInboxQueryHandler } from "../application/material/queries/ListInbox.ts";
 import { ListMaterialQuery, ListMaterialQueryHandler } from "../application/material/queries/ListMaterial.ts";
 import { ClarifyWorksheetItemCommand, ClarifyWorksheetItemCommandHandler } from "../application/worksheets/commands/ClarifyWorksheetItem.ts";
+import { ComposeWorksheetCommand, ComposeWorksheetCommandHandler } from "../application/worksheets/commands/ComposeWorksheet.ts";
 import { CreateWorksheetCommand, CreateWorksheetCommandHandler } from "../application/worksheets/commands/CreateWorksheet.ts";
+import { FailWorksheetCheckCommand, FailWorksheetCheckCommandHandler } from "../application/worksheets/commands/FailWorksheetCheck.ts";
+import { RecordWorksheetCheckCommand, RecordWorksheetCheckCommandHandler } from "../application/worksheets/commands/RecordWorksheetCheck.ts";
 import { OpenWorksheetCommand, OpenWorksheetCommandHandler } from "../application/worksheets/commands/OpenWorksheet.ts";
 import { ReturnWorksheetCommand, ReturnWorksheetCommandHandler } from "../application/worksheets/commands/ReturnWorksheet.ts";
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from "../application/worksheets/queries/ListWorksheets.ts";
@@ -126,12 +132,10 @@ import { accessContext } from "../infrastructure/auth/AccessContext.ts";
 import { parentsPassword } from "../infrastructure/auth/FileParentsPassword.ts";
 import { parentsLock } from "../infrastructure/auth/ParentsLock.ts";
 import { JsonPlanSettings } from "../infrastructure/catalogs/JsonPlanSettings.ts";
-import { JsonSubjectCatalog } from "../infrastructure/catalogs/JsonSubjectCatalog.ts";
 import { CliClaudeRunner } from "../infrastructure/claude/CliClaudeRunner.ts";
 import { setMathPython } from "../infrastructure/claude/claude.ts";
 import { installPlugin, requirementFiles } from "../infrastructure/claude/plugin.ts";
 import { FileTopicContent } from "../infrastructure/content/FileTopicContent.ts";
-import { jsonSubjects } from "../infrastructure/content/JsonSubjects.ts";
 import { eventLog } from "../infrastructure/events/JsonlEventLog.ts";
 import { IbisSessions } from "../infrastructure/ibis/IbisSessions.ts";
 import { contentLibrary } from "../infrastructure/ibis/library.ts";
@@ -143,8 +147,10 @@ import { JsonJobRepository } from "../infrastructure/jobs/JsonJobRepository.ts";
 import { fileKidStore } from "../infrastructure/kids/FileKidStore.ts";
 import { appMode } from "../infrastructure/kids/SettingsAppMode.ts";
 import { fileMaterialStore } from "../infrastructure/material/FileMaterialStore.ts";
+import { JsonMaterialRepository } from "../infrastructure/material/JsonMaterialRepository.ts";
 import { dataFolder } from "../infrastructure/persistence/DataFolder.ts";
 import { JsonGoalRepository } from "../infrastructure/persistence/JsonGoalRepository.ts";
+import { JsonSubjectRepository } from "../infrastructure/persistence/JsonSubjectRepository.ts";
 import { JsonTopicRepository } from "../infrastructure/persistence/JsonTopicRepository.ts";
 import { StorageLockManager } from "../infrastructure/persistence/StorageLockManager.ts";
 import { configDir } from "../infrastructure/persistence/location.ts";
@@ -161,6 +167,7 @@ import { useMediator } from "../infrastructure/system/mediator.ts";
 import { idGenerator, systemClock } from "../infrastructure/system/SystemClock.ts";
 import { createUpdater, type UpdateEngine, type Updater } from "../infrastructure/updates/updates.ts";
 import { fileWorksheets } from "../infrastructure/worksheets/FileWorksheets.ts";
+import { JsonWorksheetRepository } from "../infrastructure/worksheets/JsonWorksheetRepository.ts";
 import { ibisTools as toolsFor } from "./mcp/ibisTools.ts";
 import { viaMediator, type Register } from "./ipc/channels.ts";
 import { registerGoalChannels } from "./ipc/goalChannels.ts";
@@ -228,7 +235,13 @@ const ibis = new IbisSessions(ibisTools, {
 });
 
 // Adults' material Claude read is approved through ApproveJob.
-const runner = new JobRunner({ claude: new CliClaudeRunner(), mode: appMode, approve: (kidId, jobId) => mediatorFor("app").send(ApproveJobCommand, { kidId, jobId }) });
+// A returned worksheet is saved through RecordWorksheetCheck and FailWorksheetCheck.
+const runner = new JobRunner({
+  claude: new CliClaudeRunner(), mode: appMode,
+  approve: (kidId, jobId) => mediatorFor("app").send(ApproveJobCommand, { kidId, jobId }),
+  recordCheck: (kidId, sheetId, items) => mediatorFor("app").send(RecordWorksheetCheckCommand, { kidId, sheetId, items }),
+  failCheck: (kidId, sheetId, error) => mediatorFor("app").send(FailWorksheetCheckCommand, { kidId, sheetId, error }),
+});
 export const jobRunner = (): JobRunner => runner;
 
 function build(): { mediator: Mediator; actors: AsyncActorContext } {
@@ -236,35 +249,45 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const goals = new JsonGoalRepository();
   const topics = new JsonTopicRepository();
   const content = new FileTopicContent();
-  const subjects = new JsonSubjectCatalog();
+  const subjects = new JsonSubjectRepository();
   const deps: GoalDeps = { goals, topics, subjects, planSettings: new JsonPlanSettings(), clock: systemClock, ids: idGenerator, actor: actors };
   const topicDeps: TopicDeps = { topics, goals, content, subjects, clock: systemClock, ids: idGenerator };
   const progress = new JsonProgressRepository();
-  const practiceDeps: PracticeDeps = { practices: runningPractices, record: new FilePracticeRecord(), progress, goals, topics, clock: systemClock };
+  const practiceDeps: PracticeDeps = { practices: runningPractices, record: new FilePracticeRecord(), progress, goals, topics, subjects, clock: systemClock };
   const jobContent = new FileJobContent();
   const jobs = new JsonJobRepository(jobContent);
-  const jobDeps: JobDeps = { jobs, content: jobContent, topics, topicContent: content, goals, mode: appMode, clock: systemClock, ids: idGenerator };
+  const jobDeps: JobDeps = { jobs, content: jobContent, subjects, topics, topicContent: content, goals, mode: appMode, clock: systemClock, ids: idGenerator };
   const access = accessContext(updates);
-  const kidDeps: KidDeps = { kids: fileKidStore, profiles: progress, mode: appMode, ibis, jobs: runner, location: dataFolder, clock: systemClock };
+  const kidDeps: KidDeps = { kids: fileKidStore, profiles: progress, subjects, mode: appMode, ibis, jobs: runner, location: dataFolder, clock: systemClock };
   const settingsDeps: SettingsDeps = {
     settings: jsonSettings, password: parentsPassword, lock: parentsLock, location: dataFolder, app: screen, mode: appMode, kids: fileKidStore,
     jobs: runner, window: screen, ibis, access, updates, setup, logger: consoleLogger,
   };
+  const materials = new JsonMaterialRepository(jobs);
   const materialDeps: MaterialDeps = {
-    material: fileMaterialStore, subjects: jsonSubjects, worksheets: fileWorksheets(screen), jobs: runner, window: screen, files: screen, events: eventLog, actor: actors,
+    materials, material: fileMaterialStore, jobs, runner, subjects, topics, topicContent: content, goals, clock: systemClock, ids: idGenerator, actor: actors,
   };
-  const ibisDeps: IbisDeps = { ibis, library: contentLibrary };
+  const subjectDeps: SubjectDeps = { subjects };
+  const worksheets = new JsonWorksheetRepository();
+  const worksheetDeps: WorksheetDeps = {
+    worksheets, files: fileWorksheets(screen), opener: screen, window: screen, subjects, topics, goals, progress, jobs, clock: systemClock, ids: idGenerator, actor: actors,
+  };
+  const ibisDeps: IbisDeps = { ibis, library: contentLibrary, topics, goals };
   const behaviors = standardBehaviors({
     logger: consoleLogger,
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // topics before goals: a goal never points to a topic that is not saved yet; the running practice last, so a
-    // practice is gone from its file only once what it counted is saved; jobs after topics, so an approved job
-    // never points to a topic that is not saved
-    participants: [topics, goals, progress, jobs, runningPractices],
+    // subjects first: a topic or a job never points to a subject that is not saved yet; topics before goals: a goal
+    // never points to a topic that is not saved yet; the running practice last, so a practice is gone from its file
+    // only once what it counted is saved; jobs after topics, so an approved job never points to a topic that is not
+    // saved
+    // material before jobs: an entry whose job was not saved shows as failed and the parents can withdraw it
+    // jobs before worksheets: a crash in between leaves a returned sheet without its job, and the kid gives it back
+    // again (the other way the sheet would stay "returned" with no job)
+    participants: [subjects, topics, goals, progress, materials, jobs, worksheets, runningPractices],
     events: eventLog,
-    eventHandlers: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals)],
+    eventHandlers: [new ContentFollowsTopicMerge(content), new GoalsFollowTopicMerge(goals), new StartQueuedJob(runner, screen)],
     access,
   });
   const mediator = createMediator(
@@ -323,7 +346,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(settingsDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
-      register(AddSubjectCommand, new AddSubjectCommandHandler(materialDeps)),
+      register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
@@ -333,11 +356,14 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetMaterialOverviewQuery, new GetMaterialOverviewQueryHandler(materialDeps)),
       register(ListInboxQuery, new ListInboxQueryHandler(materialDeps)),
       register(ListMaterialQuery, new ListMaterialQueryHandler(materialDeps)),
-      register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(materialDeps)),
-      register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(materialDeps)),
-      register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(materialDeps)),
-      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(materialDeps)),
-      register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(materialDeps)),
+      register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(worksheetDeps)),
+      register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(worksheetDeps)),
+      register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(worksheetDeps)),
+      register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(worksheetDeps)),
+      register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(worksheetDeps)),
+      register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
+      register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
+      register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
       register(ActInPracticeCommand, new ActInPracticeCommandHandler(ibisDeps)),
       register(AnswerIbisFormCommand, new AnswerIbisFormCommandHandler(ibisDeps)),
       register(AskDaysCommand, new AskDaysCommandHandler(ibisDeps)),

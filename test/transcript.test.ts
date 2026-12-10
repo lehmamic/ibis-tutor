@@ -8,7 +8,7 @@ import path from "node:path";
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-transcript-"));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const learning = await import("../src/main/infrastructure/events/learning.ts");
+const learning = { ...(await import("../src/main/infrastructure/events/eventFile.ts")), ...(await import("../src/main/infrastructure/ibis/FileJournal.ts")), ...(await import("../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts")), ...(await import("../src/main/infrastructure/system/ids.ts")) };
 const transcript = await import("../src/main/infrastructure/ibis/transcript.ts");
 
 const storage = await import("../src/main/infrastructure/persistence/storage.ts");

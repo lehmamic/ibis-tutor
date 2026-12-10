@@ -7,6 +7,7 @@ import { kidId, token, toolArgs } from "../../schemas.ts";
 const schema = z.object({ kidId, token, args: toolArgs<{ text: string; options?: string[] }>() });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the message goes into the panel and the transcript (Ibis' own notes, not the kid's data).
 export const TalkSayCommand = defineCommand<unknown>()("TalkSay", schema, { unitOfWork: false });
 
 export class TalkSayCommandHandler implements RequestHandler<Input, unknown> {

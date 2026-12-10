@@ -34,9 +34,11 @@ import { UpdateProfileCommand, UpdateProfileCommandHandler } from "../src/main/a
 import { AddSubjectCommand, AddSubjectCommandHandler } from "../src/main/application/subjects/commands/AddSubject.ts";
 import { CorrectMaterialCommand, CorrectMaterialCommandHandler } from "../src/main/application/material/commands/CorrectMaterial.ts";
 import { MakeExercisesCommand, MakeExercisesCommandHandler } from "../src/main/application/material/commands/MakeExercises.ts";
+import { ComposeWorksheetCommand, ComposeWorksheetCommandHandler } from "../src/main/application/worksheets/commands/ComposeWorksheet.ts";
 import { CreateWorksheetCommand, CreateWorksheetCommandHandler } from "../src/main/application/worksheets/commands/CreateWorksheet.ts";
+import { FailWorksheetCheckCommand, FailWorksheetCheckCommandHandler } from "../src/main/application/worksheets/commands/FailWorksheetCheck.ts";
+import { RecordWorksheetCheckCommand, RecordWorksheetCheckCommandHandler } from "../src/main/application/worksheets/commands/RecordWorksheetCheck.ts";
 import type { KidDeps } from "../src/main/application/kids/KidDeps.ts";
-import type { MaterialDeps } from "../src/main/application/material/MaterialDeps.ts";
 import type { Profile } from "../src/shared/views/kids.ts";
 import { eventText } from "../src/main/infrastructure/events/eventText.ts";
 import { addDays } from "../src/shared/contracts/dates.ts";
@@ -45,6 +47,9 @@ import { FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
 import { InMemoryProfileRepository } from "./fakes/kids.ts";
 import { practiceWorld, waitingJob } from "./fakes/practice.ts";
 import { addMaterial, topic } from "./fakes/topics.ts";
+import { materialWorld } from "./fakes/materials.ts";
+import { INTERNAL_EVENTS } from "../src/main/domain/material/events.ts";
+import { worksheetWorld } from "./fakes/worksheets.ts";
 
 const KID = "kim";
 const APPLICATION = path.resolve(import.meta.dirname, "..", "src", "main", "application");
@@ -53,6 +58,8 @@ function world() {
   const w = practiceWorld();
   const events = new RecordingEventLog();
   const profiles = new InMemoryProfileRepository();
+  const ws = worksheetWorld(w);
+  const mw = materialWorld(w);
   const mediator = createMediator(
     [
       register(AddGoalCommand, new AddGoalCommandHandler(w.deps)),
@@ -74,6 +81,12 @@ function world() {
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
+      register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(mw.materialDeps)),
+      register(MakeExercisesCommand, new MakeExercisesCommandHandler(mw.materialDeps)),
+      register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(ws.worksheetDeps)),
+      register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(ws.worksheetDeps)),
+      register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
       ...outsideGoals(w, events, profiles),
     ],
     standardBehaviors({
@@ -81,7 +94,7 @@ function world() {
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.topics, w.goals, w.progress, w.jobs, w.practices, profiles],
+      participants: [w.subjects, w.topics, w.goals, w.progress, mw.materials, w.jobs, ws.worksheets, w.practices, profiles],
       events,
       eventHandlers: w.eventHandlers,
     }),
@@ -96,6 +109,9 @@ function world() {
   w.record.content = { subjects: [{ id: "fr", name: "Französisch", level: 1 }], words: [], cards: {},
     tasks: [{ id: "t-1", subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["die Mutter"], solutions: ["la mère"], explain: "", hint: "", topicId: "tp-a" }] };
   w.jobs.files.set("job-1", waitingJob("job-1"));
+  mw.materials.files.push({ id: "m-1", source: "text", files: [], text: "Familie", jobId: "job-1", created: TODAY });
+  // a sheet that came back and waits for its check
+  ws.worksheets.files.set("ws-r", { id: "ws-r", code: "A2B", subject: "fr", title: "Blatt", test: false, tasks: ws.files.tasks_.slice(0, 4), created: TODAY, status: "returned", scan: "ws-r-scan.jpg" });
   return { mediator, events, w };
 }
 
@@ -110,19 +126,9 @@ function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEven
     mode: { isAdults: () => false, isAdultProfile: () => false },
     clock: w.deps.clock,
   } as unknown as KidDeps;
-  const materialDeps = {
-    material: { correct: async (_k: string, materialId: string) => ({ id: materialId, jobId: "job-1", subject: "fr", topicId: "tp-a" }) },
-    subjects: { add: async (_k: string, input: { name: string }) => ({ id: "ma", name: input.name }) },
-    worksheets: { fallback: async () => ({ id: "ws-1", code: "A1B2", title: "Blatt" }), pdf: () => "ws-1.pdf" },
-    jobs: { makeExercises: async () => ({ id: "job-2", topicId: "tp-a" }) },
-    window: { news() {} }, files: { open() {} }, events, actor: w.actor, ibis: { host: unused },
-  } as unknown as MaterialDeps;
   return [
     register(UpdateProfileCommand, new UpdateProfileCommandHandler(kidDeps)),
-    register(AddSubjectCommand, new AddSubjectCommandHandler(materialDeps)),
-    register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
-    register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
-    register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(materialDeps)),
+    register(AddSubjectCommand, new AddSubjectCommandHandler({ subjects: w.subjects })),
   ];
 }
 
@@ -216,6 +222,9 @@ const CASES: Record<string, Record<string, unknown>> = {
   "material/CorrectMaterial": { materialId: "m-1", change: { subject: "fr" } },
   "material/MakeExercises": { subjectId: "fr", topicId: "tp-a" },
   "worksheets/CreateWorksheet": { subjectId: "fr" },
+  "worksheets/ComposeWorksheet": { sheet: { subject: "fr", taskIds: ["t-1", "t-2", "t-3", "t-4"] } },
+  "worksheets/RecordWorksheetCheck": { sheetId: "ws-r", items: [{ n: 1, read: "mot1", correct: true }, { n: 2, read: "x", correct: false }, { n: 3, read: "", correct: null }, { n: 4, read: "mot4", correct: true }] },
+  "worksheets/FailWorksheetCheck": { sheetId: "ws-r", error: "Das Foto ist unscharf." },
 };
 
 const commands = findUseCases(APPLICATION).filter((u) => u.kind === "command");
@@ -245,7 +254,7 @@ for (const command of commands) {
     await SETUP[key]?.(made);
     events.written.length = 0;
     await mediator.send(module[`${command.name}Command`], { kidId: KID, ...input });
-    const raised = events.written.flatMap((w) => w.events);
+    const raised = events.written.flatMap((w) => w.events).filter((e) => !INTERNAL_EVENTS.includes(e.type)); // the app's own never reach Ibis
     assert.ok(raised.length > 0, `${key} raised no event`);
     for (const e of raised) assert.ok(eventText(e), `no sentence for ${e.type}`);
   });

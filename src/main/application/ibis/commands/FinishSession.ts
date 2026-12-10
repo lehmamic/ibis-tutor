@@ -7,6 +7,7 @@ import { kidId, token, toolArgs } from "../../schemas.ts";
 const schema = z.object({ kidId, token, args: toolArgs<{ summary: string; level?: number }>() });
 type Input = z.output<typeof schema>;
 
+// No UnitOfWork: the practice is saved by FinishPractice, sent as its own command with its own unit of work.
 export const FinishSessionCommand = defineCommand<string>()("FinishSession", schema, { unitOfWork: false });
 
 export class FinishSessionCommandHandler implements RequestHandler<Input, string> {
