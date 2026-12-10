@@ -26,12 +26,10 @@ test('a term is updated in parts and removed', () => {
   const g = Glossary.restore('kim', []);
   g.add('fr', { ...begleiter, avoid: ['Artikelwort'] }, { id: 'gl-1', now: NOW }, []);
   const changed = g.update('gl-1', { definition: 'Steht vor dem Nomen: le, la, les.' }, 'later', []);
-  assert.deepEqual([changed.term, changed.definition, changed.avoid, changed.updated], [
-    'Begleiter',
-    'Steht vor dem Nomen: le, la, les.',
-    ['Artikelwort'],
-    'later',
-  ]);
+  assert.deepEqual(
+    [changed.term, changed.definition, changed.avoid, changed.updated],
+    ['Begleiter', 'Steht vor dem Nomen: le, la, les.', ['Artikelwort'], 'later'],
+  );
   assert.throws(() => g.update('gl-9', {}, 'later', []), /Unknown glossary term/);
   g.remove('gl-1');
   assert.deepEqual(g.toFiles().glossary, []);

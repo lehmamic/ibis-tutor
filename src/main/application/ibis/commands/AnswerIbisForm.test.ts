@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { AnswerIbisFormCommand } from './AnswerIbisForm.ts';
 import { AskTopicsCommand } from './AskTopics.ts';
+import { ProposeMissionCommand } from './ProposeMission.ts';
 
 const answer = { kind: 'topics' as const, goalId: 'g-1', levels: { 'tp-a': 'unsure' as const } };
 
@@ -23,4 +25,24 @@ test('an answer without an open form is rejected', async () => {
   const w = ibisWorld();
   await assert.rejects(w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer }), /No open form/);
   assert.equal(w.host.answered.length, 0);
+});
+
+const mission = { subjectId: 'fr', text: '', why: 'Ferien in Paris.', success: ['Bestellen.'], notNow: [], frame: [] };
+
+test('«Später» on a mission keeps the date; «Ja» saves it, and a changed mission writes a record', async () => {
+  const w = ibisWorld();
+  await w.tool(ProposeMissionCommand, mission);
+  await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'later' } });
+  assert.deepEqual(w.workspace.missions.of(KID), { fr: { postponed: TODAY } });
+  assert.match(w.host.answered.at(-1)!.text, /later/);
+  await w.tool(ProposeMissionCommand, mission);
+  await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });
+  assert.equal(w.workspace.missions.of(KID).fr && 'why' in w.workspace.missions.of(KID).fr, true);
+  assert.deepEqual(w.workspace.records.of(KID), []);
+  await w.tool(ProposeMissionCommand, { ...mission, why: 'Gymiprüfung.' });
+  await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer: { kind: 'mission', choice: 'yes' } });
+  assert.deepEqual(
+    w.workspace.records.of(KID).map((r) => [r.kind, r.evidence]),
+    [['missionChanged', 'Vom Kind bestätigt.']],
+  );
 });

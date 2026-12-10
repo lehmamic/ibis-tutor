@@ -11,7 +11,12 @@ test('a first mission is saved and replaces nothing; a second one returns the on
   assert.equal(book.forSubject('fr')?.why, parts.why);
   const before = book.confirm('fr', { ...parts, why: 'Gymiprüfung' }, 'parents', '2026-12-11');
   assert.equal(before?.why, parts.why);
-  assert.deepEqual(book.toFiles().missions.fr, { ...parts, why: 'Gymiprüfung', confirmedBy: 'parents', updated: '2026-12-11' });
+  assert.deepEqual(book.toFiles().missions.fr, {
+    ...parts,
+    why: 'Gymiprüfung',
+    confirmedBy: 'parents',
+    updated: '2026-12-11',
+  });
 });
 
 test('a mission needs a why and a line of success, and long lists are cut', () => {

@@ -177,6 +177,8 @@ import {
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
+import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
+import { workspaceHandlers } from '../application/workspace/workspaceHandlers.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -201,7 +203,12 @@ import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { fileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
+import { JsonGlossaryRepository } from '../infrastructure/persistence/JsonGlossaryRepository.ts';
 import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalRepository.ts';
+import { JsonLearningRecordRepository } from '../infrastructure/persistence/JsonLearningRecordRepository.ts';
+import { JsonMissionRepository } from '../infrastructure/persistence/JsonMissionRepository.ts';
+import { JsonNoteRepository } from '../infrastructure/persistence/JsonNoteRepository.ts';
+import { JsonSourceNotesRepository } from '../infrastructure/persistence/JsonSourceNotesRepository.ts';
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
@@ -323,6 +330,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const flashcards = new JsonFlashcardRepository();
   const days = new JsonDayTimesRepository();
   const progress = new JsonProgressRepository();
+  const missions = new JsonMissionRepository();
+  const glossary = new JsonGlossaryRepository();
+  const sourceNotes = new JsonSourceNotesRepository();
+  const notes = new JsonNoteRepository();
+  const records = new JsonLearningRecordRepository();
   const usage = new FileTopicUsage({ subjects, sessions, materials });
   const deps: GoalDeps = {
     goals,
@@ -434,6 +446,21 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     actor: actors,
   };
+  const workspaceDeps: WorkspaceDeps = {
+    missions,
+    glossary,
+    sources: sourceNotes,
+    notes,
+    records,
+    topics,
+    subjects,
+    profiles: progress,
+    materials,
+    jobs,
+    content,
+    clock: systemClock,
+    ids: idGenerator,
+  };
   const afterCommit = new AfterCommitQueue(appLogger);
   const ibisDeps: IbisDeps = {
     ...practiceDeps,
@@ -446,6 +473,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ibisEvents: new FileIbisEvents(),
     sheets: worksheetDeps,
     logger: appLogger,
+    workspace: workspaceDeps,
   };
   const behaviors = standardBehaviors({
     logger: appLogger,
@@ -463,6 +491,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       progress,
       flashcards,
       content,
+      missions,
+      glossary,
+      sourceNotes,
+      notes,
+      records,
       materials,
       jobs,
       worksheets,
@@ -566,6 +599,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
+      ...workspaceHandlers(workspaceDeps),
     ],
     behaviors,
   );

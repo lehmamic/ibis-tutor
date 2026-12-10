@@ -8,6 +8,7 @@ import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
 import type { PracticeDeps } from '../practice/PracticeDeps.ts';
 import type { WorksheetDeps } from '../worksheets/WorksheetDeps.ts';
+import type { WorkspaceDeps } from '../workspace/WorkspaceDeps.ts';
 
 export type IbisDeps = PracticeDeps & {
   ibis: IIbisSessions;
@@ -19,4 +20,5 @@ export type IbisDeps = PracticeDeps & {
   ibisEvents: IIbisEvents;
   sheets: WorksheetDeps;
   logger: ILogger;
+  workspace: WorkspaceDeps;
 };

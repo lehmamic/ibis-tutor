@@ -29,7 +29,12 @@ test('only approved material is a source, and it follows a merged topic', () => 
 });
 
 test('an active live topic without a source is a gap; done and merged topics are not', () => {
-  const topics = [topic('tp-a'), topic('tp-b'), topic('tp-c', { status: 'done' }), topic('tp-d', { mergedInto: 'tp-a' })];
+  const topics = [
+    topic('tp-a'),
+    topic('tp-b'),
+    topic('tp-c', { status: 'done' }),
+    topic('tp-d', { mergedInto: 'tp-a' }),
+  ];
   const gaps = computedGaps(topics, [{ materialId: 'm-1', subject: 'fr', topicId: 'tp-a', title: '' }]);
   assert.deepEqual(gaps, [{ subject: 'fr', topicId: 'tp-b', topic: 'tp-b' }]);
 });

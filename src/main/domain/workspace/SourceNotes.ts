@@ -1,7 +1,7 @@
 import { Entity } from '../Entity.ts';
 import { RuleError } from '../RuleError.ts';
 import { cleanText, sameWords } from './text.ts';
-import { type Author, CONTACT_ROLES, type Contact, type ReportedGap, type SourceNotesFile } from './types.ts';
+import { type Author, type Contact, CONTACT_ROLES, type ReportedGap, type SourceNotesFile } from './types.ts';
 
 export const PURPOSE_LENGTH = 160;
 export const GAP_LENGTH = 200;

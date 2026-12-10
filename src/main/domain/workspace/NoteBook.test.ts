@@ -16,8 +16,10 @@ test('notes are kept for the kid or a subject, changed and removed', () => {
     book.list('ma').map((n) => n.id),
     ['n-1'],
   );
-  assert.equal(book.update('n-2', 'Mag Lieder und Reime.', 'd2').updated, 'd2');
+  assert.equal(book.update('n-2', 'Mag Lieder und Reime.', 'd2', 'ibis').updated, 'd2');
+  assert.throws(() => book.update('n-1', 'Abends.', 'd2', 'ibis'), /from the parents/);
+  assert.equal(book.update('n-2', 'Mag Reime.', 'd2', 'parents').text, 'Mag Reime.');
   book.remove('n-1');
-  assert.throws(() => book.update('n-1', 'x', 'd3'), /Unknown note/);
+  assert.throws(() => book.update('n-1', 'x', 'd3', 'parents'), /Unknown note/);
   assert.equal(book.toFiles().notes.length, 1);
 });

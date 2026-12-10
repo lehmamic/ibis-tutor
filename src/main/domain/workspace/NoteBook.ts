@@ -50,8 +50,10 @@ export class NoteBook extends Entity {
     return { ...note };
   }
 
-  update(id: string, text: unknown, now: string): Note {
+  update(id: string, text: unknown, now: string, by: Author): Note {
     const note = this.#found(id);
+    if (by === 'ibis' && note.by === 'parents')
+      throw new RuleError('Diese Notiz ist von den Eltern.', 'This note is from the parents; only they change it.');
     note.text = cleanNote(text);
     note.updated = now;
     return { ...note };

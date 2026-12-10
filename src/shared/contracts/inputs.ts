@@ -14,7 +14,8 @@ export type MaterialChange = {
 
 export type IbisFormAnswer =
   | { kind: 'days'; days: Record<string, number> }
-  | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> };
+  | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> }
+  | { kind: 'mission'; choice: 'yes' | 'later' };
 
 export const MAX_GOAL_TOPICS = 10;
 

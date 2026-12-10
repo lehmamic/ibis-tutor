@@ -194,7 +194,10 @@ test('objectives: added without doubles and capped, kept on the live topic, join
   const b = book(topic('tp-a', 'fr', { objectives: ['Ich kann zählen.'] }), topic('tp-b', 'fr'));
   b.addObjectives('tp-a', ['ich kann zählen.', '  Ich kann meine Familie vorstellen. ', '', 42]);
   assert.deepEqual(b.canonical('tp-a')?.objectives, ['Ich kann zählen.', 'Ich kann meine Familie vorstellen.', '42']);
-  b.addObjectives('tp-b', Array.from({ length: 30 }, (_, i) => `Ziel ${i}`));
+  b.addObjectives(
+    'tp-b',
+    Array.from({ length: 30 }, (_, i) => `Ziel ${i}`),
+  );
   assert.equal(b.canonical('tp-b')?.objectives.length, 20);
   b.merge('tp-a', 'tp-b');
   assert.equal(b.canonical('tp-b')?.objectives.length, 20);
