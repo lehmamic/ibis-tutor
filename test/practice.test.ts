@@ -342,6 +342,7 @@ test('the practice view says how to start it again: the saved start, else the st
   assert.deepEqual(await again({ stepId: 's-1', topicIds: ['tp-a'] }), { stepId: 's-1' });
   assert.deepEqual(await again({ topicIds: ['tp-a'] }), { topicId: 'tp-a' });
   assert.deepEqual(await again({ topicIds: ['tp-a', 'tp-b'] }), { subjectId: 'fr' });
+  assert.deepEqual(await again({ goalId: 'g-1', topicIds: ['tp-a', 'tp-b'] }), { goalId: 'g-1' });
 });
 
 test("a question of the kid shows next to the task, and Ibis' answer replaces the last message", async () => {

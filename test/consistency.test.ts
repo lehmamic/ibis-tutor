@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { sameName } from '../src/main/domain/topics/Topic.ts';
+import { sameText } from '../src/renderer/src/lib/sameText.ts';
 import type { Job, MaterialResult } from '../src/shared/views/material.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
@@ -360,4 +362,16 @@ test('temporary files of unfinished writes are removed at start, nothing else', 
     [],
   );
   assert.ok((await fs.readdir(folder)).includes('profile.json'));
+});
+
+test('the typing hint in the renderer compares names like the domain does', () => {
+  const pairs: [string, string][] = [
+    ['Brüche', 'brüche'],
+    ['Brüche', 'Bruche'],
+    ['Strasse', 'Straße'],
+    ['Élève', 'eleve'],
+    ['Brüche', 'Dezimalzahlen'],
+    ['Wörter', 'Wörter '],
+  ];
+  for (const [a, b] of pairs) assert.equal(sameText(a, b), sameName(a, b), `${a} / ${b}`);
 });

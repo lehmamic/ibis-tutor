@@ -97,27 +97,33 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ibis.topicStats(kidId),
       ibis.practiceScopes(kidId),
     ]);
-    const topicView: TopicsView = failed(topics) ? NO_TOPICS : topics;
     // Why: no checks here; the engine room checks every file when it reads it (shared/normalize.ts).
-    setData({
-      profile,
-      subjects,
-      appointments,
-      cards,
-      words,
-      tasks,
-      sessions,
-      inbox,
-      goals,
-      plan,
-      worksheets,
-      days,
-      topics: topicView.live,
-      allTopics: topicView.all,
-      liveId: topicView.liveId,
-      material,
-      stats: failed(stats) ? {} : stats,
-      scopes: failed(scopes) ? NO_SCOPES : scopes,
+    setData((previous) => {
+      const lastTopics: TopicsView = previous
+        ? { all: previous.allTopics, live: previous.topics, liveId: previous.liveId }
+        : NO_TOPICS;
+      // Why: a failed read keeps what was shown, so a short hiccup does not empty every topic and scope.
+      const topicView = failed(topics) ? lastTopics : topics;
+      return {
+        profile,
+        subjects,
+        appointments,
+        cards,
+        words,
+        tasks,
+        sessions,
+        inbox,
+        goals,
+        plan,
+        worksheets,
+        days,
+        topics: topicView.live,
+        allTopics: topicView.all,
+        liveId: topicView.liveId,
+        material,
+        stats: failed(stats) ? {} : stats,
+        scopes: failed(scopes) ? (previous?.scopes ?? NO_SCOPES) : scopes,
+      };
     });
   }, [kidId]);
 
