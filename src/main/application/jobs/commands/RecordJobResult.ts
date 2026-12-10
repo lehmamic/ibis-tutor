@@ -1,10 +1,9 @@
 import { z } from 'zod';
 
-import { newSubjectName } from '../../../../shared/views/newSubject.ts';
 import type { MaterialResult } from '../../../domain/material/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, list } from '../../schemas.ts';
-import { decideJob } from '../decide.ts';
+import { autoApproves } from '../autoApproval.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { recognise } from '../recognise.ts';
 import { JOB_ID } from './ApproveJob.ts';
@@ -51,12 +50,10 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
             topics,
           })
         : undefined;
-    // Why only the adult profile: a kid's material must still wait for the parents.
-    const auto = job.kind !== 'worksheet-check' && mode.isAdults() && mode.isAdultProfile(kidId);
+    const auto = autoApproves(mode, kidId, job.kind);
     job.read({ title: material ? title : undefined, result, place }, auto ? null : { adults: mode.isAdults() });
     job.followTopic(topics.canonical(job.state.topicId));
     await jobs.save(job);
-    if (auto) await decideJob(this.deps, kidId, jobId, true, { name: newSubjectName(job.state), color: '' });
     return true;
   }
 }

@@ -24,6 +24,6 @@ export class StartJobRunCommandHandler implements RequestHandler<Input, Job | nu
     job.startRun();
     // Why saved before Claude starts: after a crash the job is still "running" on disk and resumeJobs() starts it again.
     await this.deps.jobs.save(job);
-    return structuredClone(job.state);
+    return { ...structuredClone(job.state), kind: job.kind };
   }
 }

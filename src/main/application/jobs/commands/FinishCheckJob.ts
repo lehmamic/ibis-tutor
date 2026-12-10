@@ -8,7 +8,7 @@ import { JOB_ID } from './ApproveJob.ts';
 const schema = z.object({ kidId, jobId: JOB_ID, title: filledText(120) });
 type Input = z.output<typeof schema>;
 
-export const FinishCheckJobCommand = defineCommand<boolean>()('FinishCheckJob', schema);
+export const FinishCheckJobCommand = defineCommand<boolean>()('FinishCheckJob', schema, { contentLock: () => true });
 
 export class FinishCheckJobCommandHandler implements RequestHandler<Input, boolean> {
   private readonly deps: JobDeps;

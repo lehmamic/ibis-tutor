@@ -293,10 +293,13 @@ test('the event writer check catches hand-written events and lets the allowed pl
   put('infrastructure/ibis/IbisHost.ts', "eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text });\n");
   put('infrastructure/events/JsonlEventLog.ts', 'await saveEvent(kidId, text);\n');
   put('application/behaviors/UnitOfWorkBehavior.ts', 'await this.events.write(kidId, events);\n');
+  put('infrastructure/jobs/Sneaky.ts', "import { eventLog as log } from '../events/JsonlEventLog.ts';\n");
+  put('presentation/compositionRoot.ts', "import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';\n");
   assert.deepEqual(checkEventWriters(dir).sort(), [
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/ibis/PracticeEpisode.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/jobs/JobRunner.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+    'infrastructure/jobs/Sneaky.ts: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)',
     'presentation/x.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });

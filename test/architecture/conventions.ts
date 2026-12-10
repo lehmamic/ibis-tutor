@@ -154,14 +154,23 @@ export const EVENT_WRITERS = [
 ];
 
 const EVENT_WRITE = /\beventLog\.(?:tell|write|keep|requeue)\(|\bevents\.write\(|\b(?:pushEvent|saveEvent)\(/;
+const EVENT_LOG_IMPORT = /\bimport\b[^;]*?["'][^"']*events\/JsonlEventLog(?:\.ts)?["']/;
+const EVENT_LOG_WIRING = 'presentation/compositionRoot.ts';
 const JOB_WRITE = /\bsaveJob\(|\b(?:writeJson|writeFileAtomic)\(\s*jobFile\b/;
 const JOB_FILE_OWNER = 'src/main/infrastructure/jobs/JsonJobRepository.ts';
 
 export function checkEventWriters(mainDir: string): string[] {
   const allowed = (file: string) => EVENT_WRITERS.some((w) => (w.endsWith('/') ? file.startsWith(w) : file === w));
   return tsFiles(mainDir)
-    .filter((file) => !allowed(file) && EVENT_WRITE.test(fs.readFileSync(path.join(mainDir, file), 'utf8')))
-    .map((file) => `${file}: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)`);
+    .filter((file) => !allowed(file))
+    .flatMap((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      if (EVENT_WRITE.test(source))
+        return [`${file}: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)`];
+      if (file !== EVENT_LOG_WIRING && EVENT_LOG_IMPORT.test(source))
+        return [`${file}: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)`];
+      return [];
+    });
 }
 
 export const ONE_JOB_WRITER = {

@@ -19,6 +19,6 @@ We will change a job only through commands sent by the job runner as the app, wi
 - `inbox/<id>.json` has one writer, the job repository in the unit of work. A test checks it.
 - `MaterialRead` comes from the job when its result is recorded; `PracticeInterrupted` comes from the practice when it is finished as recovered.
 - The run steps that tell Ibis nothing (starting a run, failing, closing a worksheet check) are quiet like the app actions of [ADR-006](006-commands-outside-learning-raise-no-events.md) and stand in its `QUIET` table as "step of a running job".
-- The adults' auto-approval now runs in the same command as the result. If it fails, the job fails and can be retried, instead of waiting with a `MaterialRead`.
+- `RecordJobResult` only records Claude's result; the adults' auto-approval follows as its own command, `ApproveJob`. If the approval fails, the job keeps its result and waits, and `approveWaiting` approves it at the next app start.
 - A convention test lists the places that may write events by hand. A new place needs a new ADR.
 - Narrows [ADR-003](003-domain-events.md) and extends [ADR-006](006-commands-outside-learning-raise-no-events.md).

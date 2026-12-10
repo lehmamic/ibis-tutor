@@ -146,17 +146,19 @@ export class JobRunner implements IJobs {
 
   async #outcome(kidId: string, job: Job): Promise<Outcome | null> {
     try {
-      const kind = job.kind ?? (job.file || job.text ? 'material' : 'exercises');
-      if (kind === 'worksheet-check') {
+      if (job.kind === 'worksheet-check') {
         await this.#check(kidId, job);
         return null;
       }
-      const pages = kind === 'material' && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
+      const pages =
+        job.kind === 'material' && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
       const answer =
-        kind === 'material' ? await this.#materialAnswer(kidId, job, pages) : await this.#exercisesAnswer(kidId, job);
+        job.kind === 'material'
+          ? await this.#materialAnswer(kidId, job, pages)
+          : await this.#exercisesAnswer(kidId, job);
       const data = answer.ok ? jsonFromText(answer.text) : null;
       if (!data) return { error: answer.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : answer.error };
-      return kind === 'material'
+      return job.kind === 'material'
         ? { title: text(data.title), result: clean(data, pages), reading: readingOf(data) }
         : { result: clean(data, pages) };
     } catch (e) {
@@ -179,7 +181,9 @@ export class JobRunner implements IJobs {
     } catch (e) {
       if (!(e instanceof KidError)) console.error('[jobs] result not saved', job.id, e);
       await mediator.send(FailJobCommand, { ...ids, error: messageFor(e) });
+      return;
     }
+    await this.#approve(kidId, job.id);
   }
 
   async #check(kidId: string, job: Job): Promise<void> {

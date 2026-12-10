@@ -29,3 +29,12 @@ test('a returned worksheet is never approved by itself', async () => {
   w.mode.adultProfile = KID;
   assert.equal(await w.mediator.send(ApproveJobCommand, { kidId: KID, jobId: 'job-1' }), false);
 });
+
+test('an old job without a kind but with a file is approved like material', async () => {
+  const w = jobMediator({ kind: undefined, file: 'blatt.pdf' });
+  w.actor.actor = 'app';
+  w.mode.adults = true;
+  w.mode.adultProfile = KID;
+  assert.equal(await w.mediator.send(ApproveJobCommand, { kidId: KID, jobId: 'job-1' }), true);
+  assert.equal(w.job().status, 'approved');
+});

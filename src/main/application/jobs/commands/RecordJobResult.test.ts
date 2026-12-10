@@ -74,17 +74,15 @@ test('exercises wait without a word to Ibis', async () => {
   assert.deepEqual(w.raised(), []);
 });
 
-test("the adults' own material is approved at once, without MaterialRead", async () => {
+test("the adults' own material waits for ApproveJob, without MaterialRead", async () => {
   const w = running();
   w.mode.adults = true;
   w.mode.adultProfile = KID;
   await w.record({ reading: { subject: 'fr', topic: 'tp-a' } });
-  assert.equal(w.job().status, 'approved');
-  assert.deepEqual(w.jobContent.added, ['job-1']);
-  assert.deepEqual(
-    w.raised().map((e) => e.type),
-    ['MaterialApproved'],
-  );
+  assert.equal(w.job().status, 'waiting');
+  assert.ok(w.job().result);
+  assert.deepEqual(w.jobContent.added, []);
+  assert.deepEqual(w.raised(), []);
 
   const kid = running();
   kid.mode.adults = true;
