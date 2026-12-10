@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { Task } from '../../../shared/views/content.ts';
-import { checkWord } from '../../domain/practice/checkAnswer.ts';
+import { checkWord } from '../practice/checkAnswer.ts';
 import { pickTasks, wordTask } from './pick.ts';
+import type { Task } from './types.ts';
 
 test('a flashcard task accepts every right answer', () => {
   const task = wordTask({ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère|la maman' });

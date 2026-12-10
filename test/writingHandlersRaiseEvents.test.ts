@@ -339,6 +339,7 @@ const QUIET: Record<
   'ibis/StartIbisPractice': "Ibis' own action",
   'ibis/TalkSay': "Ibis' own action",
   'ibis/WriteNote': "Ibis' own action",
+  'ibis/HandOverIbisEvents': "Ibis' own action",
   'ibis/OpenPage': "Ibis' own action",
   'ibis/AskDays': "Ibis' own action",
   'ibis/AskTopics': "Ibis' own action",

@@ -312,7 +312,7 @@ test('test mode: one try, no feedback until the end, saved as practice test', as
 
 test('an interrupted practice is saved at the next start', async () => {
   await setUp();
-  const { takeEvents } = await import('../src/main/infrastructure/events/eventFile.ts');
+  const { takeEvents } = await import('./helpers/events.ts');
   await takeEvents(KID);
   const { host, show } = await practiceWith({ subjectId: 'fr' });
   await show({ taskId: 't-1' });
@@ -329,7 +329,7 @@ test('an interrupted practice is saved at the next start', async () => {
 
 test('after an interruption Ibis is told to go on in the same scope: a goal stays a goal', async () => {
   await setUp();
-  const { takeEvents } = await import('../src/main/infrastructure/events/eventFile.ts');
+  const { takeEvents } = await import('./helpers/events.ts');
   await takeEvents(KID);
   await storage.writeKidFile(KID, 'goals.json', [
     { id: 'g-1', title: 'Familie', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },

@@ -2,6 +2,7 @@ import { liveTopics } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import { sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
+import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -22,13 +23,17 @@ const sheetBrief = (topics: readonly TopicProps[], tasks: readonly TaskRef[], w:
   topicId: sheetTopic(topics, w, tasks)?.id,
 });
 
-export async function talkOverview(deps: IbisDeps, kidId: string, page: string): Promise<object> {
+export async function talkOverview(
+  deps: IbisDeps,
+  kidId: string,
+  page: string,
+): Promise<{ overview: object; events: IbisEvent[] }> {
   const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan] = await Promise.all([
     deps.profiles.read(kidId),
     deps.subjects.read(kidId),
     deps.record.recentSessions(kidId, LAST_SESSIONS),
     deps.journal.read(kidId, JOURNAL_LINES),
-    deps.ibisEvents.take(kidId),
+    deps.ibisEvents.peek(kidId),
     deps.sheets.worksheets.list(kidId),
     deps.topics.read(kidId),
     deps.goals.read(kidId),
@@ -38,7 +43,7 @@ export async function talkOverview(deps: IbisDeps, kidId: string, page: string):
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
-  return {
+  const overview = {
     page,
     kid: {
       nickname: kid.nickname,
@@ -70,6 +75,7 @@ export async function talkOverview(deps: IbisDeps, kidId: string, page: string):
     journal: journal.map((j) => `${j.at.slice(0, 10)} ${j.kind}: ${j.text}`),
     newEvents: events.map((e) => e.text),
   };
+  return { overview, events };
 }
 
 export async function worksheetList(deps: IbisDeps, kidId: string): Promise<object> {

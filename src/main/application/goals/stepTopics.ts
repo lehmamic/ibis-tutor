@@ -7,15 +7,6 @@ import type { TopicProps } from '../../domain/topics/types.ts';
 
 type GoalTopics = { topicIds?: string[] };
 
-export const liveIds = (topics: TopicProps[], subject: string, ids: (string | undefined)[]): string[] => [
-  ...new Set(
-    ids
-      .map((id) => canonical(topics, id))
-      .filter((t): t is TopicProps => t?.subject === subject)
-      .map((t) => t.id),
-  ),
-];
-
 // Why both sides follow merges: a goal that still holds an old id (a merge stopped halfway) keeps working.
 export const stepTopicOf = (topics: TopicProps[], goal: GoalTopics, id: string | undefined): string | undefined => {
   const t = canonical(topics, id);

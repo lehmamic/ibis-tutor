@@ -1,5 +1,6 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
+import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisHost, PracticeBegin } from '../../application/abstractions/IIbisSessions.ts';
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
@@ -34,6 +35,7 @@ export type HostDeps = {
   server: ServerLike;
   model?: string;
   recheckClaude?: () => void;
+  handOver?: (events: IbisEvent[]) => Promise<void>;
 };
 
 // Why one map for the process: like the episodes in IbisServer, a host is found by its kid wherever it was made
@@ -118,6 +120,7 @@ export class IbisHost implements IIbisHost {
       model: this.deps.model,
       onTurnEnd: (ok, error) => {
         ep.turnEnded(ok, error);
+        this.handOverEvents(ep, ok);
         this.afterTurn(ep);
       },
       onExit: (error) => {
@@ -142,6 +145,15 @@ export class IbisHost implements IIbisHost {
     toJournal(this.kidId, ep.id).catch((e) =>
       appLogger.warn('ibis', 'journal.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
     );
+  }
+
+  // Why only after a good turn: a turn that failed may have lost the overview, so its events come again in the next.
+  // Why not while warm: a warm talk may be thrown away before the kid sees it, so it keeps its events until it is the talk.
+  private handOverEvents(ep: TalkEpisode, ok: boolean): void {
+    if (ep === this.warm) return;
+    const events = ep.takeShownEvents();
+    if (!ok || !events.length || !this.deps.handOver) return;
+    this.deps.handOver(events).catch((e) => appLogger.warn('ibis', 'events.notHandedOver', { kid: this.kidId }, e));
   }
 
   private afterTurn(ep: TalkEpisode): void {

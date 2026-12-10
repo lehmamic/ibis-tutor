@@ -7,7 +7,7 @@ import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 await useTempIbisHome('ibis-event-log-');
 // Why: these tests write to the disk for real (fsync), like the app.
 delete process.env.IBIS_FSYNC;
-const { takeEvents } = await import('./eventFile.ts');
+const { takeEvents } = await import('../../../../test/helpers/events.ts');
 const { JsonlEventLog } = await import('./JsonlEventLog.ts');
 const KID = 'kim-events';
 

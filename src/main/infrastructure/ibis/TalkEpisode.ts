@@ -1,5 +1,6 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
+import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { ITalkEpisode } from '../../application/abstractions/IIbisSessions.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
 import { Episode } from './Episode.ts';
@@ -19,6 +20,7 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
   hasNote = false;
   notedUntil = 0;
   lastKid = 0;
+  #shownEvents: IbisEvent[] = [];
 
   constructor(kidId: string, hooks: TalkHooks) {
     super(kidId);
@@ -47,6 +49,17 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
 
   openPage(page: IbisPage, focus?: string): boolean {
     return this.hooks.onOpenPage(page, focus);
+  }
+
+  // Why replace: a second overview in the same turn shows all events of the first one again.
+  eventsShown(events: IbisEvent[]): void {
+    this.#shownEvents = [...events];
+  }
+
+  takeShownEvents(): IbisEvent[] {
+    const events = this.#shownEvents;
+    this.#shownEvents = [];
+    return events;
   }
 
   get needsNote(): boolean {

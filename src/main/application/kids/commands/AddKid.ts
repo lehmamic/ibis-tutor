@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { clampMinutes } from '../../../domain/kids/KidProfile.ts';
+import { kidIdPrefix, KidProfile } from '../../../domain/kids/KidProfile.ts';
 import type { Profile, Subject } from '../../../domain/kids/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { text } from '../../schemas.ts';
@@ -30,35 +30,22 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
 
   async handle(input: Input): Promise<Profile> {
     const nickname = input.nickname || 'Neues Kind';
-    const id =
-      (nickname
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'kid') +
-      '-' +
-      Date.now().toString(36);
-    const profile: Profile = {
-      id,
+    const { state: profile } = KidProfile.create({
+      id: this.deps.ids.newId(kidIdPrefix(nickname)),
+      created: this.deps.clock.now(),
       nickname,
       avatar: checkAvatar(input.avatar),
-      age: Number(input.age) || 11,
+      age: input.age,
       grade: input.grade,
       goal: input.goal,
-      maxMinutes: clampMinutes(Number(input.maxMinutes) || 30),
-      freeDays: [3, 6],
-      stars: 0,
-      streak: 0,
-      lastDay: null,
-      badges: [],
-      created: this.deps.clock.now(),
-    };
+      maxMinutes: input.maxMinutes,
+    });
     const ticked = Array.isArray(input.subjects) ? input.subjects : [];
     const chosen: Subject[] = ticked
       .filter((s): s is string => typeof s === 'string' && Object.hasOwn(SUBJECT_TEMPLATES, s))
       .map((s) => ({ id: s, ...SUBJECT_TEMPLATES[s], book: '', level: 1, stumblingBlocks: [], material: 0 }));
     await this.deps.profiles.create(profile);
-    await this.deps.subjects.create(id, chosen);
+    await this.deps.subjects.create(profile.id, chosen);
     return profile;
   }
 }

@@ -1,10 +1,10 @@
+import { pickTasks } from '../../domain/content/pick.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { makeVariant, type VariantInput } from '../../domain/content/variant.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { inScope, oneTopic, practiceScope, sameTopic, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
-import { pickTasks } from '../content/pick.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 
 export type NewWorksheet = {

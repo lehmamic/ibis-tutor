@@ -7,25 +7,25 @@ import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { type Mediator, messageFor } from '../../application/abstractions/Mediator.ts';
+import { autoApproves } from '../../application/jobs/autoApproval.ts';
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
 import { FailJobCommand } from '../../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand } from '../../application/jobs/commands/FinishCheckJob.ts';
 import { RecordJobResultCommand } from '../../application/jobs/commands/RecordJobResult.ts';
 import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.ts';
+import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExercisesPrompt.ts';
+import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
 import type { Reading } from '../../application/jobs/recognise.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
 import { KidError } from '../../domain/KidError.ts';
-import type { Profile, Subject } from '../../domain/kids/types.ts';
+import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
-import { liveScope, liveTopics, sameTopic } from '../../domain/topics/scope.ts';
-import { canonical } from '../../domain/topics/Topic.ts';
-import type { TopicProps } from '../../domain/topics/types.ts';
 import { Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { jsonFromText } from '../claude/claude.ts';
 import { clean } from '../claude/clean.ts';
-import { kidExists, kidFolder, listKids, readKidFile, recentSessions } from '../persistence/storage.ts';
+import { kidExists, kidFolder, listKids } from '../persistence/storage.ts';
 import { readWorksheet } from '../worksheets/JsonWorksheetRepository.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
 import { inbox, readJob } from './JsonJobRepository.ts';
@@ -101,10 +101,9 @@ export class JobRunner implements IJobs {
     if (!this.deps.mode.isAdults()) return 0;
     let approved = 0;
     for (const kid of await listKids()) {
-      // Why: older profiles of the folder are not used in this mode.
-      if (!this.deps.mode.isAdultProfile(kid.id)) continue;
       for (const job of await inbox(kid.id)) {
-        if (job.status !== 'waiting' || job.kind === 'worksheet-check') continue;
+        if (job.status !== 'waiting' || !autoApproves(this.deps.mode, kid.id, MaterialJob.restore(kid.id, job).kind))
+          continue;
         if (await this.#approve(kid.id, job.id)) approved++;
       }
     }
@@ -162,12 +161,10 @@ export class JobRunner implements IJobs {
         await this.#check(kidId, job);
         return null;
       }
-      const pages =
-        job.kind === 'material' && !job.text ? await materialPages(kidId, await materialFiles(kidId, job)) : 1;
-      const answer =
+      const { answer, pages } =
         job.kind === 'material'
-          ? await this.#materialAnswer(kidId, job, pages)
-          : await this.#exercisesAnswer(kidId, job);
+          ? await this.#materialAnswer(kidId, job)
+          : { answer: await this.#exercisesAnswer(kidId, job), pages: 1 };
       const data = answer.ok ? jsonFromText(answer.text) : null;
       if (!data) return { error: answer.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : answer.error };
       return job.kind === 'material'
@@ -244,42 +241,21 @@ export class JobRunner implements IJobs {
     );
   }
 
-  async #materialAnswer(kidId: string, job: Job, pages: number): Promise<ClaudeReply> {
+  async #materialAnswer(kidId: string, job: Job): Promise<{ answer: ClaudeReply; pages: number }> {
+    const { mediator, claude } = this.deps;
     const folder = kidFolder(kidId);
-    const subjects: Subject[] = await readKidFile(kidId, 'subjects.json', []);
-    const goals = (await readKidFile(kidId, 'goals.json', [])).filter((g) => g.status === 'active');
-    const all: TopicProps[] = await readKidFile(kidId, 'topics.json', []);
-    // Why: merged topics are only pointers, Claude must never see them.
-    const topics = liveTopics(all);
-    const context = JSON.stringify({
-      subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
-      topics: topics.map((t) => ({
-        id: t.id,
-        subject: t.subject,
-        name: t.name,
-        ...(t.status === 'done' ? { done: true } : {}),
-      })),
-      goals: goals.map((g) => ({
-        id: g.id,
-        title: g.title,
-        subject: g.subject,
-        date: g.targetDate,
-        // Why `all`, not `topics`: a merged id must lead on to the topic it went into.
-        ...(g.topicIds?.length && liveScope(all, g.topicIds).length
-          ? { topicIds: liveScope(all, g.topicIds) }
-          : { notes: g.topics }),
-      })),
-    });
-    const prompt = `${context}${chosenText(job)}\n\n`;
-    const ask = this.deps.claude;
-    if (job.text)
-      return ask.ask({
+    const material = await mediator.send(GetMaterialPromptQuery, { kidId, jobId: job.id });
+    const prompt = `${JSON.stringify(material.context)}${chosenText(job)}\n\n`;
+    if (job.text) {
+      const answer = await claude.ask({
         instructions: MATERIAL_INSTRUCTIONS,
         prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
         folder,
         tools: ['Skill'],
       });
-    const files = await materialFiles(kidId, job);
+      return { answer, pages: 1 };
+    }
+    const files = material.files.map((f) => path.basename(f));
     for (const file of files) {
       try {
         await fs.access(path.join(folder, 'material', file));
@@ -291,8 +267,9 @@ export class JobRunner implements IJobs {
         );
       }
     }
+    const pages = await materialPages(kidId, files);
     const list = files.map((f) => 'material/' + f).join('\n');
-    return ask.ask({
+    const answer = await claude.ask({
       instructions: MATERIAL_INSTRUCTIONS,
       prompt:
         files.length > 1
@@ -302,61 +279,16 @@ export class JobRunner implements IJobs {
       tools: ['Read', 'Skill'],
       timeLimitMs: materialTime(pages),
     });
+    return { answer, pages };
   }
 
   async #exercisesAnswer(kidId: string, job: Job): Promise<ClaudeReply> {
-    const subjects: Subject[] = await readKidFile(kidId, 'subjects.json', []);
-    const subject = subjects.find((s) => s.id === job.subjectId);
-    if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');
-    const profile = await readKidFile(kidId, 'profile.json', {} as Profile);
-    const all: TopicProps[] = await readKidFile(kidId, 'topics.json', []);
-    const topic = canonical(all, job.topicId);
-    if (job.topicId && !topic) throw new KidError('Das Thema gibt es nicht mehr.');
-    const fits = (x: { subject: string; topicId?: string }) =>
-      x.subject === subject.id && (!topic || sameTopic(all, x.topicId, topic.id));
-    const words = (await readKidFile(kidId, 'words.json', [])).filter(fits).slice(0, 60);
-    const tasks = (await readKidFile(kidId, 'tasks.json', [])).filter(fits).slice(0, 20);
-    const blocks = topic ? await topicBlocks(kidId, subject, topic.id, all) : subject.stumblingBlocks;
-    const prompt = JSON.stringify({
-      subject: subject.name,
-      ...(topic ? { topic: topic.name } : {}),
-      stumblingBlocks: blocks,
-      words: words.map((w) => [w.question, w.answer]),
-      earlierTasks: tasks.map((t) => t.question),
-    });
+    const { age, ...prompt } = await this.deps.mediator.send(GetExercisesPromptQuery, { kidId, jobId: job.id });
     return this.deps.claude.ask({
-      instructions: exercisesInstructions(profile.age || 11, topic?.name),
-      prompt,
+      instructions: exercisesInstructions(age, prompt.topic),
+      prompt: JSON.stringify(prompt),
       folder: kidFolder(kidId),
       tools: ['Skill'],
     });
   }
-}
-
-async function materialFiles(kidId: string, job: Job): Promise<string[]> {
-  const entry = job.materialId
-    ? (await readKidFile(kidId, 'material.json', [])).find((e) => e.id === job.materialId)
-    : undefined;
-  const files = (entry?.files.length ? entry.files : job.file ? [job.file] : []).map((f) => path.basename(f));
-  if (!files.length) throw new KidError('Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.');
-  return files;
-}
-
-async function topicBlocks(kidId: string, subject: Subject, topicId: string, topics: TopicProps[]): Promise<string[]> {
-  const [tasks, words, sessions] = await Promise.all([
-    readKidFile(kidId, 'tasks.json', []),
-    readKidFile(kidId, 'words.json', []),
-    recentSessions(kidId, 30),
-  ]);
-  const inTopic = (id?: string) => sameTopic(topics, id, topicId);
-  const fromMaterial = (await inbox(kidId))
-    .filter((j) => j.status === 'approved' && inTopic(j.topicId))
-    .flatMap((j) => j.result?.stumblingBlocks ?? [])
-    .filter((b) => subject.stumblingBlocks.includes(b));
-  const ids = new Set([...tasks, ...words].filter((x) => inTopic(x.topicId)).map((x) => x.id));
-  const fromPractice = sessions
-    .flatMap((s) => s.tasks)
-    .filter((x) => !x.correct && x.tag && ids.has(x.taskId ?? x.wordId ?? ''))
-    .map((x) => x.tag!);
-  return [...new Set([...fromMaterial, ...fromPractice])].slice(0, 6);
 }

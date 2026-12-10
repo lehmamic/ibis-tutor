@@ -1,5 +1,6 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TutorView } from '../../../shared/views/ibis.ts';
+import type { IbisEvent } from './IIbisEvents.ts';
 
 export type PracticePart = Omit<TutorView, 'id' | 'status' | 'error' | 'coach' | 'kidQuestion'>;
 
@@ -25,6 +26,7 @@ export interface ITalkEpisode {
   showForm(text: string, form: IbisForm): boolean;
   openPage(page: IbisPage, focus?: string): boolean;
   noted(): Promise<void>;
+  eventsShown(events: IbisEvent[]): void;
 }
 
 export interface IIbisHost {

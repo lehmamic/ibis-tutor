@@ -9,7 +9,7 @@ import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 await useTempIbisHome('ibis-review-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const learning = {
-  ...(await import('../src/main/infrastructure/events/eventFile.ts')),
+  ...(await import('./helpers/events.ts')),
   ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
   ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
   ...(await import('../src/main/infrastructure/system/ids.ts')),

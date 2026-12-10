@@ -11,6 +11,7 @@ import {
   scopeEnough,
   scopeItems,
   scopeWays,
+  subjectScope,
 } from './scope.ts';
 
 const topics = [
@@ -114,4 +115,14 @@ test('two ids are the same topic when they lead to the same live topic', () => {
   assert.equal(sameTopic(topics, 'tp-old', 'tp-a'), true);
   assert.equal(sameTopic(topics, 'tp-a', 'tp-b'), false);
   assert.equal(sameTopic(topics, 'tp-gone', 'tp-gone'), false);
+});
+
+test('the subject scope follows merges, keeps only topics of the subject and drops unknown ids and repeats', () => {
+  const book = [
+    { id: 'a', subject: 'fr' },
+    { id: 'old', subject: 'fr', mergedInto: 'a' },
+    { id: 'm', subject: 'ma' },
+  ];
+  assert.deepEqual(subjectScope(book, 'fr', ['old', 'a', 'm', 'gone', undefined]), ['a']);
+  assert.deepEqual(subjectScope(book, 'ma', ['m', 'm']), ['m']);
 });

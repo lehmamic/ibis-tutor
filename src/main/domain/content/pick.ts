@@ -1,4 +1,4 @@
-import type { Task, Word } from '../../domain/content/types.ts';
+import type { Task, Word } from './types.ts';
 
 export function wordTask(word: Word): Task {
   return {

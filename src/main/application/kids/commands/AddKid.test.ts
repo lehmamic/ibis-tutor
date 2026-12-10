@@ -21,3 +21,13 @@ test('adding a kid needs the parents and makes the ticked subjects only', async 
     ['fr'],
   );
 });
+
+test('a new kid gets its id from the id generator, named after the nickname, and its start from the clock', async () => {
+  const w = appMediator();
+  w.actor.parentsOpen = true;
+  const lea = await w.mediator.send(AddKidCommand, { nickname: 'Lea' });
+  assert.equal(lea.id, 'lea-1');
+  assert.equal(lea.created, '2026-12-07T10:00:00.000Z');
+  assert.deepEqual([lea.age, lea.maxMinutes, lea.stars, lea.badges], [11, 30, 0, []]);
+  assert.equal((await w.mediator.send(AddKidCommand, { nickname: '!!' })).id, 'kid-2');
+});
