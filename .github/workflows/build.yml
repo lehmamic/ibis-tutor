@@ -58,6 +58,8 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
 
       - name: No signing on this system yet

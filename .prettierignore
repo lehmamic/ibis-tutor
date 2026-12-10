@@ -1,0 +1,12 @@
+# Prettier formats the code and the config files (ADR 007). It also skips everything in .gitignore.
+# Prose stays as it is written: Markdown (docs, ADRs, skills) is not reformatted.
+*.md
+# Not our code or generated: vendored skills, the old prototype and reference pages, lock files, pictures.
+.agents/
+prototype/
+reference/
+resources/
+package-lock.json
+skills-lock.json
+# Break rules on purpose for the architecture tests; the tests read their text.
+test/fixtures/
