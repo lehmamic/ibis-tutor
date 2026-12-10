@@ -1,3 +1,9 @@
+import type { NextExamView } from './plan.ts';
+
+export type ResultBand = 'good' | 'ok' | 'weak';
+
+export type TopicPart = { tag: string; count: number; rate: number | null; band: ResultBand | null };
+
 export type TopicStat = {
   taskIds: string[];
   wordIds: string[];
@@ -7,7 +13,12 @@ export type TopicStat = {
   lastActive: string;
   current: boolean;
   rate: number | null;
-  tagRates: Record<string, number | null>;
+  band: ResultBand | null;
+  parts: TopicPart[];
+  knownWords: number;
+  nextExam?: NextExamView;
+  makingExercises: boolean;
+  tile: boolean;
 };
 
 export type TopicStatsView = Record<string, TopicStat>;

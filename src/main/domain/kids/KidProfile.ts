@@ -2,14 +2,16 @@ import { Progress } from '../progress/Progress.ts';
 import type { ProfileChanged } from './events.ts';
 import type { Profile } from './types.ts';
 
-export const clampMinutes = (minutes: number): number => Math.min(120, Math.max(10, minutes));
+export const MIN_DAY_MINUTES = 10;
+export const MAX_DAY_MINUTES = 120;
+export const clampMinutes = (minutes: number): number => Math.min(MAX_DAY_MINUTES, Math.max(MIN_DAY_MINUTES, minutes));
 
 export const DEFAULT_AGE = 11;
 export const DEFAULT_MINUTES = 30;
 export const DEFAULT_FREE_DAYS = [3, 6];
 const ID_PREFIX_LENGTH = 20;
-const MIN_AGE = 6;
-const MAX_AGE = 120;
+export const MIN_AGE = 6;
+export const MAX_AGE = 120;
 
 const validAge = (value: unknown): number | undefined => {
   const age = Number(value);

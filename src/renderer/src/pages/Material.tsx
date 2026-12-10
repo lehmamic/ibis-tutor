@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
-import { MATERIAL_ACCEPT } from '../../../shared/contracts/material.ts';
+import { MATERIAL_ACCEPT, MAX_MATERIAL_TEXT, MIN_MATERIAL_TEXT } from '../../../shared/contracts/material.ts';
 import { Icon, Layers, Upload, X } from '../components/Icon.tsx';
 import { InboxList } from '../components/InboxList.tsx';
 import {
@@ -129,12 +129,12 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
                 rows={3}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                maxLength={4000}
+                maxLength={MAX_MATERIAL_TEXT}
                 placeholder="z.B. Dezimalzahlen: Stellenwerte bis Tausendstel, Beispiel 3.456 = 3 E + 4 z + 5 h + 6 t"
               />
             </Field>
             <Row>
-              <Button type="submit" $small disabled={text.trim().length < 10}>
+              <Button type="submit" $small disabled={text.trim().length < MIN_MATERIAL_TEXT}>
                 An Ibis schicken
               </Button>
             </Row>

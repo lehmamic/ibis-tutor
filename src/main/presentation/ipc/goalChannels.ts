@@ -5,7 +5,7 @@ import { DeleteAppointmentCommand } from '../../application/goals/commands/Delet
 import { RemoveGoalCommand } from '../../application/goals/commands/RemoveGoal.ts';
 import { UpdateGoalCommand } from '../../application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand } from '../../application/goals/commands/UpdatePlanStep.ts';
-import { GetTodaySummaryQuery } from '../../application/goals/queries/GetTodaySummary.ts';
+import { GetPlanViewQuery } from '../../application/goals/queries/GetPlanView.ts';
 import { fields, id, type Register, sendFromWindow } from './channels.ts';
 
 export function registerGoalChannels(register: Register, mediator: Mediator): void {
@@ -19,7 +19,7 @@ export function registerGoalChannels(register: Register, mediator: Mediator): vo
     const { status, date, medium } = fields(change);
     return sendFromWindow(mediator, UpdatePlanStepCommand, { kidId, stepId, status, date, medium });
   });
-  register('today:summary', (kidId) => mediator.send(GetTodaySummaryQuery, { kidId: id(kidId) }));
+  register('plan:view', (kidId) => mediator.send(GetPlanViewQuery, { kidId: id(kidId) }));
   register('goals:addAppointment', (kidId, appointment) =>
     mediator.send(AddAppointmentCommand, { ...fields(appointment), kidId: id(kidId) }),
   );

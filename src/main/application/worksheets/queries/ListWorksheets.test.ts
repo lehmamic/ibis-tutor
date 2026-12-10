@@ -36,3 +36,26 @@ test('a listed sheet belongs to the topic its tasks have now, also after its mat
   assert.deepEqual(current, { 'ws-a': 'tp-a', 'ws-moved': 'tp-b', 'ws-mixed': undefined });
   assert.equal(list.find((s) => s.id === 'ws-moved')?.topicId, 'tp-a', 'the printed topic stays');
 });
+
+test('a listed sheet says whether it is open and, once checked, its score', async () => {
+  const { topics } = goalDeps();
+  topics.topics.push(topic('tp-a'));
+  const worksheets = new InMemoryWorksheetRepository();
+  worksheets.files.set('ws-open', sheet('ws-open', [1, 2, 3, 4]));
+  worksheets.files.set('ws-done', {
+    ...sheet('ws-done', [1, 2, 3, 4]),
+    status: 'checked',
+    check: [
+      { n: 1, read: 'a', correct: true },
+      { n: 2, read: 'b', correct: false },
+      { n: 3, read: 'c', correct: null },
+      { n: 4, read: 'd', correct: true },
+    ],
+  });
+  const content = new InMemoryContentRepository();
+  const list = await new ListWorksheetsQueryHandler({ worksheets, topics, content }).handle({ kidId: 'kim' });
+  const open = list.find((s) => s.id === 'ws-open')!;
+  const done = list.find((s) => s.id === 'ws-done')!;
+  assert.deepEqual([open.open, open.score], [true, undefined]);
+  assert.deepEqual([done.open, done.score], [false, { right: 2, total: 3, unsure: 1 }]);
+});

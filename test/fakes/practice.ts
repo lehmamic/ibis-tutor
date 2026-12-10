@@ -390,7 +390,7 @@ export function practiceWithPlan(stepKind = 'practice') {
   const question = (v: { task?: { question: unknown[] } } | null | undefined) => String(v?.task?.question[0]);
   const answer = async (right: boolean) => {
     let r = await send(SubmitAnswerCommand, { kidId: KID, text: right ? 'sol-' + question(await view()) : 'nein' });
-    while (r.view?.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
+    while (r.answer?.view.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
     return r;
   };
   const view = async () =>

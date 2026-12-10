@@ -236,7 +236,8 @@ test('a practice by itself saves flashcards in the engine room, without losing w
     const big = view.task.question.find((q) => typeof q === 'object' && 'big' in q) as { big: string };
     const right = big.big === 'die Mutter';
     for (let t = 0; t < 2; t++) {
-      view = (await kid.send(SubmitAnswerCommand, { kidId: KID, text: right ? 'la mère' : 'falsch' })).view ?? null;
+      view =
+        (await kid.send(SubmitAnswerCommand, { kidId: KID, text: right ? 'la mère' : 'falsch' })).answer?.view ?? null;
       if (view!.task!.state !== 'retry') break;
     }
     if (view!.hasNext) view = await kid.send(NextTaskCommand, { kidId: KID });

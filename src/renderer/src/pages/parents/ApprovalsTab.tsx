@@ -23,9 +23,7 @@ export function ApprovalsTab({ kids }: { kids: Profile[] }) {
 
 function KidInbox() {
   const { profile, inbox } = useKid();
-  const open = inbox.filter(
-    (j) => j.kind !== 'worksheet-check' && (j.status === 'waiting' || j.status === 'running' || j.status === 'failed'),
-  );
+  const open = inbox.filter((j) => j.actions.openForParents);
   return (
     <Sheet>
       <Row>

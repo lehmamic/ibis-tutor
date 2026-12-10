@@ -29,10 +29,10 @@ test('the screen never holds the solution of an open task', async () => {
   assert.equal(v?.task?.solution, undefined);
   assert.equal(v?.task?.explain, undefined);
   assert.ok(!JSON.stringify(v).includes('sol-'));
-  const retry = (await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' })).view!;
+  const retry = (await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' })).answer!.view;
   assert.equal(retry.task?.state, 'retry');
   assert.ok(!JSON.stringify(retry).includes('sol-'));
-  const shown = (await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' })).view!;
+  const shown = (await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' })).answer!.view;
   assert.equal(shown.task?.state, 'shown');
   assert.equal(shown.task?.solution, 'sol-' + w.question(v));
 });
@@ -42,7 +42,7 @@ test('an answer after the task is over counts nothing', async () => {
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
   await w.answer(true);
   const late = await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
-  assert.deepEqual([late.outcome.counted, late.view?.task?.attempts], [false, 1]);
+  assert.deepEqual([late.outcome.counted, late.answer?.view.task?.attempts], [false, 1]);
 });
 
 test('no practice, no answer', async () => {
@@ -71,7 +71,7 @@ test('with Ibis: an answer goes only to the practice it was given in', async () 
     text: 'sol-a1',
     startedAt: '2026-12-07T09:00:00.000Z',
   });
-  assert.deepEqual([r.outcome.ok, r.view], [true, undefined]);
+  assert.deepEqual([r.outcome.ok, r.answer], [true, undefined]);
   w.actor.actor = 'app';
   const end = await w.send(FinishPracticeCommand, {
     kidId: KID,

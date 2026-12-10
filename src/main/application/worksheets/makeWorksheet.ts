@@ -99,23 +99,13 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     goalId: input.wholeSubject ? undefined : goalId,
     stepId: input.stepId,
     ...(topic ? { topicId: topic.id } : {}),
-    title:
-      String(input.title || '')
-        .trim()
-        .slice(0, 80) || subject.name,
-    ...(input.focus?.length
-      ? {
-          focus: input.focus
-            .map((f) => String(f).trim().slice(0, 60))
-            .filter(Boolean)
-            .slice(0, 10),
-        }
-      : {}),
+    title: input.title || subject.name,
+    ...(input.focus?.length ? { focus: input.focus } : {}),
     test: !!input.test,
     tasks,
     created: deps.clock.now(),
   });
-  await deps.files.savePdf(kidId, sheet.state, { subjectName: subject.name, minutes: input.minutes });
+  await deps.files.addPdf(kidId, sheet.state, { subjectName: subject.name, minutes: input.minutes });
   deps.worksheets.add(sheet);
   return sheet;
 }

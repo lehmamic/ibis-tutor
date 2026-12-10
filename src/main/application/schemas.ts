@@ -56,6 +56,10 @@ export const optionalList = (max: number, n: number) =>
         : undefined,
     )
     .meta({ ...STRINGS, maxItems: max });
+export const filledList = (max: number, n: number) =>
+  optionalList(max, n)
+    .transform((v) => v?.filter(Boolean))
+    .meta({ ...STRINGS, maxItems: max });
 export const list = (max: number, n: number) =>
   optionalList(max, n)
     .transform((v) => v ?? [])
@@ -77,5 +81,15 @@ export const requiredText = (n: number) =>
     .transform((s) => s.slice(0, n));
 
 export const strictOneOf = <const T extends readonly [string, ...string[]]>(values: T) => z.enum(values);
+
+// Why: a check whose message is for the kid marks its issue, so the validation turns it into a kid message.
+const FOR_KID = { forKid: true } as const;
+export const forKid = (message: string) => ({ message, params: FOR_KID });
+export const kidIssue = (ctx: z.RefinementCtx, message: string) =>
+  ctx.addIssue({ code: 'custom', message, params: FOR_KID });
+export const isKidIssue = (issue: { code: string; params?: unknown }): boolean =>
+  issue.code === 'custom' && (issue.params as { forKid?: unknown } | undefined)?.forKid === true;
+
+export const password = z.unknown().transform((v) => (typeof v === 'string' ? v : ''));
 
 export const token = z.string().regex(/^\w{1,100}$/, 'a token is a word');

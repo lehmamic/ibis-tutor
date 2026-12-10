@@ -51,7 +51,16 @@ export type MaterialResult = {
   goals: string[];
 };
 
-export type InboxJob = Job & { newSubject: string };
+export type JobActionsView = {
+  correct: boolean;
+  decide: 'approve' | 'retry' | null;
+  retry: boolean;
+  withdrawFailed: boolean;
+  waitsForParents: boolean;
+  openForParents: boolean;
+};
+
+export type InboxJob = Job & { newSubject: string; actions: JobActionsView };
 
 export type Job = {
   id: string;

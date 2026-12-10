@@ -30,3 +30,8 @@ export function dueWords<W extends { id: string }>(
     .sort((a, b) => box(a) - box(b));
   return [...due, ...fresh, ...rest].slice(0, count);
 }
+
+// Why box 2: a word answered right twice in a row, on two different days, counts as known.
+export const KNOWN_BOX = 2;
+
+export const isKnown = (card: Card | undefined): boolean => (card?.box ?? 0) >= KNOWN_BOX;
