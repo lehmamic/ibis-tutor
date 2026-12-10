@@ -8,7 +8,10 @@ import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
+import { topicActivity } from '../topicActivity.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
+
+type Deps = Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'clock' | 'sessions' | 'materials' | 'jobs' | 'subjects'>;
 
 // Why 21: a kid gets a new topic about every two weeks, so a topic nobody touched for three weeks is not
 // current any more.
@@ -49,9 +52,9 @@ type Input = z.output<typeof schema>;
 export const GetTopicStatsQuery = defineQuery<TopicStatsView>()('GetTopicStats', schema);
 
 export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicStatsView> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'clock'>;
+  private readonly deps: Deps;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'clock'>) {
+  constructor(deps: Deps) {
     this.deps = deps;
   }
 
@@ -60,7 +63,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
-      this.deps.usage.activity(kidId),
+      topicActivity(this.deps, kidId),
     ]);
     const all = book.list();
     const today = this.deps.clock.today();

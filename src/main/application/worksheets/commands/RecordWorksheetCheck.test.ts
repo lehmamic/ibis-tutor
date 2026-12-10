@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { photoAnswer, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { ClarifyWorksheetItemCommand } from './ClarifyWorksheetItem.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 import { RecordWorksheetCheckCommand } from './RecordWorksheetCheck.ts';
@@ -12,9 +12,12 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
   const { w, ws, mediator, raised } = worksheetMediator();
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
   assert.equal(sheet.stepId, undefined);
-  const items = sheet.tasks.map((_, i) => ({ n: i + 1, read: 'x', correct: i === 0 ? null : i % 2 === 1 }));
+  const answer = photoAnswer(
+    sheet,
+    sheet.tasks.map((_, i) => (i === 0 ? null : i % 2 === 1)),
+  );
   w.actor.actor = 'app';
-  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items });
+  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
   assert.equal(count?.unsure.length, 1);
   const saved = ws.worksheets.files.get(sheet.id)!;
   assert.deepEqual([saved.status, saved.stepId, saved.goalId], ['checked', 's-1', 'g-1']);
@@ -24,7 +27,7 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
   assert.equal(w.progress.profile.stars, count!.right * 15);
   assert.ok(raised().includes('WorksheetChecked'));
   assert.equal(
-    await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items }),
+    await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer }),
     null,
     'checked once only',
   );
@@ -46,11 +49,14 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
 test('a check that fails after the session is made saves no session and leaves the sheet unchecked', async () => {
   const { w, ws, mediator } = worksheetMediator();
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
-  const items = sheet.tasks.map((_, i) => ({ n: i + 1, read: 'x', correct: true }));
+  const answer = photoAnswer(
+    sheet,
+    sheet.tasks.map(() => true),
+  );
   w.actor.actor = 'app';
   w.progress.load = () => Promise.reject(new Error('disk full'));
   await assert.rejects(
-    mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items }),
+    mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer }),
     /disk full/,
   );
   assert.equal(w.record.sessions.length, 0);
@@ -60,13 +66,43 @@ test('a check that fails after the session is made saves no session and leaves t
 test('a right item with a form note keeps the note on the checked sheet', async () => {
   const { w, ws, mediator } = worksheetMediator();
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
-  const items = sheet.tasks.map((_, i) => ({
-    n: i + 1,
-    read: 'x',
-    correct: true,
-    ...(i === 0 ? { tag: 'Form: Leerschlag', note: 'Achte noch auf die Leerschläge.' } : {}),
-  }));
+  const answer = photoAnswer(
+    sheet,
+    sheet.tasks.map(() => true),
+    [sheet.tasks[0].solutions[0] + '.'],
+  );
   w.actor.actor = 'app';
-  await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, items });
-  assert.equal(ws.worksheets.files.get(sheet.id)!.check?.[0].note, 'Achte noch auf die Leerschläge.');
+  await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
+  const [first] = ws.worksheets.files.get(sheet.id)!.check!;
+  assert.deepEqual([first.correct, first.note], [true, 'Achte noch auf die Satzzeichen.']);
+});
+
+test('the sheet judges what Claude read and trusts no verdict sent along', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
+  const answer = {
+    code: sheet.code,
+    items: sheet.tasks.map((_, i) => ({ n: i + 1, read: 'falsch', correct: true, tag: 'gut' })),
+  };
+  w.actor.actor = 'app';
+  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
+  assert.equal(count?.right, 0);
+  assert.ok(ws.worksheets.files.get(sheet.id)!.check!.every((item) => item.correct === false && item.tag !== 'gut'));
+  assert.equal(w.progress.profile.stars ?? 0, 0);
+});
+
+test('a photo of another sheet fails with a message for the kid and saves nothing', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
+  w.actor.actor = 'app';
+  await assert.rejects(
+    mediator.send(RecordWorksheetCheckCommand, {
+      kidId: KID,
+      sheetId: sheet.id,
+      answer: { code: 'ZZZ', items: [{ n: 1, read: 'x' }] },
+    }),
+    /passt nicht zu Blatt/,
+  );
+  assert.notEqual(ws.worksheets.files.get(sheet.id)!.status, 'checked');
+  assert.equal(w.record.sessions.length, 0);
 });

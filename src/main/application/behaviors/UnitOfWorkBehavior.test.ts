@@ -83,6 +83,8 @@ function unitOfWork<L extends ILockManager = FakeLocks>(locks: L = new FakeLocks
   };
 }
 
+const NOA_BLOCKED_AFTER_MS = 1000;
+
 const step =
   (order: string[], name: string, ms = 0) =>
   async (input: unknown) => {
@@ -141,10 +143,23 @@ test('UnitOfWork: a practice Ibis ends is news for the next talk', async () => {
 
 test('UnitOfWork: commands of one kid run one after the other, two kids at the same time; queries take no lock', async () => {
   const { behavior, order, locks } = unitOfWork();
+  let noaFinished!: () => void;
+  const noaHasFinished = new Promise<void>((resolve) => (noaFinished = resolve));
+  const kimWaitsForNoaOrGivesUp = async (input: unknown) => {
+    order.push('kim-1 start');
+    await Promise.race([noaHasFinished, new Promise((r) => setTimeout(r, NOA_BLOCKED_AFTER_MS))]);
+    order.push('kim-1 end');
+    return input;
+  };
+  const noa = async (input: unknown) => {
+    await step(order, 'noa')(input);
+    noaFinished();
+    return input;
+  };
   await Promise.all([
-    behavior.handle(Change, { kidId: 'kim' }, step(order, 'kim-1', 20)),
+    behavior.handle(Change, { kidId: 'kim' }, kimWaitsForNoaOrGivesUp),
     behavior.handle(Change, { kidId: 'kim' }, step(order, 'kim-2')),
-    behavior.handle(Change, { kidId: 'noa' }, step(order, 'noa', 5)),
+    behavior.handle(Change, { kidId: 'noa' }, noa),
   ]);
   const at = (name: string) => order.indexOf(name);
   assert.ok(at('kim-1 end') < at('kim-2 start'), 'the second command of a kid waits for the first');

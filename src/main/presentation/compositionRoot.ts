@@ -54,6 +54,7 @@ import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
 } from '../application/jobs/queries/GetMaterialPrompt.ts';
+import { ListOpenJobsQuery, ListOpenJobsQueryHandler } from '../application/jobs/queries/ListOpenJobs.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
 import {
   CancelAvatarDrawingCommand,
@@ -66,6 +67,7 @@ import type { KidDeps } from '../application/kids/KidDeps.ts';
 import { ListKidsQuery, ListKidsQueryHandler } from '../application/kids/queries/ListKids.ts';
 import { ListSessionsQuery, ListSessionsQueryHandler } from '../application/kids/queries/ListSessions.ts';
 import { ReadKidFileQuery, ReadKidFileQueryHandler } from '../application/kids/queries/ReadKidFile.ts';
+import { MarkStartupCommand, MarkStartupCommandHandler } from '../application/logging/commands/MarkStartup.ts';
 import { OpenLogCommand, OpenLogCommandHandler } from '../application/logging/commands/OpenLog.ts';
 import {
   ReportRendererErrorCommand,
@@ -180,6 +182,10 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetWorksheetCheckPromptQuery,
+  GetWorksheetCheckPromptQueryHandler,
+} from '../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
@@ -190,10 +196,9 @@ import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
 import { JsonDayTimesRepository } from '../infrastructure/catalogs/JsonDayTimesRepository.ts';
 import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts';
-import { setMathPython } from '../infrastructure/claude/claude.ts';
+import { setMathPython, setPathReady } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
-import { FileTopicUsage } from '../infrastructure/content/FileTopicUsage.ts';
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
@@ -218,7 +223,7 @@ import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubject
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
 import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
-import { HOME, LEGACY_HOME, listKids, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
+import { HOME, LEGACY_HOME, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
 import { JsonFlashcardRepository } from '../infrastructure/practice/JsonFlashcardRepository.ts';
@@ -229,6 +234,8 @@ import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
+import { KidGate } from '../infrastructure/system/KidGate.ts';
+import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
 import { createUpdater, type UpdateEngine, type Updater } from '../infrastructure/updates/updates.ts';
@@ -334,7 +341,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const topics = new JsonTopicRepository();
   const content = new JsonContentRepository();
   const subjects = new JsonSubjectRepository();
-  const jobs = new JsonJobRepository();
+  const jobs = new JsonJobRepository(subjects);
   const materials = new JsonMaterialRepository(jobs);
   const sessions = new JsonSessionRepository();
   const flashcards = new JsonFlashcardRepository();
@@ -345,7 +352,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const sourceNotes = new JsonSourceNotesRepository();
   const notes = new JsonNoteRepository();
   const records = new JsonLearningRecordRepository();
-  const usage = new FileTopicUsage({ subjects, sessions, materials });
+  const worksheets = new JsonWorksheetRepository();
   const deps: GoalDeps = {
     goals,
     topics,
@@ -360,7 +367,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
+    sessions,
     materials,
     jobs,
     subjects,
@@ -382,7 +391,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     kids: fileKidStore,
     jobs,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     subjects,
     topics,
     goals,
@@ -426,11 +436,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     materials,
     material: fileMaterialStore,
     jobs,
-    runner,
     subjects,
     topics,
     content,
-    usage,
+    worksheets,
+    practices: runningPractices,
     goals,
     sessions,
     clock: systemClock,
@@ -438,8 +448,14 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
   };
   const subjectDeps: SubjectDeps = { subjects };
-  const loggingDeps: LoggingDeps = { logger: appLogger, logs, app: screen, opener: screen, clock: systemClock };
-  const worksheets = new JsonWorksheetRepository();
+  const loggingDeps: LoggingDeps = {
+    logger: appLogger,
+    logs,
+    app: screen,
+    opener: screen,
+    clock: systemClock,
+    startup: startupTimeline,
+  };
   const worksheetDeps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets(screen),
@@ -559,6 +575,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
+      register(ListOpenJobsQuery, new ListOpenJobsQueryHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(kidDeps)),
@@ -590,6 +607,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(ReportRendererErrorCommand, new ReportRendererErrorCommandHandler(loggingDeps)),
       register(OpenLogCommand, new OpenLogCommandHandler(loggingDeps)),
       register(SaveLogCommand, new SaveLogCommandHandler(loggingDeps)),
+      register(MarkStartupCommand, new MarkStartupCommandHandler(loggingDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
       register(TestClaudeQuery, new TestClaudeQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
@@ -610,6 +628,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
+      register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
       ...workspaceHandlers(workspaceDeps),
     ],
@@ -619,10 +638,14 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
 }
 
 let built: ReturnType<typeof build> | null = null;
+const kidGate = new KidGate(appLogger);
+const kidIdOf = (input: unknown) => (input && typeof input === 'object' ? (input as { kidId?: unknown }).kidId : null);
 
 export function mediatorFor(actor: Actor): Mediator {
   return {
-    send(type, input) {
+    async send(type, input) {
+      // Why: the window opens before a crashed practice is saved; the kid's and Ibis' requests wait for that kid.
+      if (actor !== 'app') await kidGate.ready(kidIdOf(input));
       // Why: built on first use, so importing this file runs nothing.
       built ??= build();
       const { mediator, actors } = built;
@@ -735,11 +758,11 @@ const logStartFailure = (step: string, kidId?: string) => (e: unknown) => {
 };
 
 async function timed<T>(step: string, work: () => Promise<T>): Promise<T> {
-  const started = Date.now();
+  const started = performance.now();
   try {
     return await work();
   } finally {
-    appLogger.info('startup', 'startup.step', { step, durationMs: Date.now() - started });
+    startupTimeline.mark('startup.step', { step, durationMs: Math.round(performance.now() - started) });
   }
 }
 
@@ -750,28 +773,49 @@ function logMigrations(report: MigrationReport | null): void {
   else if (report.ran.length) appLogger.info('migrations', 'migrations.done', fields);
 }
 
-async function prepareKids(app: Mediator): Promise<void> {
-  const kids = await listKids();
-  logs.rememberKids(kids.map((kid) => kid.id));
-  for (const kid of kids) {
-    const kidId = kid.id;
-    await removeLeftoverTemp(kidId).catch(warnStartFailure('removeLeftoverTemp', kidId));
-    await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncAppointments', kidId));
-    for (const kind of RECOVERED_KINDS) {
-      await app
-        .send(FinishPracticeCommand, { kidId, kind, recovered: true })
-        .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
-    }
-    await toJournal(kidId).catch(warnStartFailure('toJournal', kidId));
+async function prepareKid(app: Mediator, kidId: string): Promise<void> {
+  await removeLeftoverTemp(kidId).catch(warnStartFailure('removeLeftoverTemp', kidId));
+  await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncAppointments', kidId));
+  for (const kind of RECOVERED_KINDS) {
+    await app
+      .send(FinishPracticeCommand, { kidId, kind, recovered: true })
+      .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
   }
+  await toJournal(kidId).catch(warnStartFailure('toJournal', kidId));
 }
 
-export async function startApp(root: string): Promise<void> {
-  const started = Date.now();
+function prepareKids(app: Mediator): Promise<void> {
+  const kidIds = fileKidStore.list().then((kids) => {
+    const ids = kids.map((kid) => kid.id);
+    logs.rememberKids(ids);
+    return ids;
+  });
+  return timed('kids', () => kidGate.prepareAll(kidIds, (kidId) => prepareKid(app, kidId)));
+}
+
+async function checkClaude(pathReady: Promise<unknown>): Promise<void> {
+  await pathReady;
+  await timed('claudeCheck', async () => {
+    await tools?.check().catch(warnStartFailure('claudeCheck'));
+  });
+}
+
+function resumeJobs(): void {
+  runner
+    .resumeJobs(() => screen.news('inbox'))
+    .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
+    .catch(warnStartFailure('resumeJobs'));
+  runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
+}
+
+// Why this order: only what the first page reads runs before the window (migrations first, then settings for the
+// theme, the plugin check is cheap when nothing changed); the kids, the Claude check and jobs follow behind it.
+export async function startApp(root: string, pathReady: Promise<unknown> = Promise.resolve()): Promise<void> {
+  setPathReady(pathReady);
   // Why: the chosen data folder is missing; touch no files, so no empty folder is created in its place.
   if (dataFolder.missing) {
     appLogger.warn('startup', 'dataFolder.missing');
-    return screen.openWindow();
+    return openWindow();
   }
   // Why before the migrations: their messages may name a kid folder whose id the redactor cannot recognise alone.
   logs.rememberKids(await kidFolderNames([HOME, LEGACY_HOME]));
@@ -785,27 +829,22 @@ export async function startApp(root: string): Promise<void> {
   await fs.mkdir(HOME, { recursive: true });
   await timed('settings', loadSettings);
   screen.applyTheme(theme());
-  await timed('plugin', () =>
-    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(warnStartFailure('plugin')),
+  const plugin = await timed('plugin', () =>
+    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV, screen.version()).catch(
+      warnStartFailure('plugin'),
+    ),
   );
-  await timed('kids', () => prepareKids(mediatorFor('app')));
-  // Why: the window should open knowing whether Claude Code is ready, but a hanging `claude auth status` must not
-  // keep it closed; the result arrives later then.
-  const maxClaudeCheckWaitMs = 3000;
-  await timed('claudeCheck', () =>
-    Promise.race([
-      tools?.check().catch(warnStartFailure('claudeCheck')),
-      new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs)),
-    ]),
-  );
-  screen.openWindow();
-  appLogger.info('startup', 'window.opened', { durationMs: Date.now() - started });
+  if (plugin) startupTimeline.mark(plugin.rewritten ? 'plugin.installed' : 'plugin.unchanged');
+  const kidsPrepared = prepareKids(mediatorFor('app'));
+  openWindow();
+  void checkClaude(pathReady).catch(warnStartFailure('claudeCheck'));
   startUpdates();
-  runner
-    .resumeJobs(() => screen.news('inbox'))
-    .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
-    .catch(warnStartFailure('resumeJobs'));
-  runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
+  void Promise.all([kidsPrepared, pathReady]).then(resumeJobs, warnStartFailure('resumeJobs'));
+}
+
+function openWindow(): void {
+  screen.openWindow();
+  startupTimeline.mark('window.created');
 }
 
 export function stopApp(): void {

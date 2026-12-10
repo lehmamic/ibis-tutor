@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { MAX_MATERIAL_PAGES } from '../../domain/material/cleanResult.ts';
 import { TIME_LIMIT_MS } from '../claude/claude.ts';
 import { kidFolder } from '../persistence/storage.ts';
 
 export const PAGE_TIME_MS = 90_000;
 // Why a cap: more pages is no school material any more.
-export const MAX_PAGES = 40;
+const MAX_PAGES = MAX_MATERIAL_PAGES;
 export const materialTime = (pages: number): number =>
   TIME_LIMIT_MS + (Math.min(MAX_PAGES, Math.max(1, pages)) - 1) * PAGE_TIME_MS;
 

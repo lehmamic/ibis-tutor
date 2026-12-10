@@ -19,6 +19,6 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
   }
 
   async handle(input: Input): Promise<InboxJob[]> {
-    return (await this.deps.runner.inbox(input.kidId)).map((job) => ({ ...job, newSubject: newSubjectName(job) }));
+    return (await this.deps.jobs.readAll(input.kidId)).map((job) => ({ ...job, newSubject: newSubjectName(job) }));
   }
 }

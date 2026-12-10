@@ -1,18 +1,44 @@
+import { z } from 'zod';
+
 import type { GoalBook } from '../../domain/goals/GoalBook.ts';
 import type { JobPlace } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
 import { cleanName } from '../../domain/topics/Topic.ts';
 import type { TopicBook } from '../../domain/topics/TopicBook.ts';
+const clip = (text: string, n: number) => text.trim().slice(0, n);
 
-export type Reading = {
-  subject?: string;
-  suggestedSubject?: string;
-  topics?: string[];
-  goalId?: string;
-  topic?: string;
-  suggestedTopic?: string;
-};
+export const claudeText = (n: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((v) => (typeof v === 'string' ? clip(v, n) || undefined : undefined));
+
+const claudeTexts = (max: number, n: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((v) =>
+      Array.isArray(v)
+        ? v
+            .filter((t): t is string => typeof t === 'string')
+            .slice(0, max)
+            .map((t) => clip(t, n))
+        : [],
+    );
+
+const READING = z.object({
+  subject: claudeText(60),
+  suggestedSubject: claudeText(30),
+  topics: claudeTexts(20, 60),
+  goalId: claudeText(60),
+  topic: claudeText(60),
+  suggestedTopic: claudeText(60),
+});
+
+export type Reading = Partial<z.output<typeof READING>>;
+
+export const readingOf = (answer: Record<string, unknown>): Reading => READING.parse(answer);
 
 const MAX_TOPICS = 8;
 

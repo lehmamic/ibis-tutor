@@ -4,9 +4,10 @@ import path from 'node:path';
 import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { withKnownSubject } from '../../domain/material/jobSubject.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
-import { kidFolder, readJson, readKidFile, writeFileAtomic } from '../persistence/storage.ts';
+import { kidFolder, readJson, writeFileAtomic } from '../persistence/storage.ts';
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), 'inbox', jobId + '.json');
 
@@ -30,30 +31,19 @@ export function newJobId(): string {
   return 'job-' + lastId;
 }
 
-function normalizeJob(job: unknown, subjects: string[]): Job | null {
+const newestFirst = (a: Job, b: Job) => b.created.localeCompare(a.created);
+
+function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
   if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.created !== 'string') return null;
   j.subjectId = typeof j.subjectId === 'string' ? j.subjectId : '';
   j.subject = typeof j.subject === 'string' ? j.subject : '';
-  if (
-    j.subjectId &&
-    !subjects.includes(j.subjectId) &&
-    j.status !== 'approved' &&
-    j.status !== 'rejected' &&
-    j.kind !== 'worksheet-check'
-  ) {
-    if (j.subject) j.suggestedSubject = j.subject;
-    j.subjectId = '';
-    j.subject = '';
-    delete j.topicId;
-  }
   return j;
 }
-const subjectIds = async (kidId: string) => (await readKidFile(kidId, 'subjects.json', [])).map((s) => s.id);
 
 export async function readJob(kidId: string, jobId: string): Promise<Job | null> {
   if (!/^job-\d+$/.test(jobId)) throw new KidError('Diesen Auftrag gibt es nicht.');
-  return normalizeJob(await readJson<unknown>(jobFile(kidId, jobId), null), await subjectIds(kidId));
+  return normalizeJob(await readJson<unknown>(jobFile(kidId, jobId), null));
 }
 
 export async function inbox(kidId: string): Promise<Job[]> {
@@ -64,16 +54,38 @@ export async function inbox(kidId: string): Promise<Job[]> {
   } catch {
     return [];
   }
-  const subjects = await subjectIds(kidId);
   const list = await Promise.all(
-    names.map(async (n) => normalizeJob(await readJson<unknown>(path.join(folder, n), null), subjects)),
+    names.map(async (n) => normalizeJob(await readJson<unknown>(path.join(folder, n), null))),
   );
-  return list.filter((j): j is Job => j !== null).sort((a, b) => b.created.localeCompare(a.created));
+  return list.filter((j): j is Job => j !== null).sort(newestFirst);
 }
+
+type KnownSubjects = { has(subjectId: string): boolean };
+type SubjectViews = {
+  read(kidId: string): Promise<KnownSubjects>;
+  current(kidId: string): Promise<KnownSubjects>;
+};
 
 export class JsonJobRepository implements IJobRepository {
   readonly #loaded = new Map<string, Map<string, MaterialJob<Job>>>();
   readonly #staged = new Map<string, MaterialJob<Job>[]>();
+  readonly #subjects: SubjectViews;
+
+  constructor(subjects: SubjectViews) {
+    this.#subjects = subjects;
+  }
+
+  // Why two views: only the command that owns open subject changes may see them; queries read the saved subjects.
+  async #withSubjects(view: keyof SubjectViews, kidId: string, jobs: Job[]): Promise<Job[]> {
+    if (!jobs.length) return jobs;
+    const known = await this.#subjects[view](kidId);
+    return jobs.map((job) => withKnownSubject(job, (id) => known.has(id)));
+  }
+
+  async #readOne(view: keyof SubjectViews, kidId: string, jobId: string): Promise<Job | null> {
+    const job = await readJob(kidId, jobId);
+    return job && (await this.#withSubjects(view, kidId, [job]))[0];
+  }
 
   begin(kidId: string): void {
     this.#loaded.set(kidId, new Map());
@@ -91,22 +103,26 @@ export class JsonJobRepository implements IJobRepository {
   }
 
   read(kidId: string, jobId: string): Promise<Job | null> {
-    return readJob(kidId, jobId);
+    return this.#readOne('read', kidId, jobId);
   }
 
-  readAll(kidId: string): Promise<Job[]> {
-    return inbox(kidId);
+  async readAll(kidId: string): Promise<Job[]> {
+    return this.#withSubjects('read', kidId, await inbox(kidId));
   }
 
   async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
     const known = this.#loaded.get(kidId)?.get(jobId);
     if (known) return known;
-    const job = await readJob(kidId, jobId);
+    const job = await this.#readOne('current', kidId, jobId);
     return job && this.#known(kidId, job);
   }
 
+  // Why the loaded ones too: a job added in this command is not on disk yet, but its rules must already count it.
   async loadAll(kidId: string): Promise<MaterialJob<Job>[]> {
-    return (await inbox(kidId)).map((job) => this.#known(kidId, job));
+    const jobs = await this.#withSubjects('current', kidId, await inbox(kidId));
+    const onDisk = jobs.map((job) => this.#known(kidId, job));
+    const added = [...(this.#loaded.get(kidId)?.values() ?? [])].filter((job) => !onDisk.includes(job));
+    return [...onDisk, ...added].sort((a, b) => newestFirst(a.state, b.state));
   }
 
   async save(job: MaterialJob<Job>): Promise<void> {

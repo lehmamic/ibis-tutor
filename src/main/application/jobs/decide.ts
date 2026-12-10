@@ -21,7 +21,7 @@ export async function decideJob(
   if (!approve) {
     job.reject();
     await deps.jobs.save(job);
-    await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId, undefined, job.state.id);
+    await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId);
     return true;
   }
   if (!job.state.subjectId) {

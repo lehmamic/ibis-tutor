@@ -10,7 +10,7 @@ type Input = z.output<typeof schema>;
 
 export const MoveMaterialCommand = defineCommand()('MoveMaterial', schema, { contentLock: () => true });
 
-type Deps = Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'usage' | 'materials' | 'jobs'>;
+type Deps = Pick<TopicDeps, 'topics' | 'goals' | 'content' | 'worksheets' | 'practices' | 'materials' | 'jobs'>;
 
 export class MoveMaterialCommandHandler implements RequestHandler<Input, void> {
   private readonly deps: Deps;

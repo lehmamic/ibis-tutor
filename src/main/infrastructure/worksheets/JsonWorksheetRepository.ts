@@ -72,8 +72,19 @@ export class JsonWorksheetRepository implements IWorksheetRepository {
     this.#open(sheet.id).set(sheet.state.id, { sheet, saved: null });
   }
 
+  read(kidId: string, sheetId: string): Promise<WorksheetRecord | null> {
+    return readWorksheet(kidId, sheetId);
+  }
+
   list(kidId: string): Promise<WorksheetRecord[]> {
     return listWorksheets(kidId);
+  }
+
+  // Why the open ones over the files: a rule asked inside a command must see the sheets it added or changed.
+  async listOpen(kidId: string): Promise<WorksheetRecord[]> {
+    const open = new Map([...this.#open(kidId).values()].map((t) => [t.sheet.state.id, t.sheet.toFile()]));
+    const onDisk = (await listWorksheets(kidId)).filter((sheet) => !open.has(sheet.id));
+    return [...onDisk, ...open.values()].sort((a, b) => b.created.localeCompare(a.created));
   }
 
   pendingEvents(kidId: string): DomainEvent[] {
