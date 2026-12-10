@@ -434,10 +434,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),
-    // Why this order: after a crash nothing points to a file that was not saved (subjects, topics, goals, content,
-    // jobs), content goes before material so a withdraw cut in between can run again, a material entry without its
-    // job shows as failed, a sheet without its job can be returned again, and a running practice leaves its file
-    // only once what it counted is saved (docs/architecture.md, Repository).
+    // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, an entry
+    // without its job shows as failed, a sheet without its job can be returned again and a running practice leaves
+    // its file only once its counts are saved (docs/architecture.md, Repository).
     participants: [subjects, topics, goals, progress, content, materials, jobs, worksheets, runningPractices],
     events: eventLog,
     eventHandlers: [
