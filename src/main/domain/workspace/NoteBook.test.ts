@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { NoteBook } from './NoteBook.ts';
+
+test('notes are kept for the kid or a subject, changed and removed', () => {
+  const book = NoteBook.restore('kim', []);
+  book.add(undefined, 'Lernt am liebsten am Morgen.', 'parents', { id: 'n-1', now: 'd1' });
+  book.add('fr', 'Mag Lieder.', 'ibis', { id: 'n-2', now: 'd1' });
+  assert.throws(() => book.add('fr', '  ', 'ibis', { id: 'n-3', now: 'd1' }), /Empty note/);
+  assert.deepEqual(
+    book.list('fr').map((n) => n.id),
+    ['n-1', 'n-2'],
+  );
+  assert.deepEqual(
+    book.list('ma').map((n) => n.id),
+    ['n-1'],
+  );
+  assert.equal(book.update('n-2', 'Mag Lieder und Reime.', 'd2').updated, 'd2');
+  book.remove('n-1');
+  assert.throws(() => book.update('n-1', 'x', 'd3'), /Unknown note/);
+  assert.equal(book.toFiles().notes.length, 1);
+});

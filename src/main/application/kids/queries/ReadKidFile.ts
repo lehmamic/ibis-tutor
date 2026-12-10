@@ -32,6 +32,6 @@ export class ReadKidFileQueryHandler implements RequestHandler<Input, unknown> {
   }
 
   handle(input: Input): Promise<unknown> {
-    return this.deps.kids.read(input.kidId, input.name, input.fallback as KidFiles[KidFileName]);
+    return this.deps.kids.read(input.kidId, input.name, input.fallback as KidFiles[(typeof FILES)[number]]);
   }
 }

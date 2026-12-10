@@ -8,6 +8,13 @@ const list = <T>(value: unknown, ok: (x: Entry) => boolean, fix: (x: Entry) => T
 const textList = (x: unknown): string[] =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : [];
 
+const missionEntry = (m: unknown) => {
+  if (!isObject(m)) return null;
+  if (typeof m.why === 'string')
+    return { ...m, success: textList(m.success), notNow: textList(m.notNow), frame: textList(m.frame) };
+  return typeof m.postponed === 'string' ? { postponed: m.postponed } : null;
+};
+
 const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'profile.json': (v) =>
     isObject(v) && typeof v.id === 'string'
@@ -31,12 +38,16 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     list(
       v,
       (t) => strings(t, 'id', 'subject', 'name'),
-      (t) =>
-        ({
-          ...t,
+      (t) => {
+        const { objectives, ...rest } = t;
+        const lines = textList(objectives);
+        return {
+          ...rest,
           status: t.status === 'done' ? 'done' : 'active',
           created: typeof t.created === 'string' ? t.created : '',
-        }) as unknown as KidFiles['topics.json'][number],
+          ...(lines.length ? { objectives: lines } : {}),
+        } as unknown as KidFiles['topics.json'][number];
+      },
     ),
   'words.json': (v) => list(v, (w) => strings(w, 'id', 'subject', 'question', 'answer')),
   'tasks.json': (v) =>
@@ -83,6 +94,68 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'appointments.json': (v) => list(v, (a) => strings(a, 'id')),
   'flashcards.json': (v) => (isObject(v) ? (v as KidFiles['flashcards.json']) : null),
   'days.json': (v) => (isObject(v) ? (v as KidFiles['days.json']) : null),
+  'missions.json': (v) =>
+    isObject(v)
+      ? (Object.fromEntries(
+          Object.entries(v)
+            .map(([subject, m]) => [subject, missionEntry(m)])
+            .filter(([, m]) => m),
+        ) as KidFiles['missions.json'])
+      : null,
+  'glossary.json': (v) =>
+    list(
+      v,
+      (t) => strings(t, 'id', 'subject', 'term', 'definition'),
+      (t) =>
+        ({
+          evidence: '',
+          created: '',
+          updated: '',
+          ...t,
+          avoid: textList(t.avoid),
+        }) as unknown as KidFiles['glossary.json'][number],
+    ),
+  'sources.json': (v) =>
+    isObject(v)
+      ? {
+          purposes: isObject(v.purposes)
+            ? (Object.fromEntries(Object.entries(v.purposes).filter(([, p]) => typeof p === 'string')) as Record<
+                string,
+                string
+              >)
+            : {},
+          gaps:
+            list(
+              v.gaps,
+              (g) => strings(g, 'id', 'subject', 'text'),
+              (g) => ({ by: 'ibis', created: '', ...g }) as unknown as KidFiles['sources.json']['gaps'][number],
+            ) ?? [],
+          contacts:
+            list(
+              v.contacts,
+              (c) => strings(c, 'id', 'name'),
+              (c) => ({ role: 'other', reach: '', ...c }) as unknown as KidFiles['sources.json']['contacts'][number],
+            ) ?? [],
+        }
+      : null,
+  'notes.json': (v) =>
+    list(
+      v,
+      (n) => strings(n, 'id', 'text'),
+      (n) => ({ by: 'parents', created: '', updated: '', ...n }) as unknown as KidFiles['notes.json'][number],
+    ),
+  'records.json': (v) =>
+    list(
+      v,
+      (r) => Number.isInteger(r.number) && strings(r, 'subject', 'kind', 'title', 'text'),
+      (r) =>
+        ({
+          by: 'ibis',
+          created: '',
+          ...r,
+          topicIds: textList(r.topicIds),
+        }) as unknown as KidFiles['records.json'][number],
+    ),
 };
 
 export function normalizeKidFile<N extends KidFileName>(name: N, value: unknown, fallback: KidFiles[N]): KidFiles[N] {

@@ -9,6 +9,7 @@ export type Topic = {
   status: TopicStatus;
   created: string;
   fromMaterial?: boolean;
+  objectives?: string[];
   // Why kept: an id a job, practice or session still holds must lead to the topic that took over, never into nothing.
   mergedInto?: string;
 };

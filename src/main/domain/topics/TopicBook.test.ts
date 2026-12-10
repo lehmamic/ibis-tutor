@@ -189,3 +189,17 @@ test("goals follow a merge, and a goal or open step is the kid's choice of a top
   assert.equal(files.plan[0].topicId, 'tp-b');
   assert.deepEqual(goals.takeEvents(), []);
 });
+
+test('objectives: added without doubles and capped, kept on the live topic, joined on a merge', () => {
+  const b = book(topic('tp-a', 'fr', { objectives: ['Ich kann zählen.'] }), topic('tp-b', 'fr'));
+  b.addObjectives('tp-a', ['ich kann zählen.', '  Ich kann meine Familie vorstellen. ', '', 42]);
+  assert.deepEqual(b.canonical('tp-a')?.objectives, ['Ich kann zählen.', 'Ich kann meine Familie vorstellen.', '42']);
+  b.addObjectives('tp-b', Array.from({ length: 30 }, (_, i) => `Ziel ${i}`));
+  assert.equal(b.canonical('tp-b')?.objectives.length, 20);
+  b.merge('tp-a', 'tp-b');
+  assert.equal(b.canonical('tp-b')?.objectives.length, 20);
+  const c = book(topic('tp-a', 'fr', { objectives: ['A'] }), topic('tp-b', 'fr', { objectives: ['B'] }));
+  c.merge('tp-a', 'tp-b');
+  assert.deepEqual(c.canonical('tp-a')?.objectives, ['B', 'A']);
+  assert.deepEqual(book(topic('tp-x')).list()[0].objectives, undefined);
+});

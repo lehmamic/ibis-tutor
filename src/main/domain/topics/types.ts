@@ -7,6 +7,7 @@ export type TopicProps = {
   status: TopicStatus;
   created: string;
   fromMaterial?: boolean;
+  objectives?: string[];
   // Why keep merged topics: ids that jobs, practices or sessions still hold must lead to the topic that took over.
   mergedInto?: string;
 };

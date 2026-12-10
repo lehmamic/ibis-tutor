@@ -138,6 +138,11 @@ export const KID_FILE_OWNERS: Record<KidFileName, string> = {
   'material.json': 'infrastructure/material/JsonMaterialRepository.ts',
   'days.json': 'infrastructure/catalogs/JsonDayTimesRepository.ts',
   'topics.json': 'infrastructure/persistence/JsonTopicRepository.ts',
+  'missions.json': 'infrastructure/persistence/JsonMissionRepository.ts',
+  'glossary.json': 'infrastructure/persistence/JsonGlossaryRepository.ts',
+  'sources.json': 'infrastructure/persistence/JsonSourceNotesRepository.ts',
+  'notes.json': 'infrastructure/persistence/JsonNoteRepository.ts',
+  'records.json': 'infrastructure/persistence/JsonLearningRecordRepository.ts',
 };
 export const KID_FOLDER_OWNERS = {
   'sessions/': 'infrastructure/practice/JsonSessionRepository.ts',
