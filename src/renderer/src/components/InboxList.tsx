@@ -7,7 +7,6 @@ import { uploadedName } from '../../../shared/contracts/material.ts';
 import { type Job } from '../../../shared/views/material.ts';
 import { newSubjectName } from '../../../shared/views/newSubject.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
-import { canonicalTopic, liveTopics } from '../../../shared/views/topics.ts';
 import { ListRow } from '../pages/pages.styled.tsx';
 import { ibis, useAdults, useKid } from '../store.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
@@ -46,11 +45,11 @@ const STATUS: Record<Job['status'], { label: string; tone?: 'warn' | 'good' | 'b
 };
 
 export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
-  const { profile, subjects, topics, allTopics, material, reload } = useKid();
+  const { profile, subjects, topics, topicOf, material, reload } = useKid();
   const filesOf = (job: Job) => material.find((m) => m.id === job.materialId)?.files ?? [];
   const adults = useAdults();
   const topicLabel = (job: Job) => {
-    const name = canonicalTopic(allTopics, job.topicId)?.name;
+    const name = topicOf(job.topicId)?.name;
     return name ? ' › ' + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : '';
   };
   const [error, setError] = useState('');
@@ -111,11 +110,11 @@ export function InboxList({ jobs, empty }: { jobs: Job[]; empty: string }) {
                 <Combobox
                   aria-label="Thema"
                   small
-                  value={canonicalTopic(allTopics, job.topicId)?.id ?? ''}
-                  text={canonicalTopic(allTopics, job.topicId)?.name ?? job.suggestedTopic ?? ''}
+                  value={topicOf(job.topicId)?.id ?? ''}
+                  text={topicOf(job.topicId)?.name ?? job.suggestedTopic ?? ''}
                   placeholder="Thema wählen oder eingeben …"
                   newLabel="neues Thema"
-                  options={liveTopics(topics)
+                  options={topics
                     .filter((t) => t.subject === job.subjectId)
                     .map((t) => ({ value: t.id, label: t.name }))}
                   onChange={({ id, name }: ComboChoice) => correct(job, id ? { topicId: id } : { topicName: name })}

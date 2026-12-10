@@ -1,5 +1,5 @@
-import { sameTopic } from '../../../shared/views/topics.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { sameTopic } from '../../domain/topics/scope.ts';
 import { DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
 import { SUBJECT_PALETTE } from '../subjects/palette.ts';
 import { leaveTopic } from '../topics/leaveTopic.ts';

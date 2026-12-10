@@ -14,7 +14,6 @@ import {
   weekStartOf,
 } from '../../../shared/contracts/dates.ts';
 import { type Appointment, type Goal, type PlanStep } from '../../../shared/views/goals.ts';
-import { practiceScope, scopeWays } from '../../../shared/views/topics.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import { Fold } from '../components/Fold.tsx';
 import {
@@ -292,7 +291,7 @@ export function GoalCard({ goal, withSteps = false, focus }: { goal: Goal; withS
 }
 
 function NewSheet({ goal }: { goal: Goal }) {
-  const { profile, reload, allTopics, tasks, words } = useKid();
+  const { profile, reload, allTopics, scopes } = useKid();
   const topics = useGoalTopics(goal);
   const [choice, setChoice] = useState('');
   const [wide, setWide] = useState(false);
@@ -303,8 +302,9 @@ function NewSheet({ goal }: { goal: Goal }) {
     { value: '', label: topics.length === 1 ? topics[0].name : 'Gemischt' },
     ...(topics.length > 1 ? topics.map((t) => ({ value: t.id, label: t.name })) : []),
   ];
-  const scope = choice ? [choice] : practiceScope(allTopics, undefined, goal);
-  const way = scopeWays(allTopics, goal.subject, scope, { sheet: 'sheet' }, tasks, words).sheet;
+  const area = choice ? scopes.topics[choice] : scopes.goals[goal.id];
+  const scope = area?.topicIds ?? [];
+  const way = area?.ways.sheet ?? { enough: false, thin: false, widen: false };
   const names = scope
     .map((id) => allTopics.find((t) => t.id === id)?.name)
     .filter(Boolean)
@@ -545,13 +545,9 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
 }
 
 function Calendar() {
-  const { profile, subjects, plan, goals, appointments, days: dayTimes, allTopics } = useKid();
+  const { profile, subjects, plan, goals, appointments, days: dayTimes, allTopics, scopes } = useKid();
   const topicOf = (s: PlanStep) =>
-    practiceScope(
-      allTopics,
-      s,
-      goals.find((g) => g.id === s.goalId),
-    )
+    (scopes.steps[s.id]?.topicIds ?? [])
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ') || undefined;

@@ -2,8 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { AvatarAnswer } from '../../../shared/views/setup.ts';
-import type { Topic } from '../../../shared/views/topics.ts';
-import { canonicalTopic, liveScope, liveTopics, sameTopic } from '../../../shared/views/topics.ts';
 import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
 import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
@@ -11,11 +9,14 @@ import { KidError, messageFor } from '../../domain/KidError.ts';
 import type { Profile, Subject } from '../../domain/kids/types.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
+import { liveScope, liveTopics, sameTopic } from '../../domain/topics/scope.ts';
+import { canonical, cleanName } from '../../domain/topics/Topic.ts';
+import type { TopicProps } from '../../domain/topics/types.ts';
 import type { WorksheetItemResult } from '../../domain/worksheets/types.ts';
 import { type CheckCount, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { jsonFromText } from '../claude/claude.ts';
 import { clean } from '../claude/clean.ts';
-import { cleanTopicName, findTopic, readTopics } from '../content/topics.ts';
+import { findTopic, readTopics } from '../content/topics.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import {
   kidExists,
@@ -299,7 +300,7 @@ export class JobRunner implements IJobs {
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');
     const profile = await readKidFile(kidId, 'profile.json', {} as Profile);
     const all = await readTopics(kidId);
-    const topic = canonicalTopic(all, job.topicId);
+    const topic = canonical(all, job.topicId);
     if (job.topicId && !topic) throw new KidError('Das Thema gibt es nicht mehr.');
     const fits = (x: { subject: string; topicId?: string }) =>
       x.subject === subject.id && (!topic || sameTopic(all, x.topicId, topic.id));
@@ -358,8 +359,8 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   if (keepTopic) return;
   const topics = liveTopics(await readTopics(kidId)).filter((t) => t.subject === subject?.id);
   // Why never a tag: tags are smaller than a topic.
-  const name = cleanTopicName(typeof data.suggestedTopic === 'string' ? data.suggestedTopic : '');
-  const byId = canonicalTopic(await readTopics(kidId), typeof data.topic === 'string' ? data.topic : undefined);
+  const name = cleanName(typeof data.suggestedTopic === 'string' ? data.suggestedTopic : '');
+  const byId = canonical(await readTopics(kidId), typeof data.topic === 'string' ? data.topic : undefined);
   const topic =
     (byId?.subject === subject?.id ? byId : undefined) ??
     topics.find((t) => name && t.name.localeCompare(name, 'de', { sensitivity: 'base' }) === 0);
@@ -374,7 +375,7 @@ async function recognise(kidId: string, job: Job, data: Record<string, unknown>)
   }
 }
 
-async function topicBlocks(kidId: string, subject: Subject, topicId: string, topics: Topic[]): Promise<string[]> {
+async function topicBlocks(kidId: string, subject: Subject, topicId: string, topics: TopicProps[]): Promise<string[]> {
   const [tasks, words, sessions] = await Promise.all([
     readKidFile(kidId, 'tasks.json', []),
     readKidFile(kidId, 'words.json', []),

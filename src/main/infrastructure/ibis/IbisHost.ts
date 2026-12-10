@@ -1,13 +1,15 @@
 import { toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import type { IbisFormAnswer, IbisPage, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
-import { canonicalTopic, scopeEnough, scopeItems } from '../../../shared/views/topics.ts';
 import { SetDayTimesCommand } from '../../application/goals/commands/SetDayTimes.ts';
 import { SetTopicLevelsCommand } from '../../application/goals/commands/SetTopicLevels.ts';
 import { GetPracticeScopeQuery } from '../../application/topics/queries/GetPracticeScope.ts';
+import { scopeText } from '../../application/topics/scopeText.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
-import { findTopic, readTopics, scopeText } from '../content/topics.ts';
+import { findTopic, readTopics } from '../content/topics.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import { kidFolder, readKidFile } from '../persistence/storage.ts';
 import { mediatorFor } from '../system/mediator.ts';
@@ -278,7 +280,7 @@ export class IbisHost {
       // so it is looked up the same way.
       const all = await readTopics(this.kidId);
       const rated = message.form.topics
-        .map((t) => ({ t, key: canonicalTopic(all, t.topic)?.id ?? t.topic }))
+        .map((t) => ({ t, key: canonical(all, t.topic)?.id ?? t.topic }))
         .filter(({ key }) => saved[key])
         .map(({ t, key }) => ({ key, name: t.label ?? t.topic, level: label[saved[key]] }));
       text = 'Stoff: ' + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ''}: ${t.level}`).join('; ');

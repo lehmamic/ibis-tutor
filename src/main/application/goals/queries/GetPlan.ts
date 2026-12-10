@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { addDays } from '../../../../shared/contracts/dates.ts';
-import { goalLevels, liveScope } from '../../../../shared/views/topics.ts';
 import type { PlanStepProps, TopicLevel } from '../../../domain/goals/types.ts';
+import { goalLevels, liveScope } from '../../../domain/topics/scope.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';

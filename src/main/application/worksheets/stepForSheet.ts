@@ -1,14 +1,16 @@
-import { inScope, oneTopic, practiceScope, sheetTaskTopics, type Topic } from '../../../shared/views/topics.ts';
 import type { Task } from '../../domain/content/types.ts';
 import type { GoalProps, PlanStepProps } from '../../domain/goals/types.ts';
+import { inScope, oneTopic, practiceScope } from '../../domain/topics/scope.ts';
+import type { TopicProps } from '../../domain/topics/types.ts';
 import { pickStep } from '../../domain/worksheets/pickStep.ts';
+import { sheetTaskTopics } from '../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 
 export function stepForSheet(
   sheet: WorksheetRecord,
   plan: PlanStepProps[],
   sheets: WorksheetRecord[],
-  kid: { topics: Topic[]; goals: GoalProps[]; tasks: Task[] },
+  kid: { topics: TopicProps[]; goals: GoalProps[]; tasks: Task[] },
 ): PlanStepProps | undefined {
   const { topics, goals } = kid;
   const taskTopics = sheetTaskTopics(sheet, kid.tasks);

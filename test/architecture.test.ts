@@ -10,6 +10,8 @@ import {
   checkConventions,
   checkEventHandlers,
   checkUnitOfWork,
+  findLogicInViews,
+  VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
@@ -30,13 +32,15 @@ const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'architecture');
 // Why: a plain line grep cross-checks the scanner: if the scanner masks too much, this fails.
 const LINE_IMPORT = /^(?:(?:import|export)\b.*?\bfrom|\}\s*from|import)\s*["']([^"']+)["']/;
 
-test('the code keeps the layer rules, apart from the exception list', () => {
-  const { open } = applyExceptions(findViolations(ROOT), EXCEPTIONS);
+const allViolations = async () => [...findViolations(ROOT), ...(await findLogicInViews(ROOT))];
+
+test('the code keeps the layer rules, apart from the exception list', async () => {
+  const { open } = applyExceptions(await allViolations(), EXCEPTIONS);
   assert.equal(open.length, 0, `New code breaks a layer rule:\n${formatViolations(open)}`);
 });
 
-test('the exception list has no stale entries', () => {
-  const { stale } = applyExceptions(findViolations(ROOT), EXCEPTIONS);
+test('the exception list has no stale entries', async () => {
+  const { stale } = applyExceptions(await allViolations(), EXCEPTIONS);
   const list = stale.map((s) => `- [${s.rule}] ${s.entry}`).join('\n');
   assert.equal(
     stale.length,
@@ -46,7 +50,7 @@ test('the exception list has no stale entries', () => {
 });
 
 test('the exception list only names known rules', () => {
-  const ids = new Set(RULES.map((r) => r.id));
+  const ids = new Set([...RULES.map((r) => r.id), VIEWS_NO_LOGIC.id]);
   assert.deepEqual(
     Object.keys(EXCEPTIONS).filter((rule) => !ids.has(rule)),
     [],
@@ -78,6 +82,16 @@ test('every layer rule catches its violation in the fixture tree', () => {
     'renderer-contracts-only: src/renderer/src/App.ts -> src/shared/types.ts',
     'shared-in-folder: src/shared/types.ts',
     'shared-standalone: src/shared/types.ts -> src/main/domain/Topic.ts',
+  ]);
+});
+
+test('a shared view that exports a function breaks the rule; types, constant data and tests do not', async () => {
+  const found = (await findLogicInViews(path.join(FIXTURES, 'views'))).map(
+    (v) => `${v.rule}: ${v.file} -> ${v.target}`,
+  );
+  assert.deepEqual(found, [
+    'views-no-logic: src/shared/views/bad.ts -> enough',
+    'views-no-logic: src/shared/views/bad.ts -> sameName',
   ]);
 });
 

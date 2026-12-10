@@ -21,3 +21,6 @@ export type WorksheetRecord = {
   check?: WorksheetItemResult[];
   sessionFile?: string;
 };
+
+// Why apart from topicId: topicId is the topic the sheet was printed for; currentTopicId follows moved material.
+export type WorksheetListItem = WorksheetRecord & { currentTopicId?: string };

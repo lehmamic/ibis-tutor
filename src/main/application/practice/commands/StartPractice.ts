@@ -2,11 +2,11 @@ import { z } from 'zod';
 
 import { daysBetween } from '../../../../shared/contracts/dates.ts';
 import type { PracticeView } from '../../../../shared/views/practice.ts';
-import { practiceScope, scopeItems } from '../../../../shared/views/topics.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
 import type { PracticeTask } from '../../../domain/practice/types.ts';
 import { dueWords } from '../../../domain/progress/flashcards.ts';
+import { practiceScope, scopeItems } from '../../../domain/topics/scope.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { pickTasks, wordTask } from '../../content/pick.ts';
 import { filledText, kidId, text } from '../../schemas.ts';

@@ -7,7 +7,6 @@ import type { Goal } from '../../../shared/views/goals.ts';
 import type { Subject } from '../../../shared/views/kids.ts';
 import type { PracticeEndView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Topic } from '../../../shared/views/topics.ts';
-import { canonicalTopic, practiceScope, scopeEnough, scopeItems, scopeWays } from '../../../shared/views/topics.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
   Archive,
@@ -62,43 +61,31 @@ const ROUND = 8;
 const RESTING_TILES = 3;
 
 export function Practice({ subjectId, focus }: { subjectId?: string; focus?: string }) {
-  const { profile, subjects, tasks, words, plan, goals, allTopics } = useKid();
+  const { profile, subjects, plan, goals, allTopics, topicOf, scopes } = useKid();
   const [mode, setMode] = useState<'mixed' | 'flashcards' | null>(null);
   const [error, setError] = useState('');
   const [wide, setWide] = useState(false);
   const step = focus ? plan.find((s) => s.id === focus) : undefined;
   const goal = focus && !step ? goals.find((g) => g.id === focus && g.status === 'active') : undefined;
-  const topic = focus && !step && !goal ? canonicalTopic(allTopics, focus) : undefined;
+  const topic = focus && !step && !goal ? topicOf(focus) : undefined;
   const at = step?.subject ?? goal?.subject ?? topic?.subject ?? subjectId;
   const here = step?.id ?? goal?.id ?? topic?.id;
   useEffect(() => {
     if (here && (at !== subjectId || here !== focus)) goTo(`practice/${at}/${here}`);
   }, [at, here, subjectId, focus]);
   const subject = subjects.find((s) => s.id === at);
-  const scope = step
-    ? practiceScope(
-        allTopics,
-        step,
-        goals.find((g) => g.id === step.goalId),
-      )
-    : goal
-      ? practiceScope(allTopics, undefined, goal)
-      : topic
-        ? [topic.id]
-        : [];
-  const n = <T extends { subject: string; topicId?: string }>(s: string[], items: T[]) =>
-    subject ? scopeItems(allTopics, subject.id, s, items).length : 0;
+  const whole = at ? scopes.subjects[at] : undefined;
+  const area =
+    (step ? scopes.steps[step.id] : goal ? scopes.goals[goal.id] : topic ? scopes.topics[topic.id] : whole) ?? whole;
+  const scope = area?.topicIds ?? [];
   const use = step?.kind === 'flashcards' ? 'flashcards' : 'screen';
-  const check = scopeWays(
-    allTopics,
-    at ?? '',
-    scope,
-    { ibis: use, mixed: 'mixed', flashcards: 'flashcards' },
-    tasks,
-    words,
-  );
-  const thin = { ibis: check.ibis.widen, mixed: check.mixed.widen, flashcards: check.flashcards.widen };
-  const scopeFor = (way: keyof typeof thin) => (wide && thin[way] ? [] : scope);
+  const thin = {
+    ibis: !!area?.ways[use].widen,
+    mixed: !!area?.ways.mixed.widen,
+    flashcards: !!area?.ways.flashcards.widen,
+  };
+  const ways = { ibis: use, mixed: 'mixed', flashcards: 'flashcards' } as const;
+  const enough = (way: keyof typeof thin) => !!(wide && thin[way] ? whole : area)?.ways[ways[way]].enough;
   const withIbis = async (start: PracticeStart) => setError((await startWith(profile.id, start)) || '');
   if (focus && !here)
     return (
@@ -125,15 +112,15 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
     );
 
   if (subject) {
-    const hasTasks = n(scopeFor('mixed'), tasks) > 0,
-      hasWords = n(scopeFor('flashcards'), words) > 0;
-    const ibisOk = scopeEnough(use, n(scopeFor('ibis'), tasks), n(scopeFor('ibis'), words));
+    const hasTasks = enough('mixed'),
+      hasWords = enough('flashcards');
+    const ibisOk = enough('ibis');
     const names = scope
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ');
     const anyThin = thin.ibis || thin.mixed || thin.flashcards;
-    const subjectEmpty = !scopeEnough(use, n([], tasks), n([], words));
+    const subjectEmpty = !whole?.ways[use].enough;
     const ibisStart: PracticeStart = step
       ? { stepId: step.id, mode: step.kind === 'practiceTest' ? 'test' : 'learn' }
       : goal
@@ -309,13 +296,11 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
 }
 
 function GoalTile({ goal }: { goal: Goal }) {
-  const { subjects, tasks, words, allTopics } = useKid();
+  const { subjects, scopes } = useKid();
   const subject = subjects.find((s) => s.id === goal.subject)!;
   const topics = useGoalTopics(goal);
-  const scope = topics.map((t) => t.id);
-  const empty =
-    !scopeItems(allTopics, goal.subject, scope, tasks).length &&
-    !scopeItems(allTopics, goal.subject, scope, words).length;
+  const area = scopes.goals[goal.id];
+  const empty = !area || area.tasks + area.words === 0;
   const days = goal.targetDate ? daysBetween(today(), goal.targetDate) : null;
   return (
     <Tile href={`#practice/${goal.subject}/${goal.id}`} $color={subject.color}>

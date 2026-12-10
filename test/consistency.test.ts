@@ -18,7 +18,7 @@ const { StartPracticeCommand } = await import('../src/main/application/practice/
 const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
 const { NextTaskCommand } = await import('../src/main/application/practice/commands/NextTask.ts');
 const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
-const { canonicalTopic } = await import('../src/shared/views/topics.ts');
+const { canonical } = await import('../src/main/domain/topics/Topic.ts');
 
 const KID = 'kim-consistency';
 // Why: each page gets another topic name, as the real Claude often does.
@@ -124,7 +124,7 @@ async function broken(): Promise<string[]> {
   const subjectThere = (id: string) => subjectList.some((s) => s.id === id);
   for (const t of topicList) if (!subjectThere(t.subject)) out.push(`topic ${t.id} has no subject`);
   for (const x of [...words, ...tasks]) {
-    const topic = canonicalTopic(topicList, x.topicId);
+    const topic = canonical(topicList, x.topicId);
     if (!subjectThere(x.subject)) out.push(`${x.id} has no subject`);
     if (!topic) out.push(`${x.id} has no live topic`);
     else if (topic.subject !== x.subject) out.push(`${x.id} is in a topic of another subject`);
@@ -134,7 +134,7 @@ async function broken(): Promise<string[]> {
     if (entries.filter((e) => e.jobId === j.id).length !== 1)
       out.push(`material job ${j.id} has not exactly one entry`);
     if (j.status === 'approved') {
-      const topic = canonicalTopic(topicList, j.topicId);
+      const topic = canonical(topicList, j.topicId);
       if (!topic || topic.subject !== j.subjectId) out.push(`approved job ${j.id} has no live topic of its subject`);
     }
   }

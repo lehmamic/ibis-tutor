@@ -3,11 +3,12 @@ import type { IbisView } from '../views/ibis.ts';
 import type { Profile, Session, Subject } from '../views/kids.ts';
 import type { Job, MaterialEntry, MaterialTree } from '../views/material.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
+import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { SettingsView, UpdateView } from '../views/settings.ts';
 import type { AvatarAnswer, ToolsView } from '../views/setup.ts';
-import type { Topic, TopicStatus } from '../views/topics.ts';
+import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicStatsView } from '../views/topicStats.ts';
-import type { WorksheetRecord } from '../views/worksheets.ts';
+import type { WorksheetListItem, WorksheetRecord } from '../views/worksheets.ts';
 import type {
   IbisFormAnswer,
   KidChanges,
@@ -91,7 +92,7 @@ export type IbisApi = {
     id: string,
     input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean },
   ) => Promise<Maybe<WorksheetRecord>>;
-  listWorksheets: (id: string) => Promise<WorksheetRecord[]>;
+  listWorksheets: (id: string) => Promise<WorksheetListItem[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
@@ -154,6 +155,8 @@ export type IbisApi = {
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;
+  topics: (id: string) => Promise<Maybe<TopicsView>>;
+  practiceScopes: (id: string) => Promise<Maybe<PracticeScopesView>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;

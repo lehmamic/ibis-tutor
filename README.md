@@ -169,7 +169,7 @@ If the structure of the data folder changes, a migration brings older folders up
 | `src/main/` | **Engine room** (Electron main process) in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`infrastructure/setup/`) and starting it, Ibis: conversations and MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), learning goals and plan, worksheets. `index.ts` only plugs Electron in and opens the window. |
 | `src/preload/` | **Bridge**: the only functions the interface may call |
 | `src/renderer/` | **Interface** in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
-| `src/shared/contracts/`, `src/shared/views/` | What window and engine room agree on (inputs, settings values, dates) and what the window shows (TypeScript types and small helpers) |
+| `src/shared/contracts/`, `src/shared/views/` | What window and engine room agree on (inputs, settings values, dates) and what the window shows (TypeScript types; rules live in the main process) |
 | `claude-plugin/` | our own skills for Claude Code (reading material, guiding an exercise, checking worksheets) |
 | `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update with `npx skills update -p -y` |
 | `test/` | Tests that belong to no single file: architecture, consistency, migrations, integration; the shared fakes. A unit test sits next to its file (`TopicBook.test.ts` beside `TopicBook.ts`) |

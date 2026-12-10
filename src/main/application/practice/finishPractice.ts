@@ -1,11 +1,11 @@
 import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
-import { scopeText } from '../../../shared/views/topics.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { PracticeInfo } from '../../domain/practice/types.ts';
 import { cardAfter } from '../../domain/progress/flashcards.ts';
 import { subjectLevelAfter } from '../../domain/progress/level.ts';
+import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
 
 export type FinishOptions = {

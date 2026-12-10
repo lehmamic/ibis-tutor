@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
+import { MAX_GOAL_TOPICS } from '../../../shared/contracts/inputs.ts';
 import type { Goal } from '../../../shared/views/goals.ts';
 import type { Subject } from '../../../shared/views/kids.ts';
 import type { Topic } from '../../../shared/views/topics.ts';
-import { canonicalTopic, MAX_GOAL_TOPICS, sameName } from '../../../shared/views/topics.ts';
+import { sameText } from '../lib/sameText.ts';
 import { useKid } from '../store.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { Icon, Plus, X } from './Icon.tsx';
@@ -11,16 +12,14 @@ import { ChipLink, Chips, PickedChip, PickerHead, PickerLabel, SuggestChip, Topi
 import { Dot, Muted, Stack } from './ui.styled.tsx';
 
 export function useTopic(id: string | undefined, subject?: string): Topic | undefined {
-  const { allTopics } = useKid();
-  const topic = canonicalTopic(allTopics, id);
+  const { topicOf } = useKid();
+  const topic = topicOf(id);
   return topic && (!subject || topic.subject === subject) ? topic : undefined;
 }
 
 export function useGoalTopics(goal: Goal): Topic[] {
-  const { allTopics } = useKid();
-  const found = (goal.topicIds ?? [])
-    .map((id) => canonicalTopic(allTopics, id))
-    .filter((t): t is Topic => !!t && t.subject === goal.subject);
+  const { topicOf } = useKid();
+  const found = (goal.topicIds ?? []).map(topicOf).filter((t): t is Topic => !!t && t.subject === goal.subject);
   return found.filter((t, i) => found.findIndex((u) => u.id === t.id) === i);
 }
 
@@ -68,11 +67,11 @@ export function TopicChips({ goal, color }: { goal: Goal; color: string }) {
 
 // Why: a form keeps the picks of every subject, so choosing another subject by mistake and going back loses nothing.
 export function useTopicsOf(ids: string[], subject: string): string[] {
-  const { allTopics } = useKid();
+  const { topicOf } = useKid();
   return [
     ...new Set(
       ids
-        .map((id) => canonicalTopic(allTopics, id))
+        .map(topicOf)
         .filter((t) => t?.subject === subject)
         .map((t) => t!.id),
     ),
@@ -100,7 +99,7 @@ export function TopicPicker({
   onFresh: (fresh: NewTopic[]) => void;
   onTyping: (text: string) => void;
 }) {
-  const { topics, allTopics } = useKid();
+  const { topics, topicOf } = useKid();
   const label = useId();
   const box = useRef<HTMLDivElement>(null);
   const [field, setField] = useState(0);
@@ -118,7 +117,7 @@ export function TopicPicker({
     if (!full && !picked.includes(id)) onChange([...value, id]);
   };
   const remove = (id: string) => {
-    onChange(value.filter((x) => canonicalTopic(allTopics, x)?.id !== id));
+    onChange(value.filter((x) => topicOf(x)?.id !== id));
     focusField();
   };
   const [typing, setTyping] = useState('');
@@ -129,8 +128,8 @@ export function TopicPicker({
     setTyping('');
   }, [subject]);
   const choose = ({ id, name }: ComboChoice) => {
-    const known = id ?? own.find((t) => sameName(t.name, name))?.id;
-    const there = known ? picked.includes(known) : names.some((n) => sameName(n, name));
+    const known = id ?? own.find((t) => sameText(t.name, name))?.id;
+    const there = known ? picked.includes(known) : names.some((n) => sameText(n, name));
     if (full && !there) return;
     if (known) add(known);
     else if (!there) onFresh([...fresh, { subject, name }]);
@@ -216,7 +215,7 @@ export function TopicPicker({
             ) : (
               <>
                 Drück Enter, dann kommt «{typing}» dazu
-                {own.some((t) => sameName(t.name, typing)) ? '' : ' (neues Thema)'}. Oder lösch den Text.
+                {own.some((t) => sameText(t.name, typing)) ? '' : ' (neues Thema)'}. Oder lösch den Text.
               </>
             )}
           </Muted>
