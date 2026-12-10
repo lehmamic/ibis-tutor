@@ -142,6 +142,7 @@ export function createUpdater(o: UpdaterOptions) {
       () => {
         // Why first: an error in this check must never stop the next ones.
         plan(false);
+        // Why silent: check() logs its errors and shows them in the status itself.
         work = check().catch(() => {});
       },
       first ? FIRST_CHECK_MS : every,
@@ -178,9 +179,9 @@ export function createUpdater(o: UpdaterOptions) {
       try {
         const latest = await o.engine.check();
         saved.lastCheck = now().toISOString();
-        await save().catch(() => {});
+        await save().catch((e) => appLogger.warn('updates', 'lastCheck.notSaved', {}, e));
         if (!latest || !isNewer(latest, o.appVersion)) set({ state: 'none' });
-        // Why catch: download() already put the error into the status.
+        // Why silent: download() already logged the error and put it into the status.
         else if (auto()) await download(latest).catch(() => {});
         else set({ state: 'available', version: latest });
       } catch (err) {
@@ -208,7 +209,8 @@ export function createUpdater(o: UpdaterOptions) {
         ...(stored.lastCheck ? { lastCheck: stored.lastCheck } : {}),
       };
       // Why save the defaults: the channel of the first start must stay when a finished version follows.
-      if (stored.auto === undefined || stored.channel === undefined) await save().catch(() => {});
+      if (stored.auto === undefined || stored.channel === undefined)
+        await save().catch((e) => appLogger.warn('updates', 'defaults.notSaved', {}, e));
       if (o.available) o.engine.configure({ prerelease: channel() === 'prerelease' });
       plan(true);
     },
@@ -232,7 +234,8 @@ export function createUpdater(o: UpdaterOptions) {
       if (envChannel !== undefined) throw new KidError('Der Kanal ist mit IBIS_UPDATE_CHANNEL fest eingestellt.');
       await change({ channel: next });
       if (!o.available) return view();
-      // Why wait: a check on the old channel finishes first, and its result does not count.
+      // Why wait: a check on the old channel finishes first, and its result does not count. Its errors are logged
+      // and shown by check() and download() themselves.
       await running?.catch(() => {});
       await downloading?.catch(() => {});
       o.engine.configure({ prerelease: next === 'prerelease' });
@@ -241,7 +244,7 @@ export function createUpdater(o: UpdaterOptions) {
       return check();
     },
     async install(): Promise<void> {
-      // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status.
+      // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status; it logs its own errors.
       await running?.catch(() => {});
       if (status.state === 'downloading') await downloading;
       else if (status.state === 'available') await download(status.version);

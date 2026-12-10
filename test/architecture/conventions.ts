@@ -452,3 +452,22 @@ export function checkNoConsole(mainDir: string): string[] {
         ),
     );
 }
+
+const SILENT_CATCH = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|0|null|false|undefined|\[\]|''|"")\s*\)|\bcatch\s*\{\s*\}/;
+const WHY_LINE = /^\s*(?:\/\/|\/\*+)\s*Why\b/;
+const LINES_TO_WHY = 4;
+
+// Why: a swallowed error leaves no trace; it is logged, or a comment above says why it is no error.
+export function checkSilentCatches(mainDir: string): string[] {
+  return tsFiles(mainDir).flatMap((file) => {
+    const lines = fs.readFileSync(path.join(mainDir, file), 'utf8').split('\n');
+    return lines.flatMap((line, i) => {
+      if (!SILENT_CATCH.test(line)) return [];
+      for (let at = i; at >= Math.max(0, i - LINES_TO_WHY); at--) {
+        if (at < i && !lines[at].trim()) break;
+        if (WHY_LINE.test(lines[at])) return [];
+      }
+      return [`${file}:${i + 1}: swallows an error; log it (at least warn) or say why above ("// Why silent: …")`];
+    });
+  });
+}

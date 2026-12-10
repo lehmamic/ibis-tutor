@@ -6,7 +6,7 @@ import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
-import type { ILogger } from '../application/abstractions/ILogger.ts';
+import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
@@ -285,7 +285,7 @@ const ibis = new IbisSessions(ibisTools, {
   push: (kidId, view) => screen.send('ibis', kidId, view),
   openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
   recheckClaude: () => {
-    tools?.check().catch(() => {});
+    tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
   },
 });
 
@@ -653,6 +653,15 @@ export function stopIbis(): void {
 
 const RECOVERED_KINDS = ['ibis', 'alone'] as const;
 
+const warnFailure = (area: LogArea, event: string) => (e: unknown) => {
+  appLogger.warn(area, event, {}, e);
+};
+
+const warnStartFailure = (step: string, kidId?: string) => (e: unknown) => {
+  appLogger.warn('startup', 'startup.step.failed', { step, kid: kidId }, e);
+  return null;
+};
+
 const logStartFailure = (step: string, kidId?: string) => (e: unknown) => {
   appLogger.error('startup', 'startup.step.failed', { step, kid: kidId }, e);
   return null;
@@ -679,14 +688,14 @@ async function prepareKids(app: Mediator): Promise<void> {
   logs.rememberKids(kids.map((kid) => kid.id));
   for (const kid of kids) {
     const kidId = kid.id;
-    await removeLeftoverTemp(kidId).catch(() => 0);
+    await removeLeftoverTemp(kidId).catch(warnStartFailure('removeLeftoverTemp', kidId));
     await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncAppointments', kidId));
     for (const kind of RECOVERED_KINDS) {
       await app
         .send(FinishPracticeCommand, { kidId, kind, recovered: true })
         .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
     }
-    await toJournal(kidId).catch(() => 0);
+    await toJournal(kidId).catch(warnStartFailure('toJournal', kidId));
   }
 }
 
@@ -708,20 +717,26 @@ export async function startApp(root: string): Promise<void> {
   await timed('settings', loadSettings);
   screen.applyTheme(theme());
   await timed('plugin', () =>
-    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(() => {}),
+    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV).catch(warnStartFailure('plugin')),
   );
   await timed('kids', () => prepareKids(mediatorFor('app')));
   // Why: the window should open knowing whether Claude Code is ready, but a hanging `claude auth status` must not
   // keep it closed; the result arrives later then.
   const maxClaudeCheckWaitMs = 3000;
   await timed('claudeCheck', () =>
-    Promise.race([tools?.check().catch(() => {}), new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs))]),
+    Promise.race([
+      tools?.check().catch(warnStartFailure('claudeCheck')),
+      new Promise((r) => setTimeout(r, maxClaudeCheckWaitMs)),
+    ]),
   );
   screen.openWindow();
   appLogger.info('startup', 'window.opened', { durationMs: Date.now() - started });
   startUpdates();
-  runner.resumeJobs(() => screen.news('inbox')).catch(() => {});
-  runner.approveWaiting(() => screen.news('inbox')).catch(() => {});
+  runner
+    .resumeJobs(() => screen.news('inbox'))
+    .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
+    .catch(warnStartFailure('resumeJobs'));
+  runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
 }
 
 export function stopApp(): void {

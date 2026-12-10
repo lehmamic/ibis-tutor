@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import type { PythonTool, ToolsJob, ToolsView } from '../../../shared/views/setup.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 
 export type RunResult = { code: number | null; out: string; err: string; missing: boolean };
 export type Running = { write(text: string): void; kill(): void };
@@ -196,6 +197,7 @@ export function createTools(
       file,
       key: path.relative(path.resolve(file, '../../..'), file),
     }));
+    // Why silent: a missing requirements file counts as empty, so the hash changes and Python is set up again.
     for (const { file, key } of files.sort((a, b) => a.key.localeCompare(b.key)))
       hash.update(key + '\0' + (await fs.readFile(file, 'utf8').catch(() => '')) + '\0');
     return hash.digest('hex');
@@ -229,6 +231,7 @@ export function createTools(
     if (!(await py.requirements()).length) return result({ state: 'unsupported' });
     const venv = await engine.run(path.join(py.venv, 'bin', 'python3'), ['-c', ABOUT_PYTHON], CHECK_TIMEOUT_MS);
     const [venvVersion, basePrefix] = venv.out.trim().split('\n');
+    // Why silent: no stamp means Python is not set up yet.
     const stamp = venv.code === 0 ? await fs.readFile(path.join(py.venv, STAMP), 'utf8').catch(() => null) : null;
     if (venv.code === 0 && stamp !== null && stamp.trim() === stampFor(await requirementsHash(), venvVersion)) {
       return result({ state: 'ready', version: venvVersion }, null, {
@@ -258,6 +261,7 @@ export function createTools(
 
   // Why a new check: one already running started before the job ended (old PATH, no stamp yet).
   async function checkAfterJob(): Promise<ToolsView> {
+    // Why silent: the running check shows its own result; only its end matters here.
     await checking?.catch(() => {});
     return check();
   }
@@ -366,7 +370,10 @@ export function createTools(
         '/bin/sh',
         ['-c', PYTHON_SETUP, 'sh', basePython, py.venv, ...requirements],
         async (code) => {
-          if (code === 0) await fs.writeFile(path.join(py.venv, STAMP), stamp).catch(() => {});
+          if (code === 0)
+            await fs
+              .writeFile(path.join(py.venv, STAMP), stamp)
+              .catch((e) => appLogger.warn('setup', 'python.stamp.notSaved', {}, e));
           await checkAfterJob();
           if (python.state === 'ready') return { ok: true };
           return {

@@ -211,7 +211,9 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
       await fs.cp(path.join(home, name), path.join(folder, name), { recursive: true, filter: copyable });
   } catch (err) {
     // Why: no half copies (e.g. disk full).
-    await fs.rm(folder, { recursive: true, force: true }).catch(() => {});
+    await fs
+      .rm(folder, { recursive: true, force: true })
+      .catch((e) => appLogger.warn('migrations', 'backup.cleanup.failed', {}, e));
     throw err;
   }
   // Why the catch: the new backup is there already, so a problem while deleting old ones must not stop the migrations.

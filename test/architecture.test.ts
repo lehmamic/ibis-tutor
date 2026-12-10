@@ -15,6 +15,7 @@ import {
   checkMcpShapes,
   checkOwnersTakePart,
   checkNoConsole,
+  checkSilentCatches,
   checkUnitOfWork,
   checkUseCaseTests,
   findJobWriters,
@@ -602,5 +603,36 @@ test('the console check catches a console call and skips comments, strings and t
     'infrastructure/jobs/JobRunner.ts:2: uses the console; log through ILogger instead',
     'infrastructure/updates/updateEngine.ts:1: uses the console; log through ILogger instead',
   ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('src/main swallows no error without a log entry or a why comment', () => {
+  assert.deepEqual(checkSilentCatches(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the silent catch check catches a swallowed error and lets logged ones and why comments pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-catch-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  put(
+    'presentation/compositionRoot.ts',
+    [
+      'await installPlugin(root).catch(() => {});',
+      'await toJournal(kidId).catch(() => 0);',
+      'try { a(); } catch {}',
+      '',
+      '// Why silent: the caller handles it.',
+      'queue = run.catch(() => {});',
+      '',
+      "await save().catch((e) => logger.warn('updates', 'x', {}, e));",
+    ].join('\n'),
+  );
+  put('infrastructure/x.test.ts', 'await a().catch(() => {});\n');
+  assert.deepEqual(
+    checkSilentCatches(dir).map((p) => p.split(': swallows')[0]),
+    ['presentation/compositionRoot.ts:1', 'presentation/compositionRoot.ts:2', 'presentation/compositionRoot.ts:3'],
+  );
   fs.rmSync(dir, { recursive: true, force: true });
 });

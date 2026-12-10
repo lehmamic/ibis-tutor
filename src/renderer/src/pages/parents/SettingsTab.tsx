@@ -12,7 +12,7 @@ import {
 } from '../../../../shared/contracts/settings.ts';
 import { type UpdateView } from '../../../../shared/views/settings.ts';
 import { ClaudeSetup } from '../../components/ClaudeSetup.tsx';
-import { FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from '../../components/Icon.tsx';
+import { Download, FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from '../../components/ui.styled.tsx';
 import { useUpdates } from '../../lib/useUpdates.ts';
@@ -77,6 +77,13 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       </Group>
 
       <UpdateSettings version={settings.version} />
+
+      <Group
+        title="Protokoll"
+        about="Ibis schreibt auf, was in der App passiert, ohne Antworten, Texte oder Namen. Das hilft bei der Fehlersuche."
+      >
+        <LogSetting />
+      </Group>
     </SettingsPage>
   );
 }
@@ -758,6 +765,57 @@ function FolderSetting({ folder, fixed }: { folder: string; fixed: boolean }) {
                   )}
                 </Stack>
               </Notice>
+            )}
+            {error && <ErrorText role="alert">{error}</ErrorText>}
+          </>
+        )
+      }
+    />
+  );
+}
+
+function LogSetting() {
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+
+  async function open() {
+    setSaved(false);
+    const r = await ibis.openLog();
+    setError(failed(r) ? r.error : '');
+  }
+
+  async function save() {
+    setSaving(true);
+    setSaved(false);
+    const r = await ibis.saveLog();
+    setSaving(false);
+    if (failed(r)) return setError(r.error);
+    setError('');
+    setSaved(r.saved);
+  }
+
+  return (
+    <Setting
+      name="App-Log"
+      hint="Als Datei sichern, um es bei einem Fehler weiterzugeben."
+      control={() => (
+        <>
+          <Button $variant="ghost" onClick={open}>
+            <Icon of={FolderOpen} size={18} /> Log öffnen
+          </Button>
+          <Button $variant="ghost" onClick={save} disabled={saving}>
+            <Icon of={Download} size={18} /> {saving ? 'Wird gesichert …' : 'Log sichern …'}
+          </Button>
+        </>
+      )}
+      detail={
+        (saved || error) && (
+          <>
+            {saved && (
+              <Muted $small role="status">
+                Gesichert.
+              </Muted>
             )}
             {error && <ErrorText role="alert">{error}</ErrorText>}
           </>
