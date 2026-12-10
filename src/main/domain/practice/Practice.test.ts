@@ -331,6 +331,16 @@ test('with Ibis: a right answer and the test mode never wait', () => {
   assert.equal(exam.put(task('b')).shownId, exam.current?.shownId);
 });
 
+test('with Ibis: every mode except the test waits after a shown solution, like the view shows it', () => {
+  const p = Practice.withIbis('kim', info('mixed'));
+  p.put(task('a'));
+  wrongThreeTimes(p);
+  assert.equal(p.waitsForKid, true);
+  assert.equal(p.current?.shownId, 's1');
+  p.put(task('b'));
+  assert.equal(p.current?.shownId, 's1');
+});
+
 test('with Ibis: a waiting task survives a crash, and finishing drops it without counting it', () => {
   const p = Practice.withIbis('kim', info('learn'));
   p.put(task('a'));

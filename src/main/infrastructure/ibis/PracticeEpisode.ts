@@ -16,7 +16,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   readonly startedAt: string;
   private readonly hooks: PracticeHooks;
   private part: PracticePart;
-  private coach?: { id: number; text: string };
+  private coach?: { id: number; text: string; noteOf?: string };
   private notes?: { shownId: string; texts: string[] };
   private kidQuestion?: string;
 
@@ -41,16 +41,16 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   }
 
   say(text: string): void {
-    this.coach = { id: (this.coach?.id ?? 0) + 1, text };
-    this.keepNextToTask(text);
+    this.coach = { id: (this.coach?.id ?? 0) + 1, text, noteOf: this.keepNextToTask(text) };
     this.changed();
   }
 
-  private keepNextToTask(text: string): void {
+  private keepNextToTask(text: string): string | undefined {
     const task = this.part.task;
-    if (!task?.waiting) return;
+    if (!task?.waiting) return undefined;
     const before = this.notes?.shownId === task.shownId ? this.notes.texts : [];
     this.notes = { shownId: task.shownId, texts: [...before, text].slice(-MAX_NOTES) };
+    return task.shownId;
   }
 
   ask(text: string): void {
@@ -74,7 +74,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
       id: this.id,
       status: this.status,
       error: this.error,
-      coach: this.coach,
+      coach: this.coach && !this.coach.noteOf ? { id: this.coach.id, text: this.coach.text } : undefined,
       kidQuestion: this.kidQuestion,
     };
   }

@@ -156,8 +156,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
 }
 
 function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
-  const shown = view.coach;
-  const coach = shown && !view.task?.notes?.includes(shown.text) ? shown : undefined;
+  const coach = view.coach;
   return (
     <CoachRow>
       <Ibis size={56} />

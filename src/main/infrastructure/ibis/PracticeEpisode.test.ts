@@ -28,13 +28,13 @@ const episode = () =>
     },
   );
 
-test('messages while the kid reads a solution stay next to that task; the bubble shows the newest', () => {
+test('messages while the kid reads a solution stay next to that task and not in the bubble', () => {
   const e = episode();
   e.show(part(task('s1', { waiting: true })));
   e.say('Bei Mehrzahl heisst es mes.');
   e.say('Schau dir die Lösung in Ruhe an.');
   assert.deepEqual(e.view().task?.notes, ['Bei Mehrzahl heisst es mes.', 'Schau dir die Lösung in Ruhe an.']);
-  assert.equal(e.view().coach?.text, 'Schau dir die Lösung in Ruhe an.');
+  assert.equal(e.view().coach, undefined);
 
   e.show(part(task('s1')));
   e.say('Weiter gehts.');
@@ -51,4 +51,23 @@ test('messages during an open task or after a right answer are not kept next to 
   e.show(part(task('s1', { state: 'right' })));
   e.say('Super!');
   assert.equal(e.view().task?.notes, undefined);
+});
+
+test('after «Weiter» the explanation of the old task does not come back in the bubble', () => {
+  const e = episode();
+  e.show(part(task('s1', { waiting: true })));
+  e.say('Bei Mehrzahl heisst es mes.');
+  e.show(part(task('s2', { state: 'ask', attempts: 0 })));
+  assert.equal(e.view().coach, undefined);
+  assert.equal(e.view().task?.notes, undefined);
+
+  e.say('Neue Aufgabe!');
+  assert.deepEqual(e.view().coach, { id: 2, text: 'Neue Aufgabe!' });
+});
+
+test('a message during an open task goes to the bubble', () => {
+  const e = episode();
+  e.show(part(task('s1', { state: 'ask', attempts: 0 })));
+  e.say('Los gehts!');
+  assert.deepEqual(e.view().coach, { id: 1, text: 'Los gehts!' });
 });

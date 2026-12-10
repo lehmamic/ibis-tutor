@@ -177,7 +177,7 @@ export class Practice extends Entity {
     return (
       !this.#done &&
       this.info.kind === 'ibis' &&
-      this.info.mode === 'learn' &&
+      this.info.mode !== 'test' &&
       !!c &&
       isOver(c, this.tries) &&
       c.attempts.at(-1)?.ok !== true &&
