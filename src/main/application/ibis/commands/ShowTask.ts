@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
+import { wordTask } from '../../../domain/content/pick.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { wordTask } from '../../content/pick.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { practiceSubject, runningPractice, showPractice } from '../runningPractice.ts';

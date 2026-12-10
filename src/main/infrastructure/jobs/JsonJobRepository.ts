@@ -90,6 +90,14 @@ export class JsonJobRepository implements IJobRepository {
     return entity;
   }
 
+  read(kidId: string, jobId: string): Promise<Job | null> {
+    return readJob(kidId, jobId);
+  }
+
+  readAll(kidId: string): Promise<Job[]> {
+    return inbox(kidId);
+  }
+
   async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
     const known = this.#loaded.get(kidId)?.get(jobId);
     if (known) return known;

@@ -12,7 +12,8 @@ import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 await useTempIbisHome('ibis-talk-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
-const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
+const { ibisTools, mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+const { HandOverIbisEventsCommand } = await import('../src/main/application/ibis/commands/HandOverIbisEvents.ts');
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { addTopic } = await import('./fakes/kidTopics.ts');
 const ibis = await import('./helpers/ibis.ts');
@@ -58,16 +59,22 @@ await server.start();
 const pages: string[] = [];
 const toClaude: string[] = [];
 const practiceStart = () => toClaude.filter((t) => t.includes('A new practice session starts')).at(-1)!;
+let endTurn: (ok: boolean) => void = () => {};
+let handedOver: Promise<void> = Promise.resolve();
 const host = new IbisHost(KID, {
-  start: () => ({
-    send(text: string) {
-      toClaude.push(text);
-    },
-    stop() {},
-  }),
+  start: (job) => {
+    endTurn = (ok) => job.onTurnEnd?.(ok, ok ? undefined : 'broken');
+    return {
+      send(text: string) {
+        toClaude.push(text);
+      },
+      stop() {},
+    };
+  },
   push() {},
   openPage: (p, f) => pages.push(p + (f ? ':' + f : '')),
   server,
+  handOver: (events) => (handedOver = mediatorFor('app').send(HandOverIbisEventsCommand, { kidId: KID, events })),
 });
 host.open('today');
 const talk = (host as unknown as { talk: Parameters<typeof server.mcpConfig>[0] }).talk;
@@ -215,6 +222,19 @@ test('talk tools: goals, plan, steps', async () => {
     (await call('list_due_words', { subjectId: 'fr', stepId: 's-gone' })).text,
     /Unknown step s-gone for subject fr/,
   );
+});
+
+test('the events of an overview stay until the turn that got them ended well', async () => {
+  const event = { at: '2026-12-07T09:00:00.000Z', text: 'Kid added homework by hand' };
+  await fs.appendFile(path.join(storage.kidFolder(KID), 'events.jsonl'), JSON.stringify(event) + '\n');
+  const newEvents = async (): Promise<string[]> => (await call('get_overview')).json().newEvents;
+  assert.ok((await newEvents()).includes(event.text));
+  assert.ok((await newEvents()).includes(event.text), 'shown again while the turn runs');
+  endTurn(true);
+  await handedOver;
+  assert.ok(!(await newEvents()).includes(event.text));
+  endTurn(true);
+  await handedOver;
 });
 
 test('the talk tools show the types of the command shapes to Claude', async () => {

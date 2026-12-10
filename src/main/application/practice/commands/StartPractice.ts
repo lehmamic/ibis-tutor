@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { daysBetween } from '../../../../shared/contracts/dates.ts';
 import type { PracticeView } from '../../../../shared/views/practice.ts';
+import { pickTasks, wordTask } from '../../../domain/content/pick.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
 import { resolvePracticeStart, SUBJECT_GONE } from '../../../domain/practice/practiceStart.ts';
@@ -10,7 +11,6 @@ import { dueWords } from '../../../domain/progress/flashcards.ts';
 import { scopeItems } from '../../../domain/topics/scope.ts';
 import type { PracticeContent } from '../../abstractions/IPracticeRecord.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { pickTasks, wordTask } from '../../content/pick.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import { finishOpenPractice } from '../finishPractice.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';

@@ -32,6 +32,7 @@ import type { GoalDeps } from '../application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
 import { GetTodaySummaryQuery, GetTodaySummaryQueryHandler } from '../application/goals/queries/GetTodaySummary.ts';
+import { HandOverIbisEventsCommand } from '../application/ibis/commands/HandOverIbisEvents.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
 import { ibisHandlers } from '../application/ibis/ibisHandlers.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
@@ -43,6 +44,14 @@ import { RetryJobCommand, RetryJobCommandHandler } from '../application/jobs/com
 import { StartJobRunCommand, StartJobRunCommandHandler } from '../application/jobs/commands/StartJobRun.ts';
 import { StartQueuedJob } from '../application/jobs/eventHandlers/StartQueuedJob.ts';
 import type { JobDeps } from '../application/jobs/JobDeps.ts';
+import {
+  GetExercisesPromptQuery,
+  GetExercisesPromptQueryHandler,
+} from '../application/jobs/queries/GetExercisesPrompt.ts';
+import {
+  GetMaterialPromptQuery,
+  GetMaterialPromptQueryHandler,
+} from '../application/jobs/queries/GetMaterialPrompt.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
 import { DrawAvatarCommand, DrawAvatarCommandHandler } from '../application/kids/commands/DrawAvatar.ts';
 import { RemoveKidCommand, RemoveKidCommandHandler } from '../application/kids/commands/RemoveKid.ts';
@@ -269,13 +278,17 @@ const updates: IUpdates = { current: () => updater };
 
 export const ibisTools = toolsFor(mediatorFor('ibis'));
 
-const ibis = new IbisSessions(ibisTools, {
-  push: (kidId, view) => screen.send('ibis', kidId, view),
-  openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
-  recheckClaude: () => {
-    tools?.check().catch(() => {});
+const ibis = new IbisSessions(
+  ibisTools,
+  {
+    push: (kidId, view) => screen.send('ibis', kidId, view),
+    openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
+    recheckClaude: () => {
+      tools?.check().catch(() => {});
+    },
   },
-});
+  (kidId, events) => mediatorFor('app').send(HandOverIbisEventsCommand, { kidId, events }),
+);
 
 const runner = new JobRunner({
   claude: new CliClaudeRunner(),
@@ -337,6 +350,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     topics,
     goals,
+    materials,
+    profiles: progress,
+    sessions,
     mode: appMode,
     clock: systemClock,
     ids: idGenerator,
@@ -352,6 +368,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     jobs: runner,
     location: dataFolder,
     clock: systemClock,
+    ids: idGenerator,
   };
   const settingsDeps: SettingsDeps = {
     settings: jsonSettings,
@@ -482,6 +499,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(FailJobCommand, new FailJobCommandHandler(jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(jobDeps)),
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
+      register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
+      register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(kidDeps)),

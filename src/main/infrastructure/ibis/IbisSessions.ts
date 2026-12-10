@@ -1,5 +1,6 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
+import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { startConversation } from '../claude/claude.ts';
@@ -17,17 +18,21 @@ export type Screen = {
   recheckClaude: () => void;
 };
 
+export type HandOver = (kidId: string, events: IbisEvent[]) => Promise<void>;
+
 const CONVERSATION_ENDED = 'This conversation has ended.';
 
 export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
   readonly #screen: Screen;
+  readonly #handOver: HandOver;
   // Why: two calls at once must get the same host.
   readonly #starting = new Map<string, Promise<IbisHost>>();
 
-  constructor(tools: RegisterTools, screen: Screen) {
+  constructor(tools: RegisterTools, screen: Screen, handOver: HandOver = async () => {}) {
     this.#server = new IbisServer(tools);
     this.#screen = screen;
+    this.#handOver = handOver;
     setEventSink((kidId, text) => hostOf(kidId)?.appEvent(text) ?? false);
   }
 
@@ -52,6 +57,7 @@ export class IbisSessions implements IIbisSessions {
       push: (view) => screen.push(kidId, view),
       openPage: (page, focus) => screen.openPage(kidId, page, focus),
       recheckClaude: () => screen.recheckClaude(),
+      handOver: (events) => this.#handOver(kidId, events),
       server: this.#server,
       // Why: a getter, read at every new conversation, so a change in the settings counts right away.
       get model() {

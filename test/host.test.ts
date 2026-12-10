@@ -11,6 +11,7 @@ await useTempIbisHome('ibis-host-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const learning = {
   ...(await import('../src/main/infrastructure/events/eventFile.ts')),
+  ...(await import('./helpers/events.ts')),
   ...(await import('../src/main/infrastructure/ibis/FileJournal.ts')),
   ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
   ...(await import('../src/main/infrastructure/system/ids.ts')),
@@ -49,6 +50,7 @@ function setUp() {
   const off: number[] = [];
   const views: IbisView[] = [];
   const pages: string[] = [];
+  const handedOver: { at: string; text: string }[][] = [];
   const server = new IbisServer(() => {});
   const host = new IbisHost(KID, {
     start: (job) => {
@@ -65,8 +67,11 @@ function setUp() {
     openPage: (p) => pages.push(p),
     server,
     recheckClaude: () => off.push(Date.now()),
+    handOver: async (events) => {
+      handedOver.push(events);
+    },
   });
-  return { host, fakes, views, pages, off, last: () => host.view() };
+  return { host, fakes, views, pages, off, handedOver, last: () => host.view() };
 }
 
 test('opening the app starts a talk episode that greets with the companion skill', () => {
@@ -229,6 +234,22 @@ test('a talk that ends without a note (Claude gone) still reaches the journal', 
   );
 });
 
+test('the events a talk got are handed over after a good turn, and not after a failed one', () => {
+  const event = { at: '2026-12-07T09:00:00.000Z', text: 'Kid added homework' };
+  const { host, fakes, handedOver } = setUp();
+  host.open('today');
+  const talk = (host as unknown as { talk: { eventsShown: (e: (typeof event)[]) => void } }).talk;
+  talk.eventsShown([event]);
+  fakes[0].job.onTurnEnd(true);
+  assert.deepEqual(handedOver, [[event]]);
+  fakes[0].job.onTurnEnd(true);
+  assert.equal(handedOver.length, 1, 'events are handed over once');
+  talk.eventsShown([event]);
+  fakes[0].job.onTurnEnd(false, 'broken');
+  assert.equal(handedOver.length, 1, 'a failed turn keeps the events for the next talk');
+  host.close();
+});
+
 test('a talk that is ending may not start a practice any more', async () => {
   const { host, fakes } = setUp();
   host.open('today');
@@ -279,6 +300,26 @@ test('a practice owns the panel, a talk episode is prewarmed, and hears the resu
   warm.job.onTurnEnd(true);
   assert.match(warm.sent.at(-1)!, /Practice finished: 0 of 0/);
   assert.match(warm.sent.at(-1)!, /get_overview again/);
+  host.close();
+});
+
+test('a prewarmed talk keeps its events until it becomes the talk', async () => {
+  const event = { at: '2026-12-07T10:00:00.000Z', text: 'Kid added homework' };
+  const { host, fakes, handedOver } = setUp();
+  host.open('today');
+  fakes[0].job.onTurnEnd(true);
+  await ibis.startPractice(KID, { subjectId: 'fr' });
+  const warmTalk = (host as unknown as { warm: { eventsShown: (e: (typeof event)[]) => void } }).warm;
+  const warm = fakes.find((f) => f.sent[0]?.includes('wait without saying anything'))!;
+  const practice = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!;
+  warmTalk.eventsShown([event]);
+  warm.job.onTurnEnd(true);
+  assert.deepEqual(handedOver, [], 'a warm talk that may be thrown away hands nothing over');
+  practice.job.onExit('gone');
+  await ibis.act(KID, { type: 'stop' });
+  warmTalk.eventsShown([event]);
+  warm.job.onTurnEnd(true);
+  assert.deepEqual(handedOver, [[event]], 'once it is the talk, a good turn hands the events over');
   host.close();
 });
 

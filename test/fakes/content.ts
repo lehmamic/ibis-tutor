@@ -33,6 +33,15 @@ export class InMemoryJobRepository implements IJobRepository {
     return job;
   }
 
+  async read(_kidId: string, jobId: string): Promise<Job | null> {
+    const file = this.files.get(jobId);
+    return file ? copy(file) : null;
+  }
+
+  async readAll(): Promise<Job[]> {
+    return [...this.files.values()].map(copy);
+  }
+
   async load(kidId: string, jobId: string): Promise<MaterialJob<Job> | null> {
     const file = this.files.get(jobId);
     return file ? this.#known(kidId, file) : null;

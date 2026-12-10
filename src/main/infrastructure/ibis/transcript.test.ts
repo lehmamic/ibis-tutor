@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-transcript-');
-const { takeEvents } = await import('../events/eventFile.ts');
+const { takeEvents } = await import('../../../../test/helpers/events.ts');
 const { readJournal } = await import('./FileJournal.ts');
 const transcript = await import('./transcript.ts');
 const storage = await import('../persistence/storage.ts');

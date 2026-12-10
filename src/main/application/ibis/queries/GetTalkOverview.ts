@@ -19,7 +19,11 @@ export class GetTalkOverviewQueryHandler implements RequestHandler<Input, object
     this.deps = deps;
   }
 
-  handle({ kidId, token }: Input): Promise<object> {
-    return talkOverview(this.deps, kidId, this.deps.ibis.talk(token, kidId).page());
+  async handle({ kidId, token }: Input): Promise<object> {
+    const talk = this.deps.ibis.talk(token, kidId);
+    const { overview, events } = await talkOverview(this.deps, kidId, talk.page());
+    // Why only noted: the events are removed after the turn ended well (HandOverIbisEvents), not by this query.
+    talk.eventsShown(events);
+    return overview;
   }
 }

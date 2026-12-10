@@ -109,6 +109,7 @@ export class FakeTalkEpisode implements ITalkEpisode {
   practising = false;
   shownPage = 'today';
   notes = 0;
+  shownEvents: IbisEvent[] = [];
 
   constructor(token: string, kidId: string) {
     this.token = token;
@@ -143,6 +144,10 @@ export class FakeTalkEpisode implements ITalkEpisode {
 
   async noted(): Promise<void> {
     this.notes++;
+  }
+
+  eventsShown(events: IbisEvent[]): void {
+    this.shownEvents = events;
   }
 }
 
@@ -356,7 +361,13 @@ export function ibisWorld() {
       },
     },
     ibisEvents: {
-      take: async () => ibisEvents.splice(0),
+      peek: async () => [...ibisEvents],
+      drop: async (_kidId, handedOver) => {
+        for (const e of handedOver) {
+          const at = ibisEvents.findIndex((x) => x.at === e.at && x.text === e.text);
+          if (at >= 0) ibisEvents.splice(at, 1);
+        }
+      },
     },
     sheets: ws.worksheetDeps,
     logger: {

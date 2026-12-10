@@ -102,6 +102,7 @@ export function appMediator() {
     updateReady: false,
     lockOpen: false,
     approved: 0,
+    ids: 0,
     setupSteps: [] as string[],
     saved: {} as Record<string, unknown>,
   };
@@ -160,6 +161,7 @@ export function appMediator() {
     },
     events,
     clock: { today: () => TODAY, now: () => TODAY + 'T10:00:00.000Z' },
+    ids: { newId: (prefix: string) => `${prefix}-${++state.ids}` },
     settings: {
       current: () => ({}),
       mode: () => mode.settingsMode,

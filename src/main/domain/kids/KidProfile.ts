@@ -4,6 +4,38 @@ import type { Profile } from './types.ts';
 
 export const clampMinutes = (minutes: number): number => Math.min(120, Math.max(10, minutes));
 
+export const DEFAULT_AGE = 11;
+export const DEFAULT_MINUTES = 30;
+export const DEFAULT_FREE_DAYS = [3, 6];
+const ID_PREFIX_LENGTH = 20;
+const MIN_AGE = 6;
+const MAX_AGE = 120;
+
+const validAge = (value: unknown): number | undefined => {
+  const age = Number(value);
+  return Number.isInteger(age) && age >= MIN_AGE && age <= MAX_AGE ? age : undefined;
+};
+
+export type NewKid = {
+  id: string;
+  created: string;
+  nickname: string;
+  avatar: string;
+  age?: unknown;
+  grade?: string;
+  goal?: string;
+  maxMinutes?: unknown;
+  freeDays?: number[];
+};
+
+export const kidIdPrefix = (nickname: string): string =>
+  nickname
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, ID_PREFIX_LENGTH)
+    .replace(/^-|-$/g, '') || 'kid';
+
 export type ProfileChange = {
   nickname?: string;
   avatar?: string;
@@ -21,6 +53,24 @@ export class KidProfile extends Progress<Profile> {
     return new KidProfile(kidId, props);
   }
 
+  static create(kid: NewKid): KidProfile {
+    return new KidProfile(kid.id, {
+      id: kid.id,
+      nickname: kid.nickname,
+      avatar: kid.avatar,
+      age: validAge(kid.age) ?? DEFAULT_AGE,
+      grade: kid.grade ?? '',
+      goal: kid.goal ?? '',
+      maxMinutes: clampMinutes(Number(kid.maxMinutes) || DEFAULT_MINUTES),
+      freeDays: [...(kid.freeDays ?? DEFAULT_FREE_DAYS)],
+      stars: 0,
+      streak: 0,
+      lastDay: null,
+      badges: [],
+      created: kid.created,
+    });
+  }
+
   change(c: ProfileChange, { allowEmptyNickname = false } = {}): void {
     const p = this.props;
     const old = { ...p };
@@ -28,8 +78,8 @@ export class KidProfile extends Progress<Profile> {
     if (c.avatar !== undefined) p.avatar = c.avatar;
     if (Array.isArray(c.freeDays))
       p.freeDays = c.freeDays.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6);
-    const age = Number(c.age);
-    if (c.age !== undefined && Number.isInteger(age) && age >= 6 && age <= 120) p.age = age;
+    const age = validAge(c.age);
+    if (age !== undefined) p.age = age;
     if (c.grade !== undefined) p.grade = c.grade;
     if (c.goal !== undefined) p.goal = c.goal;
     const minutes = Number(c.maxMinutes);

@@ -386,8 +386,6 @@ const REPOSITORY = /^infrastructure\/[^/]+\/Json\w+Repository\.ts$/;
 const RAW_READ_PLACES = [STORAGE, 'infrastructure/persistence/normalize.ts'];
 
 export const RAW_KID_READERS: Record<string, string> = {
-  'infrastructure/jobs/JobRunner.ts':
-    'reads the prompt context for Claude; a context query replaces it in CA 19 «Kleine Regel-Duplikate und Reste nach CA»',
   'infrastructure/kids/FileKidStore.ts': "serves the window's read-only data:read channel, which returns whole files",
 };
 

@@ -19,6 +19,15 @@ export const liveScope = (topics: readonly TopicLike[], scope: string[]): string
   ...new Set(scope.map((id) => canonical(topics, id)?.id).filter((id): id is string => !!id)),
 ];
 
+export const subjectScope = (topics: readonly TopicLike[], subject: string, ids: (string | undefined)[]): string[] => [
+  ...new Set(
+    ids
+      .map((id) => canonical(topics, id))
+      .filter((t) => t?.subject === subject)
+      .map((t) => t!.id),
+  ),
+];
+
 // Why: a step whose topic is gone falls back to its goal's topics of this subject, never to the whole subject.
 export const practiceScope = (
   topics: readonly TopicLike[],
@@ -26,7 +35,7 @@ export const practiceScope = (
   goal: { topicIds?: string[]; subject?: string } | undefined,
 ): string[] => {
   const of = (subject: string | undefined, ids: string[]) =>
-    liveScope(topics, ids).filter((id) => !subject || topics.find((t) => t.id === id)?.subject === subject);
+    subject ? subjectScope(topics, subject, ids) : liveScope(topics, ids);
   const own = step?.topicId ? of(step.subject ?? goal?.subject, [step.topicId]) : [];
   return own.length ? own : of(goal?.subject, goal?.topicIds ?? []);
 };

@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
 import type { GoalProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { subjectScope } from '../../../domain/topics/scope.ts';
 import type { Actor } from '../../abstractions/ICurrentActor.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, optionalList, optionalText, requiredText, token } from '../../schemas.ts';
 import { SUBJECT_GONE, topicLines } from '../addGoal.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
-import { cleanNames, goalTopics, liveIds, stepTopicOf, withNames } from '../stepTopics.ts';
+import { cleanNames, goalTopics, stepTopicOf, withNames } from '../stepTopics.ts';
 
 export const updateGoalArgs = {
   goalId: requiredText(60),
@@ -53,7 +54,7 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
     const before = topicBook.list();
     const given = input.topicIds
       ? goalTopics(before, subject, input.topicIds)
-      : liveIds(before, subject, goal.topicIds);
+      : subjectScope(before, subject, goal.topicIds);
     const fresh = withNames(
       before,
       subject,

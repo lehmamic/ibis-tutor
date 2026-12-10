@@ -17,6 +17,14 @@ import {
 import { StartJobRunCommand, StartJobRunCommandHandler } from '../../src/main/application/jobs/commands/StartJobRun.ts';
 import type { JobDeps } from '../../src/main/application/jobs/JobDeps.ts';
 import {
+  GetExercisesPromptQuery,
+  GetExercisesPromptQueryHandler,
+} from '../../src/main/application/jobs/queries/GetExercisesPrompt.ts';
+import {
+  GetMaterialPromptQuery,
+  GetMaterialPromptQueryHandler,
+} from '../../src/main/application/jobs/queries/GetMaterialPrompt.ts';
+import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
 } from '../../src/main/application/practice/commands/FinishPractice.ts';
@@ -42,6 +50,7 @@ import type { Subject } from '../../src/shared/views/kids.ts';
 import type { Job } from '../../src/shared/views/material.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { TODAY } from './goals.ts';
+import { InMemoryProfileRepository } from './kids.ts';
 import { InMemoryFlashcardRepository, InMemorySessionRepository } from './sessions.ts';
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
@@ -179,6 +188,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     clock: world.deps.clock,
   };
   const jobs = world.content.jobRepository;
+  const profiles = new InMemoryProfileRepository();
   const kids = new Set(['kim']);
   const mode = { adults: false, adultProfile: '' };
   const appMode: IAppMode = {
@@ -196,6 +206,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     subjects,
     topics: world.topics,
     goals: world.goals,
+    materials: world.content.materials,
+    profiles,
+    sessions,
     mode: appMode,
     clock: world.deps.clock,
     ids: world.deps.ids,
@@ -213,6 +226,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     kids,
     mode,
     jobDeps,
+    profiles,
   };
 }
 
@@ -262,6 +276,8 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
       register(FailJobCommand, new FailJobCommandHandler(w.jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(w.jobDeps)),
+      register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(w.jobDeps)),
+      register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(w.jobDeps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,

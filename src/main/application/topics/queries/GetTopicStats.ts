@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { TopicStat, TopicStatsView } from '../../../../shared/views/topicStats.ts';
 import type { Session } from '../../../domain/kids/types.ts';
-import { stumblingBlocks } from '../../../domain/progress/stumblingBlocks.ts';
+import { practiceBlocks, sheetBlocks, SHOWN_PRACTICE_BLOCKS } from '../../../domain/progress/stumblingBlocks.ts';
 import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -84,18 +84,13 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
       const own = tasks.filter((x) => tid(x.topicId) === t.id);
       const ownWords = words.filter((x) => tid(x.topicId) === t.id);
       const ids = new Set([...own, ...ownWords].map((x) => x.id));
-      const fromPractice = stumblingBlocks(
-        sessions.map((s) => ({ ...s, tasks: s.tasks.filter((x) => ids.has(x.taskId ?? x.wordId ?? '')) })),
-        t.subject,
-      );
+      const fromPractice = practiceBlocks(sessions, {
+        subjectId: t.subject,
+        counts: (id) => ids.has(id),
+        limit: SHOWN_PRACTICE_BLOCKS,
+      });
       const currentBlocks = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
-      const fromSheets = [
-        ...new Set(
-          inbox
-            .filter((j) => j.status === 'approved' && tid(j.topicId) === t.id)
-            .flatMap((j) => j.result?.stumblingBlocks ?? []),
-        ),
-      ].filter((b) => currentBlocks.has(b));
+      const fromSheets = sheetBlocks(inbox, { fits: (j) => tid(j.topicId) === t.id, current: currentBlocks });
       const ownGoals = goals.filter(
         (g) => g.status === 'active' && g.subject === t.subject && (g.topicIds ?? []).some((id) => tid(id) === t.id),
       );

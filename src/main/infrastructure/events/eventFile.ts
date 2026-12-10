@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import { appendLine, parseLines } from '../persistence/jsonLines.ts';
-import { appendDurable, eventsLock, kidFolder, locked } from '../persistence/storage.ts';
+import { eventsLock, kidFolder, locked, writeFileAtomic } from '../persistence/storage.ts';
 
 const MAX_EVENT_LENGTH = 300;
 
@@ -31,48 +31,84 @@ export async function saveEvent(kidId: string, text: string): Promise<void> {
   await locked(eventsLock(kidId), () => appendLine(file, line));
 }
 
-// Why the move to events.taking.jsonl: an event added meanwhile goes into a new events.jsonl, and a file is
-// removed only after it was read, so a crash or a broken file leaves the events on disk for the next take.
-export async function takeEvents(kidId: string): Promise<IbisEvent[]> {
+const eventFiles = (kidId: string) => {
   const folder = kidFolder(kidId);
-  const file = path.join(folder, 'events.jsonl');
-  const taking = path.join(folder, 'events.taking.jsonl');
+  // Why events.taking.jsonl: versions up to 1.0.0-alpha.5 moved events there while taking them, and a crash left it.
+  return { file: path.join(folder, 'events.jsonl'), leftover: path.join(folder, 'events.taking.jsonl') };
+};
+
+function isIbisEvent(value: unknown): value is IbisEvent {
+  if (typeof value !== 'object' || value === null) return false;
+  const { at, text } = value as Record<string, unknown>;
+  return typeof at === 'string' && typeof text === 'string';
+}
+
+async function readEventFile(file: string): Promise<IbisEvent[]> {
+  try {
+    if (!(await fs.lstat(file)).isFile()) {
+      console.error('[events] not a file, left alone:', file);
+      return [];
+    }
+    return parseLines<unknown>(await fs.readFile(file, 'utf8')).filter(isIbisEvent);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw e;
+  }
+}
+
+const readAll = async (kidId: string): Promise<IbisEvent[]> => {
+  const { file, leftover } = eventFiles(kidId);
+  return [...(await readEventFile(leftover)), ...(await readEventFile(file))];
+};
+
+// Why it never throws: an overview without events is better than none.
+export async function peekEvents(kidId: string): Promise<IbisEvent[]> {
   return locked(eventsLock(kidId), async () => {
     try {
-      await moveToTaking(file, taking);
-      let text = '';
-      try {
-        text = await fs.readFile(taking, 'utf8');
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-      }
-      await fs.rm(taking, { force: true }).catch((e) => console.error('[events] taken but not removed', e));
-      return parseLines<IbisEvent>(text);
+      return await readAll(kidId);
     } catch (e) {
-      console.error('[events] not taken', e);
+      console.error('[events] not read', e);
       return [];
     }
   });
 }
 
-// Why append instead of rename: a take that crashed left events.taking.jsonl, whose events must not be lost.
-async function moveToTaking(file: string, taking: string): Promise<void> {
-  try {
-    if (!(await fs.lstat(file)).isFile()) {
-      console.error('[events] not a file, left alone:', file);
-      return;
+const sameEvent = (a: IbisEvent, b: IbisEvent) => a.at === b.at && a.text === b.text;
+
+function withoutHandedOver(all: IbisEvent[], handedOver: IbisEvent[]): IbisEvent[] {
+  const left = [...handedOver];
+  return all.filter((e) => {
+    const at = left.findIndex((h) => sameEvent(h, e));
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+}
+
+// Why under the lock and by value: an event added after the peek is kept, and two talks that got the same events
+// remove each of them only once.
+export async function dropEvents(kidId: string, handedOver: IbisEvent[]): Promise<void> {
+  if (!handedOver.length) return;
+  const { file, leftover } = eventFiles(kidId);
+  await locked(eventsLock(kidId), async () => {
+    const rest = withoutHandedOver(await readAll(kidId), handedOver);
+    if (await isFileOrMissing(file)) {
+      if (rest.length) await writeFileAtomic(file, rest.map((e) => JSON.stringify(e) + '\n').join(''), 'only-last');
+      else await fs.rm(file, { force: true });
     }
+    await removeFile(leftover).catch((e) => console.error('[events] old file not removed', e));
+  });
+}
+
+async function isFileOrMissing(file: string): Promise<boolean> {
+  try {
+    return (await fs.lstat(file)).isFile();
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return true;
     throw e;
   }
-  try {
-    await fs.lstat(taking);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    await fs.rename(file, taking);
-    return;
-  }
-  await appendDurable(taking, '\n' + (await fs.readFile(file, 'utf8')));
-  await fs.rm(file);
+}
+
+async function removeFile(file: string): Promise<void> {
+  if (await isFileOrMissing(file)) await fs.rm(file, { force: true });
 }
