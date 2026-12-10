@@ -2,7 +2,7 @@
 
 The release workflow signs the macOS app with an Apple certificate «Developer ID Application» and has Apple notarize it. Then macOS opens the app without a warning, and nobody has to allow it in the terminal.
 
-Only the release signs. The build workflow for pull requests packs the app without a signature (not even ad hoc); its `.dmg` only shows that packing works. To try the app on a Mac, `npm run dist:unsigned` packs it with an ad hoc signature. macOS blocks its `.dmg` on the first start, as described in the README under "Installing".
+Only the release signs. The build workflow for pull requests packs the app without a signature (not even ad hoc); its `.dmg` only shows that packing works. To try the app on a Mac, `npm run dist:unsigned` packs it with an ad hoc signature. macOS blocks its `.dmg` on the first start, as described in the README under "Installing" → "Older or self-packed versions".
 
 ## How it works
 
