@@ -55,6 +55,10 @@ import {
   GetMaterialPromptQueryHandler,
 } from '../application/jobs/queries/GetMaterialPrompt.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
+import {
+  CancelAvatarDrawingCommand,
+  CancelAvatarDrawingCommandHandler,
+} from '../application/kids/commands/CancelAvatarDrawing.ts';
 import { DrawAvatarCommand, DrawAvatarCommandHandler } from '../application/kids/commands/DrawAvatar.ts';
 import { RemoveKidCommand, RemoveKidCommandHandler } from '../application/kids/commands/RemoveKid.ts';
 import { UpdateProfileCommand, UpdateProfileCommandHandler } from '../application/kids/commands/UpdateProfile.ts';
@@ -122,6 +126,7 @@ import type { SettingsDeps } from '../application/settings/SettingsDeps.ts';
 import { RunSetupStepCommand, RunSetupStepCommandHandler } from '../application/setup/commands/RunSetupStep.ts';
 import { CheckSetupQuery, CheckSetupQueryHandler } from '../application/setup/queries/CheckSetup.ts';
 import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/queries/GetSetup.ts';
+import { TestClaudeQuery, TestClaudeQueryHandler } from '../application/setup/queries/TestClaude.ts';
 import { AddSubjectCommand, AddSubjectCommandHandler } from '../application/subjects/commands/AddSubject.ts';
 import type { SubjectDeps } from '../application/subjects/SubjectDeps.ts';
 import { AddTopicCommand, AddTopicCommandHandler } from '../application/topics/commands/AddTopic.ts';
@@ -215,6 +220,7 @@ import { JsonSessionRepository } from '../infrastructure/practice/JsonSessionRep
 import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
 import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
+import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
@@ -270,6 +276,8 @@ const screen: Shell = {
   print: (html) => shell.print(html),
 };
 
+const claudeRunner = new CliClaudeRunner();
+
 const setupNow = (): Tools => {
   if (!tools) throw new Error('Claude Code setup is not plugged in');
   return tools;
@@ -286,6 +294,7 @@ const setup: IClaudeSetup = {
   xcode: () => setupNow().xcode(),
   openPythonDownload: () => setupNow().openPythonDownload(),
   terminal: (kind) => setupNow().terminal(kind),
+  test: () => testClaude(claudeRunner),
 };
 const updates: IUpdates = { current: () => updater };
 
@@ -304,7 +313,7 @@ const ibis = new IbisSessions(
 );
 
 const runner = new JobRunner({
-  claude: new CliClaudeRunner(),
+  claude: claudeRunner,
   mode: appMode,
   mediator: mediatorFor('app'),
   logger: appLogger,
@@ -518,6 +527,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
       register(AddKidCommand, new AddKidCommandHandler(kidDeps)),
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
+      register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(kidDeps)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(kidDeps)),
       register(UpdateProfileCommand, new UpdateProfileCommandHandler(kidDeps)),
       register(ListKidsQuery, new ListKidsQueryHandler(kidDeps)),
@@ -547,6 +557,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(OpenLogCommand, new OpenLogCommandHandler(loggingDeps)),
       register(SaveLogCommand, new SaveLogCommandHandler(loggingDeps)),
       register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
+      register(TestClaudeQuery, new TestClaudeQueryHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
       register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),

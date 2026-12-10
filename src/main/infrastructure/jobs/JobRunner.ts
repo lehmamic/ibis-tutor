@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AvatarAnswer } from '../../../shared/views/setup.ts';
+import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
 import type { ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { IJobs } from '../../application/abstractions/IJobs.ts';
@@ -54,6 +54,7 @@ const readingOf = (data: Record<string, unknown>): Reading => ({
 
 export class JobRunner implements IJobs {
   readonly #busy = new Set<string>();
+  #avatar: AbortController | null = null;
   private readonly deps: JobRunnerDeps;
 
   constructor(deps: JobRunnerDeps) {
@@ -61,15 +62,31 @@ export class JobRunner implements IJobs {
   }
 
   async drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
-    const result = await this.deps.claude.ask({
-      instructions: AVATAR_INSTRUCTIONS,
-      prompt: 'Beschreibung: ' + String(description).slice(0, 300),
-      folder,
-      tools: [],
-    });
-    if (!result.ok) return result;
-    const svg = safeSvg(result.text);
-    return svg ? { ok: true, svg } : { ok: false, error: 'Das Bild von Claude war nicht in Ordnung.' };
+    this.#avatar?.abort();
+    const drawing = new AbortController();
+    this.#avatar = drawing;
+    try {
+      const result = await this.deps.claude.ask({
+        kind: 'avatar',
+        instructions: AVATAR_INSTRUCTIONS,
+        prompt: 'Beschreibung: ' + String(description).slice(0, 300),
+        folder,
+        tools: [],
+        timeLimitMs: AVATAR_TIME_LIMIT_SECONDS * 1000,
+        signal: drawing.signal,
+      });
+      if (!result.ok) return { ok: false, reason: result.reason };
+      const svg = safeSvg(result.text);
+      if (svg) return { ok: true, svg };
+      this.deps.logger.warn('claude', 'avatar.badAnswer', { length: result.text.length });
+      return { ok: false, reason: 'badAnswer' };
+    } finally {
+      if (this.#avatar === drawing) this.#avatar = null;
+    }
+  }
+
+  cancelAvatar(): void {
+    this.#avatar?.abort();
   }
 
   start(kidId: string, jobId: string, notify: () => void): void {
@@ -248,6 +265,7 @@ export class JobRunner implements IJobs {
     const prompt = `${JSON.stringify(material.context)}${chosenText(job)}\n\n`;
     if (job.text) {
       const answer = await claude.ask({
+        kind: 'material',
         instructions: MATERIAL_INSTRUCTIONS,
         prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
         folder,
@@ -270,6 +288,7 @@ export class JobRunner implements IJobs {
     const pages = await materialPages(kidId, files);
     const list = files.map((f) => 'material/' + f).join('\n');
     const answer = await claude.ask({
+      kind: 'material',
       instructions: MATERIAL_INSTRUCTIONS,
       prompt:
         files.length > 1
@@ -285,6 +304,7 @@ export class JobRunner implements IJobs {
   async #exercisesAnswer(kidId: string, job: Job): Promise<ClaudeReply> {
     const { age, ...prompt } = await this.deps.mediator.send(GetExercisesPromptQuery, { kidId, jobId: job.id });
     return this.deps.claude.ask({
+      kind: 'exercises',
       instructions: exercisesInstructions(age, prompt.topic),
       prompt: JSON.stringify(prompt),
       folder: kidFolder(kidId),

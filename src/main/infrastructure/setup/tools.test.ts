@@ -27,6 +27,8 @@ type Started = {
   exit(code: number | null, missing?: boolean): Promise<void>;
 };
 
+const CLAUDE_PATH = '/home/kim/.local/bin/claude';
+
 async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tools-'));
   const venv = path.join(dir, 'venv');
@@ -96,6 +98,7 @@ async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
       terminal.push(command);
     },
     addToPath: (folder) => paths.push(folder),
+    which: () => (state.installed ? CLAUDE_PATH : undefined),
   };
   const views: ToolsView[] = [];
   const tools = createTools(engine, (v) => views.push(v), { venv, requirements: async () => [requirements] }, '', '');
@@ -111,19 +114,29 @@ test('not installed: the check says missing', async () => {
   assert.equal(v.terminal, true);
 });
 
-test('installed and logged out, then logged in: version and account', async () => {
+test('installed and logged out, then logged in: version, account and where Claude Code is', async () => {
   const { tools, state } = await fakeComputer();
   state.installed = true;
-  assert.deepEqual((await tools.check()).claude, { state: 'loggedOut', version: '2.1.0' });
+  assert.deepEqual((await tools.check()).claude, { state: 'loggedOut', version: '2.1.0', path: CLAUDE_PATH });
   state.loggedIn = true;
-  assert.deepEqual((await tools.check()).claude, { state: 'ready', version: '2.1.0', account: 'eltern@example.com' });
+  assert.deepEqual((await tools.check()).claude, {
+    state: 'ready',
+    version: '2.1.0',
+    account: 'eltern@example.com',
+    path: CLAUDE_PATH,
+  });
 });
 
 test('an old Claude Code without «auth status»: Ibis just tries (ready, login unknown)', async () => {
   const { tools, state } = await fakeComputer();
   state.installed = true;
   state.statusOut = "error: unknown command 'auth'";
-  assert.deepEqual((await tools.check()).claude, { state: 'ready', version: '2.1.0', loginUnknown: true });
+  assert.deepEqual((await tools.check()).claude, {
+    state: 'ready',
+    version: '2.1.0',
+    loginUnknown: true,
+    path: CLAUDE_PATH,
+  });
 });
 
 test('two checks at the same time share one', async () => {

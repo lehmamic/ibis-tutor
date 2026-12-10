@@ -1,8 +1,8 @@
 export type ClaudeTool =
   | { state: 'checking' }
   | { state: 'missing'; problem?: string }
-  | { state: 'loggedOut'; version?: string }
-  | { state: 'ready'; version?: string; account?: string; loginUnknown?: boolean };
+  | { state: 'loggedOut'; version?: string; path?: string }
+  | { state: 'ready'; version?: string; account?: string; loginUnknown?: boolean; path?: string };
 
 export type PythonTool =
   | { state: 'checking' }
@@ -30,6 +30,15 @@ export type ToolsView = {
   terminal: boolean;
 };
 
-export type ClaudeAnswer = { ok: true; text: string } | { ok: false; error: string };
+export const CLAUDE_FAILURES = ['notFound', 'notLoggedIn', 'timeout', 'cancelled', 'badAnswer', 'failed'] as const;
+export type ClaudeFailure = (typeof CLAUDE_FAILURES)[number];
 
-export type AvatarAnswer = { ok: true; svg: string } | { ok: false; error: string };
+export type ClaudeAnswer = { ok: true; text: string } | { ok: false; error: string; reason: ClaudeFailure };
+
+export type AvatarAnswer = { ok: true; svg: string } | { ok: false; reason: ClaudeFailure };
+
+export const AVATAR_EXPECTED_SECONDS = 40;
+export const AVATAR_TIME_LIMIT_SECONDS = 90;
+
+export type ClaudeTestResult =
+  { ok: true; durationMs: number } | { ok: false; reason: ClaudeFailure; durationMs: number };

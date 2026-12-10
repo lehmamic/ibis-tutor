@@ -1,9 +1,13 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { appendFile, mkdirSync } from 'node:fs';
+import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { appendFile, existsSync, mkdirSync } from 'node:fs';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
+import type { ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { claudeModel } from '../settings/settings.ts';
 import type { MathPython } from '../setup/tools.ts';
+import { startCall } from './ClaudeCallLog.ts';
+import { type CallEnd, failureOf } from './failureOf.ts';
 import { mathShell } from './mathShell.ts';
 import { pluginDir, scriptSkills } from './plugin.ts';
 
@@ -48,67 +52,126 @@ export function commonArgs(
   ];
 }
 
-type ClaudeJob = {
-  instructions: string;
-  prompt: string;
-  folder: string;
-  tools?: string[];
-  model?: string;
-  timeLimitMs?: number;
-};
+export type AskOptions = ClaudeTask & { model?: string; command?: string; logger?: ILogger };
 
 export const TIME_LIMIT_MS = 120_000;
+export const FORCE_KILL_AFTER_MS = 3_000;
+const ERROR_CHARS = 300;
+const NOT_INSTALLED = 'Claude Code ist nicht installiert.';
+const NOT_STARTING = 'Claude Code startet nicht.';
+const TOO_SLOW = 'Claude hat zu lange gebraucht.';
+const CANCELLED = 'Abgebrochen.';
+
+// Why the second signal: claude may ignore SIGTERM while it waits on the network, and the call must end for sure.
+export function endProcess(child: ChildProcess): void {
+  child.kill('SIGTERM');
+  const force = setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  }, FORCE_KILL_AFTER_MS);
+  force.unref?.();
+}
+
+type SpawnError = CallEnd['spawnError'];
+
+// Why: Node also reports ENOENT when the working folder is missing, which must not read as «not installed».
+const startError = (e: unknown, folder: string): SpawnError => {
+  const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : undefined;
+  if (code === 'ENOENT' && !existsSync(folder)) return { code: 'folderMissing' };
+  return code ? { code } : true;
+};
+
+const spawnCodeOf = (spawnError: SpawnError): string | undefined =>
+  spawnError && spawnError !== true ? spawnError.code : undefined;
+
+const startFailureText = (spawnError: SpawnError): string =>
+  failureOf({ spawnError }) === 'notFound' ? NOT_INSTALLED : NOT_STARTING;
 
 export function askClaude({
+  kind,
   instructions,
   prompt,
   folder,
   tools = [],
   model = claudeModel(),
   timeLimitMs = TIME_LIMIT_MS,
-}: ClaudeJob): Promise<ClaudeAnswer> {
+  signal,
+  command = 'claude',
+  logger,
+}: AskOptions): Promise<ClaudeAnswer> {
+  const call = startCall(kind, model, logger);
   return new Promise((resolve) => {
-    const args = ['-p', prompt, '--output-format', 'json', ...commonArgs(tools, tools, folder, instructions)];
-    if (model) args.push('--model', model);
-
-    let child: ChildProcessWithoutNullStreams;
-    try {
-      child = spawn('claude', args, { cwd: folder, env: process.env }) as ChildProcessWithoutNullStreams;
-      child.stdin.end();
-    } catch {
-      return resolve({ ok: false, error: 'Claude Code ist nicht installiert.' });
-    }
+    let child: ChildProcessWithoutNullStreams | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    let settled = false;
     let out = '',
       err = '';
-    const timer = setTimeout(() => {
-      child.kill();
-      resolve({ ok: false, error: 'Claude hat zu lange gebraucht.' });
+    const onAbort = () => {
+      if (child) endProcess(child);
+      fail({ cancelled: true }, CANCELLED);
+    };
+    const finish = (answer: ClaudeAnswer, exitCode?: number | null, spawnCode?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      call.end({ outcome: answer.ok ? 'ok' : answer.reason, exitCode, stderr: err, spawnCode });
+      resolve(answer);
+    };
+    const fail = (end: CallEnd, error: string, exitCode?: number | null) =>
+      finish(
+        { ok: false, reason: failureOf(end), error: error.slice(0, ERROR_CHARS) },
+        exitCode,
+        spawnCodeOf(end.spawnError),
+      );
+    const failToStart = (e: unknown) => {
+      const spawnError = startError(e, folder);
+      fail({ spawnError }, startFailureText(spawnError));
+    };
+
+    if (signal?.aborted) return fail({ cancelled: true }, CANCELLED);
+    const args = ['-p', prompt, '--output-format', 'json', ...commonArgs(tools, tools, folder, instructions)];
+    if (model) args.push('--model', model);
+    try {
+      child = spawn(command, args, { cwd: folder, env: process.env }) as ChildProcessWithoutNullStreams;
+    } catch (e) {
+      return failToStart(e);
+    }
+    const running = child;
+    // Why: writing to a process that never started must not crash the app.
+    running.stdin.on('error', () => {});
+    running.stdin.end();
+    timer = setTimeout(() => {
+      endProcess(running);
+      fail({ timedOut: true }, TOO_SLOW);
     }, timeLimitMs);
-    child.stdout.on('data', (d) => {
+    signal?.addEventListener('abort', onAbort, { once: true });
+    running.stdout.on('data', (d) => {
       out += d;
     });
-    child.stderr.on('data', (d) => {
+    running.stderr.on('data', (d) => {
       err += d;
     });
-    child.on('error', () => {
-      clearTimeout(timer);
-      resolve({ ok: false, error: 'Claude Code ist nicht installiert.' });
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      try {
-        const json = JSON.parse(out);
-        if (json.is_error || code !== 0)
-          return resolve({ ok: false, error: String(json.result || err || 'Fehler').slice(0, 300) });
-        resolve({ ok: true, text: String(json.result || '') });
-      } catch {
-        resolve({ ok: false, error: (err || out || 'Unbekannter Fehler').slice(0, 300) });
-      }
+    running.on('error', failToStart);
+    running.on('close', (code) => {
+      const json = jsonOutput(out);
+      if (json && !json.is_error && code === 0) return finish({ ok: true, text: String(json.result || '') }, code);
+      const message = String(json?.result || err || out || 'Unbekannter Fehler');
+      fail({ message: `${message}\n${err}` }, message, code);
     });
   });
 }
 
+function jsonOutput(out: string): { is_error?: boolean; result?: unknown } | null {
+  try {
+    const json: unknown = JSON.parse(out);
+    return json && typeof json === 'object' ? json : null;
+  } catch {
+    return null;
+  }
+}
+
 export type ConversationJob = {
+  kind: 'talk' | 'practice';
   instructions: string;
   folder: string;
   tools: string[];
@@ -121,7 +184,7 @@ export type ConversationJob = {
 
 export type Conversation = { send: (text: string) => void; stop: () => void };
 
-export function startConversation(job: ConversationJob): Conversation {
+export function startConversation(job: ConversationJob, logger?: ILogger): Conversation {
   const args = [
     '-p',
     '--input-format',
@@ -134,19 +197,28 @@ export function startConversation(job: ConversationJob): Conversation {
     JSON.stringify(job.mcpConfig),
   ];
   if (job.model) args.push('--model', job.model);
+  const call = startCall(job.kind, job.model, logger);
   let child: ChildProcessWithoutNullStreams | null = null;
   let stopped = false,
+    stoppedByUs = false,
     rest = '',
-    errors = '';
+    errors = '',
+    turnStarted = Date.now();
   const exit = (error?: string) => {
     if (stopped) return;
     stopped = true;
     job.onExit(error);
   };
+  const endWithStartError = (e: unknown) => {
+    const spawnError = startError(e, job.folder);
+    call.end({ outcome: failureOf({ spawnError }), stderr: errors, spawnCode: spawnCodeOf(spawnError) });
+    return startFailureText(spawnError);
+  };
   try {
     child = spawn('claude', args, { cwd: job.folder, env: process.env }) as ChildProcessWithoutNullStreams;
-  } catch {
-    queueMicrotask(() => exit('Claude Code ist nicht installiert.'));
+  } catch (e) {
+    const error = endWithStartError(e);
+    queueMicrotask(() => exit(error));
     return { send: () => {}, stop: () => {} };
   }
   child.stdout.on('data', (chunk) => {
@@ -159,8 +231,13 @@ export function startConversation(job: ConversationJob): Conversation {
       if (process.env.IBIS_CLAUDE_LOG) appendFile(process.env.IBIS_CLAUDE_LOG, line + '\n', () => {});
       try {
         const event = JSON.parse(line);
-        if (event.type === 'result')
-          job.onTurnEnd(!event.is_error, event.is_error ? String(event.result || 'Fehler').slice(0, 300) : undefined);
+        if (event.type === 'result') {
+          call.turn(!event.is_error, Date.now() - turnStarted);
+          job.onTurnEnd(
+            !event.is_error,
+            event.is_error ? String(event.result || 'Fehler').slice(0, ERROR_CHARS) : undefined,
+          );
+        }
       } catch {
         // Why: a line that is not JSON carries no turn result and must not stop the stream.
       }
@@ -169,18 +246,29 @@ export function startConversation(job: ConversationJob): Conversation {
   child.stderr.on('data', (d) => {
     errors = (errors + d).slice(-2000);
   });
-  child.on('error', () => exit('Claude Code ist nicht installiert.'));
-  child.on('close', (code) => exit(code ? (errors.trim() || 'Claude hat aufgehört.').slice(0, 300) : undefined));
+  child.on('error', (e) => exit(endWithStartError(e)));
+  child.on('close', (code, closeSignal) => {
+    const failed = !stoppedByUs && (code !== 0 || closeSignal !== null);
+    call.end({
+      outcome: failed ? failureOf({ message: errors }) : 'ok',
+      exitCode: code,
+      signal: closeSignal ?? undefined,
+      stderr: errors,
+    });
+    exit(failed ? (errors.trim() || 'Claude hat aufgehört.').slice(0, ERROR_CHARS) : undefined);
+  });
   // Why: writing after the process ended must not crash the app.
   child.stdin.on('error', () => {});
   return {
     send(text) {
       if (stopped || !child) return;
+      turnStarted = Date.now();
       child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
     },
     stop() {
       if (!child || stopped) return;
       stopped = true;
+      stoppedByUs = true;
       child.stdin.end();
       const c = child;
       setTimeout(() => c.kill(), 3000);

@@ -34,5 +34,11 @@ export async function readScan(kidId: string, sheet: WorksheetRecord, claude: IC
     file: 'worksheets/' + path.basename(scan),
     tasks,
   });
-  return claude.ask({ instructions, prompt, folder: kidFolder(kidId), tools: ['Read', 'Skill'] });
+  return claude.ask({
+    kind: 'worksheetCheck',
+    instructions,
+    prompt,
+    folder: kidFolder(kidId),
+    tools: ['Read', 'Skill'],
+  });
 }
