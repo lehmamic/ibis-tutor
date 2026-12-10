@@ -33,6 +33,24 @@ test('a sheet has 4 to 20 tasks and tells Ibis it was made', () => {
   assert.ok(eventText(events[0]));
 });
 
+test('a sheet mixes the answers of its choice tasks once, and the right text counts at its new place', () => {
+  const pick = {
+    ...sheetTask(4),
+    kind: 'choice' as const,
+    question: ['Welche?'],
+    choices: ['mes', 'mon', 'ma'],
+    solutions: ['mes'],
+  };
+  const tasks = [sheetTask(1), sheetTask(2), sheetTask(3), pick];
+  const sheet = Worksheet.create(KID, record({ tasks }), () => 0);
+  assert.deepEqual(sheet.state.tasks[3].choices, ['mon', 'ma', 'mes']);
+  assert.deepEqual(sheet.state.tasks.slice(0, 3), tasks.slice(0, 3));
+  assert.deepEqual(pick.choices, ['mes', 'mon', 'ma']);
+  const items = sheet.read({ items: [{ n: 4, read: 'mes' }] });
+  assert.equal(items[3].correct, true);
+  assert.equal(sheet.read({ items: [{ n: 4, read: 'mon' }] })[3].correct, false);
+});
+
 test('a code no other sheet has, without letters that look alike', () => {
   let n = 0;
   const seq = [0, 0, 0, 0.99, 0.99, 0.99];

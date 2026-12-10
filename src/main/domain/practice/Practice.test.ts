@@ -251,3 +251,31 @@ test('changing the subject forgets what was listed, and an old state without a l
   const { listed: _listed, ...old } = p.toState();
   assert.equal(Practice.restore('kim', { ...old, kind: 'ibis' }).allows({ id: 'x', subject: 'fr' }, []), false);
 });
+
+const choice = (id: string) =>
+  task(id, { kind: 'choice', question: ['Voici ___ cousins.'], choices: ['mes', 'mon', 'ma'], solutions: ['mes'] });
+const alwaysZero = () => 0;
+
+test('alone: the answers of a choice task are mixed, and the right text counts, not the place', () => {
+  const p = Practice.alone('kim', info(), [choice('a'), choice('b')], 2, alwaysZero);
+  assert.deepEqual(p.current!.task.choices, ['mon', 'ma', 'mes']);
+  assert.equal(p.answer('mon').ok, false);
+  assert.equal(p.answer('mes').ok, true);
+  p.next();
+  assert.deepEqual(p.current!.task.choices, ['mon', 'ma', 'mes']);
+});
+
+test('with Ibis: a shown choice task has mixed answers, its other fields stay', () => {
+  const p = Practice.withIbis('kim', info('learn'), {}, alwaysZero);
+  const shown = p.put(choice('a'));
+  assert.deepEqual(shown.task.choices, ['mon', 'ma', 'mes']);
+  assert.deepEqual(shown.task.solutions, ['mes']);
+  assert.deepEqual(p.put(task('b')).task, task('b'));
+});
+
+test('after a crash the kid sees the same order of the answers', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(choice('a'));
+  const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())), () => 0.99);
+  assert.deepEqual(back.current!.task.choices, p.current!.task.choices);
+});
