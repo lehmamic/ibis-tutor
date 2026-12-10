@@ -27,7 +27,6 @@ import type { WorksheetDeps } from '../../src/main/application/worksheets/Worksh
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
-import { FileJobContent } from '../../src/main/infrastructure/jobs/FileJobContent.ts';
 import { JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
@@ -57,7 +56,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     topics = new JsonTopicRepository(),
     goals = new JsonGoalRepository(),
     progress = new JsonProgressRepository();
-  const jobs = new JsonJobRepository(new FileJobContent());
+  const jobs = new JsonJobRepository();
   const deps: WorksheetDeps = {
     worksheets,
     files: fileWorksheets({ print }),

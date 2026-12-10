@@ -11,9 +11,9 @@ import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-tutor-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
-const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
 const ibis = await import('./helpers/ibis.ts');
 const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');

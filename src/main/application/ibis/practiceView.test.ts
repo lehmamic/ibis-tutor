@@ -19,3 +19,15 @@ test('«Nochmals» starts the same practice again, and the end screen carries th
   p.finish();
   assert.equal(practiceView(p, subject, 'Gut geübt.').summary, 'Gut geübt.');
 });
+
+test('without a saved start «Nochmals» falls back to the step, else one topic, else the goal, else the subject', () => {
+  const again = (info: { stepId?: string; goalId?: string; topicIds: string[] }) =>
+    practiceView(
+      Practice.withIbis('kim', { mode: 'learn', subjectId: 'fr', startedAt: '2026-12-07T10:00:00.000Z', ...info }),
+      { id: 'fr', name: 'Französisch' } as never,
+    ).again;
+  assert.deepEqual(again({ stepId: 's-1', topicIds: ['tp-a'] }), { stepId: 's-1' });
+  assert.deepEqual(again({ topicIds: ['tp-a'] }), { topicId: 'tp-a' });
+  assert.deepEqual(again({ topicIds: ['tp-a', 'tp-b'] }), { subjectId: 'fr' });
+  assert.deepEqual(again({ goalId: 'g-1', topicIds: ['tp-a', 'tp-b'] }), { goalId: 'g-1' });
+});

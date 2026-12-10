@@ -23,14 +23,18 @@ import {
 } from '../../src/main/application/material/commands/WithdrawMaterial.ts';
 import type { MaterialDeps } from '../../src/main/application/material/MaterialDeps.ts';
 import { exercisesPlace, queueMaterial } from '../../src/main/application/material/queueMaterial.ts';
+import {
+  MoveMaterialCommand,
+  MoveMaterialCommandHandler,
+} from '../../src/main/application/topics/commands/MoveMaterial.ts';
 import { ContentFollowsTopicMerge } from '../../src/main/application/topics/eventHandlers/ContentFollowsTopicMerge.ts';
 import { GoalsFollowTopicMerge } from '../../src/main/application/topics/eventHandlers/GoalsFollowTopicMerge.ts';
 import { leaveTopic } from '../../src/main/application/topics/leaveTopic.ts';
 import type { Job, MaterialEntry, MaterialFile } from '../../src/main/domain/material/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
-import { FileTopicContent } from '../../src/main/infrastructure/content/FileTopicContent.ts';
+import { FileTopicUsage } from '../../src/main/infrastructure/content/FileTopicUsage.ts';
+import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
-import { FileJobContent } from '../../src/main/infrastructure/jobs/FileJobContent.ts';
 import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
 import { fileMaterialStore, materialList } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
@@ -54,16 +58,26 @@ const ReadFiles = defineCommand<Job>()(
   { contentLock: () => true },
 );
 
-function mediator(by: 'kid' | 'parents' | 'ibis', notify: () => void = () => {}) {
+export class GoalsThatFail extends JsonGoalRepository {
+  override load(): never {
+    throw new Error('the goals cannot be read');
+  }
+}
+
+function mediator(
+  by: 'kid' | 'parents' | 'ibis',
+  notify: () => void = () => {},
+  goals: JsonGoalRepository = new JsonGoalRepository(),
+) {
   const actor = new FakeActor();
   actor.actor = by === 'ibis' ? 'ibis' : 'kid';
   actor.parentsOpen = by === 'parents';
-  const jobs = new JsonJobRepository(new FileJobContent());
+  const jobs = new JsonJobRepository();
   const materials = new JsonMaterialRepository(jobs);
   const subjects = new JsonSubjectRepository(),
-    topics = new JsonTopicRepository(),
-    goals = new JsonGoalRepository();
-  const content = new FileTopicContent();
+    topics = new JsonTopicRepository();
+  const content = new JsonContentRepository();
+  const usage = new FileTopicUsage();
   const deps: MaterialDeps = {
     materials,
     material: fileMaterialStore,
@@ -71,12 +85,14 @@ function mediator(by: 'kid' | 'parents' | 'ibis', notify: () => void = () => {})
     runner: jobRunner(),
     subjects,
     topics,
-    topicContent: content,
+    content,
+    usage,
     goals,
     clock: systemClock,
     ids: idGenerator,
     actor,
   };
+  const topicDeps = { topics, goals, content, usage, materials, jobs };
   return createMediator(
     [
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(deps)),
@@ -84,6 +100,7 @@ function mediator(by: 'kid' | 'parents' | 'ibis', notify: () => void = () => {})
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(deps)),
       register(RetryJobCommand, new RetryJobCommandHandler(deps)),
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(deps)),
+      register(MoveMaterialCommand, new MoveMaterialCommandHandler(topicDeps)),
       register(ReadFiles, {
         handle: (i: { kidId: string; files: string[]; context: unknown }) =>
           queueMaterial(deps, i.kidId, { source: 'file', files: i.files }, 'inbox', i.context as MaterialContext),
@@ -94,10 +111,10 @@ function mediator(by: 'kid' | 'parents' | 'ibis', notify: () => void = () => {})
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, materials, jobs],
+      participants: [subjects, topics, goals, materials, content, jobs],
       events: eventLog,
       eventHandlers: [
-        new ContentFollowsTopicMerge(content),
+        new ContentFollowsTopicMerge(content, jobs),
         new GoalsFollowTopicMerge(goals),
         new StartQueuedJob(jobRunner(), { news: () => notify() }),
       ],
@@ -146,8 +163,17 @@ export function correctMaterial(
   return mediator(parents ? 'parents' : 'kid').send(CorrectMaterialCommand, { kidId, materialId, change });
 }
 
-export function withdrawMaterial(kidId: string, materialId: string): Promise<true> {
-  return mediator('parents').send(WithdrawMaterialCommand, { kidId, materialId });
+export function withdrawMaterial(kidId: string, materialId: string, goals?: JsonGoalRepository): Promise<true> {
+  return mediator('parents', undefined, goals).send(WithdrawMaterialCommand, { kidId, materialId });
+}
+
+export function moveMaterial(
+  kidId: string,
+  materialId: string,
+  topicId: string,
+  goals?: JsonGoalRepository,
+): Promise<void> {
+  return mediator('kid', undefined, goals).send(MoveMaterialCommand, { kidId, materialId, topicId });
 }
 
 export async function checkExercises(kidId: string, subjectId: string, topicId: string) {
@@ -179,12 +205,14 @@ export async function addEntryNow(
 
 export async function dropIfEmpty(kidId: string, topicId: string | undefined): Promise<void> {
   const topics = new JsonTopicRepository(),
-    goals = new JsonGoalRepository();
+    goals = new JsonGoalRepository(),
+    content = new JsonContentRepository();
   topics.begin(kidId);
   goals.begin(kidId);
+  content.begin(kidId);
   try {
     const book = await topics.load(kidId);
-    await leaveTopic(new FileTopicContent(), book, () => goals.load(kidId), topicId);
+    await leaveTopic({ content, usage: new FileTopicUsage() }, book, () => goals.load(kidId), topicId);
     for (const e of book.takeEvents() as TopicEvent[])
       if (e.type === 'TopicMerged') (await goals.load(kidId)).followTopicMerge(e.fromId, e.intoId);
     await topics.commit(kidId);
@@ -192,6 +220,7 @@ export async function dropIfEmpty(kidId: string, topicId: string | undefined): P
   } finally {
     topics.end(kidId);
     goals.end(kidId);
+    content.end(kidId);
   }
 }
 

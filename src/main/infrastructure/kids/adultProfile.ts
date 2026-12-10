@@ -1,9 +1,12 @@
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
 import type { Profile } from '../../domain/kids/types.ts';
-import { kidExists, locked, writeKidFile } from '../persistence/storage.ts';
+import { kidExists, locked } from '../persistence/storage.ts';
+import { JsonProgressRepository } from '../practice/JsonProgressRepository.ts';
 import { getSettings, saveSettings } from '../settings/settings.ts';
 
 export const ADULT_ID = 'default';
+
+const profiles = new JsonProgressRepository();
 
 export const isAdultProfile = (id: string): boolean => id === (getSettings().adultProfile ?? ADULT_ID);
 
@@ -31,8 +34,7 @@ async function findOrMake(): Promise<string> {
       badges: [],
       created: new Date().toISOString(),
     };
-    await writeKidFile(ADULT_ID, 'profile.json', profile);
-    await writeKidFile(ADULT_ID, 'appointments.json', []);
+    await profiles.create(profile);
   }
   await saveSettings({ adultProfile: ADULT_ID });
   return ADULT_ID;

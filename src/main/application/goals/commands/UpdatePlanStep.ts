@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { STEP_GONE } from '../../../domain/goals/PlanStep.ts';
 import type { PlanStepProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { RuleError } from '../../../domain/RuleError.ts';
@@ -41,7 +42,7 @@ export class UpdatePlanStepCommandHandler implements RequestHandler<Input, PlanS
     const { kidId } = input;
     const book = await this.deps.goals.load(kidId);
     const step = book.step(input.stepId);
-    if (!step) throw new KidError('Diesen Schritt gibt es nicht mehr. Lade die Seite neu.');
+    if (!step) throw new KidError(STEP_GONE);
     const goal = book.goal(step.goalId);
     if (input.date && input.date !== step.date) {
       const errors = validatePlan({

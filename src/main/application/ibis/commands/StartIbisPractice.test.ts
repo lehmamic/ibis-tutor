@@ -41,3 +41,27 @@ test('a new practice saves the answers of the one before and ends its conversati
   assert.equal(w.record.sessions.length, 1);
   await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1' }, first), /This conversation has ended/);
 });
+
+test('without a subject Claude chooses one, and the whole subject is allowed when a topic has too little', async () => {
+  const w = ibisWorld();
+  await w.start({});
+  assert.equal((await w.practices.load(KID, 'ibis'))?.info.subjectId, null);
+  w.record.content.tasks = w.record.content.tasks.filter((t) => t.topicId !== 'tp-b');
+  w.record.content.words = w.record.content.words.filter((x) => x.topicId !== 'tp-b');
+  const episode = await w.start({ topicId: 'tp-b', wholeSubject: true });
+  const practice = (await w.practices.load(KID, 'ibis'))!;
+  assert.deepEqual(
+    [practice.info.topicIds, practice.info.goalId, episode.covers],
+    [[], undefined, 'the whole subject'],
+  );
+});
+
+test('a start that fails its checks leaves the practice before open and unsaved', async () => {
+  const w = ibisWorld();
+  await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  await assert.rejects(w.start({ goalId: 'g-1', subjectId: 'ma' }), /Lernziel gehört zu einem anderen Fach/);
+  assert.equal(w.record.sessions.length, 0);
+  assert.equal((await w.practices.load(KID, 'ibis'))?.isDone, false);
+});
