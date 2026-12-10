@@ -1,11 +1,22 @@
 // Modal.tsx – A window that lies on top of the page (for example "Mein Profil").
 // It uses the browser's own <dialog> element, which already handles the Escape key and focus.
 // While `locked` (for example while Ibis draws a picture) neither Escape nor the X closes it.
-import { useEffect, useRef, type ReactNode } from "react";
-import { Button, Spread, Stack } from "./ui.styled.tsx";
-import { Icon, X } from "./Icon.tsx";
+import { type ReactNode, useEffect, useRef } from 'react';
 
-export function Modal({ title, onClose, locked = false, children }: { title: string; onClose: () => void; locked?: boolean; children: ReactNode }) {
+import { Icon, X } from './Icon.tsx';
+import { Button, Spread, Stack } from './ui.styled.tsx';
+
+export function Modal({
+  title,
+  onClose,
+  locked = false,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  locked?: boolean;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -13,11 +24,28 @@ export function Modal({ title, onClose, locked = false, children }: { title: str
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (!locked) onClose(); }} aria-label={title}>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!locked) onClose();
+      }}
+      aria-label={title}
+    >
       <Stack>
         <Spread>
           <h2>{title}</h2>
-          <Button type="button" $variant="quiet" $small aria-label="Schliessen" disabled={locked} title={locked ? "Warte, bis Ibis fertig gezeichnet hat" : undefined} onClick={onClose}><Icon of={X} size={18} /></Button>
+          <Button
+            type="button"
+            $variant="quiet"
+            $small
+            aria-label="Schliessen"
+            disabled={locked}
+            title={locked ? 'Warte, bis Ibis fertig gezeichnet hat' : undefined}
+            onClick={onClose}
+          >
+            <Icon of={X} size={18} />
+          </Button>
         </Spread>
         {children}
       </Stack>

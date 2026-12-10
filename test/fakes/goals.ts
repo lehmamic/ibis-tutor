@@ -1,30 +1,39 @@
 // goals.ts – In-memory stand-ins for what the goal use cases need: no files, no Electron, a fixed day. goalMediator
 // wires the goal use cases through the real behaviors for their tests.
-import type { Actor, ICurrentActor } from "../../src/main/application/abstractions/ICurrentActor.ts";
-import type { IEventLog } from "../../src/main/application/abstractions/IEventLog.ts";
-import type { ILockManager, LockScope } from "../../src/main/application/abstractions/ILockManager.ts";
-import type { PlanSettings } from "../../src/main/application/abstractions/IPlanSettings.ts";
-import type { GoalDeps } from "../../src/main/application/goals/GoalDeps.ts";
-import type { DomainEvent } from "../../src/main/domain/DomainEvent.ts";
-import type { GoalFiles } from "../../src/main/domain/goals/GoalBook.ts";
-import type { TopicFiles } from "../../src/main/domain/topics/TopicBook.ts";
-import { GoalBookSessions, type GoalFileName } from "../../src/main/infrastructure/persistence/GoalBookSessions.ts";
-import { TopicBookSessions } from "../../src/main/infrastructure/persistence/TopicBookSessions.ts";
-import type { Topic } from "../../src/shared/views/topics.ts";
-import { createMediator, register } from "../../src/main/application/behaviors/createMediator.ts";
-import { standardBehaviors } from "../../src/main/application/behaviors/index.ts";
-import { AddAppointmentCommand, AddAppointmentCommandHandler } from "../../src/main/application/goals/commands/AddAppointment.ts";
-import { AddGoalCommand, AddGoalCommandHandler } from "../../src/main/application/goals/commands/AddGoal.ts";
-import { DeleteAppointmentCommand, DeleteAppointmentCommandHandler } from "../../src/main/application/goals/commands/DeleteAppointment.ts";
-import { PlanGoalCommand, PlanGoalCommandHandler } from "../../src/main/application/goals/commands/PlanGoal.ts";
-import { RemoveGoalCommand, RemoveGoalCommandHandler } from "../../src/main/application/goals/commands/RemoveGoal.ts";
-import { UpdateGoalCommand, UpdateGoalCommandHandler } from "../../src/main/application/goals/commands/UpdateGoal.ts";
-import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from "../../src/main/application/goals/commands/UpdatePlanStep.ts";
-import { GetPlanQuery, GetPlanQueryHandler } from "../../src/main/application/goals/queries/GetPlan.ts";
-import { GetTodayQuery, GetTodayQueryHandler } from "../../src/main/application/goals/queries/GetToday.ts";
-import type { GoalEvent } from "../../src/main/domain/goals/events.ts";
+import type { Actor, ICurrentActor } from '../../src/main/application/abstractions/ICurrentActor.ts';
+import type { IEventLog } from '../../src/main/application/abstractions/IEventLog.ts';
+import type { ILockManager, LockScope } from '../../src/main/application/abstractions/ILockManager.ts';
+import type { PlanSettings } from '../../src/main/application/abstractions/IPlanSettings.ts';
+import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
+import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import {
+  AddAppointmentCommand,
+  AddAppointmentCommandHandler,
+} from '../../src/main/application/goals/commands/AddAppointment.ts';
+import { AddGoalCommand, AddGoalCommandHandler } from '../../src/main/application/goals/commands/AddGoal.ts';
+import {
+  DeleteAppointmentCommand,
+  DeleteAppointmentCommandHandler,
+} from '../../src/main/application/goals/commands/DeleteAppointment.ts';
+import { PlanGoalCommand, PlanGoalCommandHandler } from '../../src/main/application/goals/commands/PlanGoal.ts';
+import { RemoveGoalCommand, RemoveGoalCommandHandler } from '../../src/main/application/goals/commands/RemoveGoal.ts';
+import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../../src/main/application/goals/commands/UpdateGoal.ts';
+import {
+  UpdatePlanStepCommand,
+  UpdatePlanStepCommandHandler,
+} from '../../src/main/application/goals/commands/UpdatePlanStep.ts';
+import type { GoalDeps } from '../../src/main/application/goals/GoalDeps.ts';
+import { GetPlanQuery, GetPlanQueryHandler } from '../../src/main/application/goals/queries/GetPlan.ts';
+import { GetTodayQuery, GetTodayQueryHandler } from '../../src/main/application/goals/queries/GetToday.ts';
+import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
+import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
+import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
+import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
+import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
+import { TopicBookSessions } from '../../src/main/infrastructure/persistence/TopicBookSessions.ts';
+import type { Topic } from '../../src/shared/views/topics.ts';
 
-export const TODAY = "2026-12-07"; // a Monday
+export const TODAY = '2026-12-07'; // a Monday
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -59,14 +68,14 @@ export class InMemoryTopicRepository extends TopicBookSessions {
     return { topics: copy(this.topics) };
   }
 
-  protected async writeFile(_kidId: string, _name: "topics", content: TopicFiles["topics"]): Promise<void> {
+  protected async writeFile(_kidId: string, _name: 'topics', content: TopicFiles['topics']): Promise<void> {
     this.made += content.filter((t) => !this.topics.some((x) => x.id === t.id)).length;
     this.topics.splice(0, this.topics.length, ...copy(content));
   }
 }
 
 export class FakeActor implements ICurrentActor {
-  actor: Actor = "kid";
+  actor: Actor = 'kid';
   parentsOpen = false;
   touched = 0;
 
@@ -88,7 +97,7 @@ export class RecordingEventLog implements IEventLog {
   }
 
   async write(kidId: string, events: DomainEvent[]): Promise<void> {
-    this.order.push("events");
+    this.order.push('events');
     this.written.push({ kidId, events });
   }
 }
@@ -99,7 +108,7 @@ export class FakeLocks implements ILockManager {
   readonly #tails = new Map<string, Promise<unknown>>();
 
   run<T>(kidId: string, scopes: LockScope[], work: () => Promise<T>): Promise<T> {
-    const keys = (["content", "plan"] as LockScope[]).filter((s) => scopes.includes(s)).map((s) => `${kidId}/${s}`);
+    const keys = (['content', 'plan'] as LockScope[]).filter((s) => scopes.includes(s)).map((s) => `${kidId}/${s}`);
     const take = (i: number): Promise<T> => {
       if (i === keys.length) return work();
       const key = keys[i];
@@ -107,7 +116,10 @@ export class FakeLocks implements ILockManager {
         this.taken.push(key);
         return take(i + 1);
       });
-      this.#tails.set(key, run.catch(() => {}));
+      this.#tails.set(
+        key,
+        run.catch(() => {}),
+      );
       return run;
     };
     return take(0);
@@ -120,21 +132,26 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
   const actor = new FakeActor();
   let id = 0;
   let made = 0;
-  const subjects = options.subjects ?? ["fr", "ma"];
+  const subjects = options.subjects ?? ['fr', 'ma'];
   const settings: PlanSettings = { maxMinutes: 40, freeDays: [3, 6], dayLimits: {}, ...options.settings };
   const deps: GoalDeps = {
     goals,
     topics,
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
-    planSettings: { read: async () => copy(settings), saveDays: async (_kidId: string, days: Record<string, number>) => { settings.dayLimits = { ...days }; } },
+    planSettings: {
+      read: async () => copy(settings),
+      saveDays: async (_kidId: string, days: Record<string, number>) => {
+        settings.dayLimits = { ...days };
+      },
+    },
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
-    ids: { newId: (prefix) => (prefix === "tp" ? `tp-new-${++made}` : `${prefix}-${++id}`) },
+    ids: { newId: (prefix) => (prefix === 'tp' ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
   return { deps, goals, topics, actor, settings };
 }
 
-const KID = "kim";
+const KID = 'kim';
 
 export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
   const world = goalDeps(options);
@@ -152,7 +169,14 @@ export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
     ],
-    standardBehaviors({ logger: { debug: () => {}, error: () => {} }, actor: world.actor, folder: { missing: false, moving: false }, locks: new FakeLocks(), participants: [world.topics, world.goals], events }),
+    standardBehaviors({
+      logger: { debug: () => {}, error: () => {} },
+      actor: world.actor,
+      folder: { missing: false, moving: false },
+      locks: new FakeLocks(),
+      participants: [world.topics, world.goals],
+      events,
+    }),
   );
   const as = (actor: Actor) => {
     world.actor.actor = actor;

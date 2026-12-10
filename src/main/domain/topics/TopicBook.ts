@@ -1,17 +1,17 @@
 // TopicBook.ts – All topics of one kid: the rules that span topics (a name is unique among the live topics of a
 // subject, a merge stays in one subject, an id leads to the live topic) and the domain events they raise.
-import { Entity } from "../Entity.ts";
-import { KidError } from "../KidError.ts";
-import type { TopicEvent } from "./events.ts";
-import { DEFAULT_TOPIC, NAME_NEEDED, TOPIC_GONE, Topic, canonical, cleanName, sameName } from "./Topic.ts";
-import type { TopicOrigin, TopicProps, TopicStatus } from "./types.ts";
+import { Entity } from '../Entity.ts';
+import { KidError } from '../KidError.ts';
+import type { TopicEvent } from './events.ts';
+import { canonical, cleanName, DEFAULT_TOPIC, NAME_NEEDED, sameName, Topic, TOPIC_GONE } from './Topic.ts';
+import type { TopicOrigin, TopicProps, TopicStatus } from './types.ts';
 
 export type TopicFiles = { topics: TopicProps[] };
 
 export type NewTopic = { id: string; created: string };
 
 // What happens to a topic Ibis made once its material left (moved, corrected to another subject, withdrawn, rejected).
-export type LeaveOutcome = "stays" | "merged" | "removed";
+export type LeaveOutcome = 'stays' | 'merged' | 'removed';
 
 export class TopicBook extends Entity {
   #topics: Topic[];
@@ -81,22 +81,28 @@ export class TopicBook extends Entity {
     const clean = this.#freeName(subject, name);
     const topic = Topic.create({ id: fresh.id, subject, name: clean, created: fresh.created });
     this.#topics.push(topic);
-    this.#tell({ type: "TopicAdded", topicId: topic.id, name: clean, subject });
+    this.#tell({ type: 'TopicAdded', topicId: topic.id, name: clean, subject });
     return topic;
   }
 
   // A topic named in the goal form or for approved material: the live topic of that name, else a new one. Its own
   // event tells nothing: the goal's event names the new topics, and the approval tells about the material.
   // Material always gets a topic (DEFAULT_TOPIC), and a closed topic it comes into is current again.
-  findOrAdd(subject: string, name: unknown, origin: Exclude<TopicOrigin, "kid">, fresh: NewTopic): Topic {
-    const clean = cleanName(name) || (origin === "material" ? DEFAULT_TOPIC : "");
+  findOrAdd(subject: string, name: unknown, origin: Exclude<TopicOrigin, 'kid'>, fresh: NewTopic): Topic {
+    const clean = cleanName(name) || (origin === 'material' ? DEFAULT_TOPIC : '');
     if (!clean) throw new KidError(NAME_NEEDED);
     const found = this.named(subject, clean);
     if (found) {
-      if (origin === "material") found.reopen();
+      if (origin === 'material') found.reopen();
       return found;
     }
-    const topic = Topic.create({ id: fresh.id, subject, name: clean, created: fresh.created, fromMaterial: origin === "material" });
+    const topic = Topic.create({
+      id: fresh.id,
+      subject,
+      name: clean,
+      created: fresh.created,
+      fromMaterial: origin === 'material',
+    });
     this.#topics.push(topic);
     return topic;
   }
@@ -106,7 +112,7 @@ export class TopicBook extends Entity {
     const before = topic.name;
     topic.rename(this.#freeName(topic.subject, name, topic));
     topic.claim();
-    this.#tell({ type: "TopicRenamed", topicId: topic.id, before, name: topic.name, status: topic.status });
+    this.#tell({ type: 'TopicRenamed', topicId: topic.id, before, name: topic.name, status: topic.status });
     return topic;
   }
 
@@ -115,7 +121,7 @@ export class TopicBook extends Entity {
     const topic = this.#found(id);
     topic.setStatus(status);
     topic.claim();
-    this.#tell({ type: "TopicStatusChanged", topicId: topic.id, name: topic.name, status });
+    this.#tell({ type: 'TopicStatusChanged', topicId: topic.id, name: topic.name, status });
     return topic;
   }
 
@@ -129,18 +135,25 @@ export class TopicBook extends Entity {
   merge(fromId: string, intoId: string): { from: Topic; into: Topic } {
     const from = this.#found(fromId);
     const into = this.#found(intoId);
-    if (from === into) throw new KidError("Ein Thema kann nicht in sich selbst aufgehen.");
-    if (from.subject !== into.subject) throw new KidError("Nur Themen im gleichen Fach lassen sich zusammenführen.");
+    if (from === into) throw new KidError('Ein Thema kann nicht in sich selbst aufgehen.');
+    if (from.subject !== into.subject) throw new KidError('Nur Themen im gleichen Fach lassen sich zusammenführen.');
     from.mergeInto(into.id);
     into.claim();
-    if (from.status === "active") into.setStatus("active");
-    this.#tell({ type: "TopicMerged", fromId: from.id, fromName: from.name, intoId: into.id, intoName: into.name, reason: "kid" });
+    if (from.status === 'active') into.setStatus('active');
+    this.#tell({
+      type: 'TopicMerged',
+      fromId: from.id,
+      fromName: from.name,
+      intoId: into.id,
+      intoName: into.name,
+      reason: 'kid',
+    });
     return { from, into };
   }
 
   // One material went to another topic.
   materialMoved(materialId: string, topicId: string, fromTopicId: string | undefined): void {
-    this.#tell({ type: "MaterialMoved", materialId, topicId, ...(fromTopicId ? { fromTopicId } : {}) });
+    this.#tell({ type: 'MaterialMoved', materialId, topicId, ...(fromTopicId ? { fromTopicId } : {}) });
   }
 
   // The topic a material left, if it may go away now: Ibis made it (fromMaterial) and no topic of the kid went into
@@ -160,15 +173,27 @@ export class TopicBook extends Entity {
   leave(topic: Topic, chosen: boolean, movedTo: string | undefined): LeaveOutcome {
     if (chosen) {
       const into = this.canonical(movedTo);
-      if (!into || into === topic || into.subject !== topic.subject) return "stays";
+      if (!into || into === topic || into.subject !== topic.subject) return 'stays';
       topic.mergeInto(into.id);
-      this.#tell({ type: "TopicMerged", fromId: topic.id, fromName: topic.name, intoId: into.id, intoName: into.name, reason: "materialLeft" });
-      return "merged";
+      this.#tell({
+        type: 'TopicMerged',
+        fromId: topic.id,
+        fromName: topic.name,
+        intoId: into.id,
+        intoName: into.name,
+        reason: 'materialLeft',
+      });
+      return 'merged';
     }
     const gone = this.#topics.filter((t) => t === topic || (t.fromMaterial && this.sameAs(topic, t.id)));
     this.#topics = this.#topics.filter((t) => !gone.includes(t));
-    this.#tell({ type: "TopicRemoved", topicId: topic.id, name: topic.name, removed: gone.filter((t) => t !== topic).map((t) => t.id) });
-    return "removed";
+    this.#tell({
+      type: 'TopicRemoved',
+      topicId: topic.id,
+      name: topic.name,
+      removed: gone.filter((t) => t !== topic).map((t) => t.id),
+    });
+    return 'removed';
   }
 
   #tell(event: TopicEvent): void {

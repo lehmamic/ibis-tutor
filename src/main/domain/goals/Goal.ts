@@ -1,11 +1,11 @@
 // Goal.ts – A learning goal: an exam (with a date in the future) or a topic to learn.
-import { Entity } from "../Entity.ts";
-import { KidError } from "../KidError.ts";
-import { RuleError } from "../RuleError.ts";
-import { DATE, type TopicLevel, type GoalKind, type GoalProps } from "./types.ts";
+import { Entity } from '../Entity.ts';
+import { KidError } from '../KidError.ts';
+import { RuleError } from '../RuleError.ts';
+import { DATE, type GoalKind, type GoalProps, type TopicLevel } from './types.ts';
 
-export const GOAL_GONE = "Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.";
-export const EXAM_NEEDS_DATE = "Eine Prüfung braucht ein Datum in der Zukunft.";
+export const GOAL_GONE = 'Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.';
+export const EXAM_NEEDS_DATE = 'Eine Prüfung braucht ein Datum in der Zukunft.';
 
 export type NewGoal = {
   id: string;
@@ -41,29 +41,29 @@ export class Goal extends Entity {
 
   // The rule for a new goal: an exam needs a date in the future. Checked before anything else is made for it.
   static checkNew(kind: GoalKind, date: string | undefined, today: string): void {
-    if (kind === "exam" && (!date || date <= today)) throw new KidError(EXAM_NEEDS_DATE);
+    if (kind === 'exam' && (!date || date <= today)) throw new KidError(EXAM_NEEDS_DATE);
   }
 
   static create(input: NewGoal, today: string): Goal {
     Goal.checkNew(input.kind, input.date, today);
     return new Goal({
       id: input.id,
-      title: input.title || (input.kind === "exam" ? "Prüfung" : "Thema"),
+      title: input.title || (input.kind === 'exam' ? 'Prüfung' : 'Thema'),
       subject: input.subject,
       kind: input.kind,
       targetDate: input.date,
       topics: input.topics,
       ...(input.topicIds.length ? { topicIds: input.topicIds } : {}),
-      status: "active",
+      status: 'active',
       created: input.created,
     });
   }
 
   // The rules for a new date of this goal ("" takes the date away).
   checkDate(date: string, today: string): void {
-    if (date && !DATE.test(date)) throw new KidError("Dieses Datum gibt es nicht.");
-    if (date && date <= today) throw new KidError("Das Datum muss in der Zukunft liegen.");
-    if (!date && this.#props.kind === "exam") throw new KidError(EXAM_NEEDS_DATE);
+    if (date && !DATE.test(date)) throw new KidError('Dieses Datum gibt es nicht.');
+    if (date && date <= today) throw new KidError('Das Datum muss in der Zukunft liegen.');
+    if (!date && this.#props.kind === 'exam') throw new KidError(EXAM_NEEDS_DATE);
   }
 
   get state(): Readonly<GoalProps> {
@@ -94,12 +94,12 @@ export class Goal extends Entity {
     return this.#props.topicIds ?? [];
   }
 
-  get status(): GoalProps["status"] {
+  get status(): GoalProps['status'] {
     return this.#props.status;
   }
 
   get isActive(): boolean {
-    return this.#props.status === "active";
+    return this.#props.status === 'active';
   }
 
   linkAppointment(appointmentId: string): void {
@@ -126,7 +126,7 @@ export class Goal extends Entity {
   }
 
   drop(): void {
-    this.#props.status = "dropped";
+    this.#props.status = 'dropped';
   }
 
   // How well the kid knows each topic (planning together). The caller worked out the keys.
@@ -136,7 +136,7 @@ export class Goal extends Entity {
 
   // A topic goal is done when no step is open any more.
   finish(): void {
-    this.#props.status = "done";
+    this.#props.status = 'done';
   }
 
   // A step of this goal (on stepDate) is opened again. A topic goal that was done only because no step was open
@@ -144,11 +144,17 @@ export class Goal extends Entity {
   // and an exam gets no open step on or after its date (it may have moved since the step was done).
   openStep(stepId: string, stepDate: string): void {
     const p = this.#props;
-    const reopens = p.status === "done" && p.kind === "topic";
-    if (!reopens && p.status !== "active")
-      throw new RuleError("Dieses Lernziel ist beendet. Plane neue Schritte in einem neuen Lernziel.", `Goal ${p.id} is ${p.status}: its steps cannot be opened again.`);
-    if (p.kind === "exam" && p.targetDate && stepDate >= p.targetDate)
-      throw new RuleError("Dieser Schritt liegt nach der Prüfung. Verschieb ihn zuerst oder lass ihn erledigt.", `Step ${stepId} is on or after the exam date ${p.targetDate}. Move it first (date) or leave it.`);
-    if (reopens) p.status = "active";
+    const reopens = p.status === 'done' && p.kind === 'topic';
+    if (!reopens && p.status !== 'active')
+      throw new RuleError(
+        'Dieses Lernziel ist beendet. Plane neue Schritte in einem neuen Lernziel.',
+        `Goal ${p.id} is ${p.status}: its steps cannot be opened again.`,
+      );
+    if (p.kind === 'exam' && p.targetDate && stepDate >= p.targetDate)
+      throw new RuleError(
+        'Dieser Schritt liegt nach der Prüfung. Verschieb ihn zuerst oder lass ihn erledigt.',
+        `Step ${stepId} is on or after the exam date ${p.targetDate}. Move it first (date) or leave it.`,
+      );
+    if (reopens) p.status = 'active';
   }
 }

@@ -1,61 +1,74 @@
 // StartPractice.test.ts – Starting a practice through the mediator, with in-memory repositories: the main process
 // chooses the tasks from the scope and keeps the practice before.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { FinishPracticeCommand } from "./FinishPractice.ts";
-import { NextTaskCommand } from "./NextTask.ts";
-import { StartPracticeCommand } from "./StartPractice.ts";
-import { practiceWithPlan } from "../../../../../test/fakes/practice.ts";
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-const KID = "kim";
+import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
+import { FinishPracticeCommand } from './FinishPractice.ts';
+import { NextTaskCommand } from './NextTask.ts';
+import { StartPracticeCommand } from './StartPractice.ts';
 
-test("a practice alone takes its tasks only from the scope", async () => {
+const KID = 'kim';
+
+test('a practice alone takes its tasks only from the scope', async () => {
   const w = practiceWithPlan();
-  const v = await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", topicId: "tp-a" });
+  const v = await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
   assert.equal(v?.total, 2);
   const seen = [w.question(v)];
   await w.answer(true);
   seen.push(w.question(await w.send(NextTaskCommand, { kidId: KID })));
-  assert.deepEqual(seen.sort(), ["a1", "a2"]);
-  const whole = await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", topicId: "tp-a", wholeSubject: true });
+  assert.deepEqual(seen.sort(), ['a1', 'a2']);
+  const whole = await w.send(StartPracticeCommand, {
+    kidId: KID,
+    subjectId: 'fr',
+    mode: 'mixed',
+    topicId: 'tp-a',
+    wholeSubject: true,
+  });
   assert.equal(whole?.total, 4);
 });
 
-test("a scope with nothing to practise starts nothing, a step of another subject fails", async () => {
+test('a scope with nothing to practise starts nothing, a step of another subject fails', async () => {
   const w = practiceWithPlan();
-  assert.equal(await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "flashcards" }), null);
-  await assert.rejects(w.send(StartPracticeCommand, { kidId: KID, subjectId: "ma", mode: "mixed", stepId: "s-1" }), /Schritt gibt es nicht mehr/);
+  assert.equal(await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' }), null);
+  await assert.rejects(
+    w.send(StartPracticeCommand, { kidId: KID, subjectId: 'ma', mode: 'mixed', stepId: 's-1' }),
+    /Schritt gibt es nicht mehr/,
+  );
 });
 
-test("a practice alone a crash left is saved at the next start, without ticking the step", async () => {
+test('a practice alone a crash left is saved at the next start, without ticking the step', async () => {
   const w = practiceWithPlan();
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", stepId: "s-1" });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-1' });
   await w.answer(true);
   await w.send(NextTaskCommand, { kidId: KID });
   await w.answer(true);
   w.practices.crash();
-  w.actor.actor = "app";
+  w.actor.actor = 'app';
   const saved = await w.send(FinishPracticeCommand, { kidId: KID, recovered: true });
   assert.deepEqual([saved?.right, saved?.total], [2, 2]);
-  assert.equal(w.goals.of(KID).plan[0].status, "open");
+  assert.equal(w.goals.of(KID).plan[0].status, 'open');
   assert.equal(w.practices.files.size, 0);
 });
 
-test("a new practice alone saves the one before first", async () => {
+test('a new practice alone saves the one before first', async () => {
   const w = practiceWithPlan();
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", topicId: "tp-a" });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
   await w.answer(true);
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", topicId: "tp-b" });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-b' });
   assert.equal(w.record.sessions.length, 1);
 });
 
-test("a start that fails its checks leaves the practice before open and unsaved", async () => {
+test('a start that fails its checks leaves the practice before open and unsaved', async () => {
   const w = practiceWithPlan();
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", topicId: "tp-a" });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
   await w.answer(true);
-  await assert.rejects(w.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed", stepId: "s-gone" }), /Schritt gibt es nicht mehr/);
+  await assert.rejects(
+    w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-gone' }),
+    /Schritt gibt es nicht mehr/,
+  );
   assert.equal(w.record.sessions.length, 0);
   assert.ok(w.practices.files.has(`${KID}/alone`));
   w.practices.crash();
-  assert.equal((await w.practices.load(KID, "alone"))?.isDone, false);
+  assert.equal((await w.practices.load(KID, 'alone'))?.isDone, false);
 });

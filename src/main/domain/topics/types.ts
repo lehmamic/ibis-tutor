@@ -1,5 +1,5 @@
 // types.ts – The saved shape of a topic (topics.json), e.g. "Dezimalzahlen" in Mathe or "Unité 2" in Französisch.
-export type TopicStatus = "active" | "done";
+export type TopicStatus = 'active' | 'done';
 
 export type TopicProps = {
   id: string;
@@ -14,4 +14,4 @@ export type TopicProps = {
 };
 
 // Who makes a topic: the kid on the topic page, the kid in the goal form, or the approval of material.
-export type TopicOrigin = "kid" | "goal" | "material";
+export type TopicOrigin = 'kid' | 'goal' | 'material';

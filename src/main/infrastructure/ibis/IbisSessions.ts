@@ -7,26 +7,26 @@
 // See host.ts for how conversations ("episodes") are cut, and docs/architecture.md. An MCP tool sends a request;
 // its handler finds the episode again with talk() or practice() by the token the tool came with.
 
-import { startConversation } from "../claude/claude.ts";
-import { claudeModel } from "../settings/settings.ts";
-import { kidExists } from "../persistence/storage.ts";
-import { setEventSink } from "../events/eventFile.ts";
-import { episodeFor, IbisServer, type RegisterTools } from "./server.ts";
-import { IbisHost } from "./host.ts";
-import type { PracticeEpisode } from "./practice.ts";
-import type { TalkEpisode } from "./talk.ts";
-import type { IbisPage } from "../../../shared/contracts/inputs.ts";
-import type { IbisView } from "../../../shared/views/ibis.ts";
-import { KidError } from "../../domain/KidError.ts";
-import type { IIbisSessions } from "../../application/abstractions/IIbisSessions.ts";
+import type { IbisPage } from '../../../shared/contracts/inputs.ts';
+import type { IbisView } from '../../../shared/views/ibis.ts';
+import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
+import { KidError } from '../../domain/KidError.ts';
+import { startConversation } from '../claude/claude.ts';
+import { setEventSink } from '../events/eventFile.ts';
+import { kidExists } from '../persistence/storage.ts';
+import { claudeModel } from '../settings/settings.ts';
+import { IbisHost } from './host.ts';
+import type { PracticeEpisode } from './practice.ts';
+import { episodeFor, IbisServer, type RegisterTools } from './server.ts';
+import type { TalkEpisode } from './talk.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
   openPage: (kidId: string, page: IbisPage, focus?: string) => void;
   print: (html: string) => Promise<Buffer>; // HTML → PDF (an invisible window in the engine room)
   openFile: (file: string) => void;
-  news: () => void;                         // data changed: the screen loads again
-  recheckClaude: () => void;                // Ibis did not answer or answers again: the setup checks
+  news: () => void; // data changed: the screen loads again
+  recheckClaude: () => void; // Ibis did not answer or answers again: the setup checks
 };
 
 export class IbisSessions implements IIbisSessions {
@@ -46,12 +46,15 @@ export class IbisSessions implements IIbisSessions {
     const ready = this.#hosts.get(kidId);
     if (ready) return Promise.resolve(ready);
     let p = this.#starting.get(kidId);
-    if (!p) { p = this.#makeHost(kidId).finally(() => this.#starting.delete(kidId)); this.#starting.set(kidId, p); }
+    if (!p) {
+      p = this.#makeHost(kidId).finally(() => this.#starting.delete(kidId));
+      this.#starting.set(kidId, p);
+    }
     return p;
   }
 
   async #makeHost(kidId: string): Promise<IbisHost> {
-    if (!(await kidExists(kidId))) throw new KidError("Kind nicht gefunden"); // e.g. a deleted profile: no new folder
+    if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden'); // e.g. a deleted profile: no new folder
     await this.#server.start();
     const screen = this.#screen;
     const h = new IbisHost(kidId, {
@@ -63,7 +66,9 @@ export class IbisSessions implements IIbisSessions {
       news: () => screen.news(),
       recheckClaude: () => screen.recheckClaude(),
       server: this.#server,
-      get model() { return claudeModel(); }, // read at every new conversation: a change in the settings counts right away
+      get model() {
+        return claudeModel();
+      }, // read at every new conversation: a change in the settings counts right away
     });
     this.#hosts.set(kidId, h);
     return h;
@@ -71,13 +76,13 @@ export class IbisSessions implements IIbisSessions {
 
   talk(token: string, kidId: string): TalkEpisode {
     const episode = episodeFor(token);
-    if (episode?.kind !== "talk" || episode.kidId !== kidId) throw new Error("This conversation has ended.");
+    if (episode?.kind !== 'talk' || episode.kidId !== kidId) throw new Error('This conversation has ended.');
     return episode;
   }
 
   practice(token: string, kidId: string): PracticeEpisode {
     const episode = episodeFor(token);
-    if (episode?.kind !== "practice" || episode.kidId !== kidId) throw new Error("This conversation has ended.");
+    if (episode?.kind !== 'practice' || episode.kidId !== kidId) throw new Error('This conversation has ended.');
     return episode;
   }
 
@@ -85,7 +90,13 @@ export class IbisSessions implements IIbisSessions {
   stop(kidId: string): void {
     this.#hosts.get(kidId)?.close();
     this.#hosts.delete(kidId);
-    this.#starting.get(kidId)?.then((h) => { h.close(); if (this.#hosts.get(kidId) === h) this.#hosts.delete(kidId); }, () => {});
+    this.#starting.get(kidId)?.then(
+      (h) => {
+        h.close();
+        if (this.#hosts.get(kidId) === h) this.#hosts.delete(kidId);
+      },
+      () => {},
+    );
   }
 
   claudeReady(): void {

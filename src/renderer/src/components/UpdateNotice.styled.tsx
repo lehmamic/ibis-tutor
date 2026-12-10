@@ -1,5 +1,5 @@
 // UpdateNotice.styled.tsx – How the update notice in the sidebar looks. (What it does is in UpdateNotice.tsx.)
-import { styled } from "next-yak";
+import { styled } from 'next-yak';
 
 // Sits at the bottom of the sidebar, right above the profile button.
 export const Card = styled.section`
@@ -12,6 +12,13 @@ export const Card = styled.section`
   border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
   background: var(--blue-soft);
   font-size: var(--text-sm);
-  b { display: flex; align-items: center; gap: var(--space-2); color: var(--blue); }
-  small { color: var(--muted); }
+  b {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--blue);
+  }
+  small {
+    color: var(--muted);
+  }
 `;

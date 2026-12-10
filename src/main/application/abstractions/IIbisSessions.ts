@@ -1,7 +1,7 @@
 // IIbisSessions.ts – Ibis for every kid: the panel (a host per kid) and the running conversations ("episodes"),
 // found by the secret token their MCP tools come with. Implemented by infrastructure/ibis.
-import type { IbisFormAnswer, PracticeStart, TutorAction } from "../../../shared/contracts/inputs.ts";
-import type { IbisView } from "../../../shared/views/ibis.ts";
+import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
+import type { IbisView } from '../../../shared/views/ibis.ts';
 
 export interface IIbisHost {
   open(page: string): void;
@@ -33,7 +33,15 @@ export interface IPracticeEpisode {
   listTasks(filter: { topic?: string; level?: number; limit?: number }): Promise<object>;
   dueWords(limit?: number): Promise<object>;
   showTask(ref: { taskId?: string; wordId?: string }): Promise<object>;
-  showVariant(input: { baseTaskId: string; question: unknown; choices?: string[]; solutions: string[]; hint: string; explain: string; level?: number }): Promise<object>;
+  showVariant(input: {
+    baseTaskId: string;
+    question: unknown;
+    choices?: string[];
+    solutions: string[];
+    hint: string;
+    explain: string;
+    level?: number;
+  }): Promise<object>;
   say(text: string): unknown;
   showSolution(): unknown;
   finish(input: { summary: string; level?: number }): Promise<string>;

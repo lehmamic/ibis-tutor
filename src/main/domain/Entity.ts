@@ -1,5 +1,5 @@
 // Entity.ts – Base class for aggregates and entities: identity by id, and the domain events it raised.
-import type { DomainEvent } from "./DomainEvent.ts";
+import type { DomainEvent } from './DomainEvent.ts';
 
 export abstract class Entity<TId extends string | number = string> {
   readonly id: TId;

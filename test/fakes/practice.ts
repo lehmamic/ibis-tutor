@@ -2,37 +2,46 @@
 // per kid and kind, for the crash), the practice record, the progress, the job inbox and its content, and worlds
 // wired like the composition root: practiceWithPlan (a plan with goals and tasks to practise) and jobMediator (a job
 // waiting for its decision) for the practice and job use case tests.
-import type { IAppMode } from "../../src/main/application/abstractions/IAppMode.ts";
-import type { IJobContent } from "../../src/main/application/abstractions/IJobContent.ts";
-import type { IJobRepository } from "../../src/main/application/abstractions/IJobRepository.ts";
-import type { IPracticeRecord, PracticeContent } from "../../src/main/application/abstractions/IPracticeRecord.ts";
-import type { IRunningPractices } from "../../src/main/application/abstractions/IRunningPractices.ts";
-import type { JobDeps } from "../../src/main/application/jobs/JobDeps.ts";
-import type { PracticeDeps } from "../../src/main/application/practice/PracticeDeps.ts";
-import type { DomainEvent } from "../../src/main/domain/DomainEvent.ts";
-import { MaterialJob } from "../../src/main/domain/material/MaterialJob.ts";
-import { Practice } from "../../src/main/domain/practice/Practice.ts";
-import type { PracticeKind, PracticeSession, PracticeState } from "../../src/main/domain/practice/types.ts";
-import type { Cards } from "../../src/main/domain/progress/flashcards.ts";
-import { Progress, type ProgressProps } from "../../src/main/domain/progress/Progress.ts";
-import { AggregateSessions } from "../../src/main/infrastructure/persistence/AggregateSessions.ts";
-import type { Job } from "../../src/shared/views/material.ts";
-import type { Subject } from "../../src/shared/views/kids.ts";
-import { createMediator, register } from "../../src/main/application/behaviors/createMediator.ts";
-import { standardBehaviors } from "../../src/main/application/behaviors/index.ts";
-import { ApproveJobCommand, ApproveJobCommandHandler } from "../../src/main/application/jobs/commands/ApproveJob.ts";
-import { DecideJobCommand, DecideJobCommandHandler } from "../../src/main/application/jobs/commands/DecideJob.ts";
-import { FinishPracticeCommand, FinishPracticeCommandHandler } from "../../src/main/application/practice/commands/FinishPractice.ts";
-import { NextTaskCommand, NextTaskCommandHandler } from "../../src/main/application/practice/commands/NextTask.ts";
-import { StartPracticeCommand, StartPracticeCommandHandler } from "../../src/main/application/practice/commands/StartPractice.ts";
-import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from "../../src/main/application/practice/commands/SubmitAnswer.ts";
-import { FakeLocks, RecordingEventLog } from "./goals.ts";
-import { InMemorySubjectRepository, subject } from "./subjects.ts";
-import { topicDeps } from "./topics.ts";
-import type { PracticeTask } from "../../src/main/domain/practice/types.ts";
-import { addDays } from "../../src/shared/contracts/dates.ts";
-import { TODAY } from "./goals.ts";
-import { topic } from "./topics.ts";
+import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
+import type { IJobContent } from '../../src/main/application/abstractions/IJobContent.ts';
+import type { IJobRepository } from '../../src/main/application/abstractions/IJobRepository.ts';
+import type { IPracticeRecord, PracticeContent } from '../../src/main/application/abstractions/IPracticeRecord.ts';
+import type { IRunningPractices } from '../../src/main/application/abstractions/IRunningPractices.ts';
+import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
+import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import { ApproveJobCommand, ApproveJobCommandHandler } from '../../src/main/application/jobs/commands/ApproveJob.ts';
+import { DecideJobCommand, DecideJobCommandHandler } from '../../src/main/application/jobs/commands/DecideJob.ts';
+import type { JobDeps } from '../../src/main/application/jobs/JobDeps.ts';
+import {
+  FinishPracticeCommand,
+  FinishPracticeCommandHandler,
+} from '../../src/main/application/practice/commands/FinishPractice.ts';
+import { NextTaskCommand, NextTaskCommandHandler } from '../../src/main/application/practice/commands/NextTask.ts';
+import {
+  StartPracticeCommand,
+  StartPracticeCommandHandler,
+} from '../../src/main/application/practice/commands/StartPractice.ts';
+import {
+  SubmitAnswerCommand,
+  SubmitAnswerCommandHandler,
+} from '../../src/main/application/practice/commands/SubmitAnswer.ts';
+import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
+import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
+import { MaterialJob } from '../../src/main/domain/material/MaterialJob.ts';
+import { Practice } from '../../src/main/domain/practice/Practice.ts';
+import type { PracticeKind, PracticeSession, PracticeState } from '../../src/main/domain/practice/types.ts';
+import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
+import type { Cards } from '../../src/main/domain/progress/flashcards.ts';
+import { Progress, type ProgressProps } from '../../src/main/domain/progress/Progress.ts';
+import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
+import { addDays } from '../../src/shared/contracts/dates.ts';
+import type { Subject } from '../../src/shared/views/kids.ts';
+import type { Job } from '../../src/shared/views/material.ts';
+import { FakeLocks, RecordingEventLog } from './goals.ts';
+import { TODAY } from './goals.ts';
+import { InMemorySubjectRepository, subject } from './subjects.ts';
+import { topicDeps } from './topics.ts';
+import { topic } from './topics.ts';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -70,7 +79,10 @@ export class InMemoryRunningPractices implements IRunningPractices {
   async commit(kidId: string): Promise<void> {
     for (const p of this.#touched.get(kidId) ?? []) {
       const key = this.#key(p.id, p.info.kind);
-      if (p.isDone) { this.memory.delete(key); this.files.delete(key); } else this.files.set(key, copy(p.toState()));
+      if (p.isDone) {
+        this.memory.delete(key);
+        this.files.delete(key);
+      } else this.files.set(key, copy(p.toState()));
     }
   }
 
@@ -100,20 +112,25 @@ export class InMemoryPracticeRecord implements IPracticeRecord {
   async writeCards(_kidId: string, cards: Cards): Promise<void> {
     this.content.cards = copy(cards);
   }
-
 }
 
-export const progressProps = (over: Partial<ProgressProps> = {}): ProgressProps => ({ stars: 0, streak: 0, lastDay: null, badges: [], ...over });
+export const progressProps = (over: Partial<ProgressProps> = {}): ProgressProps => ({
+  stars: 0,
+  streak: 0,
+  lastDay: null,
+  badges: [],
+  ...over,
+});
 
 export class InMemoryProgressRepository extends AggregateSessions<{ profile: ProgressProps }, Progress<ProgressProps>> {
   profile: ProgressProps = progressProps();
-  protected readonly fileNames: readonly "profile"[] = ["profile"];
+  protected readonly fileNames: readonly 'profile'[] = ['profile'];
 
   protected async readFiles(): Promise<{ profile: ProgressProps }> {
     return { profile: copy(this.profile) };
   }
 
-  protected async writeFile(_kidId: string, _name: "profile", content: ProgressProps): Promise<void> {
+  protected async writeFile(_kidId: string, _name: 'profile', content: ProgressProps): Promise<void> {
     this.profile = copy(content);
   }
 
@@ -130,13 +147,23 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   // The practice record reads the same subjects the repository writes (subjects.json).
   const subjects = new InMemorySubjectRepository({
     get: () => record.content.subjects as Subject[],
-    set: (list) => { record.content.subjects = list; },
+    set: (list) => {
+      record.content.subjects = list;
+    },
   });
-  subjects.subjects = [subject("fr", "Französisch")];
-  const practiceDeps: PracticeDeps = { practices, record, progress, goals: world.goals, topics: world.topics, subjects, clock: world.deps.clock };
+  subjects.subjects = [subject('fr', 'Französisch')];
+  const practiceDeps: PracticeDeps = {
+    practices,
+    record,
+    progress,
+    goals: world.goals,
+    topics: world.topics,
+    subjects,
+    clock: world.deps.clock,
+  };
   const jobContent = new InMemoryJobContent();
   const jobs = new InMemoryJobRepository(jobContent);
-  const mode = { adults: false, adultProfile: "" };
+  const mode = { adults: false, adultProfile: '' };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
     isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile,
@@ -144,17 +171,27 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     adultProfileId: async () => mode.adultProfile,
     knownAdultProfile: async () => mode.adultProfile || null,
   };
-  const jobDeps: JobDeps = { jobs, content: jobContent, subjects, topics: world.topics, topicContent: world.content, goals: world.goals, mode: appMode, clock: world.deps.clock, ids: world.deps.ids };
+  const jobDeps: JobDeps = {
+    jobs,
+    content: jobContent,
+    subjects,
+    topics: world.topics,
+    topicContent: world.content,
+    goals: world.goals,
+    mode: appMode,
+    clock: world.deps.clock,
+    ids: world.deps.ids,
+  };
   return { ...world, practices, record, progress, subjects, practiceDeps, jobs, jobContent, mode, jobDeps };
 }
 
 export class InMemoryJobRepository implements IJobRepository {
   readonly files = new Map<string, Job>();
-  readonly #content: Pick<IJobContent, "addToPractice">;
+  readonly #content: Pick<IJobContent, 'addToPractice'>;
   readonly #loaded = new Map<string, MaterialJob<Job>[]>();
   readonly #staged = new Map<string, MaterialJob<Job>[]>();
 
-  constructor(content: Pick<IJobContent, "addToPractice">) {
+  constructor(content: Pick<IJobContent, 'addToPractice'>) {
     this.#content = content;
   }
 
@@ -173,13 +210,13 @@ export class InMemoryJobRepository implements IJobRepository {
 
   async save(job: MaterialJob<Job>): Promise<void> {
     const staged = this.#staged.get(job.id);
-    if (!staged) throw new Error("A job is saved only inside a command");
+    if (!staged) throw new Error('A job is saved only inside a command');
     if (!staged.includes(job)) staged.push(job);
   }
 
   add(job: MaterialJob<Job>): void {
     const staged = this.#staged.get(job.id);
-    if (!staged) throw new Error("A job is added only inside a command");
+    if (!staged) throw new Error('A job is added only inside a command');
     this.#loaded.get(job.id)?.push(job);
     staged.push(job);
   }
@@ -195,7 +232,7 @@ export class InMemoryJobRepository implements IJobRepository {
 
   async commit(kidId: string): Promise<void> {
     for (const job of this.#staged.get(kidId) ?? []) {
-      if (job.state.status === "approved" && job.state.result) await this.#content.addToPractice(kidId, job.state);
+      if (job.state.status === 'approved' && job.state.result) await this.#content.addToPractice(kidId, job.state);
       this.files.set(job.state.id, copy(job.state));
     }
   }
@@ -207,7 +244,7 @@ export class InMemoryJobRepository implements IJobRepository {
 }
 
 export class InMemoryJobContent implements IJobContent {
-  kids = new Set(["kim"]);
+  kids = new Set(['kim']);
   // How often each job's words and tasks were added.
   readonly added: string[] = [];
 
@@ -225,12 +262,36 @@ export class InMemoryJobContent implements IJobContent {
 }
 
 // A job Claude has read: it waits for the parents.
-export const waitingJob = (id: string, over: Partial<Job> = {}): Job => ({
-  id, kind: "material", file: "", subjectId: "fr", subject: "Französisch", title: "Unité 2", status: "waiting", created: "2026-12-07T08:00:00.000Z",
-  result: { summary: "", kind: "textbook", words: [{ question: "die Mutter", answer: "la mère" }], stumblingBlocks: [], goals: [],
-    tasks: [{ topic: "Familie", level: 1, kind: "word", question: ["die Mutter"], solutions: ["la mère"], explain: "", hint: "" }] },
-  ...over,
-} as Job);
+export const waitingJob = (id: string, over: Partial<Job> = {}): Job =>
+  ({
+    id,
+    kind: 'material',
+    file: '',
+    subjectId: 'fr',
+    subject: 'Französisch',
+    title: 'Unité 2',
+    status: 'waiting',
+    created: '2026-12-07T08:00:00.000Z',
+    result: {
+      summary: '',
+      kind: 'textbook',
+      words: [{ question: 'die Mutter', answer: 'la mère' }],
+      stumblingBlocks: [],
+      goals: [],
+      tasks: [
+        {
+          topic: 'Familie',
+          level: 1,
+          kind: 'word',
+          question: ['die Mutter'],
+          solutions: ['la mère'],
+          explain: '',
+          hint: '',
+        },
+      ],
+    },
+    ...over,
+  }) as Job;
 
 // A mediator with the practice and job commands, wired like the composition root.
 export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) {
@@ -259,44 +320,104 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
   return { ...w, mediator, events, raised };
 }
 
-const KID = "kim";
+const KID = 'kim';
 
-const task = (id: string, topicId: string): PracticeTask & { topicId: string } =>
-  ({ id, subject: "fr", topic: "Familie", level: 2, kind: "word", question: [id], solutions: ["sol-" + id], explain: "weil " + id, hint: "", topicId });
+const task = (id: string, topicId: string): PracticeTask & { topicId: string } => ({
+  id,
+  subject: 'fr',
+  topic: 'Familie',
+  level: 2,
+  kind: 'word',
+  question: [id],
+  solutions: ['sol-' + id],
+  explain: 'weil ' + id,
+  hint: '',
+  topicId,
+});
 
-export function practiceWithPlan(stepKind = "practice") {
+export function practiceWithPlan(stepKind = 'practice') {
   const w = practiceMediator();
-  w.topics.topics.push(topic("tp-a"), topic("tp-b"), topic("tp-m", "ma"));
+  w.topics.topics.push(topic('tp-a'), topic('tp-b'), topic('tp-m', 'ma'));
   w.goals.seed(KID, {
     goals: [
-      { id: "g-1", title: "Unité 2", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: TODAY },
-      { id: "g-2", title: "Brüche", subject: "ma", kind: "topic", topics: [], topicIds: ["tp-m"], status: "active", created: TODAY },
+      {
+        id: 'g-1',
+        title: 'Unité 2',
+        subject: 'fr',
+        kind: 'topic',
+        topics: [],
+        topicIds: ['tp-a'],
+        status: 'active',
+        created: TODAY,
+      },
+      {
+        id: 'g-2',
+        title: 'Brüche',
+        subject: 'ma',
+        kind: 'topic',
+        topics: [],
+        topicIds: ['tp-m'],
+        status: 'active',
+        created: TODAY,
+      },
     ],
-    plan: [{ id: "s-1", goalId: "g-1", subject: "fr", date: addDays(TODAY, 1), minutes: 15, kind: stepKind, title: "Üben", focus: [], status: "open" } as never],
+    plan: [
+      {
+        id: 's-1',
+        goalId: 'g-1',
+        subject: 'fr',
+        date: addDays(TODAY, 1),
+        minutes: 15,
+        kind: stepKind,
+        title: 'Üben',
+        focus: [],
+        status: 'open',
+      } as never,
+    ],
   });
   w.record.content = {
-    subjects: [{ id: "fr", name: "Französisch", level: 2 }, { id: "ma", name: "Mathe", level: 2 }],
-    tasks: [task("a1", "tp-a"), task("a2", "tp-a"), task("b1", "tp-b"), task("b2", "tp-b")],
-    words: [], cards: {},
+    subjects: [
+      { id: 'fr', name: 'Französisch', level: 2 },
+      { id: 'ma', name: 'Mathe', level: 2 },
+    ],
+    tasks: [task('a1', 'tp-a'), task('a2', 'tp-a'), task('b1', 'tp-b'), task('b2', 'tp-b')],
+    words: [],
+    cards: {},
   };
   const send = w.mediator.send.bind(w.mediator);
   const question = (v: { task?: { question: unknown[] } } | null | undefined) => String(v?.task?.question[0]);
   // Answers the task on the screen: right, or wrong as often as it takes to be over.
   const answer = async (right: boolean) => {
-    let r = await send(SubmitAnswerCommand, { kidId: KID, text: right ? "sol-" + question(await view()) : "nein" });
-    while (r.view?.task?.state === "retry") r = await send(SubmitAnswerCommand, { kidId: KID, text: "nein" });
+    let r = await send(SubmitAnswerCommand, { kidId: KID, text: right ? 'sol-' + question(await view()) : 'nein' });
+    while (r.view?.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
     return r;
   };
-  const view = async () => (await w.practices.load(KID, "alone")) && (await import("../../src/main/application/practice/view.ts")).practiceView((await w.practices.load(KID, "alone"))!);
+  const view = async () =>
+    (await w.practices.load(KID, 'alone')) &&
+    (await import('../../src/main/application/practice/view.ts')).practiceView((await w.practices.load(KID, 'alone'))!);
   return { ...w, send, question, answer };
 }
 
 export function jobMediator(job: Partial<Job> = {}) {
   const w = practiceMediator();
-  w.topics.topics.push(topic("tp-a"), topic("tp-b"), topic("tp-x", "fr", { fromMaterial: true }));
-  w.goals.seed(KID, { goals: [{ id: "g-1", title: "Unité 2", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: TODAY }] });
-  w.jobs.files.set("job-1", waitingJob("job-1", job));
+  w.topics.topics.push(topic('tp-a'), topic('tp-b'), topic('tp-x', 'fr', { fromMaterial: true }));
+  w.goals.seed(KID, {
+    goals: [
+      {
+        id: 'g-1',
+        title: 'Unité 2',
+        subject: 'fr',
+        kind: 'topic',
+        topics: [],
+        topicIds: ['tp-a'],
+        status: 'active',
+        created: TODAY,
+      },
+    ],
+  });
+  w.jobs.files.set('job-1', waitingJob('job-1', job));
   w.actor.parentsOpen = true;
-  const decide = (input: Record<string, unknown> = {}) => w.mediator.send(DecideJobCommand, { kidId: KID, jobId: "job-1", approve: true, ...input });
-  return { ...w, decide, job: () => w.jobs.files.get("job-1")! };
+  const decide = (input: Record<string, unknown> = {}) =>
+    w.mediator.send(DecideJobCommand, { kidId: KID, jobId: 'job-1', approve: true, ...input });
+  return { ...w, decide, job: () => w.jobs.files.get('job-1')! };
 }

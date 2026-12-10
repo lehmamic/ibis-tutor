@@ -2,9 +2,9 @@
 // stages it: commit writes an approved job's words and tasks (IJobContent.addToPractice) and then the job, under the
 // content lock. It commits after the topics, so an approved job never points to a topic that is not saved. The jobs
 // a command loaded hand out the events they raised.
-import type { Job } from "../../domain/material/types.ts";
-import type { MaterialJob } from "../../domain/material/MaterialJob.ts";
-import type { IUnitOfWorkParticipant } from "./IUnitOfWork.ts";
+import type { MaterialJob } from '../../domain/material/MaterialJob.ts';
+import type { Job } from '../../domain/material/types.ts';
+import type { IUnitOfWorkParticipant } from './IUnitOfWork.ts';
 
 export interface IJobRepository extends IUnitOfWorkParticipant {
   // null: no such job (or a broken file).

@@ -1,8 +1,8 @@
 // AggregateSessions.ts – The unit of work part of a repository: inside a command the same aggregate every time,
 // saved when the command succeeds (only the files that changed, in the order of FILES). Where the files live is up
 // to the subclass.
-import type { IUnitOfWorkParticipant } from "../../application/abstractions/IUnitOfWork.ts";
-import type { DomainEvent } from "../../domain/DomainEvent.ts";
+import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
 
 type Aggregate<F> = { takeEvents(): DomainEvent[]; toFiles(): F };
 type Session<A, F> = { aggregate: A; saved: Record<keyof F, string> } | null;
@@ -27,7 +27,8 @@ export abstract class AggregateSessions<F extends object, A extends Aggregate<F>
 
   // For a command, inside its unit of work: the same aggregate every time, saved when the command succeeds.
   async load(kidId: string): Promise<A> {
-    if (!this.#sessions.has(kidId)) throw new Error("An aggregate is loaded for a change only inside a command (UnitOfWork)");
+    if (!this.#sessions.has(kidId))
+      throw new Error('An aggregate is loaded for a change only inside a command (UnitOfWork)');
     const open = this.#sessions.get(kidId);
     if (open) return open.aggregate;
     const files = await this.readFiles(kidId);
@@ -50,7 +51,8 @@ export abstract class AggregateSessions<F extends object, A extends Aggregate<F>
     if (!session) return;
     const files = session.aggregate.toFiles();
     const now = this.#snapshot(files);
-    for (const name of this.fileNames) if (now[name] !== session.saved[name]) await this.writeFile(kidId, name, files[name]);
+    for (const name of this.fileNames)
+      if (now[name] !== session.saved[name]) await this.writeFile(kidId, name, files[name]);
     session.saved = now;
   }
 

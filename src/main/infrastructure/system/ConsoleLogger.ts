@@ -1,5 +1,5 @@
 // ConsoleLogger.ts – The log of the main process. Debug lines only with IBIS_DEBUG=1.
-import type { ILogger } from "../../application/abstractions/ILogger.ts";
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
 
 export const consoleLogger: ILogger = {
   debug: (message) => {

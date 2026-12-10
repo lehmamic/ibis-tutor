@@ -1,9 +1,9 @@
 // ISubjectRepository.ts – The subjects of a kid, as one SubjectList (subjects.json). The only way subjects.json is
 // written.
-import type { Subject } from "../../domain/kids/types.ts";
-import type { SubjectList } from "../../domain/subjects/SubjectList.ts";
-import type { ISubjectCatalog } from "./ISubjectCatalog.ts";
-import type { IUnitOfWorkParticipant } from "./IUnitOfWork.ts";
+import type { Subject } from '../../domain/kids/types.ts';
+import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
+import type { ISubjectCatalog } from './ISubjectCatalog.ts';
+import type { IUnitOfWorkParticipant } from './IUnitOfWork.ts';
 
 export interface ISubjectRepository extends IUnitOfWorkParticipant, ISubjectCatalog {
   // For a command, inside its unit of work: the same list every time, saved when the command succeeds.

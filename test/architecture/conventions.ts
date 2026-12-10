@@ -2,20 +2,26 @@
 // XCommand and XCommandHandler, queries/<X> exports XQuery and XQueryHandler, and the request type carries
 // a zod schema for the Validation behavior (ADR-002). Domain event handlers live in
 // application/<aggregate>/eventHandlers/ (ADR-003).
-import fs from "node:fs";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { z } from "zod";
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-export type UseCase = { aggregate: string; kind: "command" | "query"; name: string; file?: string; at: string };
+import { z } from 'zod';
 
-const KINDS = { commands: "command", queries: "query" } as const;
+export type UseCase = { aggregate: string; kind: 'command' | 'query'; name: string; file?: string; at: string };
+
+const KINDS = { commands: 'command', queries: 'query' } as const;
 
 // A use case's test (`AddGoal.test.ts`) sits next to it and is neither a use case nor app code.
 const TEST = /\.test\.ts$/;
 
 const dirs = (dir: string) =>
-  fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+    : [];
 
 // A use case is a file `<X>.ts` or a folder `<X>/` with `<X>.ts` or `index.ts`.
 export function findUseCases(applicationDir: string): UseCase[] {
@@ -27,10 +33,12 @@ export function findUseCases(applicationDir: string): UseCase[] {
       for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
         const at = path.posix.join(aggregate, folder, entry.name);
         if (entry.isDirectory()) {
-          const file = [`${entry.name}.ts`, "index.ts"].map((f) => path.join(base, entry.name, f)).find((f) => fs.existsSync(f));
+          const file = [`${entry.name}.ts`, 'index.ts']
+            .map((f) => path.join(base, entry.name, f))
+            .find((f) => fs.existsSync(f));
           found.push({ aggregate, kind, name: entry.name, file, at });
-        } else if (/\.ts$/.test(entry.name) && !entry.name.endsWith(".d.ts") && !TEST.test(entry.name)) {
-          found.push({ aggregate, kind, name: entry.name.replace(/\.ts$/, ""), file: path.join(base, entry.name), at });
+        } else if (/\.ts$/.test(entry.name) && !entry.name.endsWith('.d.ts') && !TEST.test(entry.name)) {
+          found.push({ aggregate, kind, name: entry.name.replace(/\.ts$/, ''), file: path.join(base, entry.name), at });
         }
       }
     }
@@ -39,12 +47,12 @@ export function findUseCases(applicationDir: string): UseCase[] {
 }
 
 const isHandler = (value: unknown) =>
-  (typeof value === "function" && typeof value.prototype?.handle === "function") ||
-  (typeof value === "object" && value !== null && typeof (value as { handle?: unknown }).handle === "function");
+  (typeof value === 'function' && typeof value.prototype?.handle === 'function') ||
+  (typeof value === 'object' && value !== null && typeof (value as { handle?: unknown }).handle === 'function');
 
 export async function checkUseCase(useCase: UseCase): Promise<string[]> {
   if (!useCase.file) return [`${useCase.at}: the folder needs ${useCase.name}.ts or index.ts`];
-  const suffix = useCase.kind === "command" ? "Command" : "Query";
+  const suffix = useCase.kind === 'command' ? 'Command' : 'Query';
   const requestName = `${useCase.name}${suffix}`;
   const handlerName = `${requestName}Handler`;
   const exports = (await import(pathToFileURL(useCase.file).href)) as Record<string, unknown>;
@@ -52,7 +60,8 @@ export async function checkUseCase(useCase: UseCase): Promise<string[]> {
   const request = exports[requestName] as { kind?: unknown; name?: unknown; schema?: unknown } | undefined;
   if (!request) problems.push(`${useCase.at}: exports no ${requestName}`);
   else {
-    if (!(request.schema instanceof z.ZodType)) problems.push(`${useCase.at}: ${requestName}.schema is not a zod schema`);
+    if (!(request.schema instanceof z.ZodType))
+      problems.push(`${useCase.at}: ${requestName}.schema is not a zod schema`);
     if (request.kind !== useCase.kind) problems.push(`${useCase.at}: ${requestName}.kind must be "${useCase.kind}"`);
     if (request.name !== useCase.name) problems.push(`${useCase.at}: ${requestName}.name must be "${useCase.name}"`);
   }
@@ -72,7 +81,9 @@ function tsFiles(dir: string, root = dir): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) return tsFiles(full, root);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".d.ts") && !TEST.test(e.name) ? [path.relative(root, full).split(path.sep).join("/")] : [];
+    return e.name.endsWith('.ts') && !e.name.endsWith('.d.ts') && !TEST.test(e.name)
+      ? [path.relative(root, full).split(path.sep).join('/')]
+      : [];
   });
 }
 
@@ -80,12 +91,16 @@ export function checkEventHandlers(mainDir: string): { handlers: string[]; probl
   const handlers: string[] = [];
   const problems: string[] = [];
   for (const file of tsFiles(mainDir)) {
-    const names = [...fs.readFileSync(path.join(mainDir, file), "utf8").matchAll(HANDLER_CLASS)].map((m) => m[1]);
+    const names = [...fs.readFileSync(path.join(mainDir, file), 'utf8').matchAll(HANDLER_CLASS)].map((m) => m[1]);
     for (const name of names) {
       handlers.push(name);
-      if (!HANDLER_PLACE.test(file)) problems.push(`${file}: ${name} implements IDomainEventHandler but is not in application/<aggregate>/eventHandlers/`);
+      if (!HANDLER_PLACE.test(file))
+        problems.push(
+          `${file}: ${name} implements IDomainEventHandler but is not in application/<aggregate>/eventHandlers/`,
+        );
     }
-    if (!names.length && file.split("/").includes("eventHandlers")) problems.push(`${file}: lives in eventHandlers/ but implements no IDomainEventHandler`);
+    if (!names.length && file.split('/').includes('eventHandlers'))
+      problems.push(`${file}: lives in eventHandlers/ but implements no IDomainEventHandler`);
   }
   return { handlers, problems };
 }
@@ -96,33 +111,43 @@ export function checkEventHandlers(mainDir: string): { handlers: string[]; probl
 //  • each aggregate file has one writer, its repository (migrations aside: they run before the app)
 const SKIPS_UNIT_OF_WORK = /unitOfWork:\s*false/;
 const OWN_FILES: Record<string, string> = {
-  "subjects.json": "infrastructure/persistence/JsonSubjectRepository.ts",
-  "material.json": "infrastructure/material/JsonMaterialRepository.ts",
+  'subjects.json': 'infrastructure/persistence/JsonSubjectRepository.ts',
+  'material.json': 'infrastructure/material/JsonMaterialRepository.ts',
 };
 
 export function checkUnitOfWork(mainDir: string): string[] {
   const problems: string[] = [];
   for (const file of tsFiles(mainDir)) {
-    const source = fs.readFileSync(path.join(mainDir, file), "utf8");
-    if (file.startsWith("application/") && !file.startsWith("application/behaviors/") && file !== "application/abstractions/IEventLog.ts") {
-      if (/\bIEventLog\b/.test(source.replace(/^\s*\/\/.*$/gm, ""))) problems.push(`${file}: uses IEventLog; events go through the unit of work (raise them on an aggregate)`);
+    const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+    if (
+      file.startsWith('application/') &&
+      !file.startsWith('application/behaviors/') &&
+      file !== 'application/abstractions/IEventLog.ts'
+    ) {
+      if (/\bIEventLog\b/.test(source.replace(/^\s*\/\/.*$/gm, '')))
+        problems.push(`${file}: uses IEventLog; events go through the unit of work (raise them on an aggregate)`);
       if (/\bevents\.write\(/.test(source)) problems.push(`${file}: writes events by hand; raise them on an aggregate`);
     }
-    const lines = source.split("\n");
+    const lines = source.split('\n');
     lines.forEach((line, i) => {
       if (!SKIPS_UNIT_OF_WORK.test(line)) return;
-      if (!file.startsWith("application/ibis/commands/")) return problems.push(`${file}: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)`);
+      if (!file.startsWith('application/ibis/commands/'))
+        return problems.push(
+          `${file}: skips the unit of work; only Ibis' own commands may (application/ibis/commands/)`,
+        );
       // The comment sits above the whole statement: go up to its first line (the one that is not indented).
       let start = i;
       while (start > 0 && /^\s/.test(lines[start])) start--;
       let at = start - 1;
       const comment: string[] = [];
-      while (at >= 0 && lines[at].trimStart().startsWith("//")) comment.unshift(lines[at--]);
-      if (!/UnitOfWork/.test(comment.join(" "))) problems.push(`${file}: skips the unit of work without a comment above that says why ("No UnitOfWork: …")`);
+      while (at >= 0 && lines[at].trimStart().startsWith('//')) comment.unshift(lines[at--]);
+      if (!/UnitOfWork/.test(comment.join(' ')))
+        problems.push(`${file}: skips the unit of work without a comment above that says why ("No UnitOfWork: …")`);
     });
-    if (file.startsWith("infrastructure/persistence/migrations/")) continue;
+    if (file.startsWith('infrastructure/persistence/migrations/')) continue;
     for (const [name, owner] of Object.entries(OWN_FILES)) {
-      if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace(".", "\\.")}["']`).test(source)) problems.push(`${file}: writes ${name}; only ${owner} may`);
+      if (file !== owner && new RegExp(`writeKidFile\\([^)]*["']${name.replace('.', '\\.')}["']`).test(source))
+        problems.push(`${file}: writes ${name}; only ${owner} may`);
     }
   }
   return problems;

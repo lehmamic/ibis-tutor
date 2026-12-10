@@ -1,17 +1,17 @@
 // JsonGoalRepository.ts – Goals, plan steps and appointments in the kid's folder: goals.json, plan.json and
 // appointments.json, each written atomically (storage.ts).
-import { readKidFile, writeKidFile } from "./storage.ts";
-import type { GoalFiles } from "../../domain/goals/GoalBook.ts";
-import { GoalBookSessions, type GoalFileName } from "./GoalBookSessions.ts";
+import type { GoalFiles } from '../../domain/goals/GoalBook.ts';
+import { GoalBookSessions, type GoalFileName } from './GoalBookSessions.ts';
+import { readKidFile, writeKidFile } from './storage.ts';
 
-const FILE_NAMES = { goals: "goals.json", plan: "plan.json", appointments: "appointments.json" } as const;
+const FILE_NAMES = { goals: 'goals.json', plan: 'plan.json', appointments: 'appointments.json' } as const;
 
 export class JsonGoalRepository extends GoalBookSessions {
   protected async readFiles(kidId: string): Promise<GoalFiles> {
     const [goals, plan, appointments] = await Promise.all([
-      readKidFile(kidId, "goals.json", []),
-      readKidFile(kidId, "plan.json", []),
-      readKidFile(kidId, "appointments.json", []),
+      readKidFile(kidId, 'goals.json', []),
+      readKidFile(kidId, 'plan.json', []),
+      readKidFile(kidId, 'appointments.json', []),
     ]);
     return { goals, plan, appointments };
   }

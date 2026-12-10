@@ -1,46 +1,70 @@
 // jobs.test.ts – A job that was interrupted (app crash, app closed) must not hang forever.
 // These cases end before Claude would be asked, so the test needs no Claude Code.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import type { Job } from "../src/shared/views/material.ts";
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
 
-const home = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-jobs-"));
+import type { Job } from '../src/shared/views/material.ts';
+
+const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-jobs-'));
 process.env.IBIS_HOME = home; // must be set before storage.ts is loaded
-const storage = await import("../src/main/infrastructure/persistence/storage.ts");
-const jobs = await import("./fakes/jobs.ts");
+const storage = await import('../src/main/infrastructure/persistence/storage.ts');
+const jobs = await import('./fakes/jobs.ts');
 
-const KID = "kim-jobs";
-const job = (id: string, over: Partial<Job>): Job => ({ id, file: "", subjectId: "ma", subject: "Mathe", title: id, status: "running", created: new Date().toISOString(), ...over });
-const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), "inbox", j.id + ".json"), j);
+const KID = 'kim-jobs';
+const job = (id: string, over: Partial<Job>): Job => ({
+  id,
+  file: '',
+  subjectId: 'ma',
+  subject: 'Mathe',
+  title: id,
+  status: 'running',
+  created: new Date().toISOString(),
+  ...over,
+});
+const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', j.id + '.json'), j);
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
 
-test("interrupted jobs are started again at the next start, and never hang", async () => {
-  await storage.writeKidFile(KID, "profile.json", { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 20, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: "2026-01-01" });
-  await storage.writeKidFile(KID, "subjects.json", []);
-  await save(job("job-1", { kind: "material", file: "gone.jpg" }));           // the photo is missing
-  await save(job("job-2", { kind: "exercises" }));                             // the subject was deleted
-  await save(job("job-3", { kind: "material", file: "x.jpg", attempts: 3 }));  // crashed the app three times
-  await save(job("job-4", { status: "waiting" }));                             // done, waits for the parents
+test('interrupted jobs are started again at the next start, and never hang', async () => {
+  await storage.writeKidFile(KID, 'profile.json', {
+    id: KID,
+    nickname: 'Kim',
+    avatar: '🦉',
+    age: 11,
+    grade: '',
+    goal: '',
+    maxMinutes: 20,
+    freeDays: [],
+    stars: 0,
+    streak: 0,
+    lastDay: null,
+    badges: [],
+    created: '2026-01-01',
+  });
+  await storage.writeKidFile(KID, 'subjects.json', []);
+  await save(job('job-1', { kind: 'material', file: 'gone.jpg' })); // the photo is missing
+  await save(job('job-2', { kind: 'exercises' })); // the subject was deleted
+  await save(job('job-3', { kind: 'material', file: 'x.jpg', attempts: 3 })); // crashed the app three times
+  await save(job('job-4', { status: 'waiting' })); // done, waits for the parents
 
   const news: string[] = [];
   const resumed = await jobs.resumeJobs((kid) => news.push(kid));
   assert.equal(resumed, 2);
   // The resumed jobs run in the background. Wait until they are done (a slow CI machine needs longer than 50 ms).
-  for (let i = 0; i < 100 && (news.length < 3 || (await jobs.inbox(KID)).some((j) => j.status === "running")); i++) {
+  for (let i = 0; i < 100 && (news.length < 3 || (await jobs.inbox(KID)).some((j) => j.status === 'running')); i++) {
     await new Promise((r) => setTimeout(r, 20));
   }
 
-  const one = await load("job-1");
-  assert.equal(one.status, "failed");
+  const one = await load('job-1');
+  assert.equal(one.status, 'failed');
   assert.match(one.error!, /nochmals hoch/);
   assert.equal(one.attempts, 1);
-  assert.equal((await load("job-2")).status, "failed");
-  assert.equal((await load("job-3")).status, "failed");
-  assert.match((await load("job-3")).error!, /mehrmals/);
-  assert.equal((await load("job-4")).status, "waiting");
+  assert.equal((await load('job-2')).status, 'failed');
+  assert.equal((await load('job-3')).status, 'failed');
+  assert.match((await load('job-3')).error!, /mehrmals/);
+  assert.equal((await load('job-4')).status, 'waiting');
   assert.ok(news.length >= 3);
 
   // nothing is "running" any more, so a second start does nothing

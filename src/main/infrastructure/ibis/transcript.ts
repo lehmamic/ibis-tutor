@@ -17,13 +17,14 @@
 // One line per message: { "at": "…", "n": 7, "talk": "<episode id>", "from": "kid" | "ibis" | "app", "text": "…" }.
 // A missing or broken file counts as empty; a broken line is skipped.
 
-import fs from "node:fs/promises";
-import path from "node:path";
-import { appendDurable, kidFolder, writeFileAtomic } from "../persistence/storage.ts";
-import { appendJournal } from "./FileJournal.ts";
-import { eventLog } from "../events/JsonlEventLog.ts";
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
-export type TranscriptFrom = "kid" | "ibis" | "app";
+import { eventLog } from '../events/JsonlEventLog.ts';
+import { appendDurable, kidFolder, writeFileAtomic } from '../persistence/storage.ts';
+import { appendJournal } from './FileJournal.ts';
+
+export type TranscriptFrom = 'kid' | 'ibis' | 'app';
 export type TranscriptLine = { at: string; n?: number; talk: string; from: TranscriptFrom; text: string };
 
 // Every recorded line gets the next number. Numbers only go up (unlike the clock), so "what had Claude seen
@@ -33,29 +34,43 @@ let lastNumber = 0;
 export const currentNumber = (): number => lastNumber;
 
 const JOURNAL_MAX = 500; // a journal entry is at most this long (see appendJournal)
-const EVENT_MAX = 300;   // an event is at most this long (see infrastructure/events/eventFile.ts, saveEvent)
-const LABEL = { kid: "Kind", ibis: "Ibis", app: "App" };
+const EVENT_MAX = 300; // an event is at most this long (see infrastructure/events/eventFile.ts, saveEvent)
+const LABEL = { kid: 'Kind', ibis: 'Ibis', app: 'App' };
 
-const fileOf = (kidId: string) => path.join(kidFolder(kidId), "tutor", "talk.jsonl");
+const fileOf = (kidId: string) => path.join(kidFolder(kidId), 'tutor', 'talk.jsonl');
 
 // All changes to one kid's file run one after the other, so an append never gets lost in a rewrite.
 const queues = new Map<string, Promise<unknown>>();
 function inTurn<T>(kidId: string, work: () => Promise<T>): Promise<T> {
   const next = (queues.get(kidId) ?? Promise.resolve()).then(work, work);
-  queues.set(kidId, next.catch(() => {}));
+  queues.set(
+    kidId,
+    next.catch(() => {}),
+  );
   return next;
 }
 
 async function readLines(kidId: string): Promise<TranscriptLine[]> {
   let text: string;
-  try { text = await fs.readFile(fileOf(kidId), "utf8"); } catch { return []; }
+  try {
+    text = await fs.readFile(fileOf(kidId), 'utf8');
+  } catch {
+    return [];
+  }
   const out: TranscriptLine[] = [];
-  for (const raw of text.split("\n")) {
+  for (const raw of text.split('\n')) {
     if (!raw.trim()) continue;
     try {
       const l = JSON.parse(raw);
-      if (typeof l?.talk === "string" && (l.from === "kid" || l.from === "ibis" || l.from === "app") && typeof l.text === "string") out.push(l);
-    } catch { /* a broken line is skipped */ }
+      if (
+        typeof l?.talk === 'string' &&
+        (l.from === 'kid' || l.from === 'ibis' || l.from === 'app') &&
+        typeof l.text === 'string'
+      )
+        out.push(l);
+    } catch {
+      /* a broken line is skipped */
+    }
   }
   return out;
 }
@@ -63,52 +78,75 @@ async function readLines(kidId: string): Promise<TranscriptLine[]> {
 // Writes the file anew with these lines (through a temporary file). No lines left: the file goes away.
 async function keepLines(kidId: string, lines: TranscriptLine[]): Promise<void> {
   const file = fileOf(kidId);
-  if (!lines.length) { await fs.rm(file, { force: true }); return; }
-  await writeFileAtomic(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  if (!lines.length) {
+    await fs.rm(file, { force: true });
+    return;
+  }
+  await writeFileAtomic(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
 }
 
 // The end of a text, at most `max` long (JavaScript length), never cutting an emoji in half.
 function tail(text: string, max: number): string {
   const chars = Array.from(text);
-  let out = "";
+  let out = '';
   for (let i = chars.length - 1; i >= 0 && out.length + chars[i].length <= max; i--) out = chars[i] + out;
   return out;
 }
 
 // The newest messages that fit into `max` (with `head` in front), oldest first.
 function lastMessages(lines: TranscriptLine[], head: string, max: number): string {
-  let body = "";
+  let body = '';
   for (const l of [...lines].reverse()) {
-    const part = `${LABEL[l.from]}: ${l.text.replace(/\s+/g, " ").trim()}`;
-    const joined = body ? part + " | " + body : part;
-    if (head.length + joined.length <= max) { body = joined; continue; }
+    const part = `${LABEL[l.from]}: ${l.text.replace(/\s+/g, ' ').trim()}`;
+    const joined = body ? part + ' | ' + body : part;
+    if (head.length + joined.length <= max) {
+      body = joined;
+      continue;
+    }
     // The oldest message that does not fit any more: only its end, if there is room for some words.
     const room = max - head.length - (body ? body.length + 3 : 0);
-    if (room > 20) body = "…" + tail(part, room - 1) + (body ? " | " + body : "");
+    if (room > 20) body = '…' + tail(part, room - 1) + (body ? ' | ' + body : '');
     break;
   }
   return head + body;
 }
 
-export const journalText = (lines: TranscriptLine[]) => lastMessages(lines, "Talk ended without a note. Last messages: ", JOURNAL_MAX);
-export const eventText = (lines: TranscriptLine[]) => lastMessages(lines, "While Ibis was away, the kid wrote: ", EVENT_MAX);
+export const journalText = (lines: TranscriptLine[]) =>
+  lastMessages(lines, 'Talk ended without a note. Last messages: ', JOURNAL_MAX);
+export const eventText = (lines: TranscriptLine[]) =>
+  lastMessages(lines, 'While Ibis was away, the kid wrote: ', EVENT_MAX);
 
 // A message of a talk: kid or Ibis. A deleted profile (no folder any more) gets no new folder.
 export function record(kidId: string, talk: string, from: TranscriptFrom, text: string): Promise<void> {
-  const line: TranscriptLine = { at: new Date().toISOString(), n: ++lastNumber, talk, from, text: String(text).slice(0, 500) };
+  const line: TranscriptLine = {
+    at: new Date().toISOString(),
+    n: ++lastNumber,
+    talk,
+    from,
+    text: String(text).slice(0, 500),
+  };
   return inTurn(kidId, async () => {
-    try { await fs.access(kidFolder(kidId)); } catch { return; }
-    await appendDurable(fileOf(kidId), JSON.stringify(line) + "\n");
+    try {
+      await fs.access(kidFolder(kidId));
+    } catch {
+      return;
+    }
+    await appendDurable(fileOf(kidId), JSON.stringify(line) + '\n');
   });
 }
 
 // Ibis wrote its note for this talk. It covers all of Ibis' own lines, and the kid's and app's lines up to
 // number `seenUntil` (currentNumber() when the note's turn was sent; default: all). Anything later stays.
 export function forget(kidId: string, talk: string, seenUntil?: number): Promise<void> {
-  const covered = (l: TranscriptLine) => l.talk === talk && (l.from === "ibis" || seenUntil === undefined || (l.n ?? 0) <= seenUntil);
+  const covered = (l: TranscriptLine) =>
+    l.talk === talk && (l.from === 'ibis' || seenUntil === undefined || (l.n ?? 0) <= seenUntil);
   return inTurn(kidId, async () => {
     const lines = await readLines(kidId);
-    if (lines.some(covered)) await keepLines(kidId, lines.filter((l) => !covered(l)));
+    if (lines.some(covered))
+      await keepLines(
+        kidId,
+        lines.filter((l) => !covered(l)),
+      );
   });
 }
 
@@ -130,11 +168,22 @@ export function toJournal(kidId: string, talk?: string): Promise<number> {
     let saved = 0;
     for (const t of new Set(mine.map((l) => l.talk))) {
       try {
-        if (await keepTalk(kidId, mine.filter((l) => l.talk === t))) saved++;
+        if (
+          await keepTalk(
+            kidId,
+            mine.filter((l) => l.talk === t),
+          )
+        )
+          saved++;
         done.add(t);
-      } catch { /* stays in the file */ }
+      } catch {
+        /* stays in the file */
+      }
     }
-    await keepLines(kidId, lines.filter((l) => !done.has(l.talk)));
+    await keepLines(
+      kidId,
+      lines.filter((l) => !done.has(l.talk)),
+    );
     return saved;
   });
 }
@@ -142,11 +191,11 @@ export function toJournal(kidId: string, talk?: string): Promise<number> {
 // One talk without a note: app events go back to events.jsonl; what the kid and Ibis said goes into the
 // journal, or becomes an event when Ibis never answered. Returns false for a talk with nothing worth keeping.
 async function keepTalk(kidId: string, of: TranscriptLine[]): Promise<boolean> {
-  for (const l of of) if (l.from === "app") await eventLog.requeue(kidId, l.text);
-  const said = of.filter((l) => l.from !== "app");
-  const kid = said.filter((l) => l.from === "kid");
-  if (!kid.length) return of.some((l) => l.from === "app"); // only a greeting
-  if (said.some((l) => l.from === "ibis")) await appendJournal(kidId, { kind: "talk", text: journalText(said) });
+  for (const l of of) if (l.from === 'app') await eventLog.requeue(kidId, l.text);
+  const said = of.filter((l) => l.from !== 'app');
+  const kid = said.filter((l) => l.from === 'kid');
+  if (!kid.length) return of.some((l) => l.from === 'app'); // only a greeting
+  if (said.some((l) => l.from === 'ibis')) await appendJournal(kidId, { kind: 'talk', text: journalText(said) });
   else await eventLog.requeue(kidId, eventText(kid));
   return true;
 }

@@ -9,39 +9,51 @@
 //                            e.g. a local test server. Works while developing too.
 //   IBIS_UPDATE_FAKE=<value> no download at all, a pretend release page (see fakeEngine in updates.ts).
 
-import { app } from "electron";
-import electronUpdater from "electron-updater";
-import { fakeEngine, nothingThere, type UpdateEngine } from "./updates.ts";
+import { app } from 'electron';
+import electronUpdater from 'electron-updater';
+
+import { fakeEngine, nothingThere, type UpdateEngine } from './updates.ts';
 
 const { autoUpdater } = electronUpdater;
 
 function realEngine(feedUrl: string | undefined): UpdateEngine {
-  autoUpdater.autoDownload = false;        // updates.ts decides when to download
+  autoUpdater.autoDownload = false; // updates.ts decides when to download
   autoUpdater.autoInstallOnAppQuit = true; // a downloaded update is installed when the app closes
   autoUpdater.allowDowngrade = false;
   autoUpdater.logger = console;
   if (feedUrl) {
-    autoUpdater.setFeedURL({ provider: "generic", url: feedUrl });
+    autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl });
     autoUpdater.forceDevUpdateConfig = true; // allowed while developing too
   }
   return {
-    configure({ prerelease }) { autoUpdater.allowPrerelease = prerelease; },
+    configure({ prerelease }) {
+      autoUpdater.allowPrerelease = prerelease;
+    },
     async check() {
       try {
         const result = await autoUpdater.checkForUpdates();
         return result?.isUpdateAvailable ? result.updateInfo.version : null;
       } catch (err) {
         // e.g. no finished version yet, or a release from before auto updates: not a problem (see nothingThere)
-        if (nothingThere(err)) { console.warn("[updates] nothing to update to:", String((err as Error)?.message ?? err).split("\n")[0]); return null; }
+        if (nothingThere(err)) {
+          console.warn('[updates] nothing to update to:', String((err as Error)?.message ?? err).split('\n')[0]);
+          return null;
+        }
         throw err;
       }
     },
     async download(onProgress) {
       const listener = (p: { percent: number }) => onProgress?.(p.percent);
-      autoUpdater.on("download-progress", listener);
-      try { await autoUpdater.downloadUpdate(); } finally { autoUpdater.off("download-progress", listener); }
+      autoUpdater.on('download-progress', listener);
+      try {
+        await autoUpdater.downloadUpdate();
+      } finally {
+        autoUpdater.off('download-progress', listener);
+      }
     },
-    install() { autoUpdater.quitAndInstall(false, true); }, // restart with the new version right away
+    install() {
+      autoUpdater.quitAndInstall(false, true);
+    }, // restart with the new version right away
   };
 }
 

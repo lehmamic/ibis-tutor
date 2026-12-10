@@ -28,11 +28,19 @@ export type Subject = {
   fromMaterial?: boolean;
 };
 
-export type SessionTask = { topic: string; level: number; correct: boolean; attempts: number; tag?: string; wordId?: string; taskId?: string };
+export type SessionTask = {
+  topic: string;
+  level: number;
+  correct: boolean;
+  attempts: number;
+  tag?: string;
+  wordId?: string;
+  taskId?: string;
+};
 
 export type Session = {
   subject: SubjectId;
-  mode: "mixed" | "flashcards" | "practiceTest" | "tutor" | "worksheet";
+  mode: 'mixed' | 'flashcards' | 'practiceTest' | 'tutor' | 'worksheet';
   date: string;
   total: number;
   correct: number;

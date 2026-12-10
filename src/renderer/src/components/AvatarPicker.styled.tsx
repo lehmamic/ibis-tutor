@@ -1,6 +1,6 @@
 // AvatarPicker.styled.tsx – How the profile picture chooser looks: big picture on top, three tabs
 // (gallery, Ibis draws, photo) and the drawing paper with the moving pen while Claude works.
-import { keyframes, styled } from "next-yak";
+import { keyframes, styled } from 'next-yak';
 
 const pulse = keyframes`
   0%, 100% { opacity: 0.45; }
@@ -29,7 +29,9 @@ export const HeroRing = styled.div`
   background: var(--gradient);
   box-shadow: var(--shadow-1);
   line-height: 0;
-  > span { border: 0; }
+  > span {
+    border: 0;
+  }
 `;
 
 export const Tabs = styled.div`
@@ -52,11 +54,22 @@ export const Tabs = styled.div`
     color: var(--muted);
     font: 600 var(--text-sm) var(--font-body);
     cursor: pointer;
-    transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
   }
-  button:hover:not(:disabled) { color: var(--ink); }
-  button[aria-selected="true"] { background: var(--sheet); color: var(--blue); box-shadow: var(--shadow-1); }
-  button:disabled { cursor: default; opacity: 0.5; }
+  button:hover:not(:disabled) {
+    color: var(--ink);
+  }
+  button[aria-selected='true'] {
+    background: var(--sheet);
+    color: var(--blue);
+    box-shadow: var(--shadow-1);
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
 `;
 
 export const GroupTitle = styled.h3`
@@ -83,10 +96,21 @@ export const Tile = styled.button`
   background: transparent;
   cursor: pointer;
   line-height: 0;
-  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-  img { width: 100%; height: 100%; border-radius: var(--radius-full); object-fit: cover; }
-  &:hover:not(:disabled) { transform: translateY(-2px) scale(1.04); }
-  &[aria-pressed="true"] { border-color: var(--orange); }
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-full);
+    object-fit: cover;
+  }
+  &:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.04);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--orange);
+  }
   .tick {
     position: absolute;
     right: -2px;
@@ -115,7 +139,10 @@ export const Ideas = styled.div`
     color: var(--ink);
     cursor: pointer;
   }
-  button:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+  button:hover:not(:disabled) {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
 `;
 
 // The paper Ibis draws on while Claude works. It stays until the picture is done.
@@ -128,22 +155,52 @@ export const DrawingStage = styled.div`
   border-radius: var(--radius-xl);
   border: 2px dashed color-mix(in srgb, var(--blue) 35%, transparent);
   background: var(--blue-soft);
-  svg { width: var(--drawing-stage); height: var(--drawing-stage); display: block; }
-  .paper { fill: var(--sheet); }
-  .line { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .pen-body { fill: var(--orange); }
-  .pen-tip { fill: var(--ink); }
-  .pen-wood { fill: var(--orange-soft); }
-  .still { animation: ${pulse} 1.6s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { .still { animation-duration: 1.6s !important; } }
+  svg {
+    width: var(--drawing-stage);
+    height: var(--drawing-stage);
+    display: block;
+  }
+  .paper {
+    fill: var(--sheet);
+  }
+  .line {
+    fill: none;
+    stroke: var(--blue);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pen-body {
+    fill: var(--orange);
+  }
+  .pen-tip {
+    fill: var(--ink);
+  }
+  .pen-wood {
+    fill: var(--orange-soft);
+  }
+  .still {
+    animation: ${pulse} 1.6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .still {
+      animation-duration: 1.6s !important;
+    }
+  }
 `;
 
 export const StageText = styled.div`
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
-  strong { font: 800 var(--text-lg) var(--font-display); }
-  small { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  strong {
+    font: 800 var(--text-lg) var(--font-display);
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
 `;
 
 // Bar that fills up slowly. It does not know the real progress, it only shows that Ibis is busy.
@@ -153,10 +210,10 @@ export const SlowBar = styled.div<{ $percent: number }>`
   background: var(--sheet);
   overflow: hidden;
   &::after {
-    content: "";
+    content: '';
     display: block;
     height: 100%;
-    width: ${({ $percent }) => $percent + "%"};
+    width: ${({ $percent }) => $percent + '%'};
     background: var(--gradient);
     border-radius: var(--radius-full);
     transition: width 1s linear;

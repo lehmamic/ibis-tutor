@@ -1,6 +1,6 @@
 // types.ts – The saved shape of a printed worksheet and its check (worksheets/<id>.json).
-import type { Task } from "../content/types.ts";
-import type { SubjectId } from "../kids/types.ts";
+import type { Task } from '../content/types.ts';
+import type { SubjectId } from '../kids/types.ts';
 
 export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string }; // null = not sure
 
@@ -16,7 +16,7 @@ export type WorksheetRecord = {
   test: boolean;
   tasks: Task[];
   created: string;
-  status: "created" | "returned" | "checked";
+  status: 'created' | 'returned' | 'checked';
   scan?: string;
   check?: WorksheetItemResult[];
   sessionFile?: string;

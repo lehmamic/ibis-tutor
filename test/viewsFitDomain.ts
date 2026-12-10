@@ -1,17 +1,17 @@
 // viewsFitDomain.ts – The window's view types (src/shared/views) and the domain's saved shapes (src/main/domain) are
 // written twice, because shared code may not import the main process. `npm run typecheck` fails here when they drift.
-import type * as DomainContent from "../src/main/domain/content/types.ts";
-import type * as DomainGoals from "../src/main/domain/goals/types.ts";
-import type * as DomainKids from "../src/main/domain/kids/types.ts";
-import type * as DomainMaterial from "../src/main/domain/material/types.ts";
-import type * as DomainTopics from "../src/main/domain/topics/types.ts";
-import type * as DomainWorksheets from "../src/main/domain/worksheets/types.ts";
-import type * as ViewContent from "../src/shared/views/content.ts";
-import type * as ViewGoals from "../src/shared/views/goals.ts";
-import type * as ViewKids from "../src/shared/views/kids.ts";
-import type * as ViewMaterial from "../src/shared/views/material.ts";
-import type * as ViewTopics from "../src/shared/views/topics.ts";
-import type * as ViewWorksheets from "../src/shared/views/worksheets.ts";
+import type * as DomainContent from '../src/main/domain/content/types.ts';
+import type * as DomainGoals from '../src/main/domain/goals/types.ts';
+import type * as DomainKids from '../src/main/domain/kids/types.ts';
+import type * as DomainMaterial from '../src/main/domain/material/types.ts';
+import type * as DomainTopics from '../src/main/domain/topics/types.ts';
+import type * as DomainWorksheets from '../src/main/domain/worksheets/types.ts';
+import type * as ViewContent from '../src/shared/views/content.ts';
+import type * as ViewGoals from '../src/shared/views/goals.ts';
+import type * as ViewKids from '../src/shared/views/kids.ts';
+import type * as ViewMaterial from '../src/shared/views/material.ts';
+import type * as ViewTopics from '../src/shared/views/topics.ts';
+import type * as ViewWorksheets from '../src/shared/views/worksheets.ts';
 
 type Fits<D, V> = [D] extends [V] ? true : false;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

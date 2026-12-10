@@ -1,8 +1,8 @@
 // IWorksheetFiles.ts – The files around a worksheet: its PDF (printed from the sheet), the photo it came back as, and
 // the practice session a checked sheet counts as. Written at once (they are no aggregate).
-import type { Task } from "../../domain/content/types.ts";
-import type { Session, SessionTask } from "../../domain/kids/types.ts";
-import type { WorksheetRecord } from "../../domain/worksheets/types.ts";
+import type { Task } from '../../domain/content/types.ts';
+import type { Session, SessionTask } from '../../domain/kids/types.ts';
+import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 
 export interface IWorksheetFiles {
   // The approved tasks of the kid (tasks.json, read only): a sheet is made from them.

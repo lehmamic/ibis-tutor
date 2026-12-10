@@ -1,49 +1,53 @@
 // UnitOfWorkBehavior.test.ts – The unit of work: locks, saving, event handlers and events (ADR-002, ADR-003).
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { z } from "zod";
-import { defineCommand, defineQuery, type AnyRequestType } from "../abstractions/Mediator.ts";
-import type { IUnitOfWorkParticipant } from "../abstractions/IUnitOfWork.ts";
-import { MAX_HANDLER_ROUNDS, UnitOfWorkBehavior } from "./UnitOfWorkBehavior.ts";
-import type { IDomainEventHandler } from "../abstractions/IDomainEventHandler.ts";
-import { kidId, text } from "../schemas.ts";
-import { KidError } from "../../domain/KidError.ts";
-import type { ILockManager } from "../abstractions/ILockManager.ts";
-import { FakeActor, FakeLocks, RecordingEventLog } from "../../../../test/fakes/goals.ts";
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
 
-process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), "ibis-behaviors-")); // before storage.ts is loaded
+import { z } from 'zod';
 
-const storage = await import("../../infrastructure/persistence/storage.ts");
+import { FakeActor, FakeLocks, RecordingEventLog } from '../../../../test/fakes/goals.ts';
+import { KidError } from '../../domain/KidError.ts';
+import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
+import type { ILockManager } from '../abstractions/ILockManager.ts';
+import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
+import { type AnyRequestType, defineCommand, defineQuery } from '../abstractions/Mediator.ts';
+import { kidId, text } from '../schemas.ts';
+import { MAX_HANDLER_ROUNDS, UnitOfWorkBehavior } from './UnitOfWorkBehavior.ts';
 
-const { StorageLockManager } = await import("../../infrastructure/persistence/StorageLockManager.ts");
+process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-behaviors-')); // before storage.ts is loaded
 
-const Change = defineCommand()("Change", z.object({ kidId, title: text(5) }));
+const storage = await import('../../infrastructure/persistence/storage.ts');
 
-const Look = defineQuery<string>()("Look", z.object({ kidId }));
+const { StorageLockManager } = await import('../../infrastructure/persistence/StorageLockManager.ts');
 
-const WithTopics = defineCommand()("WithTopics", z.object({ kidId }), { contentLock: () => true });
+const Change = defineCommand()('Change', z.object({ kidId, title: text(5) }));
 
-const Drive = defineCommand()("Drive", z.object({ kidId }), { unitOfWork: false });
+const Look = defineQuery<string>()('Look', z.object({ kidId }));
+
+const WithTopics = defineCommand()('WithTopics', z.object({ kidId }), { contentLock: () => true });
+
+const Drive = defineCommand()('Drive', z.object({ kidId }), { unitOfWork: false });
 
 const done = async (input: unknown) => input;
 
-const fail = (error: unknown) => async () => { throw error; };
+const fail = (error: unknown) => async () => {
+  throw error;
+};
 
 const silentLogger = { debug: () => {}, error: () => {} };
 
 class RecordingParticipant implements IUnitOfWorkParticipant {
   readonly order: string[];
-  events: { type: string }[] = [{ type: "Happened" }];
+  events: { type: string }[] = [{ type: 'Happened' }];
 
   constructor(order: string[]) {
     this.order = order;
   }
 
   begin(kidId: string) {
-    this.order.push("begin " + kidId);
+    this.order.push('begin ' + kidId);
   }
 
   pendingEvents() {
@@ -53,11 +57,11 @@ class RecordingParticipant implements IUnitOfWorkParticipant {
   }
 
   async commit(kidId: string) {
-    this.order.push("save " + kidId);
+    this.order.push('save ' + kidId);
   }
 
   end(kidId: string) {
-    this.order.push("end " + kidId);
+    this.order.push('end ' + kidId);
   }
 }
 
@@ -66,15 +70,24 @@ function unitOfWork<L extends ILockManager = FakeLocks>(locks: L = new FakeLocks
   const actor = new FakeActor();
   const log = new RecordingEventLog(order);
   const participant = new RecordingParticipant(order);
-  return { behavior: new UnitOfWorkBehavior(locks, [participant], log, actor, silentLogger), order, actor, log, participant, locks };
+  return {
+    behavior: new UnitOfWorkBehavior(locks, [participant], log, actor, silentLogger),
+    order,
+    actor,
+    log,
+    participant,
+    locks,
+  };
 }
 
-const step = (order: string[], name: string, ms = 0) => async (input: unknown) => {
-  order.push(name + " start");
-  await new Promise((r) => setTimeout(r, ms));
-  order.push(name + " end");
-  return input;
-};
+const step =
+  (order: string[], name: string, ms = 0) =>
+  async (input: unknown) => {
+    order.push(name + ' start');
+    await new Promise((r) => setTimeout(r, ms));
+    order.push(name + ' end');
+    return input;
+  };
 
 // ---------- UnitOfWork: domain event handlers ----------
 // A participant whose handler raises events on demand; an event handler may raise more through it.
@@ -93,152 +106,259 @@ function withEventHandlers(eventHandlers: IDomainEventHandler[], participant = n
   return { behavior, participant, log, errors, order: participant.order };
 }
 
-test("UnitOfWork saves after the handler and only then writes the events", async () => {
+test('UnitOfWork saves after the handler and only then writes the events', async () => {
   const { behavior, order, log } = unitOfWork();
-  await behavior.handle(Change, { kidId: "kim" }, step(order, "handler"));
-  assert.deepEqual(order, ["begin kim", "handler start", "handler end", "save kim", "events", "end kim"]);
-  assert.deepEqual(log.written, [{ kidId: "kim", events: [{ type: "Happened" }] }]);
+  await behavior.handle(Change, { kidId: 'kim' }, step(order, 'handler'));
+  assert.deepEqual(order, ['begin kim', 'handler start', 'handler end', 'save kim', 'events', 'end kim']);
+  assert.deepEqual(log.written, [{ kidId: 'kim', events: [{ type: 'Happened' }] }]);
 });
 
-test("UnitOfWork: a failed command saves nothing and tells nothing", async () => {
+test('UnitOfWork: a failed command saves nothing and tells nothing', async () => {
   const { behavior, order, log } = unitOfWork();
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, fail(new KidError("Nein."))), /Nein/);
-  assert.deepEqual(order, ["begin kim", "end kim"]);
+  await assert.rejects(behavior.handle(Change, { kidId: 'kim' }, fail(new KidError('Nein.'))), /Nein/);
+  assert.deepEqual(order, ['begin kim', 'end kim']);
   assert.deepEqual(log.written, []);
 });
 
 test("UnitOfWork: Ibis' own changes are saved but are no news for Ibis", async () => {
   const { behavior, order, log, actor } = unitOfWork();
-  actor.actor = "ibis";
-  await behavior.handle(Change, { kidId: "kim" }, done);
-  assert.deepEqual(order, ["begin kim", "save kim", "end kim"]);
+  actor.actor = 'ibis';
+  await behavior.handle(Change, { kidId: 'kim' }, done);
+  assert.deepEqual(order, ['begin kim', 'save kim', 'end kim']);
   assert.deepEqual(log.written, []);
 });
 
-test("UnitOfWork: commands of one kid run one after the other, two kids at the same time; queries take no lock", async () => {
+test('UnitOfWork: commands of one kid run one after the other, two kids at the same time; queries take no lock', async () => {
   const { behavior, order, locks } = unitOfWork();
   await Promise.all([
-    behavior.handle(Change, { kidId: "kim" }, step(order, "kim-1", 20)),
-    behavior.handle(Change, { kidId: "kim" }, step(order, "kim-2")),
-    behavior.handle(Change, { kidId: "noa" }, step(order, "noa", 5)),
+    behavior.handle(Change, { kidId: 'kim' }, step(order, 'kim-1', 20)),
+    behavior.handle(Change, { kidId: 'kim' }, step(order, 'kim-2')),
+    behavior.handle(Change, { kidId: 'noa' }, step(order, 'noa', 5)),
   ]);
   const at = (name: string) => order.indexOf(name);
-  assert.ok(at("kim-1 end") < at("kim-2 start"), "the second command of a kid waits for the first");
-  assert.ok(at("noa end") < at("kim-1 end"), "another kid does not wait");
+  assert.ok(at('kim-1 end') < at('kim-2 start'), 'the second command of a kid waits for the first');
+  assert.ok(at('noa end') < at('kim-1 end'), 'another kid does not wait');
   const taken = locks.taken.length;
-  await behavior.handle(Look, { kidId: "kim" }, done);
+  await behavior.handle(Look, { kidId: 'kim' }, done);
   assert.equal(locks.taken.length, taken);
 });
 
-test("UnitOfWork: a request that only drives Ibis takes no lock, and a command sent inside it still locks", async () => {
+test('UnitOfWork: a request that only drives Ibis takes no lock, and a command sent inside it still locks', async () => {
   const { behavior, order, locks } = unitOfWork();
-  await behavior.handle(Drive, { kidId: "kim" }, async () => {
-    assert.equal(locks.taken.length, 0, "no lock while Ibis works");
-    return behavior.handle(Change, { kidId: "kim" }, step(order, "inner"));
+  await behavior.handle(Drive, { kidId: 'kim' }, async () => {
+    assert.equal(locks.taken.length, 0, 'no lock while Ibis works');
+    return behavior.handle(Change, { kidId: 'kim' }, step(order, 'inner'));
   });
-  assert.equal(locks.taken.length, 1, "the inner command takes its lock");
-  assert.ok(order.includes("save kim"), "the inner command saves");
+  assert.equal(locks.taken.length, 1, 'the inner command takes its lock');
+  assert.ok(order.includes('save kim'), 'the inner command saves');
 });
 
-test("UnitOfWork takes the content lock before the plan lock when the command makes topics", async () => {
+test('UnitOfWork takes the content lock before the plan lock when the command makes topics', async () => {
   const { behavior, locks } = unitOfWork();
-  await behavior.handle(WithTopics, { kidId: "kim" }, done);
-  assert.deepEqual(locks.taken, ["kim/content", "kim/plan"]);
+  await behavior.handle(WithTopics, { kidId: 'kim' }, done);
+  assert.deepEqual(locks.taken, ['kim/content', 'kim/plan']);
 });
 
-test("UnitOfWork waits for old code that holds the plan lock of storage.ts by hand", async () => {
+test('UnitOfWork waits for old code that holds the plan lock of storage.ts by hand', async () => {
   const { behavior, order } = unitOfWork(new StorageLockManager());
-  const legacy = storage.locked(storage.planLock("kim-legacy"), () => step(order, "legacy", 20)(undefined));
-  await Promise.all([legacy, behavior.handle(Change, { kidId: "kim-legacy" }, step(order, "command"))]);
-  assert.ok(order.indexOf("legacy end") < order.indexOf("command start"));
+  const legacy = storage.locked(storage.planLock('kim-legacy'), () => step(order, 'legacy', 20)(undefined));
+  await Promise.all([legacy, behavior.handle(Change, { kidId: 'kim-legacy' }, step(order, 'command'))]);
+  assert.ok(order.indexOf('legacy end') < order.indexOf('command start'));
 });
 
-test("UnitOfWork with storage locks: content before plan, as storage.ts requires", async () => {
+test('UnitOfWork with storage locks: content before plan, as storage.ts requires', async () => {
   const { behavior, order } = unitOfWork(new StorageLockManager());
-  const content = storage.locked(storage.practiceLock("kim-order"), () => step(order, "content", 20)(undefined));
-  await Promise.all([content, behavior.handle(WithTopics as AnyRequestType, { kidId: "kim-order" }, step(order, "command"))]);
-  assert.ok(order.indexOf("content end") < order.indexOf("command start"));
+  const content = storage.locked(storage.practiceLock('kim-order'), () => step(order, 'content', 20)(undefined));
+  await Promise.all([
+    content,
+    behavior.handle(WithTopics as AnyRequestType, { kidId: 'kim-order' }, step(order, 'command')),
+  ]);
+  assert.ok(order.indexOf('content end') < order.indexOf('command start'));
 });
 
-test("UnitOfWork runs the event handlers of each event before it saves, and writes their events too", async () => {
+test('UnitOfWork runs the event handlers of each event before it saves, and writes their events too', async () => {
   const participant = new RaisingParticipant([]);
   const followed: string[] = [];
   const { behavior, order, log } = withEventHandlers(
     [
-      { type: "TopicMerged", handle: async () => { followed.push("goals"); participant.order.push("handle"); participant.raise("GoalsFollowed"); } },
-      { type: "Other", handle: async () => { followed.push("never"); } },
+      {
+        type: 'TopicMerged',
+        handle: async () => {
+          followed.push('goals');
+          participant.order.push('handle');
+          participant.raise('GoalsFollowed');
+        },
+      },
+      {
+        type: 'Other',
+        handle: async () => {
+          followed.push('never');
+        },
+      },
     ],
     participant,
   );
-  await behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; });
-  assert.deepEqual(followed, ["goals"]);
-  assert.deepEqual(order, ["begin kim", "handle", "save kim", "events", "end kim"]);
-  assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged", "GoalsFollowed"]);
+  await behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+    participant.raise('TopicMerged');
+    return input;
+  });
+  assert.deepEqual(followed, ['goals']);
+  assert.deepEqual(order, ['begin kim', 'handle', 'save kim', 'events', 'end kim']);
+  assert.deepEqual(
+    log.written[0].events.map((e) => e.type),
+    ['TopicMerged', 'GoalsFollowed'],
+  );
 });
 
-test("UnitOfWork: an event handler that throws saves nothing and tells nothing", async () => {
-  const participant = new RaisingParticipant([]);
-  const { behavior, order, log } = withEventHandlers([{ type: "TopicMerged", handle: async () => { throw new Error("boom"); } }], participant);
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /boom/);
-  assert.deepEqual(order, ["begin kim", "end kim"]);
-  assert.deepEqual(log.written, []);
-});
-
-test("UnitOfWork stops event handlers that raise events again and again", async () => {
-  const participant = new RaisingParticipant([]);
-  const { behavior, log } = withEventHandlers([{ type: "Ping", handle: async () => participant.raise("Ping") }], participant);
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("Ping"); return input; }), new RegExp(`after ${MAX_HANDLER_ROUNDS} rounds`));
-  assert.deepEqual(log.written, []);
-});
-
-test("UnitOfWork runs after-commit event handlers after the save and before the events", async () => {
+test('UnitOfWork: an event handler that throws saves nothing and tells nothing', async () => {
   const participant = new RaisingParticipant([]);
   const { behavior, order, log } = withEventHandlers(
     [
-      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
-      { type: "TopicMerged", handle: async () => { participant.order.push("goals"); } },
+      {
+        type: 'TopicMerged',
+        handle: async () => {
+          throw new Error('boom');
+        },
+      },
     ],
     participant,
   );
-  await behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; });
-  assert.deepEqual(order, ["begin kim", "goals", "save kim", "content", "events", "end kim"]);
-  assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged"]);
-});
-
-test("UnitOfWork: when an event handler before the save throws, after-commit event handlers never run", async () => {
-  const participant = new RaisingParticipant([]);
-  const { behavior, order, log } = withEventHandlers(
-    [
-      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
-      { type: "TopicMerged", handle: async () => { throw new Error("boom"); } },
-    ],
-    participant,
+  await assert.rejects(
+    behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+      participant.raise('TopicMerged');
+      return input;
+    }),
+    /boom/,
   );
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /boom/);
-  assert.deepEqual(order, ["begin kim", "end kim"]);
+  assert.deepEqual(order, ['begin kim', 'end kim']);
   assert.deepEqual(log.written, []);
 });
 
-test("UnitOfWork: an after-commit event handler that throws is logged, the others run and the events are written", async () => {
+test('UnitOfWork stops event handlers that raise events again and again', async () => {
+  const participant = new RaisingParticipant([]);
+  const { behavior, log } = withEventHandlers(
+    [{ type: 'Ping', handle: async () => participant.raise('Ping') }],
+    participant,
+  );
+  await assert.rejects(
+    behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+      participant.raise('Ping');
+      return input;
+    }),
+    new RegExp(`after ${MAX_HANDLER_ROUNDS} rounds`),
+  );
+  assert.deepEqual(log.written, []);
+});
+
+test('UnitOfWork runs after-commit event handlers after the save and before the events', async () => {
+  const participant = new RaisingParticipant([]);
+  const { behavior, order, log } = withEventHandlers(
+    [
+      {
+        type: 'TopicMerged',
+        afterCommit: true,
+        handle: async () => {
+          participant.order.push('content');
+        },
+      },
+      {
+        type: 'TopicMerged',
+        handle: async () => {
+          participant.order.push('goals');
+        },
+      },
+    ],
+    participant,
+  );
+  await behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+    participant.raise('TopicMerged');
+    return input;
+  });
+  assert.deepEqual(order, ['begin kim', 'goals', 'save kim', 'content', 'events', 'end kim']);
+  assert.deepEqual(
+    log.written[0].events.map((e) => e.type),
+    ['TopicMerged'],
+  );
+});
+
+test('UnitOfWork: when an event handler before the save throws, after-commit event handlers never run', async () => {
+  const participant = new RaisingParticipant([]);
+  const { behavior, order, log } = withEventHandlers(
+    [
+      {
+        type: 'TopicMerged',
+        afterCommit: true,
+        handle: async () => {
+          participant.order.push('content');
+        },
+      },
+      {
+        type: 'TopicMerged',
+        handle: async () => {
+          throw new Error('boom');
+        },
+      },
+    ],
+    participant,
+  );
+  await assert.rejects(
+    behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+      participant.raise('TopicMerged');
+      return input;
+    }),
+    /boom/,
+  );
+  assert.deepEqual(order, ['begin kim', 'end kim']);
+  assert.deepEqual(log.written, []);
+});
+
+test('UnitOfWork: an after-commit event handler that throws is logged, the others run and the events are written', async () => {
   const participant = new RaisingParticipant([]);
   const { behavior, order, log, errors } = withEventHandlers(
     [
-      { type: "TopicMerged", afterCommit: true, handle: async () => { throw new Error("boom"); } },
-      { type: "TopicMerged", afterCommit: true, handle: async () => { participant.order.push("content"); } },
+      {
+        type: 'TopicMerged',
+        afterCommit: true,
+        handle: async () => {
+          throw new Error('boom');
+        },
+      },
+      {
+        type: 'TopicMerged',
+        afterCommit: true,
+        handle: async () => {
+          participant.order.push('content');
+        },
+      },
     ],
     participant,
   );
-  const result = await behavior.handle(Change, { kidId: "kim" }, async () => { participant.raise("TopicMerged"); return "done"; });
-  assert.equal(result, "done");
-  assert.deepEqual(order, ["begin kim", "save kim", "content", "events", "end kim"]);
-  assert.deepEqual(log.written[0].events.map((e) => e.type), ["TopicMerged"]);
+  const result = await behavior.handle(Change, { kidId: 'kim' }, async () => {
+    participant.raise('TopicMerged');
+    return 'done';
+  });
+  assert.equal(result, 'done');
+  assert.deepEqual(order, ['begin kim', 'save kim', 'content', 'events', 'end kim']);
+  assert.deepEqual(
+    log.written[0].events.map((e) => e.type),
+    ['TopicMerged'],
+  );
   assert.equal(errors.length, 1);
   assert.match(errors[0], /TopicMerged/);
 });
 
-test("UnitOfWork: an after-commit event handler must not raise events", async () => {
+test('UnitOfWork: an after-commit event handler must not raise events', async () => {
   const participant = new RaisingParticipant([]);
-  const { behavior, log } = withEventHandlers([{ type: "TopicMerged", afterCommit: true, handle: async () => participant.raise("Sneaky") }], participant);
-  await assert.rejects(behavior.handle(Change, { kidId: "kim" }, async (input) => { participant.raise("TopicMerged"); return input; }), /after-commit event handler raised/);
+  const { behavior, log } = withEventHandlers(
+    [{ type: 'TopicMerged', afterCommit: true, handle: async () => participant.raise('Sneaky') }],
+    participant,
+  );
+  await assert.rejects(
+    behavior.handle(Change, { kidId: 'kim' }, async (input) => {
+      participant.raise('TopicMerged');
+      return input;
+    }),
+    /after-commit event handler raised/,
+  );
   assert.deepEqual(log.written, []);
 });

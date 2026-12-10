@@ -6,10 +6,10 @@
 //   per event after all participants are saved. This is best effort with no guarantee: a failure is only logged, there
 //   is no retry, and the handler must not raise events (if it does, the command fails after the save and its events
 //   are not written). An outbox or retry comes only when there are more such handlers.
-import type { DomainEvent } from "../../domain/DomainEvent.ts";
+import type { DomainEvent } from '../../domain/DomainEvent.ts';
 
 export interface IDomainEventHandler<E extends DomainEvent = DomainEvent> {
-  readonly type: E["type"];
+  readonly type: E['type'];
   readonly afterCommit?: boolean;
   handle(kidId: string, event: E): Promise<void>;
 }

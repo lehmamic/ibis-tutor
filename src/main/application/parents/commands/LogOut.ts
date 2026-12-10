@@ -1,12 +1,13 @@
 // LogOut.ts – The parents close their area.
-import { z } from "zod";
-import { defineCommand, type RequestHandler } from "../../abstractions/Mediator.ts";
-import type { SettingsDeps } from "../../settings/SettingsDeps.ts";
+import { z } from 'zod';
+
+import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
 
 const schema = z.object({});
 type Input = z.output<typeof schema>;
 
-export const LogOutCommand = defineCommand<true>()("LogOut", schema);
+export const LogOutCommand = defineCommand<true>()('LogOut', schema);
 
 export class LogOutCommandHandler implements RequestHandler<Input, true> {
   private readonly deps: SettingsDeps;

@@ -15,10 +15,20 @@ export const isDue = (card: Card | undefined, today: string, daysBetween: DaysBe
   !card || !card.last || daysBetween(card.last, today) >= REST_DAYS[card.box];
 
 // The words to practise now: first the due words from low boxes, then new words, then the rest.
-export function dueWords<W extends { id: string }>(words: W[], cards: Cards, today: string, count: number, daysBetween: DaysBetween): W[] {
+export function dueWords<W extends { id: string }>(
+  words: W[],
+  cards: Cards,
+  today: string,
+  count: number,
+  daysBetween: DaysBetween,
+): W[] {
   const box = (w: W) => (cards[w.id] ? cards[w.id].box : -1);
-  const due = words.filter((w) => cards[w.id] && isDue(cards[w.id], today, daysBetween)).sort((a, b) => box(a) - box(b));
+  const due = words
+    .filter((w) => cards[w.id] && isDue(cards[w.id], today, daysBetween))
+    .sort((a, b) => box(a) - box(b));
   const fresh = words.filter((w) => !cards[w.id]);
-  const rest = words.filter((w) => cards[w.id] && !isDue(cards[w.id], today, daysBetween)).sort((a, b) => box(a) - box(b));
+  const rest = words
+    .filter((w) => cards[w.id] && !isDue(cards[w.id], today, daysBetween))
+    .sort((a, b) => box(a) - box(b));
   return [...due, ...fresh, ...rest].slice(0, count);
 }

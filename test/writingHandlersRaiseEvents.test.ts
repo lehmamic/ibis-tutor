@@ -3,56 +3,105 @@
 // case here fails the test, so nothing the kid does by hand stays hidden from Ibis. The steps inside a running
 // practice (SILENT) only change the practice: Ibis hears about it when it ends (FinishPractice, PracticeFinished).
 // ADR-005 records this exception to ADR-003. Commands outside the kid's learning (QUIET) raise none: ADR-006.
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
-import type { AnyRequestType } from "../src/main/application/abstractions/Mediator.ts";
-import { createMediator, register } from "../src/main/application/behaviors/createMediator.ts";
-import { standardBehaviors } from "../src/main/application/behaviors/index.ts";
-import { AddAppointmentCommand, AddAppointmentCommandHandler } from "../src/main/application/goals/commands/AddAppointment.ts";
-import { AddGoalCommand, AddGoalCommandHandler } from "../src/main/application/goals/commands/AddGoal.ts";
-import { DeleteAppointmentCommand, DeleteAppointmentCommandHandler } from "../src/main/application/goals/commands/DeleteAppointment.ts";
-import { PlanGoalCommand, PlanGoalCommandHandler } from "../src/main/application/goals/commands/PlanGoal.ts";
-import { RemoveGoalCommand, RemoveGoalCommandHandler } from "../src/main/application/goals/commands/RemoveGoal.ts";
-import { UpdateGoalCommand, UpdateGoalCommandHandler } from "../src/main/application/goals/commands/UpdateGoal.ts";
-import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from "../src/main/application/goals/commands/UpdatePlanStep.ts";
-import { AddTopicCommand, AddTopicCommandHandler } from "../src/main/application/topics/commands/AddTopic.ts";
-import { MergeTopicsCommand, MergeTopicsCommandHandler } from "../src/main/application/topics/commands/MergeTopics.ts";
-import { MoveMaterialCommand, MoveMaterialCommandHandler } from "../src/main/application/topics/commands/MoveMaterial.ts";
-import { RenameTopicCommand, RenameTopicCommandHandler } from "../src/main/application/topics/commands/RenameTopic.ts";
-import { SetTopicStatusCommand, SetTopicStatusCommandHandler } from "../src/main/application/topics/commands/SetTopicStatus.ts";
-import { ApproveJobCommand, ApproveJobCommandHandler } from "../src/main/application/jobs/commands/ApproveJob.ts";
-import { DecideJobCommand, DecideJobCommandHandler } from "../src/main/application/jobs/commands/DecideJob.ts";
-import { FinishPracticeCommand, FinishPracticeCommandHandler } from "../src/main/application/practice/commands/FinishPractice.ts";
-import { NextTaskCommand, NextTaskCommandHandler } from "../src/main/application/practice/commands/NextTask.ts";
-import { StartPracticeCommand, StartPracticeCommandHandler } from "../src/main/application/practice/commands/StartPractice.ts";
-import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from "../src/main/application/practice/commands/SubmitAnswer.ts";
-import type { Mediator } from "../src/main/application/abstractions/Mediator.ts";
-import { SyncAppointmentsCommand, SyncAppointmentsCommandHandler } from "../src/main/application/goals/commands/SyncAppointments.ts";
-import { UpdateProfileCommand, UpdateProfileCommandHandler } from "../src/main/application/kids/commands/UpdateProfile.ts";
-import { AddSubjectCommand, AddSubjectCommandHandler } from "../src/main/application/subjects/commands/AddSubject.ts";
-import { CorrectMaterialCommand, CorrectMaterialCommandHandler } from "../src/main/application/material/commands/CorrectMaterial.ts";
-import { MakeExercisesCommand, MakeExercisesCommandHandler } from "../src/main/application/material/commands/MakeExercises.ts";
-import { ComposeWorksheetCommand, ComposeWorksheetCommandHandler } from "../src/main/application/worksheets/commands/ComposeWorksheet.ts";
-import { CreateWorksheetCommand, CreateWorksheetCommandHandler } from "../src/main/application/worksheets/commands/CreateWorksheet.ts";
-import { FailWorksheetCheckCommand, FailWorksheetCheckCommandHandler } from "../src/main/application/worksheets/commands/FailWorksheetCheck.ts";
-import { RecordWorksheetCheckCommand, RecordWorksheetCheckCommandHandler } from "../src/main/application/worksheets/commands/RecordWorksheetCheck.ts";
-import type { KidDeps } from "../src/main/application/kids/KidDeps.ts";
-import type { Profile } from "../src/shared/views/kids.ts";
-import { eventText } from "../src/main/infrastructure/events/eventText.ts";
-import { addDays } from "../src/shared/contracts/dates.ts";
-import { findUseCases } from "./architecture/conventions.ts";
-import { FakeLocks, RecordingEventLog, TODAY } from "./fakes/goals.ts";
-import { InMemoryProfileRepository } from "./fakes/kids.ts";
-import { practiceWorld, waitingJob } from "./fakes/practice.ts";
-import { addMaterial, topic } from "./fakes/topics.ts";
-import { materialWorld } from "./fakes/materials.ts";
-import { INTERNAL_EVENTS } from "../src/main/domain/material/events.ts";
-import { worksheetWorld } from "./fakes/worksheets.ts";
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
-const KID = "kim";
-const APPLICATION = path.resolve(import.meta.dirname, "..", "src", "main", "application");
+import type { AnyRequestType } from '../src/main/application/abstractions/Mediator.ts';
+import type { Mediator } from '../src/main/application/abstractions/Mediator.ts';
+import { createMediator, register } from '../src/main/application/behaviors/createMediator.ts';
+import { standardBehaviors } from '../src/main/application/behaviors/index.ts';
+import {
+  AddAppointmentCommand,
+  AddAppointmentCommandHandler,
+} from '../src/main/application/goals/commands/AddAppointment.ts';
+import { AddGoalCommand, AddGoalCommandHandler } from '../src/main/application/goals/commands/AddGoal.ts';
+import {
+  DeleteAppointmentCommand,
+  DeleteAppointmentCommandHandler,
+} from '../src/main/application/goals/commands/DeleteAppointment.ts';
+import { PlanGoalCommand, PlanGoalCommandHandler } from '../src/main/application/goals/commands/PlanGoal.ts';
+import { RemoveGoalCommand, RemoveGoalCommandHandler } from '../src/main/application/goals/commands/RemoveGoal.ts';
+import {
+  SyncAppointmentsCommand,
+  SyncAppointmentsCommandHandler,
+} from '../src/main/application/goals/commands/SyncAppointments.ts';
+import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../src/main/application/goals/commands/UpdateGoal.ts';
+import {
+  UpdatePlanStepCommand,
+  UpdatePlanStepCommandHandler,
+} from '../src/main/application/goals/commands/UpdatePlanStep.ts';
+import { ApproveJobCommand, ApproveJobCommandHandler } from '../src/main/application/jobs/commands/ApproveJob.ts';
+import { DecideJobCommand, DecideJobCommandHandler } from '../src/main/application/jobs/commands/DecideJob.ts';
+import {
+  UpdateProfileCommand,
+  UpdateProfileCommandHandler,
+} from '../src/main/application/kids/commands/UpdateProfile.ts';
+import type { KidDeps } from '../src/main/application/kids/KidDeps.ts';
+import {
+  CorrectMaterialCommand,
+  CorrectMaterialCommandHandler,
+} from '../src/main/application/material/commands/CorrectMaterial.ts';
+import {
+  MakeExercisesCommand,
+  MakeExercisesCommandHandler,
+} from '../src/main/application/material/commands/MakeExercises.ts';
+import {
+  FinishPracticeCommand,
+  FinishPracticeCommandHandler,
+} from '../src/main/application/practice/commands/FinishPractice.ts';
+import { NextTaskCommand, NextTaskCommandHandler } from '../src/main/application/practice/commands/NextTask.ts';
+import {
+  StartPracticeCommand,
+  StartPracticeCommandHandler,
+} from '../src/main/application/practice/commands/StartPractice.ts';
+import {
+  SubmitAnswerCommand,
+  SubmitAnswerCommandHandler,
+} from '../src/main/application/practice/commands/SubmitAnswer.ts';
+import { AddSubjectCommand, AddSubjectCommandHandler } from '../src/main/application/subjects/commands/AddSubject.ts';
+import { AddTopicCommand, AddTopicCommandHandler } from '../src/main/application/topics/commands/AddTopic.ts';
+import { MergeTopicsCommand, MergeTopicsCommandHandler } from '../src/main/application/topics/commands/MergeTopics.ts';
+import {
+  MoveMaterialCommand,
+  MoveMaterialCommandHandler,
+} from '../src/main/application/topics/commands/MoveMaterial.ts';
+import { RenameTopicCommand, RenameTopicCommandHandler } from '../src/main/application/topics/commands/RenameTopic.ts';
+import {
+  SetTopicStatusCommand,
+  SetTopicStatusCommandHandler,
+} from '../src/main/application/topics/commands/SetTopicStatus.ts';
+import {
+  ComposeWorksheetCommand,
+  ComposeWorksheetCommandHandler,
+} from '../src/main/application/worksheets/commands/ComposeWorksheet.ts';
+import {
+  CreateWorksheetCommand,
+  CreateWorksheetCommandHandler,
+} from '../src/main/application/worksheets/commands/CreateWorksheet.ts';
+import {
+  FailWorksheetCheckCommand,
+  FailWorksheetCheckCommandHandler,
+} from '../src/main/application/worksheets/commands/FailWorksheetCheck.ts';
+import {
+  RecordWorksheetCheckCommand,
+  RecordWorksheetCheckCommandHandler,
+} from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
+import { INTERNAL_EVENTS } from '../src/main/domain/material/events.ts';
+import { eventText } from '../src/main/infrastructure/events/eventText.ts';
+import { addDays } from '../src/shared/contracts/dates.ts';
+import type { Profile } from '../src/shared/views/kids.ts';
+import { findUseCases } from './architecture/conventions.ts';
+import { FakeLocks, RecordingEventLog, TODAY } from './fakes/goals.ts';
+import { InMemoryProfileRepository } from './fakes/kids.ts';
+import { materialWorld } from './fakes/materials.ts';
+import { practiceWorld, waitingJob } from './fakes/practice.ts';
+import { addMaterial, topic } from './fakes/topics.ts';
+import { worksheetWorld } from './fakes/worksheets.ts';
+
+const KID = 'kim';
+const APPLICATION = path.resolve(import.meta.dirname, '..', 'src', 'main', 'application');
 
 function world() {
   const w = practiceWorld();
@@ -94,31 +143,109 @@ function world() {
       actor: w.actor,
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
-      participants: [w.subjects, w.topics, w.goals, w.progress, mw.materials, w.jobs, ws.worksheets, w.practices, profiles],
+      participants: [
+        w.subjects,
+        w.topics,
+        w.goals,
+        w.progress,
+        mw.materials,
+        w.jobs,
+        ws.worksheets,
+        w.practices,
+        profiles,
+      ],
       events,
       eventHandlers: w.eventHandlers,
     }),
   );
-  w.topics.topics.push(topic("tp-a"), topic("tp-b"));
-  addMaterial(w.content, "m-1", "fr", "tp-a");
+  w.topics.topics.push(topic('tp-a'), topic('tp-b'));
+  addMaterial(w.content, 'm-1', 'fr', 'tp-a');
   w.goals.seed(KID, {
-    goals: [{ id: "g-1", title: "Unité 2", subject: "fr", kind: "topic", topics: [], topicIds: ["tp-a"], status: "active", created: TODAY }],
-    plan: [{ id: "s-1", goalId: "g-1", subject: "fr", date: addDays(TODAY, 1), minutes: 15, kind: "practice", title: "Üben", focus: [], status: "open" }],
-    appointments: [{ id: "a-1", type: "homework", subject: "fr", title: "Heft", date: addDays(TODAY, 2) }],
+    goals: [
+      {
+        id: 'g-1',
+        title: 'Unité 2',
+        subject: 'fr',
+        kind: 'topic',
+        topics: [],
+        topicIds: ['tp-a'],
+        status: 'active',
+        created: TODAY,
+      },
+    ],
+    plan: [
+      {
+        id: 's-1',
+        goalId: 'g-1',
+        subject: 'fr',
+        date: addDays(TODAY, 1),
+        minutes: 15,
+        kind: 'practice',
+        title: 'Üben',
+        focus: [],
+        status: 'open',
+      },
+    ],
+    appointments: [{ id: 'a-1', type: 'homework', subject: 'fr', title: 'Heft', date: addDays(TODAY, 2) }],
   });
-  w.record.content = { subjects: [{ id: "fr", name: "Französisch", level: 1 }], words: [], cards: {},
-    tasks: [{ id: "t-1", subject: "fr", topic: "Familie", level: 1, kind: "word", question: ["die Mutter"], solutions: ["la mère"], explain: "", hint: "", topicId: "tp-a" }] };
-  w.jobs.files.set("job-1", waitingJob("job-1"));
-  mw.materials.files.push({ id: "m-1", source: "text", files: [], text: "Familie", jobId: "job-1", created: TODAY });
+  w.record.content = {
+    subjects: [{ id: 'fr', name: 'Französisch', level: 1 }],
+    words: [],
+    cards: {},
+    tasks: [
+      {
+        id: 't-1',
+        subject: 'fr',
+        topic: 'Familie',
+        level: 1,
+        kind: 'word',
+        question: ['die Mutter'],
+        solutions: ['la mère'],
+        explain: '',
+        hint: '',
+        topicId: 'tp-a',
+      },
+    ],
+  };
+  w.jobs.files.set('job-1', waitingJob('job-1'));
+  mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
   // a sheet that came back and waits for its check
-  ws.worksheets.files.set("ws-r", { id: "ws-r", code: "A2B", subject: "fr", title: "Blatt", test: false, tasks: ws.files.tasks_.slice(0, 4), created: TODAY, status: "returned", scan: "ws-r-scan.jpg" });
+  ws.worksheets.files.set('ws-r', {
+    id: 'ws-r',
+    code: 'A2B',
+    subject: 'fr',
+    title: 'Blatt',
+    test: false,
+    tasks: ws.files.tasks_.slice(0, 4),
+    created: TODAY,
+    status: 'returned',
+    scan: 'ws-r-scan.jpg',
+  });
   return { mediator, events, w };
 }
 
 // The kid's profile, subjects, material and worksheets: stores that answer like after a save, so only the event
 // of the command counts.
-function outsideGoals(w: ReturnType<typeof practiceWorld>, events: RecordingEventLog, profiles: InMemoryProfileRepository) {
-  const profile: Profile = { id: KID, nickname: "Kim", avatar: "🦉", age: 11, grade: "", goal: "", maxMinutes: 30, freeDays: [], stars: 0, streak: 0, lastDay: null, badges: [], created: TODAY };
+function outsideGoals(
+  w: ReturnType<typeof practiceWorld>,
+  events: RecordingEventLog,
+  profiles: InMemoryProfileRepository,
+) {
+  const profile: Profile = {
+    id: KID,
+    nickname: 'Kim',
+    avatar: '🦉',
+    age: 11,
+    grade: '',
+    goal: '',
+    maxMinutes: 30,
+    freeDays: [],
+    stars: 0,
+    streak: 0,
+    lastDay: null,
+    badges: [],
+    created: TODAY,
+  };
   profiles.files.set(KID, profile);
   const kidDeps = {
     profiles,
@@ -135,110 +262,138 @@ type World = ReturnType<typeof world>;
 
 // What must be there before the command runs (its events are not counted).
 const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
-  "practice/FinishPractice": async ({ mediator }: { mediator: Mediator }) => {
-    await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed" });
-    await mediator.send(SubmitAnswerCommand, { kidId: KID, text: "la mère" });
+  'practice/FinishPractice': async ({ mediator }: { mediator: Mediator }) => {
+    await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
+    await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   },
-  "jobs/DecideJob": ({ w }) => { w.actor.parentsOpen = true; },
-  "jobs/ApproveJob": ({ w }) => { w.mode.adults = true; w.mode.adultProfile = KID; },
-  "goals/SyncAppointments": ({ w }) => { w.goals.seed(KID, { goals: [], plan: [], appointments: [{ id: "a-2", type: "exam", subject: "fr", title: "Prüfung", date: addDays(TODAY, 9) }] }); },
+  'jobs/DecideJob': ({ w }) => {
+    w.actor.parentsOpen = true;
+  },
+  'jobs/ApproveJob': ({ w }) => {
+    w.mode.adults = true;
+    w.mode.adultProfile = KID;
+  },
+  'goals/SyncAppointments': ({ w }) => {
+    w.goals.seed(KID, {
+      goals: [],
+      plan: [],
+      appointments: [{ id: 'a-2', type: 'exam', subject: 'fr', title: 'Prüfung', date: addDays(TODAY, 9) }],
+    });
+  },
 };
 
 // Steps inside a running practice: no event of their own.
-const SILENT = new Set(["practice/StartPractice", "practice/SubmitAnswer", "practice/NextTask"]);
+const SILENT = new Set(['practice/StartPractice', 'practice/SubmitAnswer', 'practice/NextTask']);
 
 // Commands outside the kid's learning (ADR-006), with their group.
-const QUIET: Record<string, "app and parents" | "Ibis' own action" | "handed to a job" | "no change" | "parents take material back"> = {
-  "kids/AddKid": "app and parents",
-  "kids/RemoveKid": "app and parents",
-  "kids/DrawAvatar": "app and parents",
-  "parents/SetPassword": "app and parents",
-  "parents/LogIn": "app and parents",
-  "parents/LogOut": "app and parents",
-  "settings/SetMode": "app and parents",
-  "settings/SetModel": "app and parents",
-  "settings/SetTheme": "app and parents",
-  "settings/SetWeekStart": "app and parents",
-  "settings/PickFolder": "app and parents",
-  "settings/RetryFolder": "app and parents",
-  "settings/UseDefaultFolder": "app and parents",
-  "settings/MoveFolder": "app and parents",
-  "updates/CheckForUpdates": "app and parents",
-  "updates/SetAutoUpdates": "app and parents",
-  "updates/SetUpdateChannel": "app and parents",
-  "updates/InstallUpdate": "app and parents",
-  "setup/RunSetupStep": "app and parents",
-  "goals/SetDayTimes": "Ibis' own action",
-  "goals/SetTopicLevels": "Ibis' own action",
-  "worksheets/ClarifyWorksheetItem": "Ibis' own action",
-  "ibis/OpenIbis": "Ibis' own action",
-  "ibis/KidSays": "Ibis' own action",
-  "ibis/AnswerIbisForm": "Ibis' own action",
-  "ibis/SetIbisPage": "Ibis' own action",
-  "ibis/StartIbisPractice": "Ibis' own action",
-  "ibis/ActInPractice": "Ibis' own action",
-  "ibis/TalkSay": "Ibis' own action",
-  "ibis/WriteNote": "Ibis' own action",
-  "ibis/OpenPage": "Ibis' own action",
-  "ibis/AskDays": "Ibis' own action",
-  "ibis/AskTopics": "Ibis' own action",
-  "ibis/StartPracticeFromTalk": "Ibis' own action",
-  "ibis/CreateIbisWorksheet": "Ibis' own action",
-  "ibis/ChooseSubject": "Ibis' own action",
-  "ibis/ShowTask": "Ibis' own action",
-  "ibis/ShowVariant": "Ibis' own action",
-  "ibis/PracticeSay": "Ibis' own action",
-  "ibis/ShowSolution": "Ibis' own action",
-  "ibis/FinishSession": "Ibis' own action",
-  "material/UploadMaterial": "handed to a job",
-  "material/AddMaterialText": "handed to a job",
-  "material/RetryJob": "handed to a job",
-  "worksheets/ReturnWorksheet": "handed to a job",
-  "worksheets/OpenWorksheet": "no change",
-  "material/WithdrawMaterial": "parents take material back",
+const QUIET: Record<
+  string,
+  'app and parents' | "Ibis' own action" | 'handed to a job' | 'no change' | 'parents take material back'
+> = {
+  'kids/AddKid': 'app and parents',
+  'kids/RemoveKid': 'app and parents',
+  'kids/DrawAvatar': 'app and parents',
+  'parents/SetPassword': 'app and parents',
+  'parents/LogIn': 'app and parents',
+  'parents/LogOut': 'app and parents',
+  'settings/SetMode': 'app and parents',
+  'settings/SetModel': 'app and parents',
+  'settings/SetTheme': 'app and parents',
+  'settings/SetWeekStart': 'app and parents',
+  'settings/PickFolder': 'app and parents',
+  'settings/RetryFolder': 'app and parents',
+  'settings/UseDefaultFolder': 'app and parents',
+  'settings/MoveFolder': 'app and parents',
+  'updates/CheckForUpdates': 'app and parents',
+  'updates/SetAutoUpdates': 'app and parents',
+  'updates/SetUpdateChannel': 'app and parents',
+  'updates/InstallUpdate': 'app and parents',
+  'setup/RunSetupStep': 'app and parents',
+  'goals/SetDayTimes': "Ibis' own action",
+  'goals/SetTopicLevels': "Ibis' own action",
+  'worksheets/ClarifyWorksheetItem': "Ibis' own action",
+  'ibis/OpenIbis': "Ibis' own action",
+  'ibis/KidSays': "Ibis' own action",
+  'ibis/AnswerIbisForm': "Ibis' own action",
+  'ibis/SetIbisPage': "Ibis' own action",
+  'ibis/StartIbisPractice': "Ibis' own action",
+  'ibis/ActInPractice': "Ibis' own action",
+  'ibis/TalkSay': "Ibis' own action",
+  'ibis/WriteNote': "Ibis' own action",
+  'ibis/OpenPage': "Ibis' own action",
+  'ibis/AskDays': "Ibis' own action",
+  'ibis/AskTopics': "Ibis' own action",
+  'ibis/StartPracticeFromTalk': "Ibis' own action",
+  'ibis/CreateIbisWorksheet': "Ibis' own action",
+  'ibis/ChooseSubject': "Ibis' own action",
+  'ibis/ShowTask': "Ibis' own action",
+  'ibis/ShowVariant': "Ibis' own action",
+  'ibis/PracticeSay': "Ibis' own action",
+  'ibis/ShowSolution': "Ibis' own action",
+  'ibis/FinishSession': "Ibis' own action",
+  'material/UploadMaterial': 'handed to a job',
+  'material/AddMaterialText': 'handed to a job',
+  'material/RetryJob': 'handed to a job',
+  'worksheets/ReturnWorksheet': 'handed to a job',
+  'worksheets/OpenWorksheet': 'no change',
+  'material/WithdrawMaterial': 'parents take material back',
 };
 
 // One happy path per command, by "<aggregate>/<name>".
 const CASES: Record<string, Record<string, unknown>> = {
-  "goals/AddAppointment": { type: "homework", subject: "fr", title: "Heft", date: addDays(TODAY, 3) },
-  "goals/AddGoal": { title: "Wörter", subject: "fr", kind: "topic", topicIds: ["tp-b"] },
-  "goals/DeleteAppointment": { appointmentId: "a-1" },
-  "goals/PlanGoal": { goalId: "g-1", steps: [{ date: addDays(TODAY, 1), minutes: 15, kind: "practice", title: "Üben" }] },
-  "goals/RemoveGoal": { goalId: "g-1" },
-  "goals/UpdateGoal": { goalId: "g-1", title: "Unité 3" },
-  "goals/UpdatePlanStep": { stepId: "s-1", status: "done" },
-  "topics/AddTopic": { subjectId: "fr", name: "Unité 3" },
-  "topics/MergeTopics": { topicId: "tp-a", intoId: "tp-b" },
-  "topics/MoveMaterial": { materialId: "m-1", topicId: "tp-b" },
-  "topics/RenameTopic": { topicId: "tp-a", name: "Unité 1" },
-  "topics/SetTopicStatus": { topicId: "tp-a", status: "done" },
-  "practice/FinishPractice": {},
-  "jobs/DecideJob": { jobId: "job-1", approve: true },
-  "jobs/ApproveJob": { jobId: "job-1" },
-  "goals/SyncAppointments": {},
-  "kids/UpdateProfile": { nickname: "Kimi" },
-  "subjects/AddSubject": { name: "Mathe", book: "", color: "#000000" },
-  "material/CorrectMaterial": { materialId: "m-1", change: { subject: "fr" } },
-  "material/MakeExercises": { subjectId: "fr", topicId: "tp-a" },
-  "worksheets/CreateWorksheet": { subjectId: "fr" },
-  "worksheets/ComposeWorksheet": { sheet: { subject: "fr", taskIds: ["t-1", "t-2", "t-3", "t-4"] } },
-  "worksheets/RecordWorksheetCheck": { sheetId: "ws-r", items: [{ n: 1, read: "mot1", correct: true }, { n: 2, read: "x", correct: false }, { n: 3, read: "", correct: null }, { n: 4, read: "mot4", correct: true }] },
-  "worksheets/FailWorksheetCheck": { sheetId: "ws-r", error: "Das Foto ist unscharf." },
+  'goals/AddAppointment': { type: 'homework', subject: 'fr', title: 'Heft', date: addDays(TODAY, 3) },
+  'goals/AddGoal': { title: 'Wörter', subject: 'fr', kind: 'topic', topicIds: ['tp-b'] },
+  'goals/DeleteAppointment': { appointmentId: 'a-1' },
+  'goals/PlanGoal': {
+    goalId: 'g-1',
+    steps: [{ date: addDays(TODAY, 1), minutes: 15, kind: 'practice', title: 'Üben' }],
+  },
+  'goals/RemoveGoal': { goalId: 'g-1' },
+  'goals/UpdateGoal': { goalId: 'g-1', title: 'Unité 3' },
+  'goals/UpdatePlanStep': { stepId: 's-1', status: 'done' },
+  'topics/AddTopic': { subjectId: 'fr', name: 'Unité 3' },
+  'topics/MergeTopics': { topicId: 'tp-a', intoId: 'tp-b' },
+  'topics/MoveMaterial': { materialId: 'm-1', topicId: 'tp-b' },
+  'topics/RenameTopic': { topicId: 'tp-a', name: 'Unité 1' },
+  'topics/SetTopicStatus': { topicId: 'tp-a', status: 'done' },
+  'practice/FinishPractice': {},
+  'jobs/DecideJob': { jobId: 'job-1', approve: true },
+  'jobs/ApproveJob': { jobId: 'job-1' },
+  'goals/SyncAppointments': {},
+  'kids/UpdateProfile': { nickname: 'Kimi' },
+  'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },
+  'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },
+  'material/MakeExercises': { subjectId: 'fr', topicId: 'tp-a' },
+  'worksheets/CreateWorksheet': { subjectId: 'fr' },
+  'worksheets/ComposeWorksheet': { sheet: { subject: 'fr', taskIds: ['t-1', 't-2', 't-3', 't-4'] } },
+  'worksheets/RecordWorksheetCheck': {
+    sheetId: 'ws-r',
+    items: [
+      { n: 1, read: 'mot1', correct: true },
+      { n: 2, read: 'x', correct: false },
+      { n: 3, read: '', correct: null },
+      { n: 4, read: 'mot4', correct: true },
+    ],
+  },
+  'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
 };
 
-const commands = findUseCases(APPLICATION).filter((u) => u.kind === "command");
+const commands = findUseCases(APPLICATION).filter((u) => u.kind === 'command');
 
-test("the table has a case for every command and no case for a command that is gone", () => {
+test('the table has a case for every command and no case for a command that is gone', () => {
   const found = commands.map((c) => `${c.aggregate}/${c.name}`).sort();
   assert.deepEqual([...Object.keys(CASES), ...SILENT, ...Object.keys(QUIET)].sort(), found);
 });
 
-test("the silent steps of a practice raise no event", async () => {
+test('the silent steps of a practice raise no event', async () => {
   const { mediator, events } = world();
-  const view = await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: "fr", mode: "mixed" });
+  const view = await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
   assert.ok(view?.task);
-  await mediator.send(SubmitAnswerCommand, { kidId: KID, text: "la mère" });
-  assert.deepEqual(events.written.flatMap((w) => w.events), []);
+  await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
+  assert.deepEqual(
+    events.written.flatMap((w) => w.events),
+    [],
+  );
 });
 
 for (const command of commands) {

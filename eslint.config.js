@@ -3,10 +3,10 @@
 // The typed rules read the types through TypeScript 6 (package "typescript"); `npm run typecheck` uses
 // TypeScript 7 (package "typescript-7"), which has no API for typescript-eslint yet. See ADR 007.
 import js from '@eslint/js';
+import { defineConfig, globalIgnores } from 'eslint/config';
 import prettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
-import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -31,7 +31,11 @@ export default defineConfig(
       // node:test's test() returns a promise that the runner itself waits for.
       '@typescript-eslint/no-floating-promises': [
         'error',
-        { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['test', 'describe', 'it', 'suite'] }] },
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', package: 'node:test', name: ['test', 'describe', 'it', 'suite'] },
+          ],
+        },
       ],
       // React calls event handlers (onClick={async () => …}) and ignores what they return; that is fine.
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
@@ -47,10 +51,7 @@ export default defineConfig(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
       // Groups with a blank line between them: side effect imports, node:, packages, other absolute, relative.
-      'simple-import-sort/imports': [
-        'error',
-        { groups: [['^\\u0000'], ['^node:'], ['^@?\\w'], ['^'], ['^\\.']] },
-      ],
+      'simple-import-sort/imports': ['error', { groups: [['^\\u0000'], ['^node:'], ['^@?\\w'], ['^'], ['^\\.']] }],
       'simple-import-sort/exports': 'error',
     },
   },

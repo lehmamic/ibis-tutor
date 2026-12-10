@@ -16,8 +16,8 @@
 // A skill with Python scripts gets a link «.venv» to the app's own Python folder (tools.ts sets it up),
 // so the commands in the skill (`.venv/bin/python3 scripts/…`) work as they are written.
 
-import fs from "node:fs/promises";
-import path from "node:path";
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 let installed: string | null = null;
 let withScripts: string[] = []; // skill folders (in the copy) that have Python scripts
@@ -26,13 +26,13 @@ let withScripts: string[] = []; // skill folders (in the copy) that have Python 
 const DROP_FRONT_MATTER = /^(disable-model-invocation|argument-hint):.*\n/gm;
 // Folders of other people's skills that are not copied: settings for other AI tools, and a Python folder someone
 // made in the repository with the skill's own bootstrap_env.sh (the copy gets a link to the app's Python instead).
-const SKIP_FOLDERS = new Set(["agents", ".venv"]);
+const SKIP_FOLDERS = new Set(['agents', '.venv']);
 
 // Makes a SKILL.md from another person fit Ibis: Claude may load it by itself.
 export function adaptSkill(text: string): string {
   const m = /^---\n[\s\S]*?\n---\n/.exec(text);
   if (!m) return text;
-  return m[0].replace(DROP_FRONT_MATTER, "") + text.slice(m[0].length);
+  return m[0].replace(DROP_FRONT_MATTER, '') + text.slice(m[0].length);
 }
 
 type Source = { ours: string; others: string };
@@ -42,10 +42,17 @@ const skipped = (insideSkill: string) => SKIP_FOLDERS.has(insideSkill.split(path
 
 async function skillNames(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-  return entries.filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  return entries
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
 }
 
-const isLink = (file: string) => fs.lstat(file).then((st) => st.isSymbolicLink(), () => false);
+const isLink = (file: string) =>
+  fs.lstat(file).then(
+    (st) => st.isSymbolicLink(),
+    () => false,
+  );
 
 async function copyOtherSkills(from: string, to: string, venv: string | null): Promise<void> {
   for (const name of await skillNames(from)) {
@@ -55,37 +62,41 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
       recursive: true,
       filter: (file) => !skipped(path.relative(src, file)),
     });
-    const skillFile = path.join(dest, "SKILL.md");
-    const text = await fs.readFile(skillFile, "utf8").catch(() => null);
+    const skillFile = path.join(dest, 'SKILL.md');
+    const text = await fs.readFile(skillFile, 'utf8').catch(() => null);
     if (text !== null) await fs.writeFile(skillFile, adaptSkill(text));
-    if (venv && await exists(path.join(dest, "scripts"))) {
+    if (venv && (await exists(path.join(dest, 'scripts')))) {
       // A drive without links (exFAT, some network shares): the skill works, just without its scripts.
-      await fs.symlink(venv, path.join(dest, ".venv"), "dir").catch(() => {});
+      await fs.symlink(venv, path.join(dest, '.venv'), 'dir').catch(() => {});
     }
   }
 }
 
-const exists = (file: string) => fs.access(file).then(() => true, () => false);
+const exists = (file: string) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
 
 // Skill folders in the copy that have Python scripts and the link «.venv» (it may point to a venv that is not made yet).
 async function findScriptSkills(skills: string): Promise<string[]> {
   const out: string[] = [];
   for (const name of await skillNames(skills)) {
     const dir = path.join(skills, name);
-    if (await isLink(path.join(dir, ".venv")) && await exists(path.join(dir, "scripts"))) out.push(dir);
+    if ((await isLink(path.join(dir, '.venv'))) && (await exists(path.join(dir, 'scripts')))) out.push(dir);
   }
   return out;
 }
 
 // venv: the app's own Python folder for the skills' scripts (it may not exist yet). null: no link.
 export async function installPlugin(appRoot: string, home: string, venv: string | null = null): Promise<string> {
-  const src: Source = { ours: path.join(appRoot, "claude-plugin"), others: path.join(appRoot, ".agents", "skills") };
-  const target = path.join(home, "claude-plugin");
+  const src: Source = { ours: path.join(appRoot, 'claude-plugin'), others: path.join(appRoot, '.agents', 'skills') };
+  const target = path.join(home, 'claude-plugin');
   await fs.rm(target, { recursive: true, force: true }); // old skills must not stay behind (rm removes a .venv link, never the venv)
   await fs.cp(src.ours, target, { recursive: true });
-  await copyOtherSkills(src.others, path.join(target, "skills"), venv);
-  await fs.rm(path.join(home, ".claude", "skills"), { recursive: true, force: true }); // where older versions put the skills
-  withScripts = await findScriptSkills(path.join(target, "skills"));
+  await copyOtherSkills(src.others, path.join(target, 'skills'), venv);
+  await fs.rm(path.join(home, '.claude', 'skills'), { recursive: true, force: true }); // where older versions put the skills
+  withScripts = await findScriptSkills(path.join(target, 'skills'));
   installed = target;
   return target;
 }
@@ -98,7 +109,7 @@ export const scriptSkills = (): string[] => withScripts;
 export async function requirementFiles(): Promise<string[]> {
   const files: string[] = [];
   for (const dir of withScripts) {
-    const file = path.join(dir, "scripts", "requirements.txt");
+    const file = path.join(dir, 'scripts', 'requirements.txt');
     if (await exists(file)) files.push(file);
   }
   return files;

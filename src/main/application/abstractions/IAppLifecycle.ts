@@ -1,5 +1,5 @@
 // IAppLifecycle.ts – The app itself: its version, its colours, a restart, and the system's folder dialog.
-import type { AppTheme } from "../../../shared/contracts/settings.ts";
+import type { AppTheme } from '../../../shared/contracts/settings.ts';
 
 export interface IAppLifecycle {
   version(): string;
