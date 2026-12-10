@@ -60,7 +60,7 @@ test('with Ibis: an answer goes only to the practice it was given in', async () 
     startedAt: '2026-12-07T09:00:00.000Z',
   });
   p.put(task('a1', 'tp-a'));
-  w.practices.start(p);
+  w.practices.saveAsIs(p);
   await assert.rejects(
     w.send(SubmitAnswerCommand, { kidId: KID, kind: 'ibis', text: 'sol-a1', startedAt: '2026-12-07T08:00:00.000Z' }),
     /Keine Übung offen/,

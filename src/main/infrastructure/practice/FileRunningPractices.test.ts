@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { Practice } from '../../domain/practice/Practice.ts';
+
+// Why here: IBIS_HOME must be set before storage.ts is loaded.
+process.env.IBIS_HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-running-practices-'));
+
+const { FileRunningPractices } = await import('./FileRunningPractices.ts');
+
+const KID = 'kim';
+const silentLogger = { debug: () => {}, error: () => {} };
+const info = (startedAt: string) => ({ mode: 'learn' as const, subjectId: 'fr', topicIds: [], startedAt });
+
+async function savedPractice() {
+  const running = new FileRunningPractices(silentLogger);
+  const saved = Practice.withIbis(KID, info('2026-01-01T10:00:00.000Z'));
+  running.begin(KID);
+  running.start(saved);
+  await running.commit(KID);
+  running.end(KID);
+  return { running, saved };
+}
+
+test('a practice finished by a command that failed before its save is loaded again from disk', async () => {
+  const { running, saved } = await savedPractice();
+  running.begin(KID);
+  (await running.load(KID, 'ibis'))!.finish();
+  running.end(KID);
+  const loaded = await running.load(KID, 'ibis');
+  assert.equal(loaded?.isDone, false);
+  assert.equal(loaded?.info.startedAt, saved.info.startedAt);
+});
+
+test('a practice started by a command that failed before its save leaves the saved one running', async () => {
+  const { running, saved } = await savedPractice();
+  running.begin(KID);
+  running.start(Practice.withIbis(KID, info('2026-01-01T11:00:00.000Z')));
+  running.end(KID);
+  assert.equal((await running.load(KID, 'ibis'))?.info.startedAt, saved.info.startedAt);
+});

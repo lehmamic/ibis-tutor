@@ -29,7 +29,7 @@ export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true>
     const form = host.openForm(answer.kind);
     if (!form) throw new Error('No open form.');
     const { answered, text, shown } = await this.save(kidId, form, answer);
-    host.formAnswered(form, answered, text, shown);
+    await this.deps.afterCommit.run(kidId, () => host.formAnswered(form, answered, text, shown));
     return true;
   }
 

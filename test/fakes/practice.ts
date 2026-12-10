@@ -53,11 +53,13 @@ export class InMemoryRunningPractices implements IRunningPractices {
   readonly memory = new Map<string, Practice>();
   readonly files = new Map<string, PracticeState>();
   readonly #touched = new Map<string, Set<Practice>>();
+  readonly #committed = new Set<string>();
 
   #key = (kidId: string, kind: PracticeKind) => `${kidId}/${kind}`;
 
   begin(kidId: string): void {
     this.#touched.set(kidId, new Set());
+    this.#committed.delete(kidId);
   }
 
   async load(kidId: string, kind: PracticeKind): Promise<Practice | null> {
@@ -87,10 +89,20 @@ export class InMemoryRunningPractices implements IRunningPractices {
         this.files.delete(key);
       } else this.files.set(key, copy(p.toState()));
     }
+    this.#committed.add(kidId);
   }
 
   end(kidId: string): void {
+    const touched = this.#touched.get(kidId) ?? new Set();
+    if (!this.#committed.delete(kidId))
+      for (const [key, practice] of this.memory) if (touched.has(practice)) this.memory.delete(key);
     this.#touched.delete(kidId);
+  }
+
+  saveAsIs(practice: Practice): void {
+    const key = this.#key(practice.id, practice.info.kind);
+    this.memory.set(key, practice);
+    this.files.set(key, copy(practice.toState()));
   }
 
   crash(): void {

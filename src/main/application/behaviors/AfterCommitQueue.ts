@@ -1,10 +1,11 @@
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
-import type { AfterCommitStep, IAfterCommit } from '../abstractions/IAfterCommit.ts';
+import type { AfterCommitStep, IAfterCommit, IAfterCommitSteps } from '../abstractions/IAfterCommit.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
 import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
 
-// Why a participant: it is the last one to commit, so its steps run only after every file of the command is saved.
-export class AfterCommitQueue implements IAfterCommit, IUnitOfWorkParticipant {
+// Why a participant without a commit: it opens and drops the queue with the unit of work, and the behavior flushes it
+// only after every file and the events of the command are written.
+export class AfterCommitQueue implements IAfterCommit, IAfterCommitSteps, IUnitOfWorkParticipant {
   private readonly logger: ILogger;
   readonly #queues = new Map<string, AfterCommitStep[]>();
 
@@ -26,7 +27,9 @@ export class AfterCommitQueue implements IAfterCommit, IUnitOfWorkParticipant {
     return [];
   }
 
-  async commit(kidId: string): Promise<void> {
+  async commit(): Promise<void> {}
+
+  async flush(kidId: string): Promise<void> {
     const steps = this.#queues.get(kidId) ?? [];
     this.#queues.delete(kidId);
     for (const step of steps) await this.#runSafely(kidId, step);

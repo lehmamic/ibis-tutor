@@ -420,6 +420,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       afterCommit,
     ],
     events: eventLog,
+    afterCommitSteps: afterCommit,
     eventHandlers: [
       new ContentFollowsTopicMerge(content, jobs),
       new GoalsFollowTopicMerge(goals),

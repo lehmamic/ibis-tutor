@@ -1,4 +1,5 @@
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import type { IAfterCommitSteps } from '../abstractions/IAfterCommit.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
 import type { IEventLog } from '../abstractions/IEventLog.ts';
@@ -22,6 +23,7 @@ export class UnitOfWorkBehavior implements Behavior {
   private readonly actor: ICurrentActor;
   private readonly logger: ILogger;
   private readonly eventHandlers: IDomainEventHandler[];
+  private readonly afterCommitSteps: IAfterCommitSteps | undefined;
 
   constructor(
     locks: ILockManager,
@@ -30,6 +32,7 @@ export class UnitOfWorkBehavior implements Behavior {
     actor: ICurrentActor,
     logger: ILogger,
     eventHandlers: IDomainEventHandler[] = [],
+    afterCommitSteps?: IAfterCommitSteps,
   ) {
     this.locks = locks;
     this.participants = participants;
@@ -37,6 +40,7 @@ export class UnitOfWorkBehavior implements Behavior {
     this.actor = actor;
     this.logger = logger;
     this.eventHandlers = eventHandlers;
+    this.afterCommitSteps = afterCommitSteps;
   }
 
   handle(type: AnyRequestType, input: unknown, next: Next): Promise<unknown> {
@@ -58,6 +62,7 @@ export class UnitOfWorkBehavior implements Behavior {
         await this.afterCommit(kidId, events);
         // Why not for Ibis: Ibis' own changes are no news for Ibis, except the end of a practice (`ibisNews`).
         if (events.length && (actor !== 'ibis' || type.ibisNews)) await this.events.write(kidId, events);
+        await this.afterCommitSteps?.flush(kidId);
         return result;
       } finally {
         for (const p of this.participants) p.end(kidId);

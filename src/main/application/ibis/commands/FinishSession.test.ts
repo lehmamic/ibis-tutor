@@ -24,10 +24,30 @@ test('a finish whose save fails leaves the conversation open and shows no end sc
   const w = ibisWorld();
   const episode = await w.start({ stepId: 's-1' });
   await w.tool(ShowTaskCommand, { taskId: 'a1' });
-  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  const practice = (await w.practices.load(KID, 'ibis'))!;
+  practice.answer('sol-a1');
+  w.practices.saveAsIs(practice);
   w.commits.failNext = true;
   await assert.rejects(w.tool(FinishSessionCommand, { summary: 'Gut geübt.' }), /disk full/);
   assert.equal(episode.end, null);
+  assert.match(await w.tool(FinishSessionCommand, { summary: 'Gut geübt.' }), /Saved/);
+  const endAfterRetry = () => episode.end;
+  assert.deepEqual([endAfterRetry()?.right, endAfterRetry()?.total], [1, 1]);
+});
+
+test('the practice ends for Ibis only after its events are written', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ stepId: 's-1' });
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  const endWhenWritten: unknown[] = [];
+  const write = w.events.write.bind(w.events);
+  w.events.write = async (kidId, events) => {
+    endWhenWritten.push(episode.end);
+    await write(kidId, events);
+  };
+  await w.tool(FinishSessionCommand, { summary: 'Gut geübt.' });
+  assert.deepEqual(endWhenWritten, [null]);
+  assert.notEqual(episode.end, null);
 });
 
 test('the plan step Ibis ticked off with the end of a practice is news for the next talk', async () => {

@@ -372,11 +372,12 @@ export function ibisWorld() {
         w.progress,
         w.jobs,
         ws.worksheets,
-        w.practices,
         commits,
+        w.practices,
         afterCommit,
       ],
       events,
+      afterCommitSteps: afterCommit,
       eventHandlers: w.eventHandlers,
     }),
   );

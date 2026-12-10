@@ -1,4 +1,5 @@
 import type { IAccessContext } from '../abstractions/IAccessContext.ts';
+import type { IAfterCommitSteps } from '../abstractions/IAfterCommit.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IDataFolder } from '../abstractions/IDataFolder.ts';
 import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts';
@@ -22,6 +23,7 @@ export type BehaviorDeps = {
   events: IEventLog;
   eventHandlers?: IDomainEventHandler[];
   access?: IAccessContext;
+  afterCommitSteps?: IAfterCommitSteps;
 };
 
 export const standardBehaviors = (deps: BehaviorDeps): Behavior[] => [
@@ -29,5 +31,13 @@ export const standardBehaviors = (deps: BehaviorDeps): Behavior[] => [
   new DataFolderBehavior(deps.folder),
   new ValidationBehavior(),
   new AuthorizationBehavior(deps.actor, deps.access),
-  new UnitOfWorkBehavior(deps.locks, deps.participants, deps.events, deps.actor, deps.logger, deps.eventHandlers),
+  new UnitOfWorkBehavior(
+    deps.locks,
+    deps.participants,
+    deps.events,
+    deps.actor,
+    deps.logger,
+    deps.eventHandlers,
+    deps.afterCommitSteps,
+  ),
 ];

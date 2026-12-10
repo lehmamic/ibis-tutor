@@ -14,6 +14,7 @@ const Change = defineCommand()('Change', z.object({ kidId }));
 
 class Saving implements IUnitOfWorkParticipant {
   fail = false;
+  events: { type: string }[] = [];
   readonly order: string[];
 
   constructor(order: string[]) {
@@ -22,8 +23,10 @@ class Saving implements IUnitOfWorkParticipant {
 
   begin(): void {}
 
-  pendingEvents(): never[] {
-    return [];
+  pendingEvents(): { type: string }[] {
+    const events = this.events;
+    this.events = [];
+    return events;
   }
 
   async commit(): Promise<void> {
@@ -45,6 +48,8 @@ function world() {
     new RecordingEventLog(order),
     new FakeActor(),
     { debug: () => {}, error: () => {} },
+    [],
+    queue,
   );
   const send = (handler: () => Promise<void>) => behavior.handle(Change, { kidId: 'kim' }, handler);
   return { order, errors, saving, queue, send };
@@ -59,6 +64,13 @@ test('a step queued in a command runs only after the save', async () => {
     w.order.push('handled');
   });
   assert.deepEqual(w.order, ['handled', 'saved', 'told']);
+});
+
+test('a step queued in a command runs only after the events are written', async () => {
+  const w = world();
+  w.saving.events = [{ type: 'Happened' }];
+  await w.send(() => w.queue.run('kim', () => void w.order.push('told')));
+  assert.deepEqual(w.order, ['saved', 'events', 'told']);
 });
 
 test('a step never runs when the handler or the save throws', async () => {

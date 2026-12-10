@@ -5,3 +5,7 @@ export type AfterCommitStep = () => void | Promise<void>;
 export interface IAfterCommit {
   run(kidId: string, step: AfterCommitStep): Promise<void>;
 }
+
+export interface IAfterCommitSteps {
+  flush(kidId: string): Promise<void>;
+}
