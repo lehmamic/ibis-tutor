@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../shared/contracts/api.ts';
 import { type Profile } from '../../shared/views/kids.ts';
+import type { JobEndNoteView } from '../../shared/views/material.ts';
 import { type SettingsView } from '../../shared/views/settings.ts';
 import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
 import { FeedbackHost } from './components/FeedbackHost.tsx';
 import { IbisPanel } from './components/IbisPanel.tsx';
+import { JobEndNotice } from './components/JobEndNotice.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { StartupLoading } from './components/StartupLoading.tsx';
 import { Button, Muted, Row, Sheet, Stack } from './components/ui.styled.tsx';
@@ -25,7 +27,17 @@ import { Practice } from './pages/Practice.tsx';
 import { Subjects } from './pages/Subjects.tsx';
 import { Today } from './pages/Today.tsx';
 import { Tutor } from './pages/Tutor.tsx';
-import { ibis, IbisContext, KidProvider, SettingsContext, useAdults, useHashRoute, useIbis, useKid } from './store.tsx';
+import {
+  goTo,
+  ibis,
+  IbisContext,
+  KidProvider,
+  SettingsContext,
+  useAdults,
+  useHashRoute,
+  useIbis,
+  useKid,
+} from './store.tsx';
 import { NARROW } from './theme/breakpoints.ts';
 
 const Layout = styled.div<{ $panel: boolean }>`
@@ -122,6 +134,15 @@ export function App() {
   const openParents = () => setDialog('parents-login');
 
   const mode = settings?.mode;
+  // Why parents stay where they are: their approvals already list every kid's finished jobs.
+  const openJob = useCallback(
+    (note: JobEndNoteView) => {
+      if (parentsOpen && mode !== 'adults') return;
+      if (mode !== 'adults') setKidId(note.kidId);
+      goTo(note.kind === 'worksheet-check' ? 'practice' : 'material');
+    },
+    [parentsOpen, mode],
+  );
   const lastMode = useRef(mode);
   useEffect(() => {
     const before = lastMode.current;
@@ -209,6 +230,7 @@ export function App() {
   return withFeedback(
     <SettingsContext.Provider value={settings}>
       {content}
+      <JobEndNotice onOpen={openJob} />
       {dialog === 'parents-login' && (
         <ParentsLogin
           onClose={() => setDialog(null)}

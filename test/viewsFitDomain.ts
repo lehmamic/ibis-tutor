@@ -1,5 +1,6 @@
 // Why: the view types (src/shared/views) and the saved domain shapes are written twice, because shared code
 // may not import the main process. `npm run typecheck` fails here when they drift.
+import type * as DomainJobNotices from '../src/main/application/abstractions/IJobNotices.ts';
 import type * as DomainContent from '../src/main/domain/content/types.ts';
 import type * as DomainFeedback from '../src/main/domain/feedback/types.ts';
 import type * as DomainGoals from '../src/main/domain/goals/types.ts';
@@ -34,6 +35,8 @@ export const fits: true[] = [
   true as Same<DomainMaterial.MaterialEntry, ViewMaterial.MaterialEntry>,
   true as Same<DomainMaterial.Job, ViewMaterial.Job>,
   true as Same<DomainMaterial.InboxJob, ViewMaterial.InboxJob>,
+  true as Same<DomainMaterial.JobTimingReport, ViewMaterial.JobTimingReport>,
+  true as Same<DomainJobNotices.JobEndNote, ViewMaterial.JobEndNoteView>,
   true as Same<DomainMaterial.MaterialTree, ViewMaterial.MaterialTree>,
   true as Same<DomainWorksheets.WorksheetRecord, ViewWorksheets.WorksheetRecord>,
   true as Fits<DomainGoals.GoalProps, ViewGoals.Goal>,

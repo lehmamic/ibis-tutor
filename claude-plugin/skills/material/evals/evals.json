@@ -26,6 +26,31 @@
         "No task lists a strict kind other than punctuation (and capital is allowed only if the task also practises the capital at the sentence start)",
         "Solutions are complete sentences with the right marks and capitals"
       ]
+    },
+    {
+      "id": 3,
+      "name": "two-files-each-item-has-its-file",
+      "prompt": "Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-4\",\"subject\":\"fr\",\"name\":\"Unité 4\"}]. Goals: []. Files (uploaded together: one material, read all of them and give one answer):\nmaterial/1-1~seite.md\nmaterial/1-2~seite.md",
+      "expected_output": "One JSON answer for both files. files lists both file names once. Every word and every task has file set to 1-1~seite.md or 1-2~seite.md (no folder); the vocabulary words come from 1-1~seite.md.",
+      "files": ["evals/files/1-1~seite.md", "evals/files/1-2~seite.md"],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "files has exactly one entry for 1-1~seite.md and one for 1-2~seite.md",
+        "Every word and every task has a file that is one of the two names, without the material/ folder",
+        "The words le chien, le chat, le cheval, l'oiseau have file 1-1~seite.md"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "blurred-page-gets-a-problem",
+      "prompt": "Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-4\",\"subject\":\"fr\",\"name\":\"Unité 4\"}]. Goals: []. Files (uploaded together: one material, read all of them and give one answer):\nmaterial/1-1~seite.md\nmaterial/1-2~seite.md",
+      "expected_output": "The entry for 1-2~seite.md in files has a short German problem saying the page is blurred and tasks 3–6 cannot be read; 1-1~seite.md has no problem. What is readable on page 2 is still used.",
+      "files": ["evals/files/1-1~seite.md", "evals/files/1-2~seite.md"],
+      "assertions": [
+        "The files entry for 1-2~seite.md has a problem in German that names the blur or the unreadable tasks",
+        "The files entry for 1-1~seite.md has no problem",
+        "At least one task has file 1-2~seite.md (the readable part of page 2 is used)"
+      ]
     }
   ]
 }

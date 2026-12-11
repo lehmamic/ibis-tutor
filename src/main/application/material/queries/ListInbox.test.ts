@@ -60,3 +60,67 @@ test('each listed job says what the window may do with it', async () => {
   const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
   assert.deepEqual([job.actions.decide, job.actions.waitsForParents], ['approve', true]);
 });
+
+test('a running job shows its step, the time it started and what to expect; each file of a batch its own state', async () => {
+  const { w, mediator } = setup();
+  const run = {
+    startedAt: '2026-12-11T10:00:00.000Z',
+    step: 'reading' as const,
+    stepStartedAt: '2026-12-11T10:00:05.000Z',
+    pages: 2,
+    files: [
+      { file: '1-1~a.jpg', state: 'read' as const },
+      { file: '1-2~b.jpg', state: 'reading' as const },
+    ],
+    steps: [{ step: 'starting' as const, ms: 5000 }],
+  };
+  w.jobs.files.set('job-1', waitingJob('job-1', { status: 'running', result: undefined, materialId: 'm-1', run }));
+  w.content.materials.files.push({
+    id: 'm-1',
+    source: 'file',
+    files: ['1-1~a.jpg', '1-2~b.jpg'],
+    jobId: 'job-1',
+    created: '2026-12-11',
+  });
+  const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.equal(job.progress?.file, 2);
+  assert.deepEqual(
+    job.progress?.steps.map((s) => [s.step, s.state]),
+    [
+      ['starting', 'done'],
+      ['reading', 'running'],
+      ['writing', 'next'],
+    ],
+  );
+  assert.ok(job.progress!.expected.lowMs > 0 && job.progress!.slowAfterMs > job.progress!.expected.highMs);
+  assert.deepEqual(
+    job.files?.map((f) => [f.file, f.state]),
+    [
+      ['1-1~a.jpg', 'read'],
+      ['1-2~b.jpg', 'reading'],
+    ],
+  );
+});
+
+test('after reading each file shows what came from it and its problem', async () => {
+  const { w, mediator } = setup();
+  const result = waitingJob('job-1').result!;
+  w.jobs.files.set(
+    'job-1',
+    waitingJob('job-1', {
+      materialId: 'm-1',
+      result: {
+        ...result,
+        words: result.words.map((word) => ({ ...word, file: 'a.jpg' })),
+        files: [{ file: 'b.jpg', problem: 'unscharf' }],
+      },
+    }),
+  );
+  w.content.materials.files.push({ id: 'm-1', source: 'file', files: ['a.jpg', 'b.jpg'], jobId: 'job-1', created: '' });
+  const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.equal(job.progress, undefined);
+  assert.deepEqual(job.files, [
+    { file: 'a.jpg', state: 'read', words: result.words.length, tasks: 0 },
+    { file: 'b.jpg', state: 'problem', reason: 'unscharf', words: 0, tasks: 0 },
+  ]);
+});

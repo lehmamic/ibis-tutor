@@ -21,7 +21,7 @@ export class StartJobRunCommandHandler implements RequestHandler<Input, Job | nu
   async handle({ kidId, jobId }: Input): Promise<Job | null> {
     const job = await this.deps.jobs.load(kidId, jobId);
     if (!job?.isRunning) return null;
-    job.startRun();
+    job.startRun(this.deps.clock.now());
     // Why saved before Claude starts: after a crash the job is still "running" on disk and resumeJobs() starts it again.
     await this.deps.jobs.save(job);
     return { ...structuredClone(job.state), kind: job.kind };

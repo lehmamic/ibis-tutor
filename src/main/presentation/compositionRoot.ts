@@ -6,6 +6,7 @@ import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
 import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
+import type { IJobNotices } from '../application/abstractions/IJobNotices.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { ILogViewer } from '../application/abstractions/ILogViewer.ts';
@@ -66,9 +67,14 @@ import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/querie
 import { HandOverIbisEventsCommand } from '../application/ibis/commands/HandOverIbisEvents.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
+import { CancelJobCommand, CancelJobCommandHandler } from '../application/jobs/commands/CancelJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/commands/DecideJob.ts';
 import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand, FinishCheckJobCommandHandler } from '../application/jobs/commands/FinishCheckJob.ts';
+import {
+  RecordJobProgressCommand,
+  RecordJobProgressCommandHandler,
+} from '../application/jobs/commands/RecordJobProgress.ts';
 import { RecordJobResultCommand, RecordJobResultCommandHandler } from '../application/jobs/commands/RecordJobResult.ts';
 import { RetryJobCommand, RetryJobCommandHandler } from '../application/jobs/commands/RetryJob.ts';
 import { StartJobRunCommand, StartJobRunCommandHandler } from '../application/jobs/commands/StartJobRun.ts';
@@ -78,6 +84,7 @@ import {
   GetExercisesPromptQuery,
   GetExercisesPromptQueryHandler,
 } from '../application/jobs/queries/GetExercisesPrompt.ts';
+import { GetJobTimingsQuery, GetJobTimingsQueryHandler } from '../application/jobs/queries/GetJobTimings.ts';
 import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
@@ -115,6 +122,14 @@ import {
 } from '../application/material/commands/CorrectMaterial.ts';
 import { MakeExercisesCommand, MakeExercisesCommandHandler } from '../application/material/commands/MakeExercises.ts';
 import {
+  RemoveMaterialFileCommand,
+  RemoveMaterialFileCommandHandler,
+} from '../application/material/commands/RemoveMaterialFile.ts';
+import {
+  ReplaceMaterialFileCommand,
+  ReplaceMaterialFileCommandHandler,
+} from '../application/material/commands/ReplaceMaterialFile.ts';
+import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
 } from '../application/material/commands/UploadMaterial.ts';
@@ -127,6 +142,10 @@ import {
   GetMaterialOverviewQuery,
   GetMaterialOverviewQueryHandler,
 } from '../application/material/queries/GetMaterialOverview.ts';
+import {
+  GetMaterialPreviewQuery,
+  GetMaterialPreviewQueryHandler,
+} from '../application/material/queries/GetMaterialPreview.ts';
 import { ListInboxQuery, ListInboxQueryHandler } from '../application/material/queries/ListInbox.ts';
 import { ListMaterialQuery, ListMaterialQueryHandler } from '../application/material/queries/ListMaterial.ts';
 import { LogInCommand, LogInCommandHandler } from '../application/parents/commands/LogIn.ts';
@@ -290,6 +309,7 @@ import { registerWorkspaceChannels } from './ipc/workspaceChannels.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 
 export type Shell = IWindow &
+  IJobNotices &
   IAppLifecycle &
   IFileOpener &
   IPdfPrinter &
@@ -299,6 +319,7 @@ export type Shell = IWindow &
 // Why: tests import this file without Electron; index.ts plugs the real shell in with plugIn().
 const NO_SHELL: Shell = {
   news() {},
+  jobEnded() {},
   send() {},
   openWindow() {},
   version: () => '0.0.0',
@@ -323,6 +344,7 @@ let updater: Updater | null = null;
 
 const screen: Shell = {
   news: (area) => shell.news(area),
+  jobEnded: (note) => shell.jobEnded(note),
   send: (channel, ...args) => shell.send(channel, ...args),
   openWindow: () => shell.openWindow(),
   version: () => shell.version(),
@@ -441,6 +463,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const jobDeps: JobDeps = {
     kids: fileKidStore,
     jobs,
+    running: runner,
     content,
     worksheets,
     practices: runningPractices,
@@ -643,6 +666,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(StartJobRunCommand, new StartJobRunCommandHandler(jobDeps)),
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(jobDeps)),
       register(FailJobCommand, new FailJobCommandHandler(jobDeps)),
+      register(CancelJobCommand, new CancelJobCommandHandler(jobDeps)),
+      register(GetJobTimingsQuery, new GetJobTimingsQueryHandler(jobDeps)),
+      register(RecordJobProgressCommand, new RecordJobProgressCommandHandler(jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(jobDeps)),
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
@@ -699,6 +725,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
       register(UploadMaterialCommand, new UploadMaterialCommandHandler(materialDeps)),
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(materialDeps)),
+      register(RemoveMaterialFileCommand, new RemoveMaterialFileCommandHandler(materialDeps)),
+      register(ReplaceMaterialFileCommand, new ReplaceMaterialFileCommandHandler(materialDeps)),
+      register(GetMaterialPreviewQuery, new GetMaterialPreviewQueryHandler(materialDeps)),
       register(GetMaterialOverviewQuery, new GetMaterialOverviewQueryHandler(materialDeps)),
       register(ListInboxQuery, new ListInboxQueryHandler(materialDeps)),
       register(ListMaterialQuery, new ListMaterialQueryHandler(materialDeps)),
@@ -894,7 +923,10 @@ async function checkClaude(pathReady: Promise<unknown>): Promise<void> {
 
 function resumeJobs(): void {
   runner
-    .resumeJobs(() => screen.news('inbox'))
+    .resumeJobs((kidId, jobId, end) => {
+      screen.news('inbox');
+      if (end) screen.jobEnded({ ...end, kidId, jobId });
+    })
     .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
     .catch(warnStartFailure('resumeJobs'));
   runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));

@@ -56,9 +56,13 @@ export class JsonMaterialRepository implements IMaterialRepository {
   async commit(kidId: string): Promise<void> {
     const open = this.#sessions.get(kidId);
     if (!open) return;
-    const removed = new Set([...open.entries.values()].filter((e) => e.removed).map((e) => e.file.id));
-    if (!removed.size && !open.added.length) return;
-    const list = (await this.list(kidId)).filter((e) => !removed.has(e.id));
+    const entries = [...open.entries.values()];
+    const removed = new Set(entries.filter((e) => e.removed).map((e) => e.file.id));
+    const changed = new Map(entries.filter((e) => e.changed && !e.removed).map((e) => [e.file.id, e.file]));
+    if (!removed.size && !changed.size && !open.added.length) return;
+    const list = (await this.list(kidId))
+      .filter((e) => !removed.has(e.id))
+      .map((e) => ({ ...(changed.get(e.id) ?? e) }));
     await writeKidFile(kidId, 'material.json', [
       ...list,
       ...open.added.filter((e) => !removed.has(e.file.id)).map((e) => ({ ...e.file })),

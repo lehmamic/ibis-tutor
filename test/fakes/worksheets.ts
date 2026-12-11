@@ -234,7 +234,7 @@ export function worksheetMediator() {
       ],
       afterCommitSteps: afterCommit,
       events,
-      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, ws.worksheetDeps.window)],
+      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, { ...ws.worksheetDeps.window, jobEnded() {} })],
     }),
   );
   w.topics.topics.push(topic('tp-a'));

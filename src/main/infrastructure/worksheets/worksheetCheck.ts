@@ -2,14 +2,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
-import type { IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
+import type { ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { WorksheetCheckPrompt } from '../../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { kidFolder } from '../persistence/storage.ts';
 
 type SheetToRead = Extract<WorksheetCheckPrompt, { checked: false }>;
 
-export async function readScan(kidId: string, sheet: SheetToRead, claude: IClaudeRunner): Promise<ClaudeAnswer> {
+export async function readScan(
+  kidId: string,
+  sheet: SheetToRead,
+  claude: IClaudeRunner,
+  listen: Pick<ClaudeTask, 'signal' | 'onActivity'> = {},
+): Promise<ClaudeAnswer> {
   const scan = path.join(kidFolder(kidId), 'worksheets', path.basename(sheet.scan));
   try {
     await fs.access(scan);
@@ -32,5 +37,6 @@ export async function readScan(kidId: string, sheet: SheetToRead, claude: IClaud
     prompt,
     folder: kidFolder(kidId),
     tools: ['Read', 'Skill'],
+    ...listen,
   });
 }
