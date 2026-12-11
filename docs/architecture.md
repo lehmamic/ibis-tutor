@@ -10,6 +10,7 @@ Reading guide:
 |---|---|
 | understand the parts of the app | [Overview](#overview), [Layers](#layers) |
 | add a use case, a tool or a channel | [Mediator and behaviors](#mediator-and-behaviors), [Architecture rules](#architecture-rules) |
+| know which check guards a rule | [Rule → check](#rule--check) |
 | change a file in the data folder | [Rules for data](#rules-for-data), [Repository](#repository) |
 | change how Ibis talks, plans or practises | [Ibis](#ibis) |
 | follow material from upload to exercise | [Material pipeline](#material-pipeline), [Subjects and topics](#subjects-and-topics) |
@@ -373,7 +374,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 | Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/JobRunner.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
-- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009, ADR-013 and ADR-014).
+- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (`PRACTICE_STEPS`, ADR-005; `IBIS_STEPS`, ADR-010), which it runs and checks for no event, and the commands in its `QUIET` list, each with a reason that `QUIET_BECAUSE` maps to an accepted ADR (ADR-006, ADR-009, ADR-011, ADR-013, ADR-014).
 - Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcript.ts`: talk lines Ibis has not heard) (ADR-009).
 - `test/architecture.test.ts` checks both this and that only `JsonJobRepository` writes job files.
 
@@ -455,6 +456,90 @@ The list may only shrink:
 - `import type` counts: a type is a dependency as well.
 - Fixtures in `test/fixtures/architecture/` prove that every rule catches its violation and that the convention check fails a broken use case, so no rule can pass by accident.
 - Run it alone with `node --test --env-file=test/test.env test/architecture.test.ts`.
+- Two lock files hold checksums that only a deliberate edit changes: `test/architecture/migrations.lock.json` (shipped migrations) and `test/architecture/formats.lock.json` (stored shapes in `src/main/domain/<area>/types.ts`, and the number of migrations). A failing check prints the new checksum and what to do first.
+  Why no script updates them: the update is the moment to decide whether a migration is needed.
+- Rules inside one file are ESLint rules, not scanner rules ([Rule → check](#rule--check)).
+
+## Rule → check
+
+Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of check. A rule that a tool can check fails while the code is written or at the latest in `npm test`; only the rest is left to the review.
+
+| Kind | When | Where it fails |
+|---|---|---|
+| **ESLint** | The rule reads one file: a call, an import, a property. | In the editor and in `npm run lint`. Rules in `eslint.config.js`, one block per folder (`files`); tests in `test/eslintRules.test.ts`. |
+| **Architecture test** | The rule spans several files, lists or wiring. | In `npm test`: `test/architecture.test.ts` with the checks in `test/architecture/conventions.ts` and `test/architecture/locks.ts`. |
+| **Other test** | A named test file checks the behaviour itself. | In `npm test`. |
+| **Review** | No tool can decide it: meaning, language, taste, evals. | In the code review; the rule is listed in `REVIEW.md` and only there. |
+
+- Every new check's message says the rule, why (ADR or section) and what to do instead, so an agent can correct itself.
+- Every check has a test with one case it must catch and one it must let pass.
+- Choose ESLint before a text scanner. Why: ESLint reads the syntax tree and shows the error in the editor; the scanner in `test/architecture/imports.ts` is only for rules across files.
+- Two ESLint blocks that both set `no-restricted-syntax` or `no-restricted-properties` on the same file replace each other. Keep the `files` of such blocks apart; `test/eslintRules.test.ts` proves each selector still fires.
+
+### Architecture
+
+| Rule | Source | Check | Where |
+|---|---|---|---|
+| Layers, imports, use case names, unit of work, kid file owners, raw reads, MCP shapes, event handler place, one class per file, no comments | ADR-001, ADR-002, ADR-003, ADR-007, ADR-008, ADR-009 | Architecture test | The rows of [Architecture rules](#architecture-rules) |
+| Domain and application read no clock (`Date.now`, `performance.now`, `new Date()` without a value) | ADR-001 | ESLint `no-restricted-properties`, `no-restricted-syntax` | `eslint.config.js`, block `src/main/domain`, `src/main/application` |
+| Domain and application use no hidden randomness (`Math.random()`, `crypto.randomUUID`); a `random` parameter with `Math.random` as default is allowed | ADR-001 | ESLint `no-restricted-syntax`, `no-restricted-properties` | same block |
+| Domain and application read no `process.env` | ADR-001 | ESLint `no-restricted-properties` | same block |
+| An IPC channel or MCP tool sends exactly one request | ADR-002 | Architecture test "every IPC channel and MCP tool sends exactly one request" | `checkOneRequestPerEntry` |
+| A query only reads: no command import, no `IEventLog`, no write call | ADR-002 (CQRS) | Architecture test "queries only read" | `checkQueriesRead` |
+| Every writing command raises an event; the silent and quiet ones name the ADR that allows it | ADR-003, ADR-005, ADR-006, ADR-009, ADR-010, ADR-011, ADR-013, ADR-014 | Other test | `test/writingHandlersRaiseEvents.test.ts` (`CASES`, `QUIET_BECAUSE`, `PRACTICE_STEPS`, `IBIS_STEPS`) |
+| The steps of a practice, alone and with Ibis, raise no event | ADR-005, ADR-010 | Other test | same file, every step is run |
+| A before-save event handler uses only repositories; an after-commit handler uses none | ADR-003, [Domain event handlers](#domain-event-handlers) | Architecture test "domain event handlers use only repositories before the save and none after it" | `checkEventHandlerDeps` |
+| An after-commit handler raises no event at run time | ADR-003 | Other test | `application/behaviors/UnitOfWorkBehavior.test.ts` |
+| No Rust and no native module without a new ADR | ADR-004 | Review | `REVIEW.md` |
+| Prettier formats, ESLint checks, typed rules, sorted imports | ADR-007 | ESLint, `npm run format:check` | `eslint.config.js`, `.prettierrc.json` |
+| An accepted ADR follows the template and is not changed in substance | ADR template | Other test (format), Review (substance) | `test/adr.test.ts`, `REVIEW.md` |
+| Every MCP tool is called in its integration test | `AGENTS.md` "Claude integration" | Architecture test "every MCP tool is called in its integration test" | `checkMcpToolsTested` |
+| A command, query and event handler has its test next to it; app code imports no test | `AGENTS.md` "Tests" | Architecture test | `use-case-has-test`, `no-test-code` |
+| One mission per subject; the frame is not stored twice | ADR-012 | Other test | `application/workspace/commands/SetMission.test.ts` and its neighbours |
+| Figures are templates of safe blocks; no free SVG from Claude | ADR-015 | Other test | `domain/representations/*.test.ts`, `test/representationExamples.test.ts` |
+
+### Data folder
+
+| Rule | Source | Check | Where |
+|---|---|---|---|
+| A shipped migration never changes or goes away | `AGENTS.md` "Data folder" | Other test "the shipped migrations match their checksums in the lock" | `test/migrations.test.ts`, `test/architecture/migrations.lock.json` |
+| Each migration raises exactly one version, numbered without gaps | `AGENTS.md` "Data folder" | Other test | `test/migrations.test.ts` (`checkMigrations`) |
+| Every migration has a test with a folder in the old format | `AGENTS.md` "Data folder" | Other test "every migration has a test named after its version" (`v<N>: …`) | `test/migrations.test.ts` |
+| A stored shape changes only with a migration | `AGENTS.md` "Data folder" | Architecture test "the stored shapes match the format lock" | `test/architecture/formats.lock.json` (checksums of `src/main/domain/<area>/types.ts`, `version` = number of migrations) |
+| A migration makes a backup, can run twice, never throws | `AGENTS.md` "Data folder" | Other test (runner), Review (each migration) | `test/migrations.test.ts`, `REVIEW.md` |
+| New fields are optional; old, unknown or broken files read as an empty default | `AGENTS.md` "Data folder", [Rules for data](#rules-for-data) | Other test (`normalize`), Review (new readers) | `infrastructure/persistence/normalize.test.ts`, `REVIEW.md` |
+| One lock per file, origin instead of title, one source per fact | [Rules for data](#rules-for-data) | Other test | `test/consistency.test.ts` |
+| Background jobs and running practices survive a crash | `AGENTS.md` "Claude integration" | Other test (job runner, running practices), Review (new state) | `infrastructure/jobs/JobRunner.test.ts`, `infrastructure/practice/FileRunningPractices.test.ts`, `REVIEW.md` |
+
+### Security, Claude and logging
+
+| Rule | Source | Check | Where |
+|---|---|---|---|
+| Every window is sandboxed with context isolation; no `nodeIntegration`, no `webSecurity: false` | [Security](#security) | ESLint `no-restricted-syntax` on `new BrowserWindow` | `eslint.config.js`, block `src/main/infrastructure`, `src/main/presentation`, `src/main/*.ts` |
+| Links leave the app only through `openHttpsLink`, which opens `https://` only | [Security](#security) | ESLint `no-restricted-properties` on `shell.openExternal` | `eslint.config.js`; `infrastructure/electron/externalLinks.ts` |
+| The window reaches the main process only through `window.ibis`; input is checked | [Security](#security) | Architecture test (`renderer-contracts-only`), Review (new input) | `REVIEW.md` |
+| Parent actions need the password | [Parents' lock](#parents-lock) | Other test, Review (new actions) | `application/behaviors/AuthorizationBehavior.test.ts`, `REVIEW.md` |
+| Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`; `Bash` only in the sandbox | `AGENTS.md` "Claude integration" | Other test (sandbox), Review (new calls) | `infrastructure/claude/mathShell.test.ts`, `REVIEW.md` |
+| The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
+| Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
+| Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |
+| No `console.*` in `src/main` | [Logging](#logging) | Architecture test | `checkNoConsole` |
+| A swallowed error logs a `warn` or has a `// Why silent:` comment | [Swallowed errors](#swallowed-errors) | Architecture test (one-line forms), Review (longer `catch`) | `checkSilentCatches`, `REVIEW.md` |
+| The log holds no content, names or raw kid ids | [Privacy](#privacy) | Other test (redactor), Review (new fields) | `test/logging.test.ts`, `REVIEW.md` |
+| No secrets, no private details from notebooks, the child is never named | `AGENTS.md` "Security" | Review | `REVIEW.md` |
+
+### UI, language and content
+
+| Rule | Source | Check | Where |
+|---|---|---|---|
+| Icons only from `lucide-react` through `Icon.tsx` (`import type` is fine) | `AGENTS.md` "UI" | ESLint `no-restricted-imports` | `eslint.config.js`, block `src/renderer` |
+| Colours in styles only through tokens: no hex, `rgb()` or `hsl()` in a tagged template | `AGENTS.md` "UI" | ESLint `no-restricted-syntax` | `eslint.config.js`, block `src/renderer` |
+| Spacing only through tokens | `AGENTS.md` "UI" | Review. Why: a `px` value for a border, a width or a keyframe is not told apart from a spacing by syntax. | `REVIEW.md` |
+| No emojis as icons | `AGENTS.md` "UI" | Review | `REVIEW.md` |
+| Everything in the repo is English; texts for the child and the parents are German with Swiss spelling | `AGENTS.md` "Language" | Review | `REVIEW.md` |
+| A message for a person is a `KidError`; an `Error` is for Claude and the log | [Rules for data](#rules-for-data) | Review. Why: the reader decides, not the syntax; a `throw new Error` is right for Claude. | `REVIEW.md` |
+| No teaching content or pre-filled content in code or tests | `AGENTS.md` "Content" | Review | `REVIEW.md` |
+| Docs change with a structure or a rule; relative links resolve | `AGENTS.md` "Writing documents" | Other test (links), Review (content) | `test/docsLinks.test.ts`, `REVIEW.md` |
 
 ## Rules for data
 
@@ -968,6 +1053,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 | Input checks | The main process checks IDs, file names and images. A stored SVG (avatars, older task graphics) is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`. |
 | Figures from Claude | Claude sends no SVG for tasks, only representation templates. The domain rebuilds them from known keys, refuses markup in texts and unknown formula commands, and limits blocks, repeats and calculation steps per figure. Formulas are rendered by KaTeX as MathML with `trust: false` ([Representations](#representations)). |
 | Content Security Policy | In the packaged app, the page may only load its own code. |
+| Links | A link leaves the app only through `openHttpsLink` (`infrastructure/electron/externalLinks.ts`), which opens `https://` only. |
 
 ### Parents' lock
 

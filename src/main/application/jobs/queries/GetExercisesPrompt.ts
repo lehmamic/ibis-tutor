@@ -8,8 +8,8 @@ import { sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
-import { JOB_ID } from '../commands/ApproveJob.ts';
 import type { JobDeps } from '../JobDeps.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 export const PROMPT_WORDS = 60;
 export const PROMPT_TASKS = 20;

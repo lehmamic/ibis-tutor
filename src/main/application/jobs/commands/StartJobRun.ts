@@ -4,7 +4,7 @@ import type { Job } from '../../../domain/material/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
-import { JOB_ID } from './ApproveJob.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;

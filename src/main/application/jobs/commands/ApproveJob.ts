@@ -6,8 +6,7 @@ import { kidId } from '../../schemas.ts';
 import { autoApproves } from '../autoApproval.ts';
 import { decideJob } from '../decide.ts';
 import type { JobDeps } from '../JobDeps.ts';
-
-export const JOB_ID = z.string().regex(/^job-\d+$/, 'a job id looks like job-<number>');
+import { JOB_ID } from '../jobSchemas.ts';
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;

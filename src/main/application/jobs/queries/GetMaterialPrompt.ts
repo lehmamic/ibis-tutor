@@ -5,8 +5,8 @@ import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
-import { JOB_ID } from '../commands/ApproveJob.ts';
 import type { JobDeps } from '../JobDeps.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 export const FILE_GONE = 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.';
 

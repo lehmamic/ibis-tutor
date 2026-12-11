@@ -6,6 +6,23 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const rule = (what, instead) => `${what} Instead: ${instead}.`;
+const CLOCK =
+  'Domain and application read no clock (ADR-001, docs/architecture.md "Rule → check"): a use case stays testable with a fixed time.';
+const RANDOM =
+  'Domain and application use no hidden randomness (ADR-001, docs/architecture.md "Rule → check"): a test must repeat the same run.';
+const ENV =
+  'Domain and application read no environment (ADR-001): settings come from infrastructure, so a use case behaves the same everywhere.';
+const WINDOW =
+  'Every window is sandboxed with context isolation (docs/architecture.md "Security"): it gets the preload bridge, so a foreign page in it must not reach Node.';
+const LINKS =
+  'Links leave the app only through one place that opens https:// only (docs/architecture.md "Security"): a link from Claude or a page must not open a file or a program.';
+const ICONS = 'Icons come only from Icon.tsx (AGENTS.md "UI", docs/design-system.md): one set, one size and stroke.';
+const COLOURS =
+  'Colours come only from tokens (AGENTS.md "UI", docs/design-system.md): a raw colour ignores the dark theme and the palette.';
+const MAIN_OUTER_LAYERS = ['src/main/infrastructure/**/*.ts', 'src/main/presentation/**/*.ts', 'src/main/*.ts'];
+const EXTERNAL_LINKS = 'src/main/infrastructure/electron/externalLinks.ts';
+
 export default defineConfig(
   globalIgnores(['out/', 'release/', 'dist/', 'build/', '.agents/', 'prototype/', 'reference/', 'test/fixtures/']),
 
@@ -66,6 +83,100 @@ export default defineConfig(
     // Why: shipped migrations never change, so no rule may ask for new code there.
     files: ['src/main/infrastructure/persistence/migrations/0*.ts'],
     rules: { 'no-useless-assignment': 'off' },
+  },
+  {
+    files: ['src/main/domain/**/*.ts', 'src/main/application/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: rule(CLOCK, 'IClock or IStopwatch from application/abstractions') },
+        { object: 'performance', property: 'now', message: rule(CLOCK, 'IStopwatch from application/abstractions') },
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: rule(RANDOM, 'IIdGenerator from application/abstractions'),
+        },
+        { object: 'process', property: 'env', message: rule(ENV, 'read the setting in infrastructure and pass it in') },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: rule(CLOCK, 'IClock.now() or IClock.today(); new Date(value) only converts a given time'),
+        },
+        {
+          selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+          message: rule(RANDOM, 'a `random: () => number` parameter that tests fix, or IIdGenerator for ids'),
+        },
+      ],
+    },
+  },
+  {
+    files: MAIN_OUTER_LAYERS,
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "NewExpression[callee.name='BrowserWindow']:not(:has(Property[key.name='sandbox'][value.value=true]))",
+          message: rule(WINDOW, 'set webPreferences.sandbox to true'),
+        },
+        {
+          selector:
+            "NewExpression[callee.name='BrowserWindow'] Property[key.name=/^(contextIsolation|webSecurity)$/][value.value=false]",
+          message: rule(WINDOW, 'leave contextIsolation and webSecurity on'),
+        },
+        {
+          selector: "NewExpression[callee.name='BrowserWindow'] Property[key.name='nodeIntegration'][value.value=true]",
+          message: rule(WINDOW, 'leave nodeIntegration off; the window reaches the main process through window.ibis'),
+        },
+      ],
+    },
+  },
+  {
+    files: MAIN_OUTER_LAYERS,
+    ignores: ['**/*.test.ts', EXTERNAL_LINKS],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'shell', property: 'openExternal', message: rule(LINKS, 'openHttpsLink from ' + EXTERNAL_LINKS) },
+      ],
+    },
+  },
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores: ['src/renderer/src/components/Icon.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'lucide-react',
+              allowTypeImports: true,
+              message: rule(ICONS, 'add the icon to components/Icon.tsx and use <Icon name=…>'),
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'TaggedTemplateExpression TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}\\b|\\b(?:rgb|hsl)a?\\(/]',
+          message: rule(
+            COLOURS,
+            'a var(--…) token from src/renderer/src/theme/tokens.css; add a token there if none fits',
+          ),
+        },
+      ],
+    },
   },
   {
     files: ['**/*.js'],

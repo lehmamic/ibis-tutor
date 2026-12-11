@@ -2,15 +2,16 @@ import { KidError } from '../../domain/KidError.ts';
 import { RuleError } from '../../domain/RuleError.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IStopwatch } from '../abstractions/IStopwatch.ts';
 import type { AnyRequestType } from '../abstractions/Mediator.ts';
 import type { Behavior, Next } from './Behavior.ts';
 
 export class RequestLoggingBehavior implements Behavior {
   private readonly logger: ILogger;
   private readonly actor: ICurrentActor;
-  private readonly clock: { millis(): number };
+  private readonly clock: IStopwatch;
 
-  constructor(logger: ILogger, actor: ICurrentActor, clock: { millis(): number } = { millis: () => Date.now() }) {
+  constructor(logger: ILogger, actor: ICurrentActor, clock: IStopwatch) {
     this.logger = logger;
     this.actor = actor;
     this.clock = clock;

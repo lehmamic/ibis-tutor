@@ -5,7 +5,7 @@ import type { JobActivity } from '../../../domain/material/jobProgress.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
-import { JOB_ID } from './ApproveJob.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 const MAX_FILES = 40;
 const fileName = z.string().min(1).max(200);

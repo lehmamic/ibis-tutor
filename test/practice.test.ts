@@ -167,6 +167,11 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
   assert.equal(learner.subjects[0].dueWords, 1);
 
+  const noSubject = await call('choose_subject', { subjectId: 'xx' });
+  assert.equal(noSubject.error, true);
+  assert.match(noSubject.text, /Unknown subject/);
+  assert.equal((await call('choose_subject', { subjectId: 'fr' })).text, 'Subject set: fr');
+
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);
 
   const shown = JSON.parse((await call('show_task', { taskId: 't-1' })).text);

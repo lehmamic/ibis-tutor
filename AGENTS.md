@@ -14,6 +14,7 @@ This file holds the rules. Explanations: `README.md` (install, build, release, u
   - `infrastructure`: files, Claude, PDF, updates.
   - `presentation`: IPC, MCP, composition root.
 - `test/architecture.test.ts` checks the layers. Its exception list `test/architecture/exceptions.ts` may only shrink.
+- Every rule a tool can check has a check: an ESLint rule in `eslint.config.js` for one file, an architecture test for several files. The table "Rule → check" in [`docs/architecture.md`](docs/architecture.md#rule--check) maps each rule; a new rule gets its row and its check, or goes to `REVIEW.md` as "Review".
 - IPC channels and MCP tools only send a command or query to the mediator. Behaviors do validation, parent permissions, locks, saving and events (ADR 002, ADR 003).
 - No Rust and no native modules without a new ADR (ADR 004).
 

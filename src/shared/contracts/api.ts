@@ -226,7 +226,8 @@ export type IbisApi = {
     number: number,
     change: { title?: string; text?: string; evidence?: string; implications?: string },
   ) => Promise<Maybe<LearningRecord>>;
-  updateTopic: (id: string, topicId: string, change: { name?: string; status?: TopicStatus }) => Promise<Maybe<Topic>>;
+  renameTopic: (id: string, topicId: string, name: string) => Promise<Maybe<Topic>>;
+  setTopicStatus: (id: string, topicId: string, status: TopicStatus) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;

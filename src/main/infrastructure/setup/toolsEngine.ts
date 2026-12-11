@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { shell } from 'electron';
 
+import { openHttpsLink } from '../electron/externalLinks.ts';
 import { findOnPath } from './findOnPath.ts';
 import type { Running, RunResult, ToolsEngine } from './tools.ts';
 
@@ -63,7 +64,7 @@ export function toolsEngine(): ToolsEngine {
     },
 
     openUrl(url) {
-      if (url.startsWith('https://')) void shell.openExternal(url);
+      void openHttpsLink(url);
     },
 
     // Why a .command file: it runs in the Terminal app without the permission to control the Terminal.

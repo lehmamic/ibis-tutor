@@ -7,19 +7,18 @@ import { SetTopicStatusCommand } from '../../application/topics/commands/SetTopi
 import { GetPracticeScopesQuery } from '../../application/topics/queries/GetPracticeScopes.ts';
 import { GetTopicsQuery } from '../../application/topics/queries/GetTopics.ts';
 import { GetTopicStatsQuery } from '../../application/topics/queries/GetTopicStats.ts';
-import { fields, id, type Register } from './channels.ts';
+import { id, type Register } from './channels.ts';
 
 export function registerTopicChannels(register: Register, mediator: Mediator): void {
   register('topics:add', (kidId, subjectId, name) =>
     mediator.send(AddTopicCommand, { kidId: id(kidId), subjectId, name }),
   );
-  // Why: the window sends a new name or a new status, never both, so a name alone decides.
-  register('topics:update', (kidId, topicId, change) => {
-    const { name, status } = fields(change);
-    return name !== undefined
-      ? mediator.send(RenameTopicCommand, { kidId: id(kidId), topicId, name })
-      : mediator.send(SetTopicStatusCommand, { kidId: id(kidId), topicId, status });
-  });
+  register('topics:rename', (kidId, topicId, name) =>
+    mediator.send(RenameTopicCommand, { kidId: id(kidId), topicId, name }),
+  );
+  register('topics:setStatus', (kidId, topicId, status) =>
+    mediator.send(SetTopicStatusCommand, { kidId: id(kidId), topicId, status }),
+  );
   register('topics:merge', async (kidId, topicId, intoId) => {
     await mediator.send(MergeTopicsCommand, { kidId: id(kidId), topicId, intoId });
     return true;

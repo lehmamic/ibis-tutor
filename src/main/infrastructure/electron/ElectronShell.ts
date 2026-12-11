@@ -22,6 +22,7 @@ import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
+import { openHttpsLink } from './externalLinks.ts';
 
 // Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
 const DARK_PAPER = '#0c1020';
@@ -56,7 +57,7 @@ function guardedWindow(size: WindowSize): BrowserWindow {
   });
   // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    void openHttpsLink(url);
     return { action: 'deny' };
   });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
@@ -217,7 +218,7 @@ export class ElectronShell
   // Why only this page: the URL is built from text the user typed, so nothing else may open from here.
   async openIssue(url: string): Promise<void> {
     if (!url.startsWith(ISSUE_PAGE + '?')) throw new Error('Not a GitHub issue URL of Ibis Tutor');
-    if (!process.env.IBIS_SMOKE) await shell.openExternal(url);
+    if (!process.env.IBIS_SMOKE) await openHttpsLink(url);
   }
 
   showFolder(folder: string): void {

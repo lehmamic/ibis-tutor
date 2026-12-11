@@ -288,7 +288,7 @@ import { createTools, type Tools, type ToolsEngine } from '../infrastructure/set
 import { KidGate } from '../infrastructure/system/KidGate.ts';
 import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
-import { idGenerator, systemClock } from '../infrastructure/system/SystemClock.ts';
+import { idGenerator, systemClock, systemStopwatch } from '../infrastructure/system/SystemClock.ts';
 import { createUpdater, type UpdateEngine, type Updater } from '../infrastructure/updates/updates.ts';
 import { FileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
 import { JsonWorksheetRepository } from '../infrastructure/worksheets/JsonWorksheetRepository.ts';
@@ -600,6 +600,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   };
   const behaviors = standardBehaviors({
     logger: appLogger,
+    stopwatch: systemStopwatch,
     actor: actors,
     folder: dataFolder,
     locks: new StorageLockManager(),

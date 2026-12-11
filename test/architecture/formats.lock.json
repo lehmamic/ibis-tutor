@@ -1,0 +1,16 @@
+{
+  "version": 9,
+  "files": {
+    "src/main/domain/content/types.ts": "7ae090777d1ee74c0c2f4cc821416cf1673e3d298166b5131cbfa21baf526c5a",
+    "src/main/domain/feedback/types.ts": "d8da4c20b17cb2c011360e5aa5976d91af4e0753b18dce57d17240417f4e0462",
+    "src/main/domain/goals/types.ts": "400739e63637f23282ada3d4ad2446cd4be799b466cd701c9dacc203e419f2bb",
+    "src/main/domain/kids/types.ts": "c9c7377c8ee9f2624adc57d5cb1815ba2162ebb1d4d818b2c32205e91c7e9c85",
+    "src/main/domain/material/types.ts": "fc34aabcdd0f97b16e8450446cd68d1ddacc83097e2199cc767ad8b6055cb3b3",
+    "src/main/domain/practice/types.ts": "dc27b872facd8978021d55f2ba1b5adfa9efff5816078753a5177b9cee670a2c",
+    "src/main/domain/records/types.ts": "b8105b2f3d5137cfbd03d154ee0b2cef5ce18159d9fe1910ca08cf0790129231",
+    "src/main/domain/representations/types.ts": "0e735fefd3f841202fe2c8287593d8c8e78c86261ae5f3106ffa04e97da60ab9",
+    "src/main/domain/topics/types.ts": "0a7c45b02c9f929f148397300a7c7ffa919a5f124a3d11f2f6a27634406175df",
+    "src/main/domain/worksheets/types.ts": "73f5bf72748b99a13858a1696836352dbe797a9198bafba8bdc9e6121285a195",
+    "src/main/domain/workspace/types.ts": "f9eee85f888a99ffb437d9f20bfc710e7d0650d26bc34ce46914d7861c52e61b"
+  }
+}

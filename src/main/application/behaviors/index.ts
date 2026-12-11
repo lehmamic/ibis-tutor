@@ -6,6 +6,7 @@ import type { IDomainEventHandler } from '../abstractions/IDomainEventHandler.ts
 import type { IEventLog } from '../abstractions/IEventLog.ts';
 import type { ILockManager } from '../abstractions/ILockManager.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IStopwatch } from '../abstractions/IStopwatch.ts';
 import type { IUnitOfWorkParticipant } from '../abstractions/IUnitOfWork.ts';
 import { AuthorizationBehavior, type Conversations } from './AuthorizationBehavior.ts';
 import type { Behavior } from './Behavior.ts';
@@ -25,10 +26,13 @@ export type BehaviorDeps = {
   access?: IAccessContext;
   afterCommitSteps?: IAfterCommitSteps;
   conversations: Conversations;
+  stopwatch?: IStopwatch;
 };
 
+const STOPPED: IStopwatch = { millis: () => 0 };
+
 export const standardBehaviors = (deps: BehaviorDeps): Behavior[] => [
-  new RequestLoggingBehavior(deps.logger, deps.actor),
+  new RequestLoggingBehavior(deps.logger, deps.actor, deps.stopwatch ?? STOPPED),
   new DataFolderBehavior(deps.folder),
   new ValidationBehavior(),
   new AuthorizationBehavior(deps.actor, deps.conversations, deps.access),
