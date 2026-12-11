@@ -25,7 +25,7 @@ export type Import =
 
 export type FoundImport = { specifier: string; names: string[] };
 
-export type SourceFile = { file: string; area: Area; imports: Import[] };
+export type SourceFile = { file: string; area: Area; imports: Import[]; sends: string[] };
 
 export type Violation = { rule: string; file: string; target?: string; why: string };
 
@@ -215,14 +215,21 @@ export function resolveImport(file: string, specifier: string, names: string[] =
   return { kind: 'package', specifier, name };
 }
 
+const SENDS = /\bmediator\s*\.\s*send\b|\.send\s*\(\s*[\w$]+(?:Command|Query)\b/g;
+
+export const findSends = (text: string): string[] =>
+  [...maskCode(text).matchAll(SENDS)].map((match) => match[0].replace(/\s+/g, ''));
+
 export function readSources(root: string): SourceFile[] {
-  return listSources(root).map((file) => ({
-    file,
-    area: areaOf(file),
-    imports: findImports(fs.readFileSync(path.join(root, file), 'utf8')).map((i) =>
-      resolveImport(file, i.specifier, i.names),
-    ),
-  }));
+  return listSources(root).map((file) => {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    return {
+      file,
+      area: areaOf(file),
+      imports: findImports(text).map((i) => resolveImport(file, i.specifier, i.names)),
+      sends: findSends(text),
+    };
+  });
 }
 
 const describe = (i: Import) => (i.kind === 'file' ? i.target : i.specifier);
@@ -254,6 +261,25 @@ const isMediatorOrRequest = (i: Extract<Import, { kind: 'file' }>) =>
   withoutExtension(i.target) === 'src/main/application/abstractions/Mediator' ||
   (/^src\/main\/application\/[^/]+\/(commands|queries)\//.test(i.target) &&
     !i.names.some((name) => name === '*' || name === 'default' || name.endsWith('Handler')));
+
+const isRequestModule = (i: Extract<Import, { kind: 'file' }>) =>
+  withoutExtension(i.target) === 'src/main/application/abstractions/Mediator' ||
+  /^src\/main\/application\/[^/]+\/(commands|queries)\//.test(i.target);
+
+const isRequest = (i: Import) =>
+  i.kind === 'file' && /^src\/main\/application\/[^/]+\/(commands|queries)\//.test(i.target);
+
+const isDriver = (file: string) =>
+  file.startsWith('src/main/presentation/jobs/') || file.startsWith('src/main/presentation/startup/');
+
+const isPortOrRule = (i: Extract<Import, { kind: 'file' }>) =>
+  i.area === 'domain' || i.target.startsWith('src/main/application/abstractions/');
+
+const NO_MEDIATOR_WHY =
+  'Infrastructure is driven: the application calls it through ports. Only presentation drives the application with requests (ADR-016).';
+
+const PORTS_WHY =
+  'Ports are the contract adapters see. A port that imports a use case leaks request modules into infrastructure (ADR-016).';
 
 const isCompositionRoot = (file: string) =>
   file === 'src/main/presentation/compositionRoot.ts' || file.startsWith('src/main/presentation/handlers/');
@@ -321,21 +347,55 @@ export const RULES: Rule[] = [
       (i.kind !== 'package' || i.name !== 'electron') &&
       fileIn(i, ['domain', 'application', ...SHARED]),
   ),
+  {
+    id: 'ports-no-requests',
+    why: PORTS_WHY,
+    check: (source) =>
+      source.file.startsWith('src/main/application/abstractions/')
+        ? source.imports
+            .filter(isRequest)
+            .map((i) => ({ rule: 'ports-no-requests', file: source.file, target: describe(i), why: PORTS_WHY }))
+        : [],
+  },
   layerRule(
     'infrastructure-no-presentation',
     ['infrastructure'],
     'Infrastructure implements what the application asks for; it never calls the entry points.',
     (i) => !(i.kind === 'file' && ['presentation', 'entry', 'renderer', 'preload'].includes(i.area)),
   ),
+  {
+    id: 'infrastructure-no-mediator',
+    why: NO_MEDIATOR_WHY,
+    check: (source) =>
+      source.area !== 'infrastructure'
+        ? []
+        : [
+            ...source.imports
+              .filter((i) => i.kind === 'file' && isRequestModule(i))
+              .map((i) => ({
+                rule: 'infrastructure-no-mediator',
+                file: source.file,
+                target: describe(i),
+                why: NO_MEDIATOR_WHY,
+              })),
+            ...source.sends.map((sent) => ({
+              rule: 'infrastructure-no-mediator',
+              file: source.file,
+              target: sent,
+              why: NO_MEDIATOR_WHY,
+            })),
+          ],
+  },
   layerRule(
     'presentation-mediator-only',
     ['presentation'],
-    'IPC channels and MCP tools only send commands and queries, so checks, permissions and saving cannot be skipped (ADR-002).',
+    'IPC channels and MCP tools only send commands and queries, so checks, permissions and saving cannot be skipped (ADR-002). Drivers in presentation/jobs/ and presentation/startup/ also use ports and domain rules to order use cases over time (ADR-016).',
     (i, source) =>
       isCompositionRoot(source.file) ||
       i.kind !== 'file' ||
       ['presentation', 'shared-contracts', 'shared-views'].includes(i.area) ||
-      isMediatorOrRequest(i),
+      isMediatorOrRequest(i) ||
+      (isDriver(source.file) && isPortOrRule(i)),
   ),
   layerRule(
     'register-only-in-presentation',

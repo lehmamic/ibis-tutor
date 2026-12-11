@@ -10,16 +10,34 @@ import { MAX_MATERIAL_PAGES } from '../../domain/material/cleanResult.ts';
 import { pdfPages } from '../jobs/pdfPages.ts';
 import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
 
-const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), 'material', path.basename(name));
+const MATERIAL = 'material';
+const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), MATERIAL, path.basename(name));
 
 type Pending = Map<string, Uint8Array>;
 
+export type SavedMaterial = { files: string[]; paths: string[]; pages: number };
+
 // Why an unreadable PDF counts as one empty page: the job then gets the guessed time instead of failing here.
-export async function materialPages(kidId: string, files: string[]): Promise<number> {
+async function materialPages(kidId: string, files: string[]): Promise<number> {
   let pages = 0;
   for (const f of files)
     pages += /\.pdf$/i.test(f) ? pdfPages(await fs.readFile(materialFile(kidId, f)).catch(() => Buffer.alloc(0))) : 1;
   return Math.min(MAX_MATERIAL_PAGES, Math.max(1, pages));
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await fs.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function savedMaterial(kidId: string, names: string[]): Promise<SavedMaterial | null> {
+  const files = names.map((n) => path.basename(n));
+  for (const f of files) if (!(await exists(materialFile(kidId, f)))) return null;
+  return { files, paths: files.map((f) => `${MATERIAL}/${f}`), pages: await materialPages(kidId, files) };
 }
 
 const PREVIEW_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };

@@ -4,14 +4,13 @@ import path from 'node:path';
 import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { PROFILE_GONE } from '../../domain/kids/messages.ts';
 import { withKnownSubject } from '../../domain/material/jobSubject.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { kidFolder, readJson, writeFileAtomic } from '../persistence/storage.ts';
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), 'inbox', jobId + '.json');
-
-export const PROFILE_GONE = 'Das Profil wurde gelöscht.';
 
 // Why only the inbox folder is made: a profile deleted while Claude works must stay deleted, so a job saved after
 // that fails instead of bringing the kid's folder back.

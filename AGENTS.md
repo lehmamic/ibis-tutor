@@ -11,8 +11,8 @@ This file holds the rules. Explanations: `README.md` (install, build, release, u
 - `src/main` has four layers; dependencies point inward only (ADR 001). Details: [`docs/architecture.md`](docs/architecture.md#architecture-rules).
   - `domain`: aggregates, rules, domain events; no IO.
   - `application`: `<aggregate>/commands|queries/<UseCase>`, domain event handlers (`IDomainEventHandler`) in `<aggregate>/eventHandlers/`, `abstractions`, `behaviors`.
-  - `infrastructure`: files, Claude, PDF, updates.
-  - `presentation`: IPC, MCP, composition root.
+  - `infrastructure`: files, Claude, PDF, updates; driven adapters behind ports, never sends a request (ADR 016).
+  - `presentation`: IPC, MCP, drivers (`presentation/jobs/`, `presentation/startup/`), composition root; only presentation sends requests through the mediator (ADR 016).
 - `test/architecture.test.ts` checks the layers. Its exception list `test/architecture/exceptions.ts` may only shrink.
 - Every rule a tool can check has a check: an ESLint rule in `eslint.config.js` for one file, an architecture test for several files. The table "Rule → check" in [`docs/architecture.md`](docs/architecture.md#rule--check) maps each rule; a new rule gets its row and its check, or goes to `REVIEW.md` as "Review".
 - IPC channels and MCP tools only send a command or query to the mediator. Behaviors do validation, parent permissions, locks, saving and events (ADR 002, ADR 003).

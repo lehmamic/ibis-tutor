@@ -9,7 +9,7 @@ import { CancelAvatarDrawingCommand, CancelAvatarDrawingCommandHandler } from '.
 
 test('cancelling stops the running avatar drawing', async () => {
   let cancelled = 0;
-  const deps = { jobs: { cancelAvatar: () => cancelled++ } } as unknown as KidDeps;
+  const deps = { claude: { cancelAvatar: () => cancelled++ } } as unknown as KidDeps;
   const mediator = createMediator(
     [register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(deps))],
     standardBehaviors({

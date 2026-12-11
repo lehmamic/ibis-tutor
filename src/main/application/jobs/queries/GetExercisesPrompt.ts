@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import type { QuestionPart } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
 import { topicBlocks } from '../../../domain/progress/stumblingBlocks.ts';
 import { sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
+import type { ExercisesPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
@@ -15,15 +15,6 @@ export const PROMPT_WORDS = 60;
 export const PROMPT_TASKS = 20;
 export const BLOCK_SESSIONS = 30;
 export const TOPIC_BLOCKS = 6;
-
-export type ExercisesPrompt = {
-  age: number;
-  subject: string;
-  topic?: string;
-  stumblingBlocks: string[];
-  words: [string, string][];
-  earlierTasks: QuestionPart[][];
-};
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;

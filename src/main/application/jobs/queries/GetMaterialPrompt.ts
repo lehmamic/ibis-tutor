@@ -3,29 +3,13 @@ import { z } from 'zod';
 import { KidError } from '../../../domain/KidError.ts';
 import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
+import type { MaterialPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
 
 export const FILE_GONE = 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.';
-
-export type MaterialPrompt = {
-  context: {
-    subjects: { id: string; name: string }[];
-    topics: { id: string; subject: string; name: string; done?: true }[];
-    goals: {
-      id: string;
-      title: string;
-      subject: string;
-      date?: string;
-      topicIds?: string[];
-      limit?: string;
-      aim?: string;
-    }[];
-  };
-  files: string[];
-};
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;

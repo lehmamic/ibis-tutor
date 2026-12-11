@@ -56,9 +56,9 @@ The exact rules and their tests are in [Architecture rules](#architecture-rules)
 |---|---|
 | `src/main/index.ts` | The entry point. Plugs Electron (window, folder dialog, PDF printer, updater engine, tools engine) into the composition root, registers the channels and starts the app. |
 | `src/main/domain` | Aggregates and their rules: `goals`, `topics`, `subjects`, `content`, `material`, `worksheets`, `practice`, `progress`, `records` (learning records), `workspace` (missions, glossary, source notes, notes), `representations` (figure templates), `kids/KidProfile`.<br>The saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets).<br>Domain events per area (`kids`, `subjects`, `material`, `worksheets` …).<br>`feedback/issueUrl.ts`: the prefilled GitHub issue URL and its limits.<br>`KidError`, `svg.ts` (`safeSvg`).<br>No IO. |
-| `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
-| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Jobs (`JobRunner`), Claude (`claude/`).<br>Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`) and the transcript of a talk (`ibis/transcript.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventText.ts`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
-| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
+| `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IClaudeWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
+| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Claude work for jobs and avatars (`jobs/ClaudeWork.ts`, `prompts.ts`, `pdfPages.ts`), Claude (`claude/`).<br>Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`) and the transcript of a talk (`ibis/transcript.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventText.ts`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
+| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
 | `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows.<br>A view with the same shape as a domain type is written twice, because shared code may not import the main process. `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift.<br>Application and infrastructure use the domain types. |
 
 ## Mediator and behaviors
@@ -73,7 +73,8 @@ Everything the window and Ibis do runs through the mediator (ADR-002, ADR-003). 
 - The Authorization behavior refuses every request from Ibis whose token belongs to no live talk or practice of that kid (`IIbisSessions.isLive`).
   Why: a conversation that has ended changes nothing.
 - A handler that needs the episode finds it by the token (`IIbisSessions.talk`/`practice`).
-- Nothing in infrastructure sends a request. Ibis' conversations only adapt the Claude process; work that runs on its own (the job runner) gets a mediator from the composition root.
+- Only presentation sends requests (ADR-016). Code that starts use cases is a driving adapter and lives in `presentation`: the channels, the tools, the start-up routine and the job worker (`presentation/jobs/JobWorker.ts`).
+- Infrastructure is driven: it implements ports of the application and never knows the mediator. Ibis' conversations only adapt the Claude process; `IbisHost` hands finished talk events to a callback, and the composition root sends them as `HandOverIbisEvents`.
 - The actor (kid, Ibis, app) travels with the request (`infrastructure/actor/AsyncActorContext.ts`). No use case takes it as a parameter.
 
 ### Input validation
@@ -332,25 +333,27 @@ Queueing:
 - The job raises `JobQueued`; the after-commit handler `StartQueuedJob` starts it once the job is on disk.
 - `JobQueued` is for the app only: it has no sentence for Ibis and `JsonlEventLog` skips it (`APP_ONLY_EVENTS`).
 
-The job runner:
+The job worker and the Claude work (ADR-016):
 
-- Running Claude stays outside the mediator. `infrastructure/jobs/JobRunner.ts` reads material, makes exercises, checks returned sheets and resumes jobs after a crash, through `IClaudeRunner` (`infrastructure/claude/CliClaudeRunner.ts`).
-- It reads no kid files and decides nothing. Which jobs to resume and which waiting jobs the adults mode approves comes from the query `ListOpenJobs`; the sheet to check comes from `GetWorksheetCheckPrompt`.
+- A job has three parts: the use cases decide what happens, the driver `presentation/jobs/JobWorker.ts` decides when, and the adapter `infrastructure/jobs/ClaudeWork.ts` behind `IClaudeWork` does the work with Claude.
+- Running Claude stays outside the mediator. The worker starts, cancels and resumes jobs after a crash and implements `IJobs`. It asks `IClaudeWork` to read material, make exercises or read a returned sheet.
+- `ClaudeWork` checks that the files are there, counts PDF pages, builds the prompt, sets the time limit, calls `IClaudeRunner` (`infrastructure/claude/CliClaudeRunner.ts`) and parses the JSON. A failure the kid may read comes back as a `KidError`.
+- The worker reads no kid files and decides nothing. Which jobs to resume and which waiting jobs the adults mode approves comes from the query `ListOpenJobs`; the sheet to check comes from `GetWorksheetCheckPrompt`.
 - It sends Claude's answers raw. Cleaning and judging happen in `RecordJobResult` and `RecordWorksheetCheck`.
 - What Claude's prompt needs comes from the queries in `application/jobs/queries`: `GetMaterialPrompt` (subjects, live topics, active goals, the files of the material) and `GetExercisesPrompt` (age, subject, topic, words, earlier tasks and stumbling blocks).
-- The runner itself only checks that the files are there and builds the text.
-- It writes no files and no events: every step of a job is a command it sends as the app (ADR-009).
+- The worker hands these prompts to `IClaudeWork`; only the adapter turns them into text.
+- The worker writes no files and no events: every step of a job is a command it sends as the app (ADR-009).
 
 The steps of a job:
 
 | Command | What it does |
 |---|---|
 | `StartJobRun` | Counts the attempt and saves the job before Claude starts (`MaterialJob.startRun`, which fails the job after three attempts). |
-| `RecordJobResult` | Stores Claude's answer, recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the runner then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
+| `RecordJobResult` | Stores Claude's answer, recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the job worker (`JobWorker`) then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
 | `FailJob` | Ends a failed run. |
 | `FinishCheckJob` | Ends a checked sheet. |
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
-| `FailWorksheetCheck` | Sent by the runner when `RecordWorksheetCheck` threw. |
+| `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
 
@@ -361,7 +364,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 | Stream | Every job call to Claude runs with `--output-format stream-json`. Unknown events are ignored, so a format change only loses progress, never the answer. | `askClaude` in `infrastructure/claude/claude.ts` |
 | Activities | Stream events become a few activities: a file is read (`Read` tool use and its result), a skill is loaded, the answer text starts (`--include-partial-messages`). | `infrastructure/claude/claudeActivity.ts` |
 | Steps | Activities fold into the job's `run`: fixed steps per kind and a state per file (waiting, reading, read, problem). Steps only move forward. | `domain/material/jobProgress.ts` |
-| Saving progress | The runner sends each change as `RecordJobProgress`, one write at a time. A failed write only logs; the job goes on. | `infrastructure/jobs/JobRunner.ts` |
+| Saving progress | The worker sends each change as `RecordJobProgress`, one write at a time. A failed write only logs; the job goes on. | `presentation/jobs/JobWorker.ts` |
 | Expectation | `ListInbox` adds a `progress` view with the steps, the start time and an expected range from the last finished jobs of the same kind (per page for material; fixed defaults until three jobs are measured). Past 1.5 × the upper end the row says it takes longer than usual. | `domain/material/jobTimings.ts`, `domain/material/jobView.ts` |
 | End notice | A done or failed job (not a cancelled one) raises `jobEnded`: a notice with «Ansehen» in the window, and, when the window is not focused, a macOS notification with a fixed text per kind (no job title, no kid name, no content). | `StartQueuedJob`, `IJobNotices`, `infrastructure/electron/ElectronShell.ts` |
 | Timings | Closing a run writes `timing` on the job (kind, pages, files, total and per step, outcome, attempts) and logs `job.finished` with one `<step>Ms` field per step. `call.finished` has `firstEventMs`. The parents see the evaluation with up to three suggestions. | `GetJobTimings`, `pages/parents/JobTimings.tsx` |
@@ -379,7 +382,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 | Each behavior | Next to it (`application/behaviors/UnitOfWorkBehavior.test.ts` …). |
 | Aggregates without files | Next to them (`domain/goals/GoalBook.test.ts`, `domain/topics/TopicBook.test.ts`, `domain/practice/Practice.test.ts`, `domain/progress/Progress.test.ts` …). |
 | The event sentences | `infrastructure/events/eventText.test.ts` |
-| Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/JobRunner.test.ts` …). |
+| Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/ClaudeWork.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
 - `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (`PRACTICE_STEPS`, ADR-005; `IBIS_STEPS`, ADR-010), which it runs and checks for no event, and the commands in its `QUIET` list, each with a reason that `QUIET_BECAUSE` maps to an accepted ADR (ADR-006, ADR-009, ADR-011, ADR-013, ADR-014).
@@ -400,7 +403,9 @@ Why a test: a rule that is only written down is forgotten; a rule in a test fail
 | The domain imports nothing from another layer, from old `src/main` code or from `src/shared`. | `domain-no-layers` | The domain is the centre. A change outside can never break a rule. |
 | The application imports only the domain, itself and `src/shared`: no `node:*` module and not `electron`. | `application-inward` | Use cases name what they need as interfaces in `application/abstractions/`. Files, Claude and IPC are plugged in from outside, so handlers can be tested with fakes. |
 | Infrastructure imports nothing from presentation, the entry point, the preload or the renderer. | `infrastructure-no-presentation` | Infrastructure does what the application asks for. It never calls the entry points. |
-| Presentation imports only the mediator (`application/abstractions/Mediator.ts`), command and query types (`application/<aggregate>/commands\|queries/…`), `src/shared/contracts`, `src/shared/views` and itself.<br>From a use case file it names only the request type: never a `…Handler`, never the default export (`import H from`, `{ default as H }`), never the whole module (`import * as`, `import()`).<br>Exception: `presentation/compositionRoot.ts` and its registration lists in `presentation/handlers/` (`ibisHandlers.ts`, `workspaceHandlers.ts`) wire all layers together and are the only place that names a handler. | `presentation-mediator-only` | IPC channels and MCP tools only send requests to the mediator. So nobody can skip the checks, the parents' password, the lock or the event (ADR-002). |
+| Infrastructure imports neither the mediator (`application/abstractions/Mediator.ts`) nor a command or query module (`application/<aggregate>/commands\|queries/…`), and calls no `mediator.send` or `.send(…Command\|Query`. No exception list. | `infrastructure-no-mediator` | Infrastructure is driven; only presentation drives the application with requests (ADR-016). |
+| A port in `application/abstractions/` imports no command or query module (`application/<aggregate>/commands\|queries/…`). The types a port names are defined in the port or the domain; queries import them from the port. | `ports-no-requests` | Ports are the contract adapters see. A port that imports a use case leaks request modules into infrastructure (ADR-016). |
+| Presentation imports only the mediator (`application/abstractions/Mediator.ts`), command and query types (`application/<aggregate>/commands\|queries/…`), `src/shared/contracts`, `src/shared/views` and itself.<br>From a use case file it names only the request type: never a `…Handler`, never the default export (`import H from`, `{ default as H }`), never the whole module (`import * as`, `import()`).<br>Exception: `presentation/compositionRoot.ts` and its registration lists in `presentation/handlers/` (`ibisHandlers.ts`, `workspaceHandlers.ts`) wire all layers together and are the only place that names a handler.<br>Drivers in `presentation/jobs/` and `presentation/startup/` may also import ports (`application/abstractions/…`) and the domain (ADR-016). | `presentation-mediator-only` | IPC channels and MCP tools only send requests to the mediator. So nobody can skip the checks, the parents' password, the lock or the event (ADR-002). |
 | Only `presentation/` and `application/behaviors/` import `register` or `createMediator` from `application/behaviors/createMediator.ts` (tests aside). | `register-only-in-presentation` | The composition root decides which handler answers which request; a use case never wires the mediator itself. |
 | The renderer imports from outside `src/renderer` only `src/shared/contracts` and `src/shared/views`. | `renderer-contracts-only` | The window only displays. It sees data as contracts and view models, never the code behind them. |
 | `src/shared` imports nothing from `src/main`, `src/preload` or `src/renderer`. | `shared-standalone` | Shared code is used by the window and the main process alike, so it may not pull either side in. |
@@ -410,7 +415,7 @@ Why a test: a rule that is only written down is forgotten; a rule in a test fail
 | Every use case in `application/<aggregate>/commands/<X>` exports `XCommand` and `XCommandHandler`; in `queries/<X>` it exports `XQuery` and `XQueryHandler`. `XCommand.schema` is a zod schema, and `XCommand.name` is `X`. | "use cases follow the naming conventions" | One name leads to the request, its handler and its check. The Validation behavior needs the schema (ADR-002). |
 | Commands save and raise their events through the unit of work:<br>• No file in `application/` outside `behaviors/` uses `IEventLog`.<br>• `unitOfWork: false` only in `application/ibis/commands/`, with a `// Why no UnitOfWork: …` comment above.<br>• Every kid file (`KidFiles`) has exactly one writer, its repository (`KID_FILE_OWNERS` in `test/architecture/conventions.ts`, migrations aside). Any other `writeKidFile(` call fails, with a literal or a computed file name.<br>• The other kid data has one writer each too (`KID_PATH_OWNERS`): `sessions/` `JsonSessionRepository`; `inbox/` `JsonJobRepository`; `worksheets/ws-*.json` `JsonWorksheetRepository`; `worksheets/*.pdf` and `worksheets/*-scan.*` `FileWorksheets`; `material/` `FileMaterialStore`; `tutor/current.json` and `tutor/alone.json` `FileRunningPractices`. A write through their helpers (`sessionPath`, `saveJob`, `jobFile`, `writeWorksheet`, `worksheetFile`, `practiceFile`) or with their literal name fails elsewhere.<br>• `tutor/talk.jsonl`, `journal.jsonl` and `events.jsonl` are no aggregate data (ADR-003, ADR-009); they have one owner each in `KID_LOG_OWNERS` and are appended at once. | "commands save and raise their events through the unit of work; each aggregate file has one writer", "every kid file has an owner that exists and writes it" | A command that saves or tells Ibis on its own can save half and tell Ibis about what was not saved (ADR-002, ADR-003). |
 | Every owner in `KID_FILE_OWNERS` and `KID_PATH_OWNERS` is built in `compositionRoot.ts` (or built once in its own module and imported there, like `runningPractices`) and is in its `participants` list. | "every owner of kid data takes part in the unit of work" | An owner outside the unit of work writes at once, so a command that fails later leaves half its change on disk. |
-| Only repositories (`infrastructure/<area>/Json…Repository.ts` and the owners), `persistence/storage.ts`, `persistence/normalize.ts` and the migrations read raw kid data. They alone import a kid data helper (`readKidFile`, `recentSessions`, `listKids`, `readJob`, `inbox`, `saveJob`, `readWorksheet`, `writeWorksheet`, `listWorksheets`, `worksheetFile`, `practiceFile`, `sessionPath`) from `storage.ts` or an owner, or call `readJson` on a path under `kidFolder(`.<br>One named reader gives its reason in `RAW_KID_READERS`: `FileKidStore` (the window's read-only `data:read`, and `IKidStore.list` for everyone else). | `kid-files-through-repositories` | Every rule about a file sits next to its one reader; a query, the job runner or another store does not decide from raw files. |
+| Only repositories (`infrastructure/<area>/Json…Repository.ts` and the owners), `persistence/storage.ts`, `persistence/normalize.ts` and the migrations read raw kid data. They alone import a kid data helper (`readKidFile`, `recentSessions`, `listKids`, `readJob`, `inbox`, `saveJob`, `readWorksheet`, `writeWorksheet`, `listWorksheets`, `worksheetFile`, `practiceFile`, `sessionPath`) from `storage.ts` or an owner, or call `readJson` on a path under `kidFolder(`.<br>One named reader gives its reason in `RAW_KID_READERS`: `FileKidStore` (the window's read-only `data:read`, and `IKidStore.list` for everyone else). | `kid-files-through-repositories` | Every rule about a file sits next to its one reader; a query, the job worker or another store does not decide from raw files. |
 | Every name joined to the kid folder (`path.join(kidFolder(…), '<name>' …)`) has an owner in `KID_FILE_OWNERS`, `KID_PATH_OWNERS` or `KID_LOG_OWNERS`, binary files (`material/`, `worksheets/*-scan.*`, `worksheets/*.pdf`) included, and only that owner joins it, to read or to write. `persistence/storage.ts` and the migrations are left out; Claude's working folder is the bare `kidFolder(…)`. | "every name joined to the kid folder has an owner, and only the owner uses it" (`checkKidPathsOwned`) | Every read and write of a kid file sits next to its one owner, so its rules (where, which name, what may be missing) exist once. |
 | No file in `presentation/mcp/` imports zod as a value or builds a zod shape (`import type` is fine). A tool takes the `*Args` shape its command or query exports. | "the MCP tools build no zod shapes of their own" | A limit exists once: the window and Claude are checked by the same shape. |
 | A file with a class holds one class and is named like it (`IbisHost.ts` holds `IbisHost`). A use case file is named after the use case and holds its handler (`AddGoal.ts` holds `AddGoalCommandHandler`). Tests and `test/` are left out. | "a file with a class is named like the class" (ESLint `max-classes-per-file` counts the classes) | Whoever looks for a class finds its file by its name, and no second class hides in a file named after another one (ADR-007). |
@@ -489,7 +494,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 
 | Rule | Source | Check | Where |
 |---|---|---|---|
-| Layers, imports, use case names, unit of work, kid file owners, raw reads, MCP shapes, event handler place, one class per file, no comments | ADR-001, ADR-002, ADR-003, ADR-007, ADR-008, ADR-009 | Architecture test | The rows of [Architecture rules](#architecture-rules) |
+| Layers, imports, use case names, unit of work, kid file owners, raw reads, MCP shapes, event handler place, one class per file, no comments, no mediator in infrastructure, ports without requests | ADR-001, ADR-002, ADR-003, ADR-007, ADR-008, ADR-009, ADR-016 | Architecture test | The rows of [Architecture rules](#architecture-rules) |
 | Domain and application read no clock (`Date.now`, `performance.now`, `new Date()` without a value) | ADR-001 | ESLint `no-restricted-properties`, `no-restricted-syntax` | `eslint.config.js`, block `src/main/domain`, `src/main/application` |
 | Domain and application use no hidden randomness (`Math.random()`, `crypto.randomUUID`); a `random` parameter with `Math.random` as default is allowed | ADR-001 | ESLint `no-restricted-syntax`, `no-restricted-properties` | same block |
 | Domain and application read no `process.env` | ADR-001 | ESLint `no-restricted-properties` | same block |
@@ -519,7 +524,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | A migration makes a backup, can run twice, never throws | `AGENTS.md` "Data folder" | Other test (runner), Review (each migration) | `test/migrations.test.ts`, `REVIEW.md` |
 | New fields are optional; old, unknown or broken files read as an empty default | `AGENTS.md` "Data folder", [Rules for data](#rules-for-data) | Other test (`normalize`), Review (new readers) | `infrastructure/persistence/normalize.test.ts`, `REVIEW.md` |
 | One lock per file, origin instead of title, one source per fact | [Rules for data](#rules-for-data) | Other test | `test/consistency.test.ts` |
-| Background jobs and running practices survive a crash | `AGENTS.md` "Claude integration" | Other test (job runner, running practices), Review (new state) | `infrastructure/jobs/JobRunner.test.ts`, `infrastructure/practice/FileRunningPractices.test.ts`, `REVIEW.md` |
+| Background jobs and running practices survive a crash | `AGENTS.md` "Claude integration" | Other test (job worker, running practices), Review (new state) | `presentation/jobs/JobWorker.test.ts`, `infrastructure/practice/FileRunningPractices.test.ts`, `REVIEW.md` |
 
 ### Security, Claude and logging
 
@@ -607,7 +612,7 @@ Ibis does not have one endless conversation. Every activity is a short Claude co
 |---|---|---|
 | **talk** (`TalkEpisode.ts`, skill `ibis:companion`) | when the app opens, when the child writes to Ibis | after 15 minutes of quiet or 30 turns |
 | **practice** (`PracticeEpisode.ts`, skill `ibis:practice-session`) | an exercise or mock test on the screen | `finish_session` |
-| **Jobs** (`infrastructure/jobs/JobRunner.ts`, Claude through `IClaudeRunner`) | read material, text material, check the scan of a sheet | one answer |
+| **Jobs** (`presentation/jobs/JobWorker.ts` drives, `infrastructure/jobs/ClaudeWork.ts` calls Claude through `IClaudeRunner`) | read material, text material, check the scan of a sheet | one answer |
 
 Episodes are adapters for the Claude process only:
 
@@ -714,7 +719,7 @@ Handing a sheet back:
 
 1. The sheet comes back as a photo.
 2. Claude only reads off what the child wrote (skill `ibis:worksheet-check`). What Claude gets to see (code, photo, numbered tasks without solutions) comes from the query `GetWorksheetCheckPrompt`.
-3. The job runner sends Claude's raw reading to the command `RecordWorksheetCheck`. It judges it with `Worksheet.read` on the sheet of its unit of work and trusts no verdict sent along.
+3. The job worker sends Claude's raw reading to the command `RecordWorksheetCheck`. It judges it with `Worksheet.read` on the sheet of its unit of work and trusts no verdict sent along.
 4. The result counts exactly like an exercise (same session, stumbling blocks, stars) and ticks off the step.
    - A free sheet ticks off the next open step with the same topic.
    - A mixed sheet first ticks off a mixed step (`stepForSheet`, rule in `domain/worksheets/pickStep.ts`).
@@ -756,7 +761,7 @@ Nothing is left hanging:
 | What runs | Where it is kept | After a crash |
 |---|---|---|
 | Job | A file in the inbox before Claude starts; its `run` (current step, file states, step times) in the same file | Carries on at the next start (`resumeJobs`). The new run starts fresh and keeps where the old one stopped (`run.resumed`). A job that crashed the app three times is marked failed instead of starting again. |
-| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The runner's later `FailJob` finds the job no longer running and changes nothing. |
+| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The job worker's later `FailJob` finds the job no longer running and changes nothing. |
 | Exercise | `tutor/current.json` (with Ibis) or `tutor/alone.json` (alone) | Saved by `FinishPractice` with `recovered`: what was answered counts, no step is ticked. |
 | Conversation | `tutor/talk.jsonl` | Goes into the journal. |
 
@@ -795,7 +800,7 @@ A photo or a text becomes an exercise in eight steps.
 ```mermaid
 flowchart LR
   U["Upload<br/>(Material page)"] --> Q["UploadMaterial<br/>entry + job «running»"]
-  Q --> J["JobRunner<br/>Claude + ibis:material"]
+  Q --> J["JobWorker + ClaudeWork<br/>Claude + ibis:material"]
   J --> R["RecordJobResult<br/>cleanResult, cleanTask"]
   R --> I["Inbox"]
   I --> D["DecideJob<br/>(parents' approval)"]
@@ -810,13 +815,13 @@ flowchart LR
    - What the child or the parents correct counts as chosen too and stays when it is read again.
 2. **Preload.** The renderer calls `window.ibis.uploadMaterial(…)` with all files at once; the preload passes it on to the main process.
 3. **Queue.** The command `UploadMaterial` checks the file names and subject and topic, saves the files in `material/`, and saves the entry (`MaterialEntry`) and its job with status «running» in one unit of work (`application/material/queueMaterial.ts`).
-   - Only after the save does Claude start (`JobQueued` → `StartQueuedJob` → `JobRunner.start`).
+   - Only after the save does Claude start (`JobQueued` → `StartQueuedJob` → `JobWorker.start`).
    - Claude reads all files of one material in one call.
-4. **Read.** The job runner (`infrastructure/jobs/JobRunner.ts`; for a text: the command `AddMaterialText`) starts Claude Code with a fixed job and the skill `ibis:material`.
+4. **Read.** The job worker (`presentation/jobs/JobWorker.ts`, with `infrastructure/jobs/ClaudeWork.ts`; for a text: the command `AddMaterialText`) starts Claude Code with a fixed job and the skill `ibis:material`.
    - Claude may only read (`Read`) and use skills.
    - It recognises subject, topic (one of the topics of the subject or a name for a new one), key words and the matching goal.
    - Before approval, subject and key words can be corrected (adults after taking it over, on the Material page).
-5. **Clean.** Claude answers with JSON. The job runner sends it as it is (`answer`, plus the pages read) to `RecordJobResult`.
+5. **Clean.** Claude answers with JSON. The job worker sends it as it is (`answer`, plus the pages read) to `RecordJobResult`.
    - The handler cleans it with `cleanResult()` (`domain/material/cleanResult.ts`) and `cleanTask()`, which throw away everything that does not fit, for example a multiple-choice task where the right answer is missing.
    - It reads title, subject and topic with the limits in `readingOf` (`application/jobs/recognise.ts`).
 6. **Inbox.** The result lands in the **inbox** (`inbox/`). The renderer gets the message «news» and reloads.
@@ -850,7 +855,7 @@ Why topics: Ibis no longer has to read everything of a subject and decide for it
 - On the subject page the child can create topics, rename them, finish them, merge two, and move material into another topic: commands `AddTopic`, `RenameTopic`, `SetTopicStatus`, `MergeTopics`, `MoveMaterial` in `application/topics/commands`.
 - Every rule that changes topics lives in the aggregate `domain/topics/TopicBook.ts` (all topics of a kid) and `Topic.ts`.
 - Every change goes through a command.
-- The job runner (`infrastructure/jobs/JobRunner.ts`) gets the topics for Claude's prompt through the queries `GetMaterialPrompt` and `GetExercisesPrompt`.
+- The job worker (`presentation/jobs/JobWorker.ts`) gets the topics for Claude's prompt through the queries `GetMaterialPrompt` and `GetExercisesPrompt`.
 - Exercises and words always move along. When merging, goals and plan steps move too: they follow the domain event `TopicMerged` in the same command (`application/topics/eventHandlers`). Why: topics never call goal code.
 
 ### Safe while Ibis works
@@ -1221,7 +1226,7 @@ Every `claude` process the app starts is logged in one place, `infrastructure/cl
 | `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs` |
 | `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`, `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
 
-- An avatar answer without a usable SVG is `call.finished outcome=ok` followed by the warn `avatar.badAnswer` (`JobRunner.ts`).
+- An avatar answer without a usable SVG is `call.finished outcome=ok` followed by the warn `avatar.badAnswer` (`ClaudeWork.ts`).
 - The prompt, the instructions and Claude's answer are never logged. The child's avatar wish travels only as an argument of the process.
 - The outcome comes from `failureOf.ts` (fixed codes; the window turns them into German text).
 - A call that hits its time limit or is cancelled gets `SIGTERM`, then `SIGKILL` after 3 s, and its promise ends at once.
@@ -1241,7 +1246,7 @@ Behind the window, in parallel:
 
 | Task | What it does |
 |---|---|
-| The kids (`prepareKids`) | Per kid, in parallel, the old steps in their order: temp folder, appointments, the two practice recoveries, journal.<br>`KidGate` (`infrastructure/system/KidGate.ts`) holds every request of the kid and of Ibis that carries a `kidId` until the kid list is read and that kid is prepared, so nothing reads a practice before its crash recovery.<br>Requests of the app itself (`app`) are not held: the preparation sends them. |
+| The kids (`prepareKids`) | Per kid, in parallel, the old steps in their order: temp folder, appointments, the two practice recoveries, journal.<br>`KidGate` (`presentation/startup/KidGate.ts`) holds every request of the kid and of Ibis that carries a `kidId` until the kid list is read and that kid is prepared, so nothing reads a practice before its crash recovery.<br>Requests of the app itself (`app`) are not held: the preparation sends them. |
 | The PATH | `fixPath` reads the login shell's `PATH` with an asynchronous child process (packaged app only, 5 s limit).<br>The Claude Code and Python check, every Claude call (`askClaude`) and every new Ibis talk (`IbisSessions`) wait for it through `setPathReady`/`whenPathReady` in `claude.ts`; the window and the first page's data do not.<br>The check's result reaches the window when it is there.<br>Only at the very first start does the window wait for the check (setup screen); later starts show the app at once and a problem in Ibis' panel. |
 | Updates and jobs | Updates start. Jobs resume once all kids are prepared and the PATH is ready. |
 

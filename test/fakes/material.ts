@@ -50,7 +50,7 @@ import { JsonSessionRepository } from '../../src/main/infrastructure/practice/Js
 import { newId } from '../../src/main/infrastructure/system/ids.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { JsonWorksheetRepository } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
-import { jobRunner } from '../../src/main/presentation/compositionRoot.ts';
+import { jobWorker } from '../../src/main/presentation/compositionRoot.ts';
 import type { MaterialChange, MaterialContext } from '../../src/shared/contracts/inputs.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
 
@@ -149,7 +149,7 @@ function mediator(
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),
         new GoalsFollowTopicMerge(goals),
-        new StartQueuedJob(jobRunner(), { news: () => notify(), jobEnded() {} }),
+        new StartQueuedJob(jobWorker(), { news: () => notify(), jobEnded() {} }),
       ],
     }),
   );

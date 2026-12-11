@@ -4,14 +4,15 @@ import { test } from 'node:test';
 
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
-import { AVATAR_TIME_LIMIT_SECONDS } from '../../../shared/views/setup.ts';
-import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
-import type { ClaudeReply, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
+import type { IClaudeWork, JobListener } from '../../application/abstractions/IClaudeWork.ts';
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 
-await useTempIbisHome('ibis-job-runner-');
-const storage = await import('../persistence/storage.ts');
+await useTempIbisHome('ibis-job-worker-');
+const storage = await import('../../infrastructure/persistence/storage.ts');
 const jobs = await import('../../../../test/fakes/jobs.ts');
+const { JobWorker } = await import('./JobWorker.ts');
+const { MemoryLogger } = await import('../../../../test/fakes/MemoryLogger.ts');
+const { KidError } = await import('../../domain/KidError.ts');
 
 const KID = 'kim-jobs';
 const job = (id: string, over: Partial<Job>): Job => ({
@@ -26,6 +27,14 @@ const job = (id: string, over: Partial<Job>): Job => ({
 });
 const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', j.id + '.json'), j);
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
+
+type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet'>;
+const noWork: Work = {
+  readMaterial: () => Promise.reject(new Error('no call expected')),
+  makeExercises: () => Promise.reject(new Error('no call expected')),
+  readWorksheet: () => Promise.reject(new Error('no call expected')),
+};
+const kidsThere = { exists: async () => true };
 
 test('interrupted jobs are started again at the next start, and never hang', async () => {
   await storage.writeKidFile(KID, 'profile.json', {
@@ -70,61 +79,11 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   assert.equal(await jobs.resumeJobs(() => {}), 0);
 });
 
-const { JobRunner } = await import('./JobRunner.ts');
-const { MemoryLogger } = await import('../../../../test/fakes/MemoryLogger.ts');
-
-function avatarRunner(answer: (task: ClaudeTask) => Promise<ClaudeReply>) {
-  const asked: ClaudeTask[] = [];
-  const logger = new MemoryLogger();
-  const runner = new JobRunner({
-    claude: { ask: (task) => (asked.push(task), answer(task)) },
-    mode: {} as IAppMode,
-    mediator: {} as Mediator,
-    logger,
-  });
-  return { runner, asked, logger };
-}
-
-test('an avatar is drawn as a short call without tools, with its own time limit', async () => {
-  const { runner, asked } = avatarRunner(async () => ({ ok: true, text: '<svg viewBox="0 0 10 10"></svg>' }));
-  const answer = await runner.drawAvatar('a fox', '/data');
-  assert.equal(answer.ok, true);
-  assert.equal(asked[0].kind, 'avatar');
-  assert.deepEqual(asked[0].tools, []);
-  assert.equal(asked[0].timeLimitMs, AVATAR_TIME_LIMIT_SECONDS * 1000);
-});
-
-test('a picture that is not a usable SVG gives badAnswer, and the log keeps no picture text', async () => {
-  const { runner, logger } = avatarRunner(async () => ({ ok: true, text: 'Here is your fox!' }));
-  assert.deepEqual(await runner.drawAvatar('a fox', '/data'), { ok: false, reason: 'badAnswer' });
-  assert.ok(!JSON.stringify(logger.entries).includes('fox'));
-});
-
-test('a failed call passes its reason on', async () => {
-  const { runner } = avatarRunner(async () => ({ ok: false, error: 'x', reason: 'notLoggedIn' }));
-  assert.deepEqual(await runner.drawAvatar('a fox', '/data'), { ok: false, reason: 'notLoggedIn' });
-});
-
-test('cancelling aborts the running drawing', async () => {
-  const { runner } = avatarRunner(
-    (task) =>
-      new Promise((resolve) =>
-        task.signal!.addEventListener('abort', () => resolve({ ok: false, error: 'x', reason: 'cancelled' })),
-      ),
-  );
-  const drawing = runner.drawAvatar('a fox', '/data');
-  runner.cancelAvatar();
-  assert.deepEqual(await drawing, { ok: false, reason: 'cancelled' });
-});
-
 test('a check job for a sheet without a photo marks the sheet as failed', async () => {
   const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
   const { FailWorksheetCheckCommand } = await import('../../application/worksheets/commands/FailWorksheetCheck.ts');
   const { GetWorksheetCheckPromptQuery, NO_SCAN } =
     await import('../../application/worksheets/queries/GetWorksheetCheckPrompt.ts');
-  const { KidError } = await import('../../domain/KidError.ts');
-  const kid = 'kim-no-scan';
-  await storage.writeJson(path.join(storage.kidFolder(kid), 'profile.json'), { id: kid });
   const failed: unknown[] = [];
   let ended: () => void = () => {};
   const finished = new Promise<void>((resolve) => (ended = resolve));
@@ -136,18 +95,16 @@ test('a check job for a sheet without a photo marks the sheet as failed', async 
       return null;
     },
   } as unknown as Mediator;
-  const runner = new JobRunner({
-    claude: { ask: () => Promise.reject(new Error('no call expected')) },
-    mode: {} as IAppMode,
-    mediator,
-    logger: new MemoryLogger(),
-  });
-  runner.start(kid, 'job-9', ended);
+  const worker = new JobWorker({ mediator, work: noWork, kids: kidsThere, logger: new MemoryLogger() });
+  worker.start('kim-no-scan', 'job-9', ended);
   await finished;
-  assert.deepEqual(failed, [{ kidId: kid, sheetId: 'ws-9', error: NO_SCAN }]);
+  assert.deepEqual(failed, [{ kidId: 'kim-no-scan', sheetId: 'ws-9', error: NO_SCAN }]);
 });
 
-async function runnerWith(over: { ask: (task: ClaudeTask) => Promise<ClaudeReply>; failed?: boolean }) {
+async function workerWith(over: {
+  makeExercises: (listener: JobListener) => Promise<Record<string, unknown>>;
+  failed?: boolean;
+}) {
   const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
   const { RecordJobProgressCommand } = await import('../../application/jobs/commands/RecordJobProgress.ts');
   const { RecordJobResultCommand } = await import('../../application/jobs/commands/RecordJobResult.ts');
@@ -155,38 +112,43 @@ async function runnerWith(over: { ask: (task: ClaudeTask) => Promise<ClaudeReply
   const { GetExercisesPromptQuery } = await import('../../application/jobs/queries/GetExercisesPrompt.ts');
   const { freshRun } = await import('../../domain/material/jobProgress.ts');
   const sent: string[] = [];
+  const errors: string[] = [];
   const mediator = {
-    send: async (type: { name: string }, input: { activity?: { type: string } }) => {
+    send: async (type: { name: string }, input: { activity?: { type: string }; error?: string }) => {
       sent.push(type.name + (input.activity ? ':' + input.activity.type : ''));
       if (type === StartJobRunCommand)
         return job('job-5', { kind: 'exercises', title: 'Brüche', run: freshRun(new Date().toISOString()) });
       if (type === GetExercisesPromptQuery) return { age: 11, topic: 'Brüche' };
       if (type === RecordJobProgressCommand) return true;
       if (type === RecordJobResultCommand) return true;
-      if (type === FailJobCommand) return over.failed ?? true;
+      if (type === FailJobCommand) {
+        errors.push(input.error!);
+        return over.failed ?? true;
+      }
       return false;
     },
   } as unknown as Mediator;
   const logger = new MemoryLogger();
-  const runner = new JobRunner({ claude: { ask: over.ask }, mode: {} as IAppMode, mediator, logger });
+  const work: Work = { ...noWork, makeExercises: (_kidId, _prompt, listener) => over.makeExercises(listener) };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger });
   const ends: unknown[] = [];
   let news = 0;
   const finished = new Promise<void>((resolve) =>
-    runner.start('kim-run', 'job-5', (end) => {
+    worker.start('kim-run', 'job-5', (end) => {
       news++;
       if (end !== undefined || news > 1) ends.push(end);
       if (end || sent.includes('FailJob')) resolve();
     }),
   );
-  return { runner, sent, logger, ends, finished };
+  return { worker, sent, errors, logger, ends, finished };
 }
 
 test('a job reports its steps in order, ends with a note and logs the time of each step', async () => {
-  const w = await runnerWith({
-    ask: async (task) => {
-      task.onActivity?.({ type: 'skill', name: 'ibis:material' });
-      task.onActivity?.({ type: 'answer' });
-      return { ok: true, text: '{"tasks":[]}' };
+  const w = await workerWith({
+    makeExercises: async (listener) => {
+      void listener.record({ type: 'skill', name: 'ibis:material' });
+      void listener.record({ type: 'answer' });
+      return { tasks: [] };
     },
   });
   await w.finished;
@@ -204,18 +166,16 @@ test('a job reports its steps in order, ends with a note and logs the time of ea
   assert.equal(typeof finished.writingMs, 'number');
 });
 
-test('a cancelled job stops Claude and ends without a note', async () => {
-  const w = await runnerWith({
+test('a cancelled job stops the work and ends without a note', async () => {
+  const w = await workerWith({
     failed: false,
-    ask: (task) =>
-      new Promise((resolve) =>
-        task.signal!.addEventListener('abort', () =>
-          resolve({ ok: false, error: 'Abgebrochen.', reason: 'cancelled' }),
-        ),
+    makeExercises: (listener) =>
+      new Promise((_resolve, reject) =>
+        listener.signal.addEventListener('abort', () => reject(new KidError('Abgebrochen.'))),
       ),
   });
   await new Promise((r) => setTimeout(r, 20));
-  w.runner.cancel('kim-run', 'job-5');
+  w.worker.cancel('kim-run', 'job-5');
   await w.finished;
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(w.sent.includes('FailJob'));
@@ -223,11 +183,44 @@ test('a cancelled job stops Claude and ends without a note', async () => {
   assert.equal(w.logger.entries.find((e) => e.event === 'job.finished')!.fields!.outcome, 'cancelled');
 });
 
-test('a failed job ends with a failure note', async () => {
-  const w = await runnerWith({
-    ask: async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', reason: 'timeout' }),
+test('a failed job ends with a failure note that carries the text of the work', async () => {
+  const w = await workerWith({
+    makeExercises: () => Promise.reject(new KidError('Claude hat zu lange gebraucht.')),
   });
   await w.finished;
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'failed' });
+  assert.deepEqual(w.errors, ['Claude hat zu lange gebraucht.']);
+  assert.ok(!w.logger.entries.some((e) => e.event === 'job.failed'));
+});
+
+test('an unexpected error fails the job with a general text and goes to the log', async () => {
+  const w = await workerWith({ makeExercises: () => Promise.reject(new Error('disk full')) });
+  await w.finished;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(w.errors.length, 1);
+  assert.notEqual(w.errors[0], 'disk full');
+  assert.ok(w.logger.entries.some((e) => e.event === 'job.failed'));
+});
+
+test('waiting jobs are approved and the inbox is told once', async () => {
+  const { ApproveJobCommand } = await import('../../application/jobs/commands/ApproveJob.ts');
+  const { ListOpenJobsQuery } = await import('../../application/jobs/queries/ListOpenJobs.ts');
+  const approved: unknown[] = [];
+  const mediator = {
+    send: async (type: unknown, input: unknown) => {
+      if (type === ListOpenJobsQuery)
+        return [
+          { kidId: 'a', resume: [], approve: ['job-1', 'job-2'] },
+          { kidId: 'b', resume: [], approve: ['job-3'] },
+        ];
+      if (type === ApproveJobCommand) return approved.push(input) !== 2;
+      return null;
+    },
+  } as unknown as Mediator;
+  const worker = new JobWorker({ mediator, work: noWork, kids: kidsThere, logger: new MemoryLogger() });
+  let told = 0;
+  assert.equal(await worker.approveWaiting(() => told++), 2);
+  assert.equal(approved.length, 3);
+  assert.equal(told, 1);
 });

@@ -256,7 +256,7 @@ import { MemoryFeedbackCaptures } from '../infrastructure/feedback/MemoryFeedbac
 import { FileJournal } from '../infrastructure/ibis/FileJournal.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
 import { toJournal } from '../infrastructure/ibis/transcript.ts';
-import { JobRunner } from '../infrastructure/jobs/JobRunner.ts';
+import { ClaudeWork } from '../infrastructure/jobs/ClaudeWork.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
@@ -285,7 +285,6 @@ import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
-import { KidGate } from '../infrastructure/system/KidGate.ts';
 import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock, systemStopwatch } from '../infrastructure/system/SystemClock.ts';
@@ -307,7 +306,9 @@ import { registerSettingsChannels } from './ipc/settingsChannels.ts';
 import { registerTopicChannels } from './ipc/topicChannels.ts';
 import { registerWorksheetChannels } from './ipc/worksheetChannels.ts';
 import { registerWorkspaceChannels } from './ipc/workspaceChannels.ts';
+import { JobWorker } from './jobs/JobWorker.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
+import { KidGate } from './startup/KidGate.ts';
 
 export type Shell = IWindow &
   IJobNotices &
@@ -400,13 +401,15 @@ const ibis = new IbisSessions(
   (kidId, events) => mediatorFor('app').send(HandOverIbisEventsCommand, { kidId, events }),
 );
 
-const runner = new JobRunner({
-  claude: claudeRunner,
-  mode: appMode,
+const claudeWork = new ClaudeWork({ claude: claudeRunner, logger: appLogger });
+
+const worker = new JobWorker({
   mediator: mediatorFor('app'),
+  work: claudeWork,
+  kids: fileKidStore,
   logger: appLogger,
 });
-export const jobRunner = (): JobRunner => runner;
+export const jobWorker = (): JobWorker => worker;
 
 function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const actors = new AsyncActorContext(parentsLock);
@@ -467,7 +470,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const jobDeps: JobDeps = {
     kids: fileKidStore,
     jobs,
-    running: runner,
+    running: worker,
     content,
     worksheets,
     practices: runningPractices,
@@ -489,7 +492,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     mode: appMode,
     ibis,
-    jobs: runner,
+    claude: claudeWork,
     location: dataFolder,
     clock: systemClock,
     ids: idGenerator,
@@ -502,7 +505,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     app: screen,
     mode: appMode,
     kids: fileKidStore,
-    jobs: runner,
+    jobs: worker,
     window: screen,
     ibis,
     access,
@@ -633,7 +636,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     eventHandlers: [
       new ContentFollowsTopicMerge(content, jobs),
       new GoalsFollowTopicMerge(goals),
-      new StartQueuedJob(runner, screen),
+      new StartQueuedJob(worker, screen),
     ],
     access,
     conversations: ibis,
@@ -852,7 +855,7 @@ export function plugIn(plugs: Plugs): void {
       canSave: () => !dataFolder.moving,
       // Why: asked right before the restart, not when the download starts minutes earlier, so no Claude job is cut off.
       canInstall: () =>
-        runner.busyJobs() > 0
+        worker.busyJobs() > 0
           ? 'Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.'
           : dataFolder.moving
             ? FOLDER_MOVING
@@ -928,14 +931,14 @@ async function checkClaude(pathReady: Promise<unknown>): Promise<void> {
 }
 
 function resumeJobs(): void {
-  runner
+  worker
     .resumeJobs((kidId, jobId, end) => {
       screen.news('inbox');
       if (end) screen.jobEnded({ ...end, kidId, jobId });
     })
     .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
     .catch(warnStartFailure('resumeJobs'));
-  runner.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
+  worker.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
 }
 
 // Why this order: only what the first page reads runs before the window (migrations first, then settings for the

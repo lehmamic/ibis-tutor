@@ -1,10 +1,6 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-
-import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
-import type { IAppMode } from '../../application/abstractions/IAppMode.ts';
-import type { ClaudeActivity, ClaudeReply, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
+import type { ClaudeData, IClaudeWork, JobListener } from '../../application/abstractions/IClaudeWork.ts';
 import type { IJobs, JobEnd, JobNotify } from '../../application/abstractions/IJobs.ts';
+import type { IKidStore } from '../../application/abstractions/IKidStore.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { type Mediator, messageFor } from '../../application/abstractions/Mediator.ts';
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
@@ -20,73 +16,36 @@ import { FailWorksheetCheckCommand } from '../../application/worksheets/commands
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
 import { GetWorksheetCheckPromptQuery } from '../../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { PROFILE_GONE } from '../../domain/kids/messages.ts';
 import { closeRun, type JobActivity, nextProgress } from '../../domain/material/jobProgress.ts';
 import type { Job, JobOutcome, JobRun } from '../../domain/material/types.ts';
-import { safeSvg } from '../../domain/svg.ts';
-import { jsonFromText } from '../claude/claude.ts';
-import { materialPages } from '../material/FileMaterialStore.ts';
-import { kidExists, kidFolder } from '../persistence/storage.ts';
-import { readScan } from '../worksheets/worksheetCheck.ts';
-import { PROFILE_GONE } from './JsonJobRepository.ts';
-import { materialTime } from './pdfPages.ts';
-import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
 
-export type JobRunnerDeps = {
-  claude: IClaudeRunner;
-  mode: IAppMode;
+export type JobWorkerDeps = {
   mediator: Mediator;
+  work: Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet'>;
+  kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
 };
 
-type Outcome = { answer: Record<string, unknown>; pages: number } | { error: string } | { checked: boolean };
+type Outcome = { answer: ClaudeData; pages: number } | { error: string } | { checked: boolean };
 
 type Ending = JobEnd['outcome'] | null;
 
 type Progress = {
   record(activity: JobActivity): Promise<void>;
-  onActivity(activity: ClaudeActivity): void;
   settled(): Promise<void>;
   run(): JobRun | undefined;
 };
 
-type Running = { signal: AbortSignal; progress: Progress };
+type Running = { listener: JobListener; progress: Progress };
 
-export class JobRunner implements IJobs {
+export class JobWorker implements IJobs {
   readonly #busy = new Set<string>();
   readonly #running = new Map<string, AbortController>();
-  #avatar: AbortController | null = null;
-  private readonly deps: JobRunnerDeps;
+  private readonly deps: JobWorkerDeps;
 
-  constructor(deps: JobRunnerDeps) {
+  constructor(deps: JobWorkerDeps) {
     this.deps = deps;
-  }
-
-  async drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
-    this.#avatar?.abort();
-    const drawing = new AbortController();
-    this.#avatar = drawing;
-    try {
-      const result = await this.deps.claude.ask({
-        kind: 'avatar',
-        instructions: AVATAR_INSTRUCTIONS,
-        prompt: 'Beschreibung: ' + String(description).slice(0, 300),
-        folder,
-        tools: [],
-        timeLimitMs: AVATAR_TIME_LIMIT_SECONDS * 1000,
-        signal: drawing.signal,
-      });
-      if (!result.ok) return { ok: false, reason: result.reason };
-      const svg = safeSvg(result.text);
-      if (svg) return { ok: true, svg };
-      this.deps.logger.warn('claude', 'avatar.badAnswer', { length: result.text.length });
-      return { ok: false, reason: 'badAnswer' };
-    } finally {
-      if (this.#avatar === drawing) this.#avatar = null;
-    }
-  }
-
-  cancelAvatar(): void {
-    this.#avatar?.abort();
   }
 
   start(kidId: string, jobId: string, notify: JobNotify): void {
@@ -143,7 +102,8 @@ export class JobRunner implements IJobs {
     }
     const cancel = new AbortController();
     this.#running.set(key, cancel);
-    const running: Running = { signal: cancel.signal, progress: this.#progress(kidId, job, notify) };
+    const progress = this.#progress(kidId, job, notify);
+    const running: Running = { listener: { signal: cancel.signal, record: progress.record }, progress };
     let ending: Ending = null;
     const done = () => {
       this.#busy.delete(key);
@@ -185,7 +145,7 @@ export class JobRunner implements IJobs {
         );
       return chain;
     };
-    return { record, onActivity: (activity) => void record(activity), settled: () => chain, run: () => run };
+    return { record, settled: () => chain, run: () => run };
   }
 
   #logFinished(kidId: string, job: Job, run: JobRun | undefined, ending: Ending, cancelled: boolean): void {
@@ -210,15 +170,16 @@ export class JobRunner implements IJobs {
   }
 
   async #outcome(kidId: string, job: Job, running: Running): Promise<Outcome> {
+    const { mediator, work } = this.deps;
+    const ids = { kidId, jobId: job.id };
     try {
       if (job.kind === 'worksheet-check') return { checked: await this.#check(kidId, job, running) };
-      const { answer, pages } =
-        job.kind === 'material'
-          ? await this.#materialAnswer(kidId, job, running)
-          : { answer: await this.#exercisesAnswer(kidId, job, running), pages: 1 };
-      const data = answer.ok ? jsonFromText(answer.text) : null;
-      if (!data) return { error: answer.ok ? 'Claude hat kein lesbares Ergebnis geliefert.' : answer.error };
-      return { answer: data, pages };
+      if (job.kind === 'material') {
+        const material = await mediator.send(GetMaterialPromptQuery, ids);
+        return await work.readMaterial(kidId, job, material, running.listener);
+      }
+      const exercises = await mediator.send(GetExercisesPromptQuery, ids);
+      return { answer: await work.makeExercises(kidId, exercises, running.listener), pages: 1 };
     } catch (e) {
       // Why: the inbox shows only messages written for people (KidError); the rest goes to the log.
       if (!(e instanceof KidError))
@@ -251,7 +212,7 @@ export class JobRunner implements IJobs {
   async #check(kidId: string, job: Job, running: Running): Promise<boolean> {
     const { mediator } = this.deps;
     const finish = (title?: string) => mediator.send(FinishCheckJobCommand, { kidId, jobId: job.id, title });
-    const gone = () => kidExists(kidId).then((there) => !there);
+    const gone = () => this.deps.kids.exists(kidId).then((there) => !there);
     let checked;
     try {
       checked = await this.#readAndRecord(kidId, job, gone, running);
@@ -274,74 +235,10 @@ export class JobRunner implements IJobs {
     const { mediator } = this.deps;
     const sheet = await mediator.send(GetWorksheetCheckPromptQuery, { kidId, jobId: job.id });
     if (sheet.checked) return null;
-    const result = await readScan(kidId, sheet, this.deps.claude, this.#listen(running));
-    const answer = result.ok ? jsonFromText(result.text) : null;
-    if (!answer) throw new KidError(result.ok ? 'Claude konnte das Foto nicht lesen.' : result.error);
+    const answer = await this.deps.work.readWorksheet(kidId, sheet, running.listener);
     if (await gone()) throw new KidError(PROFILE_GONE);
     // Why only the id and the raw answer: the command reads the sheet again and judges what Claude read.
     const counted = await mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.sheetId, answer });
     return counted ? { code: sheet.code, counted } : null;
-  }
-
-  #listen({ signal, progress }: Running) {
-    return { signal, onActivity: progress.onActivity };
-  }
-
-  async #materialAnswer(kidId: string, job: Job, running: Running): Promise<{ answer: ClaudeReply; pages: number }> {
-    const { mediator, claude } = this.deps;
-    const folder = kidFolder(kidId);
-    const material = await mediator.send(GetMaterialPromptQuery, { kidId, jobId: job.id });
-    const prompt = `${JSON.stringify(material.context)}${chosenText(job)}\n\n`;
-    if (job.text) {
-      const answer = await claude.ask({
-        kind: 'material',
-        instructions: MATERIAL_INSTRUCTIONS,
-        prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
-        folder,
-        tools: ['Skill'],
-        ...this.#listen(running),
-      });
-      return { answer, pages: 1 };
-    }
-    const files = material.files.map((f) => path.basename(f));
-    for (const file of files) {
-      try {
-        await fs.access(path.join(folder, 'material', file));
-      } catch {
-        throw new KidError(
-          files.length > 1
-            ? 'Eine der Dateien ist nicht mehr da. Lade das Material bitte nochmals hoch.'
-            : 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.',
-        );
-      }
-    }
-    const pages = await materialPages(kidId, files);
-    await running.progress.record({ type: 'files', files, pages });
-    const list = files.map((f) => 'material/' + f).join('\n');
-    const answer = await claude.ask({
-      kind: 'material',
-      instructions: MATERIAL_INSTRUCTIONS,
-      prompt:
-        files.length > 1
-          ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}`
-          : `${prompt}File: ${list}`,
-      folder,
-      tools: ['Read', 'Skill'],
-      timeLimitMs: materialTime(pages),
-      ...this.#listen(running),
-    });
-    return { answer, pages };
-  }
-
-  async #exercisesAnswer(kidId: string, job: Job, running: Running): Promise<ClaudeReply> {
-    const { age, ...prompt } = await this.deps.mediator.send(GetExercisesPromptQuery, { kidId, jobId: job.id });
-    return this.deps.claude.ask({
-      kind: 'exercises',
-      instructions: exercisesInstructions(age, prompt.topic),
-      prompt: JSON.stringify(prompt),
-      folder: kidFolder(kidId),
-      tools: ['Skill'],
-      ...this.#listen(running),
-    });
   }
 }

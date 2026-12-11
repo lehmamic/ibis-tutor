@@ -1,9 +1,9 @@
 import type { IAppMode } from '../abstractions/IAppMode.ts';
+import type { IClaudeWork } from '../abstractions/IClaudeWork.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IDataFolderLocation } from '../abstractions/IDataFolderLocation.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
-import type { IJobs } from '../abstractions/IJobs.ts';
 import type { IKidStore } from '../abstractions/IKidStore.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -16,7 +16,7 @@ export type KidDeps = {
   subjects: ISubjectRepository;
   mode: IAppMode;
   ibis: IIbisSessions;
-  jobs: IJobs;
+  claude: Pick<IClaudeWork, 'drawAvatar' | 'cancelAvatar'>;
   location: IDataFolderLocation;
   clock: IClock;
   ids: IIdGenerator;
