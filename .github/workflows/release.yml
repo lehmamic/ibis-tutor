@@ -1,7 +1,13 @@
 name: Release
+run-name: Release ${{ inputs.version }}
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version from package.json, e.g. 1.0.0-alpha.8
+        type: string
+        required: true
 
 concurrency:
   group: release
@@ -20,8 +26,14 @@ jobs:
 
       - name: Read the version and check that it is new
         id: read
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           version=$(node -p "require('./package.json').version")
+          if [ "${INPUT_VERSION#v}" != "$version" ]; then
+            echo "::error::The run was started for '$INPUT_VERSION', but package.json has '$version'."
+            exit 1
+          fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "::error::Tag v$version already exists. Raise the version in package.json first."
             exit 1
