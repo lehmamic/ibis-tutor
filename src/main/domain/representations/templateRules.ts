@@ -170,7 +170,7 @@ export function point(v: unknown, where: string): readonly [number | string, num
 
 export function tex(v: unknown, where: string): string {
   const s = str(v, where, TEMPLATE_LIMITS.tex);
-  if (/\\(href|url|html|includegraphics|class|id|data|style)\b/i.test(s))
+  if (/\\(href|url|html\w*|includegraphics|class|id|data|style)\b/i.test(s))
     throw new RepresentationError(`${where}: this formula command is not allowed.`);
   for (const p of texPlaceholders(s)) expr(p, `${where} #{${p}}`);
   return s;

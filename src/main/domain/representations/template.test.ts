@@ -80,3 +80,17 @@ test('answers need a known type and an answer of the right form', () => {
   );
   assert.throws(() => answers({ type: 'drag', id: 'a', answer: 1 }), RepresentationError);
 });
+
+test('names, block types and functions never reach inherited members', () => {
+  const base = { name: 'T', size: [40, 20], alt: 'Bild' };
+  assert.throws(() => cleanTemplate({ ...base, draw: [{ type: 'constructor' }] }), RepresentationError);
+  assert.throws(() => cleanTemplate({ ...base, answers: [{ type: 'toString' }] }), RepresentationError);
+  assert.throws(
+    () => cleanTemplate({ ...base, draw: [{ type: 'text', at: [0, 0], text: '{constructor(1)}' }] }),
+    RepresentationError,
+  );
+  assert.throws(
+    () => cleanTemplate({ ...base, draw: [{ type: 'formula', at: [0, 0], tex: '\\htmlStyle{color:red}{x}' }] }),
+    RepresentationError,
+  );
+});

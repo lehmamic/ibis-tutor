@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { PracticeAnswerView } from '../../../../shared/views/practice.ts';
+import { ANSWER_LENGTH } from '../../../domain/practice/checkTaskAnswer.ts';
 import type { AnswerOutcome } from '../../../domain/practice/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
@@ -13,7 +14,7 @@ export const practiceKind = z.enum(['alone', 'ibis']).optional().default('alone'
 const schema = z.object({
   kidId,
   kind: practiceKind,
-  text: text(200),
+  text: text(ANSWER_LENGTH),
   // Why: an answer must never go to a newer practice.
   startedAt: filledText(40),
   // Why: an answer to a task that is gone must not count.

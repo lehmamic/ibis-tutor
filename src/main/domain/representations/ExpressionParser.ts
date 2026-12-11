@@ -1,5 +1,5 @@
 import { ExpressionError } from './ExpressionError.ts';
-import { BINARY, EXPRESSION_LIMITS, FUNCTIONS, type Node, type Token } from './expressionSyntax.ts';
+import { BINARY, EXPRESSION_LIMITS, FUNCTIONS, type Node, own, type Token } from './expressionSyntax.ts';
 
 export class ExpressionParser {
   private i = 0;
@@ -114,7 +114,7 @@ export class ExpressionParser {
       this.take(')');
       return { t: 'sum', name: name.v, from, to, body };
     }
-    const arity = FUNCTIONS[fn];
+    const arity = own(FUNCTIONS, fn);
     if (!arity) throw new ExpressionError(`Unknown function "${fn}".`);
     const args: Node[] = [];
     if (!this.isOp(')')) {

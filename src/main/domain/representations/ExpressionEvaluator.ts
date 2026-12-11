@@ -1,19 +1,24 @@
 import { ExpressionError } from './ExpressionError.ts';
-import { EXPRESSION_LIMITS, type Node, type Scope, type Value } from './expressionSyntax.ts';
+import { EXPRESSION_LIMITS, type Node, own, type Scope, type StepBudget, type Value } from './expressionSyntax.ts';
 
 const RAD = Math.PI / 180;
 
 export class ExpressionEvaluator {
-  private steps = 0;
+  private readonly budget: StepBudget;
+
+  constructor(budget: StepBudget = { steps: 0 }) {
+    this.budget = budget;
+  }
 
   run(node: Node, scope: Scope): Value {
-    if (++this.steps > EXPRESSION_LIMITS.steps) throw new ExpressionError('The calculation takes too many steps.');
+    if (++this.budget.steps > EXPRESSION_LIMITS.steps)
+      throw new ExpressionError('The calculation takes too many steps.');
     switch (node.t) {
       case 'num':
       case 'str':
         return node.v;
       case 'id': {
-        const v = scope[node.name];
+        const v = own(scope, node.name);
         if (v === undefined) throw new ExpressionError(`Unknown name "${node.name}".`);
         return v;
       }

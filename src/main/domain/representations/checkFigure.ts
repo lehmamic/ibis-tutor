@@ -6,23 +6,30 @@ export const ANSWER_ALL = 'Beantworte alle Felder in der Darstellung.';
 const FRACTION_HINT = 'Schreib einen Bruch, zum Beispiel 3/4.';
 const EPSILON = 1e-6;
 
+const ownEntries = (parsed: object): FigureAnswers => Object.assign(Object.create(null) as FigureAnswers, parsed);
+
 export function readFigureAnswers(given: string): FigureAnswers | null {
   try {
     const parsed: unknown = JSON.parse(given);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as FigureAnswers) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? ownEntries(parsed) : null;
   } catch {
     // Why silent: an answer that is not JSON is simply not a complete figure answer.
     return null;
   }
 }
 
-const isBlank = (v: FieldAnswer | undefined) =>
-  v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+const isBlank = (f: Field, v: FieldAnswer | undefined) =>
+  v === undefined ||
+  v === null ||
+  (typeof v === 'string' && !v.trim()) ||
+  (Array.isArray(v) && v.length < (f.shape.kind === 'segment' ? 2 : 1));
 
 export function missingFields(scene: Scene, given: string): string[] {
-  const answers = readFigureAnswers(given) ?? {};
+  const answers = readFigureAnswers(given) ?? ownEntries({});
   return scene.fields
-    .filter((f) => f.expected.kind !== 'regions-count' && f.expected.kind !== 'regions-ids' && isBlank(answers[f.id]))
+    .filter(
+      (f) => f.expected.kind !== 'regions-count' && f.expected.kind !== 'regions-ids' && isBlank(f, answers[f.id]),
+    )
     .map((f) => f.label);
 }
 

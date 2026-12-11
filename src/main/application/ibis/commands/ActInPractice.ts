@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { TutorAction } from '../../../../shared/contracts/inputs.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { ANSWER_LENGTH } from '../../../domain/practice/checkTaskAnswer.ts';
 import type { IPracticeEpisode } from '../../abstractions/IIbisSessions.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { NO_PRACTICE, submitAnswer } from '../../practice/submitAnswer.ts';
@@ -38,7 +39,7 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
   }
 
   private async act(kidId: string, episode: IPracticeEpisode, action: TutorAction): Promise<void> {
-    if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, 200), action.shownId);
+    if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, ANSWER_LENGTH), action.shownId);
     if (action.type === 'help') return this.help(kidId, episode);
     if (action.type === 'next') return this.moveOn(kidId, episode);
     if (action.type === 'message') {

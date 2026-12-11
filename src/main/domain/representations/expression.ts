@@ -1,10 +1,10 @@
 import { ExpressionError } from './ExpressionError.ts';
 import { ExpressionEvaluator } from './ExpressionEvaluator.ts';
 import { ExpressionParser } from './ExpressionParser.ts';
-import { EXPRESSION_LIMITS, type Node, type Scope, tokens, type Value } from './expressionSyntax.ts';
+import { EXPRESSION_LIMITS, type Node, type Scope, type StepBudget, tokens, type Value } from './expressionSyntax.ts';
 
 export { ExpressionError } from './ExpressionError.ts';
-export { EXPRESSION_LIMITS, FUNCTION_NAMES, type Scope, type Value } from './expressionSyntax.ts';
+export { EXPRESSION_LIMITS, FUNCTION_NAMES, type Scope, type StepBudget, type Value } from './expressionSyntax.ts';
 
 export type Expression = Node;
 
@@ -38,12 +38,12 @@ export function namesIn(node: Expression, bound: ReadonlySet<string> = new Set()
   }
 }
 
-export function evaluate(expression: Expression, scope: Scope): Value {
-  return new ExpressionEvaluator().run(expression, scope);
+export function evaluate(expression: Expression, scope: Scope, budget?: StepBudget): Value {
+  return new ExpressionEvaluator(budget).run(expression, scope);
 }
 
-export function evaluateNumber(expression: Expression, scope: Scope): number {
-  return new ExpressionEvaluator().num(expression, scope);
+export function evaluateNumber(expression: Expression, scope: Scope, budget?: StepBudget): number {
+  return new ExpressionEvaluator(budget).num(expression, scope);
 }
 
 export function formatNumber(n: number): string {
@@ -63,8 +63,8 @@ export function placeholders(text: string): string[] {
   return [...text.matchAll(PLACEHOLDER)].map((m) => m[1]);
 }
 
-export function interpolate(text: string, scope: Scope): string {
-  return text.replace(PLACEHOLDER, (_, src: string) => formatValue(evaluate(parseExpression(src), scope)));
+export function interpolate(text: string, scope: Scope, budget?: StepBudget): string {
+  return text.replace(PLACEHOLDER, (_, src: string) => formatValue(evaluate(parseExpression(src), scope, budget)));
 }
 
 const TEX_PLACEHOLDER = /#\{([^{}]*)\}/g;
@@ -73,6 +73,6 @@ export function texPlaceholders(tex: string): string[] {
   return [...tex.matchAll(TEX_PLACEHOLDER)].map((m) => m[1]);
 }
 
-export function interpolateTex(tex: string, scope: Scope): string {
-  return tex.replace(TEX_PLACEHOLDER, (_, src: string) => formatValue(evaluate(parseExpression(src), scope)));
+export function interpolateTex(tex: string, scope: Scope, budget?: StepBudget): string {
+  return tex.replace(TEX_PLACEHOLDER, (_, src: string) => formatValue(evaluate(parseExpression(src), scope, budget)));
 }

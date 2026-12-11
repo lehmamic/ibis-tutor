@@ -7,6 +7,7 @@ import {
   interpolateTex,
   parseExpression,
   type Scope,
+  type StepBudget,
 } from './expression.ts';
 import {
   apply,
@@ -56,6 +57,7 @@ export class SceneResolver {
   private readonly items: Primitive[] = [];
   private readonly fields: Field[] = [];
   private iterations = 0;
+  private readonly budget: StepBudget = { steps: 0 };
 
   scene(template: RepresentationTemplate, values: ParamValues): Scene {
     const scope = this.scope(template, values);
@@ -79,7 +81,7 @@ export class SceneResolver {
   private scope(template: RepresentationTemplate, values: ParamValues): Scope {
     const scope: Record<string, number | string | readonly number[]> = { ...values };
     for (const [name, src] of Object.entries(template.let ?? {}))
-      scope[name] = this.guard(`let.${name}`, () => evaluate(parseExpression(src), scope));
+      scope[name] = this.guard(`let.${name}`, () => evaluate(parseExpression(src), scope, this.budget));
     return scope;
   }
 
@@ -94,7 +96,7 @@ export class SceneResolver {
 
   private num(v: Num, scope: Scope, at: string): number {
     if (typeof v === 'number') return v;
-    return this.guard(at, () => evaluateNumber(parseExpression(v), scope));
+    return this.guard(at, () => evaluateNumber(parseExpression(v), scope, this.budget));
   }
 
   private point(p: Point, scope: Scope, at: string): XY {
@@ -106,13 +108,13 @@ export class SceneResolver {
   }
 
   private tex(src: string, scope: Scope, at: string): string {
-    const tex = this.guard(at, () => interpolateTex(src, scope));
+    const tex = this.guard(at, () => interpolateTex(src, scope, this.budget));
     if (/[<>]/.test(tex)) throw new RepresentationError(`${at}: formulas may not contain < or >; use \\lt and \\gt.`);
     return tex;
   }
 
   private text(src: string, scope: Scope, at: string): string {
-    const text = this.guard(at, () => interpolate(src, scope));
+    const text = this.guard(at, () => interpolate(src, scope, this.budget));
     if (/[<>]/.test(text)) throw new RepresentationError(`${at}: texts may not contain < or >.`);
     return text;
   }
@@ -267,6 +269,7 @@ export class SceneResolver {
     const normal: XY = [dy / len, -dx / len];
     const style = this.style(b, scope, m, at);
     for (let i = 0; i <= n; i++) {
+      if (++this.iterations > SCENE_LIMITS.iterations) throw new RepresentationError(`${at}: too many ticks.`);
       const s = { ...scope, i, n };
       if (b.skip !== undefined && this.num(b.skip, s, `${at}.skip`) !== 0) continue;
       const p: XY = [from[0] + (dx * i) / n, from[1] + (dy * i) / n];

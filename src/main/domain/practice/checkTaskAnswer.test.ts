@@ -33,3 +33,9 @@ test('an incomplete answer does not count and says what is missing', () => {
   assert.equal(unansweredHint({ kind: 'word', solutions: ['x'] }, ' '), WRITE_SOMETHING);
   assert.equal(unansweredHint({ kind: 'choice', solutions: ['x'] }, ''), null);
 });
+
+test('a stored figure that no longer resolves is checked as plain text instead of crashing', () => {
+  const broken = { ...figureTask, representation: { template: {}, values: {} } as never };
+  assert.equal(checkTaskAnswer(broken, 'A = 6').ok, true);
+  assert.equal(unansweredHint(broken, ''), WRITE_SOMETHING);
+});

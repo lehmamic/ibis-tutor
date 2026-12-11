@@ -163,3 +163,35 @@ test('sceneOf gives null for a stored template that no longer resolves', () => {
   assert.equal(sceneOf({ template, values: { a: 99 } }), null);
   assert.equal(sceneOf({ template, values: { a: 3 } })?.items.length, 1);
 });
+
+test('an inherited name in a text is unknown, and values may not name inherited members', () => {
+  assert.throws(() => scene({ draw: [{ type: 'text', at: [0, 10], text: 'Uhr {constructor}' }] }), RepresentationError);
+  assert.throws(
+    () =>
+      scene({ draw: [{ type: 'line', from: [0, 0], to: [1, 0] }] }, { constructor: 1 } as unknown as Record<
+        string,
+        number
+      >),
+    RepresentationError,
+  );
+});
+
+test('one figure has one calculation budget, ticks included', () => {
+  const started = Date.now();
+  assert.throws(
+    () =>
+      scene({
+        draw: [
+          {
+            type: 'group',
+            repeat: { count: 200 },
+            items: [
+              { type: 'ticks', from: [0, 10], to: [100, 10], count: 1000, length: 1, skip: 'sum(j, 0, 200, j) > 0' },
+            ],
+          },
+        ],
+      }),
+    RepresentationError,
+  );
+  assert.ok(Date.now() - started < 2000);
+});

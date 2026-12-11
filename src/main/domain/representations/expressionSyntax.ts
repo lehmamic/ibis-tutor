@@ -1,6 +1,11 @@
 import { ExpressionError } from './ExpressionError.ts';
 
 export type Value = number | string | readonly number[];
+export const own = <T>(table: Readonly<Record<string, T>>, key: unknown): T | undefined =>
+  typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined;
+
+export type StepBudget = { steps: number };
+
 export type Scope = Readonly<Record<string, Value>>;
 
 export const EXPRESSION_LIMITS = { length: 300, depth: 30, steps: 100_000, sumRange: 200, text: 160 } as const;

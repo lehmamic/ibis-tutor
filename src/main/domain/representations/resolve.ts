@@ -1,5 +1,7 @@
+import { own } from './expressionSyntax.ts';
 import { RepresentationError } from './RepresentationError.ts';
 import { SceneResolver } from './SceneResolver.ts';
+import { cleanTemplate } from './template.ts';
 import type { Param, ParamValues, Representation, Scene } from './types.ts';
 
 export { onCircle, SCENE_LIMITS } from './geometry.ts';
@@ -9,7 +11,7 @@ export function checkValues(params: Readonly<Record<string, Param>>, values: unk
     throw new RepresentationError('"values" must be an object with a value for every param.');
   const given = values as Record<string, unknown>;
   for (const key of Object.keys(given))
-    if (!params[key]) throw new RepresentationError(`values.${key}: the template has no such param.`);
+    if (!own(params, key)) throw new RepresentationError(`values.${key}: the template has no such param.`);
   return Object.fromEntries(
     Object.entries(params).map(([name, p]) => [name, checkValue(p, given[name], `values.${name}`)]),
   );
@@ -41,9 +43,11 @@ export function resolveRepresentation(representation: Representation): Scene {
   return new SceneResolver().scene(representation.template, values);
 }
 
-export function sceneOf(representation: Representation): Scene | null {
+export function sceneOf(representation: unknown): Scene | null {
+  if (!representation || typeof representation !== 'object') return null;
+  const { template, values } = representation as { template?: unknown; values?: unknown };
   try {
-    return resolveRepresentation(representation);
+    return resolveRepresentation({ template: cleanTemplate(template), values: values as ParamValues });
   } catch (e) {
     // Why silent: a stored template that no longer resolves is shown without its figure instead of breaking the page.
     if (e instanceof RepresentationError) return null;

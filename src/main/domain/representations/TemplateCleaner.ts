@@ -1,6 +1,7 @@
 // Why any: a template comes from Claude as untrusted JSON; it is rebuilt here field by field from known keys only.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { placeholders } from './expression.ts';
+import { own } from './expressionSyntax.ts';
 import { RepresentationError } from './RepresentationError.ts';
 import {
   ANSWERS,
@@ -99,7 +100,7 @@ export class TemplateCleaner {
     if (entries.length > TEMPLATE_LIMITS.lets) throw new RepresentationError('Too many "let" values.');
     return Object.fromEntries(
       entries.map(([name, e]) => {
-        if (params[name]) throw new RepresentationError(`let.${name}: a param has the same name.`);
+        if (own(params, name)) throw new RepresentationError(`let.${name}: a param has the same name.`);
         return [checkName(name), expr(e, `let.${name}`)];
       }),
     );
@@ -110,7 +111,7 @@ export class TemplateCleaner {
   }
 
   private draw(b: any, where: string, depth: number): DrawBlock {
-    const spec = isObject(b) ? DRAW[b.type] : undefined;
+    const spec = isObject(b) ? own(DRAW, b.type) : undefined;
     if (!spec)
       throw new RepresentationError(`${where}: unknown block "${b?.type}". Known: ${Object.keys(DRAW).join(', ')}.`);
     this.count(where);
@@ -128,7 +129,7 @@ export class TemplateCleaner {
   }
 
   private answer(a: any, where: string): AnswerBlock {
-    const spec = isObject(a) ? ANSWERS[a.type] : undefined;
+    const spec = isObject(a) ? own(ANSWERS, a.type) : undefined;
     if (!spec)
       throw new RepresentationError(
         `${where}: unknown answer "${a?.type}". Known: ${Object.keys(ANSWERS).join(', ')}.`,

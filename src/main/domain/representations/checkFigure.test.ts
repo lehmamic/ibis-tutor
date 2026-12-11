@@ -67,3 +67,21 @@ test('missing fields are found before checking, and no JSON is no answer', () =>
   assert.deepEqual(missingFields(scene, JSON.stringify({ n: '1.5' })), ['B', 'C', 'Zeiger', 'Strecke']);
   assert.deepEqual(checkFigure(scene, 'hallo'), { ok: false, hint: ANSWER_ALL });
 });
+
+test('a segment with one end is missing, and answer ids never reach inherited members', () => {
+  const half = JSON.stringify({ ...right, s: [[0, 0]] });
+  assert.deepEqual(missingFields(scene, half), ['Strecke']);
+  assert.deepEqual(missingFields(scene, JSON.stringify(right)), []);
+  const named = resolveRepresentation({
+    template: cleanTemplate({
+      name: 'T',
+      size: [40, 20],
+      alt: 'Bild',
+      draw: [{ type: 'line', from: [0, 0], to: [1, 0] }],
+      answers: [{ type: 'input', id: 'toString', at: [20, 10], kind: 'number', answer: 2 }],
+    }),
+    values: {},
+  });
+  assert.deepEqual(missingFields(named, '{}'), ['toString']);
+  assert.equal(checkFigure(named, '{}').ok, false);
+});

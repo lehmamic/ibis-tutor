@@ -4,14 +4,14 @@ import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { Session, SessionTask } from '../kids/types.ts';
 import { checkNumber, type CheckResult, checkWord, simplify } from '../practice/checkAnswer.ts';
-import { checkTaskAnswer } from '../practice/checkTaskAnswer.ts';
+import { ANSWER_LENGTH, checkTaskAnswer } from '../practice/checkTaskAnswer.ts';
 import { starsFor } from '../practice/Practice.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
 export const SHEET_TASKS = { min: 4, max: 20 } as const;
 export const SHEET_TITLE_LENGTH = 80;
-export const READ_LENGTH = 600;
+export const READ_LENGTH = 120;
 export const SHEET_FOCUS = { items: 10, length: 60 } as const;
 
 // Why no I, O, 0, 1: they look alike in handwriting.
@@ -26,6 +26,15 @@ export function freeCode(used: ReadonlySet<string>, random: () => number = Math.
 }
 
 const baseId = (t: Task) => t.id.replace(/~w\d+$/, '');
+
+function readText(value: unknown, task: Task | undefined): string {
+  if (task?.kind !== 'representation')
+    return String(value ?? '')
+      .trim()
+      .slice(0, READ_LENGTH);
+  const text = value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+  return text.trim().slice(0, ANSWER_LENGTH);
+}
 
 function judge(t: Task, read: string): CheckResult {
   if (t.kind === 'representation') return checkTaskAnswer(t, read);
@@ -119,9 +128,7 @@ export class Worksheet extends Entity {
     for (const raw of Array.isArray(a.items) ? a.items : []) {
       const n = Number((raw as { n?: unknown })?.n);
       if (!Number.isInteger(n) || n < 1 || n > sheet.tasks.length || out.has(n)) continue;
-      const read = String((raw as { read?: unknown }).read ?? '')
-        .trim()
-        .slice(0, READ_LENGTH);
+      const read = readText((raw as { read?: unknown }).read, sheet.tasks[n - 1]);
       const unsure = (raw as { unsure?: unknown }).unsure === true;
       if (unsure) {
         out.set(n, { n, read, correct: null });

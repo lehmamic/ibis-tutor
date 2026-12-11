@@ -1,4 +1,5 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import { sceneOf } from '../../domain/representations/resolve.ts';
 
 type Entry = Record<string, unknown>;
 const isObject = (x: unknown): x is Entry => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -51,7 +52,14 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     ),
   'words.json': (v) => list(v, (w) => strings(w, 'id', 'subject', 'question', 'answer')),
   'tasks.json': (v) =>
-    list(v, (t) => strings(t, 'id', 'subject') && Array.isArray(t.question) && Array.isArray(t.solutions)),
+    list(
+      v,
+      (t) =>
+        strings(t, 'id', 'subject') &&
+        Array.isArray(t.question) &&
+        Array.isArray(t.solutions) &&
+        (t.representation === undefined || sceneOf(t.representation) !== null),
+    ),
   // Why "file": an entry from before migration v7 had one "file" instead of the "files" list.
   'material.json': (v) =>
     list(

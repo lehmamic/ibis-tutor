@@ -930,7 +930,8 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 | Area | Rule |
 |---|---|
 | Separate worlds | The renderer runs with `contextIsolation` and `sandbox`. It can only call the functions in `window.ibis`. |
-| Input checks | The main process checks IDs, file names and images. An SVG from Claude is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`. |
+| Input checks | The main process checks IDs, file names and images. A stored SVG (avatars, older task graphics) is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`. |
+| Figures from Claude | Claude sends no SVG for tasks, only representation templates. The domain rebuilds them from known keys, refuses markup in texts and unknown formula commands, and limits blocks, repeats and calculation steps per figure. Formulas are rendered by KaTeX as MathML with `trust: false` ([Representations](#representations)). |
 | Content Security Policy | In the packaged app, the page may only load its own code. |
 
 ### Parents' lock

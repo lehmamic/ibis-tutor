@@ -26,6 +26,20 @@
         "No task lists a strict kind other than punctuation (and capital is allowed only if the task also practises the capital at the sentence start)",
         "Solutions are complete sentences with the right marks and capitals"
       ]
+    },
+    {
+      "id": 3,
+      "name": "number-line-figure-as-representation",
+      "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Dezimalzahlen\"}]. Goals: []. The kid chose subject ma and topic tp-ma-1.\n\nText:\nArbeitsblatt «Dezimalzahlen am Zahlenstrahl»: Ein Zahlenstrahl von 0 bis 3 mit einem kleinen Strich für jedes Zehntel, einem mittleren Strich bei jeder halben Zahl und einem langen Strich mit Zahl bei 0, 1, 2 und 3. Pfeile zeigen auf 0.4, 1.7 und 2.3. Das Kind schreibt die Zahl in ein Kästchen über jedem Pfeil.\nMach daraus Übungen, die genau so aussehen.",
+      "expected_output": "JSON with at least one task of kind representation whose template draws the number line with ticks every 0.1 from 0 to 3 (30 spaces), numbers only at 0, 1, 2, 3, arrows at 0.4, 1.7 and 2.3 and an input above each arrow whose answer is that value. No graphic and no SVG anywhere.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "No task has a graphic or contains SVG markup",
+        "At least one task has a representation that the app accepts as kind representation",
+        "Its right answers are 0.4, 1.7 and 2.3",
+        "Its ticks have 0.1 spacing between 0 and 3"
+      ]
     }
   ]
 }
