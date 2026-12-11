@@ -6,7 +6,10 @@ import { OpenPageCommand } from './OpenPage.ts';
 
 test('Ibis opens known pages only, and none during a practice', async () => {
   const w = ibisWorld();
-  await assert.rejects(w.tool(OpenPageCommand, { page: 'secret' }), /Unknown page/);
+  await assert.rejects(
+    w.tool(OpenPageCommand, { page: 'secret' as never }),
+    /page: Invalid option: expected one of "today"|"plan"/,
+  );
   assert.equal(await w.tool(OpenPageCommand, { page: 'plan', focus: 'g-1' }), 'Opened plan.');
   assert.deepEqual(w.talk.pages, [{ page: 'plan', focus: 'g-1' }]);
   await w.start();

@@ -4,14 +4,14 @@ import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts
 import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
-import { type DueWord, findSubject, listDueWords } from '../library.ts';
+import { DEFAULT_WORDS, type DueWord, findSubject, listDueWords, MAX_WORDS } from '../library.ts';
 
 export const listDueWordsArgs = {
   subjectId: z.string(),
   stepId: z.string().optional(),
   goalId: z.string().optional(),
   topicId: z.string().optional(),
-  limit: z.number().int().min(1).max(30).optional(),
+  limit: z.number().int().min(1).max(MAX_WORDS).default(DEFAULT_WORDS),
 };
 
 const schema = z.object({ kidId, token: token.optional(), ...listDueWordsArgs });

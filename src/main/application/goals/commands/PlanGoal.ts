@@ -1,19 +1,16 @@
 import { z } from 'zod';
 
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
+import { STEP_MINUTES } from '../../../domain/goals/stepMinutes.ts';
 import { type PlanStepProps, STEP_KINDS } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
+import { boundedList, filledText, kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
-import { FOCUS_LENGTH, focusWords, validatePlan } from '../planRules.ts';
+import { FOCUS_LENGTH, FOCUS_WORDS, focusWords, validatePlan } from '../planRules.ts';
 import { stepTopicOf } from '../stepTopics.ts';
 
 const MAX_STEPS = 30;
-const clip = (s: unknown, n: number) =>
-  String(s ?? '')
-    .trim()
-    .slice(0, n);
 
 export const planGoalArgs = {
   goalId: requiredText(60),
@@ -21,11 +18,11 @@ export const planGoalArgs = {
     .array(
       z.object({
         date: requiredText(10),
-        minutes: z.number(),
+        minutes: z.number().int().min(STEP_MINUTES.min).max(STEP_MINUTES.max),
         kind: strictOneOf(STEP_KINDS),
         title: requiredText(80),
-        focus: z.array(z.string()).optional(),
-        topicId: z.string().optional(),
+        focus: boundedList(FOCUS_WORDS, FOCUS_LENGTH),
+        topicId: filledText(60),
       }),
     )
     .max(MAX_STEPS),
@@ -51,12 +48,12 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
     const today = this.deps.clock.today();
     const settings = await this.deps.planSettings.read(kidId);
     const topics = (await this.deps.topics.load(kidId)).list();
-    const topicOf = (id: unknown): string | undefined => {
-      if (id === undefined || id === '') return undefined;
-      const topicId = stepTopicOf(topics, goal.state, typeof id === 'string' ? id : undefined);
+    const topicOf = (id: string | undefined): string | undefined => {
+      if (id === undefined) return undefined;
+      const topicId = stepTopicOf(topics, goal.state, id);
       if (!topicId)
         throw new Error(
-          `Unknown topic ${String(id)} for this goal: its topicIds are [${goal.topicIds.join(', ')}]. Use one of them, add the topic with update_goal topicIds first, or leave topicId out for a step over the whole subject.`,
+          `Unknown topic ${id} for this goal: its topicIds are [${goal.topicIds.join(', ')}]. Use one of them, add the topic with update_goal topicIds first, or leave topicId out for a step over the whole subject.`,
         );
       return topicId;
     };
@@ -67,10 +64,10 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         goalId,
         subject: goal.subject,
         date: s.date,
-        minutes: Math.round(Number(s.minutes)),
+        minutes: s.minutes,
         kind: s.kind,
         title: s.title,
-        focus: focusWords((s.focus || []).map((f) => clip(f, FOCUS_LENGTH))),
+        focus: focusWords(s.focus),
         ...(topicId ? { topicId } : {}),
         status: 'open',
       };

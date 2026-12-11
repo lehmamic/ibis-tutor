@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token } from '../../schemas.ts';
-import { clip } from '../clip.ts';
+import { kidId, requiredText, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 
-export const writeNoteArgs = { text: z.string() };
+export const writeNoteArgs = { text: requiredText(500) };
 
 const schema = z.object({ kidId, token, args: z.object(writeNoteArgs) });
 type Input = z.output<typeof schema>;
@@ -23,8 +22,7 @@ export class WriteNoteCommandHandler implements RequestHandler<Input, string> {
 
   async handle({ kidId, token, args }: Input): Promise<string> {
     const talk = this.deps.ibis.talk(token, kidId);
-    const text = clip(args.text, 500);
-    if (!text) throw new Error('Empty note.');
+    const { text } = args;
     await this.deps.journal.append(kidId, { kind: 'talk', text });
     await talk.noted();
     return 'Saved in the journal.';

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Profile } from '../../../domain/kids/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, optionalText } from '../../schemas.ts';
-import { checkAvatar } from '../avatar.ts';
+import { avatar } from '../avatarSchema.ts';
 import type { KidDeps } from '../KidDeps.ts';
 
 const PARENTS_FIELDS = ['age', 'grade', 'about', 'maxMinutes'] as const;
@@ -11,7 +11,7 @@ const PARENTS_FIELDS = ['age', 'grade', 'about', 'maxMinutes'] as const;
 const schema = z.object({
   kidId,
   nickname: optionalText(20),
-  avatar: z.unknown().optional(),
+  avatar,
   age: z.unknown().optional(),
   grade: optionalText(30),
   about: optionalText(200),
@@ -36,10 +36,7 @@ export class UpdateProfileCommandHandler implements RequestHandler<Input, Profil
   async handle(input: Input): Promise<Profile> {
     const profile = await this.deps.profiles.load(input.kidId);
     const allowEmptyNickname = this.deps.mode.isAdults() && this.deps.mode.isAdultProfile(input.kidId);
-    profile.change(
-      { ...input, avatar: input.avatar === undefined ? undefined : checkAvatar(input.avatar) },
-      { allowEmptyNickname },
-    );
+    profile.change(input, { allowEmptyNickname });
     return profile.state;
   }
 }

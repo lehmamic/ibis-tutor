@@ -1,5 +1,7 @@
 import { addDays, daysBetween, toDate } from '../../../shared/contracts/dates.ts';
 import type { Appointment, Goal, PlanStep, StepKind } from '../../../shared/views/goals.ts';
+import { clampStepMinutes, STEP_MINUTES } from '../../domain/goals/stepMinutes.ts';
+import { DATE } from '../../domain/goals/types.ts';
 
 export const FOCUS_WORDS = 5;
 export const FOCUS_LENGTH = 60;
@@ -13,7 +15,6 @@ export const focusWords = (words: readonly string[]): string[] =>
 const limitFocus = (text: string | undefined): string[] => focusWords(text ? text.split(/[;,\n]/) : []);
 
 export const MAX_STEPS = 30;
-export const STEP_MINUTES = { min: 5, max: 60 };
 
 type Rules = { today: string; maxMinutes: number; freeDays: number[]; dayLimits?: Record<string, number> };
 const limitOf = (r: Rules, date: string) => Math.min(r.maxMinutes, r.dayLimits?.[date] ?? r.maxMinutes);
@@ -29,7 +30,7 @@ export function validatePlan(
   for (const s of [...steps, ...otherSteps.filter((o) => o.status === 'open')])
     perDay[s.date] = (perDay[s.date] || 0) + s.minutes;
   for (const s of steps) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date)) {
+    if (!DATE.test(s.date)) {
       errors.push(`"${s.title}": the date must look like 2026-12-04.`);
       continue;
     }
@@ -115,7 +116,7 @@ export function homeworkStep(a: Appointment): PlanStep {
     id: 'hw-' + a.id,
     subject: a.subject,
     date: addDays(a.date, -1),
-    minutes: Math.min(60, Math.max(5, Number(a.minutes) || 15)),
+    minutes: clampStepMinutes(a.minutes),
     kind: 'homework',
     title: a.title,
     focus: [],

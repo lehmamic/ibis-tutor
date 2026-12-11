@@ -24,10 +24,11 @@ import { closeRun, type JobActivity, nextProgress } from '../../domain/material/
 import type { Job, JobOutcome, JobRun } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { jsonFromText } from '../claude/claude.ts';
+import { materialPages } from '../material/FileMaterialStore.ts';
 import { kidExists, kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
 import { PROFILE_GONE } from './JsonJobRepository.ts';
-import { materialPages, materialTime } from './pdfPages.ts';
+import { materialTime } from './pdfPages.ts';
 import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
 
 export type JobRunnerDeps = {

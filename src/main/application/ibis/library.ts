@@ -7,7 +7,7 @@ import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, PracticeScope, ScopeItem, TopicProps } from '../../domain/topics/types.ts';
 import type { PracticeContent, PracticeSubject } from '../abstractions/IPracticeRecord.ts';
 
-export type TaskFilter = { topic?: string; level?: number; limit?: number };
+export type TaskFilter = { topic?: string; level?: number; limit: number };
 
 export type ListedTask = {
   id: string;
@@ -25,9 +25,10 @@ export type TaskList = { subjectLevel: number; topics: string[]; tasks: ListedTa
 
 export type DueWord = { id: string; german: string; box: number | null; last: string | null };
 
-const MAX_TASKS = 60;
-const DEFAULT_TASKS = 30;
-const MAX_WORDS = 30;
+export const MAX_TASKS = 60;
+export const DEFAULT_TASKS = 30;
+export const MAX_WORDS = 30;
+export const DEFAULT_WORDS = 10;
 
 export const plainText = (q: QuestionPart[]): string => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');
 
@@ -71,7 +72,7 @@ export function listTasks(
   return {
     subjectLevel: subject.level,
     topics: [...new Set(own.map((t) => t.topic))],
-    tasks: list.slice(0, Math.min(MAX_TASKS, filter.limit || DEFAULT_TASKS)).map((t) => ({
+    tasks: list.slice(0, filter.limit).map((t) => ({
       id: t.id,
       ...(t.topicId ? { topicId: canonical(topics, t.topicId)?.id } : {}),
       topic: t.topic,
@@ -93,7 +94,7 @@ export function listDueWords(
   topics: readonly TopicProps[],
   subjectId: string,
   today: string,
-  limit = 10,
+  limit: number,
   scope?: PracticeScope,
 ): DueWord[] {
   const inTopic = scopeFilter(topics, scope, 'word');
@@ -101,7 +102,7 @@ export function listDueWords(
     content.words.filter((w) => w.subject === subjectId && inTopic(w)),
     content.cards,
     today,
-    Math.min(MAX_WORDS, limit),
+    limit,
     daysBetween,
   );
   return due.map((w) => ({

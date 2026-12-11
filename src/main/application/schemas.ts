@@ -1,60 +1,59 @@
 import { z } from 'zod';
 
+import { DATE } from '../domain/goals/types.ts';
+
 // Why clip instead of refuse: the window always sent clipped values; only a broken kid id is refused.
 // Why meta: the MCP tools take these shapes too, so Claude sees the type while the window stays lenient.
 const STRING = { type: 'string' } as const;
 const STRINGS = { type: 'array', items: STRING } as const;
+export const clip = (value: unknown, n: number): string =>
+  String(value ?? '')
+    .trim()
+    .slice(0, n);
+
 export const kidId = z.string().regex(/^[a-z0-9-]{1,40}$/, 'a kid id has 1–40 lowercase letters, digits or dashes');
 
 export const text = (n: number) =>
   z
     .unknown()
     .optional()
-    .transform((v) =>
-      String(v ?? '')
-        .trim()
-        .slice(0, n),
-    )
-    .meta(STRING);
+    .transform((v) => clip(v, n))
+    .meta({ ...STRING, maxLength: n });
 
 export const optionalText = (n: number) =>
   z
     .unknown()
     .optional()
-    .transform((v) =>
-      v === undefined
-        ? undefined
-        : String(v ?? '')
-            .trim()
-            .slice(0, n),
-    )
-    .meta(STRING);
+    .transform((v) => (v === undefined ? undefined : clip(v, n)))
+    .meta({ ...STRING, maxLength: n });
 
 export const filledText = (n: number) =>
   z
     .unknown()
     .optional()
-    .transform(
-      (v) =>
-        String(v ?? '')
-          .trim()
-          .slice(0, n) || undefined,
-    )
-    .meta(STRING);
+    .transform((v) => clip(v, n) || undefined)
+    .meta({ ...STRING, maxLength: n });
+
+export const textOr = (n: number, fallback: string) =>
+  text(n)
+    .transform((v) => v || fallback)
+    .meta({ ...STRING, maxLength: n });
+
+// Why ignore instead of refuse: the window and Claude always got the default for a date that is no YYYY-MM-DD.
+export const optionalDate = filledText(10)
+  .transform((v) => (v && DATE.test(v) ? v : undefined))
+  .meta({ ...STRING, format: 'date' });
+
+export const count = z
+  .unknown()
+  .transform((v) => Math.max(0, Math.round(Number(v)) || 0))
+  .meta({ type: 'integer', minimum: 0 });
 
 export const optionalList = (max: number, n: number) =>
   z
     .unknown()
     .optional()
-    .transform((v) =>
-      Array.isArray(v)
-        ? v.slice(0, max).map((t) =>
-            String(t ?? '')
-              .trim()
-              .slice(0, n),
-          )
-        : undefined,
-    )
+    .transform((v) => (Array.isArray(v) ? v.slice(0, max).map((t) => clip(t, n)) : undefined))
     .meta({ ...STRINGS, maxItems: max });
 export const filledList = (max: number, n: number) =>
   optionalList(max, n)
@@ -77,8 +76,26 @@ export const requiredText = (n: number) =>
   z
     .string()
     .trim()
-    .min(1)
-    .transform((s) => s.slice(0, n));
+    .min(1, 'must not be empty')
+    .transform((s) => s.slice(0, n))
+    .meta({ ...STRING, minLength: 1, maxLength: n });
+
+// Why refuse instead of clip: Claude meant every item, so a longer list is a mistake it should see and fix.
+export const boundedList = (max: number, n: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((v, ctx) => {
+      if (v !== undefined && !Array.isArray(v)) {
+        ctx.addIssue({ code: 'custom', message: 'must be a list' });
+        return z.NEVER;
+      }
+      const items = (v ?? []).map((t) => clip(t, n)).filter(Boolean);
+      if (items.length <= max) return items;
+      ctx.addIssue({ code: 'custom', message: `at most ${max} items` });
+      return z.NEVER;
+    })
+    .meta({ ...STRINGS, maxItems: max, items: { ...STRING, maxLength: n } });
 
 export const strictOneOf = <const T extends readonly [string, ...string[]]>(values: T) => z.enum(values);
 

@@ -6,7 +6,7 @@ import type { Job } from '../../domain/material/types.ts';
 import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
 import { cleanName } from '../../domain/topics/Topic.ts';
 import type { TopicBook } from '../../domain/topics/TopicBook.ts';
-const clip = (text: string, n: number) => text.trim().slice(0, n);
+import { clip } from '../schemas.ts';
 
 export const claudeText = (n: number) =>
   z

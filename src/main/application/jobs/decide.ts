@@ -25,7 +25,7 @@ export async function decideJob(
     return true;
   }
   if (!job.state.subjectId) {
-    if (!newSubject?.name.trim()) throw new KidError(NEEDS_SUBJECT);
+    if (!newSubject?.name) throw new KidError(NEEDS_SUBJECT);
     const subject = (await deps.subjects.load(kidId)).findOrMake(newSubject, true, SUBJECT_PALETTE);
     job.giveSubject(subject.id, subject.name);
   }

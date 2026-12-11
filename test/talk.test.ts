@@ -270,6 +270,26 @@ test('the talk tools show the types of the command shapes to Claude', async () =
   assert.deepEqual([...stepRequired].sort(), ['date', 'kind', 'minutes', 'title']);
 });
 
+test('the talk tools show Claude the limits that the schemas check', async () => {
+  const tools = Object.fromEntries((await client.listTools()).tools.map((t) => [t.name, t.inputSchema]));
+  const props = (name: string) => tools[name].properties as Record<string, Record<string, unknown>>;
+  assert.equal(props('say').text.maxLength, 500);
+  assert.equal(props('say').text.minLength, 1);
+  assert.equal(props('say').options.maxItems, 4);
+  assert.deepEqual(tools.say.required, ['text']);
+  assert.equal(props('note').text.maxLength, 500);
+  assert.deepEqual(props('open_page').page.enum, ['today', 'plan', 'practice', 'material', 'subjects']);
+  assert.equal(props('open_page').focus.maxLength, 60);
+  assert.equal(props('ask_days').to.format, 'date');
+  const step = (props('plan_goal').steps.items as { properties: Record<string, Record<string, unknown>> }).properties;
+  assert.equal(step.minutes.minimum, 5);
+  assert.equal(step.minutes.maximum, 60);
+  assert.equal(step.focus.maxItems, 5);
+  assert.equal(props('list_tasks').limit.maximum, 60);
+  assert.equal(props('list_tasks').limit.default, 30);
+  assert.equal(props('list_due_words').limit.maximum, 30);
+});
+
 test('a talk tool refuses a wrong argument instead of guessing', async () => {
   const before = await storage.readKidFile(KID, 'goals.json', []);
   const wrongKind = await call('add_goal', { title: 'Wörter', subject: 'fr', kind: 'Exam' });
@@ -338,6 +358,7 @@ test('talk tools: say, note and pages are checked', async () => {
   );
   assert.deepEqual(host.view().messages.at(-1)?.options, ['Zusammen planen', 'Mach du']);
   assert.equal((await call('say', { text: 'x', options: ['1', '2', '3', '4', '5'] })).error, true);
+  assert.equal((await call('say', { text: 'x', options: '["Ja","Nein"]' })).error, true, 'options must be a list');
   assert.equal((await call('open_page', { page: 'secret' })).error, true);
   assert.equal((await call('open_page', { page: 'plan', focus: 's-1' })).error, false);
   assert.deepEqual(pages, ['plan:s-1']);

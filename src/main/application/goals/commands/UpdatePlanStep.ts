@@ -5,7 +5,7 @@ import type { PlanStepProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { RuleError } from '../../../domain/RuleError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { filledText, kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
+import { count, filledText, kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { validatePlan } from '../planRules.ts';
 import { stepTopicOf } from '../stepTopics.ts';
@@ -23,8 +23,8 @@ const schema = z.object({
   ...updateStepArgs,
   result: z
     .object({
-      right: z.unknown(),
-      total: z.unknown(),
+      right: count,
+      total: count,
       sessionFile: z.string().optional(),
       worksheetId: z.string().optional(),
     })
@@ -33,8 +33,6 @@ const schema = z.object({
 type Input = z.output<typeof schema>;
 
 export const UpdatePlanStepCommand = defineCommand<PlanStepProps>()('UpdatePlanStep', schema);
-
-const count = (n: unknown) => Math.max(0, Number(n) || 0);
 
 export class UpdatePlanStepCommandHandler implements RequestHandler<Input, PlanStepProps> {
   private readonly deps: GoalDeps;
@@ -74,8 +72,8 @@ export class UpdatePlanStepCommandHandler implements RequestHandler<Input, PlanS
         ...(result
           ? {
               result: {
-                right: count(result.right),
-                total: count(result.total),
+                right: result.right,
+                total: result.total,
                 sessionFile: result.sessionFile,
                 worksheetId: result.worksheetId,
               },

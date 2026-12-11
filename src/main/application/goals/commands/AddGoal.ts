@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { Actor } from '../../abstractions/ICurrentActor.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { filledText, kidId, list, requiredText, strictOneOf, token } from '../../schemas.ts';
+import { kidId, list, optionalDate, requiredText, strictOneOf, token } from '../../schemas.ts';
 import { type AddedGoal, addGoal } from '../addGoal.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { aimArg, scopeArgs } from '../scopeArgs.ts';
@@ -12,7 +12,7 @@ export const addGoalArgs = {
   title: requiredText(80),
   subject: requiredText(20),
   kind: strictOneOf(['exam', 'topic']),
-  date: filledText(10),
+  date: optionalDate,
   aim: aimArg,
   scope: scopeArgs.optional(),
 };
