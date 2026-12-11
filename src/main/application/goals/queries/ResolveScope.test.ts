@@ -136,3 +136,21 @@ test('two goals over the same words store no learning state of their own', async
     );
   assert.equal(w.files().goals.length, 2);
 });
+
+test('editing only the date keeps a resolved limit, even when its material is gone meanwhile', async () => {
+  const w = world();
+  const { goal } = await w.as('ibis').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'Voci',
+    subject: 'fr',
+    kind: 'exam',
+    date: '2026-12-12',
+    scope: { topicIds: ['tp-u2'], limit },
+  });
+  w.materials.files.splice(
+    w.materials.files.findIndex((m) => m.id === 'm-72'),
+    1,
+  );
+  const moved = await w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, date: '2026-12-14' });
+  assert.deepEqual(moved.scope.limit, limit);
+});

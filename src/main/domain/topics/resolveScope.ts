@@ -71,6 +71,7 @@ export function resolveScope(facts: ScopeFacts): ScopeResolution {
   const tagCounts = countBy(words, tasks, tagOf);
   const hitTags = [...countBy(hitWords, hitTasks, tagOf).keys()];
   const candidates = materialCounts(words, tasks);
+  const hitMaterials = materialCounts(hitWords, hitTasks);
   const askedMaterials = limit?.materialIds ?? [];
   const askedTags = limit?.tags ?? [];
   return {
@@ -78,7 +79,7 @@ export function resolveScope(facts: ScopeFacts): ScopeResolution {
     resolved: isResolved(limit),
     words: hitWords.length,
     tasks: hitTasks.length,
-    materials: materialCounts(hitWords, hitTasks),
+    materials: hitMaterials,
     tags: limit?.tags ? hitTags : [],
     candidates: {
       materials: candidates.slice(0, MAX_CANDIDATES),
@@ -86,9 +87,9 @@ export function resolveScope(facts: ScopeFacts): ScopeResolution {
     },
     gaps: {
       materialIds: askedMaterials.filter(
-        (id) => own.some((m) => m.materialId === id) && !candidates.some((m) => m.materialId === id),
+        (id) => own.some((m) => m.materialId === id) && !hitMaterials.some((m) => m.materialId === id),
       ),
-      tags: askedTags.filter((t) => ![...tagCounts.keys()].some((have) => sameName(have, t))),
+      tags: askedTags.filter((t) => !hitTags.some((have) => sameName(have, t))),
       unknownMaterialIds: askedMaterials.filter((id) => !own.some((m) => m.materialId === id)),
       empty: isResolved(limit) && hitWords.length + hitTasks.length === 0,
     },

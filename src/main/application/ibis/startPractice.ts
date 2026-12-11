@@ -19,6 +19,9 @@ type Chosen = ResolvedPracticeStart<Subject>;
 const nothingToPractise = (names: string) =>
   `Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`;
 
+const NOTHING_IN_LIMIT =
+  'Mit der Eingrenzung dieses Ziels gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.';
+
 // Why: the scope is never widened by itself: an empty scope is said, and the kid chooses the whole subject.
 function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeContent): void {
   const { subject, scope, step } = c;
@@ -30,7 +33,7 @@ function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeConte
     .map((id) => topics.find((t) => t.id === id)?.name)
     .filter(Boolean)
     .join(', ');
-  throw new KidError(nothingToPractise(names));
+  throw new KidError(names || !scope.limit ? nothingToPractise(names) : NOTHING_IN_LIMIT);
 }
 
 function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', covers: string): string {

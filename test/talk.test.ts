@@ -626,12 +626,25 @@ test('start_practice hands the panel to the practice, also for one topic', async
     },
     { id: 'g-w', title: 'Alles', subject: 'fr', kind: 'topic', scope: { topicIds: [] }, status: 'active', created: '' },
     { id: 'g-x', title: 'Weg', subject: 'fr', kind: 'topic', scope: { topicIds: [] }, status: 'dropped', created: '' },
+    {
+      id: 'g-l',
+      title: 'Eingegrenzt',
+      subject: 'fr',
+      kind: 'exam',
+      scope: { topicIds: [], limit: { text: 'nur S. 12', materialIds: ['m-gone'] } },
+      status: 'active',
+      created: '',
+    },
   ]);
   await ibis.startPractice(KID, { goalId: 'g-t' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
   await ibis.startPractice(KID, { goalId: 'g-w' });
   assert.equal(host.view().practice?.topicId, undefined);
   await assert.rejects(ibis.startPractice(KID, { goalId: 'g-x' }), /Ziel gibt es nicht mehr/);
+  await assert.rejects(
+    ibis.startPractice(KID, { goalId: 'g-l' }),
+    /Mit der Eingrenzung dieses Ziels gibt es noch nichts zum Üben/,
+  );
   await assert.rejects(ibis.startPractice(KID, { goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
   await ibis.startPractice(KID, { goalId: 'g-x', topicId: 'tp-a' });
   assert.equal(host.view().practice?.topicId, 'tp-a');

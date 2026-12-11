@@ -59,7 +59,9 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
       : subjectScope(before, subject, goal.topicIds);
     const limit = input.scope?.limit && limitChange(input.scope.limit);
     const scope = goal.scopeAfter({ subject: input.subject, topicIds: given, ...(limit ? { limit } : {}) });
-    const check = await checkChangedScope(this.deps, kidId, subject, scope, before, isResolved(limit));
+    const check = input.scope
+      ? await checkChangedScope(this.deps, kidId, subject, scope, before, isResolved(limit))
+      : 'ok';
     const fresh = withNames(
       before,
       subject,

@@ -842,7 +842,8 @@ A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
 - Only a resolved limit narrows (`isResolved`, `inLimit` in `domain/topics/scope.ts`): AND across the filters, OR inside one; a word task counts as a word.
 - An open limit (text only) narrows nothing yet. The goal card says «Ibis prüft die Eingrenzung noch», and the event tells Ibis to resolve it.
 - A limit that matches nothing, or a part of it that matches nothing, is refused (`checkLimit` in `domain/topics/resolveScope.ts`). Ibis reports a gap; the app never widens it to the topic.
-- New words from the child drop the resolution (`Goal.scopeAfter`). A change of topics or subject keeps it only if it still holds something; otherwise it is open again.
+- New words from the child and a change of subject drop the resolution (`Goal.scopeAfter`). A change of topics keeps it only if it still holds everything it names; otherwise it is open again.
+- An edit without `scope` (title, date, aim) leaves the limit as it is. Why: only a change of the scope may reopen it, so the resolution never widens by itself.
 - Two goals may share words or tasks. Why: learning state (cards, sessions, levels) lives on the content, never on the goal, so practising once counts for both.
 - Migration v9 moves `topicIds` into `scope.topicIds` and the old free lines (`topics`) into an open `scope.limit.text`, so Ibis resolves them.
 - Migration v9 also moves «kann ich / unsicher / neu» kept under a free line to the id of the topic the line names; levels under other lines go.

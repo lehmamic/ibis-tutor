@@ -447,7 +447,7 @@ function ScopeFields({
           value={limit}
           maxLength={200}
           onChange={(e) => onLimit(e.target.value)}
-          placeholder={kind === 'exam' ? 'z.B. nur Voci S. 72–73' : 'z.B. nur Stellenwerte'}
+          placeholder={kind === 'exam' ? 'z.B. nur Wörter S. 10–11' : 'z.B. nur Stellenwerte'}
         />
         <Muted $small>Was genau dazugehört, in deinen Worten. Ibis zeigt dir, was das ist, und fragt dich.</Muted>
       </Field>
@@ -457,7 +457,7 @@ function ScopeFields({
           value={aim}
           maxLength={160}
           onChange={(e) => onAim(e.target.value)}
-          placeholder="z.B. Ich kann alle Wörter von S. 72–73 mit Begleiter schreiben."
+          placeholder="z.B. Ich kann alle Wörter von S. 10–11 richtig schreiben."
         />
         <Muted $small>Ibis kann dir einen Satz vorschlagen.</Muted>
       </Field>

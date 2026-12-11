@@ -41,7 +41,7 @@ export const limitChange = (limit: LimitArgs): LimitChange => {
   if (!limit.text && Object.keys(change).length > 1)
     throw new RuleError(
       'Schreib die Eingrenzung in deinen Worten auf.',
-      "A limit needs text: the kid's own words (for example «nur Voci S. 72–73»). Put them in limit.text.",
+      "A limit needs text: the kid's own words (for example «nur Wörter S. 10–11»). Put them in limit.text.",
     );
   return change;
 };

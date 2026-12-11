@@ -51,11 +51,19 @@ test('«nur Voci S. 72–73»: only the words of that material, said with its ti
 
 test('a part that matches nothing in the topics is a gap, never widened, and cannot be saved', () => {
   const r = resolveScope(facts({ text: 'S. 72 und Farben', materialIds: ['m-72', 'm-10'], tags: ['Couleurs'] }));
-  assert.deepEqual(r.gaps, { materialIds: ['m-10'], tags: ['Couleurs'], unknownMaterialIds: [], empty: true });
+  assert.deepEqual(r.gaps, { materialIds: ['m-72', 'm-10'], tags: ['Couleurs'], unknownMaterialIds: [], empty: true });
   assert.throws(
     () => checkLimit(r),
-    (e) => e instanceof RuleError && /m-10, Couleurs/.test(e.message),
+    (e) => e instanceof RuleError && /m-72, m-10, Couleurs/.test(e.message),
   );
+});
+
+test('a material or tag that holds nothing under the other filters is a gap, even when the rest holds something', () => {
+  const r = resolveScope(facts({ text: 'nur Wörter', kinds: ['words'], materialIds: ['m-72', 'm-80'] }));
+  assert.deepEqual([r.words, r.gaps.materialIds, r.gaps.empty], [2, ['m-80'], false]);
+  assert.throws(() => checkLimit(r), /m-80/);
+  const tagged = resolveScope(facts({ text: 'Verben', materialIds: ['m-72'], tags: ['Famille', 'Verbes'] }));
+  assert.deepEqual([tagged.gaps.tags, tagged.gaps.empty], [['Verbes'], false]);
 });
 
 test('unknown material and a limit that leaves nothing are refused', () => {

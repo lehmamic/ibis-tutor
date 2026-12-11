@@ -65,9 +65,8 @@ export const goalScope: Migration = {
     } catch {
       return;
     }
-    for (const kid of kids) {
-      const goals = await migrateKid(path.join(home, 'kids', kid));
-      if (goals) log(`${kid}: ${goals} goal(s) got a scope`);
-    }
+    let goals = 0;
+    for (const kid of kids) goals += await migrateKid(path.join(home, 'kids', kid));
+    if (goals) log(`${goals} goal(s) got a scope`);
   },
 };
