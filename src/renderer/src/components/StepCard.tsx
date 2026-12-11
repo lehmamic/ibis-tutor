@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import { daysBetween, inDays, pretty, today } from '../../../shared/contracts/dates.ts';
-import { ALONE_KINDS } from '../../../shared/contracts/plan.ts';
-import { type PlanStep, type StepKind } from '../../../shared/views/goals.ts';
+import { type StepKind } from '../../../shared/views/goals.ts';
+import type { PlanStepView } from '../../../shared/views/plan.ts';
 import type { ScopeUse } from '../../../shared/views/practiceScopes.ts';
 import { startTutor } from '../pages/Tutor.tsx';
 import { goTo, ibis, useKid } from '../store.tsx';
@@ -54,7 +54,7 @@ export function StepCard({
   editable = false,
   focus = false,
 }: {
-  step: PlanStep;
+  step: PlanStepView;
   showDate?: boolean;
   editable?: boolean;
   focus?: boolean;
@@ -65,7 +65,8 @@ export function StepCard({
   const subject = subjects.find((s) => s.id === step.subject);
   const done = step.status === 'done';
   const sheet = worksheets.find((w) => w.stepId === step.id);
-  const late = step.status === 'open' && daysBetween(step.date, today()) > 0;
+  const { late } = step;
+  const { open, onPaper, canPrint, withIbisOrAlone, ways } = step.actions;
 
   const run = (work: () => Promise<unknown>) => async () => {
     setBusy(true);
@@ -81,8 +82,6 @@ export function StepCard({
   };
   const update = (change: Parameters<typeof ibis.updateStep>[2]) =>
     run(() => ibis.updateStep(profile.id, step.id, change));
-  const onPaper =
-    step.kind === 'worksheet' || (step.medium === 'paper' && step.kind !== 'flashcards' && step.kind !== 'homework');
   const area = scopes.steps[step.id];
   const scope = area?.topicIds ?? [];
   const names = scope
@@ -91,19 +90,6 @@ export function StepCard({
     .join(', ');
   const [wide, setWide] = useState(false);
   const onScreen: ScopeUse = step.kind === 'flashcards' ? 'flashcards' : 'screen';
-  const canPrint =
-    !done && step.status !== 'skipped' && !onPaper && (step.kind === 'practice' || step.kind === 'review');
-  // Why every way the menu offers: none may fail on a thin scope without the card saying so.
-  const ways: ScopeUse[] =
-    step.kind === 'homework'
-      ? []
-      : onPaper
-        ? ['sheet']
-        : step.kind === 'practiceTest'
-          ? step.medium === 'screen'
-            ? ['screen']
-            : ['sheet', 'screen']
-          : [onScreen, ...(canPrint ? ['sheet' as const] : [])];
   const thin = ways.filter((u) => area?.ways[u].thin);
   const widen = thin.filter((u) => area?.ways[u].widen);
   const wideFor = (use: ScopeUse) => wide && widen.includes(use);
@@ -131,7 +117,6 @@ export function StepCard({
       setMaking(false);
     }
   });
-  const open = !done && step.status !== 'skipped';
   const focusItems = [...new Set(step.focus.map(tidy).filter(Boolean))];
   const [moving, setMoving] = useState(false);
   const moveBox = useRef<HTMLDivElement>(null);
@@ -154,7 +139,7 @@ export function StepCard({
       </Pill>
     ) : (
       <>
-        {ALONE_KINDS.includes(step.kind) && !onPaper && (
+        {withIbisOrAlone && (
           <>
             <Button disabled={busy} onClick={withIbis()}>
               <Icon of={Sparkles} size={18} /> Mit Ibis

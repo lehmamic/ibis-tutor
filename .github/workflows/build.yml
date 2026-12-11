@@ -3,6 +3,8 @@ name: Build
 
 on:
   pull_request:
+    # Why labeled: adding the label full-build starts a run with the full universal build.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -19,8 +21,98 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            # Why HEAD^1: the pull request's merge commit; its first parent is the base branch.
+            files=$(git diff --name-only HEAD^1 HEAD)
+            code=false
+            while IFS= read -r file; do
+              # Why */* before *.md: Markdown in claude-plugin/ and .agents/ ships inside the app.
+              case "$file" in
+                docs/*) ;;
+                */*) code=true ;;
+                *.md) ;;
+                *) code=true ;;
+              esac
+            done <<<"$files"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changed: $code"
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run typecheck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Why no --cache: typed rules read other files, so a cached result can hide a new error.
+      - run: npm run lint
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ github.sha }}
+          restore-keys: prettier-
+      - run: npm run format:check
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm test
+
+  pack-smoke:
+    name: Pack (smoke, mac arm64)
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request' && needs.changes.outputs.code == 'true' &&
+      !contains(github.event.pull_request.labels.*.name, 'full-build')
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          electron-cache: 'true'
+      # Why --dir and one architecture: it only shows that packing works; nobody installs it.
+      - run: npm run pack:smoke -- --mac --arm64 --publish never
+      - run: test -d "release/mac-arm64/Ibis Tutor.app"
+
+  package:
     name: Build (${{ matrix.name }})
+    needs: [typecheck, lint, format, test]
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-build')
     strategy:
       fail-fast: false
       matrix:
@@ -37,16 +129,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
+          electron-cache: 'true'
 
       - name: No signing on this system yet
         if: ${{ inputs.sign && runner.os != 'macOS' }}
@@ -101,3 +186,18 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
+
+  all-checks:
+    name: All checks
+    if: always()
+    needs: [changes, typecheck, lint, format, test, pack-smoke, package]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ "$FAILED" = true ]; then
+            echo "::error::At least one job failed or was cancelled."
+            exit 1
+          fi
+          echo "All jobs passed or were not needed."

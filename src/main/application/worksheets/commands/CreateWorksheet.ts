@@ -31,7 +31,8 @@ export class CreateWorksheetCommandHandler implements RequestHandler<Input, Work
   async handle(input: Input): Promise<WorksheetRecord> {
     const { kidId, ...sheetFor } = input;
     const sheet = await sheetByRule(this.deps, kidId, sheetFor);
-    this.deps.opener.open(this.deps.files.pdfPath(kidId, sheet.state.id));
+    const pdf = this.deps.files.pdfPath(kidId, sheet.state.id);
+    await this.deps.afterCommit.run(kidId, () => this.deps.opener.open(pdf));
     return sheet.state;
   }
 }

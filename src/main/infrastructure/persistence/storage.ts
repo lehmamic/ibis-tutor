@@ -105,7 +105,7 @@ export async function writeJson(file: string, content: unknown): Promise<void> {
 // Why its own temp name per write: two writes of the same file never share a half written temporary file.
 export async function writeFileAtomic(
   file: string,
-  data: string,
+  data: string | Uint8Array,
   folders: 'make' | 'only-last' = 'make',
 ): Promise<void> {
   if (folders === 'make') await fs.mkdir(path.dirname(file), { recursive: true });

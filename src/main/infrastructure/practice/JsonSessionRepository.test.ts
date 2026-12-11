@@ -62,3 +62,23 @@ test('a clarified task is added to the saved session on commit', async () => {
   const saved = JSON.parse(await fs.readFile(path.join(folder(), file), 'utf8')) as Session;
   assert.deepEqual([saved.total, saved.correct, saved.stars, saved.tasks.length], [2, 2, 30, 2]);
 });
+
+test('a session with an id gets a fixed file, so adding it again overwrites it', async () => {
+  const repo = new JsonSessionRepository();
+  for (const subject of ['ma', 'de']) {
+    repo.begin(KID);
+    assert.equal(
+      repo.add(KID, session(subject), '2026-12-08T09:00:00.000Z-alone'),
+      '2026-12-08T09-00-00-000Z-alone.json',
+    );
+    await repo.commit(KID);
+    repo.end(KID);
+  }
+  const saved = JSON.parse(
+    await fs.readFile(path.join(folder(), '2026-12-08T09-00-00-000Z-alone.json'), 'utf8'),
+  ) as Session;
+  assert.equal(saved.subject, 'de');
+  repo.begin(KID);
+  assert.throws(() => repo.add(KID, session('ma'), '../profile'), /Invalid session id/);
+  repo.end(KID);
+});

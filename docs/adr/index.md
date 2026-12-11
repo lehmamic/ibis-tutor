@@ -18,3 +18,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-010](010-ibis-practice-steps-raise-no-events.md) | The steps of a practice with Ibis raise no events either | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-011](011-teach-workspace-is-the-subject.md) | The teach workspace is the subject and lives in the app | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-012](012-one-mission-per-subject.md) | One mission per subject, exams are stages | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-013](013-app-feedback-raises-no-events.md) | App feedback raises no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

@@ -29,6 +29,8 @@ import {
   GetTopicStatsQueryHandler,
 } from '../../src/main/application/topics/queries/GetTopicStats.ts';
 import type { TopicDeps } from '../../src/main/application/topics/TopicDeps.ts';
+import { FlashcardDeck } from '../../src/main/domain/progress/FlashcardDeck.ts';
+import type { Cards } from '../../src/main/domain/progress/flashcards.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import type { Task } from '../../src/shared/views/content.ts';
@@ -86,10 +88,12 @@ export function addMaterial(
 export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const world = goalDeps(options);
   const content = new InMemoryContent();
+  const cards: Cards = {};
   const deps: TopicDeps = {
     topics: world.topics,
     goals: world.goals,
     content: content.repository,
+    flashcards: { read: async (kidId) => FlashcardDeck.restore(kidId, cards) },
     worksheets: content.worksheets,
     practices: content.practices,
     sessions: content.sessionRepository,
@@ -103,7 +107,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     new ContentFollowsTopicMerge(content.repository, content.jobRepository),
     new GoalsFollowTopicMerge(world.goals),
   ];
-  return { ...world, content, topicDeps: deps, eventHandlers };
+  return { ...world, content, cards, topicDeps: deps, eventHandlers };
 }
 
 export function topicMediator() {

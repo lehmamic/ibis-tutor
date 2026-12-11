@@ -1,6 +1,6 @@
+export type MaterialUpload = { name: string; bytes: ArrayBuffer };
+
+// Why add, not save: the files are written when the command saves, so a failed upload leaves no file.
 export interface IMaterialStore {
-  saveUpload(
-    kidId: string,
-    files: { name: string; bytes: ArrayBuffer }[],
-  ): Promise<{ names: string[]; remove(): Promise<void> }>;
+  addUpload(kidId: string, files: MaterialUpload[]): string[];
 }

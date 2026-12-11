@@ -3,11 +3,11 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { failed } from '../../shared/contracts/api.ts';
 import { DEFAULT_WEEK_START } from '../../shared/contracts/settings.ts';
 import type { Task, Word } from '../../shared/views/content.ts';
-import type { Appointment, DayTimes, Goal, PlanStep } from '../../shared/views/goals.ts';
+import type { Appointment } from '../../shared/views/goals.ts';
 import type { IbisView } from '../../shared/views/ibis.ts';
-import type { Cards, Profile, Session, Subject } from '../../shared/views/kids.ts';
+import type { Profile, SessionView, Subject } from '../../shared/views/kids.ts';
 import type { InboxJob, MaterialEntry } from '../../shared/views/material.ts';
-import type { TodaySummary } from '../../shared/views/plan.ts';
+import type { PlanGoalView, PlanStepView, PlanView } from '../../shared/views/plan.ts';
 import type { PracticeScopesView } from '../../shared/views/practiceScopes.ts';
 import type { SettingsView } from '../../shared/views/settings.ts';
 import type { Topic, TopicsView } from '../../shared/views/topics.ts';
@@ -25,22 +25,21 @@ type KidData = {
   profile: Profile;
   subjects: Subject[];
   appointments: Appointment[];
-  cards: Cards;
   words: Word[];
   tasks: Task[];
-  sessions: Session[];
+  sessions: SessionView[];
+  recentRate: number | null;
   inbox: InboxJob[];
-  goals: Goal[];
-  plan: PlanStep[];
+  goals: PlanGoalView[];
+  plan: PlanStepView[];
+  planView: PlanView;
   worksheets: WorksheetListItem[];
-  days: DayTimes;
   topics: Topic[];
   allTopics: Topic[];
   liveId: Record<string, string>;
   material: MaterialEntry[];
   stats: TopicStatsView;
   scopes: PracticeScopesView;
-  today: TodaySummary;
   loads: number;
 };
 
@@ -52,7 +51,20 @@ type KidStore = KidData & {
 
 const NO_TOPICS: TopicsView = { all: [], live: [], liveId: {} };
 const NO_SCOPES: PracticeScopesView = { steps: {}, goals: {}, topics: {}, subjects: {} };
-const NO_TODAY: TodaySummary = { level: 1, rest: 0, week: [] };
+const NO_PLAN: PlanView = {
+  steps: [],
+  goals: [],
+  appointments: [],
+  homework: [],
+  nextExams: {},
+  freeSteps: [],
+  today: { date: '', steps: [], late: [], next: [], openMinutes: 0 },
+  week: [],
+  calendar: [],
+  level: 1,
+  rest: 0,
+  starsPerLevel: 1,
+};
 
 const KidContext = createContext<KidStore | null>(null);
 
@@ -66,43 +78,21 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [
-      profile,
-      subjects,
-      appointments,
-      cards,
-      words,
-      tasks,
-      sessions,
-      inbox,
-      goals,
-      plan,
-      worksheets,
-      days,
-      topics,
-      material,
-      stats,
-      scopes,
-      today,
-    ] = await Promise.all([
-      ibis.read(kidId, 'profile.json', null as unknown as Profile),
-      ibis.read(kidId, 'subjects.json', []),
-      ibis.read(kidId, 'appointments.json', []),
-      ibis.read(kidId, 'flashcards.json', {}),
-      ibis.read(kidId, 'words.json', []),
-      ibis.read(kidId, 'tasks.json', []),
-      ibis.recentSessions(kidId),
-      ibis.inbox(kidId),
-      ibis.read(kidId, 'goals.json', []),
-      ibis.read(kidId, 'plan.json', []),
-      ibis.listWorksheets(kidId),
-      ibis.read(kidId, 'days.json', {}),
-      ibis.topics(kidId),
-      ibis.materialList(kidId),
-      ibis.topicStats(kidId),
-      ibis.practiceScopes(kidId),
-      ibis.todaySummary(kidId),
-    ]);
+    const [profile, subjects, words, tasks, sessions, inbox, worksheets, topics, material, stats, scopes, plan] =
+      await Promise.all([
+        ibis.read(kidId, 'profile.json', null as unknown as Profile),
+        ibis.read(kidId, 'subjects.json', []),
+        ibis.read(kidId, 'words.json', []),
+        ibis.read(kidId, 'tasks.json', []),
+        ibis.recentSessions(kidId),
+        ibis.inbox(kidId),
+        ibis.listWorksheets(kidId),
+        ibis.topics(kidId),
+        ibis.materialList(kidId),
+        ibis.topicStats(kidId),
+        ibis.practiceScopes(kidId),
+        ibis.planView(kidId),
+      ]);
     // Why: no checks here; the engine room checks every file when it reads it (shared/normalize.ts).
     setData((previous) => {
       const lastTopics: TopicsView = previous
@@ -110,26 +100,29 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
         : NO_TOPICS;
       // Why: a failed read keeps what was shown, so a short hiccup does not empty every topic and scope.
       const topicView = failed(topics) ? lastTopics : topics;
+      const planView = failed(plan) ? (previous?.planView ?? NO_PLAN) : plan;
+      const recent = failed(sessions)
+        ? { sessions: previous?.sessions ?? [], rate: previous?.recentRate ?? null }
+        : sessions;
       return {
         profile,
         subjects,
-        appointments,
-        cards,
+        appointments: planView.appointments,
         words,
         tasks,
-        sessions,
+        sessions: recent.sessions,
+        recentRate: recent.rate,
         inbox,
-        goals,
-        plan,
+        goals: planView.goals,
+        plan: planView.steps,
+        planView,
         worksheets,
-        days,
         topics: topicView.live,
         allTopics: topicView.all,
         liveId: topicView.liveId,
         material,
         stats: failed(stats) ? {} : stats,
         scopes: failed(scopes) ? (previous?.scopes ?? NO_SCOPES) : scopes,
-        today: failed(today) ? (previous?.today ?? NO_TODAY) : today,
         loads: (previous?.loads ?? 0) + 1,
       };
     });

@@ -1,15 +1,70 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  nativeTheme,
+  shell,
+} from 'electron';
 
 import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
+import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
+import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
+import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
+import { startupTimeline } from '../system/StartupTimeline.ts';
 
-export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter {
+// Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
+const DARK_PAPER = '#0c1020';
+const LIGHT_PAPER = '#f4f5fa';
+
+const LOG_VIEWER_VIEW = 'log-viewer';
+
+type WindowSize = Pick<
+  BrowserWindowConstructorOptions,
+  'width' | 'height' | 'minWidth' | 'minHeight' | 'title' | 'icon'
+>;
+
+// Why one place: every window gets the preload bridge (window.ibis), so each must have exactly these guards.
+function guardedWindow(size: WindowSize): BrowserWindow {
+  const w = new BrowserWindow({
+    ...size,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_PAPER : LIGHT_PAPER,
+    webPreferences: {
+      preload: path.join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  w.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://') && !(devUrl && url.startsWith(devUrl))) e.preventDefault();
+  });
+  return w;
+}
+
+function loadRenderer(w: BrowserWindow, view: string): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) void w.loadURL(devUrl + '#' + view);
+  else void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: view });
+}
+
+export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer {
   #win: BrowserWindow | null = null;
+  #logViewer: BrowserWindow | null = null;
   readonly #icon: string;
   readonly #beforeRestart: () => void;
 
@@ -19,36 +74,41 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
   }
 
   openWindow(): void {
-    const w = new BrowserWindow({
+    const w = guardedWindow({
       width: 1280,
       height: 860,
       minWidth: 900,
       minHeight: 600,
       title: 'Ibis Tutor',
       icon: this.#icon,
-      backgroundColor: '#11141c',
-      webPreferences: {
-        preload: path.join(import.meta.dirname, '../preload/index.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      },
     });
     this.#win = w;
-    // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.
-    w.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith('https://')) void shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    const devUrl = process.env.ELECTRON_RENDERER_URL;
-    w.webContents.on('will-navigate', (e, url) => {
-      if (!url.startsWith('file://') && !(devUrl && url.startsWith(devUrl))) e.preventDefault();
-    });
-
-    if (devUrl) void w.loadURL(devUrl + '#' + (process.env.IBIS_VIEW || ''));
-    else
-      void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: process.env.IBIS_VIEW || '' });
+    w.once('ready-to-show', () => startupTimeline.mark('window.rendered'));
+    w.on('closed', () => this.#logViewer?.close());
+    loadRenderer(w, process.env.IBIS_VIEW || '');
     if (process.env.IBIS_SMOKE) smokeTest(w, process.env.IBIS_SMOKE);
+  }
+
+  showLogViewer(): void {
+    const open = this.#logViewer;
+    if (open && !open.isDestroyed()) {
+      if (open.isMinimized()) open.restore();
+      open.focus();
+      return;
+    }
+    const w = guardedWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 720,
+      minHeight: 480,
+      title: 'Protokoll',
+      icon: this.#icon,
+    });
+    this.#logViewer = w;
+    w.on('closed', () => {
+      if (this.#logViewer === w) this.#logViewer = null;
+    });
+    loadRenderer(w, LOG_VIEWER_VIEW);
   }
 
   send(channel: string, ...args: unknown[]): void {
@@ -99,6 +159,34 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
     if (!process.env.IBIS_SMOKE) void shell.openPath(file);
   }
 
+  async captureWindow(): Promise<Buffer | null> {
+    if (!this.#win || this.#win.isDestroyed()) return null;
+    const image = await this.#win.webContents.capturePage();
+    return image.isEmpty() ? null : image.toPNG();
+  }
+
+  osVersion(): string {
+    return process.getSystemVersion();
+  }
+
+  async copyImage(png: Buffer): Promise<void> {
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
+  }
+
+  async copyText(text: string): Promise<void> {
+    await clipboard.writeText(text);
+  }
+
+  // Why only this page: the URL is built from text the user typed, so nothing else may open from here.
+  async openIssue(url: string): Promise<void> {
+    if (!url.startsWith(ISSUE_PAGE + '?')) throw new Error('Not a GitHub issue URL of Ibis Tutor');
+    if (!process.env.IBIS_SMOKE) await shell.openExternal(url);
+  }
+
+  showFolder(folder: string): void {
+    if (!process.env.IBIS_SMOKE) void shell.openPath(folder);
+  }
+
   // Why: no scripts in the print window: the worksheet HTML carries texts written by Claude.
   async print(html: string): Promise<Buffer> {
     const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
@@ -133,5 +221,26 @@ function smokeTest(w: BrowserWindow, picture: string): void {
     await fs.writeFile(picture + '.log', errors.join('\n'));
     app.quit();
   };
-  w.webContents.once('did-finish-load', () => setTimeout(() => void capture(), 1500));
+  const loaded = new Promise<void>((resolve) =>
+    w.webContents.once('did-finish-load', () => setTimeout(resolve, SMOKE_SETTLE_MS)),
+  );
+  const dataLoaded = Promise.race([
+    startupTimeline.reached('renderer.dataLoaded'),
+    new Promise((resolve) => setTimeout(resolve, SMOKE_MAX_WAIT_MS)),
+  ]);
+  void Promise.all([loaded, dataLoaded]).then(async () => {
+    await writeStartupTimes(picture);
+    await capture();
+  });
+}
+
+const SMOKE_SETTLE_MS = 1500;
+const SMOKE_MAX_WAIT_MS = 10_000;
+const SUMMARY_MARKS = ['window.rendered', 'renderer.firstPaint', 'renderer.dataLoaded'];
+
+async function writeStartupTimes(picture: string): Promise<void> {
+  const marks = startupTimeline.marks();
+  await fs.writeFile(picture + '.startup.json', JSON.stringify(marks, null, 2));
+  const at = (event: string) => marks.find((m) => m.event === event)?.msSinceStart ?? '-';
+  process.stdout.write(`ibis startup: ${SUMMARY_MARKS.map((event) => `${event}=${at(event)}ms`).join(' ')}\n`);
 }

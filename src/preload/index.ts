@@ -44,6 +44,24 @@ const api = {
   reportError: ask('log:renderer'),
   openLog: ask('log:open'),
   saveLog: ask('log:save'),
+  markStartup: ask('log:startup'),
+  readLog: ask('log:read'),
+  openLogViewer: ask('log:viewer'),
+  prepareFeedback: ask('feedback:prepare'),
+  sendFeedback: ask('feedback:send'),
+  submitFeedback: ask('feedback:submit'),
+  feedbackDrafts: ask('feedback:drafts'),
+  feedbackDraft: ask('feedback:draft'),
+  discardFeedback: ask('feedback:discard'),
+  showFeedbackFiles: ask('feedback:show'),
+  copyFeedback: ask('feedback:copy'),
+  onMenu: (fn: (action: unknown) => void) => {
+    const listener = (_e: unknown, action: unknown) => fn(action);
+    ipcRenderer.on('menu', listener);
+    return () => {
+      ipcRenderer.removeListener('menu', listener);
+    };
+  },
   onUpdate: (fn: (view: unknown) => void) => {
     const listener = (_e: unknown, view: unknown) => fn(view);
     ipcRenderer.on('update', listener);
@@ -94,7 +112,7 @@ const api = {
   topicStats: ask('topics:stats'),
   topics: ask('topics:list'),
   practiceScopes: ask('topics:scopes'),
-  todaySummary: ask('today:summary'),
+  planView: ask('plan:view'),
   createWorksheet: ask('worksheets:create'),
   listWorksheets: ask('worksheets:list'),
   openWorksheet: ask('worksheets:open'),

@@ -16,6 +16,16 @@ export function setMathPython(python: MathPython | null): void {
   mathPython = python;
 }
 
+const ignore = (): void => {};
+let pathReady: Promise<void> = Promise.resolve();
+export function setPathReady(ready: Promise<unknown>): void {
+  pathReady = ready.then(ignore, ignore);
+}
+
+export function whenPathReady(): Promise<void> {
+  return pathReady;
+}
+
 export function commonArgs(
   tools: string[],
   allowed: string[],
@@ -86,7 +96,7 @@ const spawnCodeOf = (spawnError: SpawnError): string | undefined =>
 const startFailureText = (spawnError: SpawnError): string =>
   failureOf({ spawnError }) === 'notFound' ? NOT_INSTALLED : NOT_STARTING;
 
-export function askClaude({
+export async function askClaude({
   kind,
   instructions,
   prompt,
@@ -99,6 +109,7 @@ export function askClaude({
   logger,
 }: AskOptions): Promise<ClaudeAnswer> {
   const call = startCall(kind, model, logger);
+  await whenPathReady();
   return new Promise((resolve) => {
     let child: ChildProcessWithoutNullStreams | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined = undefined;

@@ -1,5 +1,6 @@
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
+import type { JobActions } from './jobActions.ts';
 
 export type MaterialFile = {
   id: string;
@@ -50,7 +51,7 @@ export type MaterialResult = {
   goals: string[];
 };
 
-export type InboxJob = Job & { newSubject: string };
+export type InboxJob = Job & { newSubject: string; actions: JobActions };
 
 export type Job = {
   id: string;

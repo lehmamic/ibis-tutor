@@ -14,6 +14,7 @@ export type Profile = {
   lastDay: string | null;
   badges: string[];
   created: string;
+  countedSessions?: string[];
 };
 
 export type Subject = {
@@ -25,9 +26,10 @@ export type Subject = {
   stumblingBlocks: string[];
   material: number;
   fromMaterial?: boolean;
+  levelSession?: string;
 };
 
-export type Cards = Record<string, { box: number; last: string | null }>;
+export type Cards = Record<string, { box: number; last: string | null; session?: string }>;
 
 export type SessionTask = {
   topic: string;
@@ -53,3 +55,7 @@ export type Session = {
   worksheetId?: string;
   topicId?: string;
 };
+
+export type SessionView = Session & { band: 'good' | 'ok' | 'weak' | null };
+
+export type RecentSessionsView = { sessions: SessionView[]; rate: number | null };

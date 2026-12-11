@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Profile } from '../../../shared/views/kids.ts';
 import { useDropdown } from '../lib/useDropdown.ts';
 import { useAdults, useKid } from '../store.tsx';
+import { useOpenFeedback } from './FeedbackHost.tsx';
 import {
   CalendarDays,
   ChevronDown,
@@ -11,6 +12,7 @@ import {
   ImageUp,
   Library,
   Lock,
+  MessageSquareWarning,
   Pencil,
   PencilLine,
   Settings,
@@ -40,10 +42,9 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
   const { profile, inbox } = useKid();
   const adults = useAdults();
   const menu = useDropdown();
-  // Why: adults approve nothing by hand, so they only count what could not be taken over or failed.
-  const waiting = inbox.filter((j) =>
-    adults ? j.kind !== 'worksheet-check' && (j.status === 'waiting' || j.status === 'failed') : j.status === 'waiting',
-  ).length;
+  const openFeedback = useOpenFeedback();
+  const giveFeedback = () => openFeedback({ kind: 'idea' });
+  const waiting = inbox.filter((j) => j.actions.waitsForParents).length;
   const choose = (action: () => void) => () => {
     menu.close();
     action();
@@ -65,6 +66,17 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
         {adults && (
           <NavLink href="#settings" aria-current={page === 'settings' ? 'page' : undefined}>
             <Icon of={Settings} /> Einstellungen
+          </NavLink>
+        )}
+        {adults && (
+          <NavLink
+            href="#feedback"
+            onClick={(e) => {
+              e.preventDefault();
+              giveFeedback();
+            }}
+          >
+            <Icon of={MessageSquareWarning} /> Feedback geben
           </NavLink>
         )}
       </nav>
@@ -99,6 +111,9 @@ export function Sidebar({ page, kids, onSwitchKid, onEditProfile, onParents }: P
               <hr />
               <button type="button" onClick={choose(onEditProfile)}>
                 <Icon of={Pencil} size={18} /> Profil bearbeiten
+              </button>
+              <button type="button" onClick={choose(giveFeedback)}>
+                <Icon of={MessageSquareWarning} size={18} /> Feedback geben
               </button>
             </Menu>
           )}

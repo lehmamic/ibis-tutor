@@ -1,12 +1,13 @@
-export type Card = { box: number; last: string | null };
+export type Card = { box: number; last: string | null; session?: string };
 export type Cards = Record<string, Card>;
 export type DaysBetween = (from: string, to: string) => number;
 
 export const REST_DAYS = [0, 1, 2, 3, 5, 8];
 
-export function cardAfter(cards: Cards, wordId: string, correct: boolean, today: string): Cards {
+export function cardAfter(cards: Cards, wordId: string, correct: boolean, today: string, session?: string): Cards {
   const card = cards[wordId] || { box: 0, last: null };
-  return { ...cards, [wordId]: { box: correct ? Math.min(5, card.box + 1) : 0, last: today } };
+  const box = correct ? Math.min(5, card.box + 1) : 0;
+  return { ...cards, [wordId]: { box, last: today, ...(session ? { session } : {}) } };
 }
 
 export const isDue = (card: Card | undefined, today: string, daysBetween: DaysBetween): boolean =>
@@ -29,3 +30,8 @@ export function dueWords<W extends { id: string }>(
     .sort((a, b) => box(a) - box(b));
   return [...due, ...fresh, ...rest].slice(0, count);
 }
+
+// Why box 2: a word answered right twice in a row, on two different days, counts as known.
+export const KNOWN_BOX = 2;
+
+export const isKnown = (card: Card | undefined): boolean => (card?.box ?? 0) >= KNOWN_BOX;

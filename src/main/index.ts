@@ -4,6 +4,7 @@ import path from 'node:path';
 import { app, ipcMain } from 'electron';
 
 import { fixPath } from './infrastructure/claude/shellPath.ts';
+import { installAppMenu } from './infrastructure/electron/appMenu.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
 import { FileLogFiles } from './infrastructure/logging/FileLogFiles.ts';
 import { loadLogKey } from './infrastructure/logging/logKey.ts';
@@ -12,6 +13,7 @@ import { configDir } from './infrastructure/persistence/location.ts';
 import { HOME } from './infrastructure/persistence/storage.ts';
 import { toolsEngine } from './infrastructure/setup/toolsEngine.ts';
 import { ElectronLogLogger } from './infrastructure/system/ElectronLogLogger.ts';
+import { startupTimeline } from './infrastructure/system/StartupTimeline.ts';
 import { updateEngine } from './infrastructure/updates/updateEngine.ts';
 import { plugIn, registerChannels, startApp, stopApp, stopIbis } from './presentation/compositionRoot.ts';
 
@@ -35,10 +37,12 @@ logger.info('startup', 'app.started', {
   arch: process.arch,
   electron: process.versions.electron,
   packaged: app.isPackaged,
+  msSinceStart: Math.round(performance.now()),
 });
 
+const shell = new ElectronShell(ICON, stopIbis);
 plugIn({
-  shell: new ElectronShell(ICON, stopIbis),
+  shell,
   toolsEngine: toolsEngine(),
   updateEngine: () => updateEngine(),
   log: { logger, files: new FileLogFiles(LOG_FOLDER), rememberKids: (ids) => redactor.rememberKids(ids) },
@@ -46,9 +50,11 @@ plugIn({
 registerChannels((channel, listener) => ipcMain.handle(channel, listener));
 
 void app.whenReady().then(async () => {
+  startupTimeline.mark('whenReady');
   // Why: an app started from the Finder lacks the terminal PATH and would not find "claude" in ~/.local/bin.
-  if (app.isPackaged) fixPath();
+  const pathReady = app.isPackaged ? readPath() : Promise.resolve();
   app.dock?.setIcon(ICON);
+  installAppMenu((action) => shell.send('menu', action));
   // Why: macOS takes the About icon from app.dock.setIcon; only Windows and Linux use iconPath.
   app.setAboutPanelOptions({
     applicationName: 'Ibis Tutor',
@@ -57,7 +63,13 @@ void app.whenReady().then(async () => {
     iconPath: ICON,
   });
   if (process.env.IBIS_ABOUT) setTimeout(() => app.showAboutPanel(), 1500);
-  await startApp(ROOT);
+  await startApp(ROOT, pathReady);
 });
+async function readPath(): Promise<void> {
+  const started = performance.now();
+  const { fromShell } = await fixPath();
+  startupTimeline.mark('path.ready', { durationMs: Math.round(performance.now() - started), fromShell });
+}
+
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => stopApp());

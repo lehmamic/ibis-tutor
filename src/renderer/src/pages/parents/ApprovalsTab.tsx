@@ -3,6 +3,7 @@ import { InboxList } from '../../components/InboxList.tsx';
 import { Avatar } from '../../components/Pictures.tsx';
 import { Muted, Row, Sheet, Stack } from '../../components/ui.styled.tsx';
 import { KidProvider, useKid } from '../../store.tsx';
+import { FeedbackDrafts } from './FeedbackDrafts.tsx';
 
 export function ApprovalsTab({ kids }: { kids: Profile[] }) {
   return (
@@ -11,6 +12,7 @@ export function ApprovalsTab({ kids }: { kids: Profile[] }) {
       <Muted $small>
         Was Claude aus Material macht, wartet hier. Erst nach deiner Freigabe kann das Kind damit üben.
       </Muted>
+      <FeedbackDrafts />
       {kids.map((k) => (
         <KidProvider key={k.id} kidId={k.id}>
           <KidInbox />
@@ -23,9 +25,7 @@ export function ApprovalsTab({ kids }: { kids: Profile[] }) {
 
 function KidInbox() {
   const { profile, inbox } = useKid();
-  const open = inbox.filter(
-    (j) => j.kind !== 'worksheet-check' && (j.status === 'waiting' || j.status === 'running' || j.status === 'failed'),
-  );
+  const open = inbox.filter((j) => j.actions.openForParents);
   return (
     <Sheet>
       <Row>

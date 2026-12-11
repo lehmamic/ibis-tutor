@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { excerptOfKeys, logExcerpt, MAX_EXCERPT_LINES, PROBLEMS_KEPT } from './logExcerpt.ts';
+import { parsedRecord, withKeys } from './logRecords.ts';
+
+const NOW = new Date('2026-12-10T10:00:00.000Z');
+const line = (minutesAgo: number, level: string, event: string, fields: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    t: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(),
+    level,
+    area: 'startup',
+    event,
+    fields,
+  });
+
+test('the excerpt keeps everything of the last ten minutes and older warnings and errors, in order', () => {
+  const excerpt = logExcerpt(
+    [
+      line(60, 'info', 'old.info'),
+      line(50, 'warn', 'old.warn', { step: 'x' }),
+      'not json',
+      '{"broken":',
+      line(5, 'info', 'recent.info', { durationMs: 12 }),
+      line(1, 'error', 'recent.error'),
+    ],
+    NOW,
+  );
+  assert.equal(
+    excerpt,
+    [
+      '2026-12-10T09:10:00.000Z WARN [startup] old.warn step=x',
+      '2026-12-10T09:55:00.000Z INFO [startup] recent.info durationMs=12',
+      '2026-12-10T09:59:00.000Z ERROR [startup] recent.error',
+    ].join('\n'),
+  );
+});
+
+test('only the newest old problems are kept, and the excerpt has a line limit', () => {
+  const old = Array.from({ length: PROBLEMS_KEPT + 5 }, (_, i) => line(100 - i, 'warn', `w${i}`));
+  const excerpt = logExcerpt(old, NOW).split('\n');
+  assert.equal(excerpt.length, PROBLEMS_KEPT);
+  assert.match(excerpt[0], /w5$/);
+  const many = Array.from({ length: MAX_EXCERPT_LINES + 50 }, (_, i) => line(5, 'info', `i${i}`));
+  const cut = logExcerpt(many, NOW).split('\n');
+  assert.equal(cut.length, MAX_EXCERPT_LINES);
+  assert.match(cut.at(-1)!, /i249$/);
+});
+
+test('a busy log never pushes the older problems out, and debug lines stay out', () => {
+  const busy = Array.from({ length: MAX_EXCERPT_LINES + 50 }, (_, i) => line(5, 'info', `i${i}`));
+  const excerpt = logExcerpt([line(30, 'error', 'old.error'), line(4, 'debug', 'noise'), ...busy], NOW).split('\n');
+  assert.equal(excerpt.length, MAX_EXCERPT_LINES);
+  assert.match(excerpt[0], /old\.error$/);
+  assert.match(excerpt.at(-1)!, /i249$/);
+  assert.ok(!excerpt.some((l) => l.includes('noise')));
+});
+
+test('an empty log gives an empty excerpt', () => {
+  assert.equal(logExcerpt([], NOW), '');
+});
+
+test('every chosen entry goes into the excerpt, oldest first, even beyond the line limit', () => {
+  const lines = Array.from({ length: MAX_EXCERPT_LINES + 50 }, (_, i) => line(300 - i, 'info', `c${i}`));
+  const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
+  const keys = records.map((r) => r.key).reverse();
+  const excerpt = excerptOfKeys(records, keys).split('\n');
+  assert.equal(excerpt.length, MAX_EXCERPT_LINES + 50);
+  assert.match(excerpt[0], /c0$/);
+  assert.match(excerpt.at(-1)!, /c249$/);
+});
+
+test('without chosen entries the excerpt keeps only the newest problems', () => {
+  const lines = Array.from({ length: PROBLEMS_KEPT + 5 }, (_, i) => line(100 - i, 'error', `e${i}`));
+  const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
+  const excerpt = excerptOfKeys(records, []).split('\n');
+  assert.equal(excerpt.length, PROBLEMS_KEPT);
+  assert.match(excerpt[0], /e5$/);
+});

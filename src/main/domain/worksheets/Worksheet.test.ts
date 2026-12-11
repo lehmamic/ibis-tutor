@@ -33,6 +33,18 @@ test('a sheet has 4 to 20 tasks and tells Ibis it was made', () => {
   assert.ok(eventText(events[0]));
 });
 
+test('a sheet clips its title and focus and drops blank focus items, whoever made it', () => {
+  const sheet = Worksheet.create(
+    KID,
+    record({ title: 'T'.repeat(90), focus: ['F'.repeat(120), '  ', ...Array.from({ length: 12 }, (_, i) => `f${i}`)] }),
+  );
+  assert.equal(sheet.state.title.length, 80);
+  assert.equal(sheet.state.focus?.length, 10);
+  assert.equal(sheet.state.focus?.[0].length, 60);
+  assert.equal(sheet.state.focus?.[1], 'f0');
+  assert.equal(Worksheet.create(KID, record({ focus: [' ', ''] })).state.focus, undefined);
+});
+
 test('a sheet mixes the answers of its choice tasks once, and the right text counts at its new place', () => {
   const pick = {
     ...sheetTask(4),

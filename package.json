@@ -13,16 +13,18 @@
     "dist": "electron-vite build && electron-builder -c.forceCodeSigning=true",
     "dist:unsigned": "electron-vite build && electron-builder -c.mac.identity=- -c.mac.notarize=false",
     "dist:nosign": "electron-vite build && electron-builder -c.mac.identity=null -c.mac.notarize=false",
+    "pack:smoke": "electron-vite build && electron-builder --dir -c.mac.identity=null -c.mac.notarize=false",
     "start": "electron-vite preview",
     "typecheck": "node node_modules/typescript-7/bin/tsc -p tsconfig.node.json && node node_modules/typescript-7/bin/tsc -p tsconfig.web.json",
     "test": "node --test --env-file=test/test.env \"src/**/*.test.ts\" \"test/*.test.ts\"",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check --cache --cache-strategy content ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tanstack/react-virtual": "^3.14.34",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

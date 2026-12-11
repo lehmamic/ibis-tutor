@@ -249,7 +249,7 @@ export function appMediator() {
           status: 'created',
         }),
     },
-    files: { scanName: (id: string) => id + '-scan.jpg', saveScan: async () => {} },
+    files: { addScan: (_kidId: string, id: string) => id + '-scan.jpg' },
     jobs: { nextId: () => 'job-9', add: () => {} },
     clock: deps.clock,
   } as unknown as WorksheetDeps;

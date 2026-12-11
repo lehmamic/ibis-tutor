@@ -521,7 +521,8 @@ test('a small form slip counts as right with Ibis and alone, and shows the note'
 
   const kid = mediatorFor('kid');
   await kid.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
-  const { view } = await kid.send(SubmitAnswerCommand, { kidId: KID, text: 'la soeur' });
+  const { answer } = await kid.send(SubmitAnswerCommand, { kidId: KID, text: 'la soeur' });
+  const view = answer?.view;
   assert.deepEqual(
     [view?.task?.state, view?.task?.stars, view?.task?.note],
     ['right', 15, 'Achte noch auf das œ (o und e zusammen).'],

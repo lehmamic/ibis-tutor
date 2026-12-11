@@ -183,6 +183,12 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     },
   });
   subjects.subjects = [subject('fr', 'Französisch')];
+  const clockStart = Date.parse(`${TODAY}T10:00:00.000Z`);
+  let ticks = 0;
+  const clock = {
+    today: world.deps.clock.today,
+    now: () => new Date(clockStart + ticks++ * 1000).toISOString(),
+  };
   const practiceDeps: PracticeDeps = {
     practices,
     record,
@@ -192,7 +198,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     goals: world.goals,
     topics: world.topics,
     subjects,
-    clock: world.deps.clock,
+    clock,
   };
   const jobs = world.content.jobRepository;
   const profiles = new InMemoryProfileRepository();
@@ -384,7 +390,7 @@ export function practiceWithPlan(stepKind = 'practice') {
   const question = (v: { task?: { question: unknown[] } } | null | undefined) => String(v?.task?.question[0]);
   const answer = async (right: boolean) => {
     let r = await send(SubmitAnswerCommand, { kidId: KID, text: right ? 'sol-' + question(await view()) : 'nein' });
-    while (r.view?.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
+    while (r.answer?.view.task?.state === 'retry') r = await send(SubmitAnswerCommand, { kidId: KID, text: 'nein' });
     return r;
   };
   const view = async () =>

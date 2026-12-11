@@ -54,7 +54,7 @@ If the app is in another place (for example `~/Applications`), type `xattr -dr c
 
 Or without the terminal: open the app once and close the message, then go to System Settings → Privacy & Security → «Dennoch öffnen» (Open Anyway), confirm with the Mac password and click «Dennoch öffnen» again in the next message. The button only shows up for about an hour after the start attempt; if it is gone, open the app again.
 
-The `.dmg` files from the build runs of the pull requests are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
+The `.dmg` files from the full build runs of the pull requests (label `full-build`) are not signed at all and are not meant for installing: On Apple Silicon the app does not start even after `xattr`.
 
 ## Starting
 
@@ -64,20 +64,22 @@ npm run dev        # start the app for development (changes show right away when
 npm start          # build the finished app and start it
 npm run dist       # pack and sign the app: release/Ibis-Tutor-<version>-mac-universal.dmg (on the Mac, stops without a certificate in the keychain)
 npm run dist:unsigned  # the same without an Apple certificate (only signed ad hoc)
-npm run dist:nosign    # without any signature, this is how the build of the pull requests packs (does not start on Apple Silicon)
+npm run dist:nosign    # without any signature, this is how the full build of a pull request packs (does not start on Apple Silicon)
+npm run pack:smoke -- --mac --arm64  # only the app folder for one architecture, how every pull request checks packing
 npm test           # automatic tests of the logic
 npm run typecheck  # TypeScript 7 checks all files (ESLint reads the types through TypeScript 6, see ADR-007)
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 2 minutes)
+node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
 ```
 
 For the Claude functions, [Claude Code](https://claude.com/claude-code) must be installed and logged in (`claude` in the terminal, or in the app under Einstellungen → «Werkzeuge»). Without Claude Code the app starts, but Ibis is missing (chat, learning plan, exercises, worksheets, reading material).
 
 During development the app runs in the Electron program from `node_modules`. So that the Mac shows «Ibis Tutor» with our icon in the menu bar and at Cmd-Tab instead of «Electron», `scripts/dev-app-name.ts` renames this program after every `npm install` and signs it again (only on the Mac, only in `node_modules`).
 
-The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. `location.json` also keeps a copy of the parents' password fingerprint: when the chosen folder is missing, the app never makes a new one there, and going back to the standard folder needs the password. Inside the data folder: `version.json` (format version), `backups/` (before migrations), `parents.json`, `settings.json`, `deleted/`, `claude-plugin/`, and per child `kids/<id>/` with `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/` and `worksheets/`. To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
+The data is in `~/.ibis-tutor`, one folder per child. The parents can choose another folder in the settings. The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`. `location.json` also keeps a copy of the parents' password fingerprint: when the chosen folder is missing, the app never makes a new one there, and going back to the standard folder needs the password. Inside the data folder: `version.json` (format version), `backups/` (before migrations), `parents.json`, `settings.json`, `deleted/`, `claude-plugin/`, and per child `kids/<id>/` with `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`). To try it with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev` (this wins over everything else; more variables under «Updates»).
 
 ## Parents profile and settings
 
@@ -94,13 +96,35 @@ In the settings:
 
 The settings are in `settings.json` in the data folder. Deleted profiles go to `deleted/` in the data folder.
 
+## Feedback
+
+Anyone using the app can report a bug, a wish or a question as an issue in the public repository `lehmamic/ibis-tutor`. In the menu bar: **Hilfe → «Fehler melden …»** (bug, screenshot and log excerpt chosen) or **«Feedback geben …»** (wish or question, nothing attached until chosen); in the app: «Feedback geben» in the sidebar (adults) or in the profile menu (kids).
+
+- The app takes a screenshot of its window before the form opens and a log excerpt (recent errors and warnings and the last 10 minutes, names already hidden). Both are shown and can be deselected, like each technical detail (app version, macOS, Claude Code, app page, update channel). Nothing about the child is added on its own. The form says clearly that the issue is public.
+- «Auf GitHub öffnen» opens a prefilled new issue in the browser (`/issues/new?template=…`, issue forms in `.github/ISSUE_TEMPLATE/`, which also set the labels `feedback` and `bug` or `enhancement`). The person reads the whole text there and submits it themselves; the app needs no token and no account. A picture cannot travel in a URL: the screenshot goes to the clipboard («in GitHub mit ⌘V einfügen»). A URL is kept under 8000 characters: the log is cut from its oldest lines, then the technical details are dropped; title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
+- In kids mode the child cannot send: «An die Eltern schicken» saves the feedback, and the parents find it under «Freigaben» → «Feedback», where they edit it, open it on GitHub or discard it. In adults mode it goes directly.
+- From the log viewer (below), «Fehler melden» takes the chosen entries (or a group, or else the latest warnings and errors) as the log excerpt, the title from the worst of them and a screenshot of the main window.
+- The files (`feedback.json`, `screenshot.png`, `log.txt`) are in `feedback/<id>/` in the config folder (on macOS `~/Library/Application Support/Ibis Tutor/`), not in the data folder, so feedback also works when the data folder is missing. The 5 newest sent ones are kept; drafts stay until the parents decide.
+
+## Log viewer
+
+The app writes a log (JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden). The menu bar has three entries for it under **Hilfe**; each needs the parents' password (in mode «Erwachsene» they are open):
+
+- **«Protokoll anzeigen …»** opens the log viewer in a window of its own: newest first over all parts, time, level, area, event and duration per row. A row opens with a click on the arrow, a double click or Enter and shows its fields and error as highlighted JSON, the stack folded. Filters: search text, time range, levels, «Nur Fehler und Warnungen», areas. Entries with the same id (`correlationId`, else `jobId`, else `sessionId`) form a group: the chip on the row shows only the group with its total time. «Live mitlesen» adds new entries every 2 seconds. Click, ⌘-click and ⇧-click choose entries; «Kopieren», ⌘C or the context menu copy them as JSON lines. «Fehler melden» opens the feedback form (see «Feedback»).
+- **«Protokoll im Finder zeigen»** opens the log folder.
+- **«Protokoll sichern …»** writes all parts into one `.jsonl` file.
+
+The viewer reads only through the query `ReadLog` (pages of 300 entries, broken lines skipped). While «Live mitlesen» is on, each read keeps the parents' access open, at most for the usual hour.
+
 ## Building and publishing the app
 
 `npm run dist` packs the app with [electron-builder](https://www.electron.build) (settings in `electron-builder.yml`). On the Mac, this makes a `.dmg` for Apple Silicon and Intel: open it and drag «Ibis Tutor» onto the folder «Programme».
 
 Two workflows run on GitHub (`.github/workflows/`):
 
-- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). Checks (`typecheck`, `lint`, `format:check`, `test`) and packs the app without signing it. The `.dmg` is attached to the run under «Artifacts» (`ibis-tutor-mac-unsigned`); it only shows that packing works, and does not start on Apple Silicon. To try it on the Mac, use `npm run dist:unsigned`.
+- **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). The checks run at the same time, each as its own job on Linux: `Typecheck`, `Lint`, `Format` (`format:check`) and `Test`. Next to them, `Pack (smoke, mac arm64)` packs the app on a Mac for Apple Silicon only, as a folder without `.dmg` and without signing (`npm run pack:smoke -- --mac --arm64`); it only shows that packing works and keeps nothing. A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing (Markdown in `claude-plugin/` and `.agents/` ships in the app and counts as code). `All checks` waits for all jobs and is green when none failed; it is the one check to require before a merge.
+- **Full build**: give the pull request the label `full-build` (or start Actions → Build → Run workflow), also on a pull request that changes only docs. Then `Build (mac)` packs the universal `.dmg` and `.zip` after the checks, without signing, and attaches them to the run under «Artifacts» (`ibis-tutor-mac-unsigned`). They do not start on Apple Silicon; to try the app on the Mac, use `npm run dist:unsigned`.
+- **Warm caches**: after every merge to `main`, `Warm caches` fills the caches for `node_modules` and the Electron downloads, so a new pull request starts with warm caches (a pull request can only read its own caches and those of `main`).
 - **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Before starting it, go through the checklist in [Release](#release); the workflow stops if the tag already exists or the release notes for the version are missing. The release text on GitHub is the notes file, followed by the list of pull requests.
 
 Windows comes later: `electron-builder.yml` already has a `win` part; the build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).
@@ -120,7 +144,7 @@ This checklist holds for every release. Go through it in order and stop when a s
 5. **Merge** the release pull request (version, notes) into `main`.
 6. **Start the workflow** «Release» (Actions → Release → Run workflow on `main`).
 7. **Update arrives on both Macs**: «Nach Updates suchen» in the parents settings shows the new version, «Jetzt installieren» restarts with it; «Einstellungen» shows the new version.
-8. **Smoke test on both Macs** with the new version: practise a few tasks, upload material, let Ibis draw an avatar. If something fails, «Einstellungen» → «Protokoll» → «Log sichern …» (the log is in `~/Library/Logs/Ibis Tutor/`; Claude calls are in area `claude`).
+8. **Smoke test on both Macs** with the new version: practise a few tasks, upload material, let Ibis draw an avatar. If something fails, look in Hilfe → «Protokoll anzeigen …» and save it with «Protokoll sichern …» (or «Einstellungen» → «Protokoll» → «Log sichern …»; the log is in `~/Library/Logs/Ibis Tutor/`; Claude calls are in area `claude`).
 9. **Note it** in the project history: version, date, what the smoke tests showed.
 
 ## Setting up Claude Code
@@ -172,8 +196,10 @@ For testing and trying out, environment variables win over the settings:
 | `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code counts as missing, not logged in or ready (see «Setting up Claude Code») |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see «Python for the math scripts») |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
+| `IBIS_VIEW=log-viewer` | the main window shows the log viewer (with `IBIS_SMOKE` for a screenshot of it) |
 | `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
+| `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits |
 | `IBIS_UPDATE_FAKE=<version>\|none\|error` | no download, a pretend release page (for screenshots and for trying out the interface) |
 
 Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the finished update after «Nach Updates suchen».

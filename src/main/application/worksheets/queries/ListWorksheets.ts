@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { WorksheetListItem } from '../../../../shared/views/worksheets.ts';
 import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
+import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
+import { checkCount, isOpenSheet } from '../../../domain/worksheets/Worksheet.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
@@ -27,7 +29,17 @@ export class ListWorksheetsQueryHandler implements RequestHandler<Input, Workshe
     const topics = book.list();
     return sheets.map((sheet) => {
       const current = sheetTopic(topics, sheet, tasks);
-      return current ? { ...sheet, currentTopicId: current.id } : sheet;
+      return {
+        ...sheet,
+        ...(current ? { currentTopicId: current.id } : {}),
+        open: isOpenSheet(sheet),
+        ...(sheet.status === 'checked' && sheet.check ? { score: scoreOf(sheet.check) } : {}),
+      };
     });
   }
 }
+
+const scoreOf = (check: NonNullable<WorksheetRecord['check']>) => {
+  const { right, total, unsure } = checkCount(check);
+  return { right, total, unsure: unsure.length };
+};

@@ -1,4 +1,5 @@
 import type { IMaterialStore } from '../../src/main/application/abstractions/IMaterialStore.ts';
+import type { IUnitOfWorkParticipant } from '../../src/main/application/abstractions/IUnitOfWork.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { RetryJobCommand, RetryJobCommandHandler } from '../../src/main/application/jobs/commands/RetryJob.ts';
@@ -24,22 +25,37 @@ import {
   WithdrawMaterialCommandHandler,
 } from '../../src/main/application/material/commands/WithdrawMaterial.ts';
 import type { MaterialDeps } from '../../src/main/application/material/MaterialDeps.ts';
+import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 
-export class InMemoryMaterialStore implements IMaterialStore {
-  uploadFails = false;
-  removedUploads = 0;
+export class InMemoryMaterialStore implements IMaterialStore, IUnitOfWorkParticipant {
+  readonly saved: string[] = [];
+  readonly #open = new Map<string, string[]>();
 
-  async saveUpload(_kidId: string, files: { name: string }[]) {
-    if (this.uploadFails) throw new Error('upload failed');
-    return {
-      names: files.map((f, i) => `${i + 1}~${f.name}`),
-      remove: async () => {
-        this.removedUploads++;
-      },
-    };
+  begin(kidId: string): void {
+    this.#open.set(kidId, []);
+  }
+
+  addUpload(kidId: string, files: { name: string }[]): string[] {
+    const pending = this.#open.get(kidId);
+    if (!pending) throw new Error('only inside a command');
+    const names = files.map((f, i) => `${i + 1}~${f.name}`);
+    pending.push(...names);
+    return names;
+  }
+
+  pendingEvents(): DomainEvent[] {
+    return [];
+  }
+
+  async commit(kidId: string): Promise<void> {
+    this.saved.push(...(this.#open.get(kidId)?.splice(0) ?? []));
+  }
+
+  end(kidId: string): void {
+    this.#open.delete(kidId);
   }
 }
 
@@ -49,6 +65,7 @@ export function materialWorld(w: ReturnType<typeof practiceWorld>) {
   const deps: MaterialDeps = {
     materials,
     material: store,
+    mode: { isAdults: () => false },
     jobs: w.jobs,
     subjects: w.subjects,
     topics: w.topics,
@@ -102,6 +119,7 @@ export function materialMediator() {
         w.topics,
         w.goals,
         w.progress,
+        mw.store,
         mw.materials,
         w.content.repository,
         w.jobs,

@@ -53,3 +53,10 @@ test('a bad kid id is rejected', async () => {
   const { mediator } = setup();
   await assert.rejects(mediator.send(ListInboxQuery, { kidId: '../x' }));
 });
+
+test('each listed job says what the window may do with it', async () => {
+  const { w, mediator } = setup();
+  w.jobs.files.set('job-1', waitingJob('job-1'));
+  const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.deepEqual([job.actions.decide, job.actions.waitsForParents], ['approve', true]);
+});

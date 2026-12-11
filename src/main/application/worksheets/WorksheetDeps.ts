@@ -1,3 +1,4 @@
+import type { IAfterCommit } from '../abstractions/IAfterCommit.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
 import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
@@ -17,6 +18,7 @@ export type WorksheetDeps = {
   worksheets: IWorksheetRepository;
   files: IWorksheetFiles;
   opener: IFileOpener;
+  afterCommit: IAfterCommit;
   window: IWindow;
   subjects: ISubjectRepository;
   topics: ITopicRepository;
