@@ -255,8 +255,7 @@ export class JobRunner implements IJobs {
     try {
       checked = await this.#readAndRecord(kidId, job, gone, running);
     } catch (e) {
-      // Why not when cancelled: a cancel stops the check, it does not throw away the kid's scan.
-      if (job.worksheetId && !running.signal.aborted && !(await gone()))
+      if (job.worksheetId && !(await gone()))
         await mediator
           .send(FailWorksheetCheckCommand, { kidId, sheetId: job.worksheetId, error: messageFor(e) })
           .catch((err) =>

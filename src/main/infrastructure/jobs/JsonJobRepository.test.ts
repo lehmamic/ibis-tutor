@@ -88,3 +88,18 @@ test('an open job forgets a subject removed in the same command, while queries k
   jobs.end(kid);
   subjects.end(kid);
 });
+
+test('a broken run or timing in a job file reads as missing, the job itself stays', async () => {
+  const kid = 'kim-broken-run';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const broken = { ...job('job-7', {}), run: {}, timing: { kind: 'material', totalMs: 1 } } as unknown as Job;
+  await saveJob(kid, broken);
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  jobs.begin(kid);
+  const loaded = await jobs.loadAll(kid);
+  jobs.end(kid);
+  assert.deepEqual(
+    loaded.map((j) => [j.state.id, j.state.run, j.state.timing]),
+    [['job-7', undefined, undefined]],
+  );
+});

@@ -33,11 +33,38 @@ export function newJobId(): string {
 
 const newestFirst = (a: Job, b: Job) => b.created.localeCompare(a.created);
 
+type Fields = Record<string, unknown>;
+const isFields = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value);
+const listOf = (value: unknown, item: (entry: Fields) => boolean) =>
+  Array.isArray(value) && value.every((entry) => isFields(entry) && item(entry));
+const isStepTime = (s: Fields) => typeof s.step === 'string' && typeof s.ms === 'number';
+const isFileProgress = (f: Fields) => typeof f.file === 'string' && typeof f.state === 'string';
+
+const isRun = (run: unknown) =>
+  isFields(run) &&
+  typeof run.startedAt === 'string' &&
+  typeof run.step === 'string' &&
+  typeof run.stepStartedAt === 'string' &&
+  typeof run.pages === 'number' &&
+  listOf(run.files, isFileProgress) &&
+  listOf(run.steps, isStepTime);
+
+const isTiming = (timing: unknown) =>
+  isFields(timing) &&
+  typeof timing.kind === 'string' &&
+  typeof timing.pages === 'number' &&
+  typeof timing.totalMs === 'number' &&
+  typeof timing.finishedAt === 'string' &&
+  listOf(timing.steps, isStepTime);
+
+// Why drop instead of fail: a broken run or timing only loses progress or one measurement, never the job.
 function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
   if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.created !== 'string') return null;
   j.subjectId = typeof j.subjectId === 'string' ? j.subjectId : '';
   j.subject = typeof j.subject === 'string' ? j.subject : '';
+  if (j.run !== undefined && !isRun(j.run)) delete j.run;
+  if (j.timing !== undefined && !isTiming(j.timing)) delete j.timing;
   return j;
 }
 

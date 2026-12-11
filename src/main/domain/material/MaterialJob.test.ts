@@ -139,3 +139,9 @@ test('a cancelled job fails with a calm text and its timing says it was cancelle
   assert.equal(job.cancel(NOW), false);
   assert.equal(job.fail('später', NOW), false);
 });
+
+test('a running sheet check cannot be cancelled', () => {
+  const job = running({ kind: 'worksheet-check', worksheetId: 'ws-1' });
+  assert.equal(job.cancel(NOW), false);
+  assert.equal(job.state.status, 'running');
+});

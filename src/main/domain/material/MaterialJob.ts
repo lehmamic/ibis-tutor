@@ -7,6 +7,7 @@ import type {
   MaterialNotForGoal,
   MaterialRead,
 } from './events.ts';
+import { jobActions } from './jobActions.ts';
 import { closeRun, freshRun, type JobActivity, nextProgress } from './jobProgress.ts';
 import type { JobKind, JobOutcome, JobRun, JobStatus, JobTiming } from './types.ts';
 
@@ -195,6 +196,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   cancel(now: string): boolean {
+    if (!jobActions(this.#props, false).cancel) return false;
     return this.#stop(CANCELLED, 'cancelled', now);
   }
 

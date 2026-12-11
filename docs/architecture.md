@@ -343,7 +343,7 @@ The steps of a job:
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `FailWorksheetCheck` | Sent by the runner when `RecordWorksheetCheck` threw. |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
-| `CancelJob` | Sent by the kid or the parents. Aborts Claude, then fails the job with «Abgebrochen.». |
+| `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
 
 Progress, end notice and timings (all job kinds share one mechanism):
 
@@ -354,7 +354,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 | Steps | Activities fold into the job's `run`: fixed steps per kind and a state per file (waiting, reading, read, problem). Steps only move forward. | `domain/material/jobProgress.ts` |
 | Saving progress | The runner sends each change as `RecordJobProgress`, one write at a time. A failed write only logs; the job goes on. | `infrastructure/jobs/JobRunner.ts` |
 | Expectation | `ListInbox` adds a `progress` view with the steps, the start time and an expected range from the last finished jobs of the same kind (per page for material; fixed defaults until three jobs are measured). Past 1.5 × the upper end the row says it takes longer than usual. | `domain/material/jobTimings.ts`, `domain/material/jobView.ts` |
-| End notice | A done or failed job (not a cancelled one) raises `jobEnded`: a notice with «Ansehen» in the window, and a macOS notification with the job title only when the window is not focused. | `StartQueuedJob`, `IJobNotices`, `infrastructure/electron/ElectronShell.ts` |
+| End notice | A done or failed job (not a cancelled one) raises `jobEnded`: a notice with «Ansehen» in the window, and, when the window is not focused, a macOS notification with a fixed text per kind (no job title, no kid name, no content). | `StartQueuedJob`, `IJobNotices`, `infrastructure/electron/ElectronShell.ts` |
 | Timings | Closing a run writes `timing` on the job (kind, pages, files, total and per step, outcome, attempts) and logs `job.finished` with one `<step>Ms` field per step. `call.finished` has `firstEventMs`. The parents see the evaluation with up to three suggestions. | `GetJobTimings`, `pages/parents/JobTimings.tsx` |
 | Files of a batch | Claude names the file of every word and task (`file`) and a `problem` per file. `cleanResult` keeps only names of the job's own files. Approved words and tasks keep `file` for source notes. | `domain/material/cleanResult.ts`, `ContentBook.addFromJob` |
 | Fixing a file | Before approval the parents upload a file again (the whole batch is read again as one job) or take it out with its words and tasks (the last file withdraws the material). | `ReplaceMaterialFile`, `RemoveMaterialFile` |

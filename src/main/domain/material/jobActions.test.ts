@@ -31,9 +31,10 @@ test('a worksheet check never waits for the parents', () => {
   assert.deepEqual([check.waitsForParents, check.openForParents], [false, false]);
 });
 
-test('every kind of running job can be cancelled; files of a batch change only before approval', () => {
-  for (const kind of ['material', 'exercises', 'worksheet-check'] as const)
+test('running material and exercise jobs can be cancelled, a sheet check cannot; files change only before approval', () => {
+  for (const kind of ['material', 'exercises'] as const)
     assert.equal(jobActions({ kind, status: 'running' }, false).cancel, true);
+  assert.equal(jobActions({ kind: 'worksheet-check', status: 'running' }, false).cancel, false);
   assert.equal(jobActions({ status: 'failed', materialId: 'm-1' }, false).fixFiles, true);
   assert.equal(jobActions({ status: 'approved', materialId: 'm-1' }, false).fixFiles, false);
   assert.equal(jobActions({ kind: 'exercises', status: 'waiting' }, false).fixFiles, false);
