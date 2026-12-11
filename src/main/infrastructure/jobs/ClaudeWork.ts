@@ -1,6 +1,3 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-
 import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeReply, ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type {
@@ -17,7 +14,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { jsonFromText } from '../claude/claude.ts';
-import { materialPages } from '../material/FileMaterialStore.ts';
+import { savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
 import { materialTime } from './pdfPages.ts';
@@ -98,26 +95,21 @@ export class ClaudeWork implements IClaudeWork {
       });
       return { answer: parsed(answer, UNREADABLE_RESULT), pages: 1 };
     }
-    const files = material.files.map((f) => path.basename(f));
-    for (const file of files) {
-      try {
-        await fs.access(path.join(folder, 'material', file));
-      } catch {
-        throw new KidError(
-          files.length > 1
-            ? 'Eine der Dateien ist nicht mehr da. Lade das Material bitte nochmals hoch.'
-            : 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.',
-        );
-      }
-    }
-    const pages = await materialPages(kidId, files);
+    const saved = await savedMaterial(kidId, material.files);
+    if (!saved)
+      throw new KidError(
+        material.files.length > 1
+          ? 'Eine der Dateien ist nicht mehr da. Lade das Material bitte nochmals hoch.'
+          : 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.',
+      );
+    const { files, paths, pages } = saved;
     await listener.record({ type: 'files', files, pages });
-    const list = files.map((f) => 'material/' + f).join('\n');
+    const list = paths.join('\n');
     const answer = await claude.ask({
       kind: 'material',
       instructions: MATERIAL_INSTRUCTIONS,
       prompt:
-        files.length > 1
+        paths.length > 1
           ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}`
           : `${prompt}File: ${list}`,
       folder,

@@ -7,7 +7,8 @@ import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-material-files-');
 const { kidFolder } = await import('../persistence/storage.ts');
-const { FileMaterialStore } = await import('./FileMaterialStore.ts');
+const { FileMaterialStore, savedMaterial } = await import('./FileMaterialStore.ts');
+const { GUESSED_PAGES } = await import('../jobs/pdfPages.ts');
 const KID = 'kim-material';
 
 const saved = () => {
@@ -60,4 +61,21 @@ test('a photo gets a small preview, a PDF, a missing file and a strange name non
   assert.equal(await store.preview(KID, pdf), null);
   assert.equal(await store.preview(KID, 'weg.jpg'), null);
   assert.equal(await store.preview(KID, '../../profile.jpg'), null);
+});
+
+test('saved material gives the paths Claude reads and the page count, or null when a file is gone', async () => {
+  const store = new FileMaterialStore();
+  store.begin(KID);
+  const [photo, pdf] = store.addUpload(KID, [
+    { name: 'blatt.jpg', bytes: new ArrayBuffer(1) },
+    { name: 'buch.pdf', bytes: new ArrayBuffer(1) },
+  ]);
+  await store.commit(KID);
+  store.end(KID);
+  assert.deepEqual(await savedMaterial(KID, [photo, `sub/${pdf}`]), {
+    files: [photo, pdf],
+    paths: [`material/${photo}`, `material/${pdf}`],
+    pages: 1 + GUESSED_PAGES,
+  });
+  assert.equal(await savedMaterial(KID, [photo, 'weg.jpg']), null);
 });
