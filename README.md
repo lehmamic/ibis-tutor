@@ -125,13 +125,27 @@ Two workflows run on GitHub (`.github/workflows/`):
 - **Build**: on every pull request (not again on `main`, only what the pull request has already checked arrives there). The checks run at the same time, each as its own job on Linux: `Typecheck`, `Lint`, `Format` (`format:check`) and `Test`. Next to them, `Pack (smoke, mac arm64)` packs the app on a Mac for Apple Silicon only, as a folder without `.dmg` and without signing (`npm run pack:smoke -- --mac --arm64`); it only shows that packing works and keeps nothing. A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing (Markdown in `claude-plugin/` and `.agents/` ships in the app and counts as code). `All checks` waits for all jobs and is green when none failed; it is the one check to require before a merge.
 - **Full build**: give the pull request the label `full-build` (or start Actions → Build → Run workflow), also on a pull request that changes only docs. Then `Build (mac)` packs the universal `.dmg` and `.zip` after the checks, without signing, and attaches them to the run under «Artifacts» (`ibis-tutor-mac-unsigned`). They do not start on Apple Silicon; to try the app on the Mac, use `npm run dist:unsigned`.
 - **Warm caches**: after every merge to `main`, `Warm caches` fills the caches for `node_modules` and the Electron downloads, so a new pull request starts with warm caches (a pull request can only read its own caches and those of `main`).
-- **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Bump the version first, otherwise the workflow stops because the tag already exists.
+- **Release**: start by hand (Actions → Release → Run workflow). Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see «Updates»). Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release. Before starting it, go through the checklist in [Release](#release); the workflow stops if the tag already exists or the release notes for the version are missing. The release text on GitHub is the notes file, followed by the list of pull requests.
 
 Windows comes later: `electron-builder.yml` already has a `win` part; the build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).
 
 The release signs the app with the Apple certificate «Developer ID Application» and has Apple notarize it. Certificate and key are stored as secrets on GitHub; how to set them up and renew them is in [docs/signing.md](docs/signing.md).
 
 When started from the Finder, an app does not know the `PATH` from the terminal. So that it still finds `claude`, `src/main/infrastructure/claude/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
+
+## Release
+
+This checklist holds for every release. Go through it in order and stop when a step fails.
+
+1. **Checks green** on the release branch: `npm run format`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+2. **Release notes** in `docs/releases/<version>.md`, in German for the parents: first «Was Levin merkt», then «Für die Eltern», «Daten» (migrations of this release) and a short «Umbau im Hintergrund». Compare with `git log v<last version>..main`.
+3. **Version** raised in `package.json` and `package-lock.json` (`npm version prerelease --preid alpha --no-git-tag-version`) and in «Version and migrations» below.
+4. **Migration test with real data**, only locally: copy `~/.ibis-tutor` into a folder outside the repo, start the new version on the copy (`npm run build`, then `IBIS_HOME=<copy> IBIS_CONFIG_DIR=<empty folder> IBIS_LOG_DIR=<empty folder> npx electron .`, so the real configuration and the app log stay untouched), check that the app starts without errors and the profiles, plans and material are there. Never put the copy or anything from it into the repo.
+5. **Merge** the release pull request (version, notes) into `main`.
+6. **Start the workflow** «Release» (Actions → Release → Run workflow on `main`).
+7. **Update arrives on both Macs**: «Nach Updates suchen» in the parents settings shows the new version, «Jetzt installieren» restarts with it; «Einstellungen» shows the new version.
+8. **Smoke test on both Macs** with the new version: practise a few tasks, upload material, let Ibis draw an avatar. If something fails, look in Hilfe → «Protokoll anzeigen …» and save it with «Protokoll sichern …» (or «Einstellungen» → «Protokoll» → «Log sichern …»; the log is in `~/Library/Logs/Ibis Tutor/`; Claude calls are in area `claude`).
+9. **Note it** in the project history: version, date, what the smoke tests showed.
 
 ## Setting up Claude Code
 
@@ -192,7 +206,7 @@ Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the
 
 ## Version and migrations
 
-The app version is in `package.json` and follows [Semantic Versioning](https://semver.org) (right now `1.0.0-alpha.5`). The parents see it in the parents profile under «Einstellungen». To bump it: `npm version prerelease --preid alpha --no-git-tag-version` (or `patch`, `minor`, `major`).
+The app version is in `package.json` and follows [Semantic Versioning](https://semver.org) (right now `1.0.0-alpha.6`). The parents see it in the parents profile under «Einstellungen». To bump it: `npm version prerelease --preid alpha --no-git-tag-version` (or `patch`, `minor`, `major`).
 
 If the structure of the data folder changes, a migration brings older folders up to date at the start (`src/main/infrastructure/persistence/migrations/`):
 
@@ -206,6 +220,12 @@ If the structure of the data folder changes, a migration brings older folders up
 |---|---|---|
 | v1 | Move the data folder from `~/.ibis-studio` to `~/.ibis-tutor` | 1.0.0-alpha.3 |
 | v2 | `settings.json` with mode «Kinder» for folders that already have children or a password | 1.0.0-alpha.4 |
+| v3 | `settings.json` names the profile adults learn with | 1.0.0-alpha.5 |
+| v4 | Remove `ibis-chat.json`: the Ibis column starts empty at every app start | 1.0.0-alpha.5 |
+| v5 | Subjects have topics (`topics.json`); words, tasks and material know their job | 1.0.0-alpha.5 |
+| v6 | Worksheets know the topics of their tasks | 1.0.0-alpha.5 |
+| v7 | Material holds a list of files | 1.0.0-alpha.5 |
+| v8 | The profile says `about` instead of `goal`; topics keep the objectives of approved material | 1.0.0-alpha.6 |
 
 ## Structure
 
