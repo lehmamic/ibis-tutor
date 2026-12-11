@@ -6,11 +6,21 @@ import { savedName } from '../../../shared/contracts/material.ts';
 import type { IMaterialStore, MaterialUpload } from '../../application/abstractions/IMaterialStore.ts';
 import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
+import { MAX_MATERIAL_PAGES } from '../../domain/material/cleanResult.ts';
+import { pdfPages } from '../jobs/pdfPages.ts';
 import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
 
 const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), 'material', path.basename(name));
 
 type Pending = Map<string, Uint8Array>;
+
+// Why an unreadable PDF counts as one empty page: the job then gets the guessed time instead of failing here.
+export async function materialPages(kidId: string, files: string[]): Promise<number> {
+  let pages = 0;
+  for (const f of files)
+    pages += /\.pdf$/i.test(f) ? pdfPages(await fs.readFile(materialFile(kidId, f)).catch(() => Buffer.alloc(0))) : 1;
+  return Math.min(MAX_MATERIAL_PAGES, Math.max(1, pages));
+}
 
 const PREVIEW_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
 // Why a limit: the picture goes through IPC as text, and a phone photo above this is too heavy for a small preview.

@@ -17,6 +17,12 @@ const WINDOW =
   'Every window is sandboxed with context isolation (docs/architecture.md "Security"): it gets the preload bridge, so a foreign page in it must not reach Node.';
 const LINKS =
   'Links leave the app only through one place that opens https:// only (docs/architecture.md "Security"): a link from Claude or a page must not open a file or a program.';
+const INPUT =
+  'A handler checks no input (ADR-002, docs/architecture.md "Input validation"): the schema of the command or query checks it, so the MCP tool shows Claude the same limit and every limit exists once.';
+const HANDLER = 'ClassDeclaration[id.name=/Handler$/]';
+const INPUT_NAME = '/^(?:input|args)$/';
+const SCHEMA =
+  'a helper from application/schemas.ts (text, requiredText, textOr, boundedList, optionalDate, count …) in the schema; the handler keeps only checks that need the saved state';
 const ICONS = 'Icons come only from Icon.tsx (AGENTS.md "UI", docs/design-system.md): one set, one size and stroke.';
 const COLOURS =
   'Colours come only from tokens (AGENTS.md "UI", docs/design-system.md): a raw colour ignores the dark theme and the palette.';
@@ -108,6 +114,20 @@ export default defineConfig(
         {
           selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
           message: rule(RANDOM, 'a `random: () => number` parameter that tests fix, or IIdGenerator for ids'),
+        },
+        { selector: `${HANDLER} CallExpression[callee.name='clip']`, message: rule(INPUT, SCHEMA) },
+        { selector: `${HANDLER} CallExpression[callee.property.name='trim']`, message: rule(INPUT, SCHEMA) },
+        {
+          selector: `${HANDLER} CallExpression[callee.property.name='test']:matches([callee.object.regex], [arguments.0.object.name=${INPUT_NAME}])`,
+          message: rule(INPUT, SCHEMA),
+        },
+        {
+          selector: `${HANDLER} CallExpression[callee.object.name='Math'][callee.property.name=/^(?:min|max)$/]:has(MemberExpression[object.name=${INPUT_NAME}])`,
+          message: rule(INPUT, SCHEMA),
+        },
+        {
+          selector: `${HANDLER} LogicalExpression[operator=/^(?:\\|\\||\\?\\?)$/][left.object.name=${INPUT_NAME}][right.type='Literal']`,
+          message: rule(INPUT, SCHEMA),
         },
       ],
     },

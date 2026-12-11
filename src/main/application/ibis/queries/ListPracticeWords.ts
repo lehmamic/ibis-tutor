@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
-import { type DueWord, listDueWords } from '../library.ts';
+import { DEFAULT_WORDS, type DueWord, listDueWords, MAX_WORDS } from '../library.ts';
 import { practiceSubject, runningPractice } from '../runningPractice.ts';
 
-export const listPracticeWordsArgs = { limit: z.number().int().min(1).max(30).optional() };
+export const listPracticeWordsArgs = { limit: z.number().int().min(1).max(MAX_WORDS).default(DEFAULT_WORDS) };
 
 const schema = z.object({ kidId, token, args: z.object(listPracticeWordsArgs) });
 type Input = z.output<typeof schema>;

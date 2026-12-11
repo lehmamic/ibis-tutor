@@ -4,9 +4,9 @@ import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
-import { checkTopicId } from '../topicId.ts';
+import { topicId } from '../topicId.ts';
 
-const schema = z.object({ kidId, topicId: text(60), name: text(40) });
+const schema = z.object({ kidId, topicId, name: text(40) });
 type Input = z.output<typeof schema>;
 
 export const RenameTopicCommand = defineCommand<TopicProps>()('RenameTopic', schema, { contentLock: () => true });
@@ -20,6 +20,6 @@ export class RenameTopicCommandHandler implements RequestHandler<Input, TopicPro
 
   async handle({ kidId, topicId, name }: Input): Promise<TopicProps> {
     const book = await this.deps.topics.load(kidId);
-    return { ...book.rename(checkTopicId(topicId), name).state };
+    return { ...book.rename(topicId, name).state };
   }
 }

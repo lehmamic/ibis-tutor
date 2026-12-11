@@ -4,7 +4,7 @@ import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts
 import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
-import { findSubject, listTasks, type TaskList } from '../library.ts';
+import { DEFAULT_TASKS, findSubject, listTasks, MAX_TASKS, type TaskList } from '../library.ts';
 import { SESSIONS_FOR_RECORD } from './ListPracticeTasks.ts';
 
 export const listTasksArgs = {
@@ -14,7 +14,7 @@ export const listTasksArgs = {
   topicId: z.string().optional(),
   topic: z.string().optional(),
   level: z.number().int().min(1).max(5).optional(),
-  limit: z.number().int().min(1).max(60).optional(),
+  limit: z.number().int().min(1).max(MAX_TASKS).default(DEFAULT_TASKS),
 };
 
 const schema = z.object({ kidId, token: token.optional(), ...listTasksArgs });

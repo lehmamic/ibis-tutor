@@ -2,13 +2,11 @@ import { z } from 'zod';
 
 import type { TutorAction } from '../../../../shared/contracts/inputs.ts';
 import { KidError } from '../../../domain/KidError.ts';
-import { ANSWER_LENGTH } from '../../../domain/practice/checkTaskAnswer.ts';
 import type { IPracticeEpisode } from '../../abstractions/IIbisSessions.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { NO_PRACTICE, submitAnswer } from '../../practice/submitAnswer.ts';
 import { kidId } from '../../schemas.ts';
 import { answerNote, movedOnNote, staleAnswerNote, uncheckedAnswerNote } from '../answerNote.ts';
-import { clip } from '../clip.ts';
 import { finishIbisPractice } from '../finishIbisPractice.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { tutorAction } from '../ibisSchemas.ts';
@@ -39,12 +37,11 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
   }
 
   private async act(kidId: string, episode: IPracticeEpisode, action: TutorAction): Promise<void> {
-    if (action.type === 'answer') return this.answer(kidId, episode, clip(action.text, ANSWER_LENGTH), action.shownId);
+    if (action.type === 'answer') return this.answer(kidId, episode, action.text, action.shownId);
     if (action.type === 'help') return this.help(kidId, episode);
     if (action.type === 'next') return this.moveOn(kidId, episode);
     if (action.type === 'message') {
-      const text = clip(action.text, 300);
-      if (text) episode.ask(text);
+      if (action.text) episode.ask(action.text);
       return;
     }
     if (episode.isDone) return;

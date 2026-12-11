@@ -3,16 +3,16 @@ import { z } from 'zod';
 import { kidIdPrefix, KidProfile } from '../../../domain/kids/KidProfile.ts';
 import type { Profile, Subject } from '../../../domain/kids/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { text } from '../../schemas.ts';
-import { checkAvatar } from '../avatar.ts';
+import { text, textOr } from '../../schemas.ts';
+import { avatarOrDefault } from '../avatarSchema.ts';
 import type { KidDeps } from '../KidDeps.ts';
 import { SUBJECT_TEMPLATES } from '../subjectTemplates.ts';
 
 const isTemplate = (s: unknown): s is string => typeof s === 'string' && Object.hasOwn(SUBJECT_TEMPLATES, s);
 
 const schema = z.object({
-  nickname: text(20),
-  avatar: z.unknown().optional(),
+  nickname: textOr(20, 'Neues Kind'),
+  avatar: avatarOrDefault,
   age: z.unknown().optional(),
   grade: text(30),
   about: text(200),
@@ -34,12 +34,12 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
   }
 
   async handle(input: Input): Promise<Profile> {
-    const nickname = input.nickname || 'Neues Kind';
+    const { nickname } = input;
     const { state: profile } = KidProfile.create({
       id: this.deps.ids.newId(kidIdPrefix(nickname)),
       created: this.deps.clock.now(),
       nickname,
-      avatar: checkAvatar(input.avatar),
+      avatar: input.avatar,
       age: input.age,
       grade: input.grade,
       about: input.about,

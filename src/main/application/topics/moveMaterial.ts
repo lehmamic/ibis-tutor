@@ -3,7 +3,6 @@ import { TOPIC_GONE } from '../../domain/topics/Topic.ts';
 import type { TopicBook } from '../../domain/topics/TopicBook.ts';
 import { leaveTopic } from './leaveTopic.ts';
 import type { TopicDeps } from './TopicDeps.ts';
-import { checkTopicId } from './topicId.ts';
 
 export const MATERIAL_GONE = 'Dieses Material gibt es nicht mehr. Lade die Seite neu.';
 
@@ -16,7 +15,7 @@ export async function moveMaterial(
   const kidId = book.id;
   const job = (await deps.materials.load(kidId, materialId))?.job;
   if (!job) throw new KidError(MATERIAL_GONE);
-  const topic = book.canonical(checkTopicId(topicId));
+  const topic = book.canonical(topicId);
   if (!topic) throw new KidError(TOPIC_GONE);
   const { subjectId, status, topicId: fromTopicId } = job.state;
   if (subjectId !== topic.subject) throw new KidError('Das Thema gehört zu einem anderen Fach.');

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { MATERIAL_FILE } from '../../../shared/contracts/material.ts';
@@ -12,6 +13,16 @@ import { worksheetHtml } from './worksheetHtml.ts';
 const folder = (kidId: string) => path.join(kidFolder(kidId), 'worksheets');
 export const worksheetPdf = (kidId: string, id: string) => path.join(folder(kidId), id + '.pdf');
 const scanFile = (kidId: string, scanName: string) => path.join(folder(kidId), path.basename(scanName));
+
+export async function savedScan(kidId: string, scanName: string): Promise<string | null> {
+  const file = scanFile(kidId, scanName);
+  try {
+    await fs.access(file);
+    return file;
+  } catch {
+    return null;
+  }
+}
 
 type Pending = Map<string, Uint8Array>;
 

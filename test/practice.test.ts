@@ -117,7 +117,10 @@ test('Claude leads a session through the ibis tools', async () => {
   const { client, call } = await connect(server, session);
   const last = () => session.view();
 
-  const names = (await client.listTools()).tools.map((t) => t.name);
+  const listed = (await client.listTools()).tools;
+  const finishTool = listed.find((t) => t.name === 'finish_session')!.inputSchema;
+  assert.deepEqual(finishTool.required, ['summary']);
+  const names = listed.map((t) => t.name);
   assert.deepEqual(names.sort(), [
     'add_learning_record',
     'add_note',
