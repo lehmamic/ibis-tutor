@@ -30,7 +30,7 @@ export class ResolveScopeQueryHandler implements RequestHandler<Input, ResolvedS
   async handle({ kidId, subjectId, scope }: Input): Promise<ResolvedScopeView> {
     if (!(await this.deps.subjects.exists(kidId, subjectId))) throw new KidError(SUBJECT_GONE);
     const topics = (await this.deps.topics.read(kidId)).list();
-    const topicIds = goalTopics(topics, subjectId, scope.topicIds);
+    const topicIds = goalTopics(topics, subjectId, scope.topicIds ?? []);
     const limit = scope.limit && limitChange(scope.limit);
     const resolution = await resolveGoalScope(
       this.deps,

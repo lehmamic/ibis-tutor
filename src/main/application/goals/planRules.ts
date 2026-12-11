@@ -1,6 +1,17 @@
 import { addDays, daysBetween, toDate } from '../../../shared/contracts/dates.ts';
 import type { Appointment, Goal, PlanStep, StepKind } from '../../../shared/views/goals.ts';
 
+export const FOCUS_WORDS = 5;
+export const FOCUS_LENGTH = 60;
+
+export const focusWords = (words: readonly string[]): string[] =>
+  words
+    .map((w) => w.trim().slice(0, FOCUS_LENGTH))
+    .filter(Boolean)
+    .slice(0, FOCUS_WORDS);
+
+const limitFocus = (text: string | undefined): string[] => focusWords(text ? text.split(/[;,\n]/) : []);
+
 export const MAX_STEPS = 30;
 export const STEP_MINUTES = { min: 5, max: 60 };
 
@@ -80,7 +91,7 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
       minutes: length,
       kind,
       title,
-      focus: goal.scope.limit ? [goal.scope.limit.text] : [],
+      focus: limitFocus(goal.scope.limit?.text),
       ...(topicId ? { topicId } : {}),
       status: 'open',
     });

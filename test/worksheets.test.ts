@@ -663,6 +663,46 @@ test('stepForSheet: a free sheet does the next open step whose scope holds all i
   assert.equal(check.stepForSheet(onZ, [step('all')], [], { topics, goals: wide, tasks: [] })?.id, 'all');
 });
 
+test('stepForSheet: a sheet with tasks outside the resolved limit of a goal does not tick off its step', () => {
+  type Step = import('../src/shared/views/goals.ts').PlanStep;
+  const topics = [{ id: 'tp-u2', subject: 'fr', name: 'Unité 2', status: 'active' as const, created: '' }];
+  const limited = (materialIds: string[]) => [
+    {
+      id: 'g-voci',
+      kind: 'exam' as const,
+      subject: 'fr',
+      title: 'Voci-Test',
+      scope: { topicIds: ['tp-u2'], limit: { text: 'nur S. 72', kinds: ['tasks' as const], materialIds } },
+      status: 'active' as const,
+      created: '',
+    },
+  ];
+  const step = {
+    id: 'voci',
+    goalId: 'g-voci',
+    subject: 'fr',
+    date: '2026-12-05',
+    minutes: 15,
+    kind: 'practice',
+    title: 'Voci',
+    focus: [],
+    status: 'open',
+  } as Step;
+  const tasks = [1, 2, 3, 4].map((i) => ({ ...task(i), subject: 'fr', topicId: 'tp-u2', materialId: 'm-grammar' }));
+  const sheet = {
+    id: 'ws-free',
+    code: 'FRE',
+    subject: 'fr',
+    title: 'Grammatik',
+    test: false,
+    tasks,
+    created: '',
+    status: 'checked',
+  } as import('../src/shared/views/worksheets.ts').WorksheetRecord;
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals: limited(['m-72']), tasks }), undefined);
+  assert.equal(check.stepForSheet(sheet, [step], [], { topics, goals: limited(['m-grammar']), tasks })?.id, 'voci');
+});
+
 test('stepForSheet reads the topics its tasks have now: material moved after printing takes the sheet along', () => {
   type Step = import('../src/shared/views/goals.ts').PlanStep;
   const topics = [

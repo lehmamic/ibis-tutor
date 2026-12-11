@@ -71,3 +71,16 @@ test("another subject takes the goal's topics away and its open steps follow", a
   assert.deepEqual(moved.scope.topicIds, []);
   assert.ok(w.files().plan.every((s) => s.subject === 'ma' && !s.topicId));
 });
+
+test('a scope with only a limit keeps the topics the goal has now', async () => {
+  const w = goalMediator();
+  w.topics.topics.push(topic('tp-1'), topic('tp-2'));
+  const { goal } = await w
+    .as('kid')
+    .send(AddGoalCommand, { kidId: KID, title: 'T', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-1'] } });
+  await w.as('ibis').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, scope: { topicIds: ['tp-1', 'tp-2'] } });
+  const changed = await w
+    .as('kid')
+    .send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, scope: { limit: { text: 'nur S. 12' } } });
+  assert.deepEqual(changed.scope, { topicIds: ['tp-1', 'tp-2'], limit: { text: 'nur S. 12' } });
+});

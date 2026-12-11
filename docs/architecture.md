@@ -845,6 +845,8 @@ A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
 - New words from the child drop the resolution (`Goal.scopeAfter`). A change of topics or subject keeps it only if it still holds something; otherwise it is open again.
 - Two goals may share words or tasks. Why: learning state (cards, sessions, levels) lives on the content, never on the goal, so practising once counts for both.
 - Migration v9 moves `topicIds` into `scope.topicIds` and the old free lines (`topics`) into an open `scope.limit.text`, so Ibis resolves them.
+- Migration v9 also moves «kann ich / unsicher / neu» kept under a free line to the id of the topic the line names; levels under other lines go.
+- `update_goal` without `scope.topicIds` keeps the goal's topics. Why: the form sends only what changed, so a topic added meanwhile stays.
 
 ### Practice page
 

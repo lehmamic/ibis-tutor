@@ -16,7 +16,7 @@ export type GoalInput = {
   kind: GoalKind;
   date?: string;
   aim?: string;
-  scope?: { topicIds: string[]; limit?: LimitArgs };
+  scope?: { topicIds?: string[]; limit?: LimitArgs };
 };
 
 export type AddedGoal = { goal: GoalProps; steps: PlanStepProps[] };

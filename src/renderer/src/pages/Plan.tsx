@@ -498,7 +498,13 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           subject,
           aim: aim.trim(),
           ...(topicsChanged || limitChanged
-            ? { scope: { topicIds: topicsChanged ? chosen : openedNow, limit: { text: limit.trim() } }, newTopics }
+            ? {
+                scope: {
+                  ...(topicsChanged ? { topicIds: chosen } : {}),
+                  ...(limitChanged ? { limit: { text: limit.trim() } } : {}),
+                },
+                newTopics,
+              }
             : {}),
         });
         if (failed(r)) return setError(r.error);

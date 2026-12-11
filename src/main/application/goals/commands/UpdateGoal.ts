@@ -54,7 +54,7 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
     const subject = input.subject ?? goal.subject;
     const topicBook = await this.deps.topics.load(kidId);
     const before = topicBook.list();
-    const given = input.scope
+    const given = input.scope?.topicIds
       ? goalTopics(before, subject, input.scope.topicIds)
       : subjectScope(before, subject, goal.topicIds);
     const limit = input.scope?.limit && limitChange(input.scope.limit);

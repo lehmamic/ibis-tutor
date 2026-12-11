@@ -104,7 +104,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'update_goal',
-    "Change a goal when the kid tells you (exam moved, other topics or limit, new aim or title). scope replaces the topics and, when it has limit, the limit (limit.text '' removes it; new words without kinds, materialIds or tags make it open again). Only send a resolution after the kid said yes to resolve_scope. aim '' removes the aim. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
+    "Change a goal when the kid tells you (exam moved, other topics or limit, new aim or title). scope.topicIds replaces the topics (leave it out to keep them), scope.limit replaces the limit (limit.text '' removes it; new words without kinds, materialIds or tags make it open again). Only send a resolution after the kid said yes to resolve_scope. aim '' removes the aim. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
     updateGoalArgs,
     (a) => ibis.send(UpdateGoalCommand, { ...a, ...own }),
   );

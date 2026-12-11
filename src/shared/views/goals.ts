@@ -31,7 +31,7 @@ export type ScopeLimit = { text: string; kinds?: LimitKind[]; materialIds?: stri
 
 export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
 
-export type GoalScopeInput = { topicIds: string[]; limit?: { text: string } };
+export type GoalScopeInput = { topicIds?: string[]; limit?: { text: string } };
 
 export type TopicLevel = 'known' | 'unsure' | 'new';
 

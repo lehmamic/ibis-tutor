@@ -132,3 +132,10 @@ test('time per day: a day without time is like a free day, a short day has a low
   assert.ok(steps.every((s) => s.date !== '2026-12-01'));
   assert.ok(steps.filter((s) => s.date === '2026-12-03').every((s) => s.minutes <= 10));
 });
+
+test('fallbackSteps take short focus words from the limit text, never the whole text', () => {
+  const text = 'Voci S. 72; Verben, ' + 'x'.repeat(90) + '; a; b; c; d';
+  const goal = { ...exam('2026-12-10'), scope: { topicIds: [], limit: { text } } };
+  const [first] = fallbackSteps({ ...base, goal, otherSteps: [] });
+  assert.deepEqual(first.focus, ['Voci S. 72', 'Verben', 'x'.repeat(60), 'a', 'b']);
+});

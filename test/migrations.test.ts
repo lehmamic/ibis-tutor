@@ -976,6 +976,14 @@ test("v9: goals keep their topics and free lines in a scope, the lines as the li
     },
     { id: 'g2', subject: 'ma', kind: 'topic', topics: [], status: 'active' },
     {
+      id: 'g4',
+      subject: 'fr',
+      kind: 'exam',
+      topics: ['famille', 'Zahlen', 'Seite 12'],
+      topicLevels: { famille: 'known', Zahlen: 'new', 'tp-old': 'unsure' },
+      status: 'active',
+    },
+    {
       id: 'g3',
       subject: 'fr',
       kind: 'exam',
@@ -984,6 +992,10 @@ test("v9: goals keep their topics and free lines in a scope, the lines as the li
     'broken',
   ]);
   await write(path.join(home, 'kids/lea/goals.json'), 'broken');
+  await write(path.join(home, 'kids/kim/topics.json'), [
+    { id: 'tp-fam', subject: 'fr', name: 'Famille' },
+    { id: 'tp-num', subject: 'ma', name: 'Zahlen' },
+  ]);
 
   const report = await migrate({ home, appVersion: '1.0.0-alpha.7', migrations: MIGRATIONS.slice(0, 9), log: quiet });
   assert.equal(report.failed, undefined);
@@ -1001,6 +1013,12 @@ test("v9: goals keep their topics and free lines in a scope, the lines as the li
   });
   assert.deepEqual(goals[1].scope, { topicIds: [] });
   assert.equal('topics' in goals[1], false);
-  assert.deepEqual(goals[2].scope, { topicIds: ['tp-b'], limit: { text: 'nur Voci', kinds: ['words'] } });
-  assert.equal(goals[3], 'broken');
+  assert.deepEqual(goals[3].scope, { topicIds: ['tp-b'], limit: { text: 'nur Voci', kinds: ['words'] } });
+  assert.deepEqual(goals[2].scope, { topicIds: [], limit: { text: 'famille; Zahlen; Seite 12' } });
+  assert.deepEqual(
+    goals[2].topicLevels,
+    { 'tp-fam': 'known' },
+    'a level under a line naming a topic of the subject follows its id; the rest goes',
+  );
+  assert.equal(goals[4], 'broken');
 });

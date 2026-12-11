@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { LimitChange } from '../../domain/goals/Goal.ts';
 import { AIM_LENGTH, LIMIT_KINDS, LIMIT_TEXT_LENGTH, type LimitKind } from '../../domain/goals/types.ts';
 import { RuleError } from '../../domain/RuleError.ts';
-import { list, optionalList, optionalText, text } from '../schemas.ts';
+import { optionalList, optionalText, text } from '../schemas.ts';
 
 const MAX_FILTERS = 20;
 const ID_LENGTH = 60;
@@ -21,7 +21,7 @@ export const limitArgs = z.object({
 });
 
 export const scopeArgs = z.object({
-  topicIds: list(MAX_FILTERS, ID_LENGTH),
+  topicIds: optionalList(MAX_FILTERS, ID_LENGTH),
   limit: limitArgs.optional(),
 });
 

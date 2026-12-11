@@ -12,8 +12,31 @@ const isItem = (x: unknown): x is Item => !!x && typeof x === 'object' && !Array
 const texts = (x: unknown): string[] =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string' && !!t.trim()) : [];
 
-function moveToScope(goal: Item): boolean {
+const sameName = (a: string, b: string): boolean => a.localeCompare(b, 'de', { sensitivity: 'base' }) === 0;
+
+// Why: a goal without topicIds kept its levels under the free lines, which become limit text; a level follows the topic its line names.
+function levelsByTopicId(goal: Item, topics: Item[]): void {
+  if (!isItem(goal.topicLevels)) return;
+  const levels: Item = {};
+  for (const [key, level] of Object.entries(goal.topicLevels)) {
+    const byId = topics.some((t) => t.id === key);
+    const byName = topics.find(
+      (t) =>
+        t.subject === goal.subject &&
+        typeof t.mergedInto !== 'string' &&
+        typeof t.name === 'string' &&
+        typeof t.id === 'string' &&
+        sameName(t.name, key),
+    );
+    const id = byId ? key : (byName?.id as string | undefined);
+    if (id && !(id in levels)) levels[id] = level;
+  }
+  goal.topicLevels = levels;
+}
+
+function moveToScope(goal: Item, topics: Item[]): boolean {
   if (isItem(goal.scope)) return false;
+  levelsByTopicId(goal, topics);
   const lines = texts(goal.topics);
   goal.scope = { topicIds: texts(goal.topicIds), ...(lines.length ? { limit: { text: lines.join('; ') } } : {}) };
   delete goal.topics;
@@ -25,7 +48,9 @@ async function migrateKid(folder: string): Promise<number> {
   const file = path.join(folder, 'goals.json');
   const goals = await readJson<unknown>(file, null);
   if (!Array.isArray(goals)) return 0;
-  const changed = goals.filter(isItem).filter(moveToScope).length;
+  const topicList = await readJson<unknown>(path.join(folder, 'topics.json'), []);
+  const topics = Array.isArray(topicList) ? topicList.filter(isItem) : [];
+  const changed = goals.filter(isItem).filter((goal) => moveToScope(goal, topics)).length;
   if (changed) await writeJson(file, goals);
   return changed;
 }
