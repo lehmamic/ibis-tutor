@@ -1,6 +1,8 @@
 # Lernstation for Levin: technical approach
 
-Status: 2026-11-28. This document records how the learning system for Levin came about in the first sessions: which parts exist, how the data flows, how the skills `teach` and `solve-math-rigorously` are used and what we learned on the way. At the end there is a sketch for a later standalone app that uses Claude as a helper.
+> **Historical document.** Purpose: how the Lernstation, the predecessor of Ibis Tutor, was built in its first sessions. · Status: not maintained, kept for the record. · Date: 2026-11-28.
+
+This document records how the learning system for Levin came about in the first sessions: which parts exist, how the data flows, how the skills `teach` and `solve-math-rigorously` are used and what we learned on the way. At the end there is a sketch for a later standalone app that uses Claude as a helper.
 
 ## 1. Goal and roles
 
