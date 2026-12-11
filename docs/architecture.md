@@ -342,6 +342,25 @@ The steps of a job:
 | `FinishCheckJob` | Ends a checked sheet. |
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `FailWorksheetCheck` | Sent by the runner when `RecordWorksheetCheck` threw. |
+| `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
+| `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
+
+Progress, end notice and timings (all job kinds share one mechanism):
+
+| Part | Rule | Where |
+|---|---|---|
+| Stream | Every job call to Claude runs with `--output-format stream-json`. Unknown events are ignored, so a format change only loses progress, never the answer. | `askClaude` in `infrastructure/claude/claude.ts` |
+| Activities | Stream events become a few activities: a file is read (`Read` tool use and its result), a skill is loaded, the answer text starts (`--include-partial-messages`). | `infrastructure/claude/claudeActivity.ts` |
+| Steps | Activities fold into the job's `run`: fixed steps per kind and a state per file (waiting, reading, read, problem). Steps only move forward. | `domain/material/jobProgress.ts` |
+| Saving progress | The runner sends each change as `RecordJobProgress`, one write at a time. A failed write only logs; the job goes on. | `infrastructure/jobs/JobRunner.ts` |
+| Expectation | `ListInbox` adds a `progress` view with the steps, the start time and an expected range from the last finished jobs of the same kind (per page for material; fixed defaults until three jobs are measured). Past 1.5 × the upper end the row says it takes longer than usual. | `domain/material/jobTimings.ts`, `domain/material/jobView.ts` |
+| End notice | A done or failed job (not a cancelled one) raises `jobEnded`: a notice with «Ansehen» in the window, and, when the window is not focused, a macOS notification with a fixed text per kind (no job title, no kid name, no content). | `StartQueuedJob`, `IJobNotices`, `infrastructure/electron/ElectronShell.ts` |
+| Timings | Closing a run writes `timing` on the job (kind, pages, files, total and per step, outcome, attempts) and logs `job.finished` with one `<step>Ms` field per step. `call.finished` has `firstEventMs`. The parents see the evaluation with up to three suggestions. | `GetJobTimings`, `pages/parents/JobTimings.tsx` |
+| Files of a batch | Claude names the file of every word and task (`file`) and a `problem` per file. `cleanResult` keeps only names of the job's own files. Approved words and tasks keep `file` for source notes. | `domain/material/cleanResult.ts`, `ContentBook.addFromJob` |
+| Fixing a file | Before approval the parents upload a file again (the whole batch is read again as one job) or take it out with its words and tasks (the last file withdraws the material). | `ReplaceMaterialFile`, `RemoveMaterialFile` |
+
+- The window only ticks the clock; the main process computes steps, expectation and states.
+- Why the resumed run starts fresh: the shown progress stays honest, Claude reads the files again anyway.
 
 ### Tests
 
@@ -354,7 +373,7 @@ The steps of a job:
 | Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/JobRunner.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
-- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009 and ADR-013).
+- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009, ADR-013 and ADR-014).
 - Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcript.ts`: talk lines Ibis has not heard) (ADR-009).
 - `test/architecture.test.ts` checks both this and that only `JsonJobRepository` writes job files.
 
@@ -612,7 +631,8 @@ Nothing is left hanging:
 
 | What runs | Where it is kept | After a crash |
 |---|---|---|
-| Job | A file in the inbox before Claude starts | Carries on at the next start (`resumeJobs`). A job that crashed the app three times is marked failed instead of starting again. |
+| Job | A file in the inbox before Claude starts; its `run` (current step, file states, step times) in the same file | Carries on at the next start (`resumeJobs`). The new run starts fresh and keeps where the old one stopped (`run.resumed`). A job that crashed the app three times is marked failed instead of starting again. |
+| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The runner's later `FailJob` finds the job no longer running and changes nothing. |
 | Exercise | `tutor/current.json` (with Ibis) or `tutor/alone.json` (alone) | Saved by `FinishPractice` with `recovered`: what was answered counts, no step is ticked. |
 | Conversation | `tutor/talk.jsonl` | Goes into the journal. |
 

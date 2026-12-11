@@ -367,6 +367,11 @@ const QUIET: Record<
   'material/WithdrawMaterial': 'parents take material back',
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
+  // Why quiet: progress, cancel and file fixes are about a job, not about learning (ADR-014).
+  'jobs/RecordJobProgress': 'step of a running job',
+  'jobs/CancelJob': 'step of a running job',
+  'material/RemoveMaterialFile': 'parents take material back',
+  'material/ReplaceMaterialFile': 'handed to a job',
   'jobs/FinishCheckJob': 'step of a running job',
   // Why quiet: Ibis reads the subject workspace at the start of every talk, and the parents' corrections are theirs
   // (ADR-011).

@@ -160,3 +160,19 @@ test('a restored book does not change the files it came from', () => {
   ContentBook.restore('kim', files).moveMaterial('m-1', { subjectId: 'ma' });
   assert.equal(files.words[0].subject, 'fr');
 });
+
+test('approved words and tasks remember the file of the material they came from', () => {
+  const book = ContentBook.restore('kim', { words: [], tasks: [] });
+  const result = job().result!;
+  book.addFromJob(
+    job({
+      result: {
+        ...result,
+        words: result.words.map((w) => ({ ...w, file: 'seite-1.jpg' })),
+        tasks: result.tasks.map((t) => ({ ...t, file: 'seite-2.jpg' })),
+      },
+    }),
+    ids(),
+  );
+  assert.deepEqual([book.words[0].file, book.tasks[0].file], ['seite-1.jpg', 'seite-2.jpg']);
+});

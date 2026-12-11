@@ -61,6 +61,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
     openIssue: async () => {},
     showFolder() {},
     showLogViewer() {},
+    jobEnded() {},
   } satisfies Shell;
   const engine = {
     platform: 'darwin',

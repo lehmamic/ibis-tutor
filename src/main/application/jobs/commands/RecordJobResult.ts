@@ -41,7 +41,12 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
       : undefined;
     const auto = autoApproves(mode, kidId, job.kind);
     const title = material ? TITLE.parse(answer.title) : undefined;
-    job.read({ title, result: cleanResult(answer, pages), place }, auto ? null : { adults: mode.isAdults() });
+    const files = job.state.run?.files.map((f) => f.file) ?? [];
+    job.read(
+      { title, result: cleanResult(answer, pages, files), place },
+      auto ? null : { adults: mode.isAdults() },
+      this.deps.clock.now(),
+    );
     job.followTopic(topics.canonical(job.state.topicId));
     await jobs.save(job);
     return true;

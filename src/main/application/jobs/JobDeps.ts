@@ -4,6 +4,7 @@ import type { IContentRepository } from '../abstractions/IContentRepository.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { IJobs } from '../abstractions/IJobs.ts';
 import type { IKidStore } from '../abstractions/IKidStore.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
@@ -16,6 +17,7 @@ import type { IWorksheetRepository } from '../abstractions/IWorksheetRepository.
 export type JobDeps = {
   kids: Pick<IKidStore, 'exists' | 'list'>;
   jobs: IJobRepository;
+  running: Pick<IJobs, 'cancel'>;
   content: IContentRepository;
   worksheets: Pick<IWorksheetRepository, 'listOpen'>;
   practices: Pick<IRunningPractices, 'peek'>;

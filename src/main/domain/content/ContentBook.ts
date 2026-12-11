@@ -52,6 +52,7 @@ export class ContentBook extends Entity {
           answer: w.answer,
           source,
           ...(job.topics?.[0] ? { topic: job.topics[0] } : {}),
+          ...(w.file ? { file: w.file } : {}),
           ...origin,
         }),
       );

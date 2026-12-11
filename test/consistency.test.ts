@@ -27,6 +27,8 @@ const KID = 'kim-consistency';
 const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-fake-claude-'));
 const page = (topic: string) =>
   JSON.stringify({
+    type: 'result',
+    is_error: false,
     result: JSON.stringify({
       title: topic,
       subject: 'fr',

@@ -34,7 +34,7 @@ const answer = {
 };
 await fs.writeFile(
   path.join(bin, 'claude'),
-  `#!/bin/sh\necho "$@" > "${bin}/args"\ncat <<'JSON'\n${JSON.stringify({ result: JSON.stringify(answer) })}\nJSON\n`,
+  `#!/bin/sh\necho "$@" > "${bin}/args"\ncat <<'JSON'\n${JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(answer) })}\nJSON\n`,
   { mode: 0o755 },
 );
 process.env.PATH = bin + path.delimiter + process.env.PATH;

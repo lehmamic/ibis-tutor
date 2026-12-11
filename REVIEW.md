@@ -26,7 +26,7 @@ Claude on a leash (`AGENTS.md`, "Claude integration"):
 Use cases and events:
 
 - An IPC channel or MCP tool does work itself instead of sending a command or query to the mediator (ADR-002, `docs/adr/002-mediator-with-behaviors.md`).
-- Something the child does by hand raises no domain event (ADR-003). The only exceptions are ADR-005, ADR-006, ADR-009 and ADR-010; check the `SILENT` and `QUIET` lists in `test/writingHandlersRaiseEvents.test.ts` before reporting.
+- Something the child does by hand raises no domain event (ADR-003). The only exceptions are ADR-005, ADR-006, ADR-009, ADR-010, ADR-013 and ADR-014; check the `SILENT` and `QUIET` lists in `test/writingHandlersRaiseEvents.test.ts` before reporting.
 - A write that goes around the unit of work (`src/main/application/behaviors/UnitOfWorkBehavior.ts`).
 - A background job or a running practice that would not survive a crash: no job file before the start, or state missing from `tutor/current.json`.
 - A new MCP tool in `src/main/presentation/mcp/talkTools.ts` or `src/main/presentation/mcp/practiceTools.ts` whose wiring is not checked in `test/talk.test.ts` or `test/practice.test.ts`.
