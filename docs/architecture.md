@@ -349,11 +349,11 @@ The steps of a job:
 | Command | What it does |
 |---|---|
 | `StartJobRun` | Counts the attempt and saves the job before Claude starts (`MaterialJob.startRun`, which fails the job after three attempts). |
-| `RecordJobResult` | Stores Claude's answer, recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the runner then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
+| `RecordJobResult` | Stores Claude's answer, recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the job worker (`JobWorker`) then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
 | `FailJob` | Ends a failed run. |
 | `FinishCheckJob` | Ends a checked sheet. |
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
-| `FailWorksheetCheck` | Sent by the runner when `RecordWorksheetCheck` threw. |
+| `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
 
@@ -761,7 +761,7 @@ Nothing is left hanging:
 | What runs | Where it is kept | After a crash |
 |---|---|---|
 | Job | A file in the inbox before Claude starts; its `run` (current step, file states, step times) in the same file | Carries on at the next start (`resumeJobs`). The new run starts fresh and keeps where the old one stopped (`run.resumed`). A job that crashed the app three times is marked failed instead of starting again. |
-| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The runner's later `FailJob` finds the job no longer running and changes nothing. |
+| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The job worker's later `FailJob` finds the job no longer running and changes nothing. |
 | Exercise | `tutor/current.json` (with Ibis) or `tutor/alone.json` (alone) | Saved by `FinishPractice` with `recovered`: what was answered counts, no step is ticked. |
 | Conversation | `tutor/talk.jsonl` | Goes into the journal. |
 

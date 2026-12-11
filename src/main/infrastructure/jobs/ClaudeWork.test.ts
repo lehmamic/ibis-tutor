@@ -6,7 +6,7 @@ import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
 import { AVATAR_TIME_LIMIT_SECONDS } from '../../../shared/views/setup.ts';
 import type { ClaudeReply, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
-import type { JobListener, MaterialPrompt } from '../../application/abstractions/IClaudeWork.ts';
+import type { JobListener, MaterialPrompt, SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
 await useTempIbisHome('ibis-claude-work-');
@@ -128,4 +128,31 @@ test('exercises name the topic in the instructions and pass on what Claude does'
   assert.match(asked[0].instructions, /«Brüche»/);
   assert.ok(!asked[0].prompt.includes('"age"'));
   assert.deepEqual(steps, ['answer']);
+});
+
+test('every job call hands the job signal to Claude, so a cancel stops it', async () => {
+  const kid = 'kim-signal';
+  await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
+  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
+  const cancel = new AbortController();
+  const listener: JobListener = { signal: cancel.signal, record: async () => {} };
+  const sheet: SheetToRead = {
+    checked: false,
+    sheetId: 'ws-1',
+    code: 'A',
+    title: 'Blatt',
+    scan: 'ws-1-scan.jpg',
+    tasks: [],
+  };
+  await work.readMaterial(kid, job({ kind: 'material', text: 'Seite 12' }), material([]), listener);
+  await work.makeExercises(kid, { age: 11, topic: 'Brüche' } as never, listener);
+  await work.readWorksheet(kid, sheet, listener);
+  assert.deepEqual(
+    asked.map((task) => [task.kind, task.signal === cancel.signal]),
+    [
+      ['material', true],
+      ['exercises', true],
+      ['worksheetCheck', true],
+    ],
+  );
 });

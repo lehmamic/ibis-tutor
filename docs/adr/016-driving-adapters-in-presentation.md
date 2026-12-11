@@ -19,6 +19,7 @@ We will put every driving adapter in `presentation` and every driven adapter in 
 - A driven adapter implements a port of the application: files, Claude, PDF, prompts, the window. It never imports the mediator or a request module and never calls `mediator.send`.
 - A port never imports a request module. The types it names live in the port or the domain, so an adapter cannot reach a use case through the port.
 - A background job is split into three parts: what is done (use cases in `application` and `domain`), when and why it runs (`presentation/jobs/JobWorker.ts`, which also implements `IJobs`) and with what it works (`infrastructure/jobs/ClaudeWork.ts` behind `IClaudeWork`).
+- A driven adapter that must tell the application about something gets a callback from the composition root, which turns it into a request (`IbisSessions` hands finished talk events over as `HandOverIbisEventsCommand`). The send stays in presentation, but the trigger sits in infrastructure, and no check sees it: a new callback of this kind is a review point.
 - Start-up housekeeping that changes no aggregate (removing leftover temp files, migrations, installing the plugin) may call infrastructure directly from the start-up driver in the composition root.
 
 ## Consequences

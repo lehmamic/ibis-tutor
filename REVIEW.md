@@ -26,6 +26,7 @@ Claude on a leash (`AGENTS.md`, "Claude integration"):
 Use cases and events:
 
 - An IPC channel or MCP tool does work itself instead of sending a command or query to the mediator (ADR-002, `docs/adr/002-mediator-with-behaviors.md`).
+- A new callback from the composition root into infrastructure that sends a request, so infrastructure decides when a use case runs (ADR-016, `docs/adr/016-driving-adapters-in-presentation.md`).
 - An input check (length, clipping, empty, count, format, range, default) in a helper module that a handler calls, or on a destructured input, instead of in the schema (`docs/architecture.md`, "Input validation"). ESLint sees only `input.…` and `args.…` inside a `…Handler` class.
 - A new entry in `QUIET` in `test/writingHandlersRaiseEvents.test.ts` whose reason does not fit the ADR that `QUIET_BECAUSE` names for it (ADR-003).
 - A write that goes around the unit of work (`src/main/application/behaviors/UnitOfWorkBehavior.ts`).

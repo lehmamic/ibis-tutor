@@ -28,9 +28,9 @@ export type ClaudeWorkDeps = {
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
 
-const listen = ({ signal, record }: JobListener): Pick<ClaudeTask, 'signal' | 'onActivity'> => ({
-  signal,
-  onActivity: (activity) => void record(activity),
+const listen = (listener: JobListener): Pick<ClaudeTask, 'signal' | 'onActivity'> => ({
+  signal: listener.signal,
+  onActivity: (activity) => void listener.record(activity),
 });
 
 function parsed(reply: ClaudeReply, unreadable: string): ClaudeData {
