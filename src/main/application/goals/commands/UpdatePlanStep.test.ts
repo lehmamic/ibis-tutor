@@ -83,12 +83,16 @@ test('ticking off every step finishes a topic goal; opening one again opens it, 
 test("a step opened again takes its goal's topic as it is now", async () => {
   const w = goalMediator();
   w.topics.topics.push(topic('tp-a'), topic('tp-b'));
-  const { goal, steps } = await w
-    .as('kid')
-    .send(AddGoalCommand, { kidId: KID, title: 'T', subject: 'fr', kind: 'topic', topicIds: ['tp-a', 'tp-b'] });
+  const { goal, steps } = await w.as('kid').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'T',
+    subject: 'fr',
+    kind: 'topic',
+    scope: { topicIds: ['tp-a', 'tp-b'] },
+  });
   const first = steps.find((s) => s.topicId === 'tp-a')!;
   await w.as('kid').send(UpdatePlanStepCommand, { kidId: KID, stepId: first.id, status: 'done' });
-  await w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, topicIds: ['tp-b'] });
+  await w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, scope: { topicIds: ['tp-b'] } });
   const opened = await w.as('kid').send(UpdatePlanStepCommand, { kidId: KID, stepId: first.id, status: 'open' });
   assert.equal(opened.topicId, undefined);
 });

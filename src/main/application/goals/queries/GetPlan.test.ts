@@ -26,12 +26,19 @@ test("GetPlan shows active goals with progress and the next steps; GetToday toda
         title: 'P',
         subject: 'fr',
         kind: 'topic',
-        topics: ['Familie'],
-        topicIds: ['tp-old'],
+        scope: { topicIds: ['tp-old'] },
         status: 'active',
         created: TODAY,
       },
-      { id: 'g2', title: 'Alt', subject: 'fr', kind: 'topic', topics: [], status: 'dropped', created: TODAY },
+      {
+        id: 'g2',
+        title: 'Alt',
+        subject: 'fr',
+        kind: 'topic',
+        scope: { topicIds: [] },
+        status: 'dropped',
+        created: TODAY,
+      },
     ],
     plan: [
       {

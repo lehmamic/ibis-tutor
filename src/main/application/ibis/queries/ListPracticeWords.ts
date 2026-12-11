@@ -25,7 +25,7 @@ export class ListPracticeWordsQueryHandler implements RequestHandler<Input, DueW
     const subject = await practiceSubject(this.deps, kidId, practice);
     const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
     const today = this.deps.clock.today();
-    const due = listDueWords(content, book.list(), subject.id, today, args.limit, practice.info.topicIds);
+    const due = listDueWords(content, book.list(), subject.id, today, args.limit, practice.scope);
     // Why in a query: see ListPracticeTasks.
     practice.markListed(due.map((w) => w.id));
     return due;

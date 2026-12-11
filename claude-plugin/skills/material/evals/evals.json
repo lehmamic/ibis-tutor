@@ -51,6 +51,18 @@
         "The files entry for 1-1~seite.md has no problem",
         "At least one task has file 1-2~seite.md (the readable part of page 2 is used)"
       ]
+    },
+    {
+      "id": 5,
+      "name": "goal-picked-by-limit",
+      "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-u2\",\"subject\":\"fr\",\"name\":\"Unité 2\"}]. Goals: [{\"id\":\"g-unite\",\"kind\":\"exam\",\"subject\":\"fr\",\"title\":\"Prüfung Unité 2\",\"topicIds\":[\"tp-u2\"],\"aim\":\"Ich kann die Verben avoir und être konjugieren\"},{\"id\":\"g-voci\",\"kind\":\"exam\",\"subject\":\"fr\",\"title\":\"Voci-Test\",\"topicIds\":[\"tp-u2\"],\"limit\":\"nur Voci S. 72–73\"}]. The kid chose subject fr and topic tp-u2.\n\nText:\nVocabulaire S. 72:\nder Bruder – le frère\ndie Schwester – la sœur\nder Onkel – l'oncle\ndie Tante – la tante\ndie Grosseltern – les grands-parents",
+      "expected_output": "JSON with words and tasks for the family words, subject fr, topic tp-u2, goalId g-voci (the limit «nur Voci S. 72–73» matches this vocabulary page, the other goal's aim is about verbs).",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "subject is fr and topic is tp-u2",
+        "goalId is g-voci"
+      ]
     }
   ]
 }

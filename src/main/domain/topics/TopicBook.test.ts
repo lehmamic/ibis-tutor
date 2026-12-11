@@ -148,8 +148,7 @@ test("goals follow a merge, and a goal or open step is the kid's choice of a top
     title: id,
     subject: 'fr',
     kind: 'topic',
-    topics: [],
-    topicIds,
+    scope: { topicIds },
     status,
     created: '',
   });
@@ -185,7 +184,7 @@ test("goals follow a merge, and a goal or open step is the kid's choice of a top
   );
   goals.followTopicMerge('tp-a', 'tp-b');
   const files = goals.toFiles();
-  assert.deepEqual(files.goals[0].topicIds, ['tp-b']);
+  assert.deepEqual(files.goals[0].scope.topicIds, ['tp-b']);
   assert.equal(files.plan[0].topicId, 'tp-b');
   assert.deepEqual(goals.takeEvents(), []);
 });

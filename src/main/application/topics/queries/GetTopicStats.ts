@@ -129,7 +129,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
       const currentBlocks = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
       const fromSheets = sheetBlocks(inbox, { fits: (j) => tid(j.topicId) === t.id, current: currentBlocks });
       const ownGoals = goals.filter(
-        (g) => g.status === 'active' && g.subject === t.subject && (g.topicIds ?? []).some((id) => tid(id) === t.id),
+        (g) => g.status === 'active' && g.subject === t.subject && g.scope.topicIds.some((id) => tid(id) === t.id),
       );
       const lastActive = [last.get(t.id) ?? '', (t.created ?? '').slice(0, 10)].sort().at(-1)!;
       const current =

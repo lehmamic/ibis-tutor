@@ -10,6 +10,8 @@ const KID = 'kim';
 
 function world() {
   const w = goalDeps();
+  for (const id of ['tp-fam', 'tp-zahl'])
+    w.topics.topics.push({ id, subject: 'fr', name: id, status: 'active', created: TODAY });
   w.goals.seed(KID, {
     goals: [
       {
@@ -17,11 +19,19 @@ function world() {
         title: 'Unité 2',
         subject: 'fr',
         kind: 'topic',
-        topics: ['Familie', 'Zahlen'],
+        scope: { topicIds: ['tp-fam', 'tp-zahl'] },
         status: 'active',
         created: TODAY,
       },
-      { id: 'g-2', title: 'Alt', subject: 'fr', kind: 'topic', topics: ['Tiere'], status: 'dropped', created: TODAY },
+      {
+        id: 'g-2',
+        title: 'Alt',
+        subject: 'fr',
+        kind: 'topic',
+        scope: { topicIds: [] },
+        status: 'dropped',
+        created: TODAY,
+      },
     ],
   });
   const mediator = createMediator(
@@ -44,12 +54,12 @@ test('levels are saved for the goal topics; unknown topics and unknown levels ar
   const levels = await w.mediator.send(SetTopicLevelsCommand, {
     kidId: KID,
     goalId: 'g-1',
-    levels: { Familie: 'known', Zahlen: 'expert', Fremd: 'new' },
+    levels: { 'tp-fam': 'known', 'tp-zahl': 'expert', Fremd: 'new' },
   });
-  assert.equal(levels.Familie, 'known');
-  assert.notEqual(levels.Zahlen as string, 'expert');
+  assert.equal(levels['tp-fam'], 'known');
+  assert.notEqual(levels['tp-zahl'] as string, 'expert');
   assert.equal('Fremd' in levels, false);
-  assert.equal(w.goals.of(KID).goals[0].topicLevels?.Familie, 'known');
+  assert.equal(w.goals.of(KID).goals[0].topicLevels?.['tp-fam'], 'known');
 });
 
 test('a goal that is gone or not active cannot be rated', async () => {

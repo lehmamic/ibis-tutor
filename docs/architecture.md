@@ -759,9 +759,9 @@ Application and infrastructure call these rules. The window never computes them;
 | Item | Its topic | Rule |
 |---|---|---|
 | Word, task, material | its `topicId` (the material through its job) | |
-| Goal | its `topicIds`; without `topicIds` it is about the whole subject | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
+| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
 | Plan step | its `topicId`, always one of the topics of its goal | `stepTopicOf` |
-| What is practised | the learning area `practiceScope`: the topic of the step, otherwise the topics of its goal, otherwise the whole subject | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
+| What is practised | the learning area `practiceScope` (`PracticeScope { topicIds, limit? }`): the topic of the step, otherwise the topics of its goal, otherwise the whole subject, always with the goal's resolved limit | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
 | Sheet | `sheetTopic`: the one topic its tasks come from now (read from `tasks.json`, `sheetTaskTopics`); if they are all deleted, the topic from the print | |
 | Step a returned sheet finishes | its `stepId`, otherwise `stepForSheet`: the next open step whose area contains all the tasks, the narrowest first | A sheet on one topic only finishes a step over the whole subject if it was made for its goal. A free sheet on one topic contains only tasks of this topic. |
 | Topic that Ibis created (`fromMaterial`) | if its material leaves it, `TopicBook.leave` decides (`application/topics/leaveTopic.ts`): it stays, it merges into the new topic, or it is removed | See [Topics Ibis created](#topics-ibis-created). |
@@ -774,6 +774,7 @@ What a step practises is its **learning area** (`practiceScope` in `domain/topic
 
 - Practising with Ibis, alone, on paper, and `list_tasks`/`list_due_words` with `stepId` all ask the same area.
 - A goal only practises topics of its subject (`practiceScope`).
+- `inScope(topics, scope, item, kind)` is the one check for words and tasks. The practice keeps its limit (`PracticeInfo.limit`).
 - `scopeEnough` tells whether the area is enough for a way (sheet, screen, flashcards, mixed).
 - `scopeWays` tells, for every way of a page, whether it is too thin and whether the whole subject would have enough.
 - Step card, goal card and Practice page ask the same rule and show the area the same way (`ScopePath`: «Subject › Topic, Topic» or «Subject · whole subject»; in the app «Fach › Thema, Thema» or «Fach · ganzes Fach»).
@@ -821,7 +822,7 @@ As soon as the child decides about a topic (rename, finish, or put a topic of th
 
 ### Goals and topics
 
-A goal points to topics of its subject (`Goal.topicIds`).
+A goal points to topics of its subject (`Goal.scope.topicIds`). It may carry a limit and an exam aim (`Goal.aim`, one sentence, shown on the goal card).
 
 The topic field in the goal form:
 
@@ -849,10 +850,24 @@ Steps follow their goal:
 
 Other rules:
 
-- The free lines (`Goal.topics`) are only notes and decide nothing.
-- When reading material in, Claude sees the topics of the goals (`topicIds`), not their notes.
+- When reading material in, Claude sees the topics of the goals (`topicIds`) with the limit text and the aim.
 - If material changes the subject, a goal of the old subject falls away.
 - Ibis does not link new material to a goal itself. The approval message tells Ibis when the topic is not yet at the goal, and Ibis asks the child (`update_goal`).
+
+### Goal scope and limit
+
+A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
+
+- `limit.text` holds the child's words and is always kept. Once Ibis resolved it with `resolve_scope` and the child said yes, the limit also holds `kinds`, `materialIds` and `tags`.
+- Only a resolved limit narrows (`isResolved`, `inLimit` in `domain/topics/scope.ts`): AND across the filters, OR inside one; a word task counts as a word.
+- An open limit (text only) narrows nothing yet. The goal card says «Ibis prüft die Eingrenzung noch», and the event tells Ibis to resolve it.
+- A limit that matches nothing, or a part of it that matches nothing, is refused (`checkLimit` in `domain/topics/resolveScope.ts`). Ibis reports a gap; the app never widens it to the topic.
+- New words from the child and a change of subject drop the resolution (`Goal.scopeAfter`). A change of topics keeps it only if it still holds everything it names; otherwise it is open again.
+- An edit without `scope` (title, date, aim) leaves the limit as it is. Why: only a change of the scope may reopen it, so the resolution never widens by itself.
+- Two goals may share words or tasks. Why: learning state (cards, sessions, levels) lives on the content, never on the goal, so practising once counts for both.
+- Migration v9 moves `topicIds` into `scope.topicIds` and the old free lines (`topics`) into an open `scope.limit.text`, so Ibis resolves them.
+- Migration v9 also moves «kann ich / unsicher / neu» kept under a free line to the id of the topic the line names; levels under other lines go.
+- `update_goal` without `scope.topicIds` keeps the goal's topics. Why: the form sends only what changed, so a topic added meanwhile stays.
 
 ### Practice page
 

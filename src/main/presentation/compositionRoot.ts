@@ -64,6 +64,7 @@ import type { GoalDeps } from '../application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetPlanViewQuery, GetPlanViewQueryHandler } from '../application/goals/queries/GetPlanView.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
+import { ResolveScopeQuery, ResolveScopeQueryHandler } from '../application/goals/queries/ResolveScope.ts';
 import { HandOverIbisEventsCommand } from '../application/ibis/commands/HandOverIbisEvents.ts';
 import type { IbisDeps } from '../application/ibis/IbisDeps.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../application/jobs/commands/ApproveJob.ts';
@@ -429,6 +430,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     goals,
     topics,
     subjects,
+    content,
+    materials,
+    jobs,
     planSettings: new JsonPlanSettings(days, progress),
     days,
     clock: systemClock,
@@ -644,6 +648,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetTopicLevelsCommand, new SetTopicLevelsCommandHandler(deps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(deps)),
       register(UpdateGoalCommand, new UpdateGoalCommandHandler(deps)),
+      register(ResolveScopeQuery, new ResolveScopeQueryHandler(deps)),
       register(UpdatePlanStepCommand, new UpdatePlanStepCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),

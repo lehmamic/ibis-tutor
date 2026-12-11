@@ -4,15 +4,16 @@ import type { GoalBook } from '../goals/GoalBook.ts';
 import type { PlanStep } from '../goals/PlanStep.ts';
 import { STEP_GONE } from '../goals/PlanStep.ts';
 import { KidError } from '../KidError.ts';
-import { practiceScope } from '../topics/scope.ts';
+import { practiceScope, WHOLE_SUBJECT } from '../topics/scope.ts';
 import type { Topic } from '../topics/Topic.ts';
 import { TOPIC_GONE } from '../topics/Topic.ts';
 import type { TopicBook } from '../topics/TopicBook.ts';
+import type { PracticeScope } from '../topics/types.ts';
 
 export const SUBJECT_GONE = 'Dieses Fach gibt es nicht mehr. Lade die Seite neu.';
 export const TOPIC_SUBJECT_GONE = 'Das Fach dieses Themas gibt es nicht mehr.';
 export const TOPIC_OF_OTHER_SUBJECT = 'Dieses Thema gehört zu einem anderen Fach.';
-export const GOAL_OF_OTHER_SUBJECT = 'Dieses Lernziel gehört zu einem anderen Fach.';
+export const GOAL_OF_OTHER_SUBJECT = 'Dieses Ziel gehört zu einem anderen Fach.';
 
 export type PracticeStartRequest = {
   subjectId?: string;
@@ -27,7 +28,7 @@ export type ResolvedPracticeStart<S> = {
   step?: PlanStep;
   goal?: Goal;
   topic?: Topic;
-  scope: string[];
+  scope: PracticeScope;
   goalId?: string;
 };
 
@@ -70,14 +71,14 @@ export function resolvePracticeStart<S extends { id: string }>(
   if (subjectId && !subject) throw new KidError(topic ? TOPIC_SUBJECT_GONE : SUBJECT_GONE);
   const topics = book.list();
   const scope = request.wholeSubject
-    ? []
+    ? WHOLE_SUBJECT
     : step
       ? practiceScope(topics, step.state, goals.goal(step.goalId)?.state)
       : topic
-        ? [topic.id]
+        ? { topicIds: [topic.id] }
         : goal
           ? practiceScope(topics, undefined, goal.state)
-          : [];
+          : WHOLE_SUBJECT;
   const goalId = request.wholeSubject ? undefined : (step?.goalId ?? goal?.id);
   return {
     ...(subject ? { subject } : {}),

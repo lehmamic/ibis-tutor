@@ -1,9 +1,11 @@
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import { RuleError } from '../RuleError.ts';
-import { DATE, type GoalKind, type GoalProps, type TopicLevel } from './types.ts';
+import { isResolved } from '../topics/scope.ts';
+import type { ResolvedLimit } from '../topics/types.ts';
+import { DATE, type GoalKind, type GoalProps, type GoalScope, type ScopeLimit, type TopicLevel } from './types.ts';
 
-export const GOAL_GONE = 'Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.';
+export const GOAL_GONE = 'Dieses Ziel gibt es nicht mehr. Lade die Seite neu.';
 export const EXAM_NEEDS_DATE = 'Eine Prüfung braucht ein Datum in der Zukunft.';
 
 export type NewGoal = {
@@ -12,18 +14,43 @@ export type NewGoal = {
   subject: string;
   kind: GoalKind;
   date?: string;
-  topics: string[];
+  aim?: string;
   topicIds: string[];
+  limit?: LimitChange;
   created: string;
 };
 
+export type LimitChange = { text: string } & ResolvedLimit;
+
 export type GoalChange = {
   title?: string;
-  topics?: string[];
+  aim?: string;
   subject?: string;
   topicIds: string[];
+  limit?: LimitChange;
+  openLimit?: boolean;
   date?: string;
 };
+
+export type ScopeChange = Pick<GoalChange, 'subject' | 'topicIds' | 'limit' | 'openLimit'>;
+
+const newScope = (topicIds: string[], limit: ScopeLimit | undefined): GoalScope => ({
+  topicIds,
+  ...(limit ? { limit } : {}),
+});
+
+// Why the resolution goes when the words change: it was checked against the old words, not the new ones.
+function nextLimit(have: ScopeLimit | undefined, change: LimitChange): ScopeLimit | undefined {
+  const text = change.text.trim();
+  if (!text) return undefined;
+  const resolution: ResolvedLimit = isResolved(change) ? change : text === have?.text && have ? have : {};
+  return {
+    text,
+    ...(resolution.kinds?.length ? { kinds: [...resolution.kinds] } : {}),
+    ...(resolution.materialIds?.length ? { materialIds: [...resolution.materialIds] } : {}),
+    ...(resolution.tags?.length ? { tags: [...resolution.tags] } : {}),
+  };
+}
 
 export class Goal extends Entity {
   #props: GoalProps;
@@ -45,12 +72,12 @@ export class Goal extends Entity {
     Goal.checkNew(input.kind, input.date, today);
     return new Goal({
       id: input.id,
-      title: input.title || (input.kind === 'exam' ? 'Prüfung' : 'Thema'),
+      title: input.title || (input.kind === 'exam' ? 'Prüfung' : 'Vorhaben'),
       subject: input.subject,
       kind: input.kind,
       targetDate: input.date,
-      topics: input.topics,
-      ...(input.topicIds.length ? { topicIds: input.topicIds } : {}),
+      ...(input.aim?.trim() ? { aim: input.aim.trim() } : {}),
+      scope: newScope(input.topicIds, input.limit && nextLimit(undefined, input.limit)),
       status: 'active',
       created: input.created,
     });
@@ -87,7 +114,19 @@ export class Goal extends Entity {
   }
 
   get topicIds(): string[] {
-    return this.#props.topicIds ?? [];
+    return this.#props.scope.topicIds;
+  }
+
+  get aim(): string | undefined {
+    return this.#props.aim;
+  }
+
+  get limit(): ScopeLimit | undefined {
+    return this.#props.scope.limit;
+  }
+
+  get limitOpen(): boolean {
+    return !!this.#props.scope.limit && !isResolved(this.#props.scope.limit);
   }
 
   get status(): GoalProps['status'] {
@@ -105,19 +144,32 @@ export class Goal extends Entity {
   change(change: GoalChange): void {
     const p = this.#props;
     if (change.title !== undefined) p.title = change.title || p.title;
-    if (change.topics) p.topics = change.topics;
+    if (change.aim !== undefined) {
+      if (change.aim.trim()) p.aim = change.aim.trim();
+      else delete p.aim;
+    }
+    p.scope = this.scopeAfter(change);
     if (change.subject) p.subject = change.subject;
-    if (change.topicIds.length) p.topicIds = change.topicIds;
-    else delete p.topicIds;
     if (change.date !== undefined) {
       if (change.date) p.targetDate = change.date;
       else delete p.targetDate;
     }
   }
 
+  // Why the subject and openLimit drop the resolution: materials and tags of the old subject, or ones that no longer
+  // fit the topics, would narrow wrongly; the kid's words stay so Ibis resolves them again.
+  scopeAfter(change: ScopeChange): GoalScope {
+    const have = this.#props.scope.limit;
+    const subjectMoves = !!change.subject && change.subject !== this.#props.subject;
+    const kept = have && (subjectMoves || change.openLimit) ? { text: have.text } : have;
+    const limit = change.limit ? nextLimit(kept, change.limit) : kept;
+    return newScope(change.topicIds, limit);
+  }
+
   followTopicMerge(fromId: string, intoId: string): void {
-    const ids = this.#props.topicIds;
-    if (ids?.includes(fromId)) this.#props.topicIds = [...new Set(ids.map((id) => (id === fromId ? intoId : id)))];
+    const scope = this.#props.scope;
+    if (scope.topicIds.includes(fromId))
+      scope.topicIds = [...new Set(scope.topicIds.map((id) => (id === fromId ? intoId : id)))];
   }
 
   drop(): void {
@@ -138,7 +190,7 @@ export class Goal extends Entity {
     const reopens = p.status === 'done' && p.kind === 'topic';
     if (!reopens && p.status !== 'active')
       throw new RuleError(
-        'Dieses Lernziel ist beendet. Plane neue Schritte in einem neuen Lernziel.',
+        'Dieses Ziel ist beendet. Plane neue Schritte in einem neuen Ziel.',
         `Goal ${p.id} is ${p.status}: its steps cannot be opened again.`,
       );
     if (p.kind === 'exam' && p.targetDate && stepDate >= p.targetDate)

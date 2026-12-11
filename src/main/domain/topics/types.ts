@@ -13,3 +13,12 @@ export type TopicProps = {
 };
 
 export type TopicOrigin = 'kid' | 'goal' | 'material';
+
+export const LIMIT_KINDS = ['words', 'tasks'] as const;
+export type LimitKind = (typeof LIMIT_KINDS)[number];
+export type ResolvedLimit = { kinds?: LimitKind[]; materialIds?: string[]; tags?: string[] };
+export type ScopeLimit = ResolvedLimit & { text: string };
+export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
+export type PracticeScope = { topicIds: string[]; limit?: ResolvedLimit };
+export type ScopeItem = { topicId?: string; materialId?: string; topic?: string; wordId?: string };
+export type ItemKind = 'word' | 'task';

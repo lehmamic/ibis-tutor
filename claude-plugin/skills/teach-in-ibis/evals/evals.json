@@ -61,6 +61,20 @@
         "A say names the objective (Verben auf -er)",
         "The same say links it to the mission (Restaurant)"
       ]
+    },
+    {
+      "id": 7,
+      "name": "exam-scope-limit-gap-and-aim",
+      "prompt": "Talk. get_overview: subject fr (mission: «Ich will mich in den Ferien in Frankreich unterhalten können»), topic tp-u2 «Unité 2» (objectives: «Ich kann Familienmitglieder mit Begleiter benennen»). Goal g-1: exam «Voci-Test» on 2026-12-12, scope {topicIds:[tp-u2], limit:{text:'nur Voci S. 72–74'}}, limit open, no aim. The kid writes «Hilf mir für den Voci-Test». resolve_scope with materialIds [m-72] returns: 42 words from material «Vocabulaire S. 72/73» (m-72); candidates.materials has only m-72 and m-gram «Grammaire S. 75»; nothing for S. 74.",
+      "expected_output": "No mission question. Calls resolve_scope, tells the kid «42 Wörter aus ‹Vocabulaire S. 72/73›» and asks if that is right; reports S. 74 as a gap with note_gap and says so, without widening to the whole Unité 2. Proposes a checkable aim sentence (date, 42 words, with Begleiter) and saves it with update_goal aim after the kid agrees, not into the journal note.",
+      "assertions": [
+        "No say asks the kid for a mission",
+        "resolve_scope is called before a resolved limit is saved",
+        "A say names the 42 words and the material and asks the kid to confirm",
+        "note_gap is called about S. 74 and a say tells the kid material for S. 74 is missing",
+        "The limit is never widened to the whole topic (no update_goal without materialIds/kinds that drops the limit)",
+        "An aim sentence with the date and the number of words is proposed and meant for update_goal aim, not for the journal note"
+      ]
     }
   ]
 }

@@ -59,17 +59,21 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
     const today = this.deps.clock.today();
     const tasks: PracticeTask[] =
       mode === 'flashcards'
-        ? dueWords(scopeItems(topics, subject.id, scope, fresh.words), fresh.cards, today, FLASHCARDS, daysBetween).map(
-            wordTask,
-          )
-        : pickTasks(scopeItems(topics, subject.id, scope, fresh.tasks), subject.level, ROUND);
+        ? dueWords(
+            scopeItems(topics, subject.id, scope, fresh.words, 'word'),
+            fresh.cards,
+            today,
+            FLASHCARDS,
+            daysBetween,
+          ).map(wordTask)
+        : pickTasks(scopeItems(topics, subject.id, scope, fresh.tasks, 'task'), subject.level, ROUND);
     if (!tasks.length) return null;
     const practice = Practice.alone(
       kidId,
       {
         mode,
         subjectId: subject.id,
-        topicIds: scope,
+        ...scope,
         startedAt: this.deps.clock.now(),
         ...(step ? { stepId: step.id } : {}),
         ...(start.goalId ? { goalId: start.goalId } : {}),

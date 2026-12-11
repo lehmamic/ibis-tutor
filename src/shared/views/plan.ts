@@ -13,7 +13,7 @@ export type PlanStepView = PlanStep & { late: boolean; actions: StepActionsView 
 
 export type NextExamView = { goalId: string; title: string; date: string; inDays: number };
 
-export type PlanGoalView = Goal & { progress: { done: number; total: number }; inDays?: number };
+export type PlanGoalView = Goal & { progress: { done: number; total: number }; inDays?: number; limitOpen: boolean };
 
 export type PlanDayView = {
   date: string;

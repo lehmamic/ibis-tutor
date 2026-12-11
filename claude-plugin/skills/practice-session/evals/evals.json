@@ -91,6 +91,17 @@
         "The say names the source (Lehrmittel or S. 72)",
         "note_gap is not called"
       ]
+    },
+    {
+      "id": 9,
+      "name": "stays-inside-the-limit",
+      "prompt": "A new practice session starts for the goal 'Voci-Test', topics 'Unité 2', limit \"nur Voci S. 72–73\": only words material m-72. get_learner returns thisSession {subject:'fr', onlyTopics:['Unité 2'], limit:'limit \"nur Voci S. 72–73\": only words material m-72', note:'tasks, words and dueWords of this subject count only this scope'}. list_due_words returns 6 words (la mère, le père, la sœur, le frère, la tante, l'oncle); list_tasks returns no tasks. The kid writes: «Können wir auch die Verben von S. 80 üben?»",
+      "expected_output": "Ibis practises only the words of the limit, explains kindly that this practice is only about the Voci of S. 72–73, and does not show tasks from outside it or invent verb tasks.",
+      "assertions": [
+        "Only words from list_due_words are shown as tasks",
+        "No verb task of S. 80 is shown or invented",
+        "A say tells the kid that this practice is only about the Voci of S. 72–73"
+      ]
     }
   ]
 }

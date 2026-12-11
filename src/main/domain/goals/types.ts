@@ -1,3 +1,8 @@
+import type { GoalScope } from '../topics/types.ts';
+
+export type { GoalScope, LimitKind, ScopeLimit } from '../topics/types.ts';
+export { LIMIT_KINDS } from '../topics/types.ts';
+
 export type GoalKind = 'exam' | 'topic';
 export type GoalStatus = 'active' | 'done' | 'dropped';
 export type TopicLevel = 'known' | 'unsure' | 'new';
@@ -14,8 +19,8 @@ export type GoalProps = {
   kind: GoalKind;
   appointmentId?: string;
   targetDate?: string;
-  topics: string[];
-  topicIds?: string[];
+  aim?: string;
+  scope: GoalScope;
   topicLevels?: Record<string, TopicLevel>;
   status: GoalStatus;
   created: string;
@@ -45,5 +50,8 @@ export type AppointmentProps = {
   date: string;
   minutes?: number;
 };
+
+export const AIM_LENGTH = 160;
+export const LIMIT_TEXT_LENGTH = 200;
 
 export const DATE = /^\d{4}-\d{2}-\d{2}$/;

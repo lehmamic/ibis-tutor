@@ -17,12 +17,12 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
 5. **Exercises:** make 10–20 exercises from the material, levels 1 (easy) to 5 (hard). Mix the kinds. Focus on the stumbling blocks.
 6. **Maths:** for calculations and numbers use the skill `ibis:solve-math-rigorously` (read the photo, check every solution) if it is available. Every solution must be correct.
 7. **Graphics:** if an exercise needs a picture from the book (number line, diagram, map …), redraw it as a simple SVG in `graphic`: `{ "type": "svg", "alt": "short description", "svg": "<svg viewBox=…>…</svg>" }`. Only shapes and text, no scripts, no links, no images, white background, dark lines.
-8. **Subject, topic, tags, goal:** you get the kid's subjects (id and name), their topics (id, subject, name; `done: true` = finished in school) and the active learning goals.
+8. **Subject, topic, tags, goal:** you get the kid's subjects (id and name), their topics (id, subject, name; `done: true` = finished in school) and the active goals (exams and Vorhaben).
    - `subject`: the fitting subject id. If none fits, `subject: null` and a short name in `suggestedSubject` (e.g. "NMG").
    - `topic`: the id of the subject's topic the material belongs to. A topic is a bigger unit of school work, like a chapter: "Dezimalzahlen", "Brüche", "Unité 2", "Wortarten". Take an existing topic when the material clearly continues it (same chapter or unit, same kind of content). Otherwise `topic: null` and a short name for a new topic in `suggestedTopic` (e.g. "Unité 3"; the heading of the chapter or unit when there is one). Never put a whole subject name or a single exercise in it.
    - `topics`: 1–3 short tags of what is inside (e.g. "Stellenwerte", "Runden"). They are smaller than the topic.
    - When the prompt says the kid chose the subject (and the topic), keep them: return that subject id (and topic id, or the new topic's name in `suggestedTopic`) and find only the rest.
-   - `goalId`: the id of the goal the material is for, if one clearly fits: same subject, and the material's topic is one of the goal's `topicIds` (an older goal has only `notes`, free lines that can help).
+   - `goalId`: the id of the goal the material is for, if one clearly fits: same subject, and the material's topic is one of the goal's `topicIds`. A goal's `limit` (the kid's words, e.g. «nur Voci S. 72–73») and `aim` can help to match it.
 9. **Text material:** a typed text names topics and gives examples. Make exercises in the same style and at the same level, and check every solution. Do not invent topics the text does not name.
 10. **Privacy:** never copy names, addresses, e-mail addresses, phone numbers or family names of the kid. Names of characters printed in the book are fine.
 

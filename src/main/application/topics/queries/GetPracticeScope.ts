@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { PracticeScope } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import { scopeFor } from '../scopeFor.ts';
@@ -14,16 +15,16 @@ const schema = z.object({
 });
 type Input = z.output<typeof schema>;
 
-export const GetPracticeScopeQuery = defineQuery<string[] | undefined>()('GetPracticeScope', schema);
+export const GetPracticeScopeQuery = defineQuery<PracticeScope | undefined>()('GetPracticeScope', schema);
 
-export class GetPracticeScopeQueryHandler implements RequestHandler<Input, string[] | undefined> {
+export class GetPracticeScopeQueryHandler implements RequestHandler<Input, PracticeScope | undefined> {
   private readonly deps: Pick<TopicDeps, 'topics' | 'goals'>;
 
   constructor(deps: Pick<TopicDeps, 'topics' | 'goals'>) {
     this.deps = deps;
   }
 
-  handle({ kidId, subjectId, stepId, topicId, goalId }: Input): Promise<string[] | undefined> {
+  handle({ kidId, subjectId, stepId, topicId, goalId }: Input): Promise<PracticeScope | undefined> {
     return scopeFor(this.deps, kidId, subjectId, { stepId, topicId, goalId });
   }
 }

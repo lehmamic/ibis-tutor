@@ -6,7 +6,7 @@ import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
-import { validatePlan } from '../planRules.ts';
+import { FOCUS_LENGTH, focusWords, validatePlan } from '../planRules.ts';
 import { stepTopicOf } from '../stepTopics.ts';
 
 const MAX_STEPS = 30;
@@ -70,10 +70,7 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         minutes: Math.round(Number(s.minutes)),
         kind: s.kind,
         title: s.title,
-        focus: (s.focus || [])
-          .map((f) => clip(f, 60))
-          .filter(Boolean)
-          .slice(0, 5),
+        focus: focusWords((s.focus || []).map((f) => clip(f, FOCUS_LENGTH))),
         ...(topicId ? { topicId } : {}),
         status: 'open',
       };

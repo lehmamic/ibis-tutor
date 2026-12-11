@@ -31,8 +31,8 @@ export const addGoal = (
     subject: string;
     kind: 'exam' | 'topic';
     date?: string;
-    topics?: string[];
-    topicIds?: string[];
+    aim?: string;
+    scope?: { topicIds: string[]; limit?: { text: string; kinds?: string[]; materialIds?: string[]; tags?: string[] } };
     newTopics?: string[];
   },
   by: Actor,
@@ -45,8 +45,8 @@ export const updateGoal = (
   change: {
     title?: string;
     date?: string;
-    topics?: string[];
-    topicIds?: string[];
+    aim?: string;
+    scope?: { topicIds: string[]; limit?: { text: string; kinds?: string[]; materialIds?: string[]; tags?: string[] } };
     newTopics?: string[];
     subject?: string;
   },

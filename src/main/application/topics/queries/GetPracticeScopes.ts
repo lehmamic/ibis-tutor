@@ -1,8 +1,15 @@
 import { z } from 'zod';
 
 import type { PracticeScopesView, PracticeScopeView, ScopeUse } from '../../../../shared/views/practiceScopes.ts';
-import { liveScope, practiceScope, scopeEnough, scopeItems, scopeWays } from '../../../domain/topics/scope.ts';
-import type { TopicProps } from '../../../domain/topics/types.ts';
+import {
+  liveScope,
+  practiceScope,
+  scopeEnough,
+  scopeItems,
+  scopeWays,
+  WHOLE_SUBJECT,
+} from '../../../domain/topics/scope.ts';
+import type { PracticeScope, ScopeItem, TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import { topicActivity } from '../topicActivity.ts';
@@ -15,19 +22,20 @@ type Input = z.output<typeof schema>;
 
 const USES: Record<ScopeUse, ScopeUse> = { sheet: 'sheet', screen: 'screen', flashcards: 'flashcards', mixed: 'mixed' };
 
-type Item = { subject: string; topicId?: string };
+type Item = ScopeItem & { subject: string };
 type Kid = { topics: TopicProps[]; tasks: readonly Item[]; words: readonly Item[] };
 
-function area({ topics, tasks, words }: Kid, subject: string, topicIds: string[]): PracticeScopeView {
+function area({ topics, tasks, words }: Kid, subject: string, scope: PracticeScope): PracticeScopeView {
   const counts = {
-    tasks: scopeItems(topics, subject, topicIds, tasks).length,
-    words: scopeItems(topics, subject, topicIds, words).length,
+    tasks: scopeItems(topics, subject, scope, tasks, 'task').length,
+    words: scopeItems(topics, subject, scope, words, 'word').length,
   };
-  const ways = scopeWays(topics, subject, topicIds, USES, tasks, words);
+  const ways = scopeWays(topics, subject, scope, USES, tasks, words);
   const view = (use: ScopeUse) => ({ enough: scopeEnough(use, counts.tasks, counts.words), ...ways[use] });
   return {
     subject,
-    topicIds,
+    topicIds: scope.topicIds,
+    limited: !!scope.limit,
     ...counts,
     empty: counts.tasks + counts.words === 0,
     ways: { sheet: view('sheet'), screen: view('screen'), flashcards: view('flashcards'), mixed: view('mixed') },
@@ -67,12 +75,12 @@ export class GetPracticeScopesQueryHandler implements RequestHandler<Input, Prac
       topics: of(
         kid.topics,
         (t) => t.id,
-        (t) => area(kid, t.subject, liveScope(kid.topics, [t.id])),
+        (t) => area(kid, t.subject, { topicIds: liveScope(kid.topics, [t.id]) }),
       ),
       subjects: of(
         subjects,
         (s) => s.id,
-        (s) => area(kid, s.id, []),
+        (s) => area(kid, s.id, WHOLE_SUBJECT),
       ),
     };
   }

@@ -1,8 +1,9 @@
 import { daysBetween } from '../../../shared/contracts/dates.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { isDue } from '../../domain/progress/flashcards.ts';
-import { scopeItems } from '../../domain/topics/scope.ts';
+import { isNarrowed, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
+import type { ItemKind, ScopeItem } from '../../domain/topics/types.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -23,7 +24,8 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
   ]);
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
-  const { subjectId, topicIds } = practice.info;
+  const { subjectId } = practice.info;
+  const scope = practice.scope;
   const now = deps.clock.today();
   const kid = profile.state;
   return {
@@ -31,16 +33,16 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
     kid: { nickname: kid.nickname, age: kid.age, grade: kid.grade, about: kid.about, maxMinutes: kid.maxMinutes },
     subjects: subjects.list().map((s) => {
       // Why: this session's subject counts only its scope, as list_tasks and list_due_words show it.
-      const mine = <T extends { subject: string; topicId?: string }>(all: T[]) =>
-        s.id === subjectId ? scopeItems(topics, s.id, topicIds, all) : all.filter((x) => x.subject === s.id);
-      const own = mine(content.words);
+      const mine = <T extends ScopeItem & { subject: string }>(all: T[], kind: ItemKind) =>
+        s.id === subjectId ? scopeItems(topics, s.id, scope, all, kind) : all.filter((x) => x.subject === s.id);
+      const own = mine(content.words, 'word');
       return {
         id: s.id,
         name: s.name,
         level: s.level,
         stumblingBlocks: s.stumblingBlocks,
         ...briefs[s.id],
-        tasks: mine(content.tasks).length,
+        tasks: mine(content.tasks, 'task').length,
         words: own.length,
         dueWords: own.filter((w) => isDue(content.cards[w.id], now, daysBetween)).length,
       };
@@ -70,12 +72,11 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
     })),
     thisSession: {
       subject: subjectId,
-      ...(topicIds.length
-        ? {
-            onlyTopics: topicIds.map((id) => canonical(topics, id)?.name).filter((n): n is string => !!n),
-            note: 'tasks, words and dueWords of this subject count only these topics',
-          }
+      ...(scope.topicIds.length
+        ? { onlyTopics: scope.topicIds.map((id) => canonical(topics, id)?.name).filter((n): n is string => !!n) }
         : {}),
+      ...(scope.limit ? { limit: scopeText(topics, goals, { goalId: practice.info.goalId, limit: scope.limit }) } : {}),
+      ...(isNarrowed(scope) ? { note: 'tasks, words and dueWords of this subject count only this scope' } : {}),
       tasksShown: practice.shownCount,
       finished: practice.finished.length,
     },

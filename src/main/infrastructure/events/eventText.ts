@@ -1,5 +1,5 @@
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
-import type { GoalEvent, NamedTopic } from '../../domain/goals/events.ts';
+import type { GoalEvent, LimitFacts, NamedTopic } from '../../domain/goals/events.ts';
 import type { KidEvent } from '../../domain/kids/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
 import type { PracticeEvent } from '../../domain/practice/events.ts';
@@ -15,6 +15,17 @@ const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id
 const topicNow = (id: string, name: string, status: TopicStatus) =>
   `Kid changed topic ${id}: now «${name}», ${status === 'done' ? 'done (only for repeating)' : 'active'}.`;
 
+const OPEN_LIMIT = (goalId: string) =>
+  ` Its limit is not resolved yet: resolve it with resolve_scope, ask the kid, then save it with update_goal (${goalId}); until then practice uses the topics.`;
+
+const SHORT_TEXT = 50;
+const short = (text: string) => (text.length > SHORT_TEXT ? text.slice(0, SHORT_TEXT - 1) + '…' : text);
+
+const limitNow = (limit: LimitFacts | undefined) =>
+  limit ? `limit "${short(limit.text)}"${limit.open ? ' (open)' : ''}` : 'no limit';
+
+const limitMoved = (a: LimitFacts | undefined, b: LimitFacts | undefined) => a?.text !== b?.text || a?.open !== b?.open;
+
 const formSlips = (notes: readonly { n: number; note: string }[]) =>
   ` Task ${notes.map((f) => f.n).join(', ')} counted as right with a small form slip; mention it briefly: ${[...new Set(notes.map((f) => f.note))].join(' ')}`;
 
@@ -22,7 +33,7 @@ export function eventText(event: DomainEvent): string | undefined {
   const e = event as KnownEvent;
   switch (e.type) {
     case 'GoalAdded':
-      return `Kid added goal "${e.title}" (${e.goalId})${e.date ? ' for ' + e.date : ''}${e.newTopics.length ? ` with the new topic(s) ${named(e.newTopics)}` : ''}. A first plan with ${e.steps} steps was made by the fixed rule.`;
+      return `Kid added goal "${e.title}" (${e.goalId})${e.date ? ' for ' + e.date : ''}${e.newTopics.length ? ` with the new topic(s) ${named(e.newTopics)}` : ''}${e.limit ? `, ${limitNow(e.limit)}` : ''}${e.aim ? `, aim "${short(e.aim)}"` : ''}. A first plan with ${e.steps} steps was made by the fixed rule.${e.limit?.open ? OPEN_LIMIT(e.goalId) : ''}`;
     case 'GoalChanged': {
       const { before, after } = e;
       const what = [
@@ -31,10 +42,12 @@ export function eventText(event: DomainEvent): string | undefined {
         before.topicIds.join() !== after.topicIds.join() &&
           `topicIds [${before.topicIds.join(', ')}] → [${after.topicIds.join(', ')}]`,
         e.newTopics.length && `new topic(s) ${named(e.newTopics)}`,
+        limitMoved(before.limit, after.limit) && `${limitNow(before.limit)} → ${limitNow(after.limit)}`,
+        before.aim !== after.aim && (after.aim ? `aim "${short(after.aim)}"` : 'aim removed'),
       ]
         .filter(Boolean)
         .join(', ');
-      return `Kid changed goal "${after.title}" (${e.goalId})${what ? ': ' + what : ''}.${e.removedSteps ? ` ${e.removedSteps} open steps on or after the new date were removed.` : ''} Check the plan and re-plan if needed.`;
+      return `Kid changed goal "${after.title}" (${e.goalId})${what ? ': ' + what : ''}.${e.removedSteps ? ` ${e.removedSteps} open steps on or after the new date were removed.` : ''} Check the plan and re-plan if needed.${after.limit?.open && limitMoved(before.limit, after.limit) ? OPEN_LIMIT(e.goalId) : ''}`;
     }
     case 'GoalRemoved':
       return `Kid deleted goal "${e.title}" (${e.goalId}). Its open steps are gone.`;

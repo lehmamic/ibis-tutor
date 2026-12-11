@@ -27,6 +27,22 @@ test('a practice alone takes its tasks only from the scope', async () => {
   assert.equal(whole?.total, 4);
 });
 
+test("a practice of a goal with a limit takes only what the limit holds, the step's too", async () => {
+  const w = practiceWithPlan();
+  w.record.content.tasks = w.record.content.tasks.map((t) => (t.id === 'a2' ? { ...t, materialId: 'm-1' } : t));
+  w.goals.of(KID).goals[0].scope.limit = { text: 'nur Blatt 1', materialIds: ['m-1'] };
+  const byGoal = await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', goalId: 'g-1' });
+  assert.deepEqual([byGoal?.total, w.question(byGoal)], [1, 'a2']);
+  const byStep = await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-1' });
+  assert.deepEqual([byStep?.total, w.question(byStep)], [1, 'a2']);
+  w.goals.of(KID).goals[0].scope.limit = { text: 'nur Wörter', kinds: ['words'] };
+  assert.equal(
+    await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', goalId: 'g-1' }),
+    null,
+    'never widened to the topic by itself',
+  );
+});
+
 test('a scope with nothing to practise starts nothing, a step of another subject fails', async () => {
   const w = practiceWithPlan();
   assert.equal(await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' }), null);

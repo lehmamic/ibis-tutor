@@ -15,7 +15,7 @@ const goal = (over: Partial<GoalProps> = {}): GoalProps => ({
   kind: 'exam',
   targetDate: '2026-12-17',
   appointmentId: 'a1',
-  topics: [],
+  scope: { topicIds: [] },
   status: 'active',
   created: TODAY,
   ...over,
@@ -30,7 +30,7 @@ test('a new exam needs a date in the future; a goal without a title gets one', (
   assert.throws(() => Goal.create({ ...base, kind: 'exam', date: TODAY }, TODAY), KidError);
   assert.equal(Goal.create({ ...base, kind: 'exam', date: '2026-12-08' }, TODAY).title, 'Prüfung');
   const topic = Goal.create({ ...base, kind: 'topic', topicIds: ['tp-1'] }, TODAY);
-  assert.deepEqual([topic.title, topic.state.topicIds, topic.state.status], ['Thema', ['tp-1'], 'active']);
+  assert.deepEqual([topic.title, topic.state.scope.topicIds, topic.state.status], ['Vorhaben', ['tp-1'], 'active']);
 });
 
 test("a goal's new date must exist and be in the future, and an exam keeps one", () => {

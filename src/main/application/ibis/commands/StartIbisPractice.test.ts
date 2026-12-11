@@ -61,7 +61,7 @@ test('a start that fails its checks leaves the practice before open and unsaved'
   await w.start();
   await w.tool(ShowTaskCommand, { taskId: 'a1' });
   (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
-  await assert.rejects(w.start({ goalId: 'g-1', subjectId: 'ma' }), /Lernziel gehört zu einem anderen Fach/);
+  await assert.rejects(w.start({ goalId: 'g-1', subjectId: 'ma' }), /Ziel gehört zu einem anderen Fach/);
   assert.equal(w.record.sessions.length, 0);
   assert.equal((await w.practices.load(KID, 'ibis'))?.isDone, false);
 });

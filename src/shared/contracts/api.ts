@@ -5,7 +5,7 @@ import type {
   FeedbackPreview,
   SentFeedback,
 } from '../views/feedback.ts';
-import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
+import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
 import type { LogPage, LogPageRequest } from '../views/log.ts';
@@ -156,8 +156,8 @@ export type IbisApi = {
       subject: string;
       kind: 'exam' | 'topic';
       date?: string;
-      topics?: string[];
-      topicIds?: string[];
+      aim?: string;
+      scope?: GoalScopeInput;
       newTopics?: string[];
     },
   ) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
@@ -167,8 +167,8 @@ export type IbisApi = {
     change: {
       title?: string;
       date?: string;
-      topics?: string[];
-      topicIds?: string[];
+      aim?: string;
+      scope?: GoalScopeInput;
       newTopics?: string[];
       subject?: string;
     },

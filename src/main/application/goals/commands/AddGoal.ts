@@ -5,6 +5,7 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { filledText, kidId, list, requiredText, strictOneOf, token } from '../../schemas.ts';
 import { type AddedGoal, addGoal } from '../addGoal.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
+import { aimArg, scopeArgs } from '../scopeArgs.ts';
 import { cleanNames } from '../stepTopics.ts';
 
 export const addGoalArgs = {
@@ -12,8 +13,8 @@ export const addGoalArgs = {
   subject: requiredText(20),
   kind: strictOneOf(['exam', 'topic']),
   date: filledText(10),
-  topics: list(30, 120),
-  topicIds: list(20, 60),
+  aim: aimArg,
+  scope: scopeArgs.optional(),
 };
 
 const schema = z.object({ kidId, token: token.optional(), ...addGoalArgs, newTopics: list(10, 40) });
