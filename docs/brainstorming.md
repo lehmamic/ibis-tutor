@@ -1,5 +1,7 @@
 # Brainstorming Ibis Studio
 
+> **Historical document.** Purpose: the first collection of ideas for the app, from before it was built (then called Ibis Studio). · Status: not maintained, kept for the record. · Date: 2026-11-29.
+
 Here we collect ideas for the app. In a brainstorm there are no wrong ideas: write everything down first, sort it out later.
 
 ## Who uses the app?
