@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { MIGRATIONS } from '../src/main/infrastructure/persistence/migrations/index.ts';
 import {
@@ -11,6 +13,13 @@ import {
   type Migration,
   readVersion,
 } from '../src/main/infrastructure/persistence/migrations/runner.ts';
+import {
+  checkMigrationLock,
+  checkMigrationTests,
+  checksum,
+  type MigrationLock,
+  readLock,
+} from './architecture/locks.ts';
 
 const quiet = () => {};
 const tempDir = (name: string) => fs.mkdtemp(path.join(os.tmpdir(), `ibis-mig-${name}-`));
@@ -27,6 +36,51 @@ const write = async (file: string, content: unknown) => {
 test('the shipped migrations are numbered 1, 2, 3 … without gaps', () => {
   assert.doesNotThrow(() => checkMigrations(MIGRATIONS));
   assert.throws(() => checkMigrations([{ version: 2, name: 'x', run: async () => {} }]), /expected 1/);
+});
+
+const MIGRATIONS_DIR = path.resolve(import.meta.dirname, '../src/main/infrastructure/persistence/migrations');
+const MIGRATION_LOCK = 'test/architecture/migrations.lock.json';
+const THIS_FILE = fileURLToPath(import.meta.url);
+
+test('the shipped migrations match their checksums in the lock', () => {
+  const lock = readLock<MigrationLock>(path.resolve(import.meta.dirname, '..', MIGRATION_LOCK));
+  assert.deepEqual(checkMigrationLock(MIGRATIONS_DIR, lock, MIGRATION_LOCK), []);
+});
+
+test('the migration lock catches a changed, an unlocked and a lost migration, and lets an unchanged one pass', async () => {
+  const dir = await tempDir('lock');
+  await write(path.join(dir, '001-a.ts'), 'export const a = 1;\n');
+  await write(path.join(dir, '002-b.ts'), 'export const b = 2;\n');
+  await write(path.join(dir, '003-c.ts'), 'export const c = 3;\n');
+  await write(path.join(dir, 'index.ts'), 'export {};\n');
+  const lock = {
+    '001-a.ts': checksum('export const a = 1;\r\n'),
+    '002-b.ts': checksum('export const b = 1;\n'),
+    '004-d.ts': checksum('x'),
+  };
+  const found = checkMigrationLock(dir, lock, 'lock.json');
+  assert.deepEqual(
+    found.map((p) => p.replace(/\. .*$/s, '')),
+    [
+      '002-b.ts: a shipped migration changed',
+      '003-c.ts: a new migration has no checksum in lock.json',
+      '004-d.ts: is in lock.json but gone',
+    ],
+  );
+  assert.match(found[0], /Instead: revert it and write migration v4/);
+  assert.match(
+    found[1],
+    new RegExp(`Instead: once it is final, add "003-c.ts": "${checksum('export const c = 3;\n')}"`),
+  );
+});
+
+test('every migration has a test named after its version', () => {
+  assert.deepEqual(checkMigrationTests(MIGRATIONS.length, fsSync.readFileSync(THIS_FILE, 'utf8')), []);
+  assert.deepEqual(checkMigrationTests(2, 'test(\'v1: a\', f);\ntest("v2: b", f);\n'), []);
+  assert.deepEqual(
+    checkMigrationTests(3, "test('v1: a', f);\ntest('v3: c', f);\n").map((p) => p.replace(/\. .*$/s, '')),
+    ['migration v2 has no test'],
+  );
 });
 
 test('runs only the migrations that have not run yet, in order', async () => {

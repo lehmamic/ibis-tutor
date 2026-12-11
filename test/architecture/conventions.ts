@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 
 import type { KidFileName } from '../../src/shared/contracts/kidFiles.ts';
-import { type Comment, findComments, type Violation } from './imports.ts';
+import { type Comment, findComments, importSpecifiers, maskCode, type Violation } from './imports.ts';
 
 export type UseCase = { aggregate: string; kind: 'command' | 'query'; name: string; file?: string; at: string };
 
@@ -531,4 +531,108 @@ export function checkRendererReadsViews(rendererDir: string): string[] {
       .filter((name) => VIEW_ONLY_FILES.includes(name))
       .map((name) => `${file}: reads ${name} raw; take the plan view or the topic stats (renderer-reads-views)`),
   );
+}
+
+const EVENT_HANDLER_FILE = /^application\/[^/]+\/eventHandlers\/[^/]+\.ts$/;
+const AFTER_COMMIT = /\bafterCommit\s*=\s*true\b/;
+const ABSTRACTION = /\/abstractions\/(\w+)(?:\.ts)?$/;
+const REPOSITORY_PORT = /^I\w+Repository$/;
+const HANDLER_PORT = 'IDomainEventHandler';
+
+// Why: ADR-003 lets a before-save handler change other aggregates only, and an after-save handler raise nothing.
+export function checkEventHandlerDeps(mainDir: string): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => EVENT_HANDLER_FILE.test(file))
+    .flatMap((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      const ports = importSpecifiers(source).flatMap((s) => ABSTRACTION.exec(s)?.[1] ?? []);
+      if (AFTER_COMMIT.test(maskCode(source)))
+        return ports
+          .filter((port) => REPOSITORY_PORT.test(port))
+          .map(
+            (port) =>
+              `${file}: an after-commit handler uses ${port}, but it runs after the save and must not change aggregates or raise events (ADR-003, docs/architecture.md "Domain event handlers"). Instead: change the aggregate in a before-save handler, and keep after-commit handlers to side effects such as starting a job.`,
+          );
+      return ports
+        .filter((port) => port !== HANDLER_PORT && !REPOSITORY_PORT.test(port))
+        .map(
+          (port) =>
+            `${file}: a before-save handler uses ${port}, but it may change other aggregates only through their repositories, so the unit of work saves them and raises their events (ADR-003). Instead: load the aggregate from its I…Repository, or make the side effect an after-commit handler (afterCommit = true).`,
+        );
+    });
+}
+
+const QUERY_FILE = /^application\/[^/]+\/queries\//;
+const COMMAND_IMPORT = /(?:^|\/)commands\//;
+const WRITE_CALL =
+  /\.\s*(save|add|remove|delete|write\w*|append\w*|clear|drop|rename|move|start|cancel|tell|record|commit)\s*\(/g;
+const QUERY_WHY =
+  'a query only reads (CQRS, ADR-002, docs/architecture.md "Rule → check"): queries skip the unit of work, so a write here is unsaved, half saved or raises no event. Instead: make it a command';
+
+export function checkQueriesRead(mainDir: string): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => QUERY_FILE.test(file))
+    .flatMap((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      const found: string[] = [];
+      for (const specifier of importSpecifiers(source)) {
+        if (COMMAND_IMPORT.test(specifier)) found.push(`${file}: imports a command (${specifier}); ${QUERY_WHY}.`);
+        if (/\/abstractions\/IEventLog(?:\.ts)?$/.test(specifier))
+          found.push(`${file}: imports IEventLog; ${QUERY_WHY}.`);
+      }
+      const lines = maskCode(source).split('\n');
+      lines.forEach((line, i) => {
+        for (const [, verb] of line.matchAll(WRITE_CALL))
+          found.push(`${file}:${i + 1}: calls .${verb}(), a write; ${QUERY_WHY}.`);
+      });
+      return found;
+    });
+}
+
+const IPC_FILE = /^presentation\/ipc\/\w+Channels\.ts$/;
+const MCP_FILE = /^presentation\/mcp\/\w+Tools\.ts$/;
+const IPC_ENTRY = /\bregister\(\s*['"]([^'"]+)['"]/g;
+const MCP_ENTRY = /\btool\(\s*['"]([^'"]+)['"]/g;
+const REQUEST_SEND = /\.send\(|\bsendFromWindow\(/g;
+
+function entries(source: string, entry: RegExp): { name: string; body: string }[] {
+  const masked = maskCode(source);
+  const starts = [...source.matchAll(entry)].filter((m) =>
+    masked.startsWith(m[0].slice(0, m[0].indexOf('(') + 1), m.index),
+  );
+  return starts.map((m, i) => ({ name: m[1], body: masked.slice(m.index, starts[i + 1]?.index ?? masked.length) }));
+}
+
+// Why: ADR-002 keeps every choice in a use case, so an IPC channel or an MCP tool only forwards one request.
+export function checkOneRequestPerEntry(mainDir: string): string[] {
+  return tsFiles(mainDir).flatMap((file) => {
+    const entry = IPC_FILE.test(file) ? IPC_ENTRY : MCP_FILE.test(file) ? MCP_ENTRY : null;
+    if (!entry) return [];
+    const kind = entry === IPC_ENTRY ? 'IPC channel' : 'MCP tool';
+    return entries(fs.readFileSync(path.join(mainDir, file), 'utf8'), entry).flatMap(({ name, body }) => {
+      const sends = body.match(REQUEST_SEND)?.length ?? 0;
+      return sends === 1
+        ? []
+        : [
+            `${file}: the ${kind} ${name} sends ${sends} requests, but it sends exactly one (ADR-002, docs/architecture.md "Senders"). Instead: ${sends ? 'split it into one entry per request, or put the choice into one command' : 'send the command or query that does the work'}.`,
+          ];
+    });
+  });
+}
+
+export const MCP_TOOL_TESTS = { 'talkTools.ts': 'talk.test.ts', 'practiceTools.ts': 'practice.test.ts' } as const;
+
+// Why: AGENTS.md checks a tool's wiring in its integration test, so a tool that is only listed is never tried.
+export function checkMcpToolsTested(mainDir: string, testDir: string): string[] {
+  return Object.entries(MCP_TOOL_TESTS).flatMap(([tools, testFile]) => {
+    const source = fs.readFileSync(path.join(mainDir, 'presentation', 'mcp', tools), 'utf8');
+    const tests = fs.readFileSync(path.join(testDir, testFile), 'utf8');
+    return entries(source, MCP_ENTRY)
+      .map((e) => e.name)
+      .filter((name) => !new RegExp(`\\bcall\\(\\s*['"]${name}['"]`).test(tests))
+      .map(
+        (name) =>
+          `presentation/mcp/${tools}: the MCP tool ${name} is never called in test/${testFile}, but every tool is (AGENTS.md "Claude integration"). Instead: call('${name}', …) there and check its effect or its refusal.`,
+      );
+  });
 }

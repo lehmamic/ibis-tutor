@@ -63,7 +63,7 @@ const GraphicImage = styled.img`
   max-width: var(--graphic-max);
   height: auto;
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--figure-paper);
 `;
 
 // Why: Claude's SVG is shown as an <img>, so even a strange drawing can never run code inside the app.

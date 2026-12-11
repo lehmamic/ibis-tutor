@@ -4,7 +4,7 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { kidId, text } from '../../schemas.ts';
 import { decideJob } from '../decide.ts';
 import type { JobDeps } from '../JobDeps.ts';
-import { JOB_ID } from './ApproveJob.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 const schema = z.object({
   kidId,

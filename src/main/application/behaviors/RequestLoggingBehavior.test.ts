@@ -19,9 +19,12 @@ const fail = (error: unknown) => async () => {
   throw error;
 };
 
+const STEP_MS = 5;
+
 function logging(actor: FakeActor) {
   const logger = new MemoryLogger();
-  const behavior = new RequestLoggingBehavior(logger, actor);
+  let at = 0;
+  const behavior = new RequestLoggingBehavior(logger, actor, { millis: () => (at += STEP_MS) });
   const logged = {
     filter: (keep: (line: string) => boolean) =>
       logger.entries.map((e) => `${e.level} ${e.event} ${JSON.stringify(e.fields)}`).filter(keep),
@@ -39,12 +42,12 @@ test('RequestLogging logs a bug of the program, not a message for the kid, and p
   assert.equal(logger.at('error').length, 1);
   assert.equal(failed.event, 'request.failed');
   assert.equal(failed.error, bug);
-  assert.deepEqual({ ...failed.fields, durationMs: 0 }, { request: 'Change', actor: 'kid', durationMs: 0 });
+  assert.deepEqual(failed.fields, { request: 'Change', actor: 'kid', durationMs: STEP_MS });
   assert.equal(await behavior.handle(Change, 7, done), 7);
   await behavior.handle(Change, { kidId: 'kim', title: 'secret answer' }, done);
   const last = logger.entries.at(-1)!;
   assert.equal(last.event, 'request.done');
-  assert.equal(typeof last.fields?.durationMs, 'number');
+  assert.equal(last.fields?.durationMs, STEP_MS);
   assert.doesNotMatch(JSON.stringify(logger.entries), /secret answer/, 'the input of a request is never logged');
 });
 

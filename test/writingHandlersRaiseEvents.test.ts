@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -27,6 +28,11 @@ import {
   UpdatePlanStepCommand,
   UpdatePlanStepCommandHandler,
 } from '../src/main/application/goals/commands/UpdatePlanStep.ts';
+import { ActInPracticeCommand } from '../src/main/application/ibis/commands/ActInPractice.ts';
+import { ChooseSubjectCommand } from '../src/main/application/ibis/commands/ChooseSubject.ts';
+import { ShowSolutionCommand } from '../src/main/application/ibis/commands/ShowSolution.ts';
+import { ShowTaskCommand } from '../src/main/application/ibis/commands/ShowTask.ts';
+import { ShowVariantCommand } from '../src/main/application/ibis/commands/ShowVariant.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../src/main/application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../src/main/application/jobs/commands/DecideJob.ts';
 import {
@@ -93,6 +99,7 @@ import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
 import { findUseCases } from './architecture/conventions.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './fakes/goals.ts';
+import { ibisWorld } from './fakes/ibis.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
 import { materialWorld } from './fakes/materials.ts';
 import { practiceWorld, waitingJob } from './fakes/practice.ts';
@@ -101,6 +108,7 @@ import { worksheetWorld } from './fakes/worksheets.ts';
 
 const KID = 'kim';
 const APPLICATION = path.resolve(import.meta.dirname, '..', 'src', 'main', 'application');
+const ADR_DIR = path.resolve(import.meta.dirname, '..', 'docs', 'adr');
 
 function world() {
   const w = practiceWorld();
@@ -287,28 +295,45 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   },
 };
 
-// Why silent: the steps of a running practice raise no event, alone (ADR-005) and with Ibis (ADR-010).
-const SILENT = new Set([
-  'practice/StartPractice',
-  'practice/SubmitAnswer',
-  'practice/NextTask',
-  'ibis/ActInPractice',
-  'ibis/ChooseSubject',
-  'ibis/ShowTask',
-  'ibis/ShowVariant',
-  'ibis/ShowSolution',
-]);
+type Step = (send: (type: AnyRequestType, input: Record<string, unknown>) => Promise<unknown>) => Promise<unknown>;
 
-const QUIET: Record<
-  string,
-  | 'app and parents'
-  | 'app feedback'
-  | "Ibis' own action"
-  | 'handed to a job'
-  | 'no change'
-  | 'parents take material back'
-  | 'step of a running job'
-> = {
+const PRACTICE_STEPS: Record<string, Step> = {
+  'practice/StartPractice': (send) => send(StartPracticeCommand, { subjectId: 'fr', mode: 'mixed' }),
+  'practice/SubmitAnswer': (send) => send(SubmitAnswerCommand, { text: 'la mère' }),
+  'practice/NextTask': (send) => send(NextTaskCommand, {}),
+};
+
+const IBIS_STEPS: Record<string, Step> = {
+  'ibis/ChooseSubject': (send) => send(ChooseSubjectCommand, { args: { subjectId: 'fr' } }),
+  'ibis/ShowTask': (send) => send(ShowTaskCommand, { args: { taskId: 'a1' } }),
+  'ibis/ActInPractice': (send) => send(ActInPracticeCommand, { action: { type: 'answer', text: 'falsch' } }),
+  'ibis/ShowSolution': (send) => send(ShowSolutionCommand, { args: {} }),
+  'ibis/ShowVariant': (send) =>
+    send(ShowVariantCommand, {
+      args: { baseTaskId: 'a1', question: ['Neue Frage'], solutions: ['neu'], hint: '', explain: '' },
+    }),
+};
+
+const SILENT_BECAUSE = {
+  'practice/': 'ADR-005',
+  'ibis/': 'ADR-010',
+} as const;
+
+const SILENT = new Set([...Object.keys(PRACTICE_STEPS), ...Object.keys(IBIS_STEPS)]);
+
+const QUIET_BECAUSE = {
+  'app and parents': 'ADR-006',
+  "Ibis' own action": 'ADR-006',
+  'handed to a job': 'ADR-006',
+  'no change': 'ADR-006',
+  'parents take material back': 'ADR-006',
+  'step of a running job': 'ADR-009',
+  'job progress, cancel and file fixes': 'ADR-014',
+  'teach workspace': 'ADR-011',
+  'app feedback': 'ADR-013',
+} as const;
+
+const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'kids/AddKid': 'app and parents',
   'kids/RemoveKid': 'app and parents',
   'kids/DrawAvatar': 'app and parents',
@@ -334,7 +359,6 @@ const QUIET: Record<
   'logging/OpenLogViewer': 'app and parents',
   'logging/ReportRendererError': 'no change',
   'logging/MarkStartup': 'no change',
-  // Why quiet: feedback is about the app, not about learning, also when the child writes it (ADR-013).
   'feedback/PrepareFeedback': 'app feedback',
   'feedback/SubmitFeedback': 'app feedback',
   'feedback/SendFeedback': 'app feedback',
@@ -367,31 +391,28 @@ const QUIET: Record<
   'material/WithdrawMaterial': 'parents take material back',
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
-  // Why quiet: progress, cancel and file fixes are about a job, not about learning (ADR-014).
-  'jobs/RecordJobProgress': 'step of a running job',
-  'jobs/CancelJob': 'step of a running job',
-  'material/RemoveMaterialFile': 'parents take material back',
-  'material/ReplaceMaterialFile': 'handed to a job',
+  'jobs/RecordJobProgress': 'job progress, cancel and file fixes',
+  'jobs/CancelJob': 'job progress, cancel and file fixes',
+  'material/RemoveMaterialFile': 'job progress, cancel and file fixes',
+  'material/ReplaceMaterialFile': 'job progress, cancel and file fixes',
   'jobs/FinishCheckJob': 'step of a running job',
-  // Why quiet: Ibis reads the subject workspace at the start of every talk, and the parents' corrections are theirs
-  // (ADR-011).
-  'ibis/ProposeMission': "Ibis' own action",
-  'workspace/AddTerm': "Ibis' own action",
-  'workspace/UpdateTerm': "Ibis' own action",
-  'workspace/AnnotateSource': "Ibis' own action",
-  'workspace/NoteGap': "Ibis' own action",
-  'workspace/AddNote': "Ibis' own action",
-  'workspace/UpdateNote': "Ibis' own action",
-  'records/AddLearningRecord': "Ibis' own action",
-  'workspace/SetMission': 'app and parents',
-  'workspace/CorrectTerm': 'app and parents',
-  'workspace/SetSourcePurpose': 'app and parents',
-  'workspace/CloseGap': 'app and parents',
-  'workspace/SaveContact': 'app and parents',
-  'workspace/RemoveContact': 'app and parents',
-  'workspace/SaveNote': 'app and parents',
-  'workspace/RemoveNote': 'app and parents',
-  'records/CorrectLearningRecord': 'app and parents',
+  'ibis/ProposeMission': 'teach workspace',
+  'workspace/AddTerm': 'teach workspace',
+  'workspace/UpdateTerm': 'teach workspace',
+  'workspace/AnnotateSource': 'teach workspace',
+  'workspace/NoteGap': 'teach workspace',
+  'workspace/AddNote': 'teach workspace',
+  'workspace/UpdateNote': 'teach workspace',
+  'records/AddLearningRecord': 'teach workspace',
+  'workspace/SetMission': 'teach workspace',
+  'workspace/CorrectTerm': 'teach workspace',
+  'workspace/SetSourcePurpose': 'teach workspace',
+  'workspace/CloseGap': 'teach workspace',
+  'workspace/SaveContact': 'teach workspace',
+  'workspace/RemoveContact': 'teach workspace',
+  'workspace/SaveNote': 'teach workspace',
+  'workspace/RemoveNote': 'teach workspace',
+  'records/CorrectLearningRecord': 'teach workspace',
 };
 
 const CASES: Record<string, Record<string, unknown>> = {
@@ -442,15 +463,43 @@ test('the table has a case for every command and no case for a command that is g
   assert.deepEqual([...Object.keys(CASES), ...SILENT, ...Object.keys(QUIET)].sort(), found);
 });
 
-test('the silent steps of a practice raise no event', async () => {
+test('every quiet and silent command names an accepted ADR that allows it', () => {
+  const adrs = fs.readdirSync(ADR_DIR);
+  const named = new Set([...Object.values(QUIET_BECAUSE), ...Object.values(SILENT_BECAUSE)]);
+  for (const adr of named) {
+    const file = adrs.find((f) => f.startsWith(adr.replace('ADR-', '') + '-'));
+    assert.ok(file, `${adr} has no file in docs/adr`);
+    assert.match(fs.readFileSync(path.join(ADR_DIR, file), 'utf8'), /## Status\s+Accepted/, `${adr} is not accepted`);
+  }
+  for (const key of SILENT)
+    assert.ok(
+      Object.keys(SILENT_BECAUSE).some((prefix) => key.startsWith(prefix)),
+      `${key}: no ADR allows this step`,
+    );
+});
+
+const written = (events: RecordingEventLog) => events.written.flatMap((w) => w.events);
+
+test('the steps of a practice alone raise no event (ADR-005)', async () => {
   const { mediator, events } = world();
-  const view = await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
-  assert.ok(view?.task);
-  await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
-  assert.deepEqual(
-    events.written.flatMap((w) => w.events),
-    [],
-  );
+  for (const [key, step] of Object.entries(PRACTICE_STEPS)) {
+    await step((type, input) => mediator.send(type, { kidId: KID, ...input }));
+    assert.deepEqual(written(events), [], `${key} raised an event`);
+  }
+});
+
+test('the steps of a practice with Ibis raise no event (ADR-010)', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ subjectId: 'fr' });
+  w.events.written.length = 0;
+  for (const [key, step] of Object.entries(IBIS_STEPS)) {
+    await step((type, input) =>
+      key === 'ibis/ActInPractice'
+        ? w.as('kid').send(type, { kidId: KID, ...input })
+        : w.as('ibis').send(type, { kidId: episode.kidId, token: episode.token, ...input }),
+    );
+    assert.deepEqual(written(w.events), [], `${key} raised an event`);
+  }
 });
 
 for (const command of commands) {

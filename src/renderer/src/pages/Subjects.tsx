@@ -574,7 +574,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const making = asked || stats.makingExercises(topic);
   const setStatus = (status: 'active' | 'done') =>
     run(
-      () => ibis.updateTopic(profile.id, topic.id, { status }),
+      () => ibis.setTopicStatus(profile.id, topic.id, status),
       status === 'done'
         ? 'Abgeschlossen: Ibis nimmt das Thema nur noch zum Wiederholen.'
         : 'Das Thema ist wieder aktuell.',
@@ -819,7 +819,7 @@ function TopicNameDialog({ subject, topic, onClose }: { subject: Subject; topic?
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const r = topic
-      ? await ibis.updateTopic(profile.id, topic.id, { name })
+      ? await ibis.renameTopic(profile.id, topic.id, name)
       : await ibis.addTopic(profile.id, subject.id, name);
     if (failed(r)) return setError(r.error);
     await reload();

@@ -6,7 +6,7 @@ import { type FieldGuide, fieldGuide } from '../../../domain/representations/kid
 import { sceneOf } from '../../../domain/representations/resolve.ts';
 import type { Scene } from '../../../domain/representations/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { JOB_ID } from '../../jobs/commands/ApproveJob.ts';
+import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 

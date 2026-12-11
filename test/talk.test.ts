@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -10,6 +11,9 @@ import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-talk-');
+const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-talk-claude-'));
+await fs.writeFile(path.join(bin, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+process.env.PATH = bin + path.delimiter + process.env.PATH;
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ibisTools, mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
@@ -561,6 +565,18 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   await storage.writeKidFile(KID, 'topics.json', topics);
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'plan.json', plan);
+});
+
+test('talk tools: material text goes to a job, an unsure worksheet item needs a checked sheet', async () => {
+  const sent = await call('add_material_text', { text: 'Dezimalzahlen: Zehntel und Hundertstel' });
+  assert.equal(sent.error, false, sent.text);
+  assert.match(sent.text, /^Sent\./);
+  const material = await storage.readKidFile(KID, 'material.json', []);
+  assert.ok(material.some((m) => m.text === 'Dezimalzahlen: Zehntel und Hundertstel'));
+
+  const unsure = await call('resolve_unsure', { worksheetId: 'ws-none', n: 1, correct: true });
+  assert.equal(unsure.error, true);
+  assert.match(unsure.text, /Unknown or unchecked worksheet: ws-none/);
 });
 
 test('start_practice hands the panel to the practice, also for one topic', async () => {

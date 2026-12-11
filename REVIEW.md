@@ -6,8 +6,8 @@ These rules are only for code reviews (GitHub Code Review and `/code-review`). T
 
 Data folder (`AGENTS.md`, "Data folder"; `docs/architecture.md`, "Rules for data"):
 
-- A change to the folder structure or a file format without a new migration in `src/main/infrastructure/persistence/migrations/`.
-- A migration that has already shipped is changed. A new migration raises more than one version, makes no backup, cannot safely run twice, throws instead of writing to the report, or has no test with a folder in the old format (`test/migrations.test.ts`).
+- A change to the folder structure or to any stored file format (`settings.json`, stored event shapes, the types in `domain/*/types.ts` …) without a new migration in `src/main/infrastructure/persistence/migrations/`. A new checksum in `test/architecture/formats.lock.json` is one sign of it; formats outside the lock need the same care.
+- A new migration makes no backup, cannot safely run twice, or throws instead of writing to the report.
 - Code that reads a file and can crash on an old, unknown or broken file instead of falling back to an empty default.
 
 Security (`docs/architecture.md`, "Security"):
@@ -26,14 +26,14 @@ Claude on a leash (`AGENTS.md`, "Claude integration"):
 Use cases and events:
 
 - An IPC channel or MCP tool does work itself instead of sending a command or query to the mediator (ADR-002, `docs/adr/002-mediator-with-behaviors.md`).
-- Something the child does by hand raises no domain event (ADR-003). The only exceptions are ADR-005, ADR-006, ADR-009, ADR-010, ADR-013 and ADR-014; check the `SILENT` and `QUIET` lists in `test/writingHandlersRaiseEvents.test.ts` before reporting.
+- A new entry in `QUIET` in `test/writingHandlersRaiseEvents.test.ts` whose reason does not fit the ADR that `QUIET_BECAUSE` names for it (ADR-003).
 - A write that goes around the unit of work (`src/main/application/behaviors/UnitOfWorkBehavior.ts`).
 - A background job or a running practice that would not survive a crash: no job file before the start, or state missing from `tutor/current.json`.
-- A new MCP tool in `src/main/presentation/mcp/talkTools.ts` or `src/main/presentation/mcp/practiceTools.ts` whose wiring is not checked in `test/talk.test.ts` or `test/practice.test.ts`.
 
 Rules that guard the rules:
 
 - An entry is added to `test/architecture/exceptions.ts`. The list may only shrink (`docs/architecture.md`, "Architecture rules").
+- A changed or removed entry in `test/architecture/migrations.lock.json` or `test/architecture/formats.lock.json`. Only new keys may appear; a changed `formats` checksum needs a new migration.
 - An accepted ADR is changed in substance instead of being superseded by a new one.
 - Rust or a native module without a new ADR (ADR-004).
 - Teaching content or pre-filled content in code or tests: words, tasks, book names, characters (`AGENTS.md`).
@@ -46,15 +46,16 @@ Naming, wording, small refactors, docs phrasing and test style are nits. Report 
 
 ## Do not report
 
-- What CI already checks (`.github/workflows/build.yml`): types (`npm run typecheck`), lint and import order (`npm run lint`), formatting (`npm run format:check`), and everything in `npm test`, including the layer rules, the comment rule (ADR-008), one class per file, use case names, a test next to every use case (`test/architecture.test.ts`) and the ADR format (`test/adr.test.ts`).
+- What CI already checks (`.github/workflows/build.yml`): types (`npm run typecheck`), lint and import order (`npm run lint`), formatting (`npm run format:check`), and everything in `npm test`. The table "Rule → check" in `docs/architecture.md` lists every checked rule, among them: the layer rules, the comment rule (ADR-008), one class per file, use case names, a test next to every use case, one request per IPC channel and MCP tool, queries that only read, event handler dependencies, every MCP tool called in its test (`test/architecture.test.ts`); no clock, randomness or `process.env` in domain and application, sandboxed windows, links only through `openHttpsLink`, icons only through `Icon.tsx`, no hex, `rgb()` or `hsl()` colours in styled templates (`eslint.config.js`); shipped migrations unchanged (but see the lock files above), a test per migration (`test/migrations.test.ts`); the silent and quiet commands (`test/writingHandlersRaiseEvents.test.ts`); the ADR format (`test/adr.test.ts`).
 - Generated, vendored and reference files: `package-lock.json`, `skills-lock.json`, `out/`, `release/`, `prototype/`, `reference/`, `test/fixtures/`, the content of `.agents/skills/` (except hand edits, see above).
 - Style preferences that no rule in `AGENTS.md`, an ADR or `docs/` backs.
 
 ## Always check
 
-These rules have no test, so the review is the only guard:
+These rules have no test, so the review is the only guard (the rows marked Review in "Rule → check", `docs/architecture.md`):
 
-- UI: colours and spacing only through the tokens in `src/renderer/src/theme/tokens.css`, icons only from `lucide-react` through `src/renderer/src/components/Icon.tsx`, no emojis as icons (`docs/design-system.md`).
+- UI: spacing only through the tokens in `src/renderer/src/theme/tokens.css`, colours the lint rule cannot see (named colours, inline `style`, values inside `${…}`) also only through tokens, no emojis as icons (`docs/design-system.md`).
+- Logging: a swallowed error in a longer `catch` logs a `warn` or has a `// Why silent:` comment; new log fields hold no content, names or raw kid ids (`docs/architecture.md`, "Logging").
 - Language: texts the child or the parents read are German with Swiss spelling (ss); everything else is English. Errors for the child are `KidError` (`src/main/domain/KidError.ts`); errors only Claude or the log see stay English.
 - Docs: when a structure or a rule changes, `docs/architecture.md`, the ADRs or `README.md` change with it.
 

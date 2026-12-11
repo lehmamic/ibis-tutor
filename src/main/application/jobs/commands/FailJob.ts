@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
-import { JOB_ID } from './ApproveJob.ts';
+import { JOB_ID } from '../jobSchemas.ts';
 
 const schema = z.object({ kidId, jobId: JOB_ID, error: text(300) });
 type Input = z.output<typeof schema>;

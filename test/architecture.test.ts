@@ -4,17 +4,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { MIGRATIONS } from '../src/main/infrastructure/persistence/migrations/index.ts';
 import {
   checkClassFiles,
   checkComments,
   checkConventions,
+  checkEventHandlerDeps,
   checkEventHandlers,
   checkEventWriters,
   checkIbisAdapters,
   checkKidFileReads,
   checkMcpShapes,
+  checkMcpToolsTested,
   checkNoConsole,
+  checkOneRequestPerEntry,
   checkOwnersTakePart,
+  checkQueriesRead,
   checkRendererReadsViews,
   checkSilentCatches,
   checkUnitOfWork,
@@ -35,6 +40,7 @@ import {
   listSources,
   RULES,
 } from './architecture/imports.ts';
+import { checkFormatLock, checksum, formatFiles, type FormatLock, readLock } from './architecture/locks.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -687,4 +693,179 @@ test('the silent catch check catches a swallowed error and lets logged ones and 
     ['presentation/compositionRoot.ts:1', 'presentation/compositionRoot.ts:2', 'presentation/compositionRoot.ts:3'],
   );
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function tempTree(prefix: string) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  return { dir, put, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
+const short = (problems: string[]) => problems.map((p) => p.replace(/ \(ADR.*$|, but .*$/, '')).sort();
+
+test('domain event handlers use only repositories before the save and none after it', () => {
+  assert.deepEqual(checkEventHandlerDeps(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the event handler dependency check catches a port before the save and a repository after it', () => {
+  const { dir, put, done } = tempTree('ibis-handler-deps-');
+  const header = (ports: string[]) =>
+    ports.map((p) => `import type { ${p} } from '../../abstractions/${p}.ts';\n`).join('');
+  put(
+    'application/topics/eventHandlers/Good.ts',
+    header(['IDomainEventHandler', 'IGoalRepository']) + 'export class Good {}\n',
+  );
+  put(
+    'application/topics/eventHandlers/Tells.ts',
+    header(['IDomainEventHandler', 'IGoalRepository', 'IWindow']) + 'export class Tells {}\n',
+  );
+  put(
+    'application/jobs/eventHandlers/Starts.ts',
+    header(['IDomainEventHandler', 'IJobs']) + 'export class Starts {\n  readonly afterCommit = true;\n}\n',
+  );
+  put(
+    'application/jobs/eventHandlers/Saves.ts',
+    header(['IDomainEventHandler', 'IJobRepository']) + 'export class Saves {\n  readonly afterCommit = true;\n}\n',
+  );
+  const found = checkEventHandlerDeps(dir);
+  assert.deepEqual(short(found), [
+    'application/jobs/eventHandlers/Saves.ts: an after-commit handler uses IJobRepository',
+    'application/topics/eventHandlers/Tells.ts: a before-save handler uses IWindow',
+  ]);
+  assert.ok(found.every((p) => / Instead: /.test(p)));
+  done();
+});
+
+test('queries only read: no command import, no event log, no write call', () => {
+  assert.deepEqual(checkQueriesRead(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the query check catches a write, a command import and the event log, and lets reads pass', () => {
+  const { dir, put, done } = tempTree('ibis-queries-');
+  put(
+    'application/talk/queries/GetTalkOverview.ts',
+    "const talk = await this.deps.talks.load(kidId);\nawait this.deps.talks.remove(kidId, old);\nconst note = 'save(x)'; // .save(\n",
+  );
+  put('application/jobs/queries/GetPrompt.ts', "import { JOB_ID } from '../commands/ApproveJob.ts';\n");
+  put('application/goals/queries/GetPlan.ts', "import type { IEventLog } from '../../abstractions/IEventLog.ts';\n");
+  put(
+    'application/topics/queries/GetTopicStats.ts',
+    "import { JOB_ID } from '../../jobs/jobSchemas.ts';\nconst seen = new Map();\nseen.set(a, b);\nconst all = await this.deps.topics.load(kidId);\n",
+  );
+  put('application/topics/commands/AddTopic.ts', 'await this.deps.topics.save(kidId, book);\n');
+  const found = checkQueriesRead(dir);
+  assert.deepEqual(found.map((p) => p.replace(/; a query only reads.*$/, '')).sort(), [
+    'application/goals/queries/GetPlan.ts: imports IEventLog',
+    'application/jobs/queries/GetPrompt.ts: imports a command (../commands/ApproveJob.ts)',
+    'application/talk/queries/GetTalkOverview.ts:2: calls .remove(), a write',
+  ]);
+  assert.ok(found.every((p) => / Instead: make it a command\.$/.test(p)));
+  done();
+});
+
+test('every IPC channel and MCP tool sends exactly one request', () => {
+  assert.deepEqual(checkOneRequestPerEntry(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the one request check catches a channel with two requests and a tool with none, and lets one pass', () => {
+  const { dir, put, done } = tempTree('ibis-one-request-');
+  put(
+    'presentation/ipc/topicChannels.ts',
+    [
+      "register('topics:add', (kidId, name) => mediator.send(AddTopicCommand, { kidId, name }));",
+      "register('topics:update', (kidId, change) => {",
+      "  // register('topics:x', () => mediator.send(X));",
+      '  return change.name',
+      '    ? mediator.send(RenameTopicCommand, { kidId })',
+      '    : mediator.send(SetTopicStatusCommand, { kidId });',
+      '});',
+      "register('topics:save', (kidId, v) => sendFromWindow(mediator, SaveCommand, fields(v)));",
+    ].join('\n'),
+  );
+  put(
+    'presentation/mcp/talkTools.ts',
+    [
+      "tool('say', 'Say it.', sayArgs, (a) => ibis.send(TalkSayCommand, { ...a, ...own }));",
+      "tool('ping', 'Ping.', {}, () => 'pong');",
+    ].join('\n'),
+  );
+  put('presentation/mcp/toolMaker.ts', "tool('x', 'y', {}, () => 1);\n");
+  const found = checkOneRequestPerEntry(dir);
+  assert.deepEqual(short(found), [
+    'presentation/ipc/topicChannels.ts: the IPC channel topics:update sends 2 requests',
+    'presentation/mcp/talkTools.ts: the MCP tool ping sends 0 requests',
+  ]);
+  assert.ok(found.every((p) => / Instead: /.test(p)));
+  done();
+});
+
+test('every MCP tool is called in its integration test', () => {
+  assert.deepEqual(checkMcpToolsTested(path.join(ROOT, 'src', 'main'), path.join(ROOT, 'test')), []);
+});
+
+test('the MCP tool test check catches a tool that is only listed and lets a called one pass', () => {
+  const { dir, put, done } = tempTree('ibis-tool-tests-');
+  put(
+    'src/presentation/mcp/talkTools.ts',
+    "tool('say', 'Say.', a, run);\ntool(\n  'note',\n  'Note.',\n  a,\n  run,\n);\n",
+  );
+  put('src/presentation/mcp/practiceTools.ts', "tool('show_task', 'Show.', a, run);\n");
+  put('test/talk.test.ts', "await call('say', { text: 'Hallo' });\nassert.ok(names.includes('note'));\n");
+  put('test/practice.test.ts', "await call(\n  'show_task', { taskId: 't-1' });\n");
+  const found = checkMcpToolsTested(path.join(dir, 'src'), path.join(dir, 'test'));
+  assert.deepEqual(short(found), [
+    'presentation/mcp/talkTools.ts: the MCP tool note is never called in test/talk.test.ts',
+  ]);
+  assert.match(found[0], /Instead: call\('note', …\)/);
+  done();
+});
+
+const FORMAT_LOCK = 'test/architecture/formats.lock.json';
+
+test('the stored shapes match the format lock, and the lock knows every migration', () => {
+  const lock = readLock<FormatLock>(path.join(ROOT, FORMAT_LOCK));
+  assert.deepEqual(checkFormatLock(ROOT, lock, MIGRATIONS.length, FORMAT_LOCK), []);
+  assert.deepEqual(
+    Object.keys(lock.files).sort(),
+    formatFiles(ROOT),
+    `every src/main/domain/<area>/types.ts is in ${FORMAT_LOCK}; add a new one with its checksum`,
+  );
+});
+
+test('the format lock catches a changed shape, a missing file and a new migration, and lets an unchanged file pass', () => {
+  const { dir, put, done } = tempTree('ibis-formats-');
+  put('src/main/domain/goals/types.ts', 'export type Goal = { id: string };\n');
+  put('src/main/domain/topics/types.ts', 'export type Topic = { id: string; name: string };\n');
+  const lock: FormatLock = {
+    version: 9,
+    files: {
+      'src/main/domain/goals/types.ts': checksum('export type Goal = { id: string };\n'),
+      'src/main/domain/topics/types.ts': checksum('export type Topic = { id: string };\n'),
+      'src/main/domain/old/types.ts': checksum('x'),
+    },
+  };
+  assert.deepEqual(formatFiles(dir), ['src/main/domain/goals/types.ts', 'src/main/domain/topics/types.ts']);
+  const found = checkFormatLock(dir, lock, 10, 'lock.json');
+  assert.deepEqual(
+    found.map((p) => p.replace(/\. .*$/s, '')),
+    [
+      'lock.json: version is 9, but there are 10 migrations',
+      'src/main/domain/topics/types.ts: the stored shapes changed',
+      'src/main/domain/old/types.ts: is in lock.json but gone',
+    ],
+  );
+  assert.match(found[1], /Instead: if a stored shape changed, add migration v11/);
+  assert.deepEqual(
+    checkFormatLock(
+      dir,
+      { version: 10, files: { 'src/main/domain/goals/types.ts': lock.files['src/main/domain/goals/types.ts'] } },
+      10,
+      'lock.json',
+    ),
+    [],
+  );
+  done();
 });

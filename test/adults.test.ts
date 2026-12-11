@@ -81,7 +81,7 @@ test('adults: material is approved by itself, with the model from the settings',
   await setUp();
   await settings.saveSettings({ mode: 'adults', model: 'opus', adultProfile: KID });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
-  await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'approved');
+  await until(async () => (await eventsFile()).includes('approved material'));
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'approved');
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 1);
   assert.equal((await storage.readKidFile(KID, 'words.json', [])).length, 1);
