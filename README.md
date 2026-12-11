@@ -441,7 +441,7 @@ Example: `IBIS_UPDATE_FAKE=9.9.0 IBIS_HOME=/tmp/ibis-test npm run dev` shows the
 
 ## Version and migrations
 
-The app version is in `package.json` and follows [Semantic Versioning](https://semver.org) (right now `1.0.0-alpha.6`).
+The app version is in `package.json` and follows [Semantic Versioning](https://semver.org) (right now `1.0.0-alpha.7`).
 
 - The parents see it in the parents profile under «Einstellungen».
 - To bump it: `npm version prerelease --preid alpha --no-git-tag-version` (or `patch`, `minor`, `major`).
