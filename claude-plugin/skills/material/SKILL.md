@@ -14,7 +14,7 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
 4. **Goals:** if the page says what should be learned, copy it short under `goals`.
 5. **Exercises:** make 10–20 exercises from the material, levels 1 (easy) to 5 (hard). Mix the kinds. Focus on the stumbling blocks.
 6. **Maths:** for calculations and numbers use the skill `ibis:solve-math-rigorously` (read the photo, check every solution) if it is available. Every solution must be correct.
-7. **Graphics:** if an exercise needs a picture from the book (number line, diagram, map …), redraw it as a simple SVG in `graphic`: `{ "type": "svg", "alt": "short description", "svg": "<svg viewBox=…>…</svg>" }`. Only shapes and text, no scripts, no links, no images, white background, dark lines.
+7. **Figures:** if an exercise needs a figure from the book (number line, ruler with arrows, number pyramid, clock, grid, shape, formula …), load the skill `ibis:representations` and rebuild it as a `representation` (template and values) with the same division, labels and arrows as the original. Put the answers into the figure there. Never draw SVG.
 8. **Subject, topic, tags, goal:** you get the kid's subjects (id and name), their topics (id, subject, name; `done: true` = finished in school) and the active learning goals.
    - `subject`: the fitting subject id. If none fits, `subject: null` and a short name in `suggestedSubject` (e.g. "NMG").
    - `topic`: the id of the subject's topic the material belongs to. A topic is a bigger unit of school work, like a chapter: "Dezimalzahlen", "Brüche", "Unité 2", "Wortarten". Take an existing topic when the material clearly continues it (same chapter or unit, same kind of content). Otherwise `topic: null` and a short name for a new topic in `suggestedTopic` (e.g. "Unité 3"; the heading of the chapter or unit when there is one). Never put a whole subject name or a single exercise in it.
@@ -41,15 +41,15 @@ Answer with JSON only:
   "tasks": [
     { "topic": "mon, ma, mes", "level": 1, "kind": "choice", "question": ["Was passt? ", { "big": "Voici ___ cousins.", "lang": "fr" }],
       "choices": ["mon", "ma", "mes"], "solutions": ["mes"], "explain": "cousins ist Mehrzahl, darum mes.", "hint": "le → mon · la → ma · les → mes" },
-    { "topic": "Zahlenstrahl", "level": 2, "kind": "number", "question": ["Welche Zahl zeigt der Pfeil ", { "big": "A" }, "?"], "solutions": ["1.37"],
-      "explain": "…", "hint": "…", "graphic": { "type": "svg", "alt": "Zahlenstrahl von 1.3 bis 1.4 mit Pfeil A", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 110\">…</svg>" } }
+    { "topic": "Zahlenstrahl", "level": 2, "kind": "representation", "question": ["Welche Zahl zeigt der Pfeil? Schreib sie ins Feld."],
+      "explain": "…", "hint": "…", "representation": { "template": { "name": "Zahlenstrahl mit Pfeilen", "size": [180, 52], "alt": "…", "params": { … }, "draw": [ … ], "answers": [ … ] }, "values": { … } } }
   ],
   "stumblingBlocks": [],
   "goals": []
 }
 ```
 
-- `kind` of a task: `choice` (needs `choices`, the right one must be in it), `word` (the kid types text), `number` (the kid types a number).
+- `kind` of a task: `choice` (needs `choices`, the right one must be in it), `word` (the kid types text), `number` (the kid types a number), `representation` (the kid answers inside the figure; the app computes the solutions, so leave `solutions` out).
 - `question`: a list of text parts; `{ "big": "…" }` marks the important part.
 - `solutions` of a `word` task: the exact spelling, with the right capitals (German nouns start with a capital), apostrophes and accents. The app counts small form slips (spaces, end punctuation, `oe` for `œ`, a small letter at the start of a French or English sentence) as right and shows a short note.
 - `strict` (optional, `word` tasks only): when a task practises exactly one of these forms, list it, and that slip counts as a mistake there: `"punctuation"`, `"spacing"`, `"ligature"` (œ) or `"capital"` (capital at the start of a sentence). Example: a task "Setz die Satzzeichen" gets `"strict": ["punctuation"]`. Vocabulary tasks and all other tasks get none: leave it out when unsure, so the kid does not lose a star for a slip the task is not about.

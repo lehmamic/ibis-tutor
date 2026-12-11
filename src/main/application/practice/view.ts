@@ -2,6 +2,8 @@ import type { PracticeAnswerView, PracticeTaskView, PracticeView } from '../../.
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry, starsOf } from '../../domain/practice/Practice.ts';
 import type { AnswerOutcome } from '../../domain/practice/types.ts';
+import { kidScene } from '../../domain/representations/kidScene.ts';
+import { sceneOf } from '../../domain/representations/resolve.ts';
 
 export function practiceView(practice: Practice): PracticeView {
   const run = practice.current;
@@ -12,6 +14,7 @@ export function practiceView(practice: Practice): PracticeView {
     const last = run.attempts.at(-1);
     const right = done && !!last?.ok;
     const t = run.task;
+    const scene = t.representation ? sceneOf(t.representation) : null;
     task = {
       topic: t.topic,
       level: t.level,
@@ -19,6 +22,8 @@ export function practiceView(practice: Practice): PracticeView {
       question: t.question,
       ...(t.choices ? { choices: t.choices } : {}),
       ...(t.graphic ? { graphic: t.graphic } : {}),
+      ...(scene ? { representation: kidScene(scene, done) } : {}),
+      ...(!done && last && !last.ok && last.fields ? { wrongFields: last.fields } : {}),
       ...(t.hint ? { hint: t.hint } : {}),
       attempts: run.attempts.length,
       state: !done ? (run.attempts.length ? 'retry' : 'ask') : right ? 'right' : 'shown',

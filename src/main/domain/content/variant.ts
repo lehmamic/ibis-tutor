@@ -1,18 +1,39 @@
 // Why any: Claude's answers are untrusted JSON; cleanTask reads them field by field and checks each one.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { isFormKind } from '../practice/formKinds.ts';
-import { safeSvg } from '../svg.ts';
-import type { Graphic, Task } from './types.ts';
+import { solutionLine } from '../representations/kidScene.ts';
+import { resolveRepresentation } from '../representations/resolve.ts';
+import { cleanTemplate, RepresentationError } from '../representations/template.ts';
+import type { Representation, RepresentationTemplate, Scene } from '../representations/types.ts';
+import type { Task, TaskKind } from './types.ts';
+
+const KINDS: readonly TaskKind[] = ['choice', 'word', 'number', 'representation'];
+
+type Drawn = { representation: Representation; scene: Scene };
+
+function drawn(template: RepresentationTemplate, values: unknown): Drawn {
+  const representation = { template, values } as Representation;
+  return { representation, scene: resolveRepresentation(representation) };
+}
+
+export function cleanRepresentation(x: any): Drawn | null {
+  if (!x || typeof x !== 'object') return null;
+  try {
+    return drawn(cleanTemplate(x.template), x.values);
+  } catch (e) {
+    if (e instanceof RepresentationError) return null;
+    throw e;
+  }
+}
 
 export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   const str = (s: unknown, n: number) => String(s ?? '').slice(0, n);
-  const kind = ['choice', 'word', 'number'].includes(x?.kind) ? x.kind : null;
-  const solutions = Array.isArray(x?.solutions)
-    ? x.solutions
-        .slice(0, 6)
-        .map((s: unknown) => str(s, 120))
-        .filter(Boolean)
-    : [];
+  const figure = x?.representation === undefined ? undefined : cleanRepresentation(x.representation);
+  if (figure === null) return null;
+  const answersInFigure = !!figure?.scene.fields.length;
+  const kind: TaskKind | null = answersInFigure ? 'representation' : KINDS.includes(x?.kind) ? x.kind : null;
+  if (kind === 'representation' && !answersInFigure) return null;
+  const solutions = figure && answersInFigure ? [solutionLine(figure.scene)] : cleanSolutions(x?.solutions, str);
   if (!kind || !solutions.length) return null;
   const question = (Array.isArray(x.question) ? x.question : [x.question])
     .slice(0, 6)
@@ -40,20 +61,25 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     solutions,
     explain: str(x.explain, 400),
     hint: str(x.hint, 200),
-    graphic: cleanGraphic(x.graphic),
+    ...(figure ? { representation: figure.representation } : {}),
     ...(strict.length ? { strict } : {}),
   };
 }
 
-function cleanGraphic(g: any): Graphic | undefined {
-  const svg = g?.type === 'svg' ? safeSvg(String(g.svg || '')) : null;
-  return svg ? { type: 'svg', svg, alt: String(g.alt || 'Grafik').slice(0, 120) } : undefined;
+function cleanSolutions(x: unknown, str: (s: unknown, n: number) => string): string[] {
+  return Array.isArray(x)
+    ? x
+        .slice(0, 6)
+        .map((s: unknown) => str(s, 120))
+        .filter(Boolean)
+    : [];
 }
 
 export type VariantInput = {
   question: unknown;
   choices?: string[];
-  solutions: string[];
+  solutions?: string[];
+  values?: unknown;
   hint: string;
   explain: string;
   level?: number;
@@ -62,12 +88,13 @@ export function makeVariant(base: Task, input: VariantInput): Omit<Task, 'id' | 
   const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
   if (Math.abs(level - base.level) > 1)
     throw new Error('A variant may be at most one level easier or harder than its base.');
+  const representation = base.representation ? variantRepresentation(base.representation, input.values) : undefined;
   const clean = cleanTask({
     ...input,
     kind: base.kind,
     topic: base.topic,
     level,
-    graphic: undefined,
+    representation,
     strict: base.strict,
   });
   if (!clean)
@@ -77,4 +104,14 @@ export function makeVariant(base: Task, input: VariantInput): Omit<Task, 'id' | 
         : 'Invalid variant: it needs a question and at least one solution.',
     );
   return clean;
+}
+
+function variantRepresentation(base: Representation, values: unknown): Representation {
+  const given = values === undefined ? base.values : values;
+  try {
+    return drawn(base.template, given).representation;
+  } catch (e) {
+    if (e instanceof RepresentationError) throw new Error(`Invalid variant values: ${e.message}`, { cause: e });
+    throw e;
+  }
 }

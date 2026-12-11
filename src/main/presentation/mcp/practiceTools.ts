@@ -67,7 +67,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_variant',
-    'Put a variant of an approved task on the screen: same kind and topic, new numbers or a new sentence, no picture. Solve and check it yourself first. For kind choice, solutions[0] must be one of the choices. question is a list of parts: text, or {big} for the important part.',
+    'Put a variant of an approved task on the screen: same kind and topic, new numbers or a new sentence. Solve and check it yourself first. For kind choice, solutions[0] must be one of the choices. question is a list of parts: text, or {big} for the important part. A task with a representation keeps its template: pass new values for its params in values (the app checks them and computes the solutions of kind representation itself, so leave solutions out there).',
     showVariantArgs,
     (args) => ibis.send(ShowVariantCommand, { ...own, args }),
   );

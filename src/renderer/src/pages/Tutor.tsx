@@ -6,6 +6,8 @@ import type { TutorTaskView, TutorView } from '../../../shared/views/ibis.ts';
 import { FormDiff } from '../components/FormDiff.tsx';
 import { ArrowRight, Check, Icon, Lightbulb, Send, Star, Timer, X } from '../components/Icon.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
+import { FigureForm } from '../components/representation/FigureForm.tsx';
+import { Representation } from '../components/representation/Representation.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
 import { goTo, ibis, useIbisView, useKid } from '../store.tsx';
@@ -252,8 +254,17 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
         )}
       </QuestionText>
       {task.graphic && <Graphic graphic={task.graphic} />}
+      {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
 
-      {task.kind === 'choice' ? (
+      {task.kind === 'representation' && task.representation ? (
+        <FigureForm
+          key={task.shownId}
+          scene={task.representation}
+          locked={over}
+          wrong={task.wrongFields}
+          onSubmit={(given) => send(given)}
+        />
+      ) : task.kind === 'choice' ? (
         <Choices>
           {task.choices?.map((c) => {
             const mark = choiceMark(task, c);

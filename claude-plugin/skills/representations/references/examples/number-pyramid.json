@@ -1,0 +1,46 @@
+{
+  "template": {
+    "name": "Rechenpyramide",
+    "size": [96, 54],
+    "alt": "Rechenpyramide mit {rows} Reihen. Unten stehen die Zahlen {base}. Jedes Feld ist die Summe der zwei Felder darunter.",
+    "params": {
+      "base": { "type": "numbers", "min": 0, "max": 10000, "step": 0.01, "count": [2, 5] }
+    },
+    "let": { "rows": "len(base)", "w": "18", "h": "10" },
+    "draw": [
+      {
+        "type": "rect",
+        "repeat": [
+          { "count": "rows", "as": "r" },
+          { "count": "rows - r", "as": "c" }
+        ],
+        "at": ["3 + c * w + r * w / 2", "2 + (rows - 1 - r) * h"],
+        "size": ["w", "h"],
+        "width": 0.5
+      },
+      {
+        "type": "text",
+        "repeat": { "count": "rows", "as": "c" },
+        "at": ["3 + c * w + w / 2", "2 + (rows - 1) * h + h / 2 + 1.6"],
+        "text": "{base[c]}",
+        "size": 4.5
+      }
+    ],
+    "answers": [
+      {
+        "type": "input",
+        "repeat": [
+          { "count": "rows - 1", "as": "q" },
+          { "count": "rows - 1 - q", "as": "c" }
+        ],
+        "id": "r{q + 2}f{c + 1}",
+        "label": "Reihe {q + 2}, Feld {c + 1}",
+        "kind": "number",
+        "at": ["3 + c * w + (q + 1) * w / 2 + w / 2", "2 + (rows - 2 - q) * h + h / 2"],
+        "width": 14,
+        "answer": "sum(j, 0, q + 1, choose(q + 1, j) * base[c + j])"
+      }
+    ]
+  },
+  "values": { "base": [3, 5, 2, 4] }
+}

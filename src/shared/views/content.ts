@@ -1,4 +1,5 @@
 import type { SubjectId } from './kids.ts';
+import type { Representation } from './representations.ts';
 
 export type Word = {
   id: string;
@@ -23,13 +24,14 @@ export type Task = {
   subject: SubjectId;
   topic: string;
   level: number;
-  kind: 'choice' | 'word' | 'number';
+  kind: 'choice' | 'word' | 'number' | 'representation';
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
   explain: string;
   hint: string;
   graphic?: Graphic;
+  representation?: Representation;
   wordId?: string;
   // Why: only shown, never used to find the material; materialId does that.
   source?: string;

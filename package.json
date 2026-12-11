@@ -51,6 +51,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.11",
+    "katex": "^0.16.22",
     "zod": "^4.6.7"
   }
 }

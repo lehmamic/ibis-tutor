@@ -1,5 +1,6 @@
 import type { SubjectId } from '../kids/types.ts';
 import type { FormKind } from '../practice/types.ts';
+import type { Representation } from '../representations/types.ts';
 
 export type Word = {
   id: string;
@@ -17,18 +18,21 @@ export type QuestionPart = string | { big: string; lang?: string };
 
 export type Graphic = { type: 'svg'; svg: string; alt: string };
 
+export type TaskKind = 'choice' | 'word' | 'number' | 'representation';
+
 export type Task = {
   id: string;
   subject: SubjectId;
   topic: string;
   level: number;
-  kind: 'choice' | 'word' | 'number';
+  kind: TaskKind;
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
   explain: string;
   hint: string;
   graphic?: Graphic;
+  representation?: Representation;
   wordId?: string;
   source?: string;
   jobId?: string;

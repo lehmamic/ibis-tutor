@@ -19,3 +19,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-011](011-teach-workspace-is-the-subject.md) | The teach workspace is the subject and lives in the app | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-012](012-one-mission-per-subject.md) | One mission per subject, exams are stages | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-013](013-app-feedback-raises-no-events.md) | App feedback raises no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-014](014-representations-are-data.md) | Representations are data in a restricted language, no types in code and no free SVG | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

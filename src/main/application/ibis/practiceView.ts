@@ -2,6 +2,8 @@ import type { TutorView } from '../../../shared/views/ibis.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { type Practice, rightFirstTry } from '../../domain/practice/Practice.ts';
 import { type RepeatStart, repeatStart } from '../../domain/practice/repeatStart.ts';
+import { kidScene } from '../../domain/representations/kidScene.ts';
+import { sceneOf } from '../../domain/representations/resolve.ts';
 import type { PracticePart } from '../abstractions/IIbisSessions.ts';
 import { plainText } from './library.ts';
 
@@ -13,6 +15,7 @@ function taskView(practice: Practice): TutorView['task'] {
   const test = ibisMode(practice) === 'test';
   const over = practice.isOver(r),
     last = r.attempts[r.attempts.length - 1];
+  const scene = r.task.representation ? sceneOf(r.task.representation) : null;
   return {
     shownId: r.shownId,
     topic: r.task.topic,
@@ -21,6 +24,8 @@ function taskView(practice: Practice): TutorView['task'] {
     question: r.task.question,
     choices: r.task.choices,
     graphic: r.task.graphic,
+    ...(scene ? { representation: kidScene(scene, over && !test) } : {}),
+    ...(!over && !test && last && !last.ok && last.fields ? { wrongFields: last.fields } : {}),
     attempts: r.attempts.length,
     state: !over ? (r.attempts.length ? 'retry' : 'ask') : test ? 'answered' : last?.ok ? 'right' : 'shown',
     appHint: last && !last.ok && !test ? last.hint : undefined,

@@ -1,4 +1,7 @@
 import type { Task } from '../../domain/content/types.ts';
+import { kidScene } from '../../domain/representations/kidScene.ts';
+import { sceneOf } from '../../domain/representations/resolve.ts';
+import { sceneSvg } from './sceneSvg.ts';
 
 // Why: texts come from material and Claude, so they must never become HTML markup.
 const esc = (s: string) =>
@@ -24,6 +27,7 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .choices span::before { content: "○ "; }
 .line { margin-left: 30px; height: 26px; border-bottom: 1.3px dotted #1b2747; width: 60%; }
 .graphic { margin-left: 30px; max-width: 80%; }
+.figure { display: block; margin-left: 30px; max-width: calc(100% - 30px); height: auto; }
 .box { border: 1.5px solid #c9d6f7; background: #e7eeff; border-radius: 8px; padding: 8px 12px; font-size: 10.5pt; margin-top: 10px; }
 .box ol { margin: 4px 0 0; padding-left: 18px; }
 .sol li { margin: 2px 0; }
@@ -52,10 +56,15 @@ export function worksheetHtml({
       const answer =
         t.kind === 'choice'
           ? `<div class="choices">${(t.choices || []).map((c) => `<span>${esc(c)}</span>`).join('')}</div>`
-          : '<div class="line"></div>';
-      const graphic = t.graphic
-        ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">`
-        : '';
+          : t.kind === 'representation'
+            ? ''
+            : '<div class="line"></div>';
+      const scene = t.representation ? sceneOf(t.representation) : null;
+      const graphic = scene
+        ? sceneSvg(kidScene(scene, false))
+        : t.graphic
+          ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">`
+          : '';
       return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
     })
     .join('');

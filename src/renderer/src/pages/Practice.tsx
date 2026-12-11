@@ -23,6 +23,8 @@ import {
   Target,
 } from '../components/Icon.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
+import { FigureForm } from '../components/representation/FigureForm.tsx';
+import { Representation } from '../components/representation/Representation.tsx';
 import { scopeHref, ScopePath, useGoalTopics } from '../components/Topics.tsx';
 import {
   Bar,
@@ -581,8 +583,18 @@ function Round({
         )}
       </QuestionText>
       {task.graphic && <Graphic graphic={task.graphic} />}
+      {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
 
-      {task.kind === 'choice' ? (
+      {task.kind === 'representation' && task.representation ? (
+        <FigureForm
+          key={view!.index}
+          scene={task.representation}
+          locked={locked}
+          busy={busy}
+          wrong={task.wrongFields}
+          onSubmit={(given) => void check(given)}
+        />
+      ) : task.kind === 'choice' ? (
         <Choices>
           {task.choices?.map((c) => (
             <button key={c} type="button" disabled={locked || busy} onClick={() => void check(c)}>

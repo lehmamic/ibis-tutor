@@ -38,9 +38,9 @@ For every Markdown document an agent writes or changes here.
 
 ## Claude integration
 
-- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:teach`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
+- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:representations`, `ibis:teach`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
 - Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update with `npx skills update -p -y`) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
-- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, and new ones such as `teach-in-ibis`, `lesson`, `source-search`) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
+- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, and new ones such as `teach-in-ibis`, `lesson`, `source-search`) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
 - `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder in the temp folder, reads only what is listed; `src/main/infrastructure/claude/mathShell.ts`). Never allow `Bash` without these rules.

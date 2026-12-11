@@ -81,7 +81,7 @@ export function listTasks(
       level: t.level,
       kind: t.kind,
       question: plainText(t.question),
-      hasPicture: !!t.graphic,
+      hasPicture: !!t.graphic || !!t.representation,
       ...record[t.id],
     })),
     total: list.length,

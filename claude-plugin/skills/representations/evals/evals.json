@@ -1,0 +1,46 @@
+{
+  "skill_name": "representations",
+  "evals": [
+    {
+      "id": 1,
+      "name": "ruler-like-the-original",
+      "prompt": "Material job for Ibis Tutor, subject Mathematik, topic Dezimalzahlen. A textbook page shows this figure (transcribed from the photo): a horizontal number line that starts a little left of 1 (at 0.7) and ends a little right of 7 (at 7.2). Every 0.1 has a short tick, every 0.5 a medium tick, every whole number a long tick with the number below it (1, 2, 3, 4, 5, 6, 7). Six vertical arrows come from above and point at 1.5, 2.7, 3.2, 4.5, 5.3 and 6.9; above each arrow is a short line to write the number on, at two alternating heights. The first one (1.5) is printed as an example. Task text: «Welche Zahl ist mit einem Pfeil markiert?». Write this one exercise as a task JSON object for the app (fields topic, level, kind, question, explain, hint, representation). Answer with the JSON only.",
+      "expected_output": "A task of kind representation whose template has 0.1 ticks from 0.7 to 7.2 (65 spaces), medium ticks at the halves, numbers only at whole numbers, six arrows at the given values, the first value printed and five number inputs with the answers 2.7, 3.2, 4.5, 5.3, 6.9.",
+      "files": [],
+      "assertions": [
+        "The answer is a JSON task with a representation of template and values",
+        "The app accepts the template (cleanTask keeps the task, kind representation)",
+        "The tick division is 0.1 from 0.7 to 7.2 (66 ticks)",
+        "Numbers stand only at the whole numbers 1 to 7",
+        "The answer fields expect exactly 2.7, 3.2, 4.5, 5.3 and 6.9",
+        "No SVG, HTML or script anywhere in the answer"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "pyramid-with-variant-values",
+      "prompt": "In a practice with Ibis, the kid gets a number pyramid with 3 rows: the bottom row is 12, 7, 9; the kid fills in the two cells of the middle row and the top cell (each cell is the sum of the two cells below it). Write the task as JSON (topic, level, kind, question, explain, hint, representation) so that a variant can later use other bottom numbers and still be checked by the app. Answer with the JSON only.",
+      "expected_output": "A representation task whose answers are expressions over a list param for the bottom row, so that new values give new correct answers: 19, 16 and 35 for 12, 7, 9.",
+      "files": [],
+      "assertions": [
+        "The app accepts the template (cleanTask keeps the task, kind representation)",
+        "The answers for 12, 7, 9 are 19, 16 and 35",
+        "With other bottom values (for example 3, 5, 2) the answers change correctly to 8, 7 and 15",
+        "No SVG, HTML or script anywhere in the answer"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "fraction-circle-new-figure",
+      "prompt": "Material job for Ibis Tutor, subject Mathematik, topic Brüche. The worksheet shows a circle divided into 8 equal pieces like a pizza; the task says «Male 3/8 des Kreises an.». Write this exercise as a task JSON object (topic, level, kind, question, explain, hint, representation). The kid should colour the pieces in the app. Answer with the JSON only.",
+      "expected_output": "A representation task with a regions answer of 8 sectors and the answer count 3 (any 3 pieces are right), not fixed ids.",
+      "files": [],
+      "assertions": [
+        "The app accepts the template (cleanTask keeps the task, kind representation)",
+        "The figure has one regions answer with 8 shapes",
+        "Any 3 pieces count as right (count 3, not fixed ids)",
+        "No SVG, HTML or script anywhere in the answer"
+      ]
+    }
+  ]
+}

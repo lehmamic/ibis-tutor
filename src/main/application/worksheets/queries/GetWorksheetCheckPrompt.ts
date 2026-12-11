@@ -2,10 +2,15 @@ import { z } from 'zod';
 
 import type { Task } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { type FieldGuide, fieldGuide } from '../../../domain/representations/kidScene.ts';
+import { sceneOf } from '../../../domain/representations/resolve.ts';
+import type { Scene } from '../../../domain/representations/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { JOB_ID } from '../../jobs/commands/ApproveJob.ts';
 import { kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
+
+const fieldsOf = (scene: Scene | null) => (scene ? { fields: fieldGuide(scene) } : {});
 
 export const SHEET_GONE = 'Das Arbeitsblatt gibt es nicht mehr.';
 export const NO_SCAN = 'Zu diesem Blatt gibt es noch kein Foto.';
@@ -18,7 +23,7 @@ export type WorksheetCheckPrompt =
       code: string;
       title: string;
       scan: string;
-      tasks: { n: number; question: string; kind: Task['kind']; choices?: string[] }[];
+      tasks: { n: number; question: string; kind: Task['kind']; choices?: string[]; fields?: FieldGuide[] }[];
     };
 
 const schema = z.object({ kidId, jobId: JOB_ID });
@@ -55,6 +60,7 @@ export class GetWorksheetCheckPromptQueryHandler implements RequestHandler<Input
         question: plain(task),
         kind: task.kind,
         ...(task.choices ? { choices: task.choices } : {}),
+        ...fieldsOf(task.representation ? sceneOf(task.representation) : null),
       })),
     };
   }

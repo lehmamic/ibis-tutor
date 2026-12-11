@@ -83,6 +83,16 @@ Something to learn that has no **Quelle** yet.
 **Ansprechperson** (`contact`):
 Someone the child can ask: the teacher, the parents or the class.
 
+**Darstellung** (`representation`):
+A figure in a task, such as a number line, a number pyramid or a clock, drawn by the app from a **Vorlage** and its values. The child can answer inside it.
+_Avoid_: Grafik, Bild (for a figure made of **Bausteine**)
+
+**Vorlage** (`template`):
+The description of a **Darstellung** with params, such as «Zahlenstrahl mit Bereich, Einteilung und Pfeilen». A task uses a **Vorlage** with concrete values; a variant changes only the values.
+
+**Baustein** (`block`):
+One element of the language a **Vorlage** is written in: a drawing block (line, ticks, text …), an answer block (input, point, pointer …) or a rule (param, computed value, expression).
+
 ## Plans
 
 **Prüfung** (`exam`):
