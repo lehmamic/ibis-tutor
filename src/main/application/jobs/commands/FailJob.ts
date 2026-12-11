@@ -21,7 +21,7 @@ export class FailJobCommandHandler implements RequestHandler<Input, boolean> {
     const job = await this.deps.jobs.load(kidId, jobId);
     if (!job?.isRunning) return false;
     job.followTopic((await this.deps.topics.read(kidId)).canonical(job.state.topicId));
-    job.fail(error);
+    job.fail(error, this.deps.clock.now());
     await this.deps.jobs.save(job);
     return true;
   }

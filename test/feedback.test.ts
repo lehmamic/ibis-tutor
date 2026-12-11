@@ -17,6 +17,7 @@ const opened: string[] = [];
 const news: string[] = [];
 const shell: Shell = {
   news: (area) => news.push(area),
+  jobEnded() {},
   send() {},
   openWindow() {},
   version: () => '1.2.3',

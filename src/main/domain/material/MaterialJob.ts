@@ -7,9 +7,11 @@ import type {
   MaterialNotForGoal,
   MaterialRead,
 } from './events.ts';
-import type { JobStatus } from './types.ts';
+import { jobActions } from './jobActions.ts';
+import { closeRun, freshRun, type JobActivity, nextProgress } from './jobProgress.ts';
+import type { JobKind, JobOutcome, JobRun, JobStatus, JobTiming } from './types.ts';
 
-export type JobKind = 'material' | 'exercises' | 'worksheet-check';
+export type { JobKind } from './types.ts';
 
 export type JobPlace = {
   subjectId: string;
@@ -26,6 +28,7 @@ export type JobReading<R> = { title?: string; result: R; place?: JobPlace };
 // Why a limit: resumeJobs() restarts interrupted jobs, and a job that crashes the app must not do that forever.
 export const MAX_JOB_ATTEMPTS = 3;
 export const TOO_MANY_ATTEMPTS = 'Das hat mehrmals nicht geklappt. Versuch es später nochmals.';
+export const CANCELLED = 'Abgebrochen.';
 
 const OPTIONAL_PLACE = ['suggestedSubject', 'goalId', 'topicId', 'suggestedTopic'] as const;
 
@@ -46,7 +49,11 @@ export type JobProps = {
   attempts?: number;
   error?: string;
   result?: { tasks: unknown[]; words: unknown[]; stumblingBlocks: string[] };
+  run?: JobRun;
+  timing?: JobTiming;
 };
+
+type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[] };
 
 export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   readonly #props: P;
@@ -75,6 +82,28 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     delete p.error;
     this.#queued(news);
     return true;
+  }
+
+  // Why the whole batch again: one upload is one material, and Claude reads its files together for one answer.
+  reread(news: JobNews): boolean {
+    const p = this.#props;
+    if (p.status !== 'waiting' && p.status !== 'failed') return false;
+    p.attempts = 0;
+    p.status = 'running';
+    delete p.error;
+    delete p.result;
+    delete p.run;
+    this.#queued(news);
+    return true;
+  }
+
+  dropFile(file: string): void {
+    const result = this.#props.result as JobResultWithFiles | undefined;
+    if (!result) return;
+    const other = (item: unknown) => (item as { file?: string }).file !== file;
+    result.words = result.words.filter(other);
+    result.tasks = result.tasks.filter(other);
+    if (result.files) result.files = result.files.filter(other);
   }
 
   requested(): void {
@@ -109,22 +138,41 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return this.#props.status === 'running';
   }
 
-  startRun(): boolean {
+  // Why the run is kept: a run left on disk means the app stopped during it, so the new run says it was resumed.
+  startRun(now: string): boolean {
     const p = this.#props;
     if (p.status !== 'running') return false;
     if ((p.attempts ?? 0) >= MAX_JOB_ATTEMPTS) {
       p.status = 'failed';
       p.error = TOO_MANY_ATTEMPTS;
+      delete p.run;
       return false;
     }
     p.attempts = (p.attempts ?? 0) + 1;
     delete p.error;
+    p.run = freshRun(now, p.run);
     return true;
   }
 
-  read(reading: JobReading<NonNullable<P['result']>>, announce: { adults: boolean } | null): boolean {
+  progress(activity: JobActivity, now: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running' || !p.run) return false;
+    const next = nextProgress(this.kind, p.run, activity, now);
+    if (!next) return false;
+    p.run = next;
+    return true;
+  }
+
+  #close(outcome: JobOutcome, now: string): void {
+    const p = this.#props;
+    if (p.run) p.timing = closeRun(this.kind, p.run, outcome, p.attempts ?? 1, now);
+    delete p.run;
+  }
+
+  read(reading: JobReading<NonNullable<P['result']>>, announce: { adults: boolean } | null, now: string): boolean {
     const p = this.#props;
     if (p.status !== 'running') return false;
+    this.#close('read', now);
     p.status = 'waiting';
     if (reading.title) p.title = reading.title;
     p.result = reading.result;
@@ -143,17 +191,28 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return true;
   }
 
-  fail(error: string): boolean {
+  fail(error: string, now: string): boolean {
+    return this.#stop(error, 'failed', now);
+  }
+
+  cancel(now: string): boolean {
+    if (!jobActions(this.#props, false).cancel) return false;
+    return this.#stop(CANCELLED, 'cancelled', now);
+  }
+
+  #stop(error: string, outcome: JobOutcome, now: string): boolean {
     const p = this.#props;
     if (p.status !== 'running') return false;
+    this.#close(outcome, now);
     p.status = 'failed';
     p.error = error;
     return true;
   }
 
-  checked(title?: string): boolean {
+  checked(now: string, title?: string): boolean {
     const p = this.#props;
     if (p.status !== 'running') return false;
+    this.#close('checked', now);
     p.status = 'approved';
     if (title) p.title = title;
     return true;

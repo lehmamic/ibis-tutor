@@ -1,4 +1,5 @@
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
+import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
 export type ClaudeCallKind = 'avatar' | 'material' | 'exercises' | 'worksheetCheck' | 'test';
 
@@ -10,7 +11,10 @@ export type ClaudeTask = {
   tools?: string[];
   timeLimitMs?: number;
   signal?: AbortSignal;
+  onActivity?: (activity: ClaudeActivity) => void;
 };
+
+export type ClaudeActivity = Exclude<JobActivity, { type: 'files' }>;
 
 export type ClaudeReply = ClaudeAnswer;
 

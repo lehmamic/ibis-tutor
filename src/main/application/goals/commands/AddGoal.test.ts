@@ -69,11 +69,15 @@ test("only the kid makes new topics from typed names; a topic of another subject
   const w = goalMediator();
   w.topics.topics.push(topic('tp-1'), topic('tp-m', 'ma'));
   await assert.rejects(
-    w.as('kid').send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-m'] }),
+    w
+      .as('kid')
+      .send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-m'] } }),
     (e) => e instanceof KidError && /gibt es nicht mehr/.test(e.message),
   );
   await assert.rejects(
-    w.as('ibis').send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-m'] }),
+    w
+      .as('ibis')
+      .send(AddGoalCommand, { kidId: KID, title: 'X', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-m'] } }),
     (e) => !(e instanceof KidError) && /Unknown topic tp-m for subject fr/.test((e as Error).message),
   );
   await assert.rejects(
@@ -86,15 +90,15 @@ test("only the kid makes new topics from typed names; a topic of another subject
     title: 'T',
     subject: 'fr',
     kind: 'topic',
-    topicIds: ['tp-1'],
+    scope: { topicIds: ['tp-1'] },
     newTopics: ['Neu', 'neu', ' '],
   });
-  assert.deepEqual(goal.topicIds, ['tp-1', 'tp-new-1']);
+  assert.deepEqual(goal.scope.topicIds, ['tp-1', 'tp-new-1']);
   assert.deepEqual((w.told()[0] as GoalEvent & { newTopics: unknown }).newTopics, [{ id: 'tp-new-1', name: 'Neu' }]);
   const byIbis = await w
     .as('ibis')
     .send(AddGoalCommand, { kidId: KID, title: 'Y', subject: 'fr', kind: 'topic', newTopics: ['Erfunden'] });
-  assert.equal(byIbis.goal.topicIds, undefined);
+  assert.deepEqual(byIbis.goal.scope.topicIds, []);
   assert.equal(w.topics.made, 1);
 });
 

@@ -39,7 +39,7 @@ function entry(job: Partial<Job> = {}) {
           title: 'Unité',
           subject: 'fr',
           kind: 'topic',
-          topics: [],
+          scope: { topicIds: [] },
           status: 'active',
           created: '2026-12-01',
         },
@@ -79,7 +79,7 @@ test("waiting material: a typed subject waits for approval; the topic goes along
     'a topic of another subject',
   );
   assert.throws(() => entry().e.correct({ topicName: ' ' }, ctx('kid')), /Namen/);
-  assert.throws(() => entry().e.correct({ goalId: 'g-gone' }, ctx('kid')), /Lernziel/);
+  assert.throws(() => entry().e.correct({ goalId: 'g-gone' }, ctx('kid')), /Ziel gibt es nicht mehr/);
 });
 
 test('approved material moved by the parents: the topic is made in the new subject now, and nothing is told to Ibis', () => {

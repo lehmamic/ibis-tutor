@@ -2,9 +2,12 @@ import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
 import { CorrectMaterialCommand } from '../../application/material/commands/CorrectMaterial.ts';
 import { MakeExercisesCommand } from '../../application/material/commands/MakeExercises.ts';
+import { RemoveMaterialFileCommand } from '../../application/material/commands/RemoveMaterialFile.ts';
+import { ReplaceMaterialFileCommand } from '../../application/material/commands/ReplaceMaterialFile.ts';
 import { UploadMaterialCommand } from '../../application/material/commands/UploadMaterial.ts';
 import { WithdrawMaterialCommand } from '../../application/material/commands/WithdrawMaterial.ts';
 import { GetMaterialOverviewQuery } from '../../application/material/queries/GetMaterialOverview.ts';
+import { GetMaterialPreviewQuery } from '../../application/material/queries/GetMaterialPreview.ts';
 import { ListInboxQuery } from '../../application/material/queries/ListInbox.ts';
 import { ListMaterialQuery } from '../../application/material/queries/ListMaterial.ts';
 import { id, type Register, sendFromWindow } from './channels.ts';
@@ -23,6 +26,15 @@ export function registerMaterialChannels(register: Register, mediator: Mediator)
   register('material:list', (kidId) => mediator.send(ListMaterialQuery, { kidId: id(kidId) }));
   register('material:withdraw', (kidId, materialId) =>
     mediator.send(WithdrawMaterialCommand, { kidId: id(kidId), materialId }),
+  );
+  register('material:removeFile', (kidId, materialId, file) =>
+    mediator.send(RemoveMaterialFileCommand, { kidId: id(kidId), materialId, file }),
+  );
+  register('material:replaceFile', (kidId, materialId, file, upload) =>
+    mediator.send(ReplaceMaterialFileCommand, { kidId: id(kidId), materialId, file, upload }),
+  );
+  register('material:preview', (kidId, materialId, file) =>
+    mediator.send(GetMaterialPreviewQuery, { kidId: id(kidId), materialId, file }),
   );
   register('exercises:make', (kidId, subjectId, topicId) =>
     mediator.send(MakeExercisesCommand, { kidId: id(kidId), subjectId, topicId }),

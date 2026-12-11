@@ -15,6 +15,7 @@ export type CallFinish = {
 export type ClaudeCall = {
   correlationId: string;
   turn(ok: boolean, durationMs: number): void;
+  event(): void;
   end(finish: CallFinish): void;
 };
 
@@ -34,10 +35,14 @@ export function startCall(kind: string, model: string | undefined, logger: ILogg
   const base = { correlationId, kind, model: model || 'default' };
   logger.info('claude', 'call.started', base);
   let ended = false;
+  let firstEventMs: number | undefined;
   return {
     correlationId,
     turn(ok, durationMs) {
       logger.debug('claude', 'turn.finished', { ...base, ok, durationMs });
+    },
+    event() {
+      firstEventMs ??= Date.now() - started;
     },
     end({ outcome, exitCode, signal, spawnCode, stderr }) {
       if (ended) return;
@@ -45,6 +50,7 @@ export function startCall(kind: string, model: string | undefined, logger: ILogg
       const fields = {
         ...base,
         durationMs: Date.now() - started,
+        ...(firstEventMs !== undefined ? { firstEventMs } : {}),
         exitCode: exitCode ?? null,
         outcome,
         ...(signal ? { signal } : {}),

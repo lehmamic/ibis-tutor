@@ -342,6 +342,25 @@ The steps of a job:
 | `FinishCheckJob` | Ends a checked sheet. |
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `FailWorksheetCheck` | Sent by the runner when `RecordWorksheetCheck` threw. |
+| `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
+| `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
+
+Progress, end notice and timings (all job kinds share one mechanism):
+
+| Part | Rule | Where |
+|---|---|---|
+| Stream | Every job call to Claude runs with `--output-format stream-json`. Unknown events are ignored, so a format change only loses progress, never the answer. | `askClaude` in `infrastructure/claude/claude.ts` |
+| Activities | Stream events become a few activities: a file is read (`Read` tool use and its result), a skill is loaded, the answer text starts (`--include-partial-messages`). | `infrastructure/claude/claudeActivity.ts` |
+| Steps | Activities fold into the job's `run`: fixed steps per kind and a state per file (waiting, reading, read, problem). Steps only move forward. | `domain/material/jobProgress.ts` |
+| Saving progress | The runner sends each change as `RecordJobProgress`, one write at a time. A failed write only logs; the job goes on. | `infrastructure/jobs/JobRunner.ts` |
+| Expectation | `ListInbox` adds a `progress` view with the steps, the start time and an expected range from the last finished jobs of the same kind (per page for material; fixed defaults until three jobs are measured). Past 1.5 × the upper end the row says it takes longer than usual. | `domain/material/jobTimings.ts`, `domain/material/jobView.ts` |
+| End notice | A done or failed job (not a cancelled one) raises `jobEnded`: a notice with «Ansehen» in the window, and, when the window is not focused, a macOS notification with a fixed text per kind (no job title, no kid name, no content). | `StartQueuedJob`, `IJobNotices`, `infrastructure/electron/ElectronShell.ts` |
+| Timings | Closing a run writes `timing` on the job (kind, pages, files, total and per step, outcome, attempts) and logs `job.finished` with one `<step>Ms` field per step. `call.finished` has `firstEventMs`. The parents see the evaluation with up to three suggestions. | `GetJobTimings`, `pages/parents/JobTimings.tsx` |
+| Files of a batch | Claude names the file of every word and task (`file`) and a `problem` per file. `cleanResult` keeps only names of the job's own files. Approved words and tasks keep `file` for source notes. | `domain/material/cleanResult.ts`, `ContentBook.addFromJob` |
+| Fixing a file | Before approval the parents upload a file again (the whole batch is read again as one job) or take it out with its words and tasks (the last file withdraws the material). | `ReplaceMaterialFile`, `RemoveMaterialFile` |
+
+- The window only ticks the clock; the main process computes steps, expectation and states.
+- Why the resumed run starts fresh: the shown progress stays honest, Claude reads the files again anyway.
 
 ### Tests
 
@@ -354,7 +373,7 @@ The steps of a job:
 | Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/JobRunner.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
-- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009 and ADR-013).
+- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009, ADR-013 and ADR-014).
 - Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcript.ts`: talk lines Ibis has not heard) (ADR-009).
 - `test/architecture.test.ts` checks both this and that only `JsonJobRepository` writes job files.
 
@@ -608,7 +627,7 @@ Handing a sheet back:
 
 ### Representations
 
-Figures in tasks are data, not code and not SVG ([ADR-014](adr/014-representations-are-data.md)). The language is described for Claude in `claude-plugin/skills/representations/references/language.md`.
+Figures in tasks are data, not code and not SVG ([ADR-015](adr/015-representations-are-data.md)). The language is described for Claude in `claude-plugin/skills/representations/references/language.md`.
 
 ```mermaid
 flowchart LR
@@ -641,7 +660,8 @@ Nothing is left hanging:
 
 | What runs | Where it is kept | After a crash |
 |---|---|---|
-| Job | A file in the inbox before Claude starts | Carries on at the next start (`resumeJobs`). A job that crashed the app three times is marked failed instead of starting again. |
+| Job | A file in the inbox before Claude starts; its `run` (current step, file states, step times) in the same file | Carries on at the next start (`resumeJobs`). The new run starts fresh and keeps where the old one stopped (`run.resumed`). A job that crashed the app three times is marked failed instead of starting again. |
+| Cancelled job | `CancelJob` fails the job with «Abgebrochen.» and aborts its Claude call | Nothing to resume. The runner's later `FailJob` finds the job no longer running and changes nothing. |
 | Exercise | `tutor/current.json` (with Ibis) or `tutor/alone.json` (alone) | Saved by `FinishPractice` with `recovered`: what was answered counts, no step is ticked. |
 | Conversation | `tutor/talk.jsonl` | Goes into the journal. |
 
@@ -769,9 +789,9 @@ Application and infrastructure call these rules. The window never computes them;
 | Item | Its topic | Rule |
 |---|---|---|
 | Word, task, material | its `topicId` (the material through its job) | |
-| Goal | its `topicIds`; without `topicIds` it is about the whole subject | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
+| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
 | Plan step | its `topicId`, always one of the topics of its goal | `stepTopicOf` |
-| What is practised | the learning area `practiceScope`: the topic of the step, otherwise the topics of its goal, otherwise the whole subject | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
+| What is practised | the learning area `practiceScope` (`PracticeScope { topicIds, limit? }`): the topic of the step, otherwise the topics of its goal, otherwise the whole subject, always with the goal's resolved limit | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
 | Sheet | `sheetTopic`: the one topic its tasks come from now (read from `tasks.json`, `sheetTaskTopics`); if they are all deleted, the topic from the print | |
 | Step a returned sheet finishes | its `stepId`, otherwise `stepForSheet`: the next open step whose area contains all the tasks, the narrowest first | A sheet on one topic only finishes a step over the whole subject if it was made for its goal. A free sheet on one topic contains only tasks of this topic. |
 | Topic that Ibis created (`fromMaterial`) | if its material leaves it, `TopicBook.leave` decides (`application/topics/leaveTopic.ts`): it stays, it merges into the new topic, or it is removed | See [Topics Ibis created](#topics-ibis-created). |
@@ -784,6 +804,7 @@ What a step practises is its **learning area** (`practiceScope` in `domain/topic
 
 - Practising with Ibis, alone, on paper, and `list_tasks`/`list_due_words` with `stepId` all ask the same area.
 - A goal only practises topics of its subject (`practiceScope`).
+- `inScope(topics, scope, item, kind)` is the one check for words and tasks. The practice keeps its limit (`PracticeInfo.limit`).
 - `scopeEnough` tells whether the area is enough for a way (sheet, screen, flashcards, mixed).
 - `scopeWays` tells, for every way of a page, whether it is too thin and whether the whole subject would have enough.
 - Step card, goal card and Practice page ask the same rule and show the area the same way (`ScopePath`: «Subject › Topic, Topic» or «Subject · whole subject»; in the app «Fach › Thema, Thema» or «Fach · ganzes Fach»).
@@ -831,7 +852,7 @@ As soon as the child decides about a topic (rename, finish, or put a topic of th
 
 ### Goals and topics
 
-A goal points to topics of its subject (`Goal.topicIds`).
+A goal points to topics of its subject (`Goal.scope.topicIds`). It may carry a limit and an exam aim (`Goal.aim`, one sentence, shown on the goal card).
 
 The topic field in the goal form:
 
@@ -859,10 +880,24 @@ Steps follow their goal:
 
 Other rules:
 
-- The free lines (`Goal.topics`) are only notes and decide nothing.
-- When reading material in, Claude sees the topics of the goals (`topicIds`), not their notes.
+- When reading material in, Claude sees the topics of the goals (`topicIds`) with the limit text and the aim.
 - If material changes the subject, a goal of the old subject falls away.
 - Ibis does not link new material to a goal itself. The approval message tells Ibis when the topic is not yet at the goal, and Ibis asks the child (`update_goal`).
+
+### Goal scope and limit
+
+A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
+
+- `limit.text` holds the child's words and is always kept. Once Ibis resolved it with `resolve_scope` and the child said yes, the limit also holds `kinds`, `materialIds` and `tags`.
+- Only a resolved limit narrows (`isResolved`, `inLimit` in `domain/topics/scope.ts`): AND across the filters, OR inside one; a word task counts as a word.
+- An open limit (text only) narrows nothing yet. The goal card says «Ibis prüft die Eingrenzung noch», and the event tells Ibis to resolve it.
+- A limit that matches nothing, or a part of it that matches nothing, is refused (`checkLimit` in `domain/topics/resolveScope.ts`). Ibis reports a gap; the app never widens it to the topic.
+- New words from the child and a change of subject drop the resolution (`Goal.scopeAfter`). A change of topics keeps it only if it still holds everything it names; otherwise it is open again.
+- An edit without `scope` (title, date, aim) leaves the limit as it is. Why: only a change of the scope may reopen it, so the resolution never widens by itself.
+- Two goals may share words or tasks. Why: learning state (cards, sessions, levels) lives on the content, never on the goal, so practising once counts for both.
+- Migration v9 moves `topicIds` into `scope.topicIds` and the old free lines (`topics`) into an open `scope.limit.text`, so Ibis resolves them.
+- Migration v9 also moves «kann ich / unsicher / neu» kept under a free line to the id of the topic the line names; levels under other lines go.
+- `update_goal` without `scope.topicIds` keeps the goal's topics. Why: the form sends only what changed, so a topic added meanwhile stays.
 
 ### Practice page
 

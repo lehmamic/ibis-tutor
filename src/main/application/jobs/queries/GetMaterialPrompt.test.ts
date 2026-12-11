@@ -13,7 +13,7 @@ const ask = (w: ReturnType<typeof jobMediator>) =>
 test('the material prompt shows only live topics and leads a merged goal topic on to the live one', async () => {
   const w = jobMediator({ status: 'running', file: 'material/scan.pdf' });
   w.topics.topics.push(topic('tp-old', 'fr', { mergedInto: 'tp-b' }), topic('tp-done', 'fr', { status: 'done' }));
-  w.goals.of(KID).goals[0].topicIds = ['tp-old'];
+  w.goals.of(KID).goals[0].scope.topicIds = ['tp-old'];
   const prompt = await ask(w);
   assert.deepEqual(prompt.context.subjects, [{ id: 'fr', name: 'Französisch' }]);
   assert.ok(!prompt.context.topics.some((t) => t.id === 'tp-old'));
@@ -25,13 +25,15 @@ test('the material prompt shows only live topics and leads a merged goal topic o
   assert.deepEqual(prompt.files, ['material/scan.pdf']);
 });
 
-test('a goal without live topics gives its notes, and the files of the material entry win over the job file', async () => {
+test('a goal without live topics gives its limit and aim, and the files of the material entry win over the job file', async () => {
   const w = jobMediator({ status: 'running', file: 'one.pdf', materialId: 'm-1' });
-  w.goals.of(KID).goals[0].topicIds = ['tp-gone'];
-  w.goals.of(KID).goals[0].topics = ['Familie'];
+  w.goals.of(KID).goals[0].scope.topicIds = ['tp-gone'];
+  w.goals.of(KID).goals[0].scope.limit = { text: 'Familie' };
+  w.goals.of(KID).goals[0].aim = 'Ich kann meine Familie vorstellen.';
   w.content.materials.files.push({ id: 'm-1', source: 'file', files: ['a.jpg', 'b.jpg'], jobId: 'job-1', created: '' });
   const prompt = await ask(w);
-  assert.deepEqual(prompt.context.goals[0].notes, ['Familie']);
+  assert.equal(prompt.context.goals[0].limit, 'Familie');
+  assert.equal(prompt.context.goals[0].aim, 'Ich kann meine Familie vorstellen.');
   assert.equal(prompt.context.goals[0].topicIds, undefined);
   assert.deepEqual(prompt.files, ['a.jpg', 'b.jpg']);
 });

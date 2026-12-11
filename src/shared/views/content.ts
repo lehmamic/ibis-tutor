@@ -10,6 +10,7 @@ export type Word = {
   topic?: string;
   jobId?: string;
   materialId?: string;
+  file?: string;
   topicId?: string;
 };
 
@@ -37,6 +38,7 @@ export type Task = {
   source?: string;
   jobId?: string;
   materialId?: string;
+  file?: string;
   topicId?: string;
   strict?: FormKind[];
 };

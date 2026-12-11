@@ -29,10 +29,10 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, ShownTask> 
     const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
     const topics = book.list();
     const word = args.wordId
-      ? content.words.find((w) => w.id === args.wordId && practice.allows(w, topics))
+      ? content.words.find((w) => w.id === args.wordId && practice.allows(w, 'word', topics))
       : undefined;
     const task = args.taskId
-      ? content.tasks.find((t) => t.id === args.taskId && practice.allows(t, topics))
+      ? content.tasks.find((t) => t.id === args.taskId && practice.allows(t, 'task', topics))
       : word && wordTask(word);
     if (!task) throw new Error('Not found. Use an id from list_tasks or list_due_words.');
     const shown = putTask(practice, task);

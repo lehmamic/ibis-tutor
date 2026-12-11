@@ -127,6 +127,7 @@ export class InMemoryMaterialRepository implements IMaterialRepository {
       if (entry.removed) {
         if (at >= 0) this.files.splice(at, 1);
       } else if (at < 0) this.files.push({ ...entry.file });
+      else if (entry.changed) this.files[at] = { ...entry.file };
     }
   }
 

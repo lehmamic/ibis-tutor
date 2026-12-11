@@ -472,6 +472,7 @@ Shipped migrations are never changed.
 | v6 | Worksheets know the topics of their tasks | 1.0.0-alpha.5 |
 | v7 | Material holds a list of files | 1.0.0-alpha.5 |
 | v8 | The profile says `about` instead of `goal`; topics keep the objectives of approved material | 1.0.0-alpha.6 |
+| v9 | Goals keep their topics and the old free lines in a scope (`scope.topicIds`, `scope.limit.text`) | 1.0.0-alpha.7 |
 
 ## Structure
 

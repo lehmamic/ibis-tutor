@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 import { jobActions } from '../../../domain/material/jobActions.ts';
+import { batchFiles, progressView } from '../../../domain/material/jobView.ts';
 import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
-import type { InboxJob } from '../../../domain/material/types.ts';
+import type { InboxJob, Job, JobTiming } from '../../../domain/material/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
@@ -21,10 +22,25 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
 
   async handle(input: Input): Promise<InboxJob[]> {
     const adults = this.deps.mode.isAdults();
-    return (await this.deps.jobs.readAll(input.kidId)).map((job) => ({
-      ...job,
-      newSubject: newSubjectName(job),
-      actions: jobActions(job, adults),
-    }));
+    const jobs = await this.deps.jobs.readAll(input.kidId);
+    const timings = jobs.flatMap((job) => (job.timing ? [job.timing] : []));
+    const filesOf = new Map((await this.deps.materials.list(input.kidId)).map((m) => [m.jobId, m.files]));
+    return jobs.map((job) => {
+      const files = filesOf.get(job.id) ?? [];
+      return {
+        ...job,
+        newSubject: newSubjectName(job),
+        actions: jobActions(job, adults),
+        ...this.#progress(job, timings),
+        ...(job.kind === 'material' && files.length ? { files: batchFiles(job, files.map(baseName)) } : {}),
+      };
+    });
+  }
+
+  #progress(job: Job, timings: JobTiming[]): Pick<InboxJob, 'progress'> {
+    if (job.status !== 'running' || !job.run) return {};
+    return { progress: progressView(job.kind ?? 'material', job.run, timings) };
   }
 }
+
+const baseName = (file: string) => file.replace(/^.*[\\/]/, '');

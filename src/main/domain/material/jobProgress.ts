@@ -1,0 +1,133 @@
+import type { FileState, JobFileProgress, JobKind, JobOutcome, JobRun, JobStep, JobTiming } from './types.ts';
+
+export type JobActivity =
+  | { type: 'files'; files: string[]; pages: number }
+  | { type: 'read' | 'readDone' | 'readFailed'; file: string }
+  | { type: 'skill'; name: string }
+  | { type: 'answer' };
+
+export const UNREADABLE = 'nicht lesbar';
+
+const MATH_SKILL = /solve-math-rigorously/;
+
+const STEP_ORDER: Record<JobStep, number> = { starting: 0, reading: 1, checkingMath: 2, checking: 2, writing: 3 };
+
+const FINAL_STEP: Record<JobKind, JobStep> = {
+  material: 'writing',
+  exercises: 'writing',
+  'worksheet-check': 'checking',
+};
+
+export const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
+
+const isFinished = (state: FileState) => state === 'read' || state === 'problem';
+
+export function freshRun(now: string, before?: JobRun): JobRun {
+  return {
+    startedAt: now,
+    step: 'starting',
+    stepStartedAt: now,
+    pages: before?.pages ?? 1,
+    files: (before?.files ?? []).map((f) => ({ file: f.file, state: 'waiting' })),
+    steps: [],
+    ...(before ? { resumed: resumedAt(before) } : {}),
+  };
+}
+
+function resumedAt(before: JobRun): NonNullable<JobRun['resumed']> {
+  if (before.step === 'starting' && before.resumed) return before.resumed;
+  const reading = before.files.findIndex((f) => f.state === 'reading');
+  return { step: before.step, ...(before.step === 'reading' && reading >= 0 ? { file: reading + 1 } : {}) };
+}
+
+export function readingFile(run: JobRun): number | undefined {
+  const index = run.files.findIndex((f) => f.state === 'reading');
+  return index >= 0 ? index + 1 : undefined;
+}
+
+function moveTo(run: JobRun, step: JobStep, now: string): JobRun {
+  if (STEP_ORDER[step] <= STEP_ORDER[run.step]) return run;
+  return {
+    ...run,
+    step,
+    stepStartedAt: now,
+    steps: [...run.steps, { step: run.step, ms: msBetween(run.stepStartedAt, now) }],
+  };
+}
+
+function withFile(run: JobRun, file: string, change: (f: JobFileProgress) => JobFileProgress | null): JobRun {
+  let changed = false;
+  const files = run.files.map((f) => {
+    if (f.file !== file) return f;
+    const next = change(f);
+    if (!next) return f;
+    changed = true;
+    return next;
+  });
+  return changed ? { ...run, files } : run;
+}
+
+function answerCounts(kind: JobKind, run: JobRun): boolean {
+  if (run.files.length) return run.files.every((f) => isFinished(f.state));
+  return kind !== 'worksheet-check' || run.step !== 'starting';
+}
+
+// Why forward only: Claude may read a page again late, and the row must not jump back.
+export function nextProgress(kind: JobKind, run: JobRun, activity: JobActivity, now: string): JobRun | null {
+  const next = fold(kind, run, activity, now);
+  return next === run ? null : next;
+}
+
+function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): JobRun {
+  switch (activity.type) {
+    case 'files':
+      return {
+        ...run,
+        pages: Math.max(1, Math.floor(activity.pages)),
+        files: activity.files.map((file) => ({ file, state: 'waiting' })),
+      };
+    case 'read': {
+      if (kind === 'exercises') return run;
+      const reading = withFile(run, activity.file, (f) => (f.state === 'waiting' ? { ...f, state: 'reading' } : null));
+      return moveTo(reading, 'reading', now);
+    }
+    case 'readDone':
+      return withFile(run, activity.file, (f) => (f.state === 'reading' ? { ...f, state: 'read' } : null));
+    case 'readFailed':
+      return withFile(run, activity.file, (f) =>
+        f.state === 'problem' ? null : { file: f.file, state: 'problem', reason: UNREADABLE },
+      );
+    case 'skill':
+      if (!MATH_SKILL.test(activity.name)) return run;
+      if (kind === 'material') return moveTo(run, 'checkingMath', now);
+      if (kind === 'worksheet-check') return moveTo(run, 'checking', now);
+      return run;
+    case 'answer':
+      return answerCounts(kind, run) ? moveTo(run, FINAL_STEP[kind], now) : run;
+  }
+}
+
+export function stepsOf(kind: JobKind, run: JobRun): JobStep[] {
+  if (kind === 'exercises') return ['starting', 'writing'];
+  if (kind === 'worksheet-check') return ['starting', 'reading', 'checking'];
+  const reached = (step: JobStep) => run.step === step || run.steps.some((s) => s.step === step);
+  return [
+    'starting',
+    ...(run.files.length || reached('reading') ? (['reading'] as const) : []),
+    ...(reached('checkingMath') ? (['checkingMath'] as const) : []),
+    'writing',
+  ];
+}
+
+export function closeRun(kind: JobKind, run: JobRun, outcome: JobOutcome, attempts: number, now: string): JobTiming {
+  return {
+    kind,
+    pages: run.pages,
+    files: run.files.length,
+    totalMs: msBetween(run.startedAt, now),
+    steps: [...run.steps, { step: run.step, ms: msBetween(run.stepStartedAt, now) }],
+    outcome,
+    attempts,
+    finishedAt: now,
+  };
+}

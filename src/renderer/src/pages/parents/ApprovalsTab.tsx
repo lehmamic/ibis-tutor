@@ -4,6 +4,7 @@ import { Avatar } from '../../components/Pictures.tsx';
 import { Muted, Row, Sheet, Stack } from '../../components/ui.styled.tsx';
 import { KidProvider, useKid } from '../../store.tsx';
 import { FeedbackDrafts } from './FeedbackDrafts.tsx';
+import { JobTimings } from './JobTimings.tsx';
 
 export function ApprovalsTab({ kids }: { kids: Profile[] }) {
   return (
@@ -19,6 +20,7 @@ export function ApprovalsTab({ kids }: { kids: Profile[] }) {
         </KidProvider>
       ))}
       {!kids.length && <Muted>Nichts offen.</Muted>}
+      <JobTimings />
     </Stack>
   );
 }

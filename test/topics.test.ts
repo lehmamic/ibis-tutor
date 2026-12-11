@@ -461,20 +461,27 @@ test('waiting material pointed to another topic: a goal on the topic it left fol
       title: 'Test',
       subject: 'fr',
       kind: 'topic',
-      topics: [],
-      topicIds: [a.id],
+      scope: { topicIds: [a.id] },
       status: 'active',
       created: '2026-01-01',
     },
   ]);
   await material.correctMaterial(KID, m2, { topicId: b.id }, false);
-  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].topicIds, [b.id]);
+  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].scope.topicIds, [b.id]);
 });
 
 test('material moved to another subject loses a goal of the old one', async () => {
   await setUp();
   await storage.writeKidFile(KID, 'goals.json', [
-    { id: 'g-fr', title: 'Test', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '2026-01-01' },
+    {
+      id: 'g-fr',
+      title: 'Test',
+      subject: 'fr',
+      kind: 'topic',
+      scope: { topicIds: [] },
+      status: 'active',
+      created: '2026-01-01',
+    },
   ]);
   const m1 = await waitingJob('job-1', { goalId: 'g-fr' });
   await material.correctMaterial(KID, m1, { subject: 'ma' }, false);
@@ -598,8 +605,7 @@ test('a topic Ibis made for material stays while a learning goal or an open step
       subject: 'fr',
       kind: 'topic',
       title: 'Ziel',
-      topics: [],
-      topicIds: [id],
+      scope: { topicIds: [id] },
       status: 'active',
       created: '2026-12-01',
     },
@@ -659,15 +665,14 @@ test('a topic Ibis made, left by its material: into the new topic when the kid c
       subject: 'fr',
       kind: 'topic',
       title: 'Ziel',
-      topics: [],
-      topicIds: [b.id],
+      scope: { topicIds: [b.id] },
       status: 'active',
       created: '2026-12-01',
     },
   ]);
   await kidTopics.moveMaterial(KID, m2, own.id);
   assert.equal((await fresh()).find((t) => t.id === b.id)?.mergedInto, own.id);
-  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].topicIds, [own.id]);
+  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].scope.topicIds, [own.id]);
 
   const m3 = await waitingJob('job-93', { suggestedTopic: 'Ibis C' });
   await jobs.decide(KID, 'job-93', true);
@@ -678,8 +683,7 @@ test('a topic Ibis made, left by its material: into the new topic when the kid c
       subject: 'fr',
       kind: 'topic',
       title: 'Ziel',
-      topics: [],
-      topicIds: [c.id],
+      scope: { topicIds: [c.id] },
       status: 'active',
       created: '2026-12-01',
     },
@@ -687,7 +691,7 @@ test('a topic Ibis made, left by its material: into the new topic when the kid c
   await material.correctMaterial(KID, m3, { subject: 'ma' }, true);
   const left = (await fresh()).find((t) => t.id === c.id)!;
   assert.equal(left.mergedInto, undefined, 'not merged into a topic of another subject');
-  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].topicIds, [c.id]);
+  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].scope.topicIds, [c.id]);
 });
 
 test('a level the kid gave a topic counts for the topic it went into, also when the goal still holds the old id', async () => {
@@ -700,8 +704,7 @@ test('a level the kid gave a topic counts for the topic it went into, also when 
       subject: 'fr',
       kind: 'topic',
       title: 'Ziel',
-      topics: [],
-      topicIds: [a.id],
+      scope: { topicIds: [a.id] },
       topicLevels: { [a.id]: 'new' },
       status: 'active',
       created: '2026-12-01',
@@ -761,8 +764,7 @@ test('merging moves learning goals and plan steps to the topic it went into; lat
       subject: 'fr',
       kind: 'topic',
       title: 'Ziel',
-      topics: [],
-      topicIds: [a.id, b.id],
+      scope: { topicIds: [a.id, b.id] },
       status: 'active',
       created: '2026-12-01',
     },
@@ -795,7 +797,7 @@ test('merging moves learning goals and plan steps to the topic it went into; lat
   ]);
   await kidTopics.mergeTopic(KID, a.id, b.id);
   assert.deepEqual(
-    (await storage.readKidFile(KID, 'goals.json', []))[0].topicIds,
+    (await storage.readKidFile(KID, 'goals.json', []))[0].scope.topicIds,
     [b.id],
     'the goal holds the topic once',
   );
@@ -821,8 +823,7 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
       subject: 'fr',
       kind: 'topic' as const,
       title: 'Mit Themen',
-      topics: [],
-      topicIds: [own.id],
+      scope: { topicIds: [own.id] },
       status: 'active' as const,
       created: '2026-12-01',
     },
@@ -831,7 +832,7 @@ test("material for a goal never changes the goal by itself: Ibis hears when its 
       subject: 'fr',
       kind: 'topic' as const,
       title: 'Ganzes Fach',
-      topics: [],
+      scope: { topicIds: [] },
       status: 'active' as const,
       created: '2026-12-01',
     },

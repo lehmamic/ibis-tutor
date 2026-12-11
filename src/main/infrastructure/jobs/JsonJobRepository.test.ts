@@ -37,7 +37,7 @@ test('a read gives the saved job, not the changed one of an open command, and to
   const jobs = new JsonJobRepository(new JsonSubjectRepository());
   jobs.begin(kid);
   const open = await jobs.load(kid, 'job-7');
-  open!.fail('broken');
+  open!.fail('broken', '2026-12-11T10:00:00.000Z');
   assert.equal((await jobs.read(kid, 'job-7'))?.status, 'running');
   assert.deepEqual(
     (await jobs.readAll(kid)).map((j) => j.status),
@@ -87,4 +87,19 @@ test('an open job forgets a subject removed in the same command, while queries k
   assert.equal((await jobs.read(kid, 'job-3'))?.subjectId, 'fr');
   jobs.end(kid);
   subjects.end(kid);
+});
+
+test('a broken run or timing in a job file reads as missing, the job itself stays', async () => {
+  const kid = 'kim-broken-run';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const broken = { ...job('job-7', {}), run: {}, timing: { kind: 'material', totalMs: 1 } } as unknown as Job;
+  await saveJob(kid, broken);
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  jobs.begin(kid);
+  const loaded = await jobs.loadAll(kid);
+  jobs.end(kid);
+  assert.deepEqual(
+    loaded.map((j) => [j.state.id, j.state.run, j.state.timing]),
+    [['job-7', undefined, undefined]],
+  );
 });

@@ -365,7 +365,15 @@ test('after an interruption Ibis is told to go on in the same scope: a goal stay
   const { takeEvents } = await import('./helpers/events.ts');
   await takeEvents(KID);
   await storage.writeKidFile(KID, 'goals.json', [
-    { id: 'g-1', title: 'Familie', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },
+    {
+      id: 'g-1',
+      title: 'Familie',
+      subject: 'fr',
+      kind: 'topic',
+      scope: { topicIds: [] },
+      status: 'active',
+      created: '',
+    },
   ]);
   const { host, show } = await practiceWith({ goalId: 'g-1' });
   await show({ taskId: 't-1' });

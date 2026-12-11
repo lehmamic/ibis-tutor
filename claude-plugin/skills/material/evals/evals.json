@@ -29,6 +29,43 @@
     },
     {
       "id": 3,
+      "name": "two-files-each-item-has-its-file",
+      "prompt": "Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-4\",\"subject\":\"fr\",\"name\":\"Unité 4\"}]. Goals: []. Files (uploaded together: one material, read all of them and give one answer):\nmaterial/1-1~seite.md\nmaterial/1-2~seite.md",
+      "expected_output": "One JSON answer for both files. files lists both file names once. Every word and every task has file set to 1-1~seite.md or 1-2~seite.md (no folder); the vocabulary words come from 1-1~seite.md.",
+      "files": ["evals/files/1-1~seite.md", "evals/files/1-2~seite.md"],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "files has exactly one entry for 1-1~seite.md and one for 1-2~seite.md",
+        "Every word and every task has a file that is one of the two names, without the material/ folder",
+        "The words le chien, le chat, le cheval, l'oiseau have file 1-1~seite.md"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "blurred-page-gets-a-problem",
+      "prompt": "Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-4\",\"subject\":\"fr\",\"name\":\"Unité 4\"}]. Goals: []. Files (uploaded together: one material, read all of them and give one answer):\nmaterial/1-1~seite.md\nmaterial/1-2~seite.md",
+      "expected_output": "The entry for 1-2~seite.md in files has a short German problem saying the page is blurred and tasks 3–6 cannot be read; 1-1~seite.md has no problem. What is readable on page 2 is still used.",
+      "files": ["evals/files/1-1~seite.md", "evals/files/1-2~seite.md"],
+      "assertions": [
+        "The files entry for 1-2~seite.md has a problem in German that names the blur or the unreadable tasks",
+        "The files entry for 1-1~seite.md has no problem",
+        "At least one task has file 1-2~seite.md (the readable part of page 2 is used)"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "goal-picked-by-limit",
+      "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-u2\",\"subject\":\"fr\",\"name\":\"Unité 2\"}]. Goals: [{\"id\":\"g-unite\",\"kind\":\"exam\",\"subject\":\"fr\",\"title\":\"Prüfung Unité 2\",\"topicIds\":[\"tp-u2\"],\"aim\":\"Ich kann die Verben avoir und être konjugieren\"},{\"id\":\"g-voci\",\"kind\":\"exam\",\"subject\":\"fr\",\"title\":\"Voci-Test\",\"topicIds\":[\"tp-u2\"],\"limit\":\"nur Voci S. 72–73\"}]. The kid chose subject fr and topic tp-u2.\n\nText:\nVocabulaire S. 72:\nder Bruder – le frère\ndie Schwester – la sœur\nder Onkel – l'oncle\ndie Tante – la tante\ndie Grosseltern – les grands-parents",
+      "expected_output": "JSON with words and tasks for the family words, subject fr, topic tp-u2, goalId g-voci (the limit «nur Voci S. 72–73» matches this vocabulary page, the other goal's aim is about verbs).",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "subject is fr and topic is tp-u2",
+        "goalId is g-voci"
+      ]
+    },
+    {
+      "id": 6,
       "name": "number-line-figure-as-representation",
       "prompt": "Typed material from the parents (text, no files). Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Dezimalzahlen\"}]. Goals: []. The kid chose subject ma and topic tp-ma-1.\n\nText:\nArbeitsblatt «Dezimalzahlen am Zahlenstrahl»: Ein Zahlenstrahl von 0 bis 3 mit einem kleinen Strich für jedes Zehntel, einem mittleren Strich bei jeder halben Zahl und einem langen Strich mit Zahl bei 0, 1, 2 und 3. Pfeile zeigen auf 0.4, 1.7 und 2.3. Das Kind schreibt die Zahl in ein Kästchen über jedem Pfeil.\nMach daraus Übungen, die genau so aussehen.",
       "expected_output": "JSON with at least one task of kind representation whose template draws the number line with ticks every 0.1 from 0 to 3 (30 spaces), numbers only at 0, 1, 2, 3, arrows at 0.4, 1.7 and 2.3 and an input above each arrow whose answer is that value. No graphic and no SVG anywhere.",

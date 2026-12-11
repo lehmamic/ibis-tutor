@@ -45,14 +45,52 @@ export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'faile
 export type MaterialResult = {
   summary: string;
   kind: 'textbook' | 'worksheet' | 'exercises';
-  words: { question: string; answer: string }[];
+  words: { question: string; answer: string; file?: string }[];
   tasks: Omit<Task, 'id' | 'subject'>[];
   stumblingBlocks: string[];
   goals: string[];
+  files?: MaterialFileNote[];
+};
+
+export type MaterialFileNote = { file: string; problem?: string };
+
+export type JobKind = 'material' | 'exercises' | 'worksheet-check';
+
+export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'writing' | 'checking';
+
+export type FileState = 'waiting' | 'reading' | 'read' | 'problem';
+
+export type JobFileProgress = { file: string; state: FileState; reason?: string };
+
+export type StepTime = { step: JobStep; ms: number };
+
+export type JobRun = {
+  startedAt: string;
+  step: JobStep;
+  stepStartedAt: string;
+  pages: number;
+  files: JobFileProgress[];
+  steps: StepTime[];
+  resumed?: { step: JobStep; file?: number };
+};
+
+export type JobOutcome = 'read' | 'checked' | 'failed' | 'cancelled';
+
+export type JobTiming = {
+  kind: JobKind;
+  pages: number;
+  files: number;
+  totalMs: number;
+  steps: StepTime[];
+  outcome: JobOutcome;
+  attempts: number;
+  finishedAt: string;
 };
 
 export type JobActionsView = {
   correct: boolean;
+  cancel: boolean;
+  fixFiles: boolean;
   decide: 'approve' | 'retry' | null;
   retry: boolean;
   withdrawFailed: boolean;
@@ -60,7 +98,39 @@ export type JobActionsView = {
   openForParents: boolean;
 };
 
-export type InboxJob = Job & { newSubject: string; actions: JobActionsView };
+export type InboxJob = Job & {
+  newSubject: string;
+  actions: JobActionsView;
+  progress?: JobProgressView;
+  files?: BatchFileView[];
+};
+
+export type StepState = 'done' | 'running' | 'next';
+
+export type JobProgressView = {
+  step: JobStep;
+  steps: { step: JobStep; state: StepState }[];
+  file?: number;
+  files: number;
+  pages: number;
+  startedAt: string;
+  resumed?: { step: JobStep; file?: number };
+  expected: { lowMs: number; highMs: number };
+  slowAfterMs: number;
+};
+
+export type BatchFileView = { file: string; state?: FileState; reason?: string; words: number; tasks: number };
+
+export type TimingSuggestion =
+  'parallelPages' | 'mathOnlyWhereNeeded' | 'fasterModelOrShorterPrompt' | 'collectMoreData';
+
+export type JobTimingReport = {
+  count: number;
+  noData: number;
+  perKind: { kind: JobKind; count: number; medianMs: number; medianPerPageMs: number }[];
+  stepShares: { step: JobStep; share: number }[];
+  suggestions: TimingSuggestion[];
+};
 
 export type Job = {
   id: string;
@@ -73,7 +143,7 @@ export type Job = {
   suggestedTopic?: string;
   chosen?: 'subject' | 'topic';
   // Why optional: jobs from older versions have no kind; then "file" decides.
-  kind?: 'material' | 'exercises' | 'worksheet-check';
+  kind?: JobKind;
   worksheetId?: string;
   attempts?: number;
   // Why on every job: older material jobs kept their file here; newer ones keep their files in material.json.
@@ -85,4 +155,8 @@ export type Job = {
   created: string;
   result?: MaterialResult;
   error?: string;
+  run?: JobRun;
+  timing?: JobTiming;
 };
+
+export type JobEndNoteView = { kidId: string; jobId: string; kind: JobKind; outcome: 'done' | 'failed' };

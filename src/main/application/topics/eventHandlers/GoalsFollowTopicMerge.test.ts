@@ -26,8 +26,7 @@ test('goals and plan steps of the merged topic point to the topic it was merged 
         title: 'G',
         subject: 'fr',
         kind: 'topic',
-        topics: [],
-        topicIds: ['tp-a', 'tp-b'],
+        scope: { topicIds: ['tp-a', 'tp-b'] },
         status: 'active',
         created: TODAY,
       },
@@ -63,7 +62,7 @@ test('goals and plan steps of the merged topic point to the topic it was merged 
   await new GoalsFollowTopicMerge(w.goals).handle(KID, merged);
   await w.goals.commit(KID);
   w.goals.end(KID);
-  assert.deepEqual(w.goals.of(KID).goals[0].topicIds, ['tp-b']);
+  assert.deepEqual(w.goals.of(KID).goals[0].scope.topicIds, ['tp-b']);
   assert.deepEqual(
     w.goals.of(KID).plan.map((s) => s.topicId),
     ['tp-b', 'tp-c'],

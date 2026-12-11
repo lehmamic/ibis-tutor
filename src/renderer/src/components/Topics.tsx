@@ -19,7 +19,7 @@ export function useTopic(id: string | undefined, subject?: string): Topic | unde
 
 export function useGoalTopics(goal: Goal): Topic[] {
   const { topicOf } = useKid();
-  const found = (goal.topicIds ?? []).map(topicOf).filter((t): t is Topic => !!t && t.subject === goal.subject);
+  const found = goal.scope.topicIds.map(topicOf).filter((t): t is Topic => !!t && t.subject === goal.subject);
   return found.filter((t, i) => found.findIndex((u) => u.id === t.id) === i);
 }
 

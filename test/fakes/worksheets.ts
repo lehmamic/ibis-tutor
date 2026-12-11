@@ -234,7 +234,7 @@ export function worksheetMediator() {
       ],
       afterCommitSteps: afterCommit,
       events,
-      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, ws.worksheetDeps.window)],
+      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, { ...ws.worksheetDeps.window, jobEnded() {} })],
     }),
   );
   w.topics.topics.push(topic('tp-a'));
@@ -245,8 +245,7 @@ export function worksheetMediator() {
         title: 'Unité 2',
         subject: 'fr',
         kind: 'topic',
-        topics: [],
-        topicIds: ['tp-a'],
+        scope: { topicIds: ['tp-a'] },
         status: 'active',
         created: TODAY,
       },

@@ -46,8 +46,7 @@ test('MoveMaterial: the empty topic Ibis made goes away, or into the target when
         title: 'G',
         subject: 'fr',
         kind: 'topic',
-        topics: [],
-        topicIds: ['tp-ibis'],
+        scope: { topicIds: ['tp-ibis'] },
         status: 'active',
         created: TODAY,
       },
@@ -55,7 +54,7 @@ test('MoveMaterial: the empty topic Ibis made goes away, or into the target when
   });
   await chosen.as('kid').send(MoveMaterialCommand, { kidId: KID, materialId: 'm-1', topicId: 'tp-kid' });
   assert.equal(chosen.topics.topics[0].mergedInto, 'tp-kid');
-  assert.deepEqual(chosen.goals.of(KID).goals[0].topicIds, ['tp-kid'], 'the goal follows TopicMerged');
+  assert.deepEqual(chosen.goals.of(KID).goals[0].scope.topicIds, ['tp-kid'], 'the goal follows TopicMerged');
   assert.deepEqual(
     chosen.told().map((e) => e.type),
     ['MaterialMoved', 'TopicMerged'],

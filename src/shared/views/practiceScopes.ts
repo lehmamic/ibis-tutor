@@ -5,6 +5,7 @@ export type ScopeWayView = { enough: boolean; thin: boolean; widen: boolean };
 export type PracticeScopeView = {
   subject: string;
   topicIds: string[];
+  limited: boolean;
   tasks: number;
   words: number;
   empty: boolean;

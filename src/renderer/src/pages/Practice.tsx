@@ -305,7 +305,12 @@ function GoalTile({ goal }: { goal: PlanGoalView }) {
       </Spread>
       <p>
         <Dot $color={subject.color} />
-        {subject.name} › {topics.length ? topics.map((t) => t.name).join(', ') : 'ganzes Fach'}
+        {subject.name} ›{' '}
+        {topics.length
+          ? topics.map((t) => t.name).join(', ')
+          : goal.scope.limit && !goal.limitOpen
+            ? 'Eingrenzung: ' + goal.scope.limit.text
+            : 'ganzes Fach'}
       </p>
       {days !== null && (
         <Row>

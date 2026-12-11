@@ -49,7 +49,7 @@ test('an exam goal whose date has passed is closed, past appointments plan nothi
         kind: 'exam',
         appointmentId: 'a-3',
         targetDate: past.date,
-        topics: [],
+        scope: { topicIds: [] },
         status: 'active',
         created: `${TODAY}T08:00:00.000Z`,
       },

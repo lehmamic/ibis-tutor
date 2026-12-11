@@ -11,6 +11,8 @@ import type { Job, MaterialEntry as MaterialView, MaterialFile } from './types.t
 
 export const MATERIAL_GONE = 'Dieses Material gibt es nicht mehr. Lade die Seite neu.';
 export const STILL_READING = 'Ibis liest dieses Material noch. Versuch es gleich nochmals.';
+export const FILE_GONE = 'Diese Datei gehört nicht mehr zu diesem Material. Lade die Seite neu.';
+export const ONLY_BEFORE_APPROVAL = 'Dateien kann man nur vor der Freigabe ändern.';
 
 export type MaterialChange = {
   subject?: string;
@@ -40,6 +42,8 @@ export type Correction = {
   tag?: string;
 };
 
+const baseName = (file: string) => file.replace(/^.*[\\/]/, '');
+
 const text = (s: unknown, n: number) =>
   String(s ?? '')
     .trim()
@@ -49,6 +53,7 @@ export class MaterialEntry extends Entity {
   #file: MaterialFile;
   readonly #job: MaterialJob<Job> | null;
   #removed = false;
+  #changed = false;
 
   private constructor(kidId: string, file: MaterialFile, job: MaterialJob<Job> | null) {
     super(kidId);
@@ -76,6 +81,35 @@ export class MaterialEntry extends Entity {
     return this.#removed;
   }
 
+  get changed(): boolean {
+    return this.#changed;
+  }
+
+  #fixable(file: string): MaterialJob<Job> {
+    const job = this.#job;
+    if (!job) throw new KidError(MATERIAL_GONE);
+    if (job.state.status === 'running') throw new KidError(STILL_READING);
+    if (job.state.status !== 'waiting' && job.state.status !== 'failed') throw new KidError(ONLY_BEFORE_APPROVAL);
+    if (!this.#file.files.some((f) => baseName(f) === file)) throw new KidError(FILE_GONE);
+    return job;
+  }
+
+  // Why words and tasks without a file stay: Claude did not say where they came from, so they may belong to another.
+  removeFile(file: string): number {
+    const job = this.#fixable(file);
+    this.#file = { ...this.#file, files: this.#file.files.filter((f) => baseName(f) !== file) };
+    this.#changed = true;
+    job.dropFile(file);
+    return this.#file.files.length;
+  }
+
+  replaceFile(file: string, upload: string): void {
+    const job = this.#fixable(file);
+    this.#file = { ...this.#file, files: this.#file.files.map((f) => (baseName(f) === file ? upload : f)) };
+    this.#changed = true;
+    job.reread('inbox');
+  }
+
   #changeable(by: CorrectionContext['by']): Job {
     const job = this.#job?.props;
     if (!job) throw new KidError('Zu diesem Material fehlt, was Ibis darin gefunden hat. Lade es nochmals hoch.');
@@ -88,7 +122,7 @@ export class MaterialEntry extends Entity {
   correct(change: MaterialChange, ctx: CorrectionContext): Correction {
     const job = this.#changeable(ctx.by);
     if (change.goalId && !ctx.goals.goal(change.goalId))
-      throw new KidError('Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.');
+      throw new KidError('Dieses Ziel gibt es nicht mehr. Lade die Seite neu.');
     const approved = job.status === 'approved';
 
     let subject = change.subject !== undefined ? ctx.subjects.byId(change.subject) : undefined;

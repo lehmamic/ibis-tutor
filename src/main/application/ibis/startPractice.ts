@@ -3,7 +3,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { Practice } from '../../domain/practice/Practice.ts';
 import { type ResolvedPracticeStart, resolvePracticeStart } from '../../domain/practice/practiceStart.ts';
-import { scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
+import { isNarrowed, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
@@ -19,21 +19,21 @@ type Chosen = ResolvedPracticeStart<Subject>;
 const nothingToPractise = (names: string) =>
   `Zu «${names}» gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.`;
 
+const NOTHING_IN_LIMIT =
+  'Mit der Eingrenzung dieses Ziels gibt es noch nichts zum Üben. Lass Ibis Übungen dazu machen, oder übe diesmal das ganze Fach.';
+
 // Why: the scope is never widened by itself: an empty scope is said, and the kid chooses the whole subject.
 function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeContent): void {
   const { subject, scope, step } = c;
-  if (!scope.length || !subject) return;
-  const count = <T extends { subject: string; topicId?: string }>(items: T[]) =>
-    scopeItems(topics, subject.id, scope, items).length;
-  if (
-    scopeEnough(step?.state.kind === 'flashcards' ? 'flashcards' : 'screen', count(content.tasks), count(content.words))
-  )
-    return;
-  const names = scope
+  if (!isNarrowed(scope) || !subject) return;
+  const tasks = scopeItems(topics, subject.id, scope, content.tasks, 'task').length;
+  const words = scopeItems(topics, subject.id, scope, content.words, 'word').length;
+  if (scopeEnough(step?.state.kind === 'flashcards' ? 'flashcards' : 'screen', tasks, words)) return;
+  const names = scope.topicIds
     .map((id) => topics.find((t) => t.id === id)?.name)
     .filter(Boolean)
     .join(', ');
-  throw new KidError(nothingToPractise(names));
+  throw new KidError(names || !scope.limit ? nothingToPractise(names) : NOTHING_IN_LIMIT);
 }
 
 function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', covers: string): string {
@@ -43,7 +43,7 @@ function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', 
     (step
       ? ` It is the plan step "${step.title}" (kind ${step.kind}, about ${step.minutes} minutes${step.focus.length ? ', focus: ' + step.focus.join(', ') : ''}).`
       : goal && !input.wholeSubject
-        ? ` It is for the learning goal "${goal.title}".`
+        ? ` It is for the goal "${goal.title}".`
         : '') +
     (input.wholeSubject
       ? ' The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject.'
@@ -89,7 +89,7 @@ export async function startIbisPractice(
     {
       mode,
       subjectId: subject?.id ?? null,
-      topicIds: scope,
+      ...scope,
       startedAt: deps.clock.now(),
       ...(step ? { stepId: step.id } : {}),
       ...(goalId ? { goalId } : {}),
@@ -99,8 +99,8 @@ export async function startIbisPractice(
   deps.practices.start(practice);
   const begin = {
     startedAt: practice.info.startedAt,
-    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { topicIds: scope })),
-    covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, topicIds: scope }),
+    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { ...scope, limitOf: goalId })),
+    covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, ...scope }),
     view: practiceView(practice, subject),
   };
   await deps.afterCommit.run(kidId, () => host.beginPractice(begin));

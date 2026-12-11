@@ -94,11 +94,11 @@ export function Today() {
               <Muted>
                 {active.length
                   ? 'Heute ist frei. Wenn du magst, kannst du schon vorarbeiten:'
-                  : 'Noch kein Lernziel. Hast du bald eine Prüfung? Sag es Ibis oder trag sie im Lernplan ein.'}
+                  : 'Noch kein Ziel. Hast du bald eine Prüfung? Sag es Ibis oder trag sie im Lernplan ein.'}
               </Muted>
               {!active.length && (
                 <div>
-                  <Button onClick={() => goTo('plan')}>Lernziel eintragen</Button>
+                  <Button onClick={() => goTo('plan')}>Ziel eintragen</Button>
                 </div>
               )}
             </Sheet>
@@ -122,7 +122,7 @@ export function Today() {
         <Stack>
           {active.length > 0 && (
             <Stack $gap="12px">
-              <h2>Meine Lernziele</h2>
+              <h2>Meine Ziele</h2>
               <Grid $min="280px">
                 {active.map((g) => (
                   <GoalCard key={g.id} goal={g} />

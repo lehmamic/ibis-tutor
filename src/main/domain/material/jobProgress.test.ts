@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { closeRun, freshRun, type JobActivity, nextProgress, readingFile, stepsOf, UNREADABLE } from './jobProgress.ts';
+import type { JobKind, JobRun } from './types.ts';
+
+const at = (second: number) => new Date(Date.UTC(2026, 11, 11, 10, 0, second)).toISOString();
+
+function play(kind: JobKind, activities: [number, JobActivity][], run = freshRun(at(0))): JobRun {
+  for (const [second, activity] of activities) run = nextProgress(kind, run, activity, at(second)) ?? run;
+  return run;
+}
+
+const FILES: JobActivity = { type: 'files', files: ['a.jpg', 'b.jpg'], pages: 2 };
+
+test('material moves from reading each file to checking the maths to writing, and keeps the time of each step', () => {
+  const run = play('material', [
+    [0, FILES],
+    [5, { type: 'read', file: 'a.jpg' }],
+    [9, { type: 'readDone', file: 'a.jpg' }],
+    [10, { type: 'read', file: 'b.jpg' }],
+    [12, { type: 'readFailed', file: 'b.jpg' }],
+    [20, { type: 'skill', name: 'ibis:solve-math-rigorously' }],
+    [50, { type: 'answer' }],
+  ]);
+  assert.equal(run.step, 'writing');
+  assert.deepEqual(run.files, [
+    { file: 'a.jpg', state: 'read' },
+    { file: 'b.jpg', state: 'problem', reason: UNREADABLE },
+  ]);
+  assert.deepEqual(run.steps, [
+    { step: 'starting', ms: 5000 },
+    { step: 'reading', ms: 15000 },
+    { step: 'checkingMath', ms: 30000 },
+  ]);
+  assert.deepEqual(stepsOf('material', run), ['starting', 'reading', 'checkingMath', 'writing']);
+  const timing = closeRun('material', run, 'read', 1, at(60));
+  assert.deepEqual(
+    [timing.totalMs, timing.pages, timing.files, timing.steps.at(-1)],
+    [60000, 2, 2, { step: 'writing', ms: 10000 }],
+  );
+});
+
+test('steps only move forward, and a sentence before reading does not count as the answer', () => {
+  const run = play('material', [
+    [0, FILES],
+    [1, { type: 'answer' }],
+    [2, { type: 'read', file: 'a.jpg' }],
+  ]);
+  assert.equal(run.step, 'reading');
+  assert.equal(readingFile(run), 1);
+  assert.equal(nextProgress('material', run, { type: 'skill', name: 'ibis:material' }, at(3)), null);
+  const writing = play(
+    'material',
+    [
+      [3, { type: 'readDone', file: 'a.jpg' }],
+      [4, { type: 'read', file: 'b.jpg' }],
+      [5, { type: 'readDone', file: 'b.jpg' }],
+      [6, { type: 'answer' }],
+    ],
+    run,
+  );
+  assert.equal(writing.step, 'writing');
+  assert.equal(nextProgress('material', writing, { type: 'read', file: 'a.jpg' }, at(7)), null);
+});
+
+test('maths is a step only for material that is checked with the maths skill', () => {
+  const run = play('material', [
+    [0, { type: 'files', files: [], pages: 1 }],
+    [3, { type: 'answer' }],
+  ]);
+  assert.deepEqual(stepsOf('material', run), ['starting', 'writing']);
+  assert.deepEqual(stepsOf('exercises', run), ['starting', 'writing']);
+  assert.deepEqual(stepsOf('worksheet-check', run), ['starting', 'reading', 'checking']);
+});
+
+test('a worksheet check reads the photo and then checks; exercises only write', () => {
+  const check = play('worksheet-check', [
+    [1, { type: 'answer' }],
+    [2, { type: 'read', file: 'scan.jpg' }],
+    [8, { type: 'answer' }],
+  ]);
+  assert.deepEqual([check.step, check.steps.map((s) => s.step)], ['checking', ['starting', 'reading']]);
+  const exercises = play('exercises', [
+    [2, { type: 'read', file: 'x' }],
+    [8, { type: 'answer' }],
+  ]);
+  assert.deepEqual([exercises.step, exercises.steps], ['writing', [{ step: 'starting', ms: 8000 }]]);
+});
+
+test('a resumed run starts fresh but says where the last one stopped', () => {
+  const before = play('material', [
+    [0, FILES],
+    [5, { type: 'read', file: 'a.jpg' }],
+    [9, { type: 'readDone', file: 'a.jpg' }],
+    [10, { type: 'read', file: 'b.jpg' }],
+  ]);
+  const resumed = freshRun(at(30), before);
+  assert.deepEqual(resumed.resumed, { step: 'reading', file: 2 });
+  assert.deepEqual([resumed.step, resumed.startedAt, resumed.pages], ['starting', at(30), 2]);
+  assert.ok(resumed.files.every((f) => f.state === 'waiting'));
+  assert.deepEqual(freshRun(at(40), resumed).resumed, { step: 'reading', file: 2 });
+  assert.equal(freshRun(at(0)).resumed, undefined);
+});

@@ -46,3 +46,18 @@ test('material is added only inside a command', () => {
     /only inside a command/,
   );
 });
+
+test('a photo gets a small preview, a PDF, a missing file and a strange name none', async () => {
+  const store = new FileMaterialStore();
+  store.begin(KID);
+  const [photo, pdf] = store.addUpload(KID, [
+    { name: 'blatt.png', bytes: new Uint8Array([1, 2, 3]).buffer },
+    { name: 'buch.pdf', bytes: new ArrayBuffer(2) },
+  ]);
+  await store.commit(KID);
+  store.end(KID);
+  assert.equal(await store.preview(KID, photo), 'data:image/png;base64,AQID');
+  assert.equal(await store.preview(KID, pdf), null);
+  assert.equal(await store.preview(KID, 'weg.jpg'), null);
+  assert.equal(await store.preview(KID, '../../profile.jpg'), null);
+});

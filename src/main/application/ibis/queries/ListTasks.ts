@@ -10,6 +10,7 @@ import { SESSIONS_FOR_RECORD } from './ListPracticeTasks.ts';
 export const listTasksArgs = {
   subjectId: z.string(),
   stepId: z.string().optional(),
+  goalId: z.string().optional(),
   topicId: z.string().optional(),
   topic: z.string().optional(),
   level: z.number().int().min(1).max(5).optional(),
@@ -28,13 +29,13 @@ export class ListTasksQueryHandler implements RequestHandler<Input, TaskList> {
     this.deps = deps;
   }
 
-  async handle({ kidId, subjectId, stepId, topicId, ...filter }: Input): Promise<TaskList> {
-    const topicIds = await scopeFor(this.deps, kidId, subjectId, { stepId, topicId });
+  async handle({ kidId, subjectId, stepId, goalId, topicId, ...filter }: Input): Promise<TaskList> {
+    const scope = await scopeFor(this.deps, kidId, subjectId, { stepId, goalId, topicId });
     const [content, sessions, book] = await Promise.all([
       this.deps.record.read(kidId),
       this.deps.record.recentSessions(kidId, SESSIONS_FOR_RECORD),
       this.deps.topics.read(kidId),
     ]);
-    return listTasks(content, sessions, book.list(), findSubject(content, subjectId), filter, topicIds);
+    return listTasks(content, sessions, book.list(), findSubject(content, subjectId), filter, scope);
   }
 }

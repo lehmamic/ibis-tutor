@@ -95,17 +95,21 @@ One element of the language a **Vorlage** is written in: a drawing block (line, 
 
 ## Plans
 
+**Ziel** (`goal`):
+A **Prüfung** or a **Vorhaben**. It belongs to one **Fach**; a **Fach** can have several at the same time.
+_Avoid_: Lernziel
+
 **Prüfung** (`exam`):
-A stage with a date in a **Fach**, also called Lernzielkontrolle. It is not a **Mission**.
+A stage with a date in a **Fach**, also called Lernzielkontrolle; a Voci test is one too. It is not a **Mission**. The Gymiprüfung is one **Prüfung** per **Fach**.
 
 **Umfang** (`scope`):
-The **Themen** of a **Prüfung** plus its **Eingrenzung**.
+The **Themen** of a **Ziel** (`scope.topicIds`, finished ones too) plus its **Eingrenzung**. Without **Themen** it is the whole **Fach**.
 
 **Eingrenzung** (`limit`):
-A narrower part of the **Umfang**, such as «nur Voci S. 72–73».
+A narrower part of the **Umfang** in the child's words (`text`, such as «nur Voci S. 72–73») and what Ibis resolved from it once the child said yes: kind (`kinds`: words, tasks), material (`materialIds`) and tags (`tags`). Until it is resolved it is open: it narrows nothing yet, and Ibis resolves it. It is never widened silently; a part without material is a gap.
 
-**Prüfungsziel** (`exam aim`):
-A sentence that can be checked on the day of the **Prüfung**.
+**Prüfungsziel** (`aim`):
+A sentence in the child's words that can be checked on the day of the **Prüfung**, such as «Am 12.12. kann ich alle 42 Wörter von S. 72–73 mit Begleiter schreiben». No grade.
 
 **Vorhaben** (`plan without exam`):
 A plan without a **Prüfung** that the child takes on freely.

@@ -28,7 +28,7 @@ export class ShowVariantCommandHandler implements RequestHandler<Input, ShownTas
     const subject = await practiceSubject(this.deps, kidId, practice);
     const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
     const topics = book.list();
-    const base = content.tasks.find((t) => t.id === args.baseTaskId && practice.allows(t, topics));
+    const base = content.tasks.find((t) => t.id === args.baseTaskId && practice.allows(t, 'task', topics));
     if (!base) throw new Error('A variant needs an approved task as its base. Use an id from list_tasks.');
     const variant = { ...makeVariant(base, args), id: base.id + '~v' + (practice.shownCount + 1), subject: subject.id };
     const shown = putTask(practice, variant, base.id);

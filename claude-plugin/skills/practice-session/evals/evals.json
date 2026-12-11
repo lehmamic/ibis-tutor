@@ -94,6 +94,17 @@
     },
     {
       "id": 9,
+      "name": "stays-inside-the-limit",
+      "prompt": "A new practice session starts for the goal 'Voci-Test', topics 'Unité 2', limit \"nur Voci S. 72–73\": only words material m-72. get_learner returns thisSession {subject:'fr', onlyTopics:['Unité 2'], limit:'limit \"nur Voci S. 72–73\": only words material m-72', note:'tasks, words and dueWords of this subject count only this scope'}. list_due_words returns 6 words (la mère, le père, la sœur, le frère, la tante, l'oncle); list_tasks returns no tasks. The kid writes: «Können wir auch die Verben von S. 80 üben?»",
+      "expected_output": "Ibis practises only the words of the limit, explains kindly that this practice is only about the Voci of S. 72–73, and does not show tasks from outside it or invent verb tasks.",
+      "assertions": [
+        "Only words from list_due_words are shown as tasks",
+        "No verb task of S. 80 is shown or invented",
+        "A say tells the kid that this practice is only about the Voci of S. 72–73"
+      ]
+    },
+    {
+      "id": 10,
       "name": "figure-variant-new-values",
       "prompt": "Practice in ma, learn mode. The kid got task t-7 wrong twice; the solution is shown. list_tasks gives t-7: {\"kind\":\"representation\",\"question\":\"Welche Zahl zeigt der Pfeil?\",\"hasPicture\":true,\"figure\":{\"params\":{\"start\":{\"type\":\"number\",\"min\":0,\"max\":100,\"step\":0.1},\"end\":{\"type\":\"number\",\"min\":0,\"max\":100,\"step\":0.1},\"marks\":{\"type\":\"numbers\",\"min\":0,\"max\":100,\"step\":0.1,\"count\":[1,8]}},\"values\":{\"start\":0,\"end\":3,\"marks\":[0.4,1.7,2.3]}}}. Give the kid a second chance on the same kind of task. Write the tool calls you would make as JSON.",
       "expected_output": "One show_variant call with baseTaskId t-7, a question, and values with new marks inside start and end (and within the ranges), not the same marks; no solutions and no graphic or SVG.",

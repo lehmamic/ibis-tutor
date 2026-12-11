@@ -27,7 +27,7 @@ test("Ibis' plan follows the rules and the goal's topics, and keeps done steps",
     subject: 'fr',
     kind: 'exam',
     date: '2026-12-17',
-    topicIds: ['tp-1'],
+    scope: { topicIds: ['tp-1'] },
   });
   await w
     .as('app')

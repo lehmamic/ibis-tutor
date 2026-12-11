@@ -256,13 +256,32 @@ test('a practice allows items of its subject and scope, and what it listed befor
   const p = Practice.withIbis('kim', { ...info('learn'), topicIds: ['tp-a'] });
   const a = { id: 'a', subject: 'fr', topicId: 'tp-a' };
   const b = { id: 'b', subject: 'fr', topicId: 'tp-b' };
-  assert.equal(p.allows(a, topics), true);
-  assert.equal(p.allows(b, topics), false);
-  assert.equal(p.allows({ ...a, subject: 'ma' }, topics), false);
+  assert.equal(p.allows(a, 'task', topics), true);
+  assert.equal(p.allows(b, 'task', topics), false);
+  assert.equal(p.allows({ ...a, subject: 'ma' }, 'task', topics), false);
   p.markListed(['b']);
-  assert.equal(p.allows(b, topics), true);
+  assert.equal(p.allows(b, 'task', topics), true);
   const restored = Practice.restore('kim', { ...p.toState(), kind: 'ibis' });
-  assert.equal(restored.allows(b, topics), true);
+  assert.equal(restored.allows(b, 'task', topics), true);
+});
+
+test('a practice of a limited goal allows only what the limit holds, also after a restore; a broken limit holds nothing', () => {
+  const topics = [topicOf('tp-a')];
+  const p = Practice.withIbis('kim', {
+    ...info('learn'),
+    topicIds: ['tp-a'],
+    limit: { kinds: ['words'], materialIds: ['m-1'] },
+  });
+  const word = { id: 'w', subject: 'fr', topicId: 'tp-a', materialId: 'm-1' };
+  assert.equal(p.allows(word, 'word', topics), true);
+  assert.equal(p.allows(word, 'task', topics), false, 'a task is not a word');
+  assert.equal(p.allows({ ...word, materialId: 'm-2' }, 'word', topics), false);
+  const restored = Practice.restore('kim', { ...p.toState(), kind: 'ibis' });
+  assert.deepEqual(restored.scope, { topicIds: ['tp-a'], limit: { kinds: ['words'], materialIds: ['m-1'] } });
+  const broken = Practice.restore('kim', { ...p.toState(), kind: 'ibis', limit: { kinds: 'words', tags: [3] } });
+  assert.equal(broken.allows(word, 'word', topics), false);
+  const old = Practice.restore('kim', { ...p.toState(), kind: 'ibis', limit: undefined });
+  assert.equal(old.allows({ ...word, materialId: 'm-2' }, 'task', topics), true, 'an older file had no limit');
 });
 
 test('changing the subject forgets what was listed, and an old state without a list restores', () => {
@@ -271,7 +290,7 @@ test('changing the subject forgets what was listed, and an old state without a l
   p.chooseSubject('ma');
   assert.equal(p.toState().listed, undefined);
   const { listed: _listed, ...old } = p.toState();
-  assert.equal(Practice.restore('kim', { ...old, kind: 'ibis' }).allows({ id: 'x', subject: 'fr' }, []), false);
+  assert.equal(Practice.restore('kim', { ...old, kind: 'ibis' }).allows({ id: 'x', subject: 'fr' }, 'task', []), false);
 });
 
 const choice = (id: string) =>

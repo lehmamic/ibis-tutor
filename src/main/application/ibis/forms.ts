@@ -54,13 +54,10 @@ export async function topicsForm(deps: IbisDeps, kidId: string, goalId: string):
   if (!goal?.isActive) throw unknownGoal(goalId);
   const topics = topicBook.list();
   const state = goal.state;
-  // Why: older goals have no topicIds, only free lines.
-  const items = state.topicIds?.length
-    ? practiceScope(topics, undefined, state).map((id) => ({
-        topic: id,
-        label: topics.find((t) => t.id === id)!.name,
-      }))
-    : state.topics.map((t) => ({ topic: t }));
+  const items = practiceScope(topics, undefined, state).topicIds.map((id) => ({
+    topic: id,
+    label: topics.find((t) => t.id === id)!.name,
+  }));
   if (!items.length)
     throw new Error(
       'This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.',

@@ -9,6 +9,32 @@ const list = <T>(value: unknown, ok: (x: Entry) => boolean, fix: (x: Entry) => T
 const textList = (x: unknown): string[] =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : [];
 
+const LIMIT_KINDS = new Set(['words', 'tasks']);
+
+const limitPart = (key: string, values: string[]) => (values.length ? { [key]: values } : {});
+
+const limitOf = (x: unknown, legacyLines: string[]) => {
+  if (!isObject(x) || typeof x.text !== 'string' || !x.text.trim())
+    return legacyLines.length ? { text: legacyLines.join('; ') } : undefined;
+  return {
+    text: x.text,
+    ...limitPart(
+      'kinds',
+      textList(x.kinds).filter((k) => LIMIT_KINDS.has(k)),
+    ),
+    ...limitPart('materialIds', textList(x.materialIds)),
+    ...limitPart('tags', textList(x.tags)),
+  };
+};
+
+// Why the old fields are read too: a goals.json that missed migration v9 must still keep its topics and lines.
+const goalScope = (g: Entry) => {
+  const scope = isObject(g.scope) ? g.scope : {};
+  const topicIds = isObject(g.scope) ? textList(scope.topicIds) : textList(g.topicIds);
+  const limit = limitOf(scope.limit, isObject(g.scope) ? [] : textList(g.topics).filter(Boolean));
+  return { topicIds, ...(limit ? { limit } : {}) };
+};
+
 const missionEntry = (m: unknown) => {
   if (!isObject(m)) return null;
   if (typeof m.why === 'string')
@@ -79,12 +105,11 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
       v,
       (g) => strings(g, 'id', 'subject'),
       (g) => {
-        const { topicIds, ...rest } = g;
-        const ids = textList(topicIds);
+        const { topicIds: _ids, topics: _lines, scope: _scope, aim, ...rest } = g;
         return {
           ...rest,
-          topics: textList(g.topics),
-          ...(ids.length ? { topicIds: ids } : {}),
+          ...(typeof aim === 'string' && aim.trim() ? { aim } : {}),
+          scope: goalScope(g),
         } as unknown as KidFiles['goals.json'][number];
       },
     ),

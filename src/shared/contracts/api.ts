@@ -5,11 +5,11 @@ import type {
   FeedbackPreview,
   SentFeedback,
 } from '../views/feedback.ts';
-import type { Appointment, AppointmentType, Goal, PlanStep } from '../views/goals.ts';
+import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
 import type { LogPage, LogPageRequest } from '../views/log.ts';
-import type { InboxJob, MaterialEntry, MaterialTree } from '../views/material.ts';
+import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, MaterialTree } from '../views/material.ts';
 import type { PlanView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
@@ -129,6 +129,18 @@ export type IbisApi = {
     newSubject?: { name: string; color: string },
   ) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
+  cancelJob: (id: string, jobId: string) => Promise<Maybe<boolean>>;
+  jobTimings: () => Promise<Maybe<JobTimingReport>>;
+  removeMaterialFile: (id: string, materialId: string, file: string) => Promise<Maybe<true>>;
+  replaceMaterialFile: (
+    id: string,
+    materialId: string,
+    file: string,
+    upload: { name: string; bytes: ArrayBuffer }[],
+  ) => Promise<Maybe<true>>;
+  materialPreview: (id: string, materialId: string, file: string) => Promise<Maybe<string | null>>;
+  onJobEnded: (listener: (note: JobEndNoteView) => void) => () => void;
+  onJobOpen: (listener: (note: JobEndNoteView) => void) => () => void;
   createWorksheet: (
     id: string,
     input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean },
@@ -144,8 +156,8 @@ export type IbisApi = {
       subject: string;
       kind: 'exam' | 'topic';
       date?: string;
-      topics?: string[];
-      topicIds?: string[];
+      aim?: string;
+      scope?: GoalScopeInput;
       newTopics?: string[];
     },
   ) => Promise<Maybe<{ goal: Goal; steps: PlanStep[] }>>;
@@ -155,8 +167,8 @@ export type IbisApi = {
     change: {
       title?: string;
       date?: string;
-      topics?: string[];
-      topicIds?: string[];
+      aim?: string;
+      scope?: GoalScopeInput;
       newTopics?: string[];
       subject?: string;
     },

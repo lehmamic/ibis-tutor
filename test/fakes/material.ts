@@ -149,7 +149,7 @@ function mediator(
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),
         new GoalsFollowTopicMerge(goals),
-        new StartQueuedJob(jobRunner(), { news: () => notify() }),
+        new StartQueuedJob(jobRunner(), { news: () => notify(), jobEnded() {} }),
       ],
     }),
   );

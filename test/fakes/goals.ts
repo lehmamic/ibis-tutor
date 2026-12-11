@@ -28,9 +28,13 @@ import {
 import type { GoalDeps } from '../../src/main/application/goals/GoalDeps.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../../src/main/application/goals/queries/GetPlan.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../../src/main/application/goals/queries/GetToday.ts';
+import { ResolveScopeQuery, ResolveScopeQueryHandler } from '../../src/main/application/goals/queries/ResolveScope.ts';
+import { ContentBook } from '../../src/main/domain/content/ContentBook.ts';
+import type { Task, Word } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
 import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
+import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
 import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
@@ -145,17 +149,22 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
       settings.dayLimits = value;
     },
   });
+  const content = { words: [] as Word[], tasks: [] as Task[] };
+  const materials = { files: [] as MaterialFile[], jobs: [] as Job[] };
   const deps: GoalDeps = {
     goals,
     topics,
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
+    content: { read: async (kidId) => ContentBook.restore(kidId, copy(content)) },
+    materials: { list: async () => copy(materials.files) },
+    jobs: { readAll: async () => copy(materials.jobs) },
     planSettings: { read: async () => copy(settings) },
     days,
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
     ids: { newId: (prefix) => (prefix === 'tp' ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
-  return { deps, goals, topics, days, actor, settings };
+  return { deps, goals, topics, days, actor, settings, content, materials };
 }
 
 const KID = 'kim';
@@ -176,6 +185,7 @@ export function goalMediator(options: Parameters<typeof goalDeps>[0] = {}) {
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
+      register(ResolveScopeQuery, new ResolveScopeQueryHandler(deps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,

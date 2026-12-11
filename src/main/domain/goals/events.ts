@@ -9,9 +9,13 @@ export interface GoalAdded extends DomainEvent {
   date?: string;
   newTopics: NamedTopic[];
   steps: number;
+  aim?: string;
+  limit?: LimitFacts;
 }
 
-export type GoalFacts = { title: string; date?: string; topicIds: string[] };
+export type LimitFacts = { text: string; open: boolean };
+
+export type GoalFacts = { title: string; date?: string; topicIds: string[]; aim?: string; limit?: LimitFacts };
 
 export interface GoalChanged extends DomainEvent {
   type: 'GoalChanged';

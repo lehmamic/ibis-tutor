@@ -27,9 +27,12 @@ test('changing an exam moves the appointment, removes the open steps after the n
     goalId: goal.id,
     title: 'Prüfung 3',
     date: '2026-12-15',
-    topics: ['Familie', ''],
+    scope: { topicIds: [], limit: { text: ' Familie ' } },
   });
-  assert.deepEqual([changed.title, changed.targetDate, changed.topics], ['Prüfung 3', '2026-12-15', ['Familie']]);
+  assert.deepEqual(
+    [changed.title, changed.targetDate, changed.scope],
+    ['Prüfung 3', '2026-12-15', { topicIds: [], limit: { text: 'Familie' } }],
+  );
   assert.deepEqual([w.files().appointments[0].title, w.files().appointments[0].date], ['Prüfung 3', '2026-12-15']);
   assert.ok(w.files().plan.every((s) => s.date < '2026-12-15'));
   const event = w.told().at(-1)! as GoalEvent & { removedSteps: number };
@@ -45,7 +48,7 @@ test('changing an exam moves the appointment, removes the open steps after the n
   );
   await assert.rejects(
     w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: 'g-gone', title: 'x' }),
-    /Lernziel gibt es nicht mehr/,
+    /Ziel gibt es nicht mehr/,
   );
   await assert.rejects(
     w.as('ibis').send(UpdateGoalCommand, { kidId: KID, goalId: ' ', title: 'x' }),
@@ -56,11 +59,28 @@ test('changing an exam moves the appointment, removes the open steps after the n
 test("another subject takes the goal's topics away and its open steps follow", async () => {
   const w = goalMediator();
   w.topics.topics.push(topic('tp-1'), topic('tp-2'), topic('tp-m', 'ma'));
-  const { goal } = await w
-    .as('kid')
-    .send(AddGoalCommand, { kidId: KID, title: 'T', subject: 'fr', kind: 'topic', topicIds: ['tp-1', 'tp-2'] });
+  const { goal } = await w.as('kid').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'T',
+    subject: 'fr',
+    kind: 'topic',
+    scope: { topicIds: ['tp-1', 'tp-2'] },
+  });
   assert.ok(w.files().plan.some((s) => s.topicId));
   const moved = await w.as('kid').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, subject: 'ma' });
-  assert.equal(moved.topicIds, undefined);
+  assert.deepEqual(moved.scope.topicIds, []);
   assert.ok(w.files().plan.every((s) => s.subject === 'ma' && !s.topicId));
+});
+
+test('a scope with only a limit keeps the topics the goal has now', async () => {
+  const w = goalMediator();
+  w.topics.topics.push(topic('tp-1'), topic('tp-2'));
+  const { goal } = await w
+    .as('kid')
+    .send(AddGoalCommand, { kidId: KID, title: 'T', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-1'] } });
+  await w.as('ibis').send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, scope: { topicIds: ['tp-1', 'tp-2'] } });
+  const changed = await w
+    .as('kid')
+    .send(UpdateGoalCommand, { kidId: KID, goalId: goal.id, scope: { limit: { text: 'nur S. 12' } } });
+  assert.deepEqual(changed.scope, { topicIds: ['tp-1', 'tp-2'], limit: { text: 'nur S. 12' } });
 });

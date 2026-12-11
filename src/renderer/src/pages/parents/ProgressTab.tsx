@@ -56,8 +56,8 @@ export function ProgressTab() {
       )}
 
       <Sheet>
-        <h2>Lernziele</h2>
-        {!active.length && <Muted>Keine offenen Lernziele.</Muted>}
+        <h2>Ziele</h2>
+        {!active.length && <Muted>Keine offenen Ziele.</Muted>}
         {active.map((g) => {
           const { done, total } = g.progress;
           return (

@@ -3,20 +3,22 @@ import { z } from 'zod';
 import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
 import type { GoalProps } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
-import { subjectScope } from '../../../domain/topics/scope.ts';
+import { isResolved, subjectScope } from '../../../domain/topics/scope.ts';
 import type { Actor } from '../../abstractions/ICurrentActor.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, optionalList, optionalText, requiredText, token } from '../../schemas.ts';
-import { SUBJECT_GONE, topicLines } from '../addGoal.ts';
+import { SUBJECT_GONE } from '../addGoal.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
+import { aimArg, limitChange, scopeArgs } from '../scopeArgs.ts';
+import { checkChangedScope } from '../scopeResolution.ts';
 import { cleanNames, goalTopics, stepTopicOf, withNames } from '../stepTopics.ts';
 
 export const updateGoalArgs = {
   goalId: requiredText(60),
   title: optionalText(80),
   date: optionalText(10),
-  topics: optionalList(30, 120),
-  topicIds: optionalList(20, 60),
+  aim: aimArg,
+  scope: scopeArgs.optional(),
 };
 
 const schema = z.object({
@@ -52,9 +54,14 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
     const subject = input.subject ?? goal.subject;
     const topicBook = await this.deps.topics.load(kidId);
     const before = topicBook.list();
-    const given = input.topicIds
-      ? goalTopics(before, subject, input.topicIds)
+    const given = input.scope?.topicIds
+      ? goalTopics(before, subject, input.scope.topicIds)
       : subjectScope(before, subject, goal.topicIds);
+    const limit = input.scope?.limit && limitChange(input.scope.limit);
+    const scope = goal.scopeAfter({ subject: input.subject, topicIds: given, ...(limit ? { limit } : {}) });
+    const check = input.scope
+      ? await checkChangedScope(this.deps, kidId, subject, scope, before, isResolved(limit))
+      : 'ok';
     const fresh = withNames(
       before,
       subject,
@@ -69,9 +76,11 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
       goal,
       {
         title: input.title,
-        topics: input.topics && topicLines(input.topics),
+        aim: input.aim,
         subject: input.subject,
         topicIds: fresh.ids,
+        ...(limit ? { limit } : {}),
+        ...(check === 'reopen' ? { openLimit: true } : {}),
         date: input.date,
       },
       fresh.made,

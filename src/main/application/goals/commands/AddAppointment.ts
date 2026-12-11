@@ -38,7 +38,7 @@ export class AddAppointmentCommandHandler implements RequestHandler<Input, Appoi
     if (input.type === 'exam') {
       const { goal } = await addGoal(
         this.deps,
-        { kidId, title: input.title, subject: input.subject, kind: 'exam', date: input.date, topics: [], topicIds: [] },
+        { kidId, title: input.title, subject: input.subject, kind: 'exam', date: input.date },
         [],
       );
       return (await this.deps.goals.load(kidId)).appointment(goal.appointmentId)!;
