@@ -1,5 +1,5 @@
 import { Goal } from '../../domain/goals/Goal.ts';
-import { DATE, type GoalKind, type GoalProps, type PlanStepProps } from '../../domain/goals/types.ts';
+import type { GoalKind, GoalProps, PlanStepProps } from '../../domain/goals/types.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { fallbackSteps } from './planRules.ts';
@@ -23,10 +23,9 @@ export type AddedGoal = { goal: GoalProps; steps: PlanStepProps[] };
 
 // Why: the typed topic names are made only after every check, so a goal that fails makes no topic.
 export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[]): Promise<AddedGoal> {
-  const { kidId, subject, kind } = input;
+  const { kidId, subject, kind, date } = input;
   if (!(await deps.subjects.exists(kidId, subject))) throw new KidError(SUBJECT_GONE);
   const today = deps.clock.today();
-  const date = input.date && DATE.test(input.date) ? input.date : undefined;
   Goal.checkNew(kind, date, today);
   const topicBook = await deps.topics.load(kidId);
   const topics = topicBook.list();

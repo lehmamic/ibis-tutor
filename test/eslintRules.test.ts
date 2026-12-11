@@ -106,3 +106,26 @@ test('colours in styles come only from tokens', async () => {
   await passes(file, styled('background: var(--figure-paper);'));
   await passes('src/renderer/src/lib/avatar.ts', "export const sky = '#1b2350';\n");
 });
+
+test('a handler checks no input; the same code passes in the schema', async () => {
+  const file = 'src/main/application/x/commands/A.ts';
+  const handler = (body: string) =>
+    `export class ACommandHandler {\n  handle(input: { text: string; n: number }, args = input) {\n    ${body}\n  }\n}\n`;
+  const schema = (body: string) =>
+    `const input = { text: '', n: 0 }, args = input;\nexport const schema = () => ${body};\n`;
+  const checks = [
+    'return clip(input.text, 500);',
+    'return input.text.trim();',
+    'return /^\\d+$/.test(input.text);',
+    'return DATE.test(args.text);',
+    'return Math.min(60, input.n);',
+    "return input.text || 'Hallo';",
+    'return args.n ?? 15;',
+  ];
+  for (const check of checks) {
+    await catches(file, handler(check), /handler checks no input.*schemas\.ts/);
+    await passes(file, schema(check.replace(/^return /, '').replace(/;$/, '')));
+  }
+  await passes(file, handler('return input.text || undefined;'));
+  await passes(file, handler('return Math.min(60, stored.n);'));
+});

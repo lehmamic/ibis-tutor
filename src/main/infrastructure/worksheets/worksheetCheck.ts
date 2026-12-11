@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
@@ -6,6 +5,7 @@ import type { ClaudeTask, IClaudeRunner } from '../../application/abstractions/I
 import type { SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { kidFolder } from '../persistence/storage.ts';
+import { savedScan } from './FileWorksheets.ts';
 
 export async function readScan(
   kidId: string,
@@ -13,12 +13,8 @@ export async function readScan(
   claude: IClaudeRunner,
   listen: Pick<ClaudeTask, 'signal' | 'onActivity'> = {},
 ): Promise<ClaudeAnswer> {
-  const scan = path.join(kidFolder(kidId), 'worksheets', path.basename(sheet.scan));
-  try {
-    await fs.access(scan);
-  } catch {
-    throw new KidError('Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück.');
-  }
+  const scan = await savedScan(kidId, sheet.scan);
+  if (!scan) throw new KidError('Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück.');
   const instructions =
     'You check a filled-in worksheet of a Swiss primary school kid for the app Ibis Tutor. Use the skill «ibis:worksheet-check». ' +
     'Read the photo and write down, for each task number, exactly what the kid wrote. Do not judge and do not correct. ' +

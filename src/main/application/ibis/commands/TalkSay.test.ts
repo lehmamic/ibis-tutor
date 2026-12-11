@@ -21,7 +21,13 @@ test('say offers at most four buttons and waits while the kid practises', async 
   const w = ibisWorld();
   await w.tool(TalkSayCommand, { text: 'Zusammen planen?', options: ['Ja', 'Nein'] });
   assert.deepEqual(w.talk.said.at(-1)?.options, ['Ja', 'Nein']);
-  await assert.rejects(w.tool(TalkSayCommand, { text: 'x', options: ['1', '2', '3', '4', '5'] }), /At most 4/);
+  await assert.rejects(
+    w.tool(TalkSayCommand, { text: 'x', options: ['1', '2', '3', '4', '5'] }),
+    /options: at most 4 items/,
+  );
+  await w.tool(TalkSayCommand, { text: ' ' + 'a'.repeat(600), options: [' Ja ', '', 'b'.repeat(50)] });
+  assert.deepEqual(w.talk.said.at(-1), { text: 'a'.repeat(500), options: ['Ja', 'b'.repeat(40)] });
+  await assert.rejects(w.tool(TalkSayCommand, { text: '  ' }), /text: must not be empty/);
   await w.start();
   await assert.rejects(w.tool(TalkSayCommand, { text: 'Hallo' }, w.talk), /practising/);
 });

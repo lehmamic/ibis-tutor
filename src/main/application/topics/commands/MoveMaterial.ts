@@ -4,8 +4,9 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { kidId, text } from '../../schemas.ts';
 import { moveMaterial } from '../moveMaterial.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
+import { topicId } from '../topicId.ts';
 
-const schema = z.object({ kidId, materialId: text(60), topicId: text(60) });
+const schema = z.object({ kidId, materialId: text(60), topicId });
 type Input = z.output<typeof schema>;
 
 export const MoveMaterialCommand = defineCommand()('MoveMaterial', schema, { contentLock: () => true });

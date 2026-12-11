@@ -31,12 +31,7 @@ export async function daysForm(
   if (input.goalId && !goal?.isActive) throw unknownGoal(input.goalId);
   const now = deps.clock.today();
   const target = goal?.state.targetDate;
-  const last =
-    input.to && /^\d{4}-\d{2}-\d{2}$/.test(input.to)
-      ? input.to
-      : target
-        ? addDays(target, -1)
-        : addDays(now, DAYS_AHEAD);
+  const last = input.to ?? (target ? addDays(target, -1) : addDays(now, DAYS_AHEAD));
   const days: DaysForm['days'] = [];
   for (let d = now; d <= last && days.length < MAX_FORM_DAYS; d = addDays(d, 1))
     days.push({

@@ -2,8 +2,21 @@
 
 The driving side: everything that starts use cases ([ADR-016](../../../docs/adr/016-driving-adapters-in-presentation.md)). Only this layer sends requests through the mediator.
 
-- `ipc/*Channels.ts` and `mcp/`: IPC channels and MCP tools only build a command or query and send it to the mediator. They import the mediator, command and query types, `src/shared/contracts` and `src/shared/views`, nothing else.
-- `jobs/` and `startup/`: drivers that order use cases over time (`JobWorker`, `KidGate`). They hold only flow and may also import ports from `application/abstractions/` and the domain, never infrastructure.
-- `compositionRoot.ts` and `handlers/`: the only place that knows all layers and wires them together.
+| Path | Holds |
+|---|---|
+| `ipc/*Channels.ts` | The window's channels, one request per channel. |
+| `mcp/talkTools.ts` | The tools of a talk with Ibis, the subject workspace tools included. |
+| `mcp/practiceTools.ts` | The tools of a practice with Ibis. |
+| `mcp/ibisTools.ts` | Registers the talk or the practice tools for a conversation. |
+| `mcp/toolMaker.ts` | Registers one tool with its `*Args` shape and turns an error into a tool error. |
+| `jobs/JobWorker.ts` | The driver of background jobs: runs, reports and checks jobs through the mediator and hands Claude work to `IClaudeWork`. |
+| `startup/KidGate.ts` | Holds back a kid's requests at start until that kid is prepared. |
+| `handlers/` | The registration lists of Ibis' handlers (`ibisHandlers.ts`) and of the subject workspace's handlers (`workspaceHandlers.ts`), part of the composition root. |
+| `compositionRoot.ts` | Wires all layers and registers every handler. |
+
+- IPC channels and MCP tools import the mediator, request types, `src/shared/contracts`, `src/shared/views` and the presentation itself, nothing else.
+- An MCP tool takes the `*Args` shape its command or query exports and builds no zod shape of its own.
+- Drivers in `jobs/` and `startup/` hold only flow. They may also import ports from `application/abstractions/` and the domain, never infrastructure.
+- Only the composition root and `handlers/` name a handler.
 
 See [ADR-001](../../../docs/adr/001-clean-architecture.md), [ADR-002](../../../docs/adr/002-mediator-with-behaviors.md) and "Architecture rules" in [`docs/architecture.md`](../../../docs/architecture.md).

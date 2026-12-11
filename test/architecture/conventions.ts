@@ -180,6 +180,19 @@ export const KID_PATH_OWNERS = {
     write: /\bpracticeFile\(|\b(?:writeJson|writeFileAtomic|rm)\([^;]*["']alone\.json["']/,
   },
 } as const;
+// Why apart from KID_PATH_OWNERS: these logs are appended at once, outside the unit of work (ADR-003, ADR-009).
+export const KID_LOG_OWNERS = {
+  'journal.jsonl': { owner: 'infrastructure/ibis/FileJournal.ts', why: "Ibis' own notes between conversations" },
+  'tutor/talk.jsonl': {
+    owner: 'infrastructure/ibis/transcript.ts',
+    why: 'the transcript of a talk until it is handed over',
+  },
+  'events.jsonl': { owner: 'infrastructure/events/eventFile.ts', why: 'the events for Ibis (ADR-003)' },
+  'events.taking.jsonl': {
+    owner: 'infrastructure/events/eventFile.ts',
+    why: 'a leftover of versions up to 1.0.0-alpha.5',
+  },
+} as const;
 const OWNERS = new Set(Object.values(KID_FILE_OWNERS));
 const STORAGE = 'infrastructure/persistence/storage.ts';
 const MIGRATIONS = 'infrastructure/persistence/migrations/';
@@ -227,6 +240,45 @@ export function checkUnitOfWork(mainDir: string): string[] {
         problems.push(`${file}: writes ${where.endsWith('/') ? 'into ' : ''}${where}; only ${owner} may`);
   }
   return [...new Set(problems)];
+}
+
+const KID_JOIN = /\bpath\.join\(\s*kidFolder\([^)]*\)((?:\s*,\s*["'][^"'\n]+["'])+)/g;
+const LITERAL = /["']([^"'\n]+)["']/g;
+
+export function kidPathOwners(): [string, string][] {
+  return [
+    ...Object.entries(KID_FILE_OWNERS),
+    ...Object.entries(KID_PATH_OWNERS).map(([where, { owner }]): [string, string] => [where, owner]),
+    ...Object.entries(KID_LOG_OWNERS).map(([where, { owner }]): [string, string] => [where, owner]),
+  ];
+}
+
+const parts = (where: string) => where.split('/').filter(Boolean);
+const samePart = (owned: string, joined: string) =>
+  new RegExp(`^${owned.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(joined);
+const covers = (owned: string, joined: string) => {
+  const [a, b] = [parts(owned), parts(joined)];
+  return a.slice(0, b.length).every((part, i) => samePart(part, b[i]));
+};
+
+// Why: a kid file or folder is read and written only by its owner, so every rule about it sits in one place; Claude
+// gets the bare kid folder as its working folder, which joins no name.
+export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => file !== STORAGE && !file.startsWith(MIGRATIONS))
+    .flatMap((file) =>
+      [...fs.readFileSync(path.join(mainDir, file), 'utf8').matchAll(KID_JOIN)].flatMap((m) => {
+        const joined = [...m[1].matchAll(LITERAL)].map((l) => l[1]).join('/');
+        const owners = [...new Set(owned.filter(([where]) => covers(where, joined)).map(([, owner]) => owner))];
+        if (!owners.length)
+          return [
+            `${file}: uses ${joined} in the kid folder, which has no owner; add it to the owners in test/architecture/conventions.ts`,
+          ];
+        return owners.includes(file)
+          ? []
+          : [`${file}: uses ${joined} in the kid folder; only ${owners.join(' or ')} may`];
+      }),
+    );
 }
 
 const COMPOSITION_ROOT = 'presentation/compositionRoot.ts';
@@ -283,7 +335,9 @@ export function checkEventWriters(mainDir: string): string[] {
 }
 
 const IBIS_ADAPTERS = 'infrastructure/ibis/';
-const KID_DATA_READ = /\b(?:readKidFile|readJson|recentSessions|readWorksheets?)\(/;
+const KID_DATA_READ =
+  /\b(?:readKidFile|readJson|readLines|appendLine|recentSessions|readWorksheets?)\(|\bfs\.readFile\(/;
+const IBIS_LOGS: readonly string[] = Object.values(KID_LOG_OWNERS).map((log) => log.owner);
 const USE_CASE_IMPORT = /["'][^"']*application\/[^/"']+\/(?:commands|queries)\/[^"']+["']/;
 const GLOBAL_MEDIATOR = /\buseMediator\b|["'][^"']*system\/mediator(?:\.ts)?["']/;
 
@@ -295,7 +349,7 @@ export function checkIbisAdapters(mainDir: string): string[] {
     if (GLOBAL_MEDIATOR.test(source))
       found.push(`${file}: sends requests through a global mediator; return them to the caller`);
     if (!file.startsWith(IBIS_ADAPTERS)) return found;
-    if (KID_DATA_READ.test(source))
+    if (!IBIS_LOGS.includes(file) && KID_DATA_READ.test(source))
       found.push(`${file}: reads the kid's data; the Ibis use cases read through repositories`);
     if (USE_CASE_IMPORT.test(source)) found.push(`${file}: uses a command or query; an episode is only an adapter`);
     return found;

@@ -17,9 +17,10 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { jsonFromText } from '../claude/claude.ts';
+import { materialPages } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
-import { materialPages, materialTime } from './pdfPages.ts';
+import { materialTime } from './pdfPages.ts';
 import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
 
 export type ClaudeWorkDeps = {

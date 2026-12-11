@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { text } from '../../schemas.ts';
+import { filledText, text, textOr } from '../../schemas.ts';
 import type { LoggingDeps } from '../LoggingDeps.ts';
 
 export const RENDERER_ERROR_KINDS = ['error', 'unhandledrejection', 'render'] as const;
@@ -10,9 +10,9 @@ const MINUTE_MS = 60_000;
 
 const schema = z.object({
   kind: z.enum(RENDERER_ERROR_KINDS).catch('error'),
-  name: text(100),
+  name: textOr(100, 'Error'),
   message: text(500),
-  stack: text(4000),
+  stack: filledText(4000),
 });
 type Input = z.output<typeof schema>;
 
@@ -40,7 +40,7 @@ export class ReportRendererErrorCommandHandler implements RequestHandler<Input, 
       this.#dropped++;
       return;
     }
-    const error = { name: input.name || 'Error', message: input.message, stack: input.stack || undefined };
+    const error = { name: input.name, message: input.message, stack: input.stack };
     this.deps.logger.error('renderer', `renderer.${input.kind}`, {}, error);
   }
 }

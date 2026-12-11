@@ -28,6 +28,14 @@ test('the days form runs up to the day before the exam, and only the open days a
   );
 });
 
+test('a to that is no date is ignored, so the form runs to the day before the exam', async () => {
+  const w = ibisWorld();
+  await w.tool(AskDaysCommand, { text: '', goalId: 'g-1', to: 'Freitag' });
+  const { text, form } = w.talk.forms[0];
+  assert.equal(text, 'Wann hast du Zeit?');
+  assert.equal(form.kind === 'days' && form.days.at(-1)?.date, addDays(TODAY, 4));
+});
+
 test('a days answer whose save fails leaves the form open and tells Ibis nothing', async () => {
   const w = ibisWorld();
   await w.tool(AskDaysCommand, { text: '', goalId: 'g-1' });

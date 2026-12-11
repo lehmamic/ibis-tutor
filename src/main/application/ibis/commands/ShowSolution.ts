@@ -1,12 +1,11 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, token } from '../../schemas.ts';
-import { clip } from '../clip.ts';
+import { kidId, text, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { runningPractice, showPractice } from '../runningPractice.ts';
 
-export const showSolutionArgs = { note: z.string().optional() };
+export const showSolutionArgs = { note: text(300) };
 
 const schema = z.object({ kidId, token, args: z.object(showSolutionArgs) });
 type Input = z.output<typeof schema>;
@@ -24,8 +23,7 @@ export class ShowSolutionCommandHandler implements RequestHandler<Input, string>
     const running = await runningPractice(this.deps, token, kidId);
     const run = running.practice.reveal();
     await showPractice(this.deps, kidId, running);
-    const note = clip(args.note, 300);
-    if (note) running.episode.say(note);
+    if (args.note) running.episode.say(args.note);
     return (
       'The solution is on the screen: ' +
       run.task.solutions[0] +

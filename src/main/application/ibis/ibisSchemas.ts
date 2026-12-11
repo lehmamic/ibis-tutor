@@ -3,16 +3,12 @@ import { z } from 'zod';
 import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TopicLevel } from '../../../shared/views/goals.ts';
 import { ANSWER_LENGTH } from '../../domain/practice/checkTaskAnswer.ts';
-import { text } from '../schemas.ts';
+import { clip, text } from '../schemas.ts';
 
 export const page = text(20).transform((p) => p || 'today');
 
 const object = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
-const clip = (v: unknown, n: number) =>
-  String(v ?? '')
-    .trim()
-    .slice(0, n);
 
 export const formAnswer = z.unknown().transform((v, ctx): IbisFormAnswer => {
   const a = object(v);

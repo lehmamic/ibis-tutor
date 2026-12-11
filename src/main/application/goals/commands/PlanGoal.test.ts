@@ -53,11 +53,23 @@ test("Ibis' plan follows the rules and the goal's topics, and keeps done steps",
     plan([{ date: '2026-12-10', minutes: 20, kind: 'practice', title: ' ' }]),
     /Invalid input for PlanGoal: steps\.0\.title/,
   );
+  await assert.rejects(
+    plan([{ date: '2026-12-10', minutes: 90, kind: 'practice', title: 'Üben' }]),
+    /Invalid input for PlanGoal: steps\.0\.minutes/,
+  );
+  await assert.rejects(
+    plan([{ date: '2026-12-10', minutes: 20, kind: 'practice', title: 'Üben', focus: 'a, b' as unknown as string[] }]),
+    /Invalid input for PlanGoal: steps\.0\.focus/,
+  );
   assert.deepEqual(w.files().plan, before, 'a refused plan saves nothing');
   const fresh = await plan([
     { date: '2026-12-10', minutes: 20, kind: 'flashcards', title: 'Wörter', focus: ['Familie'], topicId: 'tp-1' },
   ]);
   assert.deepEqual([fresh[0].kind, fresh[0].title, fresh[0].topicId], ['flashcards', 'Wörter', 'tp-1']);
+  const blanks = await plan([
+    { date: '2026-12-10', minutes: 20, kind: 'practice', title: 'Üben', focus: ['', ' ', 'a', 'b', 'c', 'd', 'e'] },
+  ]);
+  assert.deepEqual(blanks[0].focus, ['a', 'b', 'c', 'd', 'e'], 'blanks are dropped before the count');
   const mine = w.files().plan.filter((s) => s.goalId === goal.id);
   assert.equal(mine.length, 2);
   assert.ok(mine.some((s) => s.status === 'done' && s.result?.right === 4 && s.doneAt));

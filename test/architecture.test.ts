@@ -14,6 +14,7 @@ import {
   checkEventWriters,
   checkIbisAdapters,
   checkKidFileReads,
+  checkKidPathsOwned,
   checkMcpShapes,
   checkMcpToolsTested,
   checkNoConsole,
@@ -26,6 +27,7 @@ import {
   checkUseCaseTests,
   findLogicInViews,
   KID_FILE_OWNERS,
+  KID_LOG_OWNERS,
   KID_PATH_OWNERS,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
@@ -282,6 +284,43 @@ test('every kid file has an owner that exists and writes it', () => {
     const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
     assert.match(source, /\b(?:writeJson|writeFileAtomic)\(/, `${owner} owns ${where} but writes no file`);
   }
+  for (const [where, { owner }] of Object.entries(KID_LOG_OWNERS)) {
+    const source = fs.readFileSync(path.join(ROOT, 'src', 'main', owner), 'utf8');
+    assert.ok(source.includes(path.basename(where)), `${owner} owns ${where} but never names it`);
+  }
+});
+
+test('every name joined to the kid folder has an owner, and only the owner uses it', () => {
+  assert.deepEqual(checkKidPathsOwned(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the kid path check catches a foreign or unowned join and lets owners, storage and migrations pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-kid-paths-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  const join = (...names: string[]) =>
+    `const f = path.join(kidFolder(kidId), ${names.map((n) => `'${n}'`).join(', ')});\n`;
+  put('infrastructure/jobs/pages.ts', join('material', 'a.pdf'));
+  put('infrastructure/worksheets/check.ts', join('worksheets', 'x-scan.jpg'));
+  put('infrastructure/ibis/notes.ts', join('notes.jsonl'));
+  put('infrastructure/ibis/Episode.ts', join('tutor', 'talk.jsonl'));
+  put('infrastructure/material/FileMaterialStore.ts', join('material'));
+  put('infrastructure/worksheets/FileWorksheets.ts', join('worksheets'));
+  put('infrastructure/ibis/FileJournal.ts', join('journal.jsonl'));
+  put('infrastructure/ibis/transcript.ts', join('tutor', 'talk.jsonl'));
+  put('infrastructure/practice/FileRunningPractices.ts', join('tutor', 'current.json'));
+  put('infrastructure/persistence/storage.ts', join('anything'));
+  put('infrastructure/persistence/migrations/009-x.ts', join('old.json'));
+  put('infrastructure/ibis/IbisHost.ts', 'const folder = kidFolder(kidId);\n');
+  assert.deepEqual(checkKidPathsOwned(dir).sort(), [
+    'infrastructure/ibis/Episode.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/transcript.ts may',
+    'infrastructure/ibis/notes.ts: uses notes.jsonl in the kid folder, which has no owner; add it to the owners in test/architecture/conventions.ts',
+    'infrastructure/jobs/pages.ts: uses material/a.pdf in the kid folder; only infrastructure/material/FileMaterialStore.ts may',
+    'infrastructure/worksheets/check.ts: uses worksheets/x-scan.jpg in the kid folder; only infrastructure/worksheets/FileWorksheets.ts may',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('only repositories, migrations and the named readers read raw kid files', () => {
@@ -553,9 +592,12 @@ test('the Ibis adapter check catches raw reads, use cases in an episode and a gl
   put('infrastructure/ibis/TalkEpisode.ts', "import { useMediator } from '../system/mediator.ts';\n");
   put('infrastructure/ibis/IbisServer.ts', 'export class IbisServer {}\n');
   put('infrastructure/jobs/Reader.ts', "export const readTopics = () => readKidFile(kidId, 'topics.json', []);\n");
+  put('infrastructure/ibis/Recall.ts', 'const notes = await readLines(journalFile(kidId));\n');
+  put('infrastructure/ibis/FileJournal.ts', 'const notes = await readLines(journalFile(kidId));\n');
   assert.deepEqual(checkIbisAdapters(dir).sort(), [
     'infrastructure/ibis/IbisHost.ts: uses a command or query; an episode is only an adapter',
     "infrastructure/ibis/PracticeEpisode.ts: reads the kid's data; the Ibis use cases read through repositories",
+    "infrastructure/ibis/Recall.ts: reads the kid's data; the Ibis use cases read through repositories",
     'infrastructure/ibis/TalkEpisode.ts: sends requests through a global mediator; return them to the caller',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });

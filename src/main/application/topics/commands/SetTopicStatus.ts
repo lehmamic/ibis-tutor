@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { KidError } from '../../../domain/KidError.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { kidId, oneOf, text } from '../../schemas.ts';
+import { kidId, oneOf } from '../../schemas.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
-import { checkTopicId } from '../topicId.ts';
+import { topicId } from '../topicId.ts';
 
-const schema = z.object({ kidId, topicId: text(60), status: oneOf(['active', 'done']) });
+const schema = z.object({ kidId, topicId, status: oneOf(['active', 'done']) });
 type Input = z.output<typeof schema>;
 
 export const SetTopicStatusCommand = defineCommand<TopicProps>()('SetTopicStatus', schema, { contentLock: () => true });
@@ -22,6 +22,6 @@ export class SetTopicStatusCommandHandler implements RequestHandler<Input, Topic
   async handle({ kidId, topicId, status }: Input): Promise<TopicProps> {
     if (!status) throw new KidError('Ein Thema ist «aktuell» oder «abgeschlossen».');
     const book = await this.deps.topics.load(kidId);
-    return { ...book.setStatus(checkTopicId(topicId), status).state };
+    return { ...book.setStatus(topicId, status).state };
   }
 }

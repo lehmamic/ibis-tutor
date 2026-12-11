@@ -6,7 +6,6 @@ import {
   RECORD_TEXT_LENGTH,
   TITLE_LENGTH,
 } from '../../../domain/records/LearningRecordLog.ts';
-import { RuleError } from '../../../domain/RuleError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, list, requiredText, strictOneOf, text, token } from '../../schemas.ts';
 import { knownSubject, knownTopic } from '../../workspace/workspace.ts';
@@ -20,7 +19,12 @@ export const addLearningRecordArgs = {
   text: text(RECORD_TEXT_LENGTH),
   evidence: filledText(300),
   implications: filledText(300),
-  supersedes: filledText(10),
+  supersedes: filledText(10).transform((value, ctx) => {
+    if (value === undefined) return undefined;
+    const number = parseNumber(value);
+    if (number === undefined) ctx.addIssue({ code: 'custom', message: 'a record number like LR-0003' });
+    return number;
+  }),
 };
 
 const schema = z.object({ kidId, token, ...addLearningRecordArgs });
@@ -39,11 +43,13 @@ export class AddLearningRecordCommandHandler implements RequestHandler<Input, st
     const subject = await knownSubject(this.deps, kidId, subjectId);
     const topics: string[] = [];
     for (const id of topicIds) topics.push((await knownTopic(this.deps, kidId, subject.id, id))!);
-    const old = supersedes === undefined ? undefined : parseNumber(supersedes);
-    if (supersedes !== undefined && old === undefined)
-      throw new RuleError('Diese Nummer gibt es nicht.', 'supersedes is a record number like LR-0003.');
     const log = await this.deps.records.load(kidId);
-    const added = log.add({ ...record, subject: subject.id, topicIds: topics }, 'ibis', this.deps.clock.now(), old);
+    const added = log.add(
+      { ...record, subject: subject.id, topicIds: topics },
+      'ibis',
+      this.deps.clock.now(),
+      supersedes,
+    );
     return `Saved as ${formatNumber(added.number)}.`;
   }
 }
