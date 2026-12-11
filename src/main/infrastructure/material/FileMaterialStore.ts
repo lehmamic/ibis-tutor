@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { savedName } from '../../../shared/contracts/material.ts';
@@ -10,6 +11,10 @@ import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
 const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), 'material', path.basename(name));
 
 type Pending = Map<string, Uint8Array>;
+
+const PREVIEW_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
+// Why a limit: the picture goes through IPC as text, and a phone photo above this is too heavy for a small preview.
+const MAX_PREVIEW_BYTES = 4 * 1024 * 1024;
 
 export class FileMaterialStore implements IMaterialStore, IUnitOfWorkParticipant {
   readonly #open = new Map<string, Pending>();
@@ -27,6 +32,20 @@ export class FileMaterialStore implements IMaterialStore, IUnitOfWorkParticipant
     const saved = files.map((f, i) => savedName(stamp, i, path.basename(f.name)));
     files.forEach((f, i) => pending.set(materialFile(kidId, saved[i]), new Uint8Array(f.bytes.slice(0))));
     return saved;
+  }
+
+  // Why no HEIC and no PDF: the window cannot show them, so the row shows an icon instead.
+  async preview(kidId: string, file: string): Promise<string | null> {
+    const type = PREVIEW_TYPES[path.extname(file).toLowerCase()];
+    if (!type) return null;
+    const saved = materialFile(kidId, file);
+    try {
+      if ((await fs.stat(saved)).size > MAX_PREVIEW_BYTES) return null;
+      return `data:${type};base64,${(await fs.readFile(saved)).toString('base64')}`;
+    } catch {
+      // Why silent: a file that is gone simply has no preview; the row still shows its name.
+      return null;
+    }
   }
 
   pendingEvents(): DomainEvent[] {

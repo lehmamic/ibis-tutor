@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
+import type { ClaudeActivity } from '../../application/abstractions/IClaudeRunner.ts';
 import {
   askClaude,
   endProcess,
@@ -21,6 +22,13 @@ const WISH = 'a secret wish about a purple fox';
 const FAKE_CLAUDE = `#!/bin/sh
 case "$FAKE_CLAUDE_MODE" in
   ok) echo '{"type":"result","is_error":false,"result":"<svg></svg>"}' ;;
+  stream)
+    echo '{"type":"system","subtype":"init"}'
+    echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/kid/material/a.jpg"}}]}}'
+    echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'
+    echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}'
+    printf '%s' '{"type":"result","is_error":false,"result":"{\\"words\\":[]}"}' ;;
+  error) echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
   crash) echo 'something broke' >&2; exit 3 ;;
   slow) exec sleep 20 ;;
@@ -37,7 +45,13 @@ function fakeClaude(): string {
 
 async function ask(
   mode: string,
-  more: { timeLimitMs?: number; signal?: AbortSignal; command?: string; folder?: string } = {},
+  more: {
+    timeLimitMs?: number;
+    signal?: AbortSignal;
+    command?: string;
+    folder?: string;
+    onActivity?: (activity: ClaudeActivity) => void;
+  } = {},
 ) {
   process.env.FAKE_CLAUDE_MODE = mode;
   const logger = new MemoryLogger();
@@ -71,6 +85,28 @@ test('a good answer is ok and logged as one call without the prompt', unixOnly, 
   assert.equal(logger.entries[1].fields!.model, 'sonnet');
   assert.equal(logger.entries[1].fields!.exitCode, 0);
   assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+});
+
+test(
+  'a job hears what Claude does and gets the answer of the last event, also without a final newline',
+  unixOnly,
+  async () => {
+    const activities: ClaudeActivity[] = [];
+    const { answer, logger } = await ask('stream', { onActivity: (a) => activities.push(a) });
+    assert.deepEqual(answer, { ok: true, text: '{"words":[]}' });
+    assert.deepEqual(activities, [
+      { type: 'read', file: 'a.jpg' },
+      { type: 'readDone', file: 'a.jpg' },
+      { type: 'answer' },
+    ]);
+    assert.equal(typeof logger.entries[1].fields!.firstEventMs, 'number');
+  },
+);
+
+test('an error result is a failure with its text', unixOnly, async () => {
+  const { answer } = await ask('error');
+  assert.equal(answer.ok, false);
+  assert.equal(answer.ok ? '' : answer.error, 'Prompt is too long');
 });
 
 test('a login problem is notLoggedIn, with the end of stderr in the log', unixOnly, async () => {

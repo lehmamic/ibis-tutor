@@ -37,7 +37,7 @@ test('a read gives the saved job, not the changed one of an open command, and to
   const jobs = new JsonJobRepository(new JsonSubjectRepository());
   jobs.begin(kid);
   const open = await jobs.load(kid, 'job-7');
-  open!.fail('broken');
+  open!.fail('broken', '2026-12-11T10:00:00.000Z');
   assert.equal((await jobs.read(kid, 'job-7'))?.status, 'running');
   assert.deepEqual(
     (await jobs.readAll(kid)).map((j) => j.status),

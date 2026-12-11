@@ -4,12 +4,17 @@ import type { IRunningPractices } from '../../src/main/application/abstractions/
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../../src/main/application/jobs/commands/ApproveJob.ts';
+import { CancelJobCommand, CancelJobCommandHandler } from '../../src/main/application/jobs/commands/CancelJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../../src/main/application/jobs/commands/DecideJob.ts';
 import { FailJobCommand, FailJobCommandHandler } from '../../src/main/application/jobs/commands/FailJob.ts';
 import {
   FinishCheckJobCommand,
   FinishCheckJobCommandHandler,
 } from '../../src/main/application/jobs/commands/FinishCheckJob.ts';
+import {
+  RecordJobProgressCommand,
+  RecordJobProgressCommandHandler,
+} from '../../src/main/application/jobs/commands/RecordJobProgress.ts';
 import {
   RecordJobResultCommand,
   RecordJobResultCommandHandler,
@@ -211,12 +216,14 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     adultProfileId: async () => mode.adultProfile,
     knownAdultProfile: async () => mode.adultProfile || null,
   };
+  const cancelled: string[] = [];
   const jobDeps: JobDeps = {
     kids: {
       exists: async (kidId) => kids.has(kidId),
       list: async () => [...kids].map((id) => ({ id, name: id }) as unknown as Profile),
     },
     jobs,
+    running: { cancel: (_kidId, jobId) => cancelled.push(jobId) },
     content: world.content.repository,
     worksheets: world.content.worksheets,
     practices,
@@ -243,6 +250,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     kids,
     mode,
     jobDeps,
+    cancelled,
     profiles,
   };
 }
@@ -292,6 +300,8 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(StartJobRunCommand, new StartJobRunCommandHandler(w.jobDeps)),
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
       register(FailJobCommand, new FailJobCommandHandler(w.jobDeps)),
+      register(CancelJobCommand, new CancelJobCommandHandler(w.jobDeps)),
+      register(RecordJobProgressCommand, new RecordJobProgressCommandHandler(w.jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(w.jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(w.jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(w.jobDeps)),

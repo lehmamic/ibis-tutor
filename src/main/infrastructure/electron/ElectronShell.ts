@@ -9,6 +9,7 @@ import {
   ClipboardItem,
   dialog,
   nativeTheme,
+  Notification,
   shell,
 } from 'electron';
 
@@ -16,6 +17,7 @@ import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
 import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
+import type { IJobNotices, JobEndNote } from '../../application/abstractions/IJobNotices.ts';
 import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
@@ -26,6 +28,13 @@ const DARK_PAPER = '#0c1020';
 const LIGHT_PAPER = '#f4f5fa';
 
 const LOG_VIEWER_VIEW = 'log-viewer';
+
+const DONE_TITLE: Record<JobEndNote['kind'], string> = {
+  material: 'Material ist fertig gelesen',
+  exercises: 'Neue Übungen sind fertig',
+  'worksheet-check': 'Blatt ist geprüft',
+};
+const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 
 type WindowSize = Pick<
   BrowserWindowConstructorOptions,
@@ -62,8 +71,12 @@ function loadRenderer(w: BrowserWindow, view: string): void {
   else void w.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { hash: view });
 }
 
-export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer {
+export class ElectronShell
+  implements IWindow, IJobNotices, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer
+{
   #win: BrowserWindow | null = null;
+  // Why kept: a notification that is garbage collected no longer reports its click.
+  readonly #notices = new Set<Notification>();
   #logViewer: BrowserWindow | null = null;
   readonly #icon: string;
   readonly #beforeRestart: () => void;
@@ -117,6 +130,29 @@ export class ElectronShell implements IWindow, IAppLifecycle, IFileOpener, IPdfP
 
   news(area: NewsArea): void {
     this.send('news', area);
+  }
+
+  // Why only the job title: a system notification can show on a locked screen, so no kid name and no content.
+  jobEnded(note: JobEndNote): void {
+    this.send('job-ended', note);
+    const w = this.#win;
+    if (!w || w.isDestroyed() || w.isFocused() || process.env.IBIS_SMOKE || !Notification.isSupported()) return;
+    const notice = new Notification({
+      title: note.outcome === 'done' ? DONE_TITLE[note.kind] : FAILED_TITLE,
+      body: note.title,
+    });
+    const forget = () => this.#notices.delete(notice);
+    notice.on('click', () => {
+      forget();
+      if (w.isDestroyed()) return;
+      if (w.isMinimized()) w.restore();
+      w.show();
+      w.focus();
+      this.send('job-open', note);
+    });
+    notice.on('close', forget);
+    this.#notices.add(notice);
+    notice.show();
   }
 
   version(): string {

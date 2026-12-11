@@ -19,7 +19,7 @@ export class FinishCheckJobCommandHandler implements RequestHandler<Input, boole
 
   async handle({ kidId, jobId, title }: Input): Promise<boolean> {
     const job = await this.deps.jobs.load(kidId, jobId);
-    if (!job?.checked(title)) return false;
+    if (!job?.checked(this.deps.clock.now(), title)) return false;
     await this.deps.jobs.save(job);
     return true;
   }

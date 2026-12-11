@@ -4,8 +4,8 @@ import { KidError } from '../../../domain/KidError.ts';
 import { MATERIAL_GONE } from '../../../domain/material/MaterialEntry.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
-import { leaveTopic } from '../../topics/leaveTopic.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
+import { withdrawEntry } from '../withdrawEntry.ts';
 
 const schema = z.object({ kidId, materialId: text(60) });
 type Input = z.output<typeof schema>;
@@ -25,17 +25,7 @@ export class WithdrawMaterialCommandHandler implements RequestHandler<Input, tru
   async handle(input: Input): Promise<true> {
     const entry = await this.deps.materials.load(input.kidId, input.materialId);
     if (!entry) throw new KidError(MATERIAL_GONE);
-    (await this.deps.content.load(input.kidId)).removeMaterial(input.materialId);
-    entry.withdraw();
-    if (entry.job) await this.deps.jobs.save(entry.job);
-    const job = entry.job?.state;
-    if (job)
-      await leaveTopic(
-        this.deps,
-        await this.deps.topics.load(input.kidId),
-        () => this.deps.goals.load(input.kidId),
-        job.topicId,
-      );
+    await withdrawEntry(this.deps, input.kidId, entry);
     return true;
   }
 }

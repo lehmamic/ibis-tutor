@@ -366,8 +366,13 @@ const QUIET: Record<
   'worksheets/ReturnWorksheet': 'handed to a job',
   'worksheets/OpenWorksheet': 'no change',
   'material/WithdrawMaterial': 'parents take material back',
+  'material/RemoveMaterialFile': 'parents take material back',
+  'material/ReplaceMaterialFile': 'handed to a job',
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
+  'jobs/RecordJobProgress': 'step of a running job',
+  // Why quiet: the kid or the parents stop the job themselves, so nobody needs to hear it.
+  'jobs/CancelJob': 'step of a running job',
   'jobs/FinishCheckJob': 'step of a running job',
   // Why quiet: Ibis reads the subject workspace at the start of every talk, and the parents' corrections are theirs
   // (ADR-011).

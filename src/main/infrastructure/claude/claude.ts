@@ -1,15 +1,17 @@
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { appendFile, existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { claudeModel } from '../settings/settings.ts';
 import type { MathPython } from '../setup/tools.ts';
+import { activityReader } from './claudeActivity.ts';
 import { startCall } from './ClaudeCallLog.ts';
 import { type CallEnd, failureOf } from './failureOf.ts';
 import { mathShell } from './mathShell.ts';
 import { pluginDir, scriptSkills } from './plugin.ts';
+import { lineReader } from './streamLines.ts';
 
 let mathPython: MathPython | null = null;
 export function setMathPython(python: MathPython | null): void {
@@ -105,6 +107,7 @@ export async function askClaude({
   model = claudeModel(),
   timeLimitMs = TIME_LIMIT_MS,
   signal,
+  onActivity,
   command = 'claude',
   logger,
 }: AskOptions): Promise<ClaudeAnswer> {
@@ -114,8 +117,14 @@ export async function askClaude({
     let child: ChildProcessWithoutNullStreams | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined = undefined;
     let settled = false;
-    let out = '',
-      err = '';
+    let err = '';
+    let result: ResultEvent | null = null;
+    const activity = onActivity ? activityReader(onActivity) : null;
+    const reader = lineReader((event) => {
+      call.event();
+      if (isResult(event)) result = event;
+      else activity?.(event);
+    });
     const onAbort = () => {
       if (child) endProcess(child);
       fail({ cancelled: true }, CANCELLED);
@@ -140,7 +149,15 @@ export async function askClaude({
     };
 
     if (signal?.aborted) return fail({ cancelled: true }, CANCELLED);
-    const args = ['-p', prompt, '--output-format', 'json', ...commonArgs(tools, tools, folder, instructions)];
+    const args = [
+      '-p',
+      prompt,
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      ...(onActivity ? ['--include-partial-messages'] : []),
+      ...commonArgs(tools, tools, folder, instructions),
+    ];
     if (model) args.push('--model', model);
     try {
       child = spawn(command, args, { cwd: folder, env: process.env }) as ChildProcessWithoutNullStreams;
@@ -156,30 +173,26 @@ export async function askClaude({
       fail({ timedOut: true }, TOO_SLOW);
     }, timeLimitMs);
     signal?.addEventListener('abort', onAbort, { once: true });
-    running.stdout.on('data', (d) => {
-      out += d;
-    });
+    running.stdout.on('data', (d) => reader.push(d));
     running.stderr.on('data', (d) => {
       err += d;
     });
     running.on('error', failToStart);
     running.on('close', (code) => {
-      const json = jsonOutput(out);
-      if (json && !json.is_error && code === 0) return finish({ ok: true, text: String(json.result || '') }, code);
-      const message = String(json?.result || err || out || 'Unbekannter Fehler');
+      reader.end();
+      const answer: ResultEvent | null = result;
+      if (answer && !answer.is_error && code === 0)
+        return finish({ ok: true, text: String(answer.result || '') }, code);
+      const message = String(answer?.result || err || 'Unbekannter Fehler');
       fail({ message: `${message}\n${err}` }, message, code);
     });
   });
 }
 
-function jsonOutput(out: string): { is_error?: boolean; result?: unknown } | null {
-  try {
-    const json: unknown = JSON.parse(out);
-    return json && typeof json === 'object' ? json : null;
-  } catch {
-    return null;
-  }
-}
+type ResultEvent = { is_error?: unknown; result?: unknown };
+
+const isResult = (event: Record<string, unknown>): boolean =>
+  event.type === 'result' || (event.type === undefined && 'is_error' in event);
 
 export type ConversationJob = {
   kind: 'talk' | 'practice';
@@ -212,9 +225,13 @@ export function startConversation(job: ConversationJob, logger?: ILogger): Conve
   let child: ChildProcessWithoutNullStreams | null = null;
   let stopped = false,
     stoppedByUs = false,
-    rest = '',
     errors = '',
     turnStarted = Date.now();
+  const reader = lineReader((event) => {
+    if (event.type !== 'result') return;
+    call.turn(!event.is_error, Date.now() - turnStarted);
+    job.onTurnEnd(!event.is_error, event.is_error ? String(event.result || 'Fehler').slice(0, ERROR_CHARS) : undefined);
+  });
   const exit = (error?: string) => {
     if (stopped) return;
     stopped = true;
@@ -232,28 +249,7 @@ export function startConversation(job: ConversationJob, logger?: ILogger): Conve
     queueMicrotask(() => exit(error));
     return { send: () => {}, stop: () => {} };
   }
-  child.stdout.on('data', (chunk) => {
-    rest += chunk;
-    let i: number;
-    while ((i = rest.indexOf('\n')) >= 0) {
-      const line = rest.slice(0, i).trim();
-      rest = rest.slice(i + 1);
-      if (!line) continue;
-      if (process.env.IBIS_CLAUDE_LOG) appendFile(process.env.IBIS_CLAUDE_LOG, line + '\n', () => {});
-      try {
-        const event = JSON.parse(line);
-        if (event.type === 'result') {
-          call.turn(!event.is_error, Date.now() - turnStarted);
-          job.onTurnEnd(
-            !event.is_error,
-            event.is_error ? String(event.result || 'Fehler').slice(0, ERROR_CHARS) : undefined,
-          );
-        }
-      } catch {
-        // Why: a line that is not JSON carries no turn result and must not stop the stream.
-      }
-    }
-  });
+  child.stdout.on('data', (chunk) => reader.push(chunk));
   child.stderr.on('data', (d) => {
     errors = (errors + d).slice(-2000);
   });

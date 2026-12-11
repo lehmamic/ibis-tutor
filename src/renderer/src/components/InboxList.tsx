@@ -1,15 +1,17 @@
 import { styled } from 'next-yak';
 import { useState } from 'react';
 
-import { failed } from '../../../shared/contracts/api.ts';
+import { failed, type Maybe } from '../../../shared/contracts/api.ts';
 import { type MaterialChange } from '../../../shared/contracts/inputs.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
 import { type InboxJob } from '../../../shared/views/material.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { ListRow } from '../pages/pages.styled.tsx';
 import { ibis, useAdults, useKid } from '../store.tsx';
+import { BatchFiles } from './BatchFiles.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { Icon, Images, Lock, TriangleAlert } from './Icon.tsx';
+import { JobProgress } from './JobProgress.tsx';
 import { Button, ErrorText, Field, Grid, Muted, Notice, Pill, Row, Stack } from './ui.styled.tsx';
 
 const Steps = styled.ul`
@@ -52,9 +54,16 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
     return name ? ' › ' + name : job.suggestedTopic && job.subjectId ? ` › ${job.suggestedTopic} (neues Thema)` : '';
   };
   const [error, setError] = useState('');
-  const [needPassword, setNeedPassword] = useState<null | { job: InboxJob; approve: boolean }>(null);
+  const [needPassword, setNeedPassword] = useState<null | { retry: () => Promise<void> }>(null);
 
-  async function decide(job: InboxJob, approve: boolean) {
+  async function act(run: () => Promise<Maybe<unknown>>): Promise<void> {
+    const r = await run();
+    if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ retry: () => act(run) }) : setError(r.error);
+    setError('');
+    void reload();
+  }
+
+  async function decide(job: InboxJob, approve: boolean): Promise<void> {
     const name = adults ? job.newSubject : job.suggestedSubject;
     const r = await ibis.decide(
       profile.id,
@@ -62,7 +71,8 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
       approve,
       approve && !job.subjectId && name ? { name, color: adults ? '' : SUBJECT_COLORS.teal } : undefined,
     );
-    if (failed(r)) return /Passwort/.test(r.error) ? setNeedPassword({ job, approve }) : setError(r.error);
+    if (failed(r))
+      return /Passwort/.test(r.error) ? setNeedPassword({ retry: () => decide(job, approve) }) : setError(r.error);
     setError('');
     void reload();
   }
@@ -120,7 +130,8 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                 />
               </Row>
             )}
-            {filesOf(job).length > 1 && (
+            {job.files?.length ? <BatchFiles job={job} files={job.files} act={(run) => void act(run)} /> : null}
+            {!job.files?.length && filesOf(job).length > 1 && (
               <Muted $small>
                 <Icon of={Images} size={14} /> {filesOf(job).length} Dateien:{' '}
                 {filesOf(job).map(uploadedName).join(', ')}
@@ -133,7 +144,14 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                   : 'Kein passendes Fach: Wähl eines oder gib ein neues ein.'}
               </Muted>
             )}
-            {job.status === 'running' && (
+            {job.status === 'running' && job.progress && (
+              <JobProgress
+                job={job}
+                progress={job.progress}
+                onCancel={job.actions.cancel ? () => void act(() => ibis.cancelJob(profile.id, job.id)) : undefined}
+              />
+            )}
+            {job.status === 'running' && !job.progress && (
               <Steps>
                 <li data-state="done">Hochgeladen</li>
                 <li data-state="running">
@@ -219,7 +237,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
             onUnlocked={async () => {
               const n = needPassword;
               setNeedPassword(null);
-              await decide(n.job, n.approve);
+              await n.retry();
             }}
           />
         </Notice>

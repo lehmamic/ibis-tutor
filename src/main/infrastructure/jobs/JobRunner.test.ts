@@ -146,3 +146,88 @@ test('a check job for a sheet without a photo marks the sheet as failed', async 
   await finished;
   assert.deepEqual(failed, [{ kidId: kid, sheetId: 'ws-9', error: NO_SCAN }]);
 });
+
+async function runnerWith(over: { ask: (task: ClaudeTask) => Promise<ClaudeReply>; failed?: boolean }) {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { RecordJobProgressCommand } = await import('../../application/jobs/commands/RecordJobProgress.ts');
+  const { RecordJobResultCommand } = await import('../../application/jobs/commands/RecordJobResult.ts');
+  const { FailJobCommand } = await import('../../application/jobs/commands/FailJob.ts');
+  const { GetExercisesPromptQuery } = await import('../../application/jobs/queries/GetExercisesPrompt.ts');
+  const { freshRun } = await import('../../domain/material/jobProgress.ts');
+  const sent: string[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { activity?: { type: string } }) => {
+      sent.push(type.name + (input.activity ? ':' + input.activity.type : ''));
+      if (type === StartJobRunCommand)
+        return job('job-5', { kind: 'exercises', title: 'Brüche', run: freshRun(new Date().toISOString()) });
+      if (type === GetExercisesPromptQuery) return { age: 11, topic: 'Brüche' };
+      if (type === RecordJobProgressCommand) return true;
+      if (type === RecordJobResultCommand) return true;
+      if (type === FailJobCommand) return over.failed ?? true;
+      return false;
+    },
+  } as unknown as Mediator;
+  const logger = new MemoryLogger();
+  const runner = new JobRunner({ claude: { ask: over.ask }, mode: {} as IAppMode, mediator, logger });
+  const ends: unknown[] = [];
+  let news = 0;
+  const finished = new Promise<void>((resolve) =>
+    runner.start('kim-run', 'job-5', (end) => {
+      news++;
+      if (end !== undefined || news > 1) ends.push(end);
+      if (end || sent.includes('FailJob')) resolve();
+    }),
+  );
+  return { runner, sent, logger, ends, finished };
+}
+
+test('a job reports its steps in order, ends with a note and logs the time of each step', async () => {
+  const w = await runnerWith({
+    ask: async (task) => {
+      task.onActivity?.({ type: 'skill', name: 'ibis:material' });
+      task.onActivity?.({ type: 'answer' });
+      return { ok: true, text: '{"tasks":[]}' };
+    },
+  });
+  await w.finished;
+  assert.deepEqual(w.sent, [
+    'StartJobRun',
+    'GetExercisesPrompt',
+    'RecordJobProgress:answer',
+    'RecordJobResult',
+    'ApproveJob',
+  ]);
+  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'done', title: 'Brüche' });
+  const finished = w.logger.entries.find((e) => e.event === 'job.finished')!.fields!;
+  assert.equal(finished.outcome, 'read');
+  assert.equal(typeof finished.startingMs, 'number');
+  assert.equal(typeof finished.writingMs, 'number');
+});
+
+test('a cancelled job stops Claude and ends without a note', async () => {
+  const w = await runnerWith({
+    failed: false,
+    ask: (task) =>
+      new Promise((resolve) =>
+        task.signal!.addEventListener('abort', () =>
+          resolve({ ok: false, error: 'Abgebrochen.', reason: 'cancelled' }),
+        ),
+      ),
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  w.runner.cancel('kim-run', 'job-5');
+  await w.finished;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(w.sent.includes('FailJob'));
+  assert.ok(w.ends.every((end) => end === undefined));
+  assert.equal(w.logger.entries.find((e) => e.event === 'job.finished')!.fields!.outcome, 'cancelled');
+});
+
+test('a failed job ends with a failure note', async () => {
+  const w = await runnerWith({
+    ask: async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', reason: 'timeout' }),
+  });
+  await w.finished;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'failed', title: 'Brüche' });
+});

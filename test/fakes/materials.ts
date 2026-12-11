@@ -17,6 +17,14 @@ import {
   MakeExercisesCommandHandler,
 } from '../../src/main/application/material/commands/MakeExercises.ts';
 import {
+  RemoveMaterialFileCommand,
+  RemoveMaterialFileCommandHandler,
+} from '../../src/main/application/material/commands/RemoveMaterialFile.ts';
+import {
+  ReplaceMaterialFileCommand,
+  ReplaceMaterialFileCommandHandler,
+} from '../../src/main/application/material/commands/ReplaceMaterialFile.ts';
+import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
 } from '../../src/main/application/material/commands/UploadMaterial.ts';
@@ -25,6 +33,10 @@ import {
   WithdrawMaterialCommandHandler,
 } from '../../src/main/application/material/commands/WithdrawMaterial.ts';
 import type { MaterialDeps } from '../../src/main/application/material/MaterialDeps.ts';
+import {
+  GetMaterialPreviewQuery,
+  GetMaterialPreviewQueryHandler,
+} from '../../src/main/application/material/queries/GetMaterialPreview.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { practiceWorld } from './practice.ts';
@@ -44,6 +56,10 @@ export class InMemoryMaterialStore implements IMaterialStore, IUnitOfWorkPartici
     const names = files.map((f, i) => `${i + 1}~${f.name}`);
     pending.push(...names);
     return names;
+  }
+
+  async preview(_kidId: string, file: string): Promise<string | null> {
+    return file.endsWith('.jpg') ? 'data:image/jpeg;base64,AA==' : null;
   }
 
   pendingEvents(): DomainEvent[] {
@@ -107,6 +123,9 @@ export function materialMediator() {
       register(RetryJobCommand, new RetryJobCommandHandler(d)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(d)),
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(d)),
+      register(RemoveMaterialFileCommand, new RemoveMaterialFileCommandHandler(d)),
+      register(ReplaceMaterialFileCommand, new ReplaceMaterialFileCommandHandler(d)),
+      register(GetMaterialPreviewQuery, new GetMaterialPreviewQueryHandler(d)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
@@ -126,7 +145,7 @@ export function materialMediator() {
         w.practices,
       ],
       events,
-      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, { news() {} })],
+      eventHandlers: [...w.eventHandlers, new StartQueuedJob(jobs, { news() {}, jobEnded() {} })],
     }),
   );
   w.topics.topics.push(topic('tp-a'));

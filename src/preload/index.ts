@@ -105,6 +105,11 @@ const api = {
   materialOverview: ask('material:overview'),
   withdrawMaterial: ask('material:withdraw'),
   retryJob: ask('inbox:retry'),
+  cancelJob: ask('inbox:cancel'),
+  jobTimings: ask('inbox:timings'),
+  removeMaterialFile: ask('material:removeFile'),
+  replaceMaterialFile: ask('material:replaceFile'),
+  materialPreview: ask('material:preview'),
   addTopic: ask('topics:add'),
   updateTopic: ask('topics:update'),
   mergeTopic: ask('topics:merge'),
@@ -146,6 +151,20 @@ const api = {
     ipcRenderer.on('ibis-page', listener);
     return () => {
       ipcRenderer.removeListener('ibis-page', listener);
+    };
+  },
+  onJobEnded: (fn: (note: unknown) => void) => {
+    const listener = (_e: unknown, note: unknown) => fn(note);
+    ipcRenderer.on('job-ended', listener);
+    return () => {
+      ipcRenderer.removeListener('job-ended', listener);
+    };
+  },
+  onJobOpen: (fn: (note: unknown) => void) => {
+    const listener = (_e: unknown, note: unknown) => fn(note);
+    ipcRenderer.on('job-open', listener);
+    return () => {
+      ipcRenderer.removeListener('job-open', listener);
     };
   },
   onNews: (fn: (what: string) => void) => {
