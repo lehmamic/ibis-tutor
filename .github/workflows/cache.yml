@@ -1,10 +1,8 @@
 # Why: caches belong to a ref, and a pull request can restore only its own and main's.
-# build.yml does not run on main, so this fills main's caches for new pull requests. It runs no checks.
+# Nothing runs on main by itself except the release, so run this by hand when new pull requests start cold. It runs no checks.
 name: Warm caches
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

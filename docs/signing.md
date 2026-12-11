@@ -69,7 +69,7 @@ Keep `AuthKey_*.p8` safe, for example in the password manager. Apple does not gi
 ### 4. Try it
 
 1. Bump the version.
-2. Start the release (Actions → Release → Run workflow). Notarizing usually takes a few minutes.
+2. Start the release (Actions → Release → Run workflow) and type the new version. Notarizing usually takes a few minutes.
 3. Download the `.dmg` and install it. The app must start without a warning.
 4. Check in the terminal:
 

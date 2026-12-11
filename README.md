@@ -326,14 +326,14 @@ Limits:
 
 ### Workflows
 
-Two workflows run on GitHub (`.github/workflows/`): Build (with its full build and cache warming) and Release.
+Three workflows run on GitHub (`.github/workflows/`): Build (with its full build), Warm caches and Release. On `main`, only the release runs.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | **Build** | every pull request (not again on `main`: only what the pull request has already checked arrives there) | Runs the checks in parallel, each as its own job on Linux: `Typecheck`, `Lint`, `Format` (`format:check`) and `Test`. Next to them, `Pack (smoke, mac arm64)` packs the app on a Mac for Apple Silicon only (`npm run pack:smoke -- --mac --arm64`). `All checks` waits for all jobs. |
 | **Full build** | label `full-build` on the pull request, or Actions → Build → Run workflow; also on a pull request that changes only docs | After the checks, `Build (mac)` packs the universal `.dmg` and `.zip` without signing and attaches them to the run under «Artifacts» (`ibis-tutor-mac-unsigned`). |
-| **Warm caches** | every merge to `main` | `Warm caches` fills the caches for `node_modules` and the Electron downloads. |
-| **Release** | by hand (Actions → Release → Run workflow) | Builds, signs and notarizes the app and publishes a GitHub release, see below. |
+| **Warm caches** | by hand (Actions → Warm caches → Run workflow) | `Warm caches` fills `main`'s caches for `node_modules` and the Electron downloads. |
+| **Release** | by hand (Actions → Release → Run workflow, asks for the version) | Builds, signs and notarizes the app and publishes a GitHub release, see below. The run is titled `Release <version>`. |
 
 Build details:
 
@@ -341,14 +341,18 @@ Build details:
 - A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing. Markdown in `claude-plugin/` and `.agents/` ships in the app and counts as code.
 - `All checks` is green when no job failed. It is the one check to require before a merge.
 - The full build's `.dmg` and `.zip` do not start on Apple Silicon. To try the app on the Mac, use `npm run dist:unsigned`.
-- Warm caches exists because a pull request can only read its own caches and those of `main`. So a new pull request starts with warm caches.
+- A pull request can only read its own caches and those of `main`.
+- A release run refreshes `main`'s Linux and mac Intel caches.
+- When new pull requests start cold (for example `Pack (smoke, mac arm64)`), run Warm caches by hand.
 
 Release details:
 
-- Takes the version from `package.json`, builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see [Updates](#updates)).
+- Asks for the version when it starts and names the run `Release <version>` (e.g. `Release 1.0.0-alpha.8`).
+- The typed version must match `package.json`, with or without a leading `v`.
+- Builds the app, signs and notarizes it, puts the tag `v<version>` on the commit and publishes a GitHub release with the `.dmg` and the files for the updates in the app (see [Updates](#updates)).
 - Versions with `-` (e.g. `1.0.0-alpha.4`) are marked as a pre-release.
 - Before starting it, go through the checklist in [Release](#release).
-- The workflow stops if the tag already exists or the release notes for the version are missing.
+- The workflow stops if the typed version differs from `package.json`, the tag already exists or the release notes for the version are missing.
 - The release text on GitHub is the notes file, followed by the list of pull requests.
 
 ### Signing
@@ -378,7 +382,7 @@ This checklist holds for every release. Go through it in order and stop when a s
    - Check that the app starts without errors and the profiles, plans and material are there.
    - Never put the copy or anything from it into the repo.
 5. **Merge** the release pull request (version, notes) into `main`.
-6. **Start the workflow** «Release» (Actions → Release → Run workflow on `main`).
+6. **Start the workflow** «Release» (Actions → Release → Run workflow on `main`) and type the version from `package.json`.
 7. **Update arrives on both Macs**: «Nach Updates suchen» in the parents settings shows the new version, «Jetzt installieren» restarts with it; «Einstellungen» shows the new version.
 8. **Smoke test on both Macs** with the new version: practise a few tasks, upload material, let Ibis draw an avatar. If something fails:
    - look in Hilfe → «Protokoll anzeigen …» and save it with «Protokoll sichern …» (or «Einstellungen» → «Protokoll» → «Log sichern …»);
