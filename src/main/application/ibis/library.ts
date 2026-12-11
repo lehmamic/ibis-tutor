@@ -2,8 +2,9 @@ import { daysBetween } from '../../../shared/contracts/dates.ts';
 import type { QuestionPart } from '../../domain/content/types.ts';
 import type { Session } from '../../domain/kids/types.ts';
 import { dueWords } from '../../domain/progress/flashcards.ts';
+import { inScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { TopicProps } from '../../domain/topics/types.ts';
+import type { ItemKind, PracticeScope, ScopeItem, TopicProps } from '../../domain/topics/types.ts';
 import type { PracticeContent, PracticeSubject } from '../abstractions/IPracticeRecord.ts';
 
 export type TaskFilter = { topic?: string; level?: number; limit?: number };
@@ -30,14 +31,10 @@ const MAX_WORDS = 30;
 
 export const plainText = (q: QuestionPart[]): string => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');
 
-function topicFilter(topics: readonly TopicProps[], topicIds?: string[]): (x: { topicId?: string }) => boolean {
-  if (!topicIds?.length) return () => true;
-  const ids = new Set(topicIds.map((id) => canonical(topics, id)?.id));
-  return (x) => {
-    const t = canonical(topics, x.topicId);
-    return !!t && ids.has(t.id);
-  };
-}
+const scopeFilter =
+  (topics: readonly TopicProps[], scope: PracticeScope | undefined, kind: ItemKind) =>
+  (x: ScopeItem): boolean =>
+    !scope || inScope(topics, scope, x, kind);
 
 function answerRecord(sessions: readonly Session[]): Record<string, { right: number; wrong: number }> {
   const record: Record<string, { right: number; wrong: number }> = {};
@@ -63,10 +60,10 @@ export function listTasks(
   topics: readonly TopicProps[],
   subject: PracticeSubject,
   filter: TaskFilter,
-  topicIds?: string[],
+  scope?: PracticeScope,
 ): TaskList {
   const record = answerRecord(sessions);
-  const inTopic = topicFilter(topics, topicIds);
+  const inTopic = scopeFilter(topics, scope, 'task');
   const own = content.tasks.filter((t) => t.subject === subject.id && inTopic(t));
   const list = own.filter(
     (t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level),
@@ -94,9 +91,9 @@ export function listDueWords(
   subjectId: string,
   today: string,
   limit = 10,
-  topicIds?: string[],
+  scope?: PracticeScope,
 ): DueWord[] {
-  const inTopic = topicFilter(topics, topicIds);
+  const inTopic = scopeFilter(topics, scope, 'word');
   const due = dueWords(
     content.words.filter((w) => w.subject === subjectId && inTopic(w)),
     content.cards,

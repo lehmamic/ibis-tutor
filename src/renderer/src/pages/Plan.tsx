@@ -14,13 +14,14 @@ import {
 import { type Appointment, type Goal } from '../../../shared/views/goals.ts';
 import type { PlanGoalView, PlanStepView } from '../../../shared/views/plan.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
-import { Fold } from '../components/Fold.tsx';
 import {
   CalendarOff,
   Check,
+  CircleCheck,
   ClipboardCheck,
   FileText,
   Icon,
+  Layers,
   Paperclip,
   PartyPopper,
   Pencil,
@@ -34,8 +35,7 @@ import {
 import { Modal } from '../components/Modal.tsx';
 import { ReturnButton } from '../components/ReturnButton.tsx';
 import { Select } from '../components/Select.tsx';
-import { FocusList } from '../components/StepCard.styled.tsx';
-import { STEP, StepCard, tidy } from '../components/StepCard.tsx';
+import { STEP, StepCard } from '../components/StepCard.tsx';
 import {
   type NewTopic,
   newTopicsOf,
@@ -96,7 +96,7 @@ export function Plan() {
         </div>
         <Row>
           <Button onClick={() => setDialog('goal')}>
-            <Icon of={Plus} size={18} /> Lernziel
+            <Icon of={Plus} size={18} /> Ziel
           </Button>
           <Button $variant="ghost" onClick={() => setDialog('homework')}>
             <Icon of={Paperclip} size={18} /> Hausaufgabe
@@ -109,7 +109,7 @@ export function Plan() {
       <Calendar />
       {!active.length && (
         <Sheet>
-          <Muted>Noch kein Lernziel. Trag oben mit «Lernziel» eine Prüfung oder ein Thema ein, oder sag es Ibis.</Muted>
+          <Muted>Noch kein Ziel. Trag oben mit «Ziel» eine Prüfung oder ein Vorhaben ein, oder sag es Ibis.</Muted>
         </Sheet>
       )}
       <GoalGrid>
@@ -139,7 +139,7 @@ export function Plan() {
         </details>
       )}
       {dialog === 'goal' && (
-        <Modal title="Neues Lernziel" onClose={close}>
+        <Modal title="Neues Ziel" onClose={close}>
           <NewGoal onDone={close} />
         </Modal>
       )}
@@ -175,7 +175,6 @@ export function GoalCard({
   const { done, total } = goal.progress;
   const sheets = worksheets.filter((w) => w.goalId === goal.id);
   const shown = steps.filter((s) => showDone || s.status === 'open');
-  const topics = [...new Set(goal.topics.map(tidy).filter(Boolean))];
   const [allSheets, setAllSheets] = useState(false);
   const shownSheets = allSheets ? sheets : sheets.filter((w) => w.open || w.id === focus);
 
@@ -233,15 +232,7 @@ export function GoalCard({
       )}
       <Bar percent={total ? (100 * done) / total : 0} color={subject?.color} />
       <TopicChips goal={goal} color={subject?.color || 'var(--blue)'} />
-      {topics.length > 0 && (
-        <Fold label="Notizen" count={topics.length}>
-          <FocusList $color={subject?.color || 'var(--blue)'}>
-            {topics.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </FocusList>
-        </Fold>
-      )}
+      <GoalScopeLines goal={goal} />
       {withSteps && (
         <>
           <Timeline aria-label={'Schritte für ' + goal.title}>
@@ -401,36 +392,76 @@ export function WorksheetRow({ id, compact = false }: { id: string; compact?: bo
   );
 }
 
-const lines = (value: string) =>
-  value
-    .split('\n')
-    .map((t) => t.trim())
-    .filter(Boolean);
+const counted = (words: number, tasks: number) =>
+  [words && `${words} ${words === 1 ? 'Wort' : 'Wörter'}`, tasks && `${tasks} ${tasks === 1 ? 'Aufgabe' : 'Aufgaben'}`]
+    .filter(Boolean)
+    .join(', ') || 'nichts zum Üben';
 
-function TopicsField({
+function GoalScopeLines({ goal }: { goal: PlanGoalView }) {
+  const { scopes } = useKid();
+  const limit = goal.scope.limit;
+  const area = scopes.goals[goal.id];
+  if (!limit && !goal.aim) return null;
+  return (
+    <Stack $gap="var(--space-1)">
+      {goal.aim && (
+        <Muted $small>
+          <Icon of={CircleCheck} size={14} /> {goal.kind === 'exam' ? 'Prüfungsziel' : 'Ziel'}: {goal.aim}
+        </Muted>
+      )}
+      {limit && (
+        <Row>
+          <Muted $small>
+            <Icon of={Layers} size={14} /> Eingrenzung: {limit.text}
+            {!goal.limitOpen && area ? ` · ${counted(area.words, area.tasks)}` : ''}
+          </Muted>
+          {goal.limitOpen && (
+            <Pill $tone="warn" role="status">
+              <Icon of={TriangleAlert} size={12} /> Ibis prüft die Eingrenzung noch
+            </Pill>
+          )}
+        </Row>
+      )}
+    </Stack>
+  );
+}
+
+function ScopeFields({
   kind,
-  value,
-  onChange,
+  limit,
+  aim,
+  onLimit,
+  onAim,
 }: {
   kind: 'exam' | 'topic';
-  value: string;
-  onChange: (v: string) => void;
+  limit: string;
+  aim: string;
+  onLimit: (v: string) => void;
+  onAim: (v: string) => void;
 }) {
   return (
-    <Field>
-      Notizen (freiwillig)
-      <textarea
-        rows={4}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={
-          kind === 'exam'
-            ? 'Seiten 74–90\nWörter zur Familie\nmon, ma, mes'
-            : 'Stellenwerte bis Tausendstel\nRunden auf Zehntel'
-        }
-      />
-      <Muted $small>Eins pro Zeile. Was geübt wird, bestimmen die Themen oben.</Muted>
-    </Field>
+    <>
+      <Field>
+        Eingrenzung (freiwillig)
+        <input
+          value={limit}
+          maxLength={200}
+          onChange={(e) => onLimit(e.target.value)}
+          placeholder={kind === 'exam' ? 'z.B. nur Voci S. 72–73' : 'z.B. nur Stellenwerte'}
+        />
+        <Muted $small>Was genau dazugehört, in deinen Worten. Ibis zeigt dir, was das ist, und fragt dich.</Muted>
+      </Field>
+      <Field>
+        {kind === 'exam' ? 'Prüfungsziel (freiwillig)' : 'Ziel in einem Satz (freiwillig)'}
+        <input
+          value={aim}
+          maxLength={160}
+          onChange={(e) => onAim(e.target.value)}
+          placeholder="z.B. Ich kann alle Wörter von S. 72–73 mit Begleiter schreiben."
+        />
+        <Muted $small>Ibis kann dir einen Satz vorschlagen.</Muted>
+      </Field>
+    </>
   );
 }
 
@@ -439,7 +470,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const [title, setTitle] = useState(goal.title);
   const [date, setDate] = useState(goal.targetDate ?? '');
   const [subject, setSubject] = useState(goal.subject);
-  const [topics, setTopics] = useState(goal.topics.join('\n'));
+  const [limit, setLimit] = useState(goal.scope.limit?.text ?? '');
+  const [aim, setAim] = useState(goal.aim ?? '');
   const current = useGoalTopics(goal);
   const [opened] = useState(() => current.map((t) => t.id));
   const [topicIds, setTopicIds] = useState(opened);
@@ -450,6 +482,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   // Why: topics go only when changed here (both sides resolved now), so a topic added or merged meanwhile stays.
   const openedNow = useTopicsOf(opened, goal.subject);
   const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join() || newTopics.length > 0;
+  const limitChanged = limit.trim() !== (goal.scope.limit?.text ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -463,8 +496,10 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           title,
           ...(dateChanged ? { date } : {}),
           subject,
-          topics: lines(topics),
-          ...(topicsChanged ? { topicIds: chosen, newTopics } : {}),
+          aim: aim.trim(),
+          ...(topicsChanged || limitChanged
+            ? { scope: { topicIds: topicsChanged ? chosen : openedNow, limit: { text: limit.trim() } }, newTopics }
+            : {}),
         });
         if (failed(r)) return setError(r.error);
         await reload();
@@ -505,7 +540,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           onFresh={setFresh}
           onTyping={setTyping}
         />
-        <TopicsField kind={goal.kind} value={topics} onChange={setTopics} />
+        <ScopeFields kind={goal.kind} limit={limit} aim={aim} onLimit={setLimit} onAim={setAim} />
         <Row>
           <Button type="submit" $small>
             Speichern
@@ -641,7 +676,8 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [subject, setSubject] = useState(subjects[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(addDays(today(), 7));
-  const [topics, setTopics] = useState('');
+  const [limit, setLimit] = useState('');
+  const [aim, setAim] = useState('');
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [fresh, setFresh] = useState<NewTopic[]>([]);
   const [typing, setTyping] = useState('');
@@ -657,16 +693,17 @@ function NewGoal({ onDone }: { onDone: () => void }) {
           const r = await ibis.addGoal(profile.id, {
             kind,
             subject,
-            title: title.trim() || (kind === 'exam' ? 'Prüfung' : 'Thema'),
+            title: title.trim() || (kind === 'exam' ? 'Prüfung' : 'Vorhaben'),
             date: kind === 'exam' || date ? date : undefined,
-            topics: lines(topics),
-            topicIds: chosen,
+            aim: aim.trim(),
+            scope: { topicIds: chosen, ...(limit.trim() ? { limit: { text: limit.trim() } } : {}) },
             newTopics: newTopicsOf(fresh, subject),
           });
           if (failed(r)) return setError(r.error);
           setError('');
           setTitle('');
-          setTopics('');
+          setLimit('');
+          setAim('');
           setTopicIds([]);
           setFresh([]);
           void reload();
@@ -691,7 +728,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
               aria-pressed={kind === 'topic'}
               onClick={() => setKind('topic')}
             >
-              <Icon of={Target} size={16} /> Thema üben
+              <Icon of={Target} size={16} /> Vorhaben
             </Button>
           </Row>
           <Grid $min="160px">
@@ -730,7 +767,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
             onFresh={setFresh}
             onTyping={setTyping}
           />
-          <TopicsField kind={kind} value={topics} onChange={setTopics} />
+          <ScopeFields kind={kind} limit={limit} aim={aim} onLimit={setLimit} onAim={setAim} />
           <div>
             <Button type="submit" disabled={!subject}>
               Eintragen

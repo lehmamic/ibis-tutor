@@ -34,7 +34,7 @@ export class ListPracticeTasksQueryHandler implements RequestHandler<Input, Task
       this.deps.record.recentSessions(kidId, SESSIONS_FOR_RECORD),
       this.deps.topics.read(kidId),
     ]);
-    const list = listTasks(content, sessions, book.list(), subject, args, practice.info.topicIds);
+    const list = listTasks(content, sessions, book.list(), subject, args, practice.scope);
     // Why in a query: the listed ids only widen what show_task accepts; the running practice keeps them in memory and
     // its next change saves them along.
     practice.markListed(list.tasks.map((t) => t.id));

@@ -1,3 +1,5 @@
+import type { ResolvedLimit } from '../topics/types.ts';
+
 export type QuestionPart = string | { big: string; lang?: string };
 
 export type PracticeTask = {
@@ -44,6 +46,7 @@ export type PracticeInfo = {
   stepId?: string;
   goalId?: string;
   topicIds: string[];
+  limit?: ResolvedLimit;
   startedAt: string;
 };
 
@@ -94,6 +97,7 @@ export type PracticeState = {
   stepId?: string;
   goalId?: string;
   topicIds?: string[];
+  limit?: unknown;
   topicId?: string;
   startedAt: string;
   finished: Run[];

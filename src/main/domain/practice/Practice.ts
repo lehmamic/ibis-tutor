@@ -1,7 +1,15 @@
 import { shuffleChoices } from '../content/shuffleChoices.ts';
 import { Entity } from '../Entity.ts';
-import { sameTopic } from '../topics/scope.ts';
-import type { TopicProps } from '../topics/types.ts';
+import { inLimit, sameTopic } from '../topics/scope.ts';
+import {
+  type ItemKind,
+  LIMIT_KINDS,
+  type LimitKind,
+  type PracticeScope,
+  type ResolvedLimit,
+  type ScopeItem,
+  type TopicProps,
+} from '../topics/types.ts';
 import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
 import type { PracticeFinished, PracticeInterrupted } from './events.ts';
 import { type RepeatStart, repeatStart } from './repeatStart.ts';
@@ -57,6 +65,23 @@ const isTask = (t: unknown): t is PracticeTask =>
   !!t && typeof t === 'object' && Array.isArray((t as PracticeTask).solutions);
 
 export type SessionExtras = { summary?: string; stepId?: string; goalId?: string; topicId?: string };
+
+const textsOf = (x: unknown): string[] | undefined =>
+  Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : undefined;
+
+// Why a broken limit matches nothing: a practice restored after a crash must never practise more than it was about.
+function restoredLimit(raw: unknown): ResolvedLimit {
+  const x = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const kinds = textsOf(x.kinds)?.filter((k): k is LimitKind => (LIMIT_KINDS as readonly string[]).includes(k));
+  const materialIds = textsOf(x.materialIds);
+  const tags = textsOf(x.tags);
+  const limit: ResolvedLimit = {
+    ...(kinds?.length ? { kinds } : {}),
+    ...(materialIds?.length ? { materialIds } : {}),
+    ...(tags?.length ? { tags } : {}),
+  };
+  return Object.keys(limit).length ? limit : { materialIds: [] };
+}
 
 export class Practice extends Entity {
   readonly info: PracticeInfo;
@@ -130,6 +155,7 @@ export class Practice extends Entity {
       stepId,
       goalId,
       topicIds,
+      limit,
       topicId,
       startedAt,
       finished: _f,
@@ -157,9 +183,15 @@ export class Practice extends Entity {
         : typeof topicId === 'string'
           ? [topicId]
           : [],
+      ...(limit === undefined ? {} : { limit: restoredLimit(limit) }),
       startedAt: typeof startedAt === 'string' ? startedAt : '',
     };
     return new Practice(kidId, info, state, extra, random);
+  }
+
+  get scope(): PracticeScope {
+    const { topicIds, limit } = this.info;
+    return { topicIds, ...(limit ? { limit } : {}) };
   }
 
   get extra(): Readonly<Record<string, unknown>> {
@@ -252,11 +284,13 @@ export class Practice extends Entity {
     for (const id of ids) this.#listed.add(id);
   }
 
-  allows(item: { id: string; subject: string; topicId?: string }, topics: readonly TopicProps[]): boolean {
-    const { subjectId, topicIds } = this.info;
+  allows(item: ScopeItem & { id: string; subject: string }, kind: ItemKind, topics: readonly TopicProps[]): boolean {
+    const { subjectId, topicIds, limit } = this.info;
     return (
       item.subject === subjectId &&
-      (this.#listed.has(item.id) || !topicIds.length || topicIds.some((id) => sameTopic(topics, item.topicId, id)))
+      (this.#listed.has(item.id) ||
+        ((!topicIds.length || topicIds.some((id) => sameTopic(topics, item.topicId, id))) &&
+          inLimit(limit, item, kind)))
     );
   }
 
@@ -438,6 +472,7 @@ export class Practice extends Entity {
       ...(i.stepId ? { stepId: i.stepId } : {}),
       ...(i.goalId ? { goalId: i.goalId } : {}),
       ...(i.topicIds.length ? { topicIds: i.topicIds } : {}),
+      ...(i.limit ? { limit: i.limit } : {}),
       startedAt: i.startedAt,
       finished: this.#finished,
       current: this.#current,

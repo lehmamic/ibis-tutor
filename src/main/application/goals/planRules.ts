@@ -57,7 +57,7 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
   const fits = (date: string, minutes: number) =>
     date >= today && !isFree(date, freeDays) && used(date) + minutes <= limitOf(input, date);
 
-  const topics = goal.topicIds ?? [];
+  const topics = goal.scope.topicIds;
   let turn = 0;
   const topicFor = (kind: StepKind): string | undefined =>
     topics.length === 1 ? topics[0] : topics.length && kind === 'practice' ? topics[turn++ % topics.length] : undefined;
@@ -80,7 +80,7 @@ export function fallbackSteps(input: Rules & { goal: Goal; otherSteps: PlanStep[
       minutes: length,
       kind,
       title,
-      focus: goal.topics.slice(0, 5),
+      focus: goal.scope.limit ? [goal.scope.limit.text] : [],
       ...(topicId ? { topicId } : {}),
       status: 'open',
     });

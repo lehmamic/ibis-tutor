@@ -3,9 +3,10 @@ import { DATE, type GoalKind, type GoalProps, type PlanStepProps } from '../../d
 import { KidError } from '../../domain/KidError.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { fallbackSteps } from './planRules.ts';
+import { type LimitArgs, limitChange } from './scopeArgs.ts';
+import { checkGoalScope } from './scopeResolution.ts';
 import { goalTopics, withNames } from './stepTopics.ts';
 
-export const MAX_TOPIC_LINES = 15;
 export const SUBJECT_GONE = 'Dieses Fach gibt es nicht. Lade die Seite neu.';
 
 export type GoalInput = {
@@ -14,13 +15,11 @@ export type GoalInput = {
   subject: string;
   kind: GoalKind;
   date?: string;
-  topics: string[];
-  topicIds: string[];
+  aim?: string;
+  scope?: { topicIds: string[]; limit?: LimitArgs };
 };
 
 export type AddedGoal = { goal: GoalProps; steps: PlanStepProps[] };
-
-export const topicLines = (lines: string[]): string[] => lines.filter(Boolean).slice(0, MAX_TOPIC_LINES);
 
 // Why: the typed topic names are made only after every check, so a goal that fails makes no topic.
 export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[]): Promise<AddedGoal> {
@@ -31,7 +30,9 @@ export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[])
   Goal.checkNew(kind, date, today);
   const topicBook = await deps.topics.load(kidId);
   const topics = topicBook.list();
-  const picked = goalTopics(topics, subject, input.topicIds);
+  const picked = goalTopics(topics, subject, input.scope?.topicIds ?? []);
+  const limit = input.scope?.limit && limitChange(input.scope.limit);
+  await checkGoalScope(deps, kidId, subject, { topicIds: picked, ...(limit ? { limit } : {}) }, topics);
   const fresh = withNames(
     topics,
     subject,
@@ -46,8 +47,9 @@ export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[])
       subject,
       kind,
       date,
-      topics: topicLines(input.topics),
+      aim: input.aim,
       topicIds: fresh.ids,
+      ...(limit ? { limit } : {}),
       created: deps.clock.now(),
     },
     today,

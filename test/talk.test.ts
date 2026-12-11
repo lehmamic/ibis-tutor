@@ -155,15 +155,20 @@ test('talk tools: goals, plan, steps', async () => {
   const stepId = good.json()[1].id;
   assert.equal((await call('update_step', { stepId, medium: 'paper' })).json().medium, 'paper');
 
-  const onTopic = await call('add_goal', { title: 'Test Unité 2', subject: 'fr', kind: 'topic', topicIds: [topic.id] });
+  const onTopic = await call('add_goal', {
+    title: 'Test Unité 2',
+    subject: 'fr',
+    kind: 'topic',
+    scope: { topicIds: [topic.id] },
+  });
   assert.equal(onTopic.error, false);
   const topicGoal = onTopic.json().goal;
-  assert.deepEqual(topicGoal.topicIds, [topic.id]);
+  assert.deepEqual(topicGoal.scope.topicIds, [topic.id]);
   assert.ok(
     onTopic.json().steps.every((s: { topicId?: string }) => s.topicId === topic.id),
     "the fixed rule puts the goal's only topic on every step",
   );
-  const wrong = await call('add_goal', { title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-gone'] });
+  const wrong = await call('add_goal', { title: 'X', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-gone'] } });
   assert.equal(wrong.error, true);
   assert.match(wrong.text, /Unknown topic tp-gone.*get_overview/, 'Ibis hears which id is wrong');
   const unknown = await call('plan_goal', {
@@ -190,7 +195,10 @@ test('talk tools: goals, plan, steps', async () => {
     topic.id,
     'Ibis sees the topic of each step',
   );
-  assert.deepEqual((await call('update_goal', { goalId: topicGoal.id, topicIds: [] })).json().topicIds, undefined);
+  assert.deepEqual(
+    (await call('update_goal', { goalId: topicGoal.id, scope: { topicIds: [] } })).json().scope.topicIds,
+    [],
+  );
   assert.ok(
     (await storage.readKidFile(KID, 'plan.json', []))
       .filter((s) => s.goalId === topicGoal.id && s.status === 'open')
@@ -243,7 +251,10 @@ test('the talk tools show the types of the command shapes to Claude', async () =
   const props = (name: string) => tools[name].properties as Record<string, Record<string, unknown>>;
   assert.equal(props('add_goal').title.type, 'string');
   assert.deepEqual(props('add_goal').kind.enum, ['exam', 'topic']);
-  assert.equal(props('add_goal').topicIds.maxItems, 20);
+  const scope = props('add_goal').scope as { properties: Record<string, Record<string, unknown>> };
+  assert.equal(scope.properties.topicIds.maxItems, 20);
+  assert.equal((scope.properties.limit as { properties: Record<string, unknown> }).properties.text !== undefined, true);
+  assert.equal(props('resolve_scope').subjectId.type, 'string');
   const step = (props('plan_goal').steps.items as { properties: Record<string, { enum?: string[] }> }).properties;
   assert.deepEqual(step.kind.enum, ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework']);
   assert.equal(props('plan_goal').steps.maxItems, 30);
@@ -332,13 +343,18 @@ test('talk tools: say, note and pages are checked', async () => {
 });
 
 test('planning together: forms for time per day and for the topics', async () => {
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...(await storage.readKidFile(KID, 'topics.json', [])),
+    { id: 'tp-fam', subject: 'fr', name: 'Wörter Familie', status: 'active', created: '' },
+    { id: 'tp-mon', subject: 'fr', name: 'mon, ma, mes', status: 'active', created: '' },
+  ]);
   const goal = (
     await call('add_goal', {
       title: 'Test Unité 2',
       subject: 'fr',
       kind: 'exam',
       date: addDays(today(), 6),
-      topics: ['Wörter Familie', 'mon, ma, mes'],
+      scope: { topicIds: ['tp-fam', 'tp-mon'] },
     })
   ).json().goal;
   const asked = await call('ask_days', { goalId: goal.id, text: 'Bis Montag sind es 6 Tage. Wann hast du Zeit?' });
@@ -359,10 +375,10 @@ test('planning together: forms for time per day and for the topics', async () =>
   await ibis.answerForm(KID, {
     kind: 'topics',
     goalId: goal.id,
-    levels: { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' },
+    levels: { 'tp-fam': 'known', 'tp-mon': 'new' },
   });
   const saved = (await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === goal.id)!;
-  assert.deepEqual(saved.topicLevels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' });
+  assert.deepEqual(saved.topicLevels, { 'tp-fam': 'known', 'tp-mon': 'new' });
   assert.equal((await call('ask_topics', { goalId: 'nope', text: '?' })).error, true);
 
   const before = await storage.readKidFile(KID, 'topics.json', []);
@@ -371,7 +387,9 @@ test('planning together: forms for time per day and for the topics', async () =>
     { id: 'tp-x', subject: 'fr', name: 'Familie', status: 'active', created: '' },
     { id: 'tp-y', subject: 'fr', name: 'Familie neu', status: 'active', created: '' },
   ]);
-  const g2 = (await call('add_goal', { title: 'Test', subject: 'fr', kind: 'topic', topicIds: ['tp-x'] })).json().goal;
+  const g2 = (
+    await call('add_goal', { title: 'Test', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-x'] } })
+  ).json().goal;
   assert.equal((await call('ask_topics', { goalId: g2.id, text: 'Was kannst du schon?' })).error, false);
   await storage.writeKidFile(KID, 'topics.json', [
     ...before,
@@ -455,6 +473,96 @@ test('talk tools: the subject workspace (mission, records, glossary, sources, ga
   assert.equal((await storage.readKidFile(KID, 'notes.json', [])).length, 1);
 });
 
+test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists stay inside it', async () => {
+  const [words, tasks, topics, goals, plan] = await Promise.all([
+    storage.readKidFile(KID, 'words.json', []),
+    storage.readKidFile(KID, 'tasks.json', []),
+    storage.readKidFile(KID, 'topics.json', []),
+    storage.readKidFile(KID, 'goals.json', []),
+    storage.readKidFile(KID, 'plan.json', []),
+  ]);
+  await storage.writeKidFile(KID, 'plan.json', []);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...topics,
+    { id: 'tp-voc', subject: 'fr', name: 'Unité 5', status: 'active', created: '' },
+  ]);
+  await storage.writeKidFile(KID, 'material.json', [
+    { id: 'm-72', source: 'file', files: ['a.jpg'], jobId: 'job-72', created: '' },
+    { id: 'm-80', source: 'file', files: ['b.jpg'], jobId: 'job-80', created: '' },
+  ]);
+  const approved = (id: string, title: string) =>
+    fs.writeFile(
+      path.join(storage.kidFolder(KID), 'inbox', id + '.json'),
+      JSON.stringify({
+        id,
+        kind: 'material',
+        status: 'approved',
+        subjectId: 'fr',
+        topicId: 'tp-voc',
+        title,
+        file: '',
+        created: '2026-12-01T08:00:00.000Z',
+      }),
+    );
+  await fs.mkdir(path.join(storage.kidFolder(KID), 'inbox'), { recursive: true });
+  await approved('job-72', 'Vocabulaire S. 72/73');
+  await approved('job-80', 'Grammaire S. 80');
+  const word = (id: string) => ({ id, subject: 'fr', question: id, answer: id, materialId: 'm-72', topicId: 'tp-voc' });
+  await storage.writeKidFile(KID, 'words.json', [...words, word('w-72a'), word('w-72b')]);
+  await storage.writeKidFile(KID, 'tasks.json', [
+    ...tasks,
+    { ...tasks[0], id: 't-80', materialId: 'm-80', topicId: 'tp-voc', topic: 'Verbes' },
+  ]);
+
+  const limit = { text: 'nur Voci S. 72–73', kinds: ['words'], materialIds: ['m-72'] };
+  const resolved = await call('resolve_scope', { subjectId: 'fr', scope: { topicIds: ['tp-voc'], limit } });
+  assert.equal(resolved.error, false, resolved.text);
+  const r = resolved.json();
+  assert.deepEqual([r.words, r.tasks, r.materials[0].title], [2, 0, 'Vocabulaire S. 72/73']);
+  assert.deepEqual(r.candidates.materials.map((m: { materialId: string }) => m.materialId).sort(), ['m-72', 'm-80']);
+  const gap = await call('add_goal', {
+    title: 'Voci',
+    subject: 'fr',
+    kind: 'exam',
+    date: addDays(today(), 5),
+    scope: { topicIds: ['tp-voc'], limit: { text: 'S. 74', tags: ['Couleurs'] } },
+  });
+  assert.equal(gap.error, true);
+  assert.match(gap.text, /note_gap/);
+
+  const added = await call('add_goal', {
+    title: 'Voci-Test',
+    subject: 'fr',
+    kind: 'exam',
+    date: addDays(today(), 5),
+    aim: 'Ich kann alle 2 Wörter von S. 72–73.',
+    scope: { topicIds: ['tp-voc'], limit },
+  });
+  assert.equal(added.error, false, added.text);
+  const goal = added.json().goal;
+  const ids = (list: { id: string }[]) => list.map((x) => x.id);
+  assert.deepEqual(ids((await call('list_due_words', { subjectId: 'fr', goalId: goal.id })).json()).sort(), [
+    'w-72a',
+    'w-72b',
+  ]);
+  assert.deepEqual((await call('list_tasks', { subjectId: 'fr', goalId: goal.id })).json().tasks, []);
+  const planned = await call('plan_goal', {
+    goalId: goal.id,
+    steps: [{ date: schoolDay(1), minutes: 5, kind: 'practice', title: 'Voci', topicId: 'tp-voc' }],
+  });
+  assert.equal(planned.error, false, planned.text);
+  const [step] = planned.json();
+  assert.deepEqual((await call('list_tasks', { subjectId: 'fr', stepId: step.id })).json().tasks, []);
+  const seen = (await call('get_overview')).json().goals.find((g: { id: string }) => g.id === goal.id);
+  assert.deepEqual([seen.aim, seen.limit], ['Ich kann alle 2 Wörter von S. 72–73.', { text: limit.text, open: false }]);
+
+  await storage.writeKidFile(KID, 'words.json', words);
+  await storage.writeKidFile(KID, 'tasks.json', tasks);
+  await storage.writeKidFile(KID, 'topics.json', topics);
+  await storage.writeKidFile(KID, 'goals.json', goals);
+  await storage.writeKidFile(KID, 'plan.json', plan);
+});
+
 test('start_practice hands the panel to the practice, also for one topic', async () => {
   await storage.writeKidFile(KID, 'topics.json', [
     { id: 'tp-a', subject: 'fr', name: 'Unité 2', status: 'active', created: '2026-12-01' },
@@ -512,19 +620,18 @@ test('start_practice hands the panel to the practice, also for one topic', async
       title: 'Test',
       subject: 'fr',
       kind: 'topic',
-      topics: [],
-      topicIds: ['tp-a'],
+      scope: { topicIds: ['tp-a'] },
       status: 'active',
       created: '',
     },
-    { id: 'g-w', title: 'Alles', subject: 'fr', kind: 'topic', topics: [], status: 'active', created: '' },
-    { id: 'g-x', title: 'Weg', subject: 'fr', kind: 'topic', topics: [], status: 'dropped', created: '' },
+    { id: 'g-w', title: 'Alles', subject: 'fr', kind: 'topic', scope: { topicIds: [] }, status: 'active', created: '' },
+    { id: 'g-x', title: 'Weg', subject: 'fr', kind: 'topic', scope: { topicIds: [] }, status: 'dropped', created: '' },
   ]);
   await ibis.startPractice(KID, { goalId: 'g-t' });
   assert.equal(host.view().practice?.topicId, 'tp-a');
   await ibis.startPractice(KID, { goalId: 'g-w' });
   assert.equal(host.view().practice?.topicId, undefined);
-  await assert.rejects(ibis.startPractice(KID, { goalId: 'g-x' }), /Lernziel gibt es nicht mehr/);
+  await assert.rejects(ibis.startPractice(KID, { goalId: 'g-x' }), /Ziel gibt es nicht mehr/);
   await assert.rejects(ibis.startPractice(KID, { goalId: 'g-t', subjectId: 'ma' }), /anderen Fach/);
   await ibis.startPractice(KID, { goalId: 'g-x', topicId: 'tp-a' });
   assert.equal(host.view().practice?.topicId, 'tp-a');

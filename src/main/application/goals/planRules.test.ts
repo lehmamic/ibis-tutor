@@ -26,7 +26,7 @@ const exam = (date: string): Goal => ({
   subject: 'fr',
   kind: 'exam',
   targetDate: date,
-  topics: [],
+  scope: { topicIds: [] },
   status: 'active',
   created: '2026-11-30',
 });

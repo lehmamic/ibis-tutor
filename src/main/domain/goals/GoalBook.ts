@@ -1,6 +1,6 @@
 import type { DomainEvent } from '../DomainEvent.ts';
 import { Entity } from '../Entity.ts';
-import type { GoalEvent, NamedTopic } from './events.ts';
+import type { GoalEvent, GoalFacts, NamedTopic } from './events.ts';
 import { Goal, type GoalChange } from './Goal.ts';
 import { PlanStep } from './PlanStep.ts';
 import type { AppointmentProps, GoalProps, PlanStepProps } from './types.ts';
@@ -10,6 +10,18 @@ export type GoalFiles = { goals: GoalProps[]; plan: PlanStepProps[]; appointment
 export type StepTopic = (goal: Readonly<GoalProps>, topicId: string | undefined) => string | undefined;
 
 export const homeworkStepId = (appointmentId: string) => 'hw-' + appointmentId;
+
+const goalExtras = (goal: Goal): Pick<GoalFacts, 'aim' | 'limit'> => ({
+  ...(goal.aim ? { aim: goal.aim } : {}),
+  ...(goal.limit ? { limit: { text: goal.limit.text, open: goal.limitOpen } } : {}),
+});
+
+const goalFacts = (goal: Goal): GoalFacts => ({
+  title: goal.title,
+  date: goal.targetDate,
+  topicIds: [...goal.topicIds],
+  ...goalExtras(goal),
+});
 
 export class GoalBook extends Entity {
   #goals: Goal[];
@@ -70,11 +82,12 @@ export class GoalBook extends Entity {
       ...(date ? { date } : {}),
       newTopics,
       steps: steps.length,
+      ...goalExtras(goal),
     });
   }
 
   changeGoal(goal: Goal, change: GoalChange, newTopics: NamedTopic[], stepTopic: StepTopic): void {
-    const before = { title: goal.title, date: goal.targetDate, topicIds: goal.topicIds };
+    const before = goalFacts(goal);
     goal.change(change);
     const appointment = this.#appointments.find((a) => a.id === goal.appointmentId);
     if (appointment) {
@@ -91,7 +104,7 @@ export class GoalBook extends Entity {
       type: 'GoalChanged',
       goalId: goal.id,
       before,
-      after: { title: goal.title, date: goal.targetDate, topicIds: goal.topicIds },
+      after: goalFacts(goal),
       newTopics,
       removedSteps: late.length,
     });

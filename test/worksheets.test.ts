@@ -205,7 +205,7 @@ test('a free sheet for a goal without topics: mixed over the whole subject', asy
       subject: 'ma',
       title: 'Zahlen bis 1000',
       targetDate: '2026-12-20',
-      topics: ['Nachbarzahlen', 'Stellenwerte'],
+      scope: { topicIds: [] },
       status: 'active',
       created: '2026-11-01',
     },
@@ -334,8 +334,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
       kind: 'topic',
       subject: 'ma',
       title: 'Zwei',
-      topics: [],
-      topicIds: ['tp-z', 'tp-y'],
+      scope: { topicIds: ['tp-z', 'tp-y'] },
       status: 'active',
       created: '2026-11-01',
     },
@@ -374,15 +373,14 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
       kind: 'topic',
       subject: 'ma',
       title: 'Andere',
-      topics: [],
-      topicIds: ['tp-y'],
+      scope: { topicIds: ['tp-y'] },
       status: 'active',
       created: '2026-11-01',
     },
   ]);
   await assert.rejects(
     sheets.fallbackWorksheet(KID, { goalId: 'g-t', topicId: 'tp-z' }, print),
-    /gehört nicht zu diesem Lernziel/,
+    /gehört nicht zu diesem Ziel/,
   );
   await storage.writeKidFile(KID, 'goals.json', [
     {
@@ -391,7 +389,7 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
       subject: 'ma',
       title: 'Zahlen bis 1000',
       targetDate: '2026-12-20',
-      topics: ['Nachbarzahlen', 'Stellenwerte'],
+      scope: { topicIds: [] },
       status: 'active',
       created: '2026-11-01',
     },
@@ -585,8 +583,7 @@ test('stepForSheet: a free sheet does the next open step whose scope holds all i
       kind: 'exam' as const,
       subject: 'ma',
       title: 'x',
-      topics: [],
-      topicIds: ['tp-z', 'tp-y'],
+      scope: { topicIds: ['tp-z', 'tp-y'] },
       status: 'active' as const,
       created: '',
     },
@@ -643,7 +640,7 @@ test('stepForSheet: a free sheet does the next open step whose scope holds all i
     })?.id,
     'test',
   );
-  const wide = [{ ...goals[0], topicIds: [] }];
+  const wide = [{ ...goals[0], scope: { topicIds: [] } }];
   assert.equal(
     check.stepForSheet(sheet(of(undefined, 'tp-y', 'tp-z', undefined)), [step('all')], [], {
       topics,
@@ -678,8 +675,7 @@ test('stepForSheet reads the topics its tasks have now: material moved after pri
       kind: 'topic' as const,
       subject: 'ma',
       title: 'B',
-      topics: [],
-      topicIds: ['tp-b'],
+      scope: { topicIds: ['tp-b'] },
       status: 'active' as const,
       created: '',
     },
@@ -765,8 +761,7 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
       subject: 'ma',
       kind: 'topic',
       title: 'Zahlen',
-      topics: [],
-      topicIds: ['tp-z'],
+      scope: { topicIds: ['tp-z'] },
       status: 'active',
       created: '2026-12-01',
     },
@@ -812,15 +807,14 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
       subject: 'ma',
       kind: 'topic',
       title: 'Zahlen',
-      topics: [],
-      topicIds: ['tp-z', 'tp-y'],
+      scope: { topicIds: ['tp-z', 'tp-y'] },
       status: 'active',
       created: '2026-12-01',
     },
   ]);
   await storage.writeKidFile(KID, 'plan.json', [step, { ...step, id: 's-mixed', topicId: undefined }]);
-  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-mixed' }), ['tp-z', 'tp-y']);
-  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-gz' }), ['tp-z']);
+  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-mixed' }), { topicIds: ['tp-z', 'tp-y'] });
+  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-gz' }), { topicIds: ['tp-z'] });
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'tasks.json', tasks);
   await storage.writeKidFile(KID, 'plan.json', []);

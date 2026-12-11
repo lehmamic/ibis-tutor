@@ -89,7 +89,7 @@ test('a goal carries its progress without skipped steps, and the calendar its ex
         subject: 'fr',
         kind: 'exam',
         targetDate: addDays(TODAY, 4),
-        topics: [],
+        scope: { topicIds: [] },
         status: 'active',
         created: TODAY,
       },

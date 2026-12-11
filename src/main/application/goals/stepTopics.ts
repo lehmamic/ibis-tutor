@@ -5,12 +5,12 @@ import { liveTopics } from '../../domain/topics/scope.ts';
 import { canonical, cleanName, sameName } from '../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 
-type GoalTopics = { topicIds?: string[] };
+type GoalTopics = { scope: { topicIds: string[] } };
 
 // Why both sides follow merges: a goal that still holds an old id (a merge stopped halfway) keeps working.
 export const stepTopicOf = (topics: TopicProps[], goal: GoalTopics, id: string | undefined): string | undefined => {
   const t = canonical(topics, id);
-  return t && (goal.topicIds ?? []).some((g) => canonical(topics, g)?.id === t.id) ? t.id : undefined;
+  return t && goal.scope.topicIds.some((g) => canonical(topics, g)?.id === t.id) ? t.id : undefined;
 };
 
 export function goalTopics(topics: TopicProps[], subject: string, ids: string[]): string[] {

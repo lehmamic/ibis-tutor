@@ -18,8 +18,7 @@ test("MergeTopics: content, goals and steps follow in the same command; Ibis' me
         title: 'G',
         subject: 'fr',
         kind: 'topic',
-        topics: [],
-        topicIds: ['tp-a', 'tp-b'],
+        scope: { topicIds: ['tp-a', 'tp-b'] },
         status: 'active',
         created: TODAY,
       },
@@ -44,7 +43,7 @@ test("MergeTopics: content, goals and steps follow in the same command; Ibis' me
   assert.equal(w.topics.topics.find((t) => t.id === 'tp-a')!.mergedInto, 'tp-b');
   assert.equal(w.content.tasks[0].topicId, 'tp-b');
   assert.equal(w.content.jobs[0].topicId, 'tp-b');
-  assert.deepEqual(w.goals.of(KID).goals[0].topicIds, ['tp-b']);
+  assert.deepEqual(w.goals.of(KID).goals[0].scope.topicIds, ['tp-b']);
   assert.equal(w.goals.of(KID).plan[0].topicId, 'tp-b');
   assert.deepEqual(
     w.told().map((e) => e.type),

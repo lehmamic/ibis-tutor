@@ -20,10 +20,9 @@ export async function rateTopicLevels(
   const all = (await deps.topics.read(kidId)).list();
   const state = goal.state;
   const next: TopicLevels = goalLevels<TopicLevel>(all, state);
-  const byIds = Boolean(state.topicIds?.length);
-  const keys = byIds ? liveScope(all, state.topicIds ?? []) : state.topics;
+  const keys = liveScope(all, state.scope.topicIds);
   for (const [given, level] of Object.entries(levels)) {
-    const topic = byIds ? (canonical(all, given)?.id ?? given) : given;
+    const topic = canonical(all, given)?.id ?? given;
     if (keys.includes(topic) && LEVELS.includes(level as TopicLevel)) next[topic] = level as TopicLevel;
   }
   goal.rateTopics(next);

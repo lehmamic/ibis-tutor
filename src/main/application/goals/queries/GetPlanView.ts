@@ -7,6 +7,7 @@ import { daySummary } from '../../../domain/goals/daySummary.ts';
 import { goalProgress, isLate, nextExam, stepActions } from '../../../domain/goals/stepRules.ts';
 import type { AppointmentProps, GoalProps, PlanStepProps } from '../../../domain/goals/types.ts';
 import { levelFromStars, STARS_PER_LEVEL } from '../../../domain/progress/level.ts';
+import { isResolved } from '../../../domain/topics/scope.ts';
 import type { IProfileRepository } from '../../abstractions/IProfileRepository.ts';
 import type { ISettings } from '../../abstractions/ISettings.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -100,8 +101,8 @@ const stepView = (step: PlanStepProps, today: string): PlanStepView => ({
 
 const goalView = (goal: Readonly<GoalProps>, plan: PlanStepProps[], today: string) => ({
   ...goal,
-  topics: [...goal.topics],
-  ...(goal.topicIds ? { topicIds: [...goal.topicIds] } : {}),
+  scope: { topicIds: [...goal.scope.topicIds], ...(goal.scope.limit ? { limit: { ...goal.scope.limit } } : {}) },
+  limitOpen: !!goal.scope.limit && !isResolved(goal.scope.limit),
   ...(goal.topicLevels ? { topicLevels: { ...goal.topicLevels } } : {}),
   progress: goalProgress(plan, goal.id),
   ...(goal.targetDate ? { inDays: daysBetween(today, goal.targetDate) } : {}),

@@ -49,7 +49,7 @@ If an answer is vague («einfach besser werden»), ask once more for something t
 
 If the kid says «Später», that is fine: practise anyway. Something urgent (an exam to plan, a sheet to bring back) comes before the mission; ask once it is done. A subject that only has an exam still has no mission. Missing material is not urgent: ask the mission first, because it tells the parents what material to look for, then say what is missing.
 
-**An exam is not a mission.** For an exam, do not ask for a mission; ask for the aim («Was willst du an der Prüfung schaffen?»), and for the scope (which topics and pages) only when the goal has no `topicIds` or `topics` yet. Save new topics on the goal, never overwrite topics the kid already set; write the aim into your journal `note`.
+**An exam is not a mission.** For an exam, do not ask for a mission. Settle its scope (topics and limit, resolved with `resolve_scope` and confirmed by the kid) and its aim: one sentence the app can check, proposed from the topics' objectives (Lernziele) and the limit, saved as the goal's `aim`. A part of the limit with no source is a gap (`note_gap`), never a reason to widen the scope. Never overwrite a scope the kid already set. Words: an exam (Prüfung) or a Vorhaben is a goal (Ziel); a Lernziel is only an objective of a topic.
 
 A mission changes only when the kid confirms a new proposal (or the parents change it). The app then writes the learning record itself; never write a mission change as a learning record.
 

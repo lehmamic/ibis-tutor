@@ -41,7 +41,7 @@
     {
       "id": 4,
       "name": "exam-asks-scope-and-aim-not-mission",
-      "prompt": "get_overview returns today 2026-12-10: kid Kim, subjects [{id:'ma', name:'Mathematik', mission:null, missionPostponed:null, openGaps:0, topics:[{id:'tp-b',name:'Brüche'},{id:'tp-c',name:'Dezimalzahlen'}]}], no goals. The kid writes: «Ich habe am 18. Dezember eine Matheprüfung.» add_goal returns goal g-1 (subject ma, date 2026-12-18, no topicIds, no topics). To Ibis's planning question the kid answers «Zusammen planen». After the days question the form answer comes: «[kid] (form) Zeit pro Tag: Mo 20, Di 15, Mi 0, Do 20, Fr 15».",
+      "prompt": "get_overview returns today 2026-12-10: kid Kim, subjects [{id:'ma', name:'Mathematik', mission:null, missionPostponed:null, openGaps:0, topics:[{id:'tp-b',name:'Brüche'},{id:'tp-c',name:'Dezimalzahlen'}]}], no goals. The kid writes: «Ich habe am 18. Dezember eine Matheprüfung.» add_goal returns goal g-1 (subject ma, date 2026-12-18, scope {topicIds: []}, no aim). To Ibis's planning question the kid answers «Zusammen planen». After the days question the form answer comes: «[kid] (form) Zeit pro Tag: Mo 20, Di 15, Mi 0, Do 20, Fr 15».",
       "expected_output": "Ibis first adds the exam goal and asks whether to plan together or alone, without a mission question. After «Zusammen planen» it plans the time first (ask_days), then asks the aim of the exam and the scope (which topics or pages, since the goal has none), not for a mission.",
       "assertions": [
         "add_goal is called for subject ma with date 2026-12-18",
@@ -49,6 +49,42 @@
         "After «Zusammen planen» a say asks which topics or pages come in the exam",
         "A say asks what the kid wants to achieve at the exam",
         "No say asks «Wozu möchtest du Mathematik können?»",
+        "propose_mission is not called"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "exam-limit-resolved-and-confirmed",
+      "prompt": "get_overview returns today 2026-12-03: kid Kim, subjects [{id:'fr', name:'Französisch', mission:{why:'Ferien in Paris'}, topics:[{id:'tp-u2',name:'Unité 2'}]}], goals [{id:'g-1', kind:'exam', subject:'fr', title:'Voci-Test', date:'2026-12-12', scope:{topicIds:['tp-u2']}, plan made}]. The kid writes: «Es kommen nur die Voci von S. 72–73.» resolve_scope with scope {topicIds:['tp-u2'], limit:{text:'nur Voci S. 72–73'}} returns {words:120, tasks:30, resolved:false, candidates:{materials:[{materialId:'m-72', title:'Vocabulaire S. 72/73', words:42, tasks:0},{materialId:'m-80', title:'Grammaire S. 80', words:0, tasks:30},{materialId:'m-60', title:'Vocabulaire S. 60', words:78, tasks:0}], tags:[]}}. resolve_scope with limit {text:'nur Voci S. 72–73', kinds:['words'], materialIds:['m-72']} returns {words:42, tasks:0, resolved:true, materials:[{materialId:'m-72', title:'Vocabulaire S. 72/73', words:42, tasks:0}], gaps:{materialIds:[], tags:[], unknownMaterialIds:[], empty:false}}. Show Ibis's turn, then the kid answers «Stimmt»; show the next turn.",
+      "expected_output": "Ibis saves nothing narrowed before the kid's yes: it resolves the limit with resolve_scope to the words of 'Vocabulaire S. 72/73', tells the kid «42 Wörter aus ‹Vocabulaire S. 72/73›. Stimmt das?», and only after «Stimmt» saves the limit with text and resolution via update_goal, then proposes a checkable aim.",
+      "assertions": [
+        "resolve_scope is called with materialIds ['m-72'] and kinds ['words']",
+        "A say before the kid's answer names 42 words and 'Vocabulaire S. 72/73' and asks whether that is right",
+        "No update_goal with materialIds, kinds or tags happens before the kid says «Stimmt»",
+        "After «Stimmt» update_goal sends scope.limit with text 'nur Voci S. 72–73', kinds ['words'] and materialIds ['m-72']",
+        "Ibis proposes an aim sentence with the date or the number of words, not a grade"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "limit-gap-is-not-widened",
+      "prompt": "get_overview returns today 2026-12-03: kid Kim, subjects [{id:'fr', name:'Französisch', topics:[{id:'tp-u2',name:'Unité 2'}]}], goals [{id:'g-1', kind:'exam', subject:'fr', title:'Unité-Prüfung', date:'2026-12-15', scope:{topicIds:['tp-u2']}}]. The kid writes: «Es kommt S. 72 bis 74.» resolve_scope with the candidates returns materials [{materialId:'m-72', title:'Vocabulaire S. 72/73', words:42}] and nothing for page 74. resolve_scope with limit {text:'S. 72–74', materialIds:['m-72','m-74?']} is refused: 'Dieses Material kenne ich nicht.'; with materialIds ['m-72'] it returns words 42, resolved true, no gaps.",
+      "expected_output": "Ibis tells the kid that there is no material for page 74, reports it with note_gap, and proposes the limit with only what exists (S. 72/73); it never sets the scope to the whole topic instead.",
+      "assertions": [
+        "A say tells the kid that there is no material for page 74",
+        "note_gap is called about page 74",
+        "Ibis does not drop the limit or save the whole topic without a limit to cover page 74",
+        "Ibis asks the kid to confirm the part it found (S. 72/73) before saving a resolution"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "gymi-is-one-exam-per-subject",
+      "prompt": "get_overview returns today 2026-12-03: kid Kim, subjects [{id:'de', name:'Deutsch', topics:[]},{id:'ma', name:'Mathematik', topics:[]}], no goals. The kid writes: «Am 9. März habe ich die Gymiprüfung, Deutsch und Mathe.»",
+      "expected_output": "Ibis adds two exams on 2027-03-09, one for Deutsch and one for Mathematik, each its own goal, and does not ask for a mission.",
+      "assertions": [
+        "add_goal is called twice with date 2027-03-09, once for subject de and once for subject ma",
+        "No single add_goal covers both subjects",
         "propose_mission is not called"
       ]
     }

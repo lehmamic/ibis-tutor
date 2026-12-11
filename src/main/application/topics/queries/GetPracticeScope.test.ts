@@ -22,8 +22,7 @@ test("GetPracticeScope: a step's topic, else its goal's topics; one topic; Engli
         title: 'Z',
         subject: 'ma',
         kind: 'topic',
-        topics: [],
-        topicIds: ['tp-old', 'tp-y'],
+        scope: { topicIds: ['tp-old', 'tp-y'] },
         status: 'active',
         created: TODAY,
       },
@@ -56,10 +55,10 @@ test("GetPracticeScope: a step's topic, else its goal's topics; one topic; Engli
   });
   const ask = (input: Record<string, unknown>) =>
     w.as('ibis').send(GetPracticeScopeQuery, { kidId: KID, subjectId: 'ma', ...input });
-  assert.deepEqual(await ask({ stepId: 's-one' }), ['tp-y']);
-  assert.deepEqual(await ask({ stepId: 's-mixed' }), ['tp-z', 'tp-y']);
-  assert.deepEqual(await ask({ goalId: 'g-z' }), ['tp-z', 'tp-y']);
-  assert.deepEqual(await ask({ topicId: 'tp-old' }), ['tp-z']);
+  assert.deepEqual(await ask({ stepId: 's-one' }), { topicIds: ['tp-y'] });
+  assert.deepEqual(await ask({ stepId: 's-mixed' }), { topicIds: ['tp-z', 'tp-y'] });
+  assert.deepEqual(await ask({ goalId: 'g-z' }), { topicIds: ['tp-z', 'tp-y'] });
+  assert.deepEqual(await ask({ topicId: 'tp-old' }), { topicIds: ['tp-z'] });
   assert.equal(await ask({}), undefined);
   await assert.rejects(ask({ stepId: 's-x' }), /^Error: Unknown step s-x for subject ma\.$/);
   await assert.rejects(

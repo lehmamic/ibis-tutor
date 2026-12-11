@@ -9,6 +9,7 @@ import { type DueWord, findSubject, listDueWords } from '../library.ts';
 export const listDueWordsArgs = {
   subjectId: z.string(),
   stepId: z.string().optional(),
+  goalId: z.string().optional(),
   topicId: z.string().optional(),
   limit: z.number().int().min(1).max(30).optional(),
 };
@@ -25,10 +26,10 @@ export class ListDueWordsQueryHandler implements RequestHandler<Input, DueWord[]
     this.deps = deps;
   }
 
-  async handle({ kidId, subjectId, stepId, topicId, limit }: Input): Promise<DueWord[]> {
-    const topicIds = await scopeFor(this.deps, kidId, subjectId, { stepId, topicId });
+  async handle({ kidId, subjectId, stepId, goalId, topicId, limit }: Input): Promise<DueWord[]> {
+    const scope = await scopeFor(this.deps, kidId, subjectId, { stepId, goalId, topicId });
     const [content, book] = await Promise.all([this.deps.record.read(kidId), this.deps.topics.read(kidId)]);
     const subject = findSubject(content, subjectId);
-    return listDueWords(content, book.list(), subject.id, this.deps.clock.today(), limit, topicIds);
+    return listDueWords(content, book.list(), subject.id, this.deps.clock.today(), limit, scope);
   }
 }

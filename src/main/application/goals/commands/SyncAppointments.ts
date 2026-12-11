@@ -33,7 +33,7 @@ export class SyncAppointmentsCommandHandler implements RequestHandler<Input, num
           kind: 'exam',
           appointmentId: a.id,
           targetDate: a.date,
-          topics: [],
+          scope: { topicIds: [] },
           status: 'active',
           created: this.deps.clock.now(),
         });

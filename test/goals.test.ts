@@ -145,12 +145,12 @@ test('an exam can be changed: the appointment moves along and steps after the ne
   const changed = await goals.updateGoal(
     KID,
     goal.id,
-    { title: 'Prüfung Unité 3', date: newDate, topics: ['Familie', 'Zahlen'] },
+    { title: 'Prüfung Unité 3', date: newDate, scope: { topicIds: [], limit: { text: 'nur Familie' } } },
     'kid',
   );
   assert.deepEqual(
-    [changed.title, changed.targetDate, changed.topics],
-    ['Prüfung Unité 3', newDate, ['Familie', 'Zahlen']],
+    [changed.title, changed.targetDate, changed.scope.limit],
+    ['Prüfung Unité 3', newDate, { text: 'nur Familie' }],
   );
   const [appointment] = await storage.readKidFile(KID, 'appointments.json', []);
   assert.deepEqual([appointment.title, appointment.date], ['Prüfung Unité 3', newDate]);
@@ -178,7 +178,7 @@ test('a goal can be deleted: its open steps and its exam appointment go away', a
   assert.match((await learning.takeEvents(KID)).at(-1)!.text, /deleted goal/);
 });
 
-test('what comes in an exam can be several longer lines', async () => {
+test("the kid's limit and exam aim are kept in the kid's words, cut to their length", async () => {
   await setUp();
   const long = 'Seiten 74–90: Wörter zur Familie, mon/ma/mes, Verben être und avoir im Präsens';
   const { goal } = await goals.addGoal(
@@ -188,14 +188,24 @@ test('what comes in an exam can be several longer lines', async () => {
       subject: 'fr',
       kind: 'exam',
       date: addDays(now, 10),
-      topics: [long, ...Array.from({ length: 20 }, (_, i) => 'Thema ' + i)],
+      aim: 'Ich kann alle Wörter. '.repeat(20),
+      scope: { topicIds: [], limit: { text: long.repeat(4) } },
     },
     'kid',
   );
-  assert.equal(goal.topics[0], long);
-  assert.equal(goal.topics.length, 15);
-  const changed = await goals.updateGoal(KID, goal.id, { topics: [long + ' und noch mehr'] }, 'kid');
-  assert.equal(changed.topics[0], long + ' und noch mehr');
+  assert.equal(goal.scope.limit?.text, long.repeat(4).slice(0, 200));
+  assert.equal(goal.aim?.length, 160);
+  const changed = await goals.updateGoal(
+    KID,
+    goal.id,
+    { aim: '', scope: { topicIds: [], limit: { text: long } } },
+    'kid',
+  );
+  assert.deepEqual([changed.aim, changed.scope.limit], [undefined, { text: long }]);
+  assert.match(
+    (await learning.takeEvents(KID)).at(-1)!.text,
+    /limit "Seiten.*…" \(open\) → limit "Seiten.*…" \(open\).*resolve_scope/,
+  );
 });
 
 test("the kid's time per day and how well it knows the topics are saved", async () => {
@@ -207,10 +217,11 @@ test("the kid's time per day and how well it knows the topics are saved", async 
       subject: 'fr',
       kind: 'exam',
       date: addDays(now, 10),
-      topics: ['Wörter Familie', 'mon, ma, mes'],
+      newTopics: ['Wörter Familie', 'mon, ma, mes'],
     },
     'kid',
   );
+  const [family, owns] = goal.scope.topicIds;
   await learning.takeEvents(KID);
   const day = schoolDay(2),
     later = schoolDay(4);
@@ -220,13 +231,8 @@ test("the kid's time per day and how well it knows the topics are saved", async 
     goals.planGoal(KID, goal.id, [{ date: day, minutes: 15, kind: 'practice', title: 'Üben' }]),
     /no time/,
   );
-  const levels = await goals.setTopicLevels(
-    KID,
-    goal.id,
-    { 'Wörter Familie': 'known', 'mon, ma, mes': 'new', Fremd: 'new' },
-    'kid',
-  );
-  assert.deepEqual(levels, { 'Wörter Familie': 'known', 'mon, ma, mes': 'new' });
+  const levels = await goals.setTopicLevels(KID, goal.id, { [family]: 'known', [owns]: 'new', Fremd: 'new' }, 'kid');
+  assert.deepEqual(levels, { [family]: 'known', [owns]: 'new' });
   const overview = (await goals.goalsOverview(KID)) as { goals: { topicLevels: object }[]; dayTimes: object };
   assert.deepEqual(overview.goals[0].topicLevels, levels);
   assert.deepEqual(overview.dayTimes, { [day]: 0, [later]: 40 });
@@ -245,16 +251,22 @@ test("a goal on topics: the fixed rule spreads them over the practice steps, oth
     { id: 'tp-m', subject: 'ma', name: 'Brüche', status: 'active', created: '2026-12-01' },
   ]);
   await assert.rejects(
-    goals.addGoal(KID, { title: 'X', subject: 'fr', kind: 'topic', topicIds: ['tp-m'] }, 'kid'),
+    goals.addGoal(KID, { title: 'X', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-m'] } }, 'kid'),
     /gibt es nicht mehr/,
   );
 
   const { goal, steps } = await goals.addGoal(
     KID,
-    { title: 'Test', subject: 'fr', kind: 'exam', date: addDays(now, 10), topicIds: ['tp-1', 'tp-old', 'tp-2'] },
+    {
+      title: 'Test',
+      subject: 'fr',
+      kind: 'exam',
+      date: addDays(now, 10),
+      scope: { topicIds: ['tp-1', 'tp-old', 'tp-2'] },
+    },
     'kid',
   );
-  assert.deepEqual(goal.topicIds, ['tp-1', 'tp-2']);
+  assert.deepEqual(goal.scope.topicIds, ['tp-1', 'tp-2']);
   const practice = steps.filter((s) => s.kind === 'practice');
   assert.ok(practice.length >= 2);
   assert.deepEqual([...new Set(practice.map((s) => s.topicId))].sort(), ['tp-1', 'tp-2'], 'practice steps take turns');
@@ -264,14 +276,14 @@ test("a goal on topics: the fixed rule spreads them over the practice steps, oth
   );
 
   const moved = await goals.updateGoal(KID, goal.id, { subject: 'ma' }, 'kid');
-  assert.equal(moved.topicIds, undefined);
+  assert.deepEqual(moved.scope.topicIds, []);
   assert.ok(
     (await storage.readKidFile(KID, 'plan.json', []))
       .filter((s) => s.goalId === goal.id)
       .every((s) => !s.topicId && s.subject === 'ma'),
   );
-  const back = await goals.updateGoal(KID, goal.id, { topicIds: ['tp-m'] }, 'kid');
-  assert.deepEqual(back.topicIds, ['tp-m']);
+  const back = await goals.updateGoal(KID, goal.id, { scope: { topicIds: ['tp-m'] } }, 'kid');
+  assert.deepEqual(back.scope.topicIds, ['tp-m']);
 });
 
 test("a step's topic is always one of its goal's topics; taking one away from the goal frees its steps, and Ibis hears of it", async () => {
@@ -283,7 +295,7 @@ test("a step's topic is always one of its goal's topics; taking one away from th
   ]);
   const { goal } = await goals.addGoal(
     KID,
-    { title: 'Test', subject: 'fr', kind: 'topic', topicIds: ['tp-1', 'tp-2'] },
+    { title: 'Test', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-1', 'tp-2'] } },
     'kid',
   );
   await assert.rejects(
@@ -306,7 +318,7 @@ test("a step's topic is always one of its goal's topics; taking one away from th
     "a new title keeps every step's topic",
   );
   await learning.takeEvents(KID);
-  await goals.updateGoal(KID, goal.id, { topicIds: ['tp-2'] }, 'kid');
+  await goals.updateGoal(KID, goal.id, { scope: { topicIds: ['tp-2'] } }, 'kid');
   assert.equal(await topicOf('Eins'), undefined, 'taken away from the goal: the step practises the whole subject');
   assert.equal(await topicOf('Zwei'), 'tp-2');
   assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(' '), /topicIds \[tp-1, tp-2\] → \[tp-2\]/);
@@ -330,7 +342,7 @@ test('the kid names a new topic in the goal form: it is made on saving, and only
       subject: 'fr',
       kind: 'exam',
       date: addDays(now, 10),
-      topicIds: ['tp-1'],
+      scope: { topicIds: ['tp-1'] },
       newTopics: ['Unité 3', 'unité 3', '  '],
     },
     'kid',
@@ -339,20 +351,25 @@ test('the kid names a new topic in the goal form: it is made on saving, and only
   const made = topics.find((t) => t.name === 'Unité 3')!;
   assert.equal(topics.length, 2, 'one new topic: doubles and empty names drop out');
   assert.equal(made.fromMaterial, undefined, 'the kid made it: Ibis never removes it as empty');
-  assert.deepEqual(goal.topicIds, ['tp-1', made.id]);
+  assert.deepEqual(goal.scope.topicIds, ['tp-1', made.id]);
   assert.match((await learning.takeEvents(KID)).map((e) => e.text).join(' '), /new topic\(s\) «Unité 3»/);
 
-  const changed = await goals.updateGoal(KID, goal.id, { topicIds: [], newTopics: ['unité 1', 'Wortschatz'] }, 'kid');
+  const changed = await goals.updateGoal(
+    KID,
+    goal.id,
+    { scope: { topicIds: [] }, newTopics: ['unité 1', 'Wortschatz'] },
+    'kid',
+  );
   const now2 = await storage.readKidFile(KID, 'topics.json', []);
   assert.equal(now2.length, 3);
-  assert.deepEqual(changed.topicIds, ['tp-1', now2.find((t) => t.name === 'Wortschatz')!.id]);
+  assert.deepEqual(changed.scope.topicIds, ['tp-1', now2.find((t) => t.name === 'Wortschatz')!.id]);
 
   const byIbis = await goals.addGoal(
     KID,
     { title: 'Y', subject: 'fr', kind: 'topic', newTopics: ['Erfunden'] },
     'ibis',
   );
-  assert.equal(byIbis.goal.topicIds, undefined);
+  assert.deepEqual(byIbis.goal.scope.topicIds, []);
   assert.equal((await storage.readKidFile(KID, 'topics.json', [])).length, 3);
 });
 
@@ -369,13 +386,13 @@ test('a typed name of a topic the goal has already counts once, also at the limi
   const ids = topics.map((t) => t.id);
   const { goal } = await goals.addGoal(
     KID,
-    { title: 'Voll', subject: 'fr', kind: 'topic', topicIds: ids, newTopics: ['unite 1'] },
+    { title: 'Voll', subject: 'fr', kind: 'topic', scope: { topicIds: ids }, newTopics: ['unite 1'] },
     'kid',
   );
-  assert.deepEqual(goal.topicIds, ids);
+  assert.deepEqual(goal.scope.topicIds, ids);
   assert.equal((await storage.readKidFile(KID, 'topics.json', [])).length, 10);
   await assert.rejects(
-    goals.updateGoal(KID, goal.id, { topicIds: ids, newTopics: ['Neu'] }, 'kid'),
+    goals.updateGoal(KID, goal.id, { scope: { topicIds: ids }, newTopics: ['Neu'] }, 'kid'),
     /höchstens 10 Themen/,
   );
   assert.equal((await storage.readKidFile(KID, 'topics.json', [])).length, 10);
@@ -394,18 +411,18 @@ test('a step opened again belongs to its goal as it is now: subject and topic fo
   ]);
   const { goal, steps } = await goals.addGoal(
     KID,
-    { title: 'Test', subject: 'fr', kind: 'topic', topicIds: ['tp-a', 'tp-b'] },
+    { title: 'Test', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-a', 'tp-b'] } },
     'kid',
   );
   const plan = await storage.readKidFile(KID, 'plan.json', []);
   plan[0].topicId = 'tp-a';
   await storage.writeKidFile(KID, 'plan.json', plan);
   await goals.updateStep(KID, steps[0].id, { status: 'done' }, 'kid');
-  await goals.updateGoal(KID, goal.id, { topicIds: ['tp-b'] }, 'kid');
+  await goals.updateGoal(KID, goal.id, { scope: { topicIds: ['tp-b'] } }, 'kid');
   let step = await goals.updateStep(KID, steps[0].id, { status: 'open' }, 'kid');
   assert.equal(step.topicId, undefined);
   await goals.updateStep(KID, steps[0].id, { status: 'done' }, 'kid');
-  await goals.updateGoal(KID, goal.id, { subject: 'ma', topicIds: ['tp-m'] }, 'kid');
+  await goals.updateGoal(KID, goal.id, { subject: 'ma', scope: { topicIds: ['tp-m'] } }, 'kid');
   step = await goals.updateStep(KID, steps[0].id, { status: 'open' }, 'kid');
   assert.equal(step.subject, 'ma');
 });

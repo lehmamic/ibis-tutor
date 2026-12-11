@@ -14,7 +14,7 @@ const goal = (over: Partial<GoalProps> = {}): GoalProps => ({
   kind: 'exam',
   targetDate: '2026-12-17',
   appointmentId: 'a1',
-  topics: [],
+  scope: { topicIds: [] },
   status: 'active',
   created: TODAY,
   ...over,
@@ -65,7 +65,7 @@ test('a step says what happened to it', () => {
 
 test('changing a goal moves its appointment, aligns its open steps and removes the ones on or after the new date', () => {
   const b = book({
-    goals: [goal({ topicIds: ['tp-1', 'tp-2'] })],
+    goals: [goal({ scope: { topicIds: ['tp-1', 'tp-2'] } })],
     plan: [
       step({ topicId: 'tp-1' }),
       step({ id: 's2', date: '2026-12-14', topicId: 'tp-2' }),
@@ -75,7 +75,7 @@ test('changing a goal moves its appointment, aligns its open steps and removes t
   });
   const g = b.goal('g1')!;
   b.changeGoal(g, { title: 'Test', subject: 'ma', topicIds: ['tp-2'], date: '2026-12-14' }, [], (goalNow, id) =>
-    (goalNow.topicIds ?? []).includes(id!) ? id : undefined,
+    (goalNow.scope.topicIds ?? []).includes(id!) ? id : undefined,
   );
   assert.deepEqual(b.appointment('a1'), { id: 'a1', type: 'exam', subject: 'ma', title: 'Test', date: '2026-12-14' });
   assert.deepEqual(

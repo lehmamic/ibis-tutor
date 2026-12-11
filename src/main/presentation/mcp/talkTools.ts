@@ -6,6 +6,7 @@ import { planGoalArgs, PlanGoalCommand } from '../../application/goals/commands/
 import { removeGoalArgs, RemoveGoalCommand } from '../../application/goals/commands/RemoveGoal.ts';
 import { updateGoalArgs, UpdateGoalCommand } from '../../application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand, updateStepArgs } from '../../application/goals/commands/UpdatePlanStep.ts';
+import { resolveScopeArgs, ResolveScopeQuery } from '../../application/goals/queries/ResolveScope.ts';
 import { askDaysArgs, AskDaysCommand } from '../../application/ibis/commands/AskDays.ts';
 import { askTopicsArgs, AskTopicsCommand } from '../../application/ibis/commands/AskTopics.ts';
 import {
@@ -54,7 +55,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_overview',
-    "Everything you need to start: the kid (with about: what the kid tells about itself), subjects with their topics (ids for start_practice), the mission of each subject in one sentence (null: none yet; missionPostponed: the day the kid said «Später») and its number of open gaps, learning goals with progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
+    "Everything you need to start: the kid (with about: what the kid tells about itself), subjects with their topics (ids for start_practice), the mission of each subject in one sentence (null: none yet; missionPostponed: the day the kid said «Später») and its number of open gaps, goals (exams and Vorhaben) with their aim, limit (limit.open: the kid's words are not resolved yet, resolve them with resolve_scope and update_goal), progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
     getOverviewArgs,
     (args) => ibis.send(GetTalkOverviewQuery, { ...own, args }),
   );
@@ -82,7 +83,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'add_goal',
-    'Add a learning goal: an exam (kind exam, needs date YYYY-MM-DD) or a topic to learn (kind topic, date optional). topicIds: the topics of the subject it is about (ids from get_overview); practice and worksheets for it stay inside them. topics: what comes in it, one line each. It gets a first plan by the fixed rule; change it with plan_goal.',
+    "Add a goal: an exam (Prüfung, kind exam, needs date YYYY-MM-DD; a Lernzielkontrolle or Voci test is an exam too) or a Vorhaben (kind topic, date optional). One subject per goal; several exams per subject are fine (the Gymi exam is one exam per subject). scope.topicIds: the topics it is about (ids from get_overview, finished topics too; none = the whole subject). scope.limit: the kid's own words for what is in it (text, e.g. «nur Voci S. 72–73») and what you resolved from them with resolve_scope: kinds (words, tasks), materialIds, tags. Send kinds, materialIds or tags only after the kid said yes to the result of resolve_scope; without them the limit stays open and practice uses the topics. A limit that matches nothing is refused: report the gap with note_gap. Practice, worksheets and list_tasks of the goal stay inside topics and limit. aim: the exam aim, one sentence in the kid's words that the app can check (e.g. «Am 12.12. kann ich alle 42 Wörter von S. 72–73 mit Begleiter schreiben»); propose it from the topics' objectives and the limit, no grade. It gets a first plan by the fixed rule; change it with plan_goal.",
     addGoalArgs,
     (a) => ibis.send(AddGoalCommand, { ...a, ...own }),
   );
@@ -103,9 +104,16 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'update_goal',
-    'Change a goal when the kid tells you (exam moved, other topics, new title). topicIds replaces the topics it is about. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.',
+    "Change a goal when the kid tells you (exam moved, other topics or limit, new aim or title). scope replaces the topics and, when it has limit, the limit (limit.text '' removes it; new words without kinds, materialIds or tags make it open again). Only send a resolution after the kid said yes to resolve_scope. aim '' removes the aim. For an exam the appointment moves along; open steps on or after a new exam date are removed, so call plan_goal afterwards.",
     updateGoalArgs,
     (a) => ibis.send(UpdateGoalCommand, { ...a, ...own }),
+  );
+
+  tool(
+    'resolve_scope',
+    "Show what a scope hits before you save it with add_goal or update_goal; saves nothing. subjectId and scope (topicIds, limit with the kid's text and your guess of kinds, materialIds, tags). Returns words and tasks it holds, the materials and tags hit, candidates (all materials and tags of the topics with counts, to map the kid's words such as «S. 72–73» to a material title), and gaps: materialIds and tags that match nothing, unknownMaterialIds, empty. Tell the kid the result with say and options, e.g. «Das sind 42 Wörter aus ‹Vocabulaire S. 72/73›. Stimmt das?» and save it only after the yes. A part of the kid's words with no material (e.g. «S. 74») is a gap: note_gap and tell the kid; never widen to the whole topic instead.",
+    resolveScopeArgs,
+    (a) => ibis.send(ResolveScopeQuery, { ...a, ...own }),
   );
 
   tool(
@@ -120,7 +128,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'plan_goal',
-    "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none).",
+    "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, homework. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none). Every step stays inside its goal's limit.",
     planGoalArgs,
     (a) => ibis.send(PlanGoalCommand, { ...a, ...own }),
   );
@@ -134,21 +142,21 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'list_tasks',
-    "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics) – use it for a sheet of a step. topicId: only the tasks of that topic.",
+    "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics, always inside the goal's limit) – use it for a sheet of a step. goalId: only what the goal's scope holds (topics and limit). topicId: only the tasks of that topic.",
     listTasksArgs,
     (args) => ibis.send(ListTasksQuery, { ...args, ...own }),
   );
 
   tool(
     'list_due_words',
-    'Flashcard words of a subject that are due today (spaced repetition). stepId or topicId: only the words of what that step practises, or of that topic.',
+    "Flashcard words of a subject that are due today (spaced repetition). stepId, goalId or topicId: only the words of what that step or goal practises (inside the goal's limit), or of that topic.",
     listDueWordsArgs,
     (args) => ibis.send(ListDueWordsQuery, { ...args, ...own }),
   );
 
   tool(
     'create_worksheet',
-    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. What it may hold: a step's sheet only tasks of what the step practises (its topic, else its goal's topics; list_tasks with stepId), a goal's free sheet only tasks of the goal's topics; a goal without topics, the whole subject. topicId: the topic a free sheet is about (else the one all its tasks come from). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. What it may hold: a step's sheet only tasks of what the step practises (its topic, else its goal's topics; list_tasks with stepId), a goal's free sheet only tasks of the goal's scope (topics and limit; list_tasks with goalId); a goal without topics and limit, the whole subject. topicId: the topic a free sheet is about (else the one all its tasks come from). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
     createWorksheetArgs,
     (args) => ibis.send(CreateIbisWorksheetCommand, { ...own, args }),
   );
@@ -179,7 +187,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'start_practice',
-    "Start a practice session with Ibis. Give the stepId of a plan step (best: it practises the step's topic, else its goal's topics), or a goalId (the goal's topics mixed, the whole subject when it has none), or a topicId (only that topic), or a subjectId. When the step's topics have nothing to practise yet, the start fails: tell the kid; only if the kid wants to practise the whole subject instead, start again with wholeSubject true. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
+    "Start a practice session with Ibis. Give the stepId of a plan step (best: it practises the step's topic, else its goal's topics), or a goalId (the goal's scope: its topics mixed, inside its limit; the whole subject when it has neither), or a topicId (only that topic), or a subjectId. When the step's topics have nothing to practise yet, the start fails: tell the kid; only if the kid wants to practise the whole subject instead, start again with wholeSubject true. mode test: a practice test on screen (no hints, solutions at the end). The panel then belongs to the practice; you hear back when it is finished.",
     startPracticeArgs,
     (args) => ibis.send(StartPracticeFromTalkCommand, { ...own, args }),
   );

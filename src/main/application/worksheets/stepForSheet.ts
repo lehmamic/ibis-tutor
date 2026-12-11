@@ -1,6 +1,6 @@
 import type { Task } from '../../domain/content/types.ts';
 import type { GoalProps, PlanStepProps } from '../../domain/goals/types.ts';
-import { inScope, oneTopic, practiceScope } from '../../domain/topics/scope.ts';
+import { inTopics, oneTopic, practiceScope } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import { pickStep } from '../../domain/worksheets/pickStep.ts';
 import { sheetTaskTopics } from '../../domain/worksheets/sheetTopic.ts';
@@ -21,8 +21,8 @@ export function stepForSheet(
       topics,
       step,
       goals.find((g) => g.id === step.goalId),
-    );
-    return { step, scope, holdsAll: taskTopics.every((id) => inScope(topics, scope, id)), oneTopicSheet };
+    ).topicIds;
+    return { step, scope, holdsAll: taskTopics.every((id) => inTopics(topics, scope, id)), oneTopicSheet };
   });
   return pickStep(sheet, candidates, taken);
 }

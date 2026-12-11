@@ -88,7 +88,7 @@ export class MaterialEntry extends Entity {
   correct(change: MaterialChange, ctx: CorrectionContext): Correction {
     const job = this.#changeable(ctx.by);
     if (change.goalId && !ctx.goals.goal(change.goalId))
-      throw new KidError('Dieses Lernziel gibt es nicht mehr. Lade die Seite neu.');
+      throw new KidError('Dieses Ziel gibt es nicht mehr. Lade die Seite neu.');
     const approved = job.status === 'approved';
 
     let subject = change.subject !== undefined ? ctx.subjects.byId(change.subject) : undefined;

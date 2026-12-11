@@ -18,12 +18,20 @@ export type Goal = {
   kind: 'exam' | 'topic';
   appointmentId?: string;
   targetDate?: string;
-  topics: string[];
-  topicIds?: string[];
+  aim?: string;
+  scope: GoalScope;
   topicLevels?: Record<string, TopicLevel>;
   status: 'active' | 'done' | 'dropped';
   created: string;
 };
+
+export type LimitKind = 'words' | 'tasks';
+
+export type ScopeLimit = { text: string; kinds?: LimitKind[]; materialIds?: string[]; tags?: string[] };
+
+export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
+
+export type GoalScopeInput = { topicIds: string[]; limit?: { text: string } };
 
 export type TopicLevel = 'known' | 'unsure' | 'new';
 

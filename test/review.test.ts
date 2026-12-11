@@ -152,7 +152,7 @@ test('I5: exam goals whose date is over are finished at start', async () => {
       subject: 'ma',
       kind: 'exam',
       targetDate: addDays(today(), -2),
-      topics: [],
+      scope: { topicIds: [] },
       status: 'active',
       created: '2026-01-01',
     },

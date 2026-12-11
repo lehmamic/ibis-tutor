@@ -3,7 +3,9 @@ import { test } from 'node:test';
 
 import {
   goalLevels,
+  inLimit,
   inScope,
+  inTopics,
   liveLevels,
   liveScope,
   practiceScope,
@@ -12,6 +14,7 @@ import {
   scopeItems,
   scopeWays,
   subjectScope,
+  WHOLE_SUBJECT,
 } from './scope.ts';
 
 const topics = [
@@ -26,37 +29,69 @@ const items = [
   { id: '2', subject: 'fr', topicId: 'tp-old' },
   { id: '3', subject: 'fr' },
   { id: '4', subject: 'ma', topicId: 'tp-m' },
-  { id: '5', subject: 'fr', topicId: 'tp-b' },
+  { id: '5', subject: 'fr', topicId: 'tp-b', materialId: 'm-1' },
 ];
 
+const g = (topicIds: string[], extra: object = {}) => ({ scope: { topicIds }, ...extra });
+
 test("the scope: a step's own topic, else its goal's topics, else the whole subject", () => {
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-a' }, { topicIds: ['tp-a', 'tp-b'] }), ['tp-a']);
-  assert.deepEqual(practiceScope(topics, {}, { topicIds: ['tp-a', 'tp-b'] }), ['tp-a', 'tp-b']);
-  assert.deepEqual(practiceScope(topics, undefined, { topicIds: ['tp-b'] }), ['tp-b']);
-  assert.deepEqual(practiceScope(topics, {}, {}), []);
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-old' }, { topicIds: ['tp-a', 'tp-b'] }), ['tp-a']);
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-a' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a'] });
+  assert.deepEqual(practiceScope(topics, {}, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a', 'tp-b'] });
+  assert.deepEqual(practiceScope(topics, undefined, g(['tp-b'])), { topicIds: ['tp-b'] });
+  assert.deepEqual(practiceScope(topics, {}, {}), { topicIds: [] });
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-old' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a'] });
 });
 
 test('a goal practises only topics of its own subject', () => {
-  assert.deepEqual(practiceScope(topics, undefined, { subject: 'fr', topicIds: ['tp-a', 'tp-m'] }), ['tp-a']);
+  assert.deepEqual(practiceScope(topics, undefined, g(['tp-a', 'tp-m'], { subject: 'fr' })), { topicIds: ['tp-a'] });
 });
 
 test("a step whose topic is gone practises its goal's topics, never the whole subject by itself", () => {
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-gone' }, { topicIds: ['tp-a', 'tp-b'] }), ['tp-a', 'tp-b']);
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-gone' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a', 'tp-b'] });
+});
+
+test("a step keeps its goal's resolved limit; an open limit (only the kid's words) narrows nothing yet", () => {
+  const limited = { scope: { topicIds: ['tp-a', 'tp-b'], limit: { text: 'nur Voci', kinds: ['words' as const] } } };
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-b' }, limited), {
+    topicIds: ['tp-b'],
+    limit: { kinds: ['words'] },
+  });
+  const open = { scope: { topicIds: ['tp-a'], limit: { text: 'nur Voci' } } };
+  assert.deepEqual(practiceScope(topics, undefined, open), { topicIds: ['tp-a'] });
+});
+
+test('a limit: all its filters must hold, one value of a filter is enough; a task made from a word counts as a word', () => {
+  const word = { topicId: 'tp-a', materialId: 'm-1', topic: 'Familie' };
+  assert.equal(inLimit(undefined, word, 'word'), true);
+  assert.equal(inLimit({ kinds: ['words'] }, word, 'word'), true);
+  assert.equal(inLimit({ kinds: ['words'] }, word, 'task'), false);
+  assert.equal(inLimit({ kinds: ['words'] }, { ...word, wordId: 'w-1' }, 'task'), true);
+  assert.equal(inLimit({ materialIds: ['m-2', 'm-1'] }, word, 'word'), true);
+  assert.equal(inLimit({ materialIds: ['m-2'] }, word, 'word'), false);
+  assert.equal(inLimit({ tags: ['familie'] }, word, 'word'), true, 'tags match without case');
+  assert.equal(inLimit({ kinds: ['words'], tags: ['Zahlen'] }, word, 'word'), false);
+  assert.equal(inLimit({ materialIds: [] }, word, 'word'), false, 'a broken, empty filter matches nothing');
 });
 
 test('a scope holds its items, merged ids included', () => {
-  assert.deepEqual(scopeItems(topics, 'fr', ['tp-a'], items), [items[0], items[1]]);
-  assert.deepEqual(scopeItems(topics, 'fr', ['tp-old'], items), [items[0], items[1]]);
+  const s = (topicIds: string[]) => ({ topicIds });
+  assert.deepEqual(scopeItems(topics, 'fr', s(['tp-a']), items, 'task'), [items[0], items[1]]);
+  assert.deepEqual(scopeItems(topics, 'fr', s(['tp-old']), items, 'task'), [items[0], items[1]]);
   assert.deepEqual(liveScope(topics, ['tp-old', 'tp-a', 'tp-gone']), ['tp-a']);
-  assert.deepEqual(scopeItems(topics, 'fr', ['tp-a', 'tp-b'], items), [items[0], items[1], items[4]]);
+  assert.deepEqual(scopeItems(topics, 'fr', s(['tp-a', 'tp-b']), items, 'task'), [items[0], items[1], items[4]]);
+  assert.deepEqual(
+    scopeItems(topics, 'fr', { topicIds: ['tp-a', 'tp-b'], limit: { materialIds: ['m-1'] } }, items, 'task'),
+    [items[4]],
+  );
 });
 
 test('the scope is never widened by itself: too few items stay too few; only no scope is the whole subject', () => {
-  assert.deepEqual(scopeItems(topics, 'fr', ['tp-m'], items), []);
-  assert.deepEqual(scopeItems(topics, 'fr', [], items), [items[0], items[1], items[2], items[4]]);
-  assert.equal(inScope(topics, ['tp-a'], undefined), false);
-  assert.equal(inScope(topics, [], undefined), true);
+  assert.deepEqual(scopeItems(topics, 'fr', { topicIds: ['tp-m'] }, items, 'task'), []);
+  assert.deepEqual(scopeItems(topics, 'fr', WHOLE_SUBJECT, items, 'task'), [items[0], items[1], items[2], items[4]]);
+  assert.deepEqual(scopeItems(topics, 'fr', { topicIds: [], limit: { kinds: ['words'] } }, items, 'task'), []);
+  assert.equal(inTopics(topics, ['tp-a'], undefined), false);
+  assert.equal(inTopics(topics, [], undefined), true);
+  assert.equal(inScope(topics, { topicIds: [], limit: { tags: ['x'] } }, {}, 'task'), false);
 });
 
 test('enough in a scope: a sheet needs 4 tasks, the flashcards a word, the screen one task or word', () => {
@@ -81,13 +116,10 @@ test('levels follow merges: a level of a merged topic counts for the one it went
 test("a goal's levels: only for the topics it is about now", () => {
   const levels = { 'tp-old': 'new', 'tp-b': 'known', 'tp-m': 'unsure' };
   assert.deepEqual(
-    goalLevels(topics, { topicIds: ['tp-a'], topicLevels: levels }),
+    goalLevels(topics, { scope: { topicIds: ['tp-a'] }, topicLevels: levels }),
     { 'tp-a': 'new' },
     'tp-b and tp-m are no longer on the goal',
   );
-  assert.deepEqual(goalLevels(topics, { topics: ['Wörter'], topicLevels: { Wörter: 'new', Weg: 'known' } }), {
-    Wörter: 'new',
-  });
 });
 
 test('a thin way offers the whole subject only when the subject has enough', () => {
@@ -100,7 +132,7 @@ test('a thin way offers the whole subject only when the subject has enough', () 
   const ways = scopeWays(
     topics,
     'fr',
-    ['tp-a'],
+    { topicIds: ['tp-a'] },
     { sheet: 'sheet', flashcards: 'flashcards', mixed: 'mixed' },
     tasks,
     words,
@@ -108,7 +140,16 @@ test('a thin way offers the whole subject only when the subject has enough', () 
   assert.deepEqual(ways.sheet, { thin: true, widen: false });
   assert.deepEqual(ways.flashcards, { thin: true, widen: true });
   assert.deepEqual(ways.mixed, { thin: false, widen: false });
-  assert.deepEqual(scopeWays(topics, 'fr', [], { sheet: 'sheet' }, tasks, words).sheet, { thin: false, widen: false });
+  assert.deepEqual(
+    scopeWays(topics, 'fr', { topicIds: ['tp-b'], limit: { kinds: ['words'] } }, { mixed: 'mixed' }, tasks, words)
+      .mixed,
+    { thin: true, widen: true },
+    'a limit to words leaves no tasks for a mixed practice',
+  );
+  assert.deepEqual(scopeWays(topics, 'fr', WHOLE_SUBJECT, { sheet: 'sheet' }, tasks, words).sheet, {
+    thin: false,
+    widen: false,
+  });
 });
 
 test('two ids are the same topic when they lead to the same live topic', () => {

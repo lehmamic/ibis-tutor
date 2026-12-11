@@ -14,7 +14,15 @@ export type MaterialPrompt = {
   context: {
     subjects: { id: string; name: string }[];
     topics: { id: string; subject: string; name: string; done?: true }[];
-    goals: { id: string; title: string; subject: string; date?: string; topicIds?: string[]; notes?: string[] }[];
+    goals: {
+      id: string;
+      title: string;
+      subject: string;
+      date?: string;
+      topicIds?: string[];
+      limit?: string;
+      aim?: string;
+    }[];
   };
   files: string[];
 };
@@ -55,13 +63,15 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
         })),
         goals: goals.map((g) => {
           // Why `all`, not the live topics: a merged id must lead on to the topic it went into.
-          const topicIds = liveScope(all, g.topicIds ?? []);
+          const topicIds = liveScope(all, g.scope.topicIds);
           return {
             id: g.id,
             title: g.title,
             subject: g.subject,
             date: g.targetDate,
-            ...(topicIds.length ? { topicIds } : { notes: g.topics }),
+            ...(topicIds.length ? { topicIds } : {}),
+            ...(g.scope.limit ? { limit: g.scope.limit.text } : {}),
+            ...(g.aim ? { aim: g.aim } : {}),
           };
         }),
       },

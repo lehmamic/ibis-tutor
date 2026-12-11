@@ -6,6 +6,7 @@ import { topics } from './005-topics.ts';
 import { sheetTopics } from './006-sheet-topics.ts';
 import { materialFiles } from './007-material-files.ts';
 import { profileAbout } from './008-profile-about.ts';
+import { goalScope } from './009-goal-scope.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -17,6 +18,7 @@ export const MIGRATIONS: Migration[] = [
   sheetTopics,
   materialFiles,
   profileAbout,
+  goalScope,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

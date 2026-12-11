@@ -17,8 +17,7 @@ const goal = (id: string, topicIds: string[]): GoalProps => ({
   title: id,
   subject: 'fr',
   kind: 'topic',
-  topics: [],
-  topicIds,
+  scope: { topicIds },
   status: 'active',
   created: TODAY,
 });
