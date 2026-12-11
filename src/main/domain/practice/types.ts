@@ -1,3 +1,4 @@
+import type { Representation } from '../representations/types.ts';
 import type { ResolvedLimit } from '../topics/types.ts';
 
 export type QuestionPart = string | { big: string; lang?: string };
@@ -7,13 +8,14 @@ export type PracticeTask = {
   subject: string;
   topic: string;
   level: number;
-  kind: 'choice' | 'word' | 'number';
+  kind: 'choice' | 'word' | 'number' | 'representation';
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
   explain: string;
   hint: string;
   graphic?: { type: 'svg'; svg: string; alt: string };
+  representation?: Representation;
   wordId?: string;
   topicId?: string;
   strict?: FormKind[];
@@ -24,7 +26,14 @@ export type FormKind = 'capital' | 'ligature' | 'punctuation' | 'spacing';
 export type DiffPart = { text: string; mark?: true };
 export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
 
-export type CheckResult = { ok: boolean; tag?: string; hint?: string; note?: string; diff?: TextDiff };
+export type CheckResult = {
+  ok: boolean;
+  tag?: string;
+  hint?: string;
+  note?: string;
+  diff?: TextDiff;
+  fields?: string[];
+};
 export type Attempt = CheckResult & { answer: string };
 
 export type Run = {

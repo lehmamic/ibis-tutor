@@ -1,0 +1,104 @@
+{
+  "template": {
+    "name": "Uhr lesen oder stellen",
+    "size": [72, 84],
+    "alt": "Analoge Uhr mit den Zahlen 1 bis 12 und 60 Minutenstrichen. {mode == 'lesen' ? 'Die Zeiger zeigen eine Uhrzeit. Darunter zwei Felder für Stunden und Minuten.' : 'Die Uhr hat noch keine Zeiger. Du stellst den Stunden- und den Minutenzeiger.'}",
+    "params": {
+      "h": { "type": "number", "min": 1, "max": 12, "step": 1 },
+      "m": { "type": "number", "min": 0, "max": 55, "step": 5 },
+      "mode": { "type": "text", "max": 8, "options": ["lesen", "stellen"] }
+    },
+    "let": {
+      "hourAngle": "(h % 12) * 30 + m / 2",
+      "minuteAngle": "m * 6",
+      "mm": "(m < 10 ? '0' : '')"
+    },
+    "draw": [
+      { "type": "circle", "center": [36, 36], "r": 32, "width": 0.7 },
+      {
+        "type": "group",
+        "at": [36, 36],
+        "items": [
+          {
+            "type": "line",
+            "repeat": { "count": 60, "rotate": 6 },
+            "from": [0, -32],
+            "to": [0, "k % 5 == 0 ? -27.5 : -30"],
+            "width": "k % 5 == 0 ? 0.7 : 0.3"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "repeat": { "count": 12 },
+        "at": ["36 + 22.5 * sin((k + 1) * 30)", "36 - 22.5 * cos((k + 1) * 30) + 1.8"],
+        "text": "{k + 1}",
+        "size": 5
+      },
+      {
+        "type": "line",
+        "if": "mode == 'lesen'",
+        "from": [36, 36],
+        "to": ["36 + 15 * sin(hourAngle)", "36 - 15 * cos(hourAngle)"],
+        "width": 1.6
+      },
+      {
+        "type": "line",
+        "if": "mode == 'lesen'",
+        "from": [36, 36],
+        "to": ["36 + 25 * sin(minuteAngle)", "36 - 25 * cos(minuteAngle)"],
+        "width": 0.9
+      },
+      { "type": "circle", "center": [36, 36], "r": 1.2, "fill": "ink" },
+      { "type": "text", "if": "mode == 'lesen'", "at": [36, 79.5], "text": ":", "size": 5, "bold": true }
+    ],
+    "answers": [
+      {
+        "type": "input",
+        "if": "mode == 'lesen'",
+        "id": "stunden",
+        "label": "Stunden",
+        "kind": "word",
+        "at": [27, 78],
+        "width": 13,
+        "answer": "{h}|{h + 12 == 24 ? 0 : h + 12}",
+        "solution": "{h}:{mm}{m}"
+      },
+      {
+        "type": "input",
+        "if": "mode == 'lesen'",
+        "id": "minuten",
+        "label": "Minuten",
+        "kind": "number",
+        "at": [45, 78],
+        "width": 13,
+        "answer": "m",
+        "solution": "{m} Minuten"
+      },
+      {
+        "type": "pointer",
+        "if": "mode == 'stellen'",
+        "id": "stundenzeiger",
+        "label": "Stundenzeiger",
+        "center": [36, 36],
+        "length": 15,
+        "snap": 15,
+        "tolerance": 7.5,
+        "answer": "hourAngle",
+        "solution": "Stundenzeiger für {h}:{mm}{m}"
+      },
+      {
+        "type": "pointer",
+        "if": "mode == 'stellen'",
+        "id": "minutenzeiger",
+        "label": "Minutenzeiger",
+        "center": [36, 36],
+        "length": 25,
+        "snap": 6,
+        "answer": "minuteAngle",
+        "solution": "Minutenzeiger auf {m} Minuten"
+      }
+    ]
+  },
+  "values": { "h": 3, "m": 30, "mode": "lesen" }
+}

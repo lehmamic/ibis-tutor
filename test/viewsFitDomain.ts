@@ -8,6 +8,7 @@ import type * as DomainKids from '../src/main/domain/kids/types.ts';
 import type * as DomainMaterial from '../src/main/domain/material/types.ts';
 import type * as DomainPractice from '../src/main/domain/practice/types.ts';
 import type * as DomainRecords from '../src/main/domain/records/types.ts';
+import type * as DomainRepresentations from '../src/main/domain/representations/types.ts';
 import type * as DomainTopics from '../src/main/domain/topics/types.ts';
 import type * as DomainWorksheets from '../src/main/domain/worksheets/types.ts';
 import type * as DomainWorkspace from '../src/main/domain/workspace/types.ts';
@@ -17,6 +18,7 @@ import type * as ViewGoals from '../src/shared/views/goals.ts';
 import type * as ViewKids from '../src/shared/views/kids.ts';
 import type * as ViewMaterial from '../src/shared/views/material.ts';
 import type * as ViewPractice from '../src/shared/views/practice.ts';
+import type * as ViewRepresentations from '../src/shared/views/representations.ts';
 import type * as ViewTopics from '../src/shared/views/topics.ts';
 import type * as ViewWorksheets from '../src/shared/views/worksheets.ts';
 import type * as ViewWorkspace from '../src/shared/views/workspace.ts';
@@ -30,6 +32,8 @@ export const fits: true[] = [
   true as Same<DomainKids.Session, ViewKids.Session>,
   true as Same<DomainContent.Word, ViewContent.Word>,
   true as Same<DomainContent.Task, ViewContent.Task>,
+  true as Same<DomainRepresentations.Representation, ViewRepresentations.Representation>,
+  true as Same<DomainRepresentations.KidScene, ViewRepresentations.KidScene>,
   true as Same<DomainPractice.TextDiff, ViewPractice.TextDiff>,
   true as Same<DomainMaterial.MaterialFile, ViewMaterial.MaterialFile>,
   true as Same<DomainMaterial.MaterialEntry, ViewMaterial.MaterialEntry>,

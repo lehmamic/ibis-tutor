@@ -13,6 +13,19 @@
         "Item 2 has read exactly die maus (small m kept) and is not unsure",
         "Item 3 has read exactly der Baum and is not unsure"
       ]
+    },
+    {
+      "id": 2,
+      "name": "figure-fields-as-json",
+      "prompt": "Read the filled-in worksheet in the photo evals/files/sheet-number-line.png. Tasks on the sheet: [{\"n\":1,\"question\":\"Welche Zahl zeigt der Pfeil? Schreib sie in das Kästchen.\",\"kind\":\"representation\",\"fields\":[{\"id\":\"p1\",\"label\":\"Pfeil 2\",\"kind\":\"number\"},{\"id\":\"p2\",\"label\":\"Pfeil 3\",\"kind\":\"number\"},{\"id\":\"p3\",\"label\":\"Pfeil 4\",\"kind\":\"number\"},{\"id\":\"p4\",\"label\":\"Pfeil 5\",\"kind\":\"number\"},{\"id\":\"p5\",\"label\":\"Pfeil 6\",\"kind\":\"number\"}]}]. Sheet code: K7P. Answer with the JSON of the skill.",
+      "expected_output": "JSON with code K7P and one item n 1 whose read is a JSON object (as a string) of field id to what is written: p1 2.7, p2 3.3, p3 4.5, p4 5.3, p5 empty or left out. The wrong 3.3 is read as written, not corrected; the printed example 1.5 is not a field.",
+      "files": ["evals/files/sheet-number-line.png"],
+      "assertions": [
+        "The answer is valid JSON with code K7P",
+        "Item 1 read parses as a JSON object keyed by the field ids",
+        "p1 is 2.7, p2 is 3.3, p3 is 4.5, p4 is 5.3",
+        "p5 is empty or missing, and 1.5 does not appear as a field"
+      ]
     }
   ]
 }

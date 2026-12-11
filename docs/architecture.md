@@ -625,6 +625,35 @@ Handing a sheet back:
    - A mixed sheet first ticks off a mixed step (`stepForSheet`, rule in `domain/worksheets/pickStep.ts`).
    - If no step fits, it counts as an extra exercise.
 
+### Representations
+
+Figures in tasks are data, not code and not SVG ([ADR-015](adr/015-representations-are-data.md)). The language is described for Claude in `claude-plugin/skills/representations/references/language.md`.
+
+```mermaid
+flowchart LR
+  C[Claude: template + values] --> T[cleanTemplate]
+  T --> R[resolveRepresentation]
+  R --> S[Scene: primitives + fields with answers]
+  S --> K[kidScene: no answers before the end]
+  K --> UI[renderer: Representation.tsx]
+  K --> P[print: sceneSvg.ts, size in mm]
+  S --> A[checkFigure in the main process]
+```
+
+| Step | Where | What |
+|---|---|---|
+| Check | `domain/representations/template.ts`, `TemplateCleaner.ts`, `templateRules.ts` | Rebuilds a template from known keys only; refuses unknown blocks, markup in texts and expressions that are not arithmetic. |
+| Expressions | `domain/representations/expression.ts` and its parser and evaluator | A fixed set of operators and functions, with limits on length, depth and steps. |
+| Resolve | `domain/representations/resolve.ts`, `SceneResolver.ts`, `geometry.ts` | Checks the values against the params and computes exact primitives in mm and the answer fields with their expected answers. |
+| Check answers | `domain/representations/checkFigure.ts`, `domain/practice/checkTaskAnswer.ts` | The kid's answer is a JSON object from field id to value; numbers, words and fractions use the same checks as other tasks. |
+| Show | `application/practice/view.ts`, `application/ibis/practiceView.ts` | Send `kidScene`, which carries solutions only once the task is over. |
+| Draw | `renderer/src/components/representation/`, `infrastructure/worksheets/sceneSvg.ts` | Both draw the same primitives; the print keeps the size in mm. |
+
+- A task whose template has answer blocks has kind `representation`; its `solutions` are computed (`solutionLine`).
+- A variant keeps the template and gets new `values` (`makeVariant`).
+- A task saved with the older `graphic` (free SVG) still shows it; Claude can no longer send one.
+- The pattern templates in `claude-plugin/skills/representations/references/examples/` are tested in `test/representationExamples.test.ts`.
+
 ### Crash safety
 
 Nothing is left hanging:
@@ -656,6 +685,7 @@ Nothing is left hanging:
 | `ibis:teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
 | `ibis:teach-in-ibis` | how `teach` runs in Ibis: which tool stands for which file of `teach`, mission questions for a kid, explain only from sources, learning records only with evidence |
 | `ibis:solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |
+| `ibis:representations` | rebuild figures from material as templates in the representation language ([Representations](#representations)) |
 
 - `companion` and `practice-session` load `ibis:teach` first and `ibis:teach-in-ibis` right after it. When the two disagree, `teach-in-ibis` wins.
 - `test/skillTools.test.ts` checks that every tool a skill names exists in its kind of session.
@@ -935,7 +965,8 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 | Area | Rule |
 |---|---|
 | Separate worlds | The renderer runs with `contextIsolation` and `sandbox`. It can only call the functions in `window.ibis`. |
-| Input checks | The main process checks IDs, file names and images. An SVG from Claude is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`. |
+| Input checks | The main process checks IDs, file names and images. A stored SVG (avatars, older task graphics) is checked with `safeSvg` (no scripts, no links) and only shown as an `<img>`. |
+| Figures from Claude | Claude sends no SVG for tasks, only representation templates. The domain rebuilds them from known keys, refuses markup in texts and unknown formula commands, and limits blocks, repeats and calculation steps per figure. Formulas are rendered by KaTeX as MathML with `trust: false` ([Representations](#representations)). |
 | Content Security Policy | In the packaged app, the page may only load its own code. |
 
 ### Parents' lock

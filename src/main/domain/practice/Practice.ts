@@ -10,7 +10,7 @@ import {
   type ScopeItem,
   type TopicProps,
 } from '../topics/types.ts';
-import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
+import { checkTaskAnswer, unansweredHint } from './checkTaskAnswer.ts';
 import type { PracticeFinished, PracticeInterrupted } from './events.ts';
 import { type RepeatStart, repeatStart } from './repeatStart.ts';
 import type {
@@ -304,8 +304,9 @@ export class Practice extends Entity {
       shownId: run?.shownId ?? '',
     };
     if (this.#done || !run || isOver(run, this.tries)) return { ...none, over: true };
-    if (run.task.kind !== 'choice' && !given.trim()) return { ...none, hint: WRITE_SOMETHING, over: false };
-    const result = checkAnswer(run.task, given);
+    const unanswered = unansweredHint(run.task, given);
+    if (unanswered !== null) return { ...none, hint: unanswered, over: false };
+    const result = checkTaskAnswer(run.task, given);
     run.attempts.push({ ...result, answer: given });
     const over = isOver(run, this.tries);
     const outcome: AnswerOutcome = {

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { sheetTask } from '../../../../test/fakes/worksheets.ts';
 import { eventText } from '../../infrastructure/events/eventText.ts';
 import { KidError } from '../KidError.ts';
+import { cleanTemplate } from '../representations/template.ts';
 import type { WorksheetRecord } from './types.ts';
 import { freeCode, Worksheet } from './Worksheet.ts';
 
@@ -176,4 +177,24 @@ test('a small form slip on a sheet counts as right, keeps its tag and note, and 
   const [event] = sheet.takeEvents();
   assert.deepEqual((event as { formNotes?: unknown }).formNotes, [{ n: 1, note: 'Achte noch auf die Leerschläge.' }]);
   assert.match(eventText(event) ?? '', /Task 1 counted as right with a small form slip/);
+});
+
+test('a figure read as a JSON object counts like the same JSON as text', () => {
+  const representation = {
+    template: cleanTemplate({
+      name: 'T',
+      size: [40, 20],
+      alt: 'Bild',
+      draw: [{ type: 'line', from: [0, 10], to: [40, 10] }],
+      answers: [{ type: 'input', id: 'a', at: [20, 5], kind: 'number', answer: '2 * 3' }],
+    }),
+    values: {},
+  };
+  const figure = sheetTask(1, { kind: 'representation', solutions: ['a = 6'], representation });
+  const sheet = Worksheet.restore(KID, {
+    ...record({ tasks: [figure, ...[2, 3, 4].map((i) => sheetTask(i))] }),
+    status: 'returned',
+  });
+  const [first] = sheet.read({ code: 'A2B', items: [{ n: 1, read: { a: '6' } }] });
+  assert.deepEqual([first.read, first.correct], ['{"a":"6"}', true]);
 });

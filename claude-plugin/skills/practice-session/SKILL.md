@@ -96,7 +96,8 @@ In Mathe, load `ibis:solve-math-rigorously` and work in its modes `primary-schoo
 
 - Only variants of approved tasks. No new topics, no new words, no content from your own knowledge. New material comes only through the parents.
 - Same `kind` as the task they are based on. For `choice`, the right answer must be one of the `choices`.
-- Variants never have a picture. Do not make a variant of a task whose question only works with its picture.
+- A task with a figure (`figure` in `list_tasks`) keeps its figure: pass new `values` for its `params` (within their ranges) and leave `solutions` out; the app computes them. Check the new answers before you show the variant.
+- A task with an old drawn picture (`hasPicture` without `figure`) has no variants. Do not make a variant of it.
 
 ## Rules
 

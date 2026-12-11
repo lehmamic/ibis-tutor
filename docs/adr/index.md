@@ -20,3 +20,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-012](012-one-mission-per-subject.md) | One mission per subject, exams are stages | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-013](013-app-feedback-raises-no-events.md) | App feedback raises no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-014](014-job-progress-cancel-and-file-fixes-raise-no-events.md) | Job progress, cancel and file fixes raise no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-015](015-representations-are-data.md) | Representations are data in a restricted language, no types in code and no free SVG | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

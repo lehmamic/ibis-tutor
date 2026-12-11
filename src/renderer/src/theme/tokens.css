@@ -135,6 +135,21 @@
   --page-pad-x: clamp(16px, 3vw, 36px);
   --dialog-narrow: 620px;
   --graphic-max: 640px;
+  /* Why: a representation stays on white paper in both themes, so it looks like the worksheet from school. */
+  --figure-paper: var(--slate-0);
+  --figure-ink: var(--slate-900);
+  --figure-muted: var(--slate-500);
+  --figure-accent: var(--copper-600);
+  --figure-mark: var(--indigo-600);
+  --figure-soft: var(--indigo-100);
+  --figure-answer: var(--indigo-600);
+  --figure-answer-soft: var(--indigo-100);
+  --figure-input-bg: var(--indigo-50);
+  --figure-wrong: var(--red-600);
+  --figure-solution: var(--green-600);
+  --figure-solution-soft: var(--green-50);
+  --figure-focus: var(--copper-400);
+  --figure-radius: var(--radius-md);
   --control-h: 40px;
   --control-h-small: 34px;
   --tile-size: 40px;

@@ -14,6 +14,7 @@ You get the list of tasks on the sheet (number, question, kind, choices), the sh
 5. If you are not sure what is written (hard to read, two answers, cut off, or you cannot tell whether a letter is a capital or a small letter, as with s/S, o/O, k/K, c/C, z/Z, v/V, w/W, p/P): `"unsure": true` and your best reading in `read`. Then the app does not grade the item and Ibis asks the kid, so a doubtful capital never becomes a mistake. A letter that is clearly small or clearly a capital is not unsure.
 6. For maths, read digits carefully (1 and 7, 4 and 9, comma and point). If the photo is a PDF or rotated, still read it. The skill `ibis:solve-math-rigorously` (photo-mapping part) helps to read handwritten maths.
 7. Never copy the name or other private details from the sheet.
+8. A task with `fields` has its answers inside a figure (boxes on a number line, cells of a pyramid, the hands of a clock). Write `read` as a JSON object from field id to what the kid wrote: `"{\"p1\":\"2.7\",\"p2\":\"3.2\"}"`. Boxes (`number`, `fraction`, `word`) as text. A hand drawn by the kid (`pointer`) as degrees, 0 = 12 o'clock, clockwise. A point on a line (`point-line`) as its number. If you cannot read a field for sure (a drawn hand, a coloured area, a drawn segment), set `"unsure": true`.
 
 Answer with JSON only:
 

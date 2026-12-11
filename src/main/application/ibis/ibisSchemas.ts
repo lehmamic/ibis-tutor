@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TopicLevel } from '../../../shared/views/goals.ts';
+import { ANSWER_LENGTH } from '../../domain/practice/checkTaskAnswer.ts';
 import { text } from '../schemas.ts';
 
 export const page = text(20).transform((p) => p || 'today');
@@ -56,7 +57,7 @@ export const tutorAction = z.unknown().transform((v, ctx): TutorAction => {
   const a = object(v);
   if (a.type === 'answer') {
     const shownId = clip(a.shownId, 60);
-    return { type: 'answer', text: clip(a.text, 300), ...(shownId ? { shownId } : {}) };
+    return { type: 'answer', text: clip(a.text, ANSWER_LENGTH), ...(shownId ? { shownId } : {}) };
   }
   if (a.type === 'message') return { type: 'message', text: clip(a.text, 300) };
   if (a.type === 'help' || a.type === 'next' || a.type === 'stop') return { type: a.type };

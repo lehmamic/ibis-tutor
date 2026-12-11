@@ -1,0 +1,79 @@
+{
+  "template": {
+    "name": "Zahlenstrahl mit Pfeilen",
+    "size": [180, 52],
+    "alt": "Zahlenstrahl von {start} bis {end}. Ein kleiner Strich ist {tick}, ein langer Strich mit Zahl steht bei jedem {label}. Strich. {len(marks)} Pfeile zeigen von oben auf Zahlen.",
+    "params": {
+      "start": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 },
+      "end": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 },
+      "tick": { "type": "number", "min": 0.001, "max": 1000 },
+      "mid": { "type": "number", "min": 1, "max": 50, "step": 1 },
+      "label": { "type": "number", "min": 1, "max": 100, "step": 1 },
+      "marks": { "type": "numbers", "min": -1000, "max": 100000, "step": 0.001, "count": [1, 8] },
+      "shown": { "type": "number", "min": 0, "max": 8, "step": 1 }
+    },
+    "let": {
+      "n": "round((end - start) / tick)",
+      "g": "round(start / tick)",
+      "x0": "8",
+      "dx": "164 / n",
+      "axis": "40"
+    },
+    "draw": [
+      { "type": "line", "from": ["x0 - 4", "axis"], "to": ["x0 + n * dx + 4", "axis"], "width": 0.4 },
+      {
+        "type": "ticks",
+        "from": ["x0", "axis"],
+        "to": ["x0 + n * dx", "axis"],
+        "count": "n",
+        "length": "(g + i) % label == 0 ? 5 : (g + i) % mid == 0 ? 3.6 : 2.2",
+        "labels": { "text": "{round((g + i) * tick, 6)}", "if": "(g + i) % label == 0", "offset": [0, 8] }
+      },
+      {
+        "type": "arrow",
+        "repeat": { "count": "len(marks)" },
+        "from": ["x0 + (marks[k] - start) / tick * dx", "k % 2 == 0 ? 9 : 19"],
+        "to": ["x0 + (marks[k] - start) / tick * dx", "axis - 0.8"],
+        "width": 0.4
+      },
+      {
+        "type": "line",
+        "repeat": { "count": "shown" },
+        "from": ["x0 + (marks[k] - start) / tick * dx - 8", "k % 2 == 0 ? 8 : 18"],
+        "to": ["x0 + (marks[k] - start) / tick * dx + 8", "k % 2 == 0 ? 8 : 18"],
+        "stroke": "muted",
+        "width": 0.3
+      },
+      {
+        "type": "text",
+        "repeat": { "count": "shown" },
+        "at": ["x0 + (marks[k] - start) / tick * dx", "k % 2 == 0 ? 6.5 : 16.5"],
+        "text": "{marks[k]}",
+        "size": 4.5,
+        "color": "mark"
+      }
+    ],
+    "answers": [
+      {
+        "type": "input",
+        "repeat": { "count": "len(marks)" },
+        "if": "k >= shown",
+        "id": "p{k}",
+        "label": "Pfeil {k + 1}",
+        "kind": "number",
+        "at": ["x0 + (marks[k] - start) / tick * dx", "k % 2 == 0 ? 4.5 : 14.5"],
+        "width": 16,
+        "answer": "marks[k]"
+      }
+    ]
+  },
+  "values": {
+    "start": 0.7,
+    "end": 7.2,
+    "tick": 0.1,
+    "mid": 5,
+    "label": 10,
+    "marks": [1.5, 2.7, 3.2, 4.5, 5.3, 6.9],
+    "shown": 1
+  }
+}

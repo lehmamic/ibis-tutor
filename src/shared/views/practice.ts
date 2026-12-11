@@ -1,4 +1,5 @@
 import type { Graphic, QuestionPart } from './content.ts';
+import type { KidScene } from './representations.ts';
 
 export type DiffPart = { text: string; mark?: true };
 export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
@@ -6,10 +7,12 @@ export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
 export type PracticeTaskView = {
   topic: string;
   level: number;
-  kind: 'choice' | 'word' | 'number';
+  kind: 'choice' | 'word' | 'number' | 'representation';
   question: QuestionPart[];
   choices?: string[];
   graphic?: Graphic;
+  representation?: KidScene;
+  wrongFields?: string[];
   hint?: string;
   attempts: number;
   state: 'ask' | 'retry' | 'right' | 'shown';

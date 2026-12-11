@@ -3,6 +3,7 @@ import type { Graphic, QuestionPart, Task } from './content.ts';
 import type { DayTimes, TopicLevel } from './goals.ts';
 import type { SubjectId } from './kids.ts';
 import type { TextDiff } from './practice.ts';
+import type { KidScene } from './representations.ts';
 import type { MissionParts } from './workspace.ts';
 
 export type TutorStatus = 'starting' | 'thinking' | 'waiting' | 'done' | 'failed';
@@ -15,6 +16,8 @@ export type TutorTaskView = {
   question: QuestionPart[];
   choices?: string[];
   graphic?: Graphic;
+  representation?: KidScene;
+  wrongFields?: string[];
   attempts: number;
   state: 'ask' | 'retry' | 'right' | 'shown' | 'answered';
   appHint?: string;
