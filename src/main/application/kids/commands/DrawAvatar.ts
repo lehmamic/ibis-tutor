@@ -18,6 +18,6 @@ export class DrawAvatarCommandHandler implements RequestHandler<Input, AvatarAns
   }
 
   handle(input: Input): Promise<AvatarAnswer> {
-    return this.deps.jobs.drawAvatar(input.description, this.deps.location.home);
+    return this.deps.claude.drawAvatar(input.description, this.deps.location.home);
   }
 }

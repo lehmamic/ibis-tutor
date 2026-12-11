@@ -3,11 +3,9 @@ import path from 'node:path';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
-import type { WorksheetCheckPrompt } from '../../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
+import type { SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { kidFolder } from '../persistence/storage.ts';
-
-type SheetToRead = Extract<WorksheetCheckPrompt, { checked: false }>;
 
 export async function readScan(
   kidId: string,

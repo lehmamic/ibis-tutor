@@ -85,16 +85,23 @@ test('every layer rule catches its violation in the fixture tree', () => {
     'domain-no-io: src/main/domain/Clock.ts -> node:fs',
     'domain-no-io: src/main/domain/Goal.ts -> path',
     'domain-no-layers: src/main/domain/Goal.ts -> src/main/infrastructure/Files.ts',
+    'infrastructure-no-mediator: src/main/infrastructure/Files.ts -> src/main/application/abstractions/Mediator.ts',
+    'infrastructure-no-mediator: src/main/infrastructure/Sender.ts -> .send(RenameGoalCommand',
+    'infrastructure-no-mediator: src/main/infrastructure/Sender.ts -> mediator.send',
+    'infrastructure-no-mediator: src/main/infrastructure/Sender.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'infrastructure-no-presentation: src/main/infrastructure/Files.ts -> src/main/presentation/ipc.ts',
     'main-in-layer: src/main/legacy.ts',
     'no-test-code: src/main/infrastructure/SeededClock.ts -> src/main/domain/Goal.test.ts',
     'no-test-code: src/main/infrastructure/SeededClock.ts -> test/fakes/clock.ts',
+    'ports-no-requests: src/main/application/abstractions/IRenamer.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts',
     'presentation-mediator-only: src/main/presentation/badHandler.ts -> src/main/application/goals/commands/RenameGoal.ts',
+    'presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/application/abstractions/IGoalStore.ts',
     'presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/domain/Topic.ts',
     'presentation-mediator-only: src/main/presentation/ipc.ts -> src/main/infrastructure/Files.ts',
+    'presentation-mediator-only: src/main/presentation/jobs/Worker.ts -> src/main/infrastructure/Files.ts',
     'register-only-in-presentation: src/main/application/goals/goalHandlers.ts -> src/main/application/behaviors/createMediator.ts',
     'renderer-contracts-only: src/renderer/src/App.ts -> src/main/domain/Topic.ts',
     'renderer-contracts-only: src/renderer/src/App.ts -> src/shared/types.ts',
@@ -455,7 +462,7 @@ test('the unit of work check catches hand-written events, a skip without reason 
   );
   put('infrastructure/practice/JsonSessionRepository.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
   put('infrastructure/kids/Sneaky.ts', 'await writeJson(sessionPath(kidId, file), session);\n');
-  put('infrastructure/jobs/JobRunner.ts', 'await saveJob(kidId, job);\n');
+  put('infrastructure/jobs/ClaudeWork.ts', 'await saveJob(kidId, job);\n');
   put('infrastructure/jobs/JsonJobRepository.ts', 'await writeFileAtomic(jobFile(kidId, job.id), text);\n');
   put('infrastructure/persistence/migrations/002-x.ts', 'await saveJob(kidId, job);\n');
   put('infrastructure/jobs/Inbox.ts', "await writeJson(path.join(kidFolder(kidId), 'inbox', name), job);\n");
@@ -485,9 +492,9 @@ test('the unit of work check catches hand-written events, a skip without reason 
     'infrastructure/content/Practice.ts: writes tutor/alone.json; only infrastructure/practice/FileRunningPractices.ts may',
     'infrastructure/content/Retag.ts: writes a kid file; only the repository that owns it may (KID_FILE_OWNERS)',
     'infrastructure/jobs/Check.ts: writes worksheets/ws-*.json; only infrastructure/worksheets/JsonWorksheetRepository.ts may',
+    'infrastructure/jobs/ClaudeWork.ts: writes into inbox/; only infrastructure/jobs/JsonJobRepository.ts may',
     'infrastructure/jobs/FileJobContent.ts: writes words.json; only infrastructure/content/JsonContentRepository.ts may',
     'infrastructure/jobs/Inbox.ts: writes into inbox/; only infrastructure/jobs/JsonJobRepository.ts may',
-    'infrastructure/jobs/JobRunner.ts: writes into inbox/; only infrastructure/jobs/JsonJobRepository.ts may',
     'infrastructure/kids/FileKidStore.ts: writes subjects.json; only infrastructure/persistence/JsonSubjectRepository.ts may',
     'infrastructure/kids/Sneaky.ts: writes into sessions/; only infrastructure/practice/JsonSessionRepository.ts may',
     'infrastructure/kids/adultProfile.ts: writes profile.json; only infrastructure/practice/JsonProgressRepository.ts may',
@@ -509,7 +516,7 @@ test('the event writer check catches hand-written events and lets the allowed pl
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
   };
-  put('infrastructure/jobs/JobRunner.ts', "await eventLog.tell(kidId, { type: 'MaterialRead' });\n");
+  put('infrastructure/jobs/ClaudeWork.ts', "await eventLog.tell(kidId, { type: 'MaterialRead' });\n");
   put('infrastructure/ibis/PracticeEpisode.ts', 'await eventLog.requeue(kidId, text);\n');
   put('application/goals/commands/A.ts', 'await this.deps.events.write(kidId, [e]);\n');
   put('presentation/x.ts', 'await pushEvent(kidId, text);\n');
@@ -521,7 +528,7 @@ test('the event writer check catches hand-written events and lets the allowed pl
   assert.deepEqual(checkEventWriters(dir).sort(), [
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/ibis/PracticeEpisode.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
-    'infrastructure/jobs/JobRunner.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
+    'infrastructure/jobs/ClaudeWork.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/jobs/Sneaky.ts: imports the event log; only the unit of work and the places ADR-009 allows may (ADR-003)',
     'presentation/x.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
   ]);
@@ -652,13 +659,13 @@ test('the console check catches a console call and skips comments, strings and t
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
   };
-  put('infrastructure/jobs/JobRunner.ts', "const a = 1;\nconsole.error('[jobs]', e);\n");
+  put('infrastructure/jobs/ClaudeWork.ts', "const a = 1;\nconsole.error('[jobs]', e);\n");
   put('infrastructure/updates/updateEngine.ts', 'autoUpdater.logger = console;\n');
   put('infrastructure/ok.ts', "// console.log('old')\nconst s = 'console.log(x)';\nconst t = `console.warn()`;\n");
   put('infrastructure/system/ConsoleLogger.ts', 'console.error(text);\n');
   put('infrastructure/system/ConsoleLogger.test.ts', 'console.log(1);\n');
   assert.deepEqual(checkNoConsole(dir).sort(), [
-    'infrastructure/jobs/JobRunner.ts:2: uses the console; log through ILogger instead',
+    'infrastructure/jobs/ClaudeWork.ts:2: uses the console; log through ILogger instead',
     'infrastructure/updates/updateEngine.ts:1: uses the console; log through ILogger instead',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });

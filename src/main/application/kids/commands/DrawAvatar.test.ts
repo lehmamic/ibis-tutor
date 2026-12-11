@@ -11,7 +11,7 @@ function drawing() {
   const asked: { description: string; folder: string }[] = [];
   const deps = {
     location: { home: '/data' },
-    jobs: {
+    claude: {
       drawAvatar: async (description: string, folder: string) => {
         asked.push({ description, folder });
         return { ok: true as const, avatar: 'data:image/svg+xml,x' };

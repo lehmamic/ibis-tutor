@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import type { Task } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
-import { type FieldGuide, fieldGuide } from '../../../domain/representations/kidScene.ts';
+import { fieldGuide } from '../../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../../domain/representations/resolve.ts';
 import type { Scene } from '../../../domain/representations/types.ts';
+import type { SheetToRead } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
@@ -15,16 +16,7 @@ const fieldsOf = (scene: Scene | null) => (scene ? { fields: fieldGuide(scene) }
 export const SHEET_GONE = 'Das Arbeitsblatt gibt es nicht mehr.';
 export const NO_SCAN = 'Zu diesem Blatt gibt es noch kein Foto.';
 
-export type WorksheetCheckPrompt =
-  | { checked: true }
-  | {
-      checked: false;
-      sheetId: string;
-      code: string;
-      title: string;
-      scan: string;
-      tasks: { n: number; question: string; kind: Task['kind']; choices?: string[]; fields?: FieldGuide[] }[];
-    };
+export type WorksheetCheckPrompt = { checked: true } | SheetToRead;
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;

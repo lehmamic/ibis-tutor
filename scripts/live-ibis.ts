@@ -10,7 +10,8 @@ const repo = path.resolve(import.meta.dirname, '..');
 const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
 const { installPlugin } = await import(repo + '/src/main/infrastructure/claude/plugin.ts');
 const { AddGoalCommand } = await import(repo + '/src/main/application/goals/commands/AddGoal.ts');
-const { ibisTools, jobRunner, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
+const { ibisTools, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
+const { inbox } = await import(repo + '/test/fakes/jobs.ts');
 const { StartIbisPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/StartIbisPractice.ts');
 const { ActInPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/ActInPractice.ts');
 const { ReturnWorksheetCommand } = await import(repo + '/src/main/application/worksheets/commands/ReturnWorksheet.ts');
@@ -234,7 +235,7 @@ while (checked?.status !== 'checked' && Date.now() < checkUntil) {
 if (checked?.status !== 'checked')
   fail(
     'the worksheet was not checked: ' +
-      JSON.stringify((await jobRunner().inbox(KID)).find((j) => j.kind === 'worksheet-check')?.error),
+      JSON.stringify((await inbox(KID)).find((j) => j.kind === 'worksheet-check')?.error),
   );
 log('   check:', checked.check?.map((i) => `${i.n}:${i.read}=${i.correct}`).join(' '));
 await settle('after the check');

@@ -1,0 +1,57 @@
+import type { AvatarAnswer } from '../../../shared/views/setup.ts';
+import type { QuestionPart, Task } from '../../domain/content/types.ts';
+import type { JobActivity } from '../../domain/material/jobProgress.ts';
+import type { Job } from '../../domain/material/types.ts';
+import type { FieldGuide } from '../../domain/representations/kidScene.ts';
+
+export type MaterialPrompt = {
+  context: {
+    subjects: { id: string; name: string }[];
+    topics: { id: string; subject: string; name: string; done?: true }[];
+    goals: {
+      id: string;
+      title: string;
+      subject: string;
+      date?: string;
+      topicIds?: string[];
+      limit?: string;
+      aim?: string;
+    }[];
+  };
+  files: string[];
+};
+
+export type ExercisesPrompt = {
+  age: number;
+  subject: string;
+  topic?: string;
+  stumblingBlocks: string[];
+  words: [string, string][];
+  earlierTasks: QuestionPart[][];
+};
+
+export type SheetToRead = {
+  checked: false;
+  sheetId: string;
+  code: string;
+  title: string;
+  scan: string;
+  tasks: { n: number; question: string; kind: Task['kind']; choices?: string[]; fields?: FieldGuide[] }[];
+};
+
+export type JobListener = {
+  signal: AbortSignal;
+  record(activity: JobActivity): Promise<void>;
+};
+
+export type ClaudeData = Record<string, unknown>;
+
+export type MaterialAnswer = { answer: ClaudeData; pages: number };
+
+export interface IClaudeWork {
+  readMaterial(kidId: string, job: Job, material: MaterialPrompt, listener: JobListener): Promise<MaterialAnswer>;
+  makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData>;
+  readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData>;
+  drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
+  cancelAvatar(): void;
+}

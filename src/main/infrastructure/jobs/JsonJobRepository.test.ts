@@ -6,7 +6,8 @@ import type { Job } from '../../../shared/views/material.ts';
 
 await useTempIbisHome('ibis-job-repository-');
 const storage = await import('../persistence/storage.ts');
-const { JsonJobRepository, saveJob, PROFILE_GONE } = await import('./JsonJobRepository.ts');
+const { JsonJobRepository, saveJob } = await import('./JsonJobRepository.ts');
+const { PROFILE_GONE } = await import('../../domain/kids/messages.ts');
 const { JsonSubjectRepository } = await import('../persistence/JsonSubjectRepository.ts');
 
 const job = (id: string, over: Partial<Job>): Job => ({
