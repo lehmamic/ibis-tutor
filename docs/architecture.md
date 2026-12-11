@@ -373,7 +373,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 | Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/JobRunner.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
-- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009 and ADR-013).
+- `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (its `SILENT` list, ADR-005 and ADR-010) and the commands outside the kid's learning and the quiet steps of a running job (its `QUIET` list, ADR-006, ADR-009, ADR-013 and ADR-014).
 - Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcript.ts`: talk lines Ibis has not heard) (ADR-009).
 - `test/architecture.test.ts` checks both this and that only `JsonJobRepository` writes job files.
 

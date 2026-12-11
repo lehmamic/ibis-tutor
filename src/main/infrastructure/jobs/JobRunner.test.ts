@@ -147,6 +147,49 @@ test('a check job for a sheet without a photo marks the sheet as failed', async 
   assert.deepEqual(failed, [{ kidId: kid, sheetId: 'ws-9', error: NO_SCAN }]);
 });
 
+test('a cancelled sheet check keeps the scan: the sheet is not marked as failed', async () => {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { FailWorksheetCheckCommand } = await import('../../application/worksheets/commands/FailWorksheetCheck.ts');
+  const { GetWorksheetCheckPromptQuery } =
+    await import('../../application/worksheets/queries/GetWorksheetCheckPrompt.ts');
+  const kid = 'kim-cancel-check';
+  await storage.writeJson(path.join(storage.kidFolder(kid), 'profile.json'), { id: kid });
+  await storage.writeJson(path.join(storage.kidFolder(kid), 'worksheets', 'ws-8.jpg'), {});
+  const sent: string[] = [];
+  let ended: () => void = () => {};
+  const finished = new Promise<void>((resolve) => (ended = resolve));
+  const mediator = {
+    send: async (type: { name: string }) => {
+      sent.push(type.name);
+      if (type === StartJobRunCommand) return job('job-8', { kind: 'worksheet-check', worksheetId: 'ws-8' });
+      if (type === GetWorksheetCheckPromptQuery)
+        return { checked: false, sheetId: 'ws-8', code: 'A7K', title: 'Blatt', scan: 'ws-8.jpg', tasks: [] };
+      if (type === FailWorksheetCheckCommand) return true;
+      return false;
+    },
+  } as unknown as Mediator;
+  const logger = new MemoryLogger();
+  const runner = new JobRunner({
+    claude: {
+      ask: (task) =>
+        new Promise((resolve) =>
+          task.signal!.addEventListener('abort', () =>
+            resolve({ ok: false, error: 'Abgebrochen.', reason: 'cancelled' }),
+          ),
+        ),
+    },
+    mode: {} as IAppMode,
+    mediator,
+    logger,
+  });
+  runner.start(kid, 'job-8', ended);
+  await new Promise((r) => setTimeout(r, 20));
+  runner.cancel(kid, 'job-8');
+  await finished;
+  assert.ok(!sent.includes('FailWorksheetCheck'));
+  assert.equal(logger.entries.find((e) => e.event === 'job.finished')!.fields!.outcome, 'cancelled');
+});
+
 async function runnerWith(over: { ask: (task: ClaudeTask) => Promise<ClaudeReply>; failed?: boolean }) {
   const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
   const { RecordJobProgressCommand } = await import('../../application/jobs/commands/RecordJobProgress.ts');
@@ -197,7 +240,7 @@ test('a job reports its steps in order, ends with a note and logs the time of ea
     'RecordJobResult',
     'ApproveJob',
   ]);
-  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'done', title: 'Brüche' });
+  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'done' });
   const finished = w.logger.entries.find((e) => e.event === 'job.finished')!.fields!;
   assert.equal(finished.outcome, 'read');
   assert.equal(typeof finished.startingMs, 'number');
@@ -229,5 +272,5 @@ test('a failed job ends with a failure note', async () => {
   });
   await w.finished;
   await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'failed', title: 'Brüche' });
+  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'failed' });
 });

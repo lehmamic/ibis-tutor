@@ -12,3 +12,18 @@ test('events are cut at line ends across chunks, broken lines are skipped and th
   reader.end();
   assert.deepEqual(events, [{ a: 1 }, { b: 2 }, { c: 3 }]);
 });
+
+test('a character split across two chunks stays whole, and plain text lines go to onText', () => {
+  const events: unknown[] = [];
+  const texts: string[] = [];
+  const reader = lineReader(
+    (e) => events.push(e),
+    (line) => texts.push(line),
+  );
+  const bytes = Buffer.from('{"w":"Übung"}\nplain\n');
+  reader.push(bytes.subarray(0, 7));
+  reader.push(bytes.subarray(7));
+  reader.end();
+  assert.deepEqual(events, [{ w: 'Übung' }]);
+  assert.deepEqual(texts, ['plain']);
+});

@@ -17,7 +17,7 @@ export const Toast = styled.div`
   font-size: var(--text-sm);
   > .icon {
     flex: none;
-    margin-top: 2px;
+    margin-top: var(--space-0-5);
   }
   &[data-outcome='done'] > .icon {
     color: var(--good);

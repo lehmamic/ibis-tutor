@@ -159,4 +159,4 @@ export type Job = {
   timing?: JobTiming;
 };
 
-export type JobEndNoteView = { kidId: string; jobId: string; kind: JobKind; outcome: 'done' | 'failed'; title: string };
+export type JobEndNoteView = { kidId: string; jobId: string; kind: JobKind; outcome: 'done' | 'failed' };

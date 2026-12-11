@@ -1,7 +1,7 @@
 import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { JobKind } from '../../domain/material/types.ts';
 
-export type JobEnd = { kind: JobKind; outcome: 'done' | 'failed'; title: string };
+export type JobEnd = { kind: JobKind; outcome: 'done' | 'failed' };
 
 export type JobNotify = (end?: JobEnd) => void;
 

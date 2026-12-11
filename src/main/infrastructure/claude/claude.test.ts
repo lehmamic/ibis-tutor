@@ -31,6 +31,7 @@ case "$FAKE_CLAUDE_MODE" in
   error) echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
   crash) echo 'something broke' >&2; exit 3 ;;
+  plainLogin) echo 'Invalid API key · Please run /login'; exit 1 ;;
   slow) exec sleep 20 ;;
   killed) kill -9 $$ ;;
 esac
@@ -116,6 +117,12 @@ test('a login problem is notLoggedIn, with the end of stderr in the log', unixOn
   assert.equal(end.exitCode, 1);
   assert.equal(end.stderrTail, 'Not logged in. Please run /login');
   assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+});
+
+test('a plain text error on stdout is kept and still recognised as a login problem', unixOnly, async () => {
+  const { answer } = await ask('plainLogin');
+  assert.equal(reasonOf(answer), 'notLoggedIn');
+  assert.equal(answer.ok ? '' : answer.error, 'Invalid API key · Please run /login');
 });
 
 test('another crash is failed', unixOnly, async () => {

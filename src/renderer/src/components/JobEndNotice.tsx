@@ -24,10 +24,7 @@ export function JobEndNotice({ onOpen }: { onOpen: (note: JobEndNoteView) => voi
     <Toast role="status" aria-atomic="true" data-outcome={note.outcome}>
       <Icon of={note.outcome === 'done' ? CircleCheck : TriangleAlert} size={18} />
       <Stack $gap="var(--space-1-5)">
-        <span>
-          <b>{endText(note)}</b>
-          <small>{note.title}</small>
-        </span>
+        <b>{endText(note)}</b>
         <Row>
           <Button
             $small

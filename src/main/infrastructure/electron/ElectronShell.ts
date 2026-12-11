@@ -35,6 +35,7 @@ const DONE_TITLE: Record<JobEndNote['kind'], string> = {
   'worksheet-check': 'Blatt ist geprüft',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
+const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';
 
 type WindowSize = Pick<
   BrowserWindowConstructorOptions,
@@ -132,14 +133,14 @@ export class ElectronShell
     this.send('news', area);
   }
 
-  // Why only the job title: a system notification can show on a locked screen, so no kid name and no content.
+  // Why no title: a system notification can show on a locked screen, so no kid name and no content.
   jobEnded(note: JobEndNote): void {
     this.send('job-ended', note);
     const w = this.#win;
     if (!w || w.isDestroyed() || w.isFocused() || process.env.IBIS_SMOKE || !Notification.isSupported()) return;
     const notice = new Notification({
       title: note.outcome === 'done' ? DONE_TITLE[note.kind] : FAILED_TITLE,
-      body: note.title,
+      body: OPEN_HINT,
     });
     const forget = () => this.#notices.delete(notice);
     notice.on('click', () => {

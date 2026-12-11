@@ -118,13 +118,19 @@ export async function askClaude({
     let timer: ReturnType<typeof setTimeout> | undefined = undefined;
     let settled = false;
     let err = '';
+    let plain = '';
     let result: ResultEvent | null = null;
     const activity = onActivity ? activityReader(onActivity) : null;
-    const reader = lineReader((event) => {
-      call.event();
-      if (isResult(event)) result = event;
-      else activity?.(event);
-    });
+    const reader = lineReader(
+      (event) => {
+        call.event();
+        if (isResult(event)) result = event;
+        else activity?.(event);
+      },
+      (line) => {
+        plain = (plain + line + '\n').slice(-ERROR_CHARS);
+      },
+    );
     const onAbort = () => {
       if (child) endProcess(child);
       fail({ cancelled: true }, CANCELLED);
@@ -183,7 +189,7 @@ export async function askClaude({
       const answer: ResultEvent | null = result;
       if (answer && !answer.is_error && code === 0)
         return finish({ ok: true, text: String(answer.result || '') }, code);
-      const message = String(answer?.result || err || 'Unbekannter Fehler');
+      const message = String(answer?.result || err || plain.trim() || 'Unbekannter Fehler');
       fail({ message: `${message}\n${err}` }, message, code);
     });
   });

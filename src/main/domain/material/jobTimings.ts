@@ -89,5 +89,5 @@ function suggestionsFor(timings: JobTiming[], shares: TimingReport['stepShares']
   if (share('reading') > 0.5 && multiPage * 2 >= material.length && material.length > 0) found.push('parallelPages');
   if (share('checkingMath') > 0.35) found.push('mathOnlyWhereNeeded');
   if (share('writing') > 0.4) found.push('fasterModelOrShorterPrompt');
-  return found.length ? found.slice(0, MAX_SUGGESTIONS) : ['fasterModelOrShorterPrompt'];
+  return found.slice(0, MAX_SUGGESTIONS);
 }

@@ -147,8 +147,8 @@ export class JobRunner implements IJobs {
     const done = () => {
       this.#busy.delete(key);
       this.#running.delete(key);
-      this.#logFinished(kidId, job, running.progress.run(), ending);
-      notify(ending ? { kind: job.kind ?? 'material', outcome: ending, title: job.title } : undefined);
+      this.#logFinished(kidId, job, running.progress.run(), ending, cancel.signal.aborted);
+      notify(ending ? { kind: job.kind ?? 'material', outcome: ending } : undefined);
     };
     this.deps.logger.info('jobs', 'job.started', { kid: kidId, correlationId: jobId, kind: job.kind });
     // Why busy until saved: moving the data folder waits for busy jobs.
@@ -187,10 +187,10 @@ export class JobRunner implements IJobs {
     return { record, onActivity: (activity) => void record(activity), settled: () => chain, run: () => run };
   }
 
-  #logFinished(kidId: string, job: Job, run: JobRun | undefined, ending: Ending): void {
+  #logFinished(kidId: string, job: Job, run: JobRun | undefined, ending: Ending, cancelled: boolean): void {
     const kind = job.kind ?? 'material';
-    const outcome: JobOutcome =
-      ending === 'done' ? (kind === 'worksheet-check' ? 'checked' : 'read') : (ending ?? 'cancelled');
+    const doneOutcome: JobOutcome = kind === 'worksheet-check' ? 'checked' : 'read';
+    const outcome: JobOutcome = cancelled ? 'cancelled' : ending === 'done' ? doneOutcome : 'failed';
     const timing = run ? closeRun(kind, run, outcome, job.attempts ?? 1, new Date().toISOString()) : null;
     this.deps.logger.info('jobs', 'job.finished', {
       kid: kidId,
@@ -255,7 +255,8 @@ export class JobRunner implements IJobs {
     try {
       checked = await this.#readAndRecord(kidId, job, gone, running);
     } catch (e) {
-      if (job.worksheetId && !(await gone()))
+      // Why not when cancelled: a cancel stops the check, it does not throw away the kid's scan.
+      if (job.worksheetId && !running.signal.aborted && !(await gone()))
         await mediator
           .send(FailWorksheetCheckCommand, { kidId, sheetId: job.worksheetId, error: messageFor(e) })
           .catch((err) =>

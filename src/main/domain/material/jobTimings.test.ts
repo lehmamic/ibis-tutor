@@ -80,3 +80,19 @@ test('a slow maths check or slow writing gets its own suggestion', () => {
   );
   assert.deepEqual(timingReport(slow, 0).suggestions, ['mathOnlyWhereNeeded', 'fasterModelOrShorterPrompt']);
 });
+
+test('when no step stands out there is no suggestion', () => {
+  const even = Array.from({ length: 6 }, (_, n) =>
+    timing(
+      {
+        steps: [
+          { step: 'reading', ms: 4.5 * MINUTE },
+          { step: 'checkingMath', ms: 2 * MINUTE },
+          { step: 'writing', ms: 3.5 * MINUTE },
+        ],
+      },
+      n,
+    ),
+  );
+  assert.deepEqual(timingReport(even, 0).suggestions, []);
+});

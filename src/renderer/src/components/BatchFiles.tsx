@@ -32,7 +32,8 @@ function BatchFile({ job, view, act }: { job: InboxJob; view: BatchFileView; act
   const input = useRef<HTMLInputElement>(null);
   const preview = usePreview(profile.id, job.materialId, view.file);
   const state = view.state && STATE[view.state];
-  const fixable = job.actions.fixFiles && view.state === 'problem' && job.materialId;
+  // Why every file of a failed batch: the run and its file states are gone, so any file may be the broken one.
+  const fixable = job.actions.fixFiles && (view.state === 'problem' || job.status === 'failed') && job.materialId;
   const showCounts = !!job.result && (view.state === 'read' || view.state === 'problem');
   const materialId = job.materialId ?? '';
   const replace = async (file: File | undefined) => {

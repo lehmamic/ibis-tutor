@@ -42,7 +42,7 @@ test('a job that ends sends an end note with its kid and id, progress only news'
   await w.handler.handle('kim', queued);
   w.started[0].notify();
   assert.deepEqual(w.ended, []);
-  w.started[0].notify({ kind: 'material', outcome: 'done', title: 'Unité 2' });
-  assert.deepEqual(w.ended, [{ kind: 'material', outcome: 'done', title: 'Unité 2', kidId: 'kim', jobId: 'job-1' }]);
+  w.started[0].notify({ kind: 'material', outcome: 'done' });
+  assert.deepEqual(w.ended, [{ kind: 'material', outcome: 'done', kidId: 'kim', jobId: 'job-1' }]);
   assert.deepEqual(w.news, ['plan', 'plan', 'plan']);
 });
