@@ -1,6 +1,6 @@
 # Ibis Tutor
 
-A learning app for children (Levin, 11, helps build it) on the Magpie principle: files in `~/.ibis-tutor` are the system of record, focused screens do the work, the chat supports. Ibis (Claude Code) tutors from a column on every page (exams, plans, exercises, worksheets) and controls the UI through the MCP server `ibis` in the main process (`src/main/infrastructure/ibis/`). Work runs in short conversations (talk, practice, jobs); memory lives in files (plan, journal, events).
+A learning app for children (the child it is built for, 11, helps build it) on the Magpie principle: files in `~/.ibis-tutor` are the system of record, focused screens do the work, the chat supports. Ibis (Claude Code) tutors from a column on every page (exams, plans, exercises, worksheets) and controls the UI through the MCP server `ibis` in the main process (`src/main/infrastructure/ibis/`). Work runs in short conversations (talk, practice, jobs); memory lives in files (plan, journal, events).
 
 This file holds the rules. Explanations: `README.md` (install, build, release, updates, migrations, environment variables), `docs/architecture.md` (how the code is built, rules and reasons), `docs/adr/` (decisions), `GLOSSARY.md` (terms), `docs/design-system.md`, `claude-plugin/VENDORED.md` (third-party skills), `REVIEW.md` (code reviews).
 
@@ -87,6 +87,7 @@ For every Markdown document an agent writes or changes here.
 - Parent actions (add a child, approval, settings) need the password (`access: 'parents'`, checked in `src/main/application/behaviors/AuthorizationBehavior.ts`). Exception: mode «Erwachsene» (adults) in `settings.json` opens everything.
 - No secrets in the repository.
 - No private details from school notebooks in code or tests.
+- The repository is public: never name the child or other family members anywhere in it (code, tests, docs, ADRs, skills, release notes, commit messages, pull requests, issues). Write "the child", "the learner" or «das Kind»; test data uses made-up names. Older files that still name the child are cleaned up separately; do not copy the name from them.
 
 ## Tests
 

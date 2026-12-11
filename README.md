@@ -1,6 +1,6 @@
 # Ibis Tutor
 
-Ibis Tutor is a desktop learning app for children, built together with Levin. It supports planning exams and homework, practising in short sessions and learning study techniques.
+Ibis Tutor is a desktop learning app for children, built together with the child it is for. It supports planning exams and homework, practising in short sessions and learning study techniques.
 
 Claude Code drives the app. Ibis, the tutor, sits in a column on the right of every page and:
 
@@ -370,7 +370,7 @@ Why: so that the app still finds `claude`.
 This checklist holds for every release. Go through it in order and stop when a step fails.
 
 1. **Checks green** on the release branch: `npm run format`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
-2. **Release notes** in `docs/releases/<version>.md`, in German for the parents: first «Was Levin merkt», then «Für die Eltern», «Daten» (migrations of this release) and a short «Umbau im Hintergrund». Compare with `git log v<last version>..main`.
+2. **Release notes** in `docs/releases/<version>.md`, in German for the parents: first «Was das Kind merkt», then «Für die Eltern», «Daten» (migrations of this release) and a short «Umbau im Hintergrund». Compare with `git log v<last version>..main`.
 3. **Version** raised in `package.json` and `package-lock.json` (`npm version prerelease --preid alpha --no-git-tag-version`) and in [Version and migrations](#version-and-migrations).
 4. **Migration test with real data**, only locally:
    - Copy `~/.ibis-tutor` into a folder outside the repo.
