@@ -1,19 +1,30 @@
 # Signing and notarizing the app
 
-The release workflow signs the macOS app with an Apple certificate «Developer ID Application» and has Apple notarize it. Then macOS opens the app without a warning, and nobody has to allow it in the terminal.
+This document explains how the macOS app is signed and notarized, how to set up the certificate and the secrets once, and how to fix common failures.
 
-Only the release signs. The build workflow for pull requests packs the app without a signature (not even ad hoc), as a folder for one architecture or, with the label `full-build`, as a `.dmg`; both only show that packing works. To try the app on a Mac, `npm run dist:unsigned` packs it with an ad hoc signature. macOS blocks its `.dmg` on the first start, as described in the README under "Installing" → "Older or self-packed versions".
+## Overview
+
+The release workflow signs the macOS app with an Apple certificate «Developer ID Application» and has Apple notarize it. macOS then opens the app without a warning, and nobody has to allow it in the terminal.
+
+| Build | Signature | Result |
+|---|---|---|
+| Release (`.github/workflows/release.yml`) | Developer ID, notarized | Published `.dmg` |
+| Pull request (`build.yml`) | None, not even ad hoc | A folder for one architecture, or with the label `full-build` a `.dmg`; both only show that packing works |
+| Local `npm run dist` | Developer ID from the keychain | Signed app; notarized only with the `APPLE_API_*` variables |
+| Local `npm run dist:unsigned` | Ad hoc | An app to try on a Mac; macOS blocks its `.dmg` on the first start (README, "Installing" → "Older or self-packed versions") |
 
 ## How it works
 
-- `electron-builder.yml`: Hardened Runtime is on, with the two permissions from `signing/entitlements.mac.plist` (what Electron needs: JIT and loading its own frameworks).
+- `electron-builder.yml` turns on the Hardened Runtime, with the two permissions from `signing/entitlements.mac.plist` that Electron needs: JIT and loading its own frameworks.
 - electron-builder finds the certificate by itself: on GitHub through `CSC_LINK`, on the Mac in the keychain.
 - The app is notarized as soon as `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` are set. electron-builder sends the app to Apple, waits for the result and attaches the ticket to the app (stapling).
-- `.github/workflows/release.yml` calls `build.yml` with `sign: true`. If a secret is missing, the run stops instead of publishing an unsigned app. After that, the run checks the signature, Gatekeeper and the ticket (`codesign`, `spctl`, `stapler`).
+- `.github/workflows/release.yml` calls `build.yml` with `sign: true`.
+  - If a secret is missing, the run stops instead of publishing an unsigned app.
+  - Afterwards the run checks the signature, Gatekeeper and the ticket (`codesign`, `spctl`, `stapler`).
 
 ## Set up once
 
-This needs a paid Apple Developer Program. Only the Account Holder may create the «Developer ID» certificate.
+Prerequisites: a paid Apple Developer Program. Only the Account Holder may create the «Developer ID» certificate.
 
 ### 1. Certificate «Developer ID Application»
 
@@ -23,7 +34,7 @@ This needs a paid Apple Developer Program. Only the Account Holder may create th
 4. Check: `security find-identity -v -p codesigning` shows `Developer ID Application: <Name> (<Team-ID>)`.
 5. Export: In Keychain Access, under «My Certificates», expand the certificate (the private key must hang below it), right-click → «Export…» → format `.p12`, e.g. `~/Desktop/developer-id.p12`, and set a strong password.
 
-The `.p12` file and the password are secret: not in the repository, not in chats, and delete the file after you have put it into GitHub. The certificate stays in the keychain.
+The `.p12` file and its password are secrets: never in the repository or in chats. Delete the file after putting it into GitHub; the certificate stays in the keychain.
 
 ### 2. App Store Connect API key (for notarizing)
 
@@ -57,7 +68,10 @@ Keep `AuthKey_*.p8` safe, for example in the password manager. Apple does not gi
 
 ### 4. Try it
 
-Bump the version, start the release (Actions → Release → Run workflow). Notarizing usually takes a few minutes. Then download the `.dmg` and install it: The app must start without a warning. In the terminal:
+1. Bump the version.
+2. Start the release (Actions → Release → Run workflow). Notarizing usually takes a few minutes.
+3. Download the `.dmg` and install it. The app must start without a warning.
+4. Check in the terminal:
 
 ```sh
 spctl --assess --type execute -vv "/Applications/Ibis Tutor.app"
@@ -66,10 +80,15 @@ spctl --assess --type execute -vv "/Applications/Ibis Tutor.app"
 
 ## Signing locally
 
-With the certificate in the keychain, `npm run dist` signs the app locally. Without a certificate it stops with an error message instead of packing an unsigned app. The app is notarized only if the three `APPLE_API_*` variables are set (`APPLE_API_KEY` is the path to the `.p8` file). Without a certificate, `npm run dist:unsigned` packs the app with an ad hoc signature.
+- With the certificate in the keychain, `npm run dist` signs the app locally.
+- Without a certificate, `npm run dist` stops with an error message instead of packing an unsigned app.
+- The app is notarized only if the three `APPLE_API_*` variables are set; `APPLE_API_KEY` is the path to the `.p8` file.
+- Without a certificate, `npm run dist:unsigned` packs the app with an ad hoc signature.
 
-## When something gets stuck
+## Troubleshooting
 
-- **Certificate expires** (after 5 years): create a new one as above, replace `MAC_CERTS` and `MAC_CERTS_PASSWORD`. Notarized versions that were already shipped keep working.
-- **Notarizing fails**: The log in the release run shows the submission ID. With `xcrun notarytool log <id> --key <p8> --key-id <KeyID> --issuer <IssuerID>` you get Apple's reason.
-- **«cannot find valid Developer ID Application identity»**: `MAC_CERTS` contains only the certificate without the private key. In Keychain Access, choose the certificate under «My Certificates» when you export.
+| Symptom | Cause | Fix |
+|---|---|---|
+| Certificate expires | Validity is 5 years | Create a new one as in step 1; replace `MAC_CERTS` and `MAC_CERTS_PASSWORD`. Notarized versions already shipped keep working. |
+| Notarizing fails | Apple rejected the submission | The log of the release run shows the submission ID. `xcrun notarytool log <id> --key <p8> --key-id <KeyID> --issuer <IssuerID>` shows Apple's reason. |
+| «cannot find valid Developer ID Application identity» | `MAC_CERTS` contains only the certificate, without the private key | In Keychain Access, export the certificate from «My Certificates», with the private key below it. |

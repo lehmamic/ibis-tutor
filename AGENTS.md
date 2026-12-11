@@ -1,43 +1,117 @@
 # Ibis Tutor
 
-A learning app for children (Levin, 11, helps build it). It follows the Magpie principle: files in `~/.ibis-tutor` are the system of record, the work happens in focused screens, and the chat is only support. Claude Code (Ibis) guides everything like a tutor: learning goals, learning plan, exercises, worksheets. It sits in a column on every page and controls the UI through the MCP server `ibis` in the main process (`src/main/infrastructure/ibis/`). The work is cut into short conversations (talk, practice, jobs); the memory lives in files (plan, learning journal, events). See `README.md` and `docs/architecture.md`.
+A learning app for children (the child it is built for, 11, helps build it) on the Magpie principle: files in `~/.ibis-tutor` are the system of record, focused screens do the work, the chat supports. Ibis (Claude Code) tutors from a column on every page (exams, plans, exercises, worksheets) and controls the UI through the MCP server `ibis` in the main process (`src/main/infrastructure/ibis/`). Work runs in short conversations (talk, practice, jobs); memory lives in files (plan, journal, events).
 
-- Stack: Electron + React + TypeScript (strict) + electron-vite + next-yak.
-- Architecture: the decisions are ADRs in `docs/adr/`. They apply and are not renegotiated; to change one, write a new ADR that supersedes the old one.
-  - `src/main` has four layers as folders: `domain` (aggregates, rules, domain events, no IO), `application` (`<aggregate>/commands|queries/<UseCase>`, domain event handlers (`IDomainEventHandler`) in `<aggregate>/eventHandlers/`, `abstractions`, `behaviors`), `infrastructure` (files, Claude, PDF, updates), `presentation` (IPC, MCP, composition root). Dependencies point inward only (ADR 001). `test/architecture.test.ts` checks the layers; its exception list `test/architecture/exceptions.ts` may only shrink (see "Architecture rules" in `docs/architecture.md`).
-  - IPC channels and MCP tools only send commands or queries to the mediator; validation, parent permissions, locks, saving and events are done by the behaviors (ADR 002, ADR 003).
-  - No Rust and no native modules without a new ADR (ADR 004).
-- Language: everything in the repo is English: code, identifiers, comments, tests, docs, ADRs, MCP tools (names, descriptions, parameters), instructions to Claude (system prompts, skills), commit messages and PRs. This holds even when the user writes to the agent in German. Use plain words (Levin reads along).
-  - Exception: translatable strings, meaning texts shown in the app and everything the child reads from Claude. The app is German for now (Swiss spelling, ss). Errors that only Claude or the log see stay English.
-- Claude integration:
-  - The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:teach`, `ibis:solve-math-rigorously`) and go to every Claude call with `--plugin-dir`. `teach` and `solve-math-rigorously` are third-party skills: they come into `.agents/skills/` with `npx skills add` (sources in `skills-lock.json`), are updated with `npx skills update -p -y` and never changed by hand. What Ibis needs differently, `src/main/infrastructure/claude/plugin.ts` does while copying (see `claude-plugin/VENDORED.md`).
-  - Own skills: to create or change a skill of our own in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, and new ones such as `teach-in-ibis`, `lesson`, `source-search`), always use the skill `skill-creator`: write the text with it, create and run evals, and word the `description` so the skill is loaded at the right time. Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests. The third-party skills in `.agents/skills/` (`teach`, `solve-math-rigorously`) are never changed by hand.
-  - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
-  - Claude gets `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder inside the temp folder, reads only what is on the list), see `src/main/infrastructure/claude/mathShell.ts`. Never allow `Bash` without these rules.
-  - Claude decides the flow, but the main process checks the answers (`src/main/domain/practice/checkAnswer.ts`), shows solutions only after the task, and accepts only approved tasks or checked variants of them (`cleanTask`).
-  - A new MCP tool goes into `src/main/presentation/mcp/talkTools.ts` or `practiceTools.ts` and only sends a request (`application/ibis/…`). The request's test sits next to its handler; the tool's wiring is checked in the integration test `test/talk.test.ts` or `test/practice.test.ts`.
-  - What the child does by hand becomes a domain event so that Ibis learns about it (ADR 003; the exceptions are ADR 005 and ADR 006). `src/main/application/goals/planRules.ts` checks the plans from Ibis.
-  - Background jobs and running exercises must survive a crash (job file before the start, `tutor/current.json`).
-  - Live test against the real Claude Code: `node scripts/live-ibis.ts` (not part of `npm test`).
-- Data folder `~/.ibis-tutor` (up to 1.0.0-alpha.2 `~/.ibis-studio`): every change to the folder structure or file formats is migrated automatically at app start. Ibis must never crash or show errors because the folder comes from an older version.
-  - The folder carries a format version in `~/.ibis-tutor/version.json`. The migrations live in `src/main/infrastructure/persistence/migrations/` (list `MIGRATIONS`). Each migration raises exactly one version (v1 → v2, v2 → v3 …), runs in order before the window opens, and must never change once it has shipped.
-  - `migrate` never throws; errors go into the report. A new folder starts in the newest format (no migrations).
-  - A migration makes a backup first and can safely run twice. Each one gets a test with a folder in the old format.
-  - New fields are optional or get a default value when read. Unknown or broken files lead to an empty default value, never to a crash.
-- Logging: only through `ILogger` (`debug|info|warn|error`, area, event key, plain fields); no `console.*` in `src/main`; a swallowed error logs a `warn` or has a `// Why silent:` comment; never log the child's content, names or raw kid ids. See `docs/architecture.md`, Logging.
-- Styles live in `*.styled.tsx` or in `styled` blocks; colours and spacing only through the tokens in `src/renderer/src/theme/tokens.css` (three layers: primitives, semantics, components; see `docs/design-system.md`).
-- No emojis as icons: icons only from `lucide-react` through `src/renderer/src/components/Icon.tsx`. Emojis are allowed only as content (for example a profile picture).
-- UI/UX: for everything that touches the UI or how it is used (pages, components, layout, colours, typography, interaction, accessibility, design system), always use the `ui-ux-pro-max` skills (for example `ui-ux-pro-max:ui-ux-pro-max`, `ui-ux-pro-max:design-system`, `ui-ux-pro-max:ui-styling`). The token and icon rules above still apply.
-- No pre-filled content and no teaching material in the code (no words, tasks, book names or characters). Content comes only through material upload → Claude → approval by the parents.
-- Security:
-  - The UI may talk to the main process only through `window.ibis` (preload).
-  - The main process checks all input (IDs, file names, avatars, SVG from Claude).
-  - Parent actions (add a child, approval, settings) run only after the password (`access: 'parents'`, checked in `src/main/application/behaviors/AuthorizationBehavior.ts`). Exception: the mode «Erwachsene» (adults) in `settings.json`, where everything is open.
-  - No secrets in the repository, no private details from school notebooks in code or tests.
-- Version: semver in `package.json` (`app.getVersion()`, in the UI `__APP_VERSION__`).
-- Tests: a test sits next to the file it tests (`domain/topics/TopicBook.test.ts`, `application/goals/commands/AddGoal.test.ts`). Every command, query and event handler has its test next to it (rule `use-case-has-test`). Only tests that belong to no single file live in `test/` (architecture, consistency, migrations, `writingHandlersRaiseEvents`, `reviewInstructions` and the integration tests that run the real composition root), with the shared fakes in `test/fakes/`. Code the app runs never imports a test or `test/` (rule `no-test-code`).
-- Code style (ADR 007): Prettier formats (single quotes, trailing commas, 120 characters), ESLint checks (`eslint.config.js`, typed rules, imports sorted). One class per file, named like the class; one use case per file; an aggregate's data types go into `events.ts` and `types.ts` of its area. A fire-and-forget promise is written `void promise`. ESLint reads types through TypeScript 6 (`typescript`), the type check uses TypeScript 7 (`typescript-7`).
-- Comments (ADR 008): none in code. The code says what and how through clear names (functions, variables, parameters, small extracted functions, named constants); when a comment seems needed, improve the code instead. A comment is allowed only to explain *why* something really hard to understand is done, and starts with `Why` (`// Why: …`, `{/* Why: … */}`). Tool directives (`eslint-disable… -- reason`, `@ts-…`) stay. Knowledge about a whole part goes into `docs/`, not into a file header. The architecture test checks `src/`, `test/` and `scripts/`.
-- Check before every commit: `npm run format`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The UI self-test `IBIS_SMOKE=picture.png IBIS_HOME=/tmp/x npx electron .` takes a screenshot after `npm run build` (optional `IBIS_THEME=light|dark`, `IBIS_SMOKE_SIZE=1600x1000`, `IBIS_VIEW=plan`, `IBIS_SMOKE_JS=<script>`, `IBIS_UPDATE_FAKE=9.9.0` for the update window, `IBIS_CONFIG_DIR=/tmp/y`). All environment variables: README, "Updates".
-- Commit messages: one sentence, lower case.
+This file holds the rules. Explanations: `README.md` (install, build, release, updates, migrations, environment variables), `docs/architecture.md` (how the code is built, rules and reasons), `docs/adr/` (decisions), `GLOSSARY.md` (terms), `docs/design-system.md`, `claude-plugin/VENDORED.md` (third-party skills), `REVIEW.md` (code reviews).
+
+## Architecture
+
+- Stack: Electron, React, TypeScript (strict), electron-vite, next-yak.
+- ADRs in `docs/adr/` are binding and not renegotiated. To change one, write a new ADR that supersedes it.
+- `src/main` has four layers; dependencies point inward only (ADR 001). Details: [`docs/architecture.md`](docs/architecture.md#architecture-rules).
+  - `domain`: aggregates, rules, domain events; no IO.
+  - `application`: `<aggregate>/commands|queries/<UseCase>`, domain event handlers (`IDomainEventHandler`) in `<aggregate>/eventHandlers/`, `abstractions`, `behaviors`.
+  - `infrastructure`: files, Claude, PDF, updates.
+  - `presentation`: IPC, MCP, composition root.
+- `test/architecture.test.ts` checks the layers. Its exception list `test/architecture/exceptions.ts` may only shrink.
+- IPC channels and MCP tools only send a command or query to the mediator. Behaviors do validation, parent permissions, locks, saving and events (ADR 002, ADR 003).
+- No Rust and no native modules without a new ADR (ADR 004).
+
+## Language
+
+- Everything in the repo is English: code, identifiers, comments, tests, docs, ADRs, MCP tools (names, descriptions, parameters), instructions to Claude (system prompts, skills), commits, PRs. Also when the user writes German.
+- Exception: translatable strings (app texts, everything the child reads from Claude) are German for now, Swiss spelling (ss).
+- Errors that only Claude or the log see stay English.
+- Plain words only for texts the child sees (app strings, Ibis' messages), not for technical documentation.
+
+## Writing documents
+
+For every Markdown document an agent writes or changes here.
+
+- Purpose first, then an overview, then details in sections with headings.
+- One statement per bullet or sentence. Rule, reason and location stay apart: the rule as a sentence, the reason as "Why: …", files as a reference.
+- Tables for comparisons and mappings, numbered lists for steps, Mermaid diagrams where a flow or structure reads better as a picture.
+- Precise technical terms, no paraphrases or metaphors; terms from `GLOSSARY.md`, code identifiers exactly as in code.
+- The most important first. Link to the document that explains a topic instead of repeating it.
+- A historical document starts with a line that marks it as historical, with purpose and date.
+- Exceptions: ADRs in `docs/adr/` follow the ADR format. Skills in `claude-plugin/skills/` follow `skill-creator`.
+
+## Claude integration
+
+- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:teach`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
+- Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update with `npx skills update -p -y`) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
+- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, and new ones such as `teach-in-ibis`, `lesson`, `source-search`) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
+  - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
+- Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
+- `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder in the temp folder, reads only what is listed; `src/main/infrastructure/claude/mathShell.ts`). Never allow `Bash` without these rules.
+- Claude decides the flow. The main process checks the answers (`src/main/domain/practice/checkAnswer.ts`), shows solutions only after the task, and accepts only approved tasks or checked variants of them (`cleanTask`).
+- A new MCP tool goes into `src/main/presentation/mcp/talkTools.ts` or `practiceTools.ts` and only sends a request (`application/ibis/…`). The request's test sits next to its handler; the tool's wiring is checked in `test/talk.test.ts` or `test/practice.test.ts`.
+- What the child does by hand raises a domain event so that Ibis learns about it (ADR 003; exceptions: [`docs/architecture.md`](docs/architecture.md#tests), `SILENT` and `QUIET` in `test/writingHandlersRaiseEvents.test.ts`).
+- `src/main/application/goals/planRules.ts` checks Ibis' plans.
+- Background jobs and running exercises survive a crash (job file before the start, `tutor/current.json`).
+- Live test against the real Claude Code: `node scripts/live-ibis.ts` (not part of `npm test`).
+
+## Data folder
+
+`~/.ibis-tutor` (up to 1.0.0-alpha.2 `~/.ibis-studio`). Ibis must never crash or show errors because the folder comes from an older version. Details: `README.md`, "Version and migrations".
+
+- Every change to the folder structure or a file format is migrated at app start; `~/.ibis-tutor/version.json` holds the format version.
+- Migrations live in `src/main/infrastructure/persistence/migrations/` (list `MIGRATIONS`) and run in order before the window opens.
+- Each migration raises exactly one version (v1 → v2, v2 → v3 …) and never changes once it has shipped.
+- `migrate` never throws; errors go into the report.
+- A new folder starts in the newest format, without migrations.
+- A migration makes a backup first, can safely run twice, and has a test with a folder in the old format.
+- New fields are optional or get a default value when read. Unknown or broken files read as an empty default, never as a crash.
+
+## Logging
+
+- Log only through `ILogger` (`debug|info|warn|error`, area, event key, plain fields). No `console.*` in `src/main`.
+- A swallowed error logs a `warn` or has a `// Why silent:` comment.
+- Never log the child's content, names or raw kid ids.
+- Details: [`docs/architecture.md`](docs/architecture.md#logging).
+
+## UI
+
+- Styles live in `*.styled.tsx` or `styled` blocks; colours and spacing only through the tokens in `src/renderer/src/theme/tokens.css` (primitives, semantics, components; `docs/design-system.md`).
+- Icons only from `lucide-react` through `src/renderer/src/components/Icon.tsx`. Emojis only as content (a profile picture), never as icons.
+- All UI or UX work (pages, components, layout, colours, typography, interaction, accessibility, design system) uses the `ui-ux-pro-max` skills (for example `ui-ux-pro-max:ui-ux-pro-max`, `ui-ux-pro-max:design-system`, `ui-ux-pro-max:ui-styling`). Token and icon rules still apply.
+
+## Content
+
+- No pre-filled content and no teaching material in code: no words, tasks, book names or characters.
+- Content comes only through material upload → Claude → approval by the parents.
+
+## Security
+
+- The UI talks to the main process only through `window.ibis` (preload); the main process checks all input (IDs, file names, avatars, SVG from Claude).
+- Parent actions (add a child, approval, settings) need the password (`access: 'parents'`, checked in `src/main/application/behaviors/AuthorizationBehavior.ts`). Exception: mode «Erwachsene» (adults) in `settings.json` opens everything.
+- No secrets in the repository.
+- No private details from school notebooks in code or tests.
+- The repository is public: never name the child or other family members anywhere in it (code, tests, docs, ADRs, skills, release notes, commit messages, pull requests, issues). Write "the child", "the learner" or «das Kind»; test data uses made-up names. Older files that still name the child are cleaned up separately; do not copy the name from them.
+
+## Tests
+
+- A test sits next to the file it tests (`domain/topics/TopicBook.test.ts`, `application/goals/commands/AddGoal.test.ts`); every command, query and domain event handler has one (rule `use-case-has-test`).
+- `test/` holds only tests that belong to no single file (architecture, consistency, migrations, `writingHandlersRaiseEvents`, `reviewInstructions`, integration tests on the real composition root) and the shared fakes (`test/fakes/`).
+- Code the app runs never imports a test or `test/` (rule `no-test-code`).
+
+## Code style and comments
+
+- ADR 007: Prettier formats (single quotes, trailing commas, 120 characters); ESLint checks (`eslint.config.js`, typed rules, sorted imports).
+- One class per file, named like the class. One use case per file. An aggregate's data types go into `events.ts` and `types.ts` of its area.
+- A fire-and-forget promise is written `void promise`.
+- ESLint reads types through TypeScript 6 (`typescript`); the type check uses TypeScript 7 (`typescript-7`).
+- No comments in code (ADR 008): names, small functions and named constants say what and how; when a comment seems needed, improve the code.
+- Allowed: a `Why` comment for something really hard to understand (`// Why: …`, `{/* Why: … */}`) and tool directives (`eslint-disable… -- reason`, `@ts-…`).
+- Knowledge about a whole part goes into `docs/`, not a file header. The architecture test checks `src/`, `test/`, `scripts/`.
+
+## Before every commit
+
+1. `npm run format`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+2. Optional UI self-test after the build: `IBIS_SMOKE=picture.png IBIS_HOME=/tmp/x npx electron .` takes a screenshot. Options (`IBIS_THEME`, `IBIS_SMOKE_SIZE`, `IBIS_VIEW`, `IBIS_SMOKE_JS`, `IBIS_UPDATE_FAKE`, `IBIS_CONFIG_DIR`) and all other environment variables: [`README.md`](README.md#environment-variables).
+
+## Versions, commits and pull requests
+
+- The version is semver in `package.json` (`app.getVersion()`, in the UI `__APP_VERSION__`).
+- A commit message is one sentence in lower case.
 - Never announce pull requests in Team 007's Teams channel "Pull Requests": Ibis Tutor is a private project.
