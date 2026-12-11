@@ -52,7 +52,7 @@ Every param needs a value, and no other values are allowed. A task stores `{ "te
 Anywhere a number is expected you can write a number or an expression in a string: `"x0 + (marks[k] - start) / tick * dx"`.
 
 - Numbers, names (params, lets, loop names), `'text in single quotes'`.
-- `+ - * / % ^` (`%` is always positive, `^` is power), `( )`, `list[i]`.
+- `+ - * / % ^` (`%` is always positive, `^` is power and binds tighter than a minus sign: `-2^2` is −4), `( )`, `list[i]`.
 - `< <= > >= == !=` give 1 or 0 (numbers compare with a tiny tolerance), `&& || !`, `condition ? a : b`.
 - Functions: `min max abs round(x, digits) floor ceil sqrt sin(deg) cos(deg) len(list) letter(i)` (0 → A), `fixed(x, digits)` (text with fixed decimals), `choose(n, k)`, `gcd(a, b)`, `pi`.
 - `sum(j, from, to, expression)` adds the expression for j = from … to (at most 200 steps).
@@ -79,7 +79,7 @@ Every block may have `if` and `repeat` (section 7).
 | `arrow` | like `line`, `heads` defaults to `end` |
 | `ticks` | `from`, `to`, `count` (spaces; ticks = count + 1), `length`, optional `side` (`both` default, `left` = above a rightward line, `right` = below), `skip`, `labels: { text, if, offset, size }` |
 | `circle` | `center`, `r` |
-| `arc` | `center`, `r`, `start`, `end` (degrees) — or `from`, `to`, `bend` (height of the bow; positive bows up for a left-to-right arc). Optional `heads`. |
+| `arc` | `center`, `r`, `start`, `end` (degrees, at most 720 apart) — or `from`, `to`, `bend` (height of the bow; positive bows up for a left-to-right arc). Optional `heads`. |
 | `rect` | `at` (top left), `size: [w, h]` |
 | `polygon` | `points` (2 to 60), optional `open: true` for a polyline |
 | `grid` | `at` (top left), `cols`, `rows`, `cell` (mm); `axes: true` draws a coordinate system with numbers |

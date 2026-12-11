@@ -26,3 +26,33 @@ test('the solution line and the field guide name every field', () => {
   assert.equal(solutionLine(scene), 'A = 7');
   assert.deepEqual(fieldGuide(scene), [{ id: 'a', label: 'A', kind: 'number' }]);
 });
+
+test('a fraction solution stays a fraction, and "colour any N" shows no fixed areas', () => {
+  const scene = resolveRepresentation({
+    template: cleanTemplate({
+      name: 'T',
+      size: [60, 30],
+      alt: 'Bild',
+      draw: [{ type: 'line', from: [0, 0], to: [1, 0] }],
+      answers: [
+        { type: 'input', id: 'f', label: 'A', at: [10, 4], kind: 'fraction', answer: '1 / 3' },
+        {
+          type: 'regions',
+          id: 'r',
+          label: 'Teile',
+          shapes: [{ rect: { at: ['k * 10', 20], size: [10, 5] }, repeat: { count: 4 } }],
+          answer: { count: 2 },
+        },
+      ],
+    }),
+    values: {},
+  });
+  const [fraction, regions] = kidScene(scene, true).fields;
+  assert.equal(fraction.solution, '1/3');
+  assert.match(solutionLine(scene), /A = 1\/3/);
+  assert.equal(regions.solution, undefined);
+  assert.deepEqual(
+    kidScene(scene, false).fields.map((f) => f.required),
+    [true, false],
+  );
+});

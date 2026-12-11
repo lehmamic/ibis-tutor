@@ -134,6 +134,13 @@ export type FigureAnswers = Readonly<Record<string, FieldAnswer>>;
 
 export type FieldSolution = string | number | XY | readonly number[] | readonly [XY, XY];
 
-export type KidField = { id: string; label: string; shape: FieldShape; solution?: FieldSolution; text?: string };
+export type KidField = {
+  id: string;
+  label: string;
+  shape: FieldShape;
+  required: boolean;
+  solution?: FieldSolution;
+  text?: string;
+};
 
 export type KidScene = { size: XY; alt: string; items: readonly Primitive[]; fields: readonly KidField[] };

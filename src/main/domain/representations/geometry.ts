@@ -6,6 +6,7 @@ export const SCENE_LIMITS = { primitives: 4000, fields: 60, loop: 200, iteration
 
 export const DEFAULT_STYLE: PrimStyle = { stroke: 'ink', fill: 'none', width: 0.35, dash: false };
 export const ARC_STEPS = 32;
+export const MAX_SWEEP = 720;
 export const FIELD_ID = /^[\w-]{1,40}$/;
 
 export type Matrix = readonly [number, number, number, number, number, number];
@@ -40,6 +41,7 @@ export function onCircle(center: XY, r: number, deg: number): XY {
 
 export function sample(c: XY, r: number, a0: number, a1: number): XY[] {
   if (r <= 0) throw new RepresentationError('An arc needs a radius above 0.');
+  if (Math.abs(a1 - a0) > MAX_SWEEP) throw new RepresentationError(`An arc turns at most ${MAX_SWEEP} degrees.`);
   const steps = Math.max(4, Math.ceil((ARC_STEPS * Math.abs(a1 - a0)) / 360));
   return Array.from({ length: steps + 1 }, (_, i) => {
     const p = onCircle(c, r, a0 + ((a1 - a0) * i) / steps);
@@ -56,10 +58,21 @@ export function reachable(offset: number, snap: number, tolerance: number): bool
 
 export const coords = ([x, y]: XY) => `(${formatNumber(x)}|${formatNumber(y)})`;
 
+const MAX_DENOMINATOR = 1000;
+
+export function fractionText(value: number): string {
+  for (let d = 1; d <= MAX_DENOMINATOR; d++) {
+    const n = Math.round(value * d);
+    if (Math.abs(n / d - value) < 1e-9) return d === 1 ? formatNumber(n) : `${n}/${d}`;
+  }
+  return formatNumber(value);
+}
+
 export function solutionText(label: string, e: Expected): string {
   switch (e.kind) {
-    case 'number':
     case 'fraction':
+      return `${label} = ${fractionText(e.value)}`;
+    case 'number':
     case 'point-line':
       return `${label} = ${formatNumber(e.value)}`;
     case 'word':

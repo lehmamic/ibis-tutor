@@ -1,9 +1,12 @@
+import { isRequired } from './checkFigure.ts';
+import { fractionText } from './geometry.ts';
 import type { Expected, FieldSolution, KidScene, Scene } from './types.ts';
 
 function shown(e: Expected): FieldSolution | undefined {
   switch (e.kind) {
-    case 'number':
     case 'fraction':
+      return fractionText(e.value);
+    case 'number':
     case 'point-line':
     case 'pointer':
       return e.value;
@@ -13,10 +16,9 @@ function shown(e: Expected): FieldSolution | undefined {
       return e.value;
     case 'regions-ids':
       return e.ids;
-    case 'regions-count':
-      return Array.from({ length: e.count }, (_, i) => i);
     case 'segment-ends':
       return [e.from, e.to];
+    case 'regions-count':
     case 'segment-length':
       return undefined;
   }
@@ -33,6 +35,7 @@ export function kidScene(scene: Scene, solved: boolean): KidScene {
         id: f.id,
         label: f.label,
         shape: f.shape,
+        required: isRequired(f),
         ...(solution !== undefined ? { solution } : {}),
         ...(solved ? { text: f.solution } : {}),
       };

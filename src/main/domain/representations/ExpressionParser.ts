@@ -55,7 +55,7 @@ export class ExpressionParser {
       const prec = t?.k === 'op' ? BINARY[t.v] : undefined;
       if (prec === undefined || prec < min) return left;
       this.i++;
-      const right = this.binary(t!.v === '^' ? prec : prec + 1, depth + 1);
+      const right = this.binary(prec + 1, depth + 1);
       left = { t: 'bin', op: t!.v, a: left, b: right };
     }
   }
@@ -70,7 +70,14 @@ export class ExpressionParser {
       this.take();
       return this.unary(depth + 1);
     }
-    return this.postfix(depth + 1);
+    return this.power(depth + 1);
+  }
+
+  private power(depth: number): Node {
+    const base = this.postfix(depth + 1);
+    if (!this.isOp('^')) return base;
+    this.take('^');
+    return { t: 'bin', op: '^', a: base, b: this.unary(depth + 1) };
   }
 
   private postfix(depth: number): Node {

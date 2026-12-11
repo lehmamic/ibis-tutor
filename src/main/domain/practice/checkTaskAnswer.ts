@@ -1,4 +1,4 @@
-import { checkFigure, missingFields } from '../representations/checkFigure.ts';
+import { checkFigure, figureAnswerText, missingFields } from '../representations/checkFigure.ts';
 import { sceneOf } from '../representations/resolve.ts';
 import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
 import type { CheckResult, PracticeTask } from './types.ts';
@@ -15,6 +15,11 @@ const figureOf = (task: Checked) =>
 export function checkTaskAnswer(task: Checked, given: string): CheckResult {
   const scene = figureOf(task);
   return scene ? checkFigure(scene, given, { subject: task.subject }) : checkAnswer(task, given);
+}
+
+export function answerText(task: Checked, given: string): string {
+  const scene = figureOf(task);
+  return scene ? figureAnswerText(scene, given) : given;
 }
 
 export function unansweredHint(task: Checked, given: string): string | null {

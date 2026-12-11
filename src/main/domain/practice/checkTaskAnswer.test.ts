@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { cleanTemplate } from '../representations/template.ts';
 import { WRITE_SOMETHING } from './checkAnswer.ts';
-import { checkTaskAnswer, FILL_ALL, unansweredHint } from './checkTaskAnswer.ts';
+import { answerText, checkTaskAnswer, FILL_ALL, unansweredHint } from './checkTaskAnswer.ts';
 
 const representation = {
   template: cleanTemplate({
@@ -38,4 +38,9 @@ test('a stored figure that no longer resolves is checked as plain text instead o
   const broken = { ...figureTask, representation: { template: {}, values: {} } as never };
   assert.equal(checkTaskAnswer(broken, 'A = 6').ok, true);
   assert.equal(unansweredHint(broken, ''), WRITE_SOMETHING);
+});
+
+test('a figure answer reads as labels and values, not as JSON', () => {
+  assert.equal(answerText(figureTask, '{"a":"7"}'), 'A = 7');
+  assert.equal(answerText({ kind: 'word', solutions: ['x'] }, 'y'), 'y');
 });

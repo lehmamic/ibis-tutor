@@ -100,7 +100,6 @@ export const BINARY: Record<string, number> = {
   '*': 6,
   '/': 6,
   '%': 6,
-  '^': 8,
 };
 
 export const FUNCTIONS: Record<string, [number, number]> = {

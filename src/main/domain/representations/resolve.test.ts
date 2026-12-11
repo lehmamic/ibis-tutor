@@ -195,3 +195,11 @@ test('one figure has one calculation budget, ticks included', () => {
   );
   assert.ok(Date.now() - started < 2000);
 });
+
+test('an arc may turn at most two full rounds', () => {
+  assert.throws(
+    () => scene({ draw: [{ type: 'arc', center: [20, 20], r: 10, start: 0, end: 1e12 }] }),
+    RepresentationError,
+  );
+  assert.equal(scene({ draw: [{ type: 'arc', center: [20, 20], r: 10, start: 0, end: 720 }] }).items.length, 1);
+});

@@ -1,5 +1,6 @@
 import type { TutorView } from '../../../shared/views/ibis.ts';
 import type { Subject } from '../../domain/kids/types.ts';
+import { answerText } from '../../domain/practice/checkTaskAnswer.ts';
 import { type Practice, rightFirstTry } from '../../domain/practice/Practice.ts';
 import { type RepeatStart, repeatStart } from '../../domain/practice/repeatStart.ts';
 import { kidScene } from '../../domain/representations/kidScene.ts';
@@ -33,7 +34,7 @@ function taskView(practice: Practice): TutorView['task'] {
     ...(over && !test && last?.ok && last.diff ? { diff: last.diff } : {}),
     // Why: the view never holds the solution of an open task, and none during a test.
     ...(over && !test ? { solution: r.task.solutions[0], explain: r.task.explain } : {}),
-    ...(over && !test && last && !last.ok ? { given: last.answer } : {}),
+    ...(over && !test && last && !last.ok ? { given: answerText(r.task, last.answer) } : {}),
     ...(practice.waitsForKid ? { waiting: true } : {}),
   };
 }
@@ -64,7 +65,7 @@ export function practiceView(practice: Practice, subject: Subject | undefined, s
       test && done
         ? practice.finished.map((x) => ({
             question: plainText(x.task.question),
-            given: x.attempts.at(-1)?.answer ?? '',
+            given: answerText(x.task, x.attempts.at(-1)?.answer ?? ''),
             solution: x.task.solutions[0],
             correct: rightFirstTry(x),
           }))

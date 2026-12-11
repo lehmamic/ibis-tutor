@@ -531,3 +531,42 @@ test('a small form slip counts as right with Ibis and alone, and shows the note'
   const end = await kid.send(FinishPracticeCommand, { kidId: KID });
   assert.deepEqual([end?.right, end?.total], [1, 1]);
 });
+
+test('a figure task lists its params and values, and a variant with new values shows a new figure', async () => {
+  await setUp();
+  const template = {
+    name: 'T',
+    size: [60, 20],
+    alt: 'Bild',
+    params: { v: { type: 'number', min: 1, max: 9 } },
+    draw: [{ type: 'line', from: [0, 10], to: [60, 10] }],
+    answers: [{ type: 'input', id: 'a', label: 'A', at: [10, 4], kind: 'number', answer: 'v * 2' }],
+  };
+  await storage.writeKidFile(KID, 'tasks.json', [
+    task('t-1', {
+      kind: 'representation',
+      solutions: ['A = 6'],
+      representation: { template, values: { v: 3 } } as unknown as Task['representation'],
+    }),
+  ]);
+  const server = new IbisServer(ibisTools);
+  await server.start();
+  const { host, session } = await practiceWith({ subjectId: 'fr' }, server);
+  const { client, call } = await connect(server, session);
+
+  const [listed] = JSON.parse((await call('list_tasks')).text).tasks;
+  assert.deepEqual(listed.figure, { params: template.params, values: { v: 3 } });
+  const variant = await call('show_variant', {
+    baseTaskId: 't-1',
+    question: ['Was steht im Kästchen?'],
+    values: { v: 4 },
+    hint: '',
+    explain: '',
+  });
+  assert.equal(variant.error, false, variant.text);
+  assert.deepEqual(JSON.parse(variant.text).solutions, ['A = 8']);
+
+  await client.close();
+  host.close();
+  await server.stop();
+});

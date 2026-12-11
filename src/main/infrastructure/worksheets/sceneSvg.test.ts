@@ -12,7 +12,7 @@ const scene: KidScene = {
     { kind: 'line', from: [0, 10], to: [120, 10], style },
     { kind: 'text', at: [5, 20], text: '<b>1</b>', size: 4, anchor: 'middle', bold: false, color: 'ink' },
   ],
-  fields: [{ id: 'a', label: 'A', shape: { kind: 'input', at: [20, 4], width: 14, input: 'number' } }],
+  fields: [{ id: 'a', label: 'A', required: true, shape: { kind: 'input', at: [20, 4], width: 14, input: 'number' } }],
 };
 
 test('a scene prints at its real size in mm, so the scale of the sheet holds', () => {

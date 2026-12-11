@@ -8,7 +8,8 @@ const calc = (src: string, scope = {}) => evaluate(parseExpression(src), scope);
 test('arithmetic follows the usual order, with power before times and ternary last', () => {
   assert.equal(calc('1 + 2 * 3'), 7);
   assert.equal(calc('2 ^ 3 ^ 2'), 512);
-  assert.equal(calc('-2 ^ 2'), 4);
+  assert.equal(calc('-2 ^ 2'), -4);
+  assert.equal(calc('2 ^ -1'), 0.5);
   assert.equal(calc('(1 + 2) * 3'), 9);
   assert.equal(calc('7 % 3'), 1);
   assert.equal(calc('1 < 2 && 3 >= 3 ? 10 : 20'), 10);

@@ -1,5 +1,7 @@
 import { checkNumber, type CheckRules, checkWord } from '../practice/checkAnswer.ts';
 import type { CheckResult } from '../practice/types.ts';
+import { formatNumber } from './expression.ts';
+import { coords } from './geometry.ts';
 import type { Expected, Field, FieldAnswer, FigureAnswers, Scene, XY } from './types.ts';
 
 export const ANSWER_ALL = 'Beantworte alle Felder in der Darstellung.';
@@ -24,13 +26,28 @@ const isBlank = (f: Field, v: FieldAnswer | undefined) =>
   (typeof v === 'string' && !v.trim()) ||
   (Array.isArray(v) && v.length < (f.shape.kind === 'segment' ? 2 : 1));
 
-export function missingFields(scene: Scene, given: string): string[] {
+function answerPart(f: Field, v: FieldAnswer): string {
+  if (typeof v === 'number') return formatNumber(v);
+  if (typeof v === 'string') return v.trim();
+  if (f.shape.kind === 'regions') return `${v.length} gefärbt`;
+  const points = v.filter((p): p is XY => Array.isArray(p));
+  if (points.length) return points.map(coords).join(' – ');
+  return v.length === 2 ? coords(v as unknown as XY) : '';
+}
+
+export function figureAnswerText(scene: Scene, given: string): string {
   const answers = readFigureAnswers(given) ?? ownEntries({});
   return scene.fields
-    .filter(
-      (f) => f.expected.kind !== 'regions-count' && f.expected.kind !== 'regions-ids' && isBlank(f, answers[f.id]),
-    )
-    .map((f) => f.label);
+    .filter((f) => !isBlank(f, answers[f.id]))
+    .map((f) => `${f.label} = ${answerPart(f, answers[f.id] as FieldAnswer)}`)
+    .join(' · ');
+}
+
+export const isRequired = (f: Field) => f.expected.kind !== 'regions-count' && f.expected.kind !== 'regions-ids';
+
+export function missingFields(scene: Scene, given: string): string[] {
+  const answers = readFigureAnswers(given) ?? ownEntries({});
+  return scene.fields.filter((f) => isRequired(f) && isBlank(f, answers[f.id])).map((f) => f.label);
 }
 
 export function checkFigure(scene: Scene, given: string, rules: CheckRules = {}): CheckResult {

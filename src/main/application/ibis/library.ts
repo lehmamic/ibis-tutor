@@ -82,6 +82,9 @@ export function listTasks(
       kind: t.kind,
       question: plainText(t.question),
       hasPicture: !!t.graphic || !!t.representation,
+      ...(t.representation
+        ? { figure: { params: t.representation.template.params, values: t.representation.values } }
+        : {}),
       ...record[t.id],
     })),
     total: list.length,
