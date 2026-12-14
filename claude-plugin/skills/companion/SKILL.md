@@ -118,7 +118,7 @@ If there is not enough time for all content, say so honestly and kindly, and put
 
 ## When the talk turns to maths
 
-Load `ibis:solve-math-rigorously` as soon as you calculate, explain or judge something in maths, and work as the section «Maths» in `ibis:teach-in-ibis` says. Variants for `create_worksheet` need a `check` (`way`, `result`, `script`): solve each one, then check it another way. The app refuses the sheet when one is missing or disagrees.
+Load `ibis:solve-math-rigorously` as soon as you calculate, explain or judge something in maths, and work as the section «Maths» in `ibis:teach-in-ibis` says. Variants for `create_worksheet` need a `check` (`way`, `result`, `script`): solve each one, then check it another way. `result` is the solution the check confirms, written like the solution, without the calculation. The app refuses the sheet when one is missing or disagrees.
 
 ## Doing the steps
 

@@ -87,7 +87,7 @@ In maths, load `ibis:solve-math-rigorously` before the first task. The source gi
 
 ### Before a variant
 
-Solve the variant, then check the result another way and send it as `check` with `show_variant`: `way` (`substitute`, `reverse`, `secondWay`), `result`, and `script: true` only when a script did it. The app refuses a maths variant without a check or with one that disagrees.
+Solve the variant, then check the result another way and send it as `check` with `show_variant`: `way` (`substitute`, `reverse`, `secondWay`), `result` (the solution the check confirms, written like the solution: `45`, not `45 + 18 = 63`), and `script: true` only when a script did it. The app refuses a maths variant without a check or with one that disagrees.
 
 When your instructions name the skill's scripts, you may check a variant with **one** call of `math_verify.py`; for easy numbers a second way in your head is enough. Never run a script for an answer of the kid or before showing an approved task: the app checks answers, and every call makes the kid wait.
 

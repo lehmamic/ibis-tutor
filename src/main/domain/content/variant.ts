@@ -122,7 +122,7 @@ function refuseUnchecked(variant: Omit<Task, 'id' | 'subject'>): void {
   if (problem === 'missing') throw new Error(VARIANT_NEEDS_CHECK);
   if (problem === 'mismatch')
     throw new Error(
-      `The check does not agree: check.result is "${variant.check?.result}", but solutions[0] is "${variant.solutions[0]}". Solve the variant again.`,
+      `The check does not agree: check.result is "${variant.check?.result}", but solutions[0] is "${variant.solutions[0]}". check.result holds only the solution the check confirms, no calculation. If they really differ, solve the variant again.`,
     );
 }
 
