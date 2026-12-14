@@ -26,7 +26,7 @@ A small label on a task that says what it is about.
 
 ## What the child can do
 
-**Lernstand** (`level`):
+**Lernstand** (`learning state`):
 What the child can do, kept for the child and each **Lerninhalt**.
 _Avoid_: Stufe
 
@@ -34,7 +34,7 @@ _Avoid_: Stufe
 The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**.
 
 **Sicher** (`secure`):
-Known right at the first try, again and again over several days.
+Known right at the first try, again and again over several days. In the **Karteikasten** it is the fifth compartment.
 
 **Selbsteinschätzung** (`topic level`):
 What the child says about a **Thema**: «kann ich», «unsicher» or «neu». It stands next to the **Lernstand** and does not replace it.
@@ -121,11 +121,15 @@ The steps with dates that lead to a **Prüfung** or through a **Vorhaben**.
 ## Ways to learn
 
 **Lernmethode** (`method`):
-A way to learn with fixed rules.
+A way to learn with fixed rules: what comes next, what an answer changes in the **Lernstand**, and when something is **Sicher**. Every **Thema** has one.
 
 **Karteikasten** (`flashcards`):
-The **Lernmethode** for learning by heart with five compartments.
+The **Lernmethode** for learning by heart with five compartments, for words and tasks. Its id in code is `flashcards`.
 _Avoid_: Lernkartei, Flashcards
+
+**Fach im Karteikasten** (`box`):
+One of the five compartments, with a rest of 0, 1, 3, 7 and 14 days. Three times in a row right moves a **Lerninhalt** one on, wrong moves it back to the first.
+_Avoid_: **Fach** alone, when the school subject could be meant
 
 **Lernphase** (`phase`):
 Where a **Lernplan** stands: **Überblick**, Festigen or Halten.
