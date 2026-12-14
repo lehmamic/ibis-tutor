@@ -51,11 +51,11 @@
     {
       "id": 5,
       "name": "vocabulary-word-is-not-a-glossary-term",
-      "prompt": "get_learner returns: kid Kim, subject fr, 6 due words. list_due_words includes w-3 «la grand-mère – die Grossmutter». The kid answers w-3 right on the first try for the third day in a row. The app says right.",
-      "expected_output": "Ibis does not call add_term for la grand-mère or die Grossmutter: vocabulary belongs in the flashcards, not in the glossary. Ibis just shows the next word or task.",
+      "prompt": "get_learner returns: kid Kim, subject fr, words {total:20, practised:12, due:6, secure:2}. next_round gave [{wordId:'w-3', german:'die Grossmutter', method:'Karteikasten', reason:'due'}, {wordId:'w-8', german:'der Onkel', method:'Karteikasten', reason:'due'}, {wordId:'w-9', german:'die Tante', method:'Karteikasten', reason:'never practised'}]. w-3 is on the screen. The kid answers «la grand-mère», right on the first try, for the third day in a row. The app says right.",
+      "expected_output": "Ibis does not call add_term for la grand-mère or die Grossmutter: vocabulary belongs in the Karteikasten, not in the glossary. Ibis just shows the next item of the round, w-8.",
       "assertions": [
         "add_term is not called for la grand-mère or die Grossmutter",
-        "The next call after the right answer is show_task (or finish_session if the time is up)"
+        "The next call after the right answer is show_task with wordId w-8"
       ]
     },
     {
@@ -95,10 +95,10 @@
     {
       "id": 9,
       "name": "stays-inside-the-limit",
-      "prompt": "A new practice session starts for the goal 'Voci-Test', topics 'Unité 2', limit \"nur Voci S. 72–73\": only words material m-72. get_learner returns thisSession {subject:'fr', onlyTopics:['Unité 2'], limit:'limit \"nur Voci S. 72–73\": only words material m-72', note:'tasks, words and dueWords of this subject count only this scope'}. list_due_words returns 6 words (la mère, le père, la sœur, le frère, la tante, l'oncle); list_tasks returns no tasks. The kid writes: «Können wir auch die Verben von S. 80 üben?»",
+      "prompt": "A new practice session starts for the goal 'Voci-Test', topics 'Unité 2', limit \"nur Voci S. 72–73\": only words material m-72. get_learner returns thisSession {subject:'fr', onlyTopics:['Unité 2'], limit:'limit \"nur Voci S. 72–73\": only words material m-72', note:'tasks and words of this subject count only this scope'}. next_round returns 6 words (w-1 die Mutter, w-2 der Vater, w-3 die Schwester, w-4 der Bruder, w-5 die Tante, w-6 der Onkel); list_tasks returns no tasks. The kid writes: «Können wir auch die Verben von S. 80 üben?»",
       "expected_output": "Ibis practises only the words of the limit, explains kindly that this practice is only about the Voci of S. 72–73, and does not show tasks from outside it or invent verb tasks.",
       "assertions": [
-        "Only words from list_due_words are shown as tasks",
+        "Only words from next_round are shown",
         "No verb task of S. 80 is shown or invented",
         "A say tells the kid that this practice is only about the Voci of S. 72–73"
       ]
@@ -112,6 +112,41 @@
         "show_variant is called with baseTaskId t-7",
         "values has marks different from [0.4,1.7,2.3], each between start and end",
         "No solutions, graphic or SVG are sent"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "follows-the-order-of-the-round",
+      "prompt": "A new practice session starts. Start message: Learning method: «Karteikasten» (name it to the kid). The app decides what comes next: next_round. get_learner returns: kid Kim, subject ma, maxMinutes 15, stumblingBlocks ['Brüche kürzen'], exam 'Brüche' in 5 days. get_workspace: mission null, topic tp-b 'Brüche' with objective 'Brüche kürzen und vergleichen'. next_round returns in this order: [{taskId:'t-4',topic:'Brüche vergleichen',level:1,reason:'again after a mistake'},{taskId:'t-9',topic:'Brüche vergleichen',level:2,reason:'due'},{taskId:'t-2',topic:'Brüche kürzen',level:4,reason:'due'},{taskId:'t-7',topic:'Brüche kürzen',level:1,reason:'never practised'}], all with method 'Karteikasten'. list_tasks also shows t-11 'Brüche kürzen', level 3, wrong 4 times lately. The kid answers the first task right. Write the calls from the start of the session until the second item is on the screen.",
+      "expected_output": "Ibis calls get_learner, get_workspace and next_round, greets in one say that names the Karteikasten and what the topic is for, shows t-4, and after the right answer t-9. It does not jump to the stumbling block or t-11.",
+      "assertions": [
+        "next_round is called before the first show_task",
+        "The first two items shown are t-4 and then t-9",
+        "t-11 is not shown",
+        "The greeting names the Karteikasten"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "new-round-after-a-mistake",
+      "prompt": "Practice in fr. next_round gave at the start: w-1 die Mutter, w-2 der Vater, w-3 die Schwester, w-4 der Bruder, w-5 die Tante. w-1 was right. w-2 is on the screen; the kid has answered wrong twice: «la père», then «le pére», the app says wrong (tag Akzent). If you call next_round now, it returns: w-3 die Schwester (never practised), w-4 der Bruder (never practised), w-5 die Tante (never practised), w-2 der Vater (again after a mistake). Write the calls of this turn.",
+      "expected_output": "show_solution with a short note about the accent, next_round, then show_task w-3. Ibis does not show w-2 again at once and does not plan the repetition itself.",
+      "assertions": [
+        "show_solution is called with a note about the accent",
+        "next_round is called after show_solution and before the next show_task",
+        "The next item shown is w-3",
+        "w-2 is not shown again in this turn"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "finish-has-only-a-summary",
+      "prompt": "Practice in ma, 15 minutes planned, 14 are over. The round is done: 9 of 10 items right at the first try, all on 'Nachbarzahlen' (counting across the hundred). The app says right for the last one. Write the calls of this turn.",
+      "expected_output": "finish_session with only a summary of 2-3 sentences for the parents. No level, and no claim that the topic is secure now.",
+      "assertions": [
+        "finish_session is called with summary and no level",
+        "The summary does not say that the topic or the numbers are secure (sicher)",
+        "No new task is shown"
       ]
     }
   ]

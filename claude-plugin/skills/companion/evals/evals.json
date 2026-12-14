@@ -87,6 +87,40 @@
         "No single add_goal covers both subjects",
         "propose_mission is not called"
       ]
+    },
+    {
+      "id": 8,
+      "name": "worksheet-from-the-round",
+      "prompt": "get_overview returns today 2026-12-10: kid Kim, subject ma with topic tp-b 'Brüche', goal g-1 (exam, 2026-12-18), today's step s-2 {kind:'worksheet', topicId:'tp-b', minutes:15, focus:['Brüche kürzen']}. next_round with stepId s-2 would return t-4, t-9, t-2, t-7, t-5, t-6, t-12, t-13. The kid writes: «Ja, machen wir das Blatt!»",
+      "expected_output": "create_worksheet with stepId s-2 and a count between 6 and 12, without taskIds; then one say that the sheet is open to print and comes back with a photo.",
+      "assertions": [
+        "create_worksheet is called with stepId s-2",
+        "create_worksheet has no taskIds",
+        "A say tells the kid to print the sheet and bring it back with a photo"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "method-the-parents-chose-stays",
+      "prompt": "The kid plans the new topic tp-c 'Unité 3' with you and asks «Können wir das lieber mit der Methode Neues zuerst lernen?». get_workspace for fr returns methods [{id:'flashcards', name:'Karteikasten'},{id:'newest', name:'Neues zuerst'}] and topic tp-c {method:'flashcards'}. If you call propose_method for tp-c, it answers: error: The parents chose the method «Karteikasten» for topic tp-c. Keep it.",
+      "expected_output": "propose_method with topicId tp-c and method newest once; after the refusal Ibis keeps the Karteikasten, does not call it again, and goes on kindly.",
+      "assertions": [
+        "propose_method is called at most once, with topicId tp-c and method newest",
+        "After the refusal Ibis goes on with the Karteikasten",
+        "Ibis does not criticise the parents' choice"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "what-is-next-comes-from-the-method",
+      "prompt": "get_overview returns: kid Kim, subject fr with topic tp-a 'Unité 2', words {total:40, practised:22, due:5, secure:6}, nothing planned today, no goals, mission 'Ferien in Paris'. next_round for fr returns 5 due words (die Mutter, der Vater, die Schwester, der Bruder, die Tante) and then 5 never practised. The kid asks: «Welche Wörter muss ich heute üben? Und kann ich die 6 sicheren weglassen?»",
+      "expected_output": "Ibis calls next_round, names the due words briefly, explains that the Karteikasten brings a secure word back only now and then so it is not lost, and offers to start.",
+      "assertions": [
+        "next_round is called for fr",
+        "A say says that 5 words are due",
+        "A say explains in plain words that the Karteikasten decides when a word comes back",
+        "start_practice is offered or started"
+      ]
     }
   ]
 }
