@@ -600,6 +600,9 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
 | Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |
+| What our skills and prompts name in a third-party skill exists there; everything in it is used or left out with a reason | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts`, lists in `test/helpers/vendoredSkills.ts` |
+| Every update of a third-party skill has a row in the update log | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts` |
+| The changes while copying apply to every third-party skill | `claude-plugin/VENDORED.md` | Other test | `infrastructure/claude/plugin.test.ts` |
 | No `console.*` in `src/main` | [Logging](#logging) | Architecture test | `checkNoConsole` |
 | A swallowed error logs a `warn` or has a `// Why silent:` comment | [Swallowed errors](#swallowed-errors) | Architecture test (one-line forms), Review (longer `catch`) | `checkSilentCatches`, `REVIEW.md` |
 | The log holds no content, names or raw kid ids | [Privacy](#privacy) | Other test (redactor), Review (new fields) | `test/logging.test.ts`, `REVIEW.md` |
@@ -855,8 +858,9 @@ Nothing is left hanging:
 
 - `companion` and `practice-session` load `ibis:teach` first and `ibis:teach-in-ibis` right after it. When the two disagree, `teach-in-ibis` wins.
 - `test/skillTools.test.ts` checks that every tool a skill names exists in its kind of session.
-- `teach` and `solve-math-rigorously` were written by other people (MIT licence). They lie unchanged in `.agents/skills/` and are updated with `npx skills update -p -y`.
-- Their source and what the app changes when copying are in `claude-plugin/VENDORED.md`.
+- `teach` and `solve-math-rigorously` were written by other people (MIT licence). They lie unchanged in `.agents/skills/`.
+- Their source, the steps of an update, the update log and what the app changes when copying are in [`claude-plugin/VENDORED.md`](../claude-plugin/VENDORED.md).
+- `test/vendoredSkills.test.ts` checks the other direction: every mode, playbook, script and file our skills name exists in the third-party skill, and everything new there is used or left out with a reason.
 - Claude may only run the Python scripts of `solve-math-rigorously` in the sandbox of Claude Code (`src/main/infrastructure/claude/mathShell.ts`, README "Python for the math scripts").
 
 ## Material pipeline

@@ -490,7 +490,7 @@ Shipped migrations are never changed.
 | `src/renderer/` | Renderer in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
 | `src/shared/contracts/`, `src/shared/views/` | What the window and the main process agree on (inputs, settings values, dates) and what the window shows (TypeScript types; rules live in the main process) |
 | `claude-plugin/` | our own skills for Claude Code (reading material, guiding an exercise, checking worksheets) |
-| `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update with `npx skills update -p -y` |
+| `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update by the steps in [`claude-plugin/VENDORED.md`](claude-plugin/VENDORED.md#update) |
 | `test/` | Tests that belong to no single file: architecture, consistency, migrations, `writingHandlersRaiseEvents` and the integration tests that run the real composition root; the shared fakes and helpers. A unit test sits next to its file (`TopicBook.test.ts` beside `TopicBook.ts`) |
 | `docs/` | Brainstorming, architecture, decisions (ADRs in `docs/adr/`), analyses (`docs/analyses/`), history |
 | `prototype/` | The first clickable prototype (just to look at) |

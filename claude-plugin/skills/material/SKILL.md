@@ -30,7 +30,7 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
 
 A wrong digit or a wrong solution teaches the kid something wrong, and nobody notices. So each maths task carries two claims the app and the parents can look at: how surely it was read, and how its solution was checked.
 
-**Read** (mode `photo-solver`, its photo and diagram playbooks; `math_photo_helper.py` for a dark, blurred or tilted photo, when your instructions name the scripts). Set on every task made from a file:
+**Read** (mode `photo-solver`, `references/photo-mapping-playbook.md` and `references/diagram-reading-playbook.md`; `math_photo_helper.py` for a dark, blurred or tilted photo, when your instructions name the scripts). Set on every task made from a file:
 
 | `reading` | When |
 | --- | --- |
@@ -40,7 +40,7 @@ A wrong digit or a wrong solution teaches the kid something wrong, and nobody no
 
 For `inferred` and `unsure`, add a short German `readingNote` that names the place («Ziffer nach dem Komma verwischt: 3 oder 8»). The parents compare exactly that place with the page. Typed text has no `reading`.
 
-**Solve with the method of the page.** If the page shows a way to calculate, `explain` and `hint` use that way, because the kid learns it at school. If it shows none, take the simplest way a kid of this age knows. New exercises without a page follow the mode `fast-answer` with the verification playbook.
+**Solve with the method of the page.** If the page shows a way to calculate, `explain` and `hint` use that way, because the kid learns it at school. If it shows none, take the simplest way a kid of this age knows. New exercises without a page follow the mode `fast-answer` with `references/verification-playbook.md`.
 
 **Check every solution in a second step** and write it as `check`:
 

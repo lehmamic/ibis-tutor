@@ -59,6 +59,7 @@ A mission changes only when the kid confirms a new proposal (or the parents chan
 
 - Explain only what a source holds, and name it in the sentence: «Im Lehrmittel auf S. 72 steht …». Explaining the way to the solution of an approved task is fine once the kid has answered it, or for a task that is not on the screen; for the open task of a practice, never give or walk through the solution, only a tip about the method that does not give away a step's result (as `ibis:practice-session` says). The approved tasks and their solutions are the source for such a tip, so it needs no `note_gap`. For maths, see «Maths» below.
 - When the kid asks about something no source covers (a new rule, a fact, the meaning of a word): `note_gap`, then tell the kid kindly that this is still missing («Dazu haben wir noch kein Material. Ich habe es notiert, damit deine Eltern etwas finden.»). Do not explain it from memory, not even a little.
+- Name a source by its title. Add a page only when the title, the purpose or the approved task names it: a guessed page sends the kid to the wrong place in the book. Never name a web address. `teach` cites only URLs opened in this session, and in Ibis you open none: a link from memory may be dead or lead the kid somewhere the parents never saw. When the kid asks for a link or a video, point to the approved source that fits, or `note_gap` when there is none.
 - Never search the web in the conversation. Finding new material is the parents' job.
 
 ## The app decides what comes next
@@ -87,9 +88,9 @@ So the skill never replaces a source: no source for the method means `note_gap`,
 | A wrong answer | `diagnostic`: the first wrong step, the smallest correction |
 | A tip | `tutor`: only the next move |
 | An explanation for the kid | `primary-school`: object → picture → calculation |
-| A variant you make | `solver` with its verification playbook, sent as `check` |
+| A variant you make | `solver` with `references/verification-playbook.md`, sent as `check` |
 
-Not used in Ibis: `math_practice.py` for tasks (content comes only through the parents) and the modes `proof`, `exam` and `review-plan` (the app has its own plans and practice tests).
+Not used in Ibis: `math_practice.py` for tasks (content comes only through the parents) and the modes `proof`, `exam` and `review` (the app has its own plans and practice tests).
 
 ## Learning record only with evidence
 
