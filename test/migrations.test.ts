@@ -1076,3 +1076,29 @@ test("v9: goals keep their topics and free lines in a scope, the lines as the li
   );
   assert.equal(goals[4], 'broken');
 });
+
+test('v11: tasks, sessions and practices stay as they are; the version only keeps an older app out', async () => {
+  const home = await tempDir('v11');
+  const tasks = [{ id: 't1', subject: 'ma', question: ['3 · 4'], solutions: ['12'], hint: 'Zähl die Reihen' }];
+  await write(path.join(home, 'version.json'), { format: 10, app: '1.0.0-alpha.7', migrations: [] });
+  await write(path.join(home, 'kids/kim/tasks.json'), tasks);
+  const before = await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.8', migrations: MIGRATIONS.slice(0, 11), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 11);
+  await MIGRATIONS[10].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
+});
+
+test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
+  const home = await tempDir('v9-to-v11');
+  await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });
+  await write(path.join(home, 'kids/kim/flashcards.json'), { 'w-1': { box: 1, last: '2026-12-01' } });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.8', migrations: MIGRATIONS.slice(0, 11), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 11);
+  const states = JSON.parse(await fs.readFile(path.join(home, 'kids/kim/learning.json'), 'utf8'));
+  assert.deepEqual(states, { 'w-1': { box: 2, streak: 0, last: '2026-12-01' } });
+});

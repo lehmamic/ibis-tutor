@@ -34,7 +34,7 @@ function KidInbox() {
         <Avatar profile={profile} size={32} />
         <h2>{profile.nickname}</h2>
       </Row>
-      <InboxList jobs={open} empty="Nichts offen." />
+      <InboxList jobs={open} empty="Nichts offen." review />
     </Sheet>
   );
 }

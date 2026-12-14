@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { KidError } from '../../../domain/KidError.ts';
 import { cleanResult, MAX_MATERIAL_PAGES } from '../../../domain/material/cleanResult.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
@@ -15,6 +16,9 @@ const schema = z.object({
   pages: z.number().int().min(1).max(MAX_MATERIAL_PAGES),
 });
 const TITLE = claudeText(120);
+
+export const MATH_NOT_CHECKED = 'Claude hat die Mathe-Aufgaben nicht geprüft. Versuch es nochmals.';
+
 type Input = z.output<typeof schema>;
 
 export const RecordJobResultCommand = defineCommand<boolean>()('RecordJobResult', schema, { contentLock: () => true });
@@ -42,11 +46,10 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
     const auto = autoApproves(mode, kidId, job.kind);
     const title = material ? TITLE.parse(answer.title) : undefined;
     const files = job.state.run?.files.map((f) => f.file) ?? [];
-    job.read(
-      { title, result: cleanResult(answer, pages, files), place },
-      auto ? null : { adults: mode.isAdults() },
-      this.deps.clock.now(),
-    );
+    const { subjectId, subject, suggestedSubject } = place ?? job.state;
+    const result = cleanResult(answer, pages, files, { id: subjectId, name: subject || suggestedSubject });
+    if (result.refused && !result.tasks.length && !result.words.length) throw new KidError(MATH_NOT_CHECKED);
+    job.read({ title, result, place }, auto ? null : { adults: mode.isAdults() }, this.deps.clock.now());
     job.followTopic(topics.canonical(job.state.topicId));
     await jobs.save(job);
     return true;

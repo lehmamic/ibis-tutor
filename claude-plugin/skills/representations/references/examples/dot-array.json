@@ -1,0 +1,40 @@
+{
+  "template": {
+    "name": "Punktefeld",
+    "size": [100, 72],
+    "alt": "Punktefeld mit {rows} Reihen zu {cols} Punkten. Nach {split} Punkten wechselt die Farbe.",
+    "params": {
+      "rows": { "type": "number", "min": 1, "max": 10, "step": 1 },
+      "cols": { "type": "number", "min": 1, "max": 14, "step": 1 },
+      "split": { "type": "number", "min": 0, "max": 14, "step": 1 }
+    },
+    "let": { "gap": "6.4", "x0": "50 - (cols - 1) * gap / 2", "y0": "36 - (rows - 1) * gap / 2" },
+    "draw": [
+      {
+        "type": "circle",
+        "repeat": [
+          { "count": "rows", "as": "r" },
+          { "count": "cols", "as": "c" }
+        ],
+        "if": "c < split",
+        "center": ["x0 + c * gap", "y0 + r * gap"],
+        "r": 2.3,
+        "fill": "accent",
+        "stroke": "ink"
+      },
+      {
+        "type": "circle",
+        "repeat": [
+          { "count": "rows", "as": "r" },
+          { "count": "cols", "as": "c" }
+        ],
+        "if": "c >= split",
+        "center": ["x0 + c * gap", "y0 + r * gap"],
+        "r": 2.3,
+        "fill": "paper",
+        "stroke": "ink"
+      }
+    ]
+  },
+  "values": { "rows": 6, "cols": 7, "split": 5 }
+}

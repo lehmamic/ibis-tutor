@@ -1,4 +1,5 @@
 import type { PracticeAnswerView, PracticeTaskView, PracticeView } from '../../../shared/views/practice.ts';
+import { hintSteps } from '../../domain/content/hintSteps.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry, starsOf } from '../../domain/practice/Practice.ts';
 import type { AnswerOutcome } from '../../domain/practice/types.ts';
@@ -14,6 +15,7 @@ export function practiceView(practice: Practice): PracticeView {
     const last = run.attempts.at(-1);
     const right = done && !!last?.ok;
     const t = run.task;
+    const hints = hintSteps(t.hint);
     const scene = t.representation ? sceneOf(t.representation) : null;
     task = {
       topic: t.topic,
@@ -24,7 +26,7 @@ export function practiceView(practice: Practice): PracticeView {
       ...(t.graphic ? { graphic: t.graphic } : {}),
       ...(scene ? { representation: kidScene(scene, done) } : {}),
       ...(!done && last && !last.ok && last.fields ? { wrongFields: last.fields } : {}),
-      ...(t.hint ? { hint: t.hint } : {}),
+      ...(hints.length ? { hints } : {}),
       attempts: run.attempts.length,
       state: !done ? (run.attempts.length ? 'retry' : 'ask') : right ? 'right' : 'shown',
       ...(last && !last.ok && last.hint ? { appHint: last.hint } : {}),

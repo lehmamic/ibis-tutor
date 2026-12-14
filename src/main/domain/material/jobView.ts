@@ -1,3 +1,4 @@
+import { needsCheck } from '../content/mathContent.ts';
 import { readingFile, stepsOf } from './jobProgress.ts';
 import { expectedDuration, slowAfterMs } from './jobTimings.ts';
 import type { BatchFileView, Job, JobKind, JobProgressView, JobRun, JobTiming } from './types.ts';
@@ -34,4 +35,10 @@ export function batchFiles(job: Job, files: string[]): BatchFileView[] {
     if (problem) return { file, state: 'problem', reason: problem, ...counts };
     return { file, ...(result ? { state: 'read' } : {}), ...counts };
   });
+}
+
+// Why asked again here: jobs read before maths needed a check still wait, and the parents should see what nobody checked.
+export function uncheckedTasks(job: Job): number[] {
+  const subject = { id: job.subjectId, name: job.subject || job.suggestedSubject };
+  return (job.result?.tasks ?? []).flatMap((t, i) => (!t.check && needsCheck(subject, t.kind) ? [i] : []));
 }

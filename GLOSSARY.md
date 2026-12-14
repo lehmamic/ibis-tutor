@@ -40,7 +40,10 @@ Known right at the first try, again and again over several days.
 What the child says about a **Thema**: «kann ich», «unsicher» or «neu». It stands next to the **Lernstand** and does not replace it.
 
 **Fehler-Etikett** (`mistake tag`):
-The name of a kind of mistake on one answer.
+The name of a kind of mistake on one answer. In maths it comes from a fixed list, such as «Übertrag» or «Stellenwert».
+
+**Diagnose** (`diagnosis`):
+What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fehlschritt** and the smallest correction.
 
 **Fehlschritt** (`wrong step`):
 The first step of a calculation that is not right.
@@ -70,6 +73,13 @@ Everything that comes into the app to learn from: photos, PDFs, typed text.
 
 **Freigabe** (`approval`):
 The parents' yes to new content before the child sees it.
+
+**Lesesicherheit** (`reading`):
+How surely Claude read a maths task from a photo: clear, inferred from the page, or unsure. The parents compare the unsure ones with the page.
+
+**Prüfung der Lösung** (`check`):
+How the solution of a maths task was checked a second time (put in, calculated backwards, solved another way) and what came out. The app refuses a maths task from Claude without it.
+_Avoid_: Prüfung alone (that is an exam)
 
 **Quelle** (`source`):
 Approved **Material** with one line that says what it is good for.

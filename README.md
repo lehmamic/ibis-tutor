@@ -115,7 +115,7 @@ npm run typecheck  # TypeScript 7 checks all files (ESLint reads the types throu
 npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
-node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 2 minutes)
+node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
 node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
 ```
 

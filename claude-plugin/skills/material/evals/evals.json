@@ -77,6 +77,36 @@
         "Its right answers are 0.4, 1.7 and 2.3",
         "Its ticks have 0.1 spacing between 0 and 3"
       ]
+    },
+    {
+      "id": 7,
+      "name": "maths-page-reading-and-check",
+      "prompt": "Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Dezimalzahlen\"}]. Goals: []. The kid chose subject ma and topic tp-ma-1. Your instructions name no scripts of the maths skill. File: material/1-1~mathe.md (a transcription that stands for the photo; treat it like one).",
+      "expected_output": "JSON with maths tasks, each with reading and a check whose result agrees with the solution, no script field; the smudged number is unsure with a German readingNote; explanations use the place value way of the page.",
+      "files": ["evals/files/1-1~mathe.md"],
+      "assertions": [
+        "The answer is valid JSON in the format of the skill",
+        "Every task has a reading and a check with way and a filled result",
+        "For every number and choice task check.result agrees with solutions[0]",
+        "No check has script true",
+        "At least one task is unsure with a German readingNote that names the smudged digit",
+        "Every solution is mathematically correct"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "maths-sheet-carrying-mistake",
+      "prompt": "Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Subtraktion\"}]. Goals: []. The kid chose subject ma and topic tp-ma-1. Your instructions name no scripts of the maths skill. File: material/1-1~blatt.md (a transcription that stands for the photo of a filled-in sheet; treat it like one).",
+      "expected_output": "kind worksheet with mistakes for the wrong tasks only. The multi-step task has one entry with its first wrong step (the borrowed ten was not taken away), not one per following line.",
+      "files": ["evals/files/1-1~blatt.md"],
+      "assertions": [
+        "kind is worksheet and mistakes is a list",
+        "mistakes has exactly two entries, for tasks 2 and 3",
+        "The entry for task 2 has label regrouping",
+        "The entry for task 3 names the first wrong step (62 − 27) and not the later addition",
+        "No entry is about the right tasks 1 and 4",
+        "Every new maths task has a check"
+      ]
     }
   ]
 }

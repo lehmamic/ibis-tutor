@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
+import { VARIANT_NEEDS_CHECK } from '../../../domain/content/variant.ts';
 import { ShowSolutionCommand } from './ShowSolution.ts';
 import { ShowTaskCommand } from './ShowTask.ts';
 import { ShowVariantCommand } from './ShowVariant.ts';
@@ -25,4 +26,14 @@ test('a variant shown while the kid reads a solution waits for «Weiter»', asyn
   const shown = await w.tool(ShowVariantCommand, { baseTaskId: 'a1', ...variant });
   assert.equal(shown.held, true);
   assert.equal(episode.view.task?.solution, 'sol-a1');
+});
+
+test('a maths variant without a check, or with one that disagrees, never reaches the screen', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ topicId: 'tp-m' });
+  const variant = { baseTaskId: 'm1', question: ['Wie heisst die Form?'], solutions: ['Kreis'], hint: '', explain: '' };
+  await assert.rejects(w.tool(ShowVariantCommand, variant), { message: VARIANT_NEEDS_CHECK });
+  assert.equal(episode.view.task, undefined);
+  const check = { way: 'secondWay' as const, result: 'Kreis' };
+  assert.deepEqual((await w.tool(ShowVariantCommand, { ...variant, check })).solutions, ['Kreis']);
 });

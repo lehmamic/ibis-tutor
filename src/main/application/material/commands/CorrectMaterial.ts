@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { MATERIAL_GONE } from '../../../domain/material/MaterialEntry.ts';
+import { resultBlocks } from '../../../domain/material/resultBlocks.ts';
 import type { MaterialEntry as MaterialView } from '../../../domain/material/types.ts';
 import { stumblingBlocksGiven, subjectStillUsed } from '../../../domain/subjects/subjectUse.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -48,7 +49,7 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
         done.tag,
       );
     if (done.approved && done.moving) {
-      const blocks = job.result?.stumblingBlocks ?? [];
+      const blocks = resultBlocks(job.result);
       const jobs = (await this.deps.jobs.loadAll(kidId)).map((j) => j.state);
       const stillGiven = stumblingBlocksGiven(jobs, done.before, job.id);
       const left = subjects.materialLeft(done.before, job.subjectId, blocks, stillGiven);

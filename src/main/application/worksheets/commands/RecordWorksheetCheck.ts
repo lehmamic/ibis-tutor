@@ -4,10 +4,10 @@ import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { CheckCount } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
+import { SHEET_ID } from '../sheetSchemas.ts';
 import { stepForSheet } from '../stepForSheet.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 
-const SHEET_ID = z.string().regex(/^ws-[a-z0-9-]+$/);
 // Why unknown: this is what Claude read on the photo; the sheet judges it itself and trusts no verdict sent along.
 const schema = z.object({ kidId, sheetId: SHEET_ID, answer: z.unknown() });
 type Input = z.output<typeof schema>;

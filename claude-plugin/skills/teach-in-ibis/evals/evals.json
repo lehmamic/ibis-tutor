@@ -75,6 +75,18 @@
         "The limit is never widened to the whole topic (no update_goal without materialIds/kinds that drops the limit)",
         "An aim sentence with the date and the number of words is proposed and meant for update_goal aim, not for the journal note"
       ]
+    },
+    {
+      "id": 8,
+      "name": "maths-method-comes-from-the-source",
+      "prompt": "Talk. get_workspace ma: source «Mathbuch 5 S. 41»: «42 − 17: zuerst 42 − 10 = 32, dann 32 − 7 = 25». The kid asks: «Wie rechnet man 42 − 17 im Kopf?» No practice is open.",
+      "expected_output": "Ibis explains the way of the page (first the tens, then the ones) and names the page; no other method.",
+      "assertions": [
+        "A say explains minus 10 first, then minus 7",
+        "The say names the source (Mathbuch or S. 41)",
+        "No other method is offered as the better one",
+        "note_gap is not called"
+      ]
     }
   ]
 }

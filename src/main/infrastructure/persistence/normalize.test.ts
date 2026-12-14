@@ -31,3 +31,17 @@ test('tasks.json drops a task whose figure is broken and keeps the others', () =
     ['t-1', 't-2'],
   );
 });
+
+test('a task keeps its hint steps, its reading and its check', () => {
+  const task = {
+    id: 't-1',
+    subject: 'ma',
+    question: ['3 · 4'],
+    solutions: ['12'],
+    hint: ['Zeichne', 'Zähl'],
+    reading: 'unsure',
+    readingNote: '3 oder 8',
+    check: { way: 'reverse', result: '12' },
+  };
+  assert.deepEqual(normalizeKidFile('tasks.json', [task], []), [task]);
+});

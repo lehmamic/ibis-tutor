@@ -130,6 +130,20 @@ test('exercises name the topic in the instructions and pass on what Claude does'
   assert.deepEqual(steps, ['answer']);
 });
 
+test('material and exercises name the maths rule and leave time for its checks', async () => {
+  const kid = 'kim-maths';
+  await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'material', 'page.jpg'), 'x');
+  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
+  const { listener } = listening();
+  await work.readMaterial(kid, job({ kind: 'material', text: 'Seite 12' }), material([]), listener);
+  await work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listener);
+  await work.makeExercises(kid, { age: 11, topic: 'Brüche' } as never, listener);
+  for (const task of asked) {
+    assert.match(task.instructions, /ibis:solve-math-rigorously.*check/);
+    assert.equal(task.timeLimitMs, 300_000);
+  }
+});
+
 test('every job call hands the job signal to Claude, so a cancel stops it', async () => {
   const kid = 'kim-signal';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
@@ -155,4 +169,15 @@ test('every job call hands the job signal to Claude, so a cancel stops it', asyn
       ['worksheetCheck', true],
     ],
   );
+});
+
+test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 seconds', async () => {
+  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{"items":[]}' }));
+  const { listener } = listening();
+  const tasks = [{ n: 2, question: '42 − 17', solution: '25', read: '35' }];
+  assert.deepEqual(await work.diagnoseSheet('kim-x', { sheetId: 'ws-1', tasks }, listener), { items: [] });
+  const [call] = asked;
+  assert.deepEqual([call.kind, call.tools, call.timeLimitMs], ['sheetDiagnosis', ['Skill'], 180_000]);
+  assert.deepEqual(JSON.parse(call.prompt), { tasks });
+  assert.match(call.instructions, /ibis:worksheet-check.*ibis:solve-math-rigorously/);
 });

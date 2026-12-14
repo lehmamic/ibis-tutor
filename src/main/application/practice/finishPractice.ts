@@ -2,7 +2,7 @@ import { practisedAlone } from '../../domain/goals/stepRules.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
-import type { PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
+import type { AdultNote, PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
 import { subjectLevelAfter } from '../../domain/progress/level.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
@@ -10,6 +10,7 @@ import type { PracticeDeps } from './PracticeDeps.ts';
 export type FinishOptions = {
   summary?: string;
   level?: number;
+  adultNote?: AdultNote;
   recovered?: boolean;
 };
 
@@ -21,6 +22,11 @@ export type PracticeResult = {
   info: PracticeInfo;
   extra: Record<string, unknown>;
 };
+
+function filledNote(note: AdultNote | undefined): AdultNote | undefined {
+  const filled = Object.entries(note ?? {}).filter(([, text]) => text);
+  return filled.length ? Object.fromEntries(filled) : undefined;
+}
 
 export async function finishPractice(
   deps: PracticeDeps,
@@ -54,7 +60,13 @@ export async function finishPractice(
   const step = info.stepId && !options.recovered ? goals.step(info.stepId) : undefined;
   const ticks = !!step && (info.kind === 'ibis' || (practice.complete && practisedAlone(step.state.kind)));
   const stepId = info.kind === 'ibis' ? info.stepId : ticks ? step!.id : undefined;
-  const session = practice.toSession(deps.clock.now(), { summary: options.summary, stepId, goalId, topicId });
+  const session = practice.toSession(deps.clock.now(), {
+    summary: options.summary,
+    adultNote: filledNote(options.adultNote),
+    stepId,
+    goalId,
+    topicId,
+  });
   const { sessionId } = practice;
   if (session) {
     deps.sessions.add(kidId, session, sessionId);

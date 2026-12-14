@@ -13,7 +13,9 @@ import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExerc
 import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
 import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
+import { RecordSheetDiagnosisCommand } from '../../application/worksheets/commands/RecordSheetDiagnosis.ts';
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
+import { GetSheetDiagnosisPromptQuery } from '../../application/worksheets/queries/GetSheetDiagnosisPrompt.ts';
 import { GetWorksheetCheckPromptQuery } from '../../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { PROFILE_GONE } from '../../domain/kids/messages.ts';
@@ -22,7 +24,7 @@ import type { Job, JobOutcome, JobRun } from '../../domain/material/types.ts';
 
 export type JobWorkerDeps = {
   mediator: Mediator;
-  work: Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet'>;
+  work: Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet'>;
   kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
 };
@@ -37,7 +39,7 @@ type Progress = {
   run(): JobRun | undefined;
 };
 
-type Running = { listener: JobListener; progress: Progress };
+type Running = { listener: JobListener; progress: Progress; changed: () => void };
 
 export class JobWorker implements IJobs {
   readonly #busy = new Set<string>();
@@ -103,7 +105,11 @@ export class JobWorker implements IJobs {
     const cancel = new AbortController();
     this.#running.set(key, cancel);
     const progress = this.#progress(kidId, job, notify);
-    const running: Running = { listener: { signal: cancel.signal, record: progress.record }, progress };
+    const running: Running = {
+      listener: { signal: cancel.signal, record: progress.record },
+      progress,
+      changed: () => notify(),
+    };
     let ending: Ending = null;
     const done = () => {
       this.#busy.delete(key);
@@ -225,10 +231,31 @@ export class JobWorker implements IJobs {
           );
       throw e;
     }
+    // Why before the diagnosis: the saved check is shown at once, the second call may take minutes.
+    if (checked) running.changed();
+    // Why also without a new check: after a crash the sheet may be checked, but not diagnosed yet.
+    await this.#diagnose(kidId, job, running);
     if (!checked) return finish();
     const { code, counted } = checked;
     const { right, total, unsure } = counted;
     return finish(`Blatt ${code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`);
+  }
+
+  // Why no throw: the check is saved already and stays, whatever happens to the second call.
+  async #diagnose(kidId: string, job: Job, running: Running): Promise<void> {
+    const { mediator, work } = this.deps;
+    const { listener } = running;
+    if (!job.worksheetId || listener.signal.aborted) return;
+    const ids = { kidId, sheetId: job.worksheetId };
+    try {
+      const sheet = await mediator.send(GetSheetDiagnosisPromptQuery, ids);
+      if (!sheet) return;
+      const answer = await work.diagnoseSheet(kidId, sheet, listener);
+      await mediator.send(RecordSheetDiagnosisCommand, { ...ids, answer });
+    } catch (e) {
+      if (listener.signal.aborted) return;
+      this.deps.logger.warn('jobs', 'job.diagnosis.failed', { kid: kidId, correlationId: job.id }, e);
+    }
   }
 
   async #readAndRecord(kidId: string, job: Job, gone: () => Promise<boolean>, running: Running) {

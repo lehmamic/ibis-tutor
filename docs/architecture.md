@@ -336,10 +336,10 @@ Queueing:
 The job worker and the Claude work (ADR-016):
 
 - A job has three parts: the use cases decide what happens, the driver `presentation/jobs/JobWorker.ts` decides when, and the adapter `infrastructure/jobs/ClaudeWork.ts` behind `IClaudeWork` does the work with Claude.
-- Running Claude stays outside the mediator. The worker starts, cancels and resumes jobs after a crash and implements `IJobs`. It asks `IClaudeWork` to read material, make exercises or read a returned sheet.
+- Running Claude stays outside the mediator. The worker starts, cancels and resumes jobs after a crash and implements `IJobs`. It asks `IClaudeWork` to read material, make exercises, read a returned sheet or diagnose its wrong maths tasks.
 - `ClaudeWork` checks that the files are there, counts PDF pages, builds the prompt, sets the time limit, calls `IClaudeRunner` (`infrastructure/claude/CliClaudeRunner.ts`) and parses the JSON. A failure the kid may read comes back as a `KidError`.
-- The worker reads no kid files and decides nothing. Which jobs to resume and which waiting jobs the adults mode approves comes from the query `ListOpenJobs`; the sheet to check comes from `GetWorksheetCheckPrompt`.
-- It sends Claude's answers raw. Cleaning and judging happen in `RecordJobResult` and `RecordWorksheetCheck`.
+- The worker reads no kid files and decides nothing. Which jobs to resume and which waiting jobs the adults mode approves comes from the query `ListOpenJobs`; the sheet to check comes from `GetWorksheetCheckPrompt`, the tasks to diagnose from `GetSheetDiagnosisPrompt`.
+- It sends Claude's answers raw. Cleaning and judging happen in `RecordJobResult`, `RecordWorksheetCheck` and `RecordSheetDiagnosis`.
 - What Claude's prompt needs comes from the queries in `application/jobs/queries`: `GetMaterialPrompt` (subjects, live topics, active goals, the files of the material) and `GetExercisesPrompt` (age, subject, topic, words, earlier tasks and stumbling blocks).
 - The worker hands these prompts to `IClaudeWork`; only the adapter turns them into text.
 - The worker writes no files and no events: every step of a job is a command it sends as the app (ADR-009).
@@ -349,10 +349,11 @@ The steps of a job:
 | Command | What it does |
 |---|---|
 | `StartJobRun` | Counts the attempt and saves the job before Claude starts (`MaterialJob.startRun`, which fails the job after three attempts). |
-| `RecordJobResult` | Stores Claude's answer, recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the job worker (`JobWorker`) then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
+| `RecordJobResult` | Stores Claude's answer without the maths tasks that lack a valid `check` (ADR-019; their number stays in `refused`), recognises subject, topic and goal (`application/jobs/recognise.ts`) and raises `MaterialRead`. Not for the adults' own profile: the job worker (`JobWorker`) then approves that job with `ApproveJob`. The rule is `application/jobs/autoApproval.ts`; it also covers the waiting jobs `approveWaiting` approves when the adults mode is turned on. |
 | `FailJob` | Ends a failed run. |
 | `FinishCheckJob` | Ends a checked sheet. |
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
+| `RecordSheetDiagnosis` | Stores the first wrong step of each wrong maths task in the sheet and its session and raises `WorksheetDiagnosed`. Once per sheet. |
 | `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
@@ -512,6 +513,10 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | A command, query and event handler has its test next to it; app code imports no test | `AGENTS.md` "Tests" | Architecture test | `use-case-has-test`, `no-test-code` |
 | One mission per subject; the frame is not stored twice | ADR-012 | Other test | `application/workspace/commands/SetMission.test.ts` and its neighbours |
 | Figures are templates of safe blocks; no free SVG from Claude | ADR-015 | Other test | `domain/representations/*.test.ts`, `test/representationExamples.test.ts` |
+| A maths task or variant from Claude without a valid `check` is refused | ADR-019 | Other test | `domain/content/mathContent.test.ts`, `domain/content/variant.test.ts`, `domain/material/cleanResult.test.ts` |
+| Maths follows `ibis:solve-math-rigorously`; the source gives the method | ADR-019 | Review, skill evals | `claude-plugin/skills/*/evals/evals.json` |
+| A model only shows something: no answer fields | ADR-015, ADR-019 | Other test | `domain/representations/modelScene.test.ts`, `test/representationExamples.test.ts` |
+| Recording a diagnosis in a practice raises no event | ADR-020 | Other test | `test/writingHandlersRaiseEvents.test.ts` (`IBIS_STEPS`, `SILENT_BECAUSE`) |
 
 ### Data folder
 
@@ -724,6 +729,10 @@ Handing a sheet back:
    - A free sheet ticks off the next open step with the same topic.
    - A mixed sheet first ticks off a mixed step (`stepForSheet`, rule in `domain/worksheets/pickStep.ts`).
    - If no step fits, it counts as an extra exercise.
+5. On a maths sheet with wrong answers, Claude gets a second call (skill `ibis:worksheet-check`, "Second step: diagnose"). It names the first wrong step of each wrong task with a label from `domain/practice/mathLabels.ts`.
+   - The tasks come from the query `GetSheetDiagnosisPrompt`, the answer goes to the command `RecordSheetDiagnosis`. It never changes the verdict of step 3.
+   - A failed diagnosis logs `job.diagnosis.failed`; the sheet stays checked.
+   - After a restart the worker does not read a checked sheet again, but still diagnoses it (`WorksheetRecord.diagnosed`).
 
 ### Representations
 
@@ -781,7 +790,7 @@ Nothing is left hanging:
 | `ibis:material` | read photos, PDFs and texts, recognise subject, topic and key words, make exercises from them |
 | `ibis:companion` | the tutor next door: greet, plan goals, react to results |
 | `ibis:practice-session` | lead an exercise: flow, tools, rules, test mode |
-| `ibis:worksheet-check` | read off a filled-in sheet from a photo (without grading it) |
+| `ibis:worksheet-check` | read off a filled-in sheet from a photo (without grading it); in maths, find the first wrong step of the tasks the app marked wrong |
 | `ibis:teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
 | `ibis:teach-in-ibis` | how `teach` runs in Ibis: which tool stands for which file of `teach`, mission questions for a kid, explain only from sources, learning records only with evidence |
 | `ibis:solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |

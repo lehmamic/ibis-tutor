@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { jobMediator } from '../../../../../test/fakes/practice.ts';
+import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { DEFAULT_TOPIC } from '../../../domain/topics/Topic.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
@@ -110,4 +110,12 @@ test('approval writes the topic first: when the topics fail to save, the job sti
   assert.deepEqual([w.content.words.length, w.content.tasks.length], [1, 1]);
   assert.equal(w.topics.topics.filter((t) => t.name === 'Familie').length, 1);
   assert.equal(w.topics.topics.find((t) => t.id === w.job().topicId)?.name, 'Familie');
+});
+
+test('a maths job that waited since before the check can still be approved', async () => {
+  const result = waitingJob('x').result!;
+  const w = jobMediator({ subjectId: 'ma', subject: 'Mathe', result });
+  w.subjects.subjects = [...w.subjects.subjects, { ...w.subjects.subjects[0], id: 'ma', name: 'Mathe' }];
+  assert.equal(await w.decide(), true);
+  assert.equal(w.content.tasks.length, 1);
 });

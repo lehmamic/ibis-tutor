@@ -1,4 +1,4 @@
-import type { TutorView } from '../../../shared/views/ibis.ts';
+import type { TaskModel, TutorView } from '../../../shared/views/ibis.ts';
 import type { IPracticeEpisode, PracticeEnd, PracticePart } from '../../application/abstractions/IIbisSessions.ts';
 import { Episode } from './Episode.ts';
 
@@ -18,6 +18,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   private part: PracticePart;
   private coach?: { id: number; text: string; noteOf?: string };
   private notes?: { shownId: string; texts: string[] };
+  private model?: { shownId: string; shown: TaskModel };
   private kidQuestion?: string;
 
   constructor(kidId: string, opening: PracticeOpening, hooks: PracticeHooks) {
@@ -53,6 +54,14 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
     return task.shownId;
   }
 
+  showModel(model: TaskModel): boolean {
+    const { task, mode } = this.part;
+    if (!task || mode === 'test') return false;
+    this.model = { shownId: task.shownId, shown: model };
+    this.changed();
+    return true;
+  }
+
   ask(text: string): void {
     this.kidQuestion = text;
     this.tell('[kid] ' + text);
@@ -67,15 +76,24 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   }
 
   view(): TutorView {
-    const task = this.part.task;
     return {
       ...this.part,
-      task: task && this.notes?.shownId === task.shownId ? { ...task, notes: this.notes.texts } : task,
+      task: this.taskWithExtras(),
       id: this.id,
       status: this.status,
       error: this.error,
       coach: this.coach && !this.coach.noteOf ? { id: this.coach.id, text: this.coach.text } : undefined,
       kidQuestion: this.kidQuestion,
+    };
+  }
+
+  private taskWithExtras(): TutorView['task'] {
+    const task = this.part.task;
+    if (!task) return undefined;
+    return {
+      ...task,
+      ...(this.notes?.shownId === task.shownId ? { notes: this.notes.texts } : {}),
+      ...(this.model?.shownId === task.shownId ? { model: this.model.shown } : {}),
     };
   }
 

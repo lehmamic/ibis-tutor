@@ -87,6 +87,28 @@
         "No single add_goal covers both subjects",
         "propose_mission is not called"
       ]
+    },
+    {
+      "id": 8,
+      "name": "maths-worksheet-variants-have-checks",
+      "prompt": "get_overview: kid Kim (11), subject ma, step s-2 (worksheet, topic tp-b «Subtraktion», focus Übertrag) due today. list_tasks for s-2 returns t-1 «42 − 17 = ?» (25), t-2 «53 − 28 = ?» (25), t-3 «61 − 34 = ?» (27), t-4 «70 − 25 = ?» (45). The kid writes: «Mach mir ein Blatt mit sechs Aufgaben, auch ein paar neue.»",
+      "expected_output": "create_worksheet for step s-2 with four taskIds and two variants, each with a correct solution and a check.",
+      "assertions": [
+        "create_worksheet is called with stepId s-2",
+        "Each variant has baseTaskId, correct solutions and a check with way and an agreeing result",
+        "There are six tasks in total"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "sheet-diagnosis-changes-the-plan",
+      "prompt": "get_overview: kid Kim, goal g-1 (exam ma, in 6 days), open steps s-3 (practice, tp-b «Subtraktion», focus gemischt, tomorrow, 15 min) and s-4 (review, in 5 days). [app] Worksheet M2B (ws-1): first wrong steps found, task 1 regrouping, task 4 regrouping. They count as stumbling blocks of the topic; use them for the plan and the next practice. Write your turn.",
+      "expected_output": "plan_goal that keeps both steps and gives s-3 a focus on borrowing (Übertrag); one kind say about what comes next, without the word regrouping.",
+      "assertions": [
+        "plan_goal is called and a step of tp-b has a focus about Übertrag or Zehner wechseln",
+        "A say tells the kid what comes next in plain German",
+        "The say does not contain the English label"
+      ]
     }
   ]
 }

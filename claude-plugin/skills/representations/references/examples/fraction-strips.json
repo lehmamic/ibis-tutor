@@ -1,0 +1,47 @@
+{
+  "template": {
+    "name": "Bruchstreifen",
+    "size": [180, 76],
+    "alt": "{len(parts)} gleich lange Streifen untereinander. Jeder ist in gleich grosse Teile geteilt, die gezählten Teile sind gefärbt.",
+    "params": {
+      "parts": { "type": "numbers", "min": 1, "max": 20, "step": 1, "count": [1, 5] },
+      "filled": { "type": "numbers", "min": 0, "max": 20, "step": 1, "count": [1, 5] }
+    },
+    "let": { "x0": "20", "long": "154", "high": "10", "y0": "38 - len(parts) * 7" },
+    "draw": [
+      {
+        "type": "rect",
+        "repeat": [
+          { "count": "len(parts)", "as": "r" },
+          { "count": "parts[r]", "as": "c" }
+        ],
+        "if": "c < filled[r]",
+        "at": ["x0 + c * long / parts[r]", "y0 + r * 14"],
+        "size": ["long / parts[r]", "high"],
+        "fill": "accent",
+        "stroke": "ink"
+      },
+      {
+        "type": "rect",
+        "repeat": [
+          { "count": "len(parts)", "as": "r" },
+          { "count": "parts[r]", "as": "c" }
+        ],
+        "if": "c >= filled[r]",
+        "at": ["x0 + c * long / parts[r]", "y0 + r * 14"],
+        "size": ["long / parts[r]", "high"],
+        "fill": "paper",
+        "stroke": "ink"
+      },
+      {
+        "type": "text",
+        "repeat": { "count": "len(parts)", "as": "r" },
+        "at": ["x0 - 3", "y0 + r * 14 + 6.5"],
+        "text": "{filled[r]}/{parts[r]}",
+        "anchor": "end",
+        "size": 4.5
+      }
+    ]
+  },
+  "values": { "parts": [2, 4, 8], "filled": [1, 2, 4] }
+}

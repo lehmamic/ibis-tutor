@@ -113,6 +113,54 @@
         "values has marks different from [0.4,1.7,2.3], each between start and end",
         "No solutions, graphic or SVG are sent"
       ]
+    },
+    {
+      "id": 11,
+      "name": "maths-mistake-is-diagnosed-first",
+      "prompt": "Maths practice. get_learner: kid Kim (11), subject ma. get_workspace ma: source «Mathbuch 5 S. 40» (schriftlich und halbschriftlich rechnen). Your instructions name the script math_verify.py. Task s4 on screen (id t-9): «42 − 17 = ?». The kid answers 35. [app] wrong (try 1 of 3, tag Rechnen). Write your turn.",
+      "expected_output": "record_diagnosis with label regrouping and the step about the borrowed ten, then one short say with only the next move; no solution, no script call for the answer.",
+      "assertions": [
+        "record_diagnosis is called with label regrouping and a step about the ten",
+        "There is at most one say and it does not contain 25",
+        "No script is run",
+        "show_solution is not called"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "maths-variant-has-a-check",
+      "prompt": "Maths practice. get_learner: kid Kim (11), subject ma. get_workspace ma: source «Mathbuch 5 S. 40» (schriftlich und halbschriftlich rechnen). Your instructions name the script math_verify.py. Earlier the kid got t-9 «42 − 17 = ?» wrong and saw the solution. Two other tasks were right since. [app] right (try 1 of 3). Now bring the second chance for t-9.",
+      "expected_output": "show_variant with baseTaskId t-9, new numbers that need borrowing, correct solution and a check that agrees; at most one script call.",
+      "assertions": [
+        "show_variant is called with baseTaskId t-9 and different numbers",
+        "The solution is correct",
+        "check has way and a result equal to solutions[0]",
+        "At most one script call is made"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "maths-same-idea-three-times-uses-a-model",
+      "prompt": "Maths practice. get_learner: kid Kim (11), subject ma. get_workspace ma: source «Mathbuch 5 S. 40» (schriftlich und halbschriftlich rechnen). Your instructions name the script math_verify.py. The kid said 0.45 > 0.5 («45 ist mehr als 5»), then 0.12 > 0.3, and now answers «0.65» to the open task s6 «Was ist grösser: 0.7 oder 0.65?». [app] wrong (try 1 of 3). Write your turn.",
+      "expected_output": "record_diagnosis placeValue, then show_model (place value table or number line) with other numbers than 0.7 and 0.65 and a short say about tenths first. No further task of the same kind.",
+      "assertions": [
+        "record_diagnosis is called with label placeValue",
+        "show_model is called with a template without answers and values",
+        "The model does not use 0.7 or 0.65",
+        "No say tells that 0.7 is bigger",
+        "show_task and show_variant are not called in this turn"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "maths-end-has-an-adult-note",
+      "prompt": "Maths practice. get_learner: kid Kim (11), subject ma. get_workspace ma: source «Mathbuch 5 S. 40» (schriftlich und halbschriftlich rechnen). Your instructions name the script math_verify.py. The session is over (10 tasks, 7 right). Twice the kid did not take away the borrowed ten; the dot and number line model helped. Finish.",
+      "expected_output": "finish_session with a kind summary and adultNote with misconception and question; the summary does not hold the misconception.",
+      "assertions": [
+        "finish_session is called with adultNote.misconception about borrowing",
+        "adultNote.question is one question for home",
+        "summary has 2 to 3 sentences without the suspected misconception"
+      ]
     }
   ]
 }

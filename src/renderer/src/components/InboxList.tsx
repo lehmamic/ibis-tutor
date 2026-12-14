@@ -1,17 +1,19 @@
 import { styled } from 'next-yak';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { failed, type Maybe } from '../../../shared/contracts/api.ts';
 import { type MaterialChange } from '../../../shared/contracts/inputs.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
 import { type InboxJob } from '../../../shared/views/material.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
+import { needsReview } from '../lib/taskReview.ts';
 import { ListRow } from '../pages/pages.styled.tsx';
 import { ibis, useAdults, useKid } from '../store.tsx';
 import { BatchFiles } from './BatchFiles.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { Icon, Images, Lock, TriangleAlert } from './Icon.tsx';
 import { JobProgress } from './JobProgress.tsx';
+import { TaskReview } from './TaskReview.tsx';
 import { Button, ErrorText, Field, Grid, Muted, Notice, Pill, Row, Stack } from './ui.styled.tsx';
 
 const Steps = styled.ul`
@@ -45,7 +47,7 @@ const STATUS: Record<InboxJob['status'], { label: string; tone?: 'warn' | 'good'
   failed: { label: 'hat nicht geklappt', tone: 'bad' },
 };
 
-export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) {
+export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: string; review?: boolean }) {
   const { profile, subjects, topics, topicOf, material, reload } = useKid();
   const filesOf = (job: InboxJob) => material.find((m) => m.id === job.materialId)?.files ?? [];
   const adults = useAdults();
@@ -55,6 +57,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
   };
   const [error, setError] = useState('');
   const [needPassword, setNeedPassword] = useState<null | { retry: () => Promise<void> }>(null);
+  const [reviewedJob, setReviewedJob] = useState('');
 
   async function act(run: () => Promise<Maybe<unknown>>): Promise<void> {
     const r = await run();
@@ -74,7 +77,15 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
     if (failed(r))
       return /Passwort/.test(r.error) ? setNeedPassword({ retry: () => decide(job, approve) }) : setError(r.error);
     setError('');
+    setReviewedJob('');
     void reload();
+  }
+
+  // Why the password even when the parents are logged in: the review shows the solutions, and the child may sit here.
+  function approve(job: InboxJob): void {
+    if (review || job.id === reviewedJob || !needsReview(job)) return void decide(job, true);
+    setError('');
+    setNeedPassword({ retry: async () => setReviewedJob(job.id) });
   }
 
   async function withdraw(materialId: string) {
@@ -169,6 +180,13 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
                     ? ' · Stolpersteine: ' + job.result.stumblingBlocks.join(', ')
                     : ''}
                 </Muted>
+                <Doubts job={job} />
+                {review && job.status === 'waiting' && <TaskReview result={job.result} unchecked={job.unchecked} />}
+                {!review && job.status === 'waiting' && job.id === reviewedJob && (
+                  <ReviewFirst>
+                    <TaskReview result={job.result} unchecked={job.unchecked} />
+                  </ReviewFirst>
+                )}
                 {job.status === 'waiting' && !adults && job.result.words.length > 0 && (
                   <details>
                     <summary>Wörter ansehen</summary>
@@ -200,7 +218,7 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
             )}
             {job.actions.decide === 'approve' && (
               <Row>
-                <Button $small onClick={() => decide(job, true)}>
+                <Button $small onClick={() => approve(job)}>
                   Freigeben
                 </Button>
                 <Button $small $variant="quiet" onClick={() => decide(job, false)}>
@@ -243,6 +261,35 @@ export function InboxList({ jobs, empty }: { jobs: InboxJob[]; empty: string }) 
         </Notice>
       )}
     </>
+  );
+}
+
+function Doubts({ job }: { job: InboxJob }) {
+  const unsure = job.status === 'waiting' ? job.result!.tasks.filter((t) => t.reading === 'unsure').length : 0;
+  const refused = job.result!.refused ?? 0;
+  if (!unsure && !refused) return null;
+  return (
+    <Muted $small>
+      <Icon of={TriangleAlert} size={14} />{' '}
+      {[
+        unsure && `${unsure} ${unsure === 1 ? 'Übung' : 'Übungen'} unsicher gelesen`,
+        refused && `${refused} ${refused === 1 ? 'Übung' : 'Übungen'} ohne gültige Prüfung weggelassen`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </Muted>
+  );
+}
+
+// Why the focus: the password field is gone, and the review stands further up in the list.
+function ReviewFirst({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  return (
+    <div ref={box} tabIndex={-1} role="group" aria-label="Vor der Freigabe ansehen">
+      <Muted $small>Bitte zuerst diese Übungen ansehen, dann nochmals «Freigeben».</Muted>
+      {children}
+    </div>
   );
 }
 

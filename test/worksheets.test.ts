@@ -79,6 +79,7 @@ test('a worksheet is saved with a code, printed without the name, and variants a
           solutions: ['800'],
           hint: '',
           explain: 'plus 1',
+          check: { way: 'reverse', result: '800' },
         },
       ],
     },
@@ -130,6 +131,7 @@ test('a sheet whose tasks (and their variants) all come from one topic is a shee
     solutions: ['800'],
     hint: '',
     explain: 'plus 1',
+    check: { way: 'reverse' as const, result: '800' },
   };
   const one = await sheets.createWorksheet(
     KID,

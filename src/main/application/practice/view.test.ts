@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { Practice } from '../../domain/practice/Practice.ts';
 import type { AnswerOutcome } from '../../domain/practice/types.ts';
-import { practiceAnswerView } from './view.ts';
+import { practiceAnswerView, practiceView } from './view.ts';
 
 const practice = () =>
   Practice.withIbis('kim', { mode: 'learn', subjectId: 'fr', topicIds: [], startedAt: '2026-12-07T09:00:00.000Z' });
@@ -26,4 +26,25 @@ test('the answer view shows the hint only when the answer was not counted', () =
 
 test('the answer view carries the level change', () => {
   assert.equal(practiceAnswerView(practice(), outcome(true)).levelChange, 'down');
+});
+
+test('the view lists the steps of a hint, one for a plain text and none without a hint', () => {
+  const hintsOf = (hint: string | string[]) => {
+    const p = practice();
+    p.put({
+      id: 't',
+      subject: 'ma',
+      topic: 'Malnehmen',
+      level: 1,
+      kind: 'number',
+      question: ['3 · 4'],
+      solutions: ['12'],
+      explain: '',
+      hint,
+    });
+    return practiceView(p).task?.hints;
+  };
+  assert.deepEqual(hintsOf(['Zeichne', 'Zähl']), ['Zeichne', 'Zähl']);
+  assert.deepEqual(hintsOf('Zähl'), ['Zähl']);
+  assert.equal(hintsOf(''), undefined);
 });

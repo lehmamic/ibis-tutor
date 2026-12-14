@@ -1,7 +1,16 @@
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
+import type { Diagnosis } from '../practice/types.ts';
 
-export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string; note?: string };
+export type WorksheetItemResult = {
+  n: number;
+  read: string;
+  correct: boolean | null;
+  tag?: string;
+  note?: string;
+  work?: string;
+  diagnosis?: Diagnosis;
+};
 
 export type WorksheetRecord = {
   id: string;
@@ -18,5 +27,6 @@ export type WorksheetRecord = {
   status: 'created' | 'returned' | 'checked';
   scan?: string;
   check?: WorksheetItemResult[];
+  diagnosed?: true;
   sessionFile?: string;
 };

@@ -58,7 +58,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     const base = all.find((x) => x.id === v.baseTaskId);
     if (!base) throw new Error('A variant needs an approved task as its base: ' + v.baseTaskId);
     tasks.push({
-      ...makeVariant(base, v),
+      ...makeVariant(base, v, subject),
       id: base.id + '~w' + (i + 1),
       subject: subject.id,
       ...(base.topicId ? { topicId: base.topicId } : {}),

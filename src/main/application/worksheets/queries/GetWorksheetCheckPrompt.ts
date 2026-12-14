@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { Task } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { fieldGuide } from '../../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../../domain/representations/resolve.ts';
@@ -9,6 +8,7 @@ import type { SheetToRead } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
+import { plainQuestion } from '../plainQuestion.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 
 const fieldsOf = (scene: Scene | null) => (scene ? { fields: fieldGuide(scene) } : {});
@@ -24,8 +24,6 @@ type Input = z.output<typeof schema>;
 export const GetWorksheetCheckPromptQuery = defineQuery<WorksheetCheckPrompt>()('GetWorksheetCheckPrompt', schema);
 
 type Deps = Pick<WorksheetDeps, 'worksheets' | 'jobs'>;
-
-const plain = (task: Task) => task.question.map((part) => (typeof part === 'string' ? part : part.big)).join('');
 
 export class GetWorksheetCheckPromptQueryHandler implements RequestHandler<Input, WorksheetCheckPrompt> {
   private readonly deps: Deps;
@@ -49,7 +47,7 @@ export class GetWorksheetCheckPromptQueryHandler implements RequestHandler<Input
       scan: sheet.scan,
       tasks: sheet.tasks.map((task, i) => ({
         n: i + 1,
-        question: plain(task),
+        question: plainQuestion(task),
         kind: task.kind,
         ...(task.choices ? { choices: task.choices } : {}),
         ...fieldsOf(task.representation ? sceneOf(task.representation) : null),

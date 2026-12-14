@@ -3,7 +3,8 @@ import { test } from 'node:test';
 
 import { waitingJob } from '../../../../test/fakes/practice.ts';
 import { CANCELLED, MaterialJob, MAX_JOB_ATTEMPTS, TOO_MANY_ATTEMPTS } from './MaterialJob.ts';
-import type { Job } from './types.ts';
+import { resultBlocks } from './resultBlocks.ts';
+import type { Job, SheetMistake } from './types.ts';
 
 const KID = 'kim';
 
@@ -144,4 +145,29 @@ test('a running sheet check cannot be cancelled', () => {
   const job = running({ kind: 'worksheet-check', worksheetId: 'ws-1' });
   assert.equal(job.cancel(NOW), false);
   assert.equal(job.state.status, 'running');
+});
+
+test('a removed file takes its mistakes and their labels along, what another file or Claude also named stays', () => {
+  const mistake = (label: SheetMistake['label'], file?: string): SheetMistake => ({
+    label,
+    step: 's',
+    question: 'q',
+    given: '1',
+    ...(file ? { file } : {}),
+  });
+  const mistakes = [
+    mistake('regrouping', 'a.jpg'),
+    mistake('units', 'a.jpg'),
+    mistake('counting', 'a.jpg'),
+    mistake('units', 'b.jpg'),
+    mistake('rounding'),
+  ];
+  const result = { ...RESULT, mistakes, stumblingBlocks: ['Zählfehler'] };
+  const job = MaterialJob.restore(KID, waitingJob('job-1', { result }));
+  job.dropFile('a.jpg');
+  assert.deepEqual(resultBlocks(job.state.result), ['Einheiten', 'Runden', 'Zählfehler']);
+
+  const only = MaterialJob.restore(KID, waitingJob('job-1', { result: { ...result, mistakes: mistakes.slice(0, 2) } }));
+  only.dropFile('a.jpg');
+  assert.equal('mistakes' in only.state.result!, false);
 });

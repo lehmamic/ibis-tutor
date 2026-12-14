@@ -13,7 +13,7 @@ export type PracticeTask = {
   choices?: string[];
   solutions: string[];
   explain: string;
-  hint: string;
+  hint: string | string[];
   graphic?: { type: 'svg'; svg: string; alt: string };
   representation?: Representation;
   wordId?: string;
@@ -34,7 +34,23 @@ export type CheckResult = {
   diff?: TextDiff;
   fields?: string[];
 };
-export type Attempt = CheckResult & { answer: string };
+export type MathLabel =
+  | 'placeValue'
+  | 'regrouping'
+  | 'counting'
+  | 'operation'
+  | 'unequalParts'
+  | 'units'
+  | 'division'
+  | 'wordProblem'
+  | 'facts'
+  | 'rounding'
+  | 'misread'
+  | 'other';
+
+export type Diagnosis = { label: MathLabel; step: string; correction?: string };
+
+export type Attempt = CheckResult & { answer: string; diagnosis?: Diagnosis };
 
 export type Run = {
   shownId: string;
@@ -67,7 +83,10 @@ export type SessionTask = {
   tag?: string;
   wordId?: string;
   taskId?: string;
+  diagnosis?: Diagnosis;
 };
+
+export type AdultNote = { misconception?: string; picture?: string; question?: string };
 
 export type PracticeSession = {
   subject: string;
@@ -78,6 +97,7 @@ export type PracticeSession = {
   stars: number;
   tasks: SessionTask[];
   summary?: string;
+  adultNote?: AdultNote;
   goalId?: string;
   stepId?: string;
   topicId?: string;

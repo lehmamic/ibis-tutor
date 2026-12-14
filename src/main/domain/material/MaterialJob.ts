@@ -53,7 +53,7 @@ export type JobProps = {
   timing?: JobTiming;
 };
 
-type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[] };
+type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[]; mistakes?: unknown[] };
 
 export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   readonly #props: P;
@@ -104,6 +104,8 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     result.words = result.words.filter(other);
     result.tasks = result.tasks.filter(other);
     if (result.files) result.files = result.files.filter(other);
+    if (result.mistakes) result.mistakes = result.mistakes.filter(other);
+    if (!result.mistakes?.length) delete result.mistakes;
   }
 
   requested(): void {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { sheetTask } from '../../../../test/fakes/worksheets.ts';
+import { MATH_READ, sheetTask, wrongMathSheet } from '../../../../test/fakes/worksheets.ts';
 import { eventText } from '../../infrastructure/events/eventText.ts';
 import { KidError } from '../KidError.ts';
 import { cleanTemplate } from '../representations/template.ts';
+import type { WorksheetDiagnosed } from './events.ts';
 import type { WorksheetRecord } from './types.ts';
 import { freeCode, Worksheet } from './Worksheet.ts';
 
@@ -134,6 +135,7 @@ test('a checked sheet counts without the unsure items, and the kid clarifies one
     attempts: 1,
     tag: undefined,
     taskId: 't-3',
+    n: 3,
   });
   assert.throws(() => sheet.clarify(3, false), /Task 3 is not unsure/);
   assert.throws(() => Worksheet.restore(KID, { ...record(), status: 'created' }).clarify(1, true), /unchecked/);
@@ -172,6 +174,7 @@ test('a small form slip on a sheet counts as right, keeps its tag and note, and 
     attempts: 1,
     tag: 'Form: Leerschlag',
     taskId: 't-1',
+    n: 1,
   });
   sheet.recordCheck(items, 's.json');
   const [event] = sheet.takeEvents();
@@ -197,4 +200,80 @@ test('a figure read as a JSON object counts like the same JSON as text', () => {
   });
   const [first] = sheet.read({ code: 'A2B', items: [{ n: 1, read: { a: '6' } }] });
   assert.deepEqual([first.read, first.correct], ['{"a":"6"}', true]);
+});
+
+const MATHS = { id: 'ma', name: 'Mathe' };
+const checkedMaths = () => {
+  const sheet = Worksheet.restore(KID, wrongMathSheet());
+  const items = sheet.read(MATH_READ);
+  sheet.recordCheck(items, 'session.json');
+  sheet.takeEvents();
+  return sheet;
+};
+
+test('the way a task was worked out is kept and cut, and never changes the verdict', () => {
+  const sheet = Worksheet.restore(KID, wrongMathSheet());
+  const [first, second] = sheet.read({
+    items: [
+      { n: 1, read: '35', work: ' 42 − 17 = 25 ' },
+      { n: 2, read: '25', work: 'x'.repeat(400) },
+    ],
+  });
+  assert.deepEqual([first.correct, first.work], [false, '42 − 17 = 25']);
+  assert.deepEqual([second.correct, second.work?.length], [true, 300]);
+});
+
+test('only wrong tasks with an answer are diagnosed; the label becomes the tag and Ibis is told', () => {
+  const sheet = checkedMaths();
+  const found = sheet.diagnose(
+    {
+      items: [
+        { n: 1, label: 'regrouping', step: '40 − 10 statt 30 − 10' },
+        { n: 2, label: 'facts', step: 'richtig gelöst' },
+        { n: 3, label: 'facts', step: 'leer' },
+        { n: 4, label: 'magic', step: 'x' },
+        { n: 9, label: 'facts', step: 'gibt es nicht' },
+        null,
+      ],
+    },
+    MATHS,
+  );
+  assert.deepEqual(
+    found.map((f) => f.n),
+    [1],
+  );
+  const { check, diagnosed } = sheet.state;
+  assert.equal(diagnosed, true);
+  assert.deepEqual([check![0].tag, check![0].correct], ['Übertrag', false]);
+  assert.deepEqual(
+    check!.map((i) => !!i.diagnosis),
+    [true, false, false, false],
+  );
+  const [event] = sheet.takeEvents();
+  assert.deepEqual(event, {
+    type: 'WorksheetDiagnosed',
+    sheetId: 'ws-m',
+    code: 'M2B',
+    found: [{ n: 1, label: 'regrouping' }],
+  });
+});
+
+test('a sheet is diagnosed once, also when the answer had nothing usable', () => {
+  const sheet = checkedMaths();
+  assert.deepEqual(sheet.diagnose('nonsense', MATHS), []);
+  assert.equal(sheet.state.diagnosed, true);
+  assert.deepEqual(sheet.takeEvents(), []);
+  assert.deepEqual(sheet.diagnose({ items: [{ n: 1, label: 'units', step: 'x' }] }, MATHS), []);
+});
+
+test('Ibis gets at most five mistakes in one short sentence', () => {
+  const found = Array.from({ length: 5 }, (_, i) => ({ n: i + 16, label: 'unequalParts' as const }));
+  const text = eventText({
+    type: 'WorksheetDiagnosed',
+    sheetId: 'ws-123e4567-e89b-12d3-a456-426614174000',
+    code: 'M2B',
+    found,
+  } as WorksheetDiagnosed)!;
+  assert.ok(text.length <= 300, String(text.length));
+  assert.match(text, /task 16 unequalParts/);
 });

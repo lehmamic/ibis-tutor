@@ -1,7 +1,15 @@
 import type { Task } from './content.ts';
-import type { SubjectId } from './kids.ts';
+import type { Diagnosis, SubjectId } from './kids.ts';
 
-export type WorksheetItemResult = { n: number; read: string; correct: boolean | null; tag?: string; note?: string };
+export type WorksheetItemResult = {
+  n: number;
+  read: string;
+  correct: boolean | null;
+  tag?: string;
+  note?: string;
+  work?: string;
+  diagnosis?: Diagnosis;
+};
 
 // Why the tasks are saved: a photo of the filled-in sheet is checked against exactly the printed tasks.
 export type WorksheetRecord = {
@@ -19,6 +27,7 @@ export type WorksheetRecord = {
   status: 'created' | 'returned' | 'checked';
   scan?: string;
   check?: WorksheetItemResult[];
+  diagnosed?: true;
   sessionFile?: string;
 };
 

@@ -1,4 +1,6 @@
 import type { Session, SessionTask } from '../kids/types.ts';
+import { labelText } from '../practice/mathLabels.ts';
+import type { Diagnosis } from '../practice/types.ts';
 
 export class SessionRecord {
   readonly file: string;
@@ -26,6 +28,16 @@ export class SessionRecord {
       this.#session.stars += stars;
     }
     this.#changed = true;
+  }
+
+  diagnose(found: readonly { n: number; diagnosis: Diagnosis }[]): void {
+    for (const { n, diagnosis } of found) {
+      const task = this.#session.tasks.find((t) => t.n === n && !t.correct);
+      if (!task) continue;
+      task.diagnosis = diagnosis;
+      task.tag = labelText(diagnosis.label) ?? task.tag;
+      this.#changed = true;
+    }
   }
 
   toFile(): Session {

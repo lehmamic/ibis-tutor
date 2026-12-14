@@ -135,7 +135,9 @@ test('Claude leads a session through the ibis tools', async () => {
     'list_sources',
     'list_tasks',
     'note_gap',
+    'record_diagnosis',
     'say',
+    'show_model',
     'show_solution',
     'show_task',
     'show_variant',
@@ -581,6 +583,57 @@ test('a figure task lists its params and values, and a variant with new values s
   });
   assert.equal(variant.error, false, variant.text);
   assert.deepEqual(JSON.parse(variant.text).solutions, ['A = 8']);
+
+  await client.close();
+  host.close();
+  await server.stop();
+});
+
+test('in maths a variant needs its check, and a mistake gets a diagnosis and a model (MCP)', async () => {
+  await setUp();
+  await storage.writeKidFile(KID, 'subjects.json', [
+    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  ]);
+  await storage.writeKidFile(KID, 'tasks.json', [
+    task('m-1', { subject: 'ma', topic: 'Addition', kind: 'number', question: ['27 + 15 = ?'], solutions: ['42'] }),
+  ]);
+  const server = new IbisServer(ibisTools);
+  await server.start();
+  const { host, session } = await practiceWith({ subjectId: 'ma' }, server);
+  const { client, call } = await connect(server, session);
+
+  const variant = {
+    baseTaskId: 'm-1',
+    question: ['38 + 25 = ?'],
+    solutions: ['63'],
+    explain: '',
+    hint: ['Zehner', 'Einer'],
+  };
+  const unchecked = await call('show_variant', variant);
+  assert.equal(unchecked.error, true);
+  assert.match(unchecked.text, /needs check/);
+  assert.equal((await call('show_variant', { ...variant, check: { way: 'reverse', result: '53' } })).error, true);
+  assert.equal((await call('show_variant', { ...variant, check: { way: 'reverse', result: '63' } })).error, false);
+
+  await ibis.act(KID, { type: 'answer', text: '53' });
+  const saved = await call('record_diagnosis', { label: 'regrouping', step: '8 + 5 = 13, der Zehner fehlt' });
+  assert.equal(saved.error, false, saved.text);
+  const template = {
+    name: 'T',
+    size: [60, 20],
+    alt: 'Zehner und Einer',
+    draw: [{ type: 'circle', center: [9, 9], r: 4 }],
+  };
+  const shown = await call('show_model', { template, values: {}, caption: 'Zehn Einer sind ein Zehner.' });
+  assert.equal(shown.error, false, shown.text);
+  assert.equal(session.view().task?.model?.scene.alt, 'Zehner und Einer');
+
+  const note = { misconception: 'Der Übertrag geht vergessen.', question: 'Wohin kommt der neue Zehner?' };
+  assert.equal((await call('finish_session', { summary: 'Geübt.', adultNote: note })).error, false);
+  assert.ok(!JSON.stringify(session.view()).includes(note.misconception));
+  const [last] = await storage.recentSessions(KID, 1);
+  assert.deepEqual(last.adultNote, note);
+  assert.equal(last.tasks[0].tag, 'Übertrag');
 
   await client.close();
   host.close();

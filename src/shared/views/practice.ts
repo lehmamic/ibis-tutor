@@ -13,7 +13,7 @@ export type PracticeTaskView = {
   graphic?: Graphic;
   representation?: KidScene;
   wrongFields?: string[];
-  hint?: string;
+  hints?: string[];
   attempts: number;
   state: 'ask' | 'retry' | 'right' | 'shown';
   appHint?: string;

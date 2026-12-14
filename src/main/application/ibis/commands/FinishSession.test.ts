@@ -59,3 +59,19 @@ test('the plan step Ibis ticked off with the end of a practice is news for the n
   const told = w.events.written.flatMap((x) => x.events.map((e) => e.type));
   assert.ok(told.includes('PlanStepChanged'), told.join(', '));
 });
+
+test('the note for the parents is saved without its empty parts and never reaches the end screen', async () => {
+  const finishWith = async (adultNote: object) => {
+    const w = ibisWorld();
+    const episode = await w.start();
+    await w.tool(ShowTaskCommand, { taskId: 'a1' });
+    (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+    await w.tool(FinishSessionCommand, { summary: 'Gut geübt.', adultNote });
+    assert.doesNotMatch(JSON.stringify([episode.view, episode.end]), /Vermutung|Zehner/);
+    return w.record.sessions[0].adultNote;
+  };
+  assert.deepEqual(await finishWith({ misconception: 'Vermutung: der Zehner bleibt stehen', picture: ' ' }), {
+    misconception: 'Vermutung: der Zehner bleibt stehen',
+  });
+  assert.equal(await finishWith({ question: '' }), undefined);
+});

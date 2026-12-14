@@ -24,6 +24,7 @@ const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts')
 const { startConversation } = await import(repo + '/src/main/infrastructure/claude/claude.ts');
 const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
 const { IbisHost } = await import(repo + '/src/main/infrastructure/ibis/IbisHost.ts');
+import type { PracticeState, Run } from '../src/main/domain/practice/types.ts';
 import type { Task } from '../src/shared/views/content.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
 
@@ -86,8 +87,17 @@ const TASKS = [
   task(8, 'Rechne |610 − 10', '600', 'Rechnen'),
 ];
 await storage.writeKidFile(KID, 'tasks.json', TASKS);
-const answerFor = (q: string) =>
-  TASKS.find((t) => q.includes((t.question[1] as { big: string }).big))?.solutions[0] ?? '1';
+const practiceOnDisk = (): Promise<PracticeState | null> =>
+  fs.readFile(path.join(home, 'kids', KID, 'tutor', 'current.json'), 'utf8').then(JSON.parse, () => null);
+const onScreen = async (shownId: string): Promise<Run | undefined> => {
+  const { current } = (await practiceOnDisk()) ?? {};
+  return current?.shownId === shownId ? current : undefined;
+};
+const median = (ms: number[]) => [...ms].sort((a, b) => a - b)[Math.floor(ms.length / 2)] ?? 0;
+const seconds = (ms: number) => (ms / 1000).toFixed(1) + 's';
+const waits: { ms: number; variant: boolean }[] = [];
+const reportWaits = (what: string, ms: number[]) =>
+  log(`   wait ${what}: ${ms.length} turns, median ${seconds(median(ms))}, max ${seconds(Math.max(0, ...ms))}`);
 
 const server = new IbisServer(ibisTools);
 await server.start();
@@ -158,30 +168,38 @@ const step = planned.find((s) => ['practice', 'review', 'flashcards'].includes(s
 log('— 4. practice for step', step.title);
 await mediatorFor('kid').send(StartIbisPracticeCommand, { kidId: KID, start: { stepId: step.id } });
 const answered = new Set<string>();
-const until = Date.now() + 300_000;
+const until = Date.now() + 600_000;
+let answeredAt = 0;
 while (Date.now() < until) {
   const p = (view as IbisView | null)?.practice;
   if (p?.status === 'done') break;
   if (p?.status === 'failed') fail('practice failed: ' + p.error);
-  if (
-    p?.status === 'waiting' &&
-    p.task &&
-    ['ask', 'retry'].includes(p.task.state) &&
-    !answered.has(p.task.shownId + p.task.attempts)
-  ) {
-    answered.add(p.task.shownId + p.task.attempts);
-    const q = p.task.question.map((x) => (typeof x === 'string' ? x : x.big)).join('');
+  const t = p?.status === 'waiting' ? p.task : undefined;
+  if (t && ['ask', 'retry'].includes(t.state) && !answered.has(t.shownId + t.attempts)) {
+    const run = await onScreen(t.shownId);
+    const variant = !!run?.variantOf;
+    if (answeredAt) waits.push({ ms: Date.now() - answeredAt, variant });
+    if (variant && !run.task.check) fail('a maths variant has no check: ' + run.task.id);
+    answered.add(t.shownId + t.attempts);
+    const q = t.question.map((x) => (typeof x === 'string' ? x : x.big)).join('');
     const answerWrongNowAndThen = answered.size % 4 === 1;
-    const a = answerWrongNowAndThen ? '5' : answerFor(q);
-    log('   🧒 answers', a, 'to', q);
+    const a = answerWrongNowAndThen ? '5' : (run?.task.solutions[0] ?? '1');
+    log('   🧒 answers', a, 'to', q, variant ? '(variant)' : '');
     await mediatorFor('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text: a } });
+    answeredAt = Date.now();
+  } else if (t && ['shown', 'answered'].includes(t.state) && !answered.has('next' + t.shownId)) {
+    answered.add('next' + t.shownId);
+    await mediatorFor('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'next' } });
   }
-  if (answered.size >= 8 && p?.status === 'waiting' && !answered.has('stop')) {
+  if (answered.size >= 12 && p?.status === 'waiting' && !answered.has('stop')) {
     answered.add('stop');
     await mediatorFor('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'stop' } });
   }
-  await new Promise((r) => setTimeout(r, 800));
+  await new Promise((r) => setTimeout(r, 200));
 }
+const waitsWith = (variant: boolean) => waits.filter((w) => w.variant === variant).map((w) => w.ms);
+reportWaits('for an approved task', waitsWith(false));
+reportWaits('for a variant', waitsWith(true));
 await settle('after practice');
 const done = (await storage.readKidFile(KID, 'plan.json', [])).find((s) => s.id === step.id);
 if (done?.status !== 'done') fail('the practice step was not ticked off');

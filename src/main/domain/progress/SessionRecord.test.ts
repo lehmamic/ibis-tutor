@@ -33,3 +33,19 @@ test('a clarified wrong answer counts only as a task', () => {
   assert.deepEqual([saved.total, saved.correct, saved.stars], [3, 1, 10]);
   assert.equal(session.tasks.length, 0);
 });
+
+test('a diagnosis finds its task by the number on the sheet, never by its place', () => {
+  const tasks = [
+    { ...task(false), n: 3, tag: 'Brüche' },
+    { ...task(true), n: 1 },
+    { ...task(false), tag: 'Brüche' },
+  ];
+  const record = SessionRecord.restore('a.json', { ...session, tasks });
+  const diagnosis = { label: 'unequalParts' as const, step: 'teilt ungleich' };
+  record.diagnose([{ n: 1, diagnosis }]);
+  assert.equal(record.changed, false, 'a right task has nothing to diagnose');
+  record.diagnose([{ n: 3, diagnosis }]);
+  const saved = record.toFile().tasks;
+  assert.deepEqual([saved[0].tag, saved[0].diagnosis], ['ungleiche Bruchteile', diagnosis]);
+  assert.deepEqual([saved[2].tag, saved[2].diagnosis], ['Brüche', undefined]);
+});
