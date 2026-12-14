@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 import { jobActions } from '../../../domain/material/jobActions.ts';
-import { batchFiles, progressView } from '../../../domain/material/jobView.ts';
+import { batchFiles, progressView, uncheckedTasks } from '../../../domain/material/jobView.ts';
 import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
+import { resultBlocks } from '../../../domain/material/resultBlocks.ts';
 import type { InboxJob, Job, JobTiming } from '../../../domain/material/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
@@ -26,13 +27,16 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
     const timings = jobs.flatMap((job) => (job.timing ? [job.timing] : []));
     const filesOf = new Map((await this.deps.materials.list(input.kidId)).map((m) => [m.jobId, m.files]));
     return jobs.map((job) => {
+      const unchecked = uncheckedTasks(job);
       const files = filesOf.get(job.id) ?? [];
       return {
         ...job,
+        ...(job.result ? { result: { ...job.result, stumblingBlocks: resultBlocks(job.result) } } : {}),
         newSubject: newSubjectName(job),
         actions: jobActions(job, adults),
         ...this.#progress(job, timings),
         ...(job.kind === 'material' && files.length ? { files: batchFiles(job, files.map(baseName)) } : {}),
+        ...(unchecked.length ? { unchecked } : {}),
       };
     });
   }

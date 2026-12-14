@@ -28,11 +28,12 @@ const job = (id: string, over: Partial<Job>): Job => ({
 const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', j.id + '.json'), j);
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
 
-type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet'>;
+type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet'>;
 const noWork: Work = {
   readMaterial: () => Promise.reject(new Error('no call expected')),
   makeExercises: () => Promise.reject(new Error('no call expected')),
   readWorksheet: () => Promise.reject(new Error('no call expected')),
+  diagnoseSheet: () => Promise.reject(new Error('no call expected')),
 };
 const kidsThere = { exists: async () => true };
 
@@ -104,6 +105,7 @@ test('a check job for a sheet without a photo marks the sheet as failed', async 
 async function workerWith(over: {
   makeExercises: (listener: JobListener) => Promise<Record<string, unknown>>;
   failed?: boolean;
+  refuse?: string;
 }) {
   const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
   const { RecordJobProgressCommand } = await import('../../application/jobs/commands/RecordJobProgress.ts');
@@ -120,7 +122,10 @@ async function workerWith(over: {
         return job('job-5', { kind: 'exercises', title: 'Brüche', run: freshRun(new Date().toISOString()) });
       if (type === GetExercisesPromptQuery) return { age: 11, topic: 'Brüche' };
       if (type === RecordJobProgressCommand) return true;
-      if (type === RecordJobResultCommand) return true;
+      if (type === RecordJobResultCommand) {
+        if (over.refuse) throw new KidError(over.refuse);
+        return true;
+      }
       if (type === FailJobCommand) {
         errors.push(input.error!);
         return over.failed ?? true;
@@ -194,6 +199,15 @@ test('a failed job ends with a failure note that carries the text of the work', 
   assert.ok(!w.logger.entries.some((e) => e.event === 'job.failed'));
 });
 
+test('a result the app refuses fails the job with its text, so it can be tried again', async () => {
+  const refuse = 'Claude hat die Mathe-Aufgaben nicht geprüft. Versuch es nochmals.';
+  const w = await workerWith({ refuse, makeExercises: async () => ({ tasks: [] }) });
+  await w.finished;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(w.errors, [refuse]);
+  assert.deepEqual(w.ends.at(-1), { kind: 'exercises', outcome: 'failed' });
+});
+
 test('an unexpected error fails the job with a general text and goes to the log', async () => {
   const w = await workerWith({ makeExercises: () => Promise.reject(new Error('disk full')) });
   await w.finished;
@@ -223,4 +237,104 @@ test('waiting jobs are approved and the inbox is told once', async () => {
   assert.equal(await worker.approveWaiting(() => told++), 2);
   assert.equal(approved.length, 3);
   assert.equal(told, 1);
+});
+
+type CheckRun = { alreadyChecked?: boolean; nothingToDiagnose?: boolean; diagnose: Work['diagnoseSheet'] };
+
+async function checkWith(over: CheckRun) {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { GetWorksheetCheckPromptQuery } =
+    await import('../../application/worksheets/queries/GetWorksheetCheckPrompt.ts');
+  const { GetSheetDiagnosisPromptQuery } =
+    await import('../../application/worksheets/queries/GetSheetDiagnosisPrompt.ts');
+  const { RecordWorksheetCheckCommand } = await import('../../application/worksheets/commands/RecordWorksheetCheck.ts');
+  const { FinishCheckJobCommand } = await import('../../application/jobs/commands/FinishCheckJob.ts');
+  const sent: string[] = [];
+  const titles: (string | undefined)[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { title?: string }) => {
+      sent.push(type.name);
+      if (type === StartJobRunCommand) return job('job-8', { kind: 'worksheet-check', worksheetId: 'ws-m' });
+      if (type === GetWorksheetCheckPromptQuery)
+        return over.alreadyChecked ? { checked: true } : { checked: false, sheetId: 'ws-m', code: 'M2B' };
+      if (type === RecordWorksheetCheckCommand) return { right: 1, total: 4, unsure: [] };
+      if (type === GetSheetDiagnosisPromptQuery)
+        return over.nothingToDiagnose ? null : { sheetId: 'ws-m', tasks: [{ n: 1 }] };
+      if (type === FinishCheckJobCommand) return !!titles.push(input.title);
+      return null;
+    },
+  } as unknown as Mediator;
+  const logger = new MemoryLogger();
+  const work: Work = { ...noWork, readWorksheet: async () => ({ items: [] }), diagnoseSheet: over.diagnose };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger });
+  const ends: unknown[] = [];
+  const finished = new Promise<void>((resolve) =>
+    worker.start('kim-check', 'job-8', (end) => {
+      ends.push(end);
+      if (end) resolve();
+    }),
+  );
+  return { worker, sent, titles, logger, ends, finished };
+}
+
+test('after the check a second call diagnoses the wrong tasks, then the job ends as checked', async () => {
+  const w = await checkWith({ diagnose: async () => ({ items: [] }) });
+  await w.finished;
+  assert.deepEqual(w.sent, [
+    'StartJobRun',
+    'GetWorksheetCheckPrompt',
+    'RecordWorksheetCheck',
+    'GetSheetDiagnosisPrompt',
+    'RecordSheetDiagnosis',
+    'FinishCheckJob',
+  ]);
+  assert.deepEqual(w.titles, ['Blatt M2B: 1 von 4 richtig']);
+});
+
+test('the saved check is announced while the diagnosis is still running, the job ends once after it', async () => {
+  let answer: (data: Record<string, unknown>) => void = () => {};
+  const w = await checkWith({ diagnose: () => new Promise((resolve) => (answer = resolve)) });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(w.sent.includes('RecordWorksheetCheck') && !w.sent.includes('FinishCheckJob'));
+  assert.deepEqual(w.ends, [undefined]);
+  answer({ items: [] });
+  await w.finished;
+  assert.deepEqual(w.ends, [undefined, { kind: 'worksheet-check', outcome: 'done' }]);
+});
+
+test('a failed diagnosis only leaves a warning: the sheet stays checked', async () => {
+  const w = await checkWith({ diagnose: () => Promise.reject(new KidError('zu lange')) });
+  await w.finished;
+  assert.ok(!w.sent.includes('RecordSheetDiagnosis') && !w.sent.includes('FailWorksheetCheck'));
+  assert.deepEqual(w.titles, ['Blatt M2B: 1 von 4 richtig']);
+  const warning = w.logger.entries.find((e) => e.event === 'job.diagnosis.failed');
+  assert.equal(warning?.level, 'warn');
+});
+
+test('after a restart a checked sheet is not read again, only diagnosed', async () => {
+  const w = await checkWith({ alreadyChecked: true, diagnose: async () => ({ items: [] }) });
+  await w.finished;
+  assert.ok(!w.sent.includes('RecordWorksheetCheck'));
+  assert.ok(w.sent.includes('RecordSheetDiagnosis'));
+});
+
+test('without wrong maths tasks Claude is not asked a second time', async () => {
+  const w = await checkWith({ nothingToDiagnose: true, diagnose: noWork.diagnoseSheet });
+  await w.finished;
+  assert.ok(!w.sent.includes('RecordSheetDiagnosis'));
+  assert.ok(!w.logger.entries.some((e) => e.event === 'job.diagnosis.failed'));
+});
+
+test('cancelling during the diagnosis saves none and logs no failure', async () => {
+  const w = await checkWith({
+    diagnose: (_kidId, _sheet, listener) =>
+      new Promise((_resolve, reject) =>
+        listener.signal.addEventListener('abort', () => reject(new KidError('Abgebrochen.'))),
+      ),
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  w.worker.cancel('kim-check', 'job-8');
+  await w.finished;
+  assert.ok(!w.sent.includes('RecordSheetDiagnosis'));
+  assert.ok(!w.logger.entries.some((e) => e.event === 'job.diagnosis.failed'));
 });

@@ -19,7 +19,12 @@ import { OpenPageCommand, OpenPageCommandHandler } from '../../application/ibis/
 import { PracticeSayCommand, PracticeSayCommandHandler } from '../../application/ibis/commands/PracticeSay.ts';
 import { ProposeMethodCommand, ProposeMethodCommandHandler } from '../../application/ibis/commands/ProposeMethod.ts';
 import { ProposeMissionCommand, ProposeMissionCommandHandler } from '../../application/ibis/commands/ProposeMission.ts';
+import {
+  RecordDiagnosisCommand,
+  RecordDiagnosisCommandHandler,
+} from '../../application/ibis/commands/RecordDiagnosis.ts';
 import { SetIbisPageCommand, SetIbisPageCommandHandler } from '../../application/ibis/commands/SetIbisPage.ts';
+import { ShowModelCommand, ShowModelCommandHandler } from '../../application/ibis/commands/ShowModel.ts';
 import { ShowSolutionCommand, ShowSolutionCommandHandler } from '../../application/ibis/commands/ShowSolution.ts';
 import { ShowTaskCommand, ShowTaskCommandHandler } from '../../application/ibis/commands/ShowTask.ts';
 import { ShowVariantCommand, ShowVariantCommandHandler } from '../../application/ibis/commands/ShowVariant.ts';
@@ -69,6 +74,8 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(PracticeSayCommand, new PracticeSayCommandHandler(deps)),
     register(SetIbisPageCommand, new SetIbisPageCommandHandler(deps)),
     register(HandOverIbisEventsCommand, new HandOverIbisEventsCommandHandler(deps)),
+    register(RecordDiagnosisCommand, new RecordDiagnosisCommandHandler(deps)),
+    register(ShowModelCommand, new ShowModelCommandHandler(deps)),
     register(ShowSolutionCommand, new ShowSolutionCommandHandler(deps)),
     register(ShowTaskCommand, new ShowTaskCommandHandler(deps)),
     register(ShowVariantCommand, new ShowVariantCommandHandler(deps)),

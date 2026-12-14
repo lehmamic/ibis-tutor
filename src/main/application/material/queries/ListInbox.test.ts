@@ -124,3 +124,25 @@ test('after reading each file shows what came from it and its problem', async ()
     { file: 'b.jpg', state: 'problem', reason: 'unscharf', words: 0, tasks: 0 },
   ]);
 });
+
+test('a maths job from before the check lists its tasks without one; other subjects list none', async () => {
+  const { w, mediator } = setup();
+  const result = waitingJob('x').result!;
+  const [task] = result.tasks;
+  const tasks = [task, { ...task, check: { way: 'reverse' as const, result: 'la mère' } }, task];
+  w.jobs.files.set('job-1', waitingJob('job-1', { subjectId: 'ma', subject: 'Mathe', result: { ...result, tasks } }));
+  w.jobs.files.set('job-2', waitingJob('job-2', { result: { ...result, tasks } }));
+  const jobs = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.deepEqual(jobs.find((j) => j.id === 'job-1')?.unchecked, [0, 2]);
+  assert.equal(jobs.find((j) => j.id === 'job-2')?.unchecked, undefined);
+});
+
+test('the inbox shows the labels of the mistakes among the stumbling blocks', async () => {
+  const { w, mediator } = setup();
+  const mistakes = [{ question: '52 − 17', given: '45', label: 'regrouping' as const, step: '2 − 7 umgedreht' }];
+  const result = { ...waitingJob('x').result!, mistakes, stumblingBlocks: ['Minus'] };
+  w.jobs.files.set('job-1', waitingJob('job-1', { result }));
+  const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.deepEqual(job.result?.stumblingBlocks, ['Übertrag', 'Minus']);
+  assert.deepEqual(w.jobs.files.get('job-1')?.result?.stumblingBlocks, ['Minus']);
+});

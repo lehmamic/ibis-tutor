@@ -235,6 +235,30 @@ test("the parents' overview groups material by subject and topic and shows how w
 });
 
 test('Claude gets more time for each more page of one material', () => {
-  assert.equal(jobs.materialTime(1), 120_000);
-  assert.equal(jobs.materialTime(4), 120_000 + 3 * jobs.PAGE_TIME_MS);
+  assert.equal(jobs.materialTime(1), 300_000);
+  assert.equal(jobs.materialTime(4), 300_000 + 3 * jobs.PAGE_TIME_MS);
+});
+
+test('the labels of a filled-in maths sheet reach the subject and the topic with the approval', async () => {
+  await setUp();
+  const { cleanResult } = await import('../src/main/domain/material/cleanResult.ts');
+  const { GetTopicStatsQuery } = await import('../src/main/application/topics/queries/GetTopicStats.ts');
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const mistake = { question: '42 − 17', given: '35', label: 'regrouping', step: '40 − 10 statt 30 − 10' };
+  const check = { way: 'reverse', result: '4' };
+  const sheet = cleanResult(
+    { ...result, kind: 'worksheet', mistakes: [mistake], tasks: [{ ...result.tasks[0], check }] },
+    1,
+    [],
+    { id: 'ma', name: 'Mathe' },
+  );
+  await waitingJob('job-9', { subjectId: 'ma', subject: 'Mathe', result: sheet });
+  await jobs.decide(KID, 'job-9', true);
+  const [maths] = await storage.readKidFile(KID, 'subjects.json', []);
+  assert.deepEqual(maths.stumblingBlocks, ['Übertrag']);
+  const stats = await mediatorFor('kid').send(GetTopicStatsQuery, { kidId: KID });
+  assert.deepEqual(
+    Object.values(stats).map((s) => s.blocks.fromSheets),
+    [['Übertrag']],
+  );
 });

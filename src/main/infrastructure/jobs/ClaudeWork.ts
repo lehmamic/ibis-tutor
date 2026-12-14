@@ -7,6 +7,7 @@ import type {
   JobListener,
   MaterialAnswer,
   MaterialPrompt,
+  SheetToDiagnose,
   SheetToRead,
 } from '../../application/abstractions/IClaudeWork.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
@@ -17,8 +18,14 @@ import { jsonFromText } from '../claude/claude.ts';
 import { savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
-import { materialTime } from './pdfPages.ts';
-import { AVATAR_INSTRUCTIONS, chosenText, exercisesInstructions, MATERIAL_INSTRUCTIONS } from './prompts.ts';
+import { CHECK_TIME_MS, materialTime, NO_FILE_TIME_MS } from './pdfPages.ts';
+import {
+  AVATAR_INSTRUCTIONS,
+  chosenText,
+  DIAGNOSIS_INSTRUCTIONS,
+  exercisesInstructions,
+  MATERIAL_INSTRUCTIONS,
+} from './prompts.ts';
 
 export type ClaudeWorkDeps = {
   claude: IClaudeRunner;
@@ -92,6 +99,7 @@ export class ClaudeWork implements IClaudeWork {
         prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
         folder,
         tools: ['Skill'],
+        timeLimitMs: NO_FILE_TIME_MS,
         ...listen(listener),
       });
       return { answer: parsed(answer, UNREADABLE_RESULT), pages: 1 };
@@ -129,6 +137,7 @@ export class ClaudeWork implements IClaudeWork {
       prompt: JSON.stringify(prompt),
       folder: kidFolder(kidId),
       tools: ['Skill'],
+      timeLimitMs: NO_FILE_TIME_MS,
       ...listen(listener),
     });
     return parsed(answer, UNREADABLE_RESULT);
@@ -136,5 +145,18 @@ export class ClaudeWork implements IClaudeWork {
 
   async readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData> {
     return parsed(await readScan(kidId, sheet, this.deps.claude, listen(listener)), UNREADABLE_PHOTO);
+  }
+
+  async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData> {
+    const answer = await this.deps.claude.ask({
+      kind: 'sheetDiagnosis',
+      instructions: DIAGNOSIS_INSTRUCTIONS,
+      prompt: JSON.stringify({ tasks: sheet.tasks }),
+      folder: kidFolder(kidId),
+      tools: ['Skill'],
+      timeLimitMs: CHECK_TIME_MS,
+      ...listen(listener),
+    });
+    return parsed(answer, UNREADABLE_RESULT);
   }
 }

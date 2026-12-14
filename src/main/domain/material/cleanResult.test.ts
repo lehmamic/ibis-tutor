@@ -35,3 +35,68 @@ test('words and tasks keep the file they came from only when it is one of the fi
   assert.equal(result.files?.[1].problem?.length, 160);
   assert.equal(clean({ files: [{ file: 'a.jpg' }] }).files, undefined);
 });
+
+const sum = { kind: 'number', question: ['0.4 + 0.1'], solutions: ['0.5'], level: 1, topic: 'Dezimalzahlen' };
+const check = { way: 'reverse', result: '0.5' };
+const MATH = { id: 'ma', name: 'Mathe' };
+
+test('in maths a task without a check that agrees is refused and counted, other subjects stay as they were', () => {
+  const tasks = [sum, { ...sum, check }, { ...sum, check: { ...check, result: '0.41' } }];
+  const maths = clean({ tasks }, 1, [], MATH);
+  assert.deepEqual([maths.tasks.length, maths.refused], [1, 2]);
+  const french = clean({ tasks }, 1, [], { id: 'fr', name: 'Französisch' });
+  assert.deepEqual([french.tasks.length, french.refused], [3, undefined]);
+  assert.equal(clean({ tasks }, 1, [], { id: '', name: 'Mathematik' }).refused, 2);
+});
+
+test('a maths task from a file is unsure until Claude says how it was read; typed text has no reading', () => {
+  const tasks = [
+    { ...sum, check, file: 'a.jpg' },
+    { ...sum, check, file: 'a.jpg', reading: 'clear' },
+  ];
+  assert.deepEqual(
+    clean({ tasks }, 1, ['a.jpg'], MATH).tasks.map((t) => t.reading),
+    ['unsure', 'clear'],
+  );
+  assert.deepEqual(
+    clean({ tasks }, 1, [], MATH).tasks.map((t) => 'reading' in t),
+    [false, false],
+  );
+  assert.equal(clean({ tasks }, 1, ['a.jpg'], { id: 'fr' }).tasks[0].reading, undefined);
+});
+
+const mistake = {
+  question: '52 − 17',
+  given: '45',
+  label: 'regrouping',
+  step: '2 − 7 umgedreht',
+  correction: '12 − 7',
+};
+
+test('mistakes on a filled-in maths sheet keep their first wrong step, the stumbling blocks are only Claude’s own', () => {
+  const broken = [{ ...mistake, label: 'magic' }, { ...mistake, step: '' }, { ...mistake, question: '' }, 'x', null];
+  const other = { ...mistake, label: 'other', file: 'b.jpg' };
+  const raw = {
+    kind: 'worksheet',
+    mistakes: [mistake, { ...mistake, file: 'a.jpg' }, other, ...broken],
+    stumblingBlocks: ['Minus', 'Übertrag', ...Array.from({ length: 12 }, (_, i) => 'b' + i)],
+  };
+  const result = clean(raw, 1, ['a.jpg'], MATH);
+  assert.equal(result.mistakes?.length, 3);
+  assert.deepEqual(result.mistakes?.[0], mistake);
+  assert.deepEqual(
+    result.mistakes?.map((m) => m.file),
+    [undefined, 'a.jpg', undefined],
+  );
+  assert.deepEqual(result.stumblingBlocks.slice(0, 3), ['Minus', 'Übertrag', 'b0']);
+  assert.equal(result.stumblingBlocks.length, 10);
+  assert.equal(clean({ ...raw, mistakes: Array(50).fill(mistake) }, 1, [], MATH).mistakes?.length, 30);
+});
+
+test('only a filled-in sheet that may hold maths has mistakes', () => {
+  assert.equal(clean({ kind: 'textbook', mistakes: [mistake] }, 1, [], MATH).mistakes, undefined);
+  const french = clean({ kind: 'worksheet', mistakes: [mistake] }, 1, [], { id: 'fr', name: 'Französisch' });
+  assert.deepEqual([french.mistakes, french.stumblingBlocks], [undefined, []]);
+  for (const subject of [{ id: 'gy' }, { id: 'x1', name: 'Gymi-Vorbereitung' }, { id: '', name: undefined }])
+    assert.deepEqual(clean({ kind: 'worksheet', mistakes: [mistake] }, 1, [], subject).mistakes, [mistake]);
+});

@@ -1,3 +1,4 @@
+import type { Hint } from '../../domain/content/hintSteps.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import type { PracticeTask } from '../../domain/practice/types.ts';
 import { HELD_TASK_NOTE } from './answerNote.ts';
@@ -9,7 +10,7 @@ export type ShownTask = {
   kind: PracticeTask['kind'];
   choices?: string[];
   solutions: string[];
-  hint: string;
+  hint: Hint;
   explain: string;
   held?: true;
   note?: string;

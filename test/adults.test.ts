@@ -29,6 +29,7 @@ const answer = {
       solutions: ['4'],
       explain: '',
       hint: '',
+      check: { way: 'secondWay', result: '4' },
     },
   ],
 };

@@ -4,6 +4,8 @@ import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { chooseSubjectArgs, ChooseSubjectCommand } from '../../application/ibis/commands/ChooseSubject.ts';
 import { finishSessionArgs, FinishSessionCommand } from '../../application/ibis/commands/FinishSession.ts';
 import { practiceSayArgs, PracticeSayCommand } from '../../application/ibis/commands/PracticeSay.ts';
+import { recordDiagnosisArgs, RecordDiagnosisCommand } from '../../application/ibis/commands/RecordDiagnosis.ts';
+import { showModelArgs, ShowModelCommand } from '../../application/ibis/commands/ShowModel.ts';
 import { showSolutionArgs, ShowSolutionCommand } from '../../application/ibis/commands/ShowSolution.ts';
 import { showTaskArgs, ShowTaskCommand } from '../../application/ibis/commands/ShowTask.ts';
 import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/commands/ShowVariant.ts';
@@ -67,7 +69,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_variant',
-    'Put a variant of an approved task on the screen: same kind and topic, new numbers or a new sentence. Solve and check it yourself first. For kind choice, solutions[0] must be one of the choices. question is a list of parts: text, or {big} for the important part. A task with a representation keeps its template: pass new values for its params in values (the app checks them and computes the solutions of kind representation itself, so leave solutions out there).',
+    'Put a variant of an approved task on the screen: same kind and topic, new numbers or a new sentence. Solve and check it yourself first. For kind choice, solutions[0] must be one of the choices. question is a list of parts: text, or {big} for the important part. A task with a representation keeps its template: pass new values for its params in values (the app checks them and computes the solutions of kind representation itself, so leave solutions out there). In maths (and whenever the base has a check) check is required: solve the variant, then check it. way: substitute (put the result back into the task), reverse (the reverse calculation) or secondWay (solve it again another way); result: the solution the check confirms, written like solutions[0] and without the calculation (45, not 45 + 18 = 63); script: true only when a script of the maths skill did it. hint may be a list of up to 4 steps, each helps a bit more: representation → next calculation → half the approach → method.',
     showVariantArgs,
     (args) => ibis.send(ShowVariantCommand, { ...own, args }),
   );
@@ -87,8 +89,22 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
   );
 
   tool(
+    'record_diagnosis',
+    'Only maths, after a wrong answer: keep the first wrong step. label: placeValue, regrouping, counting, operation (wrong operation), unequalParts (unequal parts of a fraction), units, division (sharing and measuring mixed up), wordProblem (text misunderstood), facts (times tables), rounding, misread (task misread), other. step: the first wrong step, in German, as the kid did it. correction: the smallest correction. shownId: an earlier task; without it the task on the screen. The kid does not see it; the label goes to the stumbling blocks. A second call for the same answer replaces the first.',
+    recordDiagnosisArgs,
+    (args) => ibis.send(RecordDiagnosisCommand, { ...own, args }),
+  );
+
+  tool(
+    'show_model',
+    'Draw a figure below the question of the task on the screen, to explain an idea: a template of «ibis:representations» (number-line-model, dot-array, fraction-strips, place-value-table, or your own) with its values. It only shows something, so it has no answers. caption: one short German sentence. It must not give away the solution of an open task: use other numbers. It stays until the next task; a second call replaces it. Not in a practice test.',
+    showModelArgs,
+    (args) => ibis.send(ShowModelCommand, { ...own, args }),
+  );
+
+  tool(
     'finish_session',
-    'End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents.',
+    'End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents. adultNote (only the parents see it, German, each part optional, one sentence): misconception: what the kid probably believes; picture: the figure that helped or would help; question: one question the parents can ask at home.',
     finishSessionArgs,
     (args) => ibis.send(FinishSessionCommand, { ...own, args }),
   );

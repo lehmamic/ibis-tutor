@@ -1,3 +1,4 @@
+import { needsCheck, type SubjectRef } from '../content/mathContent.ts';
 import { shuffleChoices } from '../content/shuffleChoices.ts';
 import type { Task } from '../content/types.ts';
 import { Entity } from '../Entity.ts';
@@ -5,13 +6,18 @@ import { KidError } from '../KidError.ts';
 import type { Session, SessionTask } from '../kids/types.ts';
 import { checkNumber, type CheckResult, checkWord, simplify } from '../practice/checkAnswer.ts';
 import { ANSWER_LENGTH, checkTaskAnswer } from '../practice/checkTaskAnswer.ts';
+import { cleanDiagnosis, labelText } from '../practice/mathLabels.ts';
 import { starsFor } from '../practice/Practice.ts';
-import type { WorksheetChecked, WorksheetCheckFailed, WorksheetMade } from './events.ts';
+import type { Diagnosis } from '../practice/types.ts';
+import type { WorksheetChecked, WorksheetCheckFailed, WorksheetDiagnosed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
 export const SHEET_TASKS = { min: 4, max: 20 } as const;
 export const SHEET_TITLE_LENGTH = 80;
 export const READ_LENGTH = 120;
+export const WORK_LENGTH = 300;
+// Why a cut: an event holds only 300 characters.
+export const TOLD_MISTAKES = 5;
 export const SHEET_FOCUS = { items: 10, length: 60 } as const;
 
 // Why no I, O, 0, 1: they look alike in handwriting.
@@ -34,6 +40,24 @@ function readText(value: unknown, task: Task | undefined): string {
       .slice(0, READ_LENGTH);
   const text = value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
   return text.trim().slice(0, ANSWER_LENGTH);
+}
+
+function workOf(raw: unknown): { work?: string } {
+  const { work } = (raw ?? {}) as { work?: unknown };
+  const text = typeof work === 'string' ? work.trim().slice(0, WORK_LENGTH) : '';
+  return text ? { work: text } : {};
+}
+
+export type SheetMistakeFound = { n: number; diagnosis: Diagnosis };
+
+export type WrongItem = { task: Task; item: WorksheetItemResult };
+
+export function mathMistakes(sheet: Readonly<WorksheetRecord>, subject: SubjectRef): WrongItem[] {
+  return (sheet.check ?? []).flatMap((item) => {
+    const task = sheet.tasks[item.n - 1];
+    const wrong = item.correct === false && item.read !== '';
+    return task && !task.wordId && wrong && needsCheck(subject, task.kind) ? [{ task, item }] : [];
+  });
 }
 
 function judge(t: Task, read: string): CheckResult {
@@ -129,17 +153,18 @@ export class Worksheet extends Entity {
       const n = Number((raw as { n?: unknown })?.n);
       if (!Number.isInteger(n) || n < 1 || n > sheet.tasks.length || out.has(n)) continue;
       const read = readText((raw as { read?: unknown }).read, sheet.tasks[n - 1]);
+      const seen = { n, read, ...workOf(raw) };
       const unsure = (raw as { unsure?: unknown }).unsure === true;
       if (unsure) {
-        out.set(n, { n, read, correct: null });
+        out.set(n, { ...seen, correct: null });
         continue;
       }
       if (!read) {
-        out.set(n, { n, read, correct: false, tag: 'leer' });
+        out.set(n, { ...seen, correct: false, tag: 'leer' });
         continue;
       }
       const r = judge(sheet.tasks[n - 1], read);
-      out.set(n, { n, read, correct: r.ok, ...(r.tag ? { tag: r.tag } : {}), ...(r.note ? { note: r.note } : {}) });
+      out.set(n, { ...seen, correct: r.ok, ...(r.tag ? { tag: r.tag } : {}), ...(r.note ? { note: r.note } : {}) });
     }
     if (!out.size)
       throw new KidError(
@@ -202,6 +227,31 @@ export class Worksheet extends Entity {
     return { right, total, unsure };
   }
 
+  diagnose(answer: unknown, subject: SubjectRef): SheetMistakeFound[] {
+    const s = this.#sheet;
+    if (s.status !== 'checked' || s.diagnosed) return [];
+    const given = (answer && typeof answer === 'object' ? answer : {}) as { items?: unknown };
+    const raw = (Array.isArray(given.items) ? given.items : []) as ({ n?: unknown } | null)[];
+    const found = mathMistakes(s, subject).flatMap(({ item }) => {
+      const diagnosis = cleanDiagnosis(raw.find((x) => Number(x?.n) === item.n));
+      if (!diagnosis) return [];
+      item.diagnosis = diagnosis;
+      item.tag = labelText(diagnosis.label) ?? item.tag;
+      return [{ n: item.n, diagnosis }];
+    });
+    s.diagnosed = true;
+    if (found.length) {
+      const event: WorksheetDiagnosed = {
+        type: 'WorksheetDiagnosed',
+        sheetId: s.id,
+        code: s.code,
+        found: found.slice(0, TOLD_MISTAKES).map((f) => ({ n: f.n, label: f.diagnosis.label })),
+      };
+      this.raise(event);
+    }
+    return found;
+  }
+
   clarify(n: number, correct: boolean): SessionTask {
     const s = this.#sheet;
     if (s.status !== 'checked') throw new Error('Unknown or unchecked worksheet: ' + s.id);
@@ -220,6 +270,7 @@ export class Worksheet extends Entity {
       attempts: 1,
       tag: correct ? tag : tag || t.topic,
       ...(t.wordId ? { wordId: t.wordId } : { taskId: baseId(t) }),
+      n,
     };
   }
 

@@ -1,4 +1,5 @@
 import type { Session } from '../kids/types.ts';
+import { resultBlocks } from '../material/resultBlocks.ts';
 import type { Job } from '../material/types.ts';
 
 export const SHOWN_PRACTICE_BLOCKS = 3;
@@ -34,7 +35,7 @@ export function sheetBlocks<J extends SheetJob>(
   jobs: J[],
   { fits, current }: { fits: (job: J) => boolean; current?: ReadonlySet<string> },
 ): string[] {
-  const given = jobs.filter((j) => j.status === 'approved' && fits(j)).flatMap((j) => j.result?.stumblingBlocks ?? []);
+  const given = jobs.filter((j) => j.status === 'approved' && fits(j)).flatMap((j) => resultBlocks(j.result));
   return [...new Set(given)].filter((b) => !current || current.has(b));
 }
 

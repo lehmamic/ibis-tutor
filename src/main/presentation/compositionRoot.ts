@@ -227,6 +227,10 @@ import {
 } from '../application/worksheets/commands/FailWorksheetCheck.ts';
 import { OpenWorksheetCommand, OpenWorksheetCommandHandler } from '../application/worksheets/commands/OpenWorksheet.ts';
 import {
+  RecordSheetDiagnosisCommand,
+  RecordSheetDiagnosisCommandHandler,
+} from '../application/worksheets/commands/RecordSheetDiagnosis.ts';
+import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../application/worksheets/commands/RecordWorksheetCheck.ts';
@@ -234,6 +238,10 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetSheetDiagnosisPromptQuery,
+  GetSheetDiagnosisPromptQueryHandler,
+} from '../application/worksheets/queries/GetSheetDiagnosisPrompt.ts';
 import {
   GetWorksheetCheckPromptQuery,
   GetWorksheetCheckPromptQueryHandler,
@@ -756,10 +764,12 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(worksheetDeps)),
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(worksheetDeps)),
+      register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(worksheetDeps)),
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
+      register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
       ...workspaceHandlers(workspaceDeps),
     ],

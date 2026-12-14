@@ -361,6 +361,40 @@ test('talk tools: a free worksheet for a goal keeps its goal and focus', async (
   assert.equal(sheet.stepId, undefined);
 });
 
+test('talk tools: a maths variant on a worksheet needs its check', async () => {
+  const before = await storage.readKidFile(KID, 'tasks.json', []);
+  const subjects = await storage.readKidFile(KID, 'subjects.json', []);
+  await storage.writeKidFile(KID, 'subjects.json', [
+    ...subjects,
+    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+  ]);
+  await storage.writeKidFile(
+    KID,
+    'tasks.json',
+    Array.from({ length: 4 }, (_, i) => ({
+      id: 'm-' + i,
+      subject: 'ma',
+      topic: 'Addition',
+      level: 1,
+      kind: 'number',
+      question: [`${i} + 2 = ?`],
+      solutions: [String(i + 2)],
+      explain: '',
+      hint: '',
+    })),
+  );
+  const variant = { baseTaskId: 'm-0', question: ['7 + 2 = ?'], solutions: ['9'], explain: '', hint: '' };
+  const sheet = { subject: 'ma', title: 'Addition', count: 4 };
+  const unchecked = await call('create_worksheet', { ...sheet, variants: [variant] });
+  assert.equal(unchecked.error, true);
+  assert.match(unchecked.text, /needs check/);
+  const checked = { ...variant, check: { way: 'reverse', result: '9' } };
+  const made = await call('create_worksheet', { ...sheet, variants: [checked] });
+  assert.equal(made.error, false, made.text);
+  await storage.writeKidFile(KID, 'subjects.json', subjects);
+  await storage.writeKidFile(KID, 'tasks.json', before);
+});
+
 test('talk tools: say, note and pages are checked', async () => {
   assert.equal(
     (await call('say', { text: 'Wollen wir planen?', options: ['Zusammen planen', 'Mach du'] })).error,

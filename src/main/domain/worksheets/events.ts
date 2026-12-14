@@ -1,4 +1,5 @@
 import type { DomainEvent } from '../DomainEvent.ts';
+import type { MathLabel } from '../practice/types.ts';
 
 export interface WorksheetMade extends DomainEvent {
   type: 'WorksheetMade';
@@ -26,4 +27,11 @@ export interface WorksheetChecked extends DomainEvent {
   step?: { id: string; title: string };
 }
 
-export type WorksheetEvent = WorksheetMade | WorksheetCheckFailed | WorksheetChecked;
+export interface WorksheetDiagnosed extends DomainEvent {
+  type: 'WorksheetDiagnosed';
+  sheetId: string;
+  code: string;
+  found: { n: number; label: MathLabel }[];
+}
+
+export type WorksheetEvent = WorksheetMade | WorksheetCheckFailed | WorksheetChecked | WorksheetDiagnosed;

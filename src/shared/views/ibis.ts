@@ -8,6 +8,8 @@ import type { MissionParts } from './workspace.ts';
 
 export type TutorStatus = 'starting' | 'thinking' | 'waiting' | 'done' | 'failed';
 
+export type TaskModel = { scene: KidScene; caption?: string };
+
 export type TutorTaskView = {
   shownId: string;
   topic: string;
@@ -29,6 +31,7 @@ export type TutorTaskView = {
   given?: string;
   waiting?: boolean;
   notes?: string[];
+  model?: TaskModel;
 };
 
 export type TutorView = {

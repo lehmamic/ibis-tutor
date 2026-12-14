@@ -1,5 +1,5 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
-import type { IbisForm, IbisView, TutorView } from '../../../shared/views/ibis.ts';
+import type { IbisForm, IbisView, TaskModel, TutorView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from './IIbisEvents.ts';
 
 export type PracticePart = Omit<TutorView, 'id' | 'status' | 'error' | 'coach' | 'kidQuestion'>;
@@ -15,6 +15,7 @@ export interface IPracticeEpisode {
   tell(text: string): void;
   show(view: PracticePart): void;
   say(text: string): void;
+  showModel(model: TaskModel): boolean;
   ask(text: string): void;
   finished(end: PracticeEnd): void;
 }

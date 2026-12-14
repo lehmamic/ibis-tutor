@@ -71,3 +71,29 @@ test('a message during an open task goes to the bubble', () => {
   e.say('Los gehts!');
   assert.deepEqual(e.view().coach, { id: 1, text: 'Los gehts!' });
 });
+
+const model = {
+  scene: { size: [60, 20] as [number, number], alt: 'Zahlenstrahl', items: [], fields: [] },
+  caption: 'Ein Strich ist ein Zehntel.',
+};
+
+test('a model stays with its task while the task is answered, and is gone with the next one', () => {
+  const e = episode();
+  e.show(part(task('s1', { state: 'ask', attempts: 0 })));
+  assert.equal(e.showModel(model), true);
+  assert.deepEqual(e.view().task?.model, model);
+  e.show(part(task('s1', { waiting: true })));
+  e.say('Schau die Striche an.');
+  assert.deepEqual(e.view().task?.model, model);
+  assert.deepEqual(e.view().task?.notes, ['Schau die Striche an.']);
+  e.show(part(task('s2', { state: 'ask', attempts: 0 })));
+  assert.equal(e.view().task?.model, undefined);
+});
+
+test('a model is refused without a task and during a practice test', () => {
+  const e = episode();
+  assert.equal(e.showModel(model), false);
+  e.show({ ...part(task('s1', { state: 'ask' })), mode: 'test' });
+  assert.equal(e.showModel(model), false);
+  assert.equal(e.view().task?.model, undefined);
+});

@@ -19,6 +19,10 @@ import {
   CreateWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/CreateWorksheet.ts';
 import {
+  RecordSheetDiagnosisCommand,
+  RecordSheetDiagnosisCommandHandler,
+} from '../../src/main/application/worksheets/commands/RecordSheetDiagnosis.ts';
+import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
@@ -26,6 +30,10 @@ import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/ReturnWorksheet.ts';
+import {
+  GetSheetDiagnosisPromptQuery,
+  GetSheetDiagnosisPromptQueryHandler,
+} from '../../src/main/application/worksheets/queries/GetSheetDiagnosisPrompt.ts';
 import {
   GetWorksheetCheckPromptQuery,
   GetWorksheetCheckPromptQueryHandler,
@@ -213,6 +221,8 @@ export function worksheetMediator() {
       register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(ws.worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(ws.worksheetDeps)),
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(ws.worksheetDeps)),
+      register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(ws.worksheetDeps)),
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(ws.worksheetDeps)),
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(ws.worksheetDeps)),
     ],
@@ -283,3 +293,36 @@ export const photoAnswer = (sheet: SheetForPhoto, outcomes: readonly (boolean | 
     ...(right === null ? { unsure: true } : {}),
   })),
 });
+
+export const MATH_SHEET = 'ws-m';
+
+export const wrongMathSheet = (over: Partial<WorksheetRecord> = {}): WorksheetRecord => ({
+  id: MATH_SHEET,
+  code: 'M2B',
+  subject: 'ma',
+  title: 'Subtraktion',
+  test: false,
+  tasks: ['42 − 17', '53 − 28', '61 − 34', '70 − 25'].map((question, i) =>
+    sheetTask(i + 1, {
+      subject: 'ma',
+      topic: 'Subtraktion',
+      topicId: 'tp-m',
+      kind: 'number',
+      question: [question],
+      solutions: [['25', '25', '27', '45'][i]],
+    }),
+  ),
+  created: TODAY,
+  status: 'returned',
+  scan: 'ws-m-scan.jpg',
+  ...over,
+});
+
+export const MATH_READ = {
+  items: [
+    { n: 1, read: '35', work: '12 − 7 = 5, 40 − 10 = 30' },
+    { n: 2, read: '25' },
+    { n: 3, read: '', unsure: false },
+    { n: 4, read: '55' },
+  ],
+};

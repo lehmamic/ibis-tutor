@@ -1,3 +1,5 @@
+import type { AdultNote, Diagnosis } from '../practice/types.ts';
+
 export type SubjectId = string;
 
 export type Profile = {
@@ -35,6 +37,8 @@ export type SessionTask = {
   tag?: string;
   wordId?: string;
   taskId?: string;
+  n?: number;
+  diagnosis?: Diagnosis;
 };
 
 export type Session = {
@@ -46,6 +50,7 @@ export type Session = {
   stars: number;
   tasks: SessionTask[];
   summary?: string;
+  adultNote?: AdultNote;
   goalId?: string;
   stepId?: string;
   worksheetId?: string;

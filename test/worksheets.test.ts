@@ -63,6 +63,7 @@ const variantOf = (baseTaskId: string, number = '800') => ({
   solutions: [number],
   hint: '',
   explain: 'plus 1',
+  check: { way: 'reverse' as const, result: number },
 });
 
 test('a worksheet needs 4 to 20 items, taken from the next round of its scope', async () => {

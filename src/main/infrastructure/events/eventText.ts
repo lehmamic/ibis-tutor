@@ -109,6 +109,8 @@ export function eventText(event: DomainEvent): string | undefined {
         (e.step ? ` It did plan step "${e.step.title}" (${e.step.id}), which is ticked off now.` : '') +
         (e.formNotes?.length ? formSlips(e.formNotes) : '')
       );
+    case 'WorksheetDiagnosed':
+      return `Worksheet ${e.code} (${e.sheetId}): first wrong steps found, ${e.found.map((f) => `task ${f.n} ${f.label}`).join(', ')}. They count as stumbling blocks of the topic; use them for the plan and the next practice.`;
     case 'MaterialRead':
       return `Material "${e.title}" was read (${e.subject || 'no subject found'}${e.topics.length ? ': ' + e.topics.join(', ') : ''}, ${e.tasks} tasks). ${e.adults ? 'It could not be taken over yet.' : "It waits for the parents' approval."}`;
     case 'SubjectAdded':

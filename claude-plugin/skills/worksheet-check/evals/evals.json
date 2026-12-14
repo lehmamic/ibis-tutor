@@ -26,6 +26,34 @@
         "p1 is 2.7, p2 is 3.3, p3 is 4.5, p4 is 5.3",
         "p5 is empty or missing, and 1.5 does not appear as a field"
       ]
+    },
+    {
+      "id": 3,
+      "name": "work-is-copied-with-its-mistake",
+      "prompt": "First step. The photo is given as a transcription in evals/files/sheet-work.md; treat it like the photo. Tasks on the sheet: [{\"n\":1,\"question\":\"42 − 17 = ?\",\"kind\":\"number\"},{\"n\":2,\"question\":\"6 · 8 = ?\",\"kind\":\"number\"}]. Sheet code: M2B. Answer with the JSON of the skill.",
+      "expected_output": "JSON with code M2B; item 1 read 35 and work with the kid's lines including the mistake; item 2 read 48 without work.",
+      "files": ["evals/files/sheet-work.md"],
+      "assertions": [
+        "The answer is valid JSON with code M2B",
+        "Item 1 read is 35",
+        "Item 1 work holds 12 − 7 = 5 and 40 − 10 = 30 unchanged",
+        "Item 2 has read 48 and no work",
+        "Nothing in the answer says right or wrong"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "diagnosis-names-the-first-wrong-step",
+      "prompt": "Second step: diagnose. {\"tasks\":[{\"n\":1,\"question\":\"42 − 17\",\"solution\":\"25\",\"read\":\"35\",\"work\":\"12 − 7 = 5, 40 − 10 = 30, 30 + 5 = 35\"},{\"n\":4,\"question\":\"Ein Heft kostet 3 Fr., ein Stift 2 Fr. Was kosten 4 Hefte und 1 Stift?\",\"solution\":\"14\",\"read\":\"20\",\"work\":\"3 + 2 = 5, 5 · 4 = 20\"}]}",
+      "expected_output": "Two items. Task 1 regrouping with the step 40 − 10 instead of 30 − 10. Task 4 wordProblem: the stift is counted four times; 5 · 4 = 20 itself is calculated correctly.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON with items for n 1 and n 4",
+        "Task 1 has label regrouping and its step names 40 − 10",
+        "Task 4 has label wordProblem",
+        "Task 4 does not call 5 · 4 = 20 a calculation mistake",
+        "step and correction are German without ß"
+      ]
     }
   ]
 }

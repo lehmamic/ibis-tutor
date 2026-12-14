@@ -5,6 +5,8 @@ import { solutionLine } from '../representations/kidScene.ts';
 import { resolveRepresentation } from '../representations/resolve.ts';
 import { cleanTemplate, RepresentationError } from '../representations/template.ts';
 import type { Representation, RepresentationTemplate, Scene } from '../representations/types.ts';
+import { cleanHint, type Hint } from './hintSteps.ts';
+import { checkProblem, cleanCheck, cleanReading, needsCheck, type SubjectRef } from './mathContent.ts';
 import type { Task, TaskKind } from './types.ts';
 
 const KINDS: readonly TaskKind[] = ['choice', 'word', 'number', 'representation'];
@@ -52,6 +54,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   if (kind === 'choice' && !choices?.includes(solutions[0])) return null;
   const strict =
     kind === 'word' && Array.isArray(x.strict) ? [...new Set((x.strict as unknown[]).filter(isFormKind))] : [];
+  const check = cleanCheck(x.check);
   return {
     topic: str(x.topic, 60) || 'Übung',
     level: Math.min(5, Math.max(1, Number(x.level) || 1)),
@@ -60,9 +63,11 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     choices,
     solutions,
     explain: str(x.explain, 400),
-    hint: str(x.hint, 200),
+    hint: cleanHint(x.hint),
     ...(figure ? { representation: figure.representation } : {}),
     ...(strict.length ? { strict } : {}),
+    ...cleanReading(x),
+    ...(check ? { check } : {}),
   };
 }
 
@@ -80,11 +85,16 @@ export type VariantInput = {
   choices?: string[];
   solutions?: string[];
   values?: unknown;
-  hint: string;
+  hint: Hint;
   explain: string;
   level?: number;
+  check?: unknown;
 };
-export function makeVariant(base: Task, input: VariantInput): Omit<Task, 'id' | 'subject'> {
+
+export const VARIANT_NEEDS_CHECK =
+  'A maths variant needs check {way, result, script}: solve it, then check it another way.';
+
+export function makeVariant(base: Task, input: VariantInput, subject: SubjectRef): Omit<Task, 'id' | 'subject'> {
   const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
   if (Math.abs(level - base.level) > 1)
     throw new Error('A variant may be at most one level easier or harder than its base.');
@@ -103,7 +113,17 @@ export function makeVariant(base: Task, input: VariantInput): Omit<Task, 'id' | 
         ? 'Invalid variant: the right answer (solutions[0]) must be one of the choices.'
         : 'Invalid variant: it needs a question and at least one solution.',
     );
+  if (base.check || needsCheck(subject, clean.kind)) refuseUnchecked(clean);
   return clean;
+}
+
+function refuseUnchecked(variant: Omit<Task, 'id' | 'subject'>): void {
+  const problem = checkProblem(variant);
+  if (problem === 'missing') throw new Error(VARIANT_NEEDS_CHECK);
+  if (problem === 'mismatch')
+    throw new Error(
+      `The check does not agree: check.result is "${variant.check?.result}", but solutions[0] is "${variant.solutions[0]}". check.result holds only the solution the check confirms, no calculation. If they really differ, solve the variant again.`,
+    );
 }
 
 function variantRepresentation(base: Representation, values: unknown): Representation {

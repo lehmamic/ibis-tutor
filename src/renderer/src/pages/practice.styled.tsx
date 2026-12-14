@@ -73,6 +73,16 @@ export const IbisNote = styled.p`
   gap: var(--space-2-5);
   margin: var(--space-1-5) 0 0;
 `;
+export const ModelFigure = styled.figure`
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  figcaption {
+    color: var(--muted);
+  }
+`;
 export const Feedback = styled.div<{ $ok: boolean }>`
   padding: var(--space-3) var(--space-3-5);
   border-radius: var(--radius-md);

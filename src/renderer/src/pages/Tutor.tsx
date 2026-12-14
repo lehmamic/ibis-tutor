@@ -23,6 +23,7 @@ import {
   CoachRow,
   Feedback,
   IbisNote,
+  ModelFigure,
   Progress,
   QuestionText,
 } from './practice.styled.tsx';
@@ -255,6 +256,12 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       </QuestionText>
       {task.graphic && <Graphic graphic={task.graphic} />}
       {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
+      {task.model && (
+        <ModelFigure>
+          <Representation scene={task.model.scene} locked />
+          {task.model.caption && <figcaption>{task.model.caption}</figcaption>}
+        </ModelFigure>
+      )}
 
       {task.kind === 'representation' && task.representation ? (
         <FigureForm

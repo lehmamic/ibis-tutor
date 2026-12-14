@@ -13,9 +13,12 @@ import {
 } from '../topics/types.ts';
 import { checkTaskAnswer, unansweredHint } from './checkTaskAnswer.ts';
 import type { PracticeFinished, PracticeInterrupted } from './events.ts';
+import { labelText } from './mathLabels.ts';
 import { type RepeatStart, repeatStart } from './repeatStart.ts';
 import type {
+  AdultNote,
   AnswerOutcome,
+  Diagnosis,
   PracticeInfo,
   PracticeMode,
   PracticeSession,
@@ -38,8 +41,12 @@ export const starsOf = (run: Readonly<Run>): number => {
   const i = run.attempts.findIndex((a) => a.ok);
   return i < 0 ? 0 : starsFor(i + 1);
 };
-export const mistakeTag = (run: Readonly<Run>): string | undefined =>
-  rightFirstTry(run) ? run.attempts[0].tag : run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
+const diagnosisOf = (run: Readonly<Run>): Diagnosis | undefined => run.attempts.findLast((a) => a.diagnosis)?.diagnosis;
+export function mistakeTag(run: Readonly<Run>): string | undefined {
+  if (rightFirstTry(run)) return run.attempts[0].tag;
+  const diagnosis = diagnosisOf(run);
+  return (diagnosis && labelText(diagnosis.label)) || run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
+}
 
 const itemOf = ({ task, variantOf }: Readonly<Run>): string => task.wordId ?? variantOf ?? task.id;
 
@@ -63,7 +70,13 @@ const isRun = (r: unknown): r is Run => {
 const isTask = (t: unknown): t is PracticeTask =>
   !!t && typeof t === 'object' && Array.isArray((t as PracticeTask).solutions);
 
-export type SessionExtras = { summary?: string; stepId?: string; goalId?: string; topicId?: string };
+export type SessionExtras = {
+  summary?: string;
+  adultNote?: AdultNote;
+  stepId?: string;
+  goalId?: string;
+  topicId?: string;
+};
 
 const textsOf = (x: unknown): string[] | undefined =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : undefined;
@@ -377,11 +390,28 @@ export class Practice extends Entity {
     return this.#current;
   }
 
+  wrongRun(shownId?: string): Readonly<Run> {
+    const run = this.#withId(shownId);
+    if (!run) throw new Error(shownId ? `Unknown shownId: ${shownId}` : 'No task on the screen.');
+    if (!run.attempts.some((a) => !a.ok)) throw new Error('This task has no wrong answer to diagnose.');
+    return run;
+  }
+
+  diagnose(diagnosis: Diagnosis, shownId?: string): void {
+    this.wrongRun(shownId).attempts.findLast((a) => !a.ok)!.diagnosis = diagnosis;
+  }
+
+  #withId(shownId: string | undefined): Run | null | undefined {
+    if (!shownId || this.#current?.shownId === shownId) return this.#current;
+    return this.#finished.find((r) => r.shownId === shownId);
+  }
+
   toSession(date: string, extras: SessionExtras = {}): PracticeSession | null {
     const runs = this.answered;
     if (!runs.length || !this.info.subjectId) return null;
     const tasks: SessionTask[] = runs.map((r) => {
       const correct = rightFirstTry(r);
+      const diagnosis = diagnosisOf(r);
       return {
         topic: r.task.topic,
         level: r.task.level,
@@ -390,6 +420,7 @@ export class Practice extends Entity {
         tag: mistakeTag(r),
         wordId: r.task.wordId,
         taskId: r.task.wordId ? undefined : (r.variantOf ?? r.task.id),
+        ...(diagnosis ? { diagnosis } : {}),
       };
     });
     return {
@@ -401,6 +432,7 @@ export class Practice extends Entity {
       stars: this.stars,
       tasks,
       ...(extras.summary ? { summary: extras.summary } : {}),
+      ...(extras.adultNote ? { adultNote: extras.adultNote } : {}),
       ...(extras.goalId ? { goalId: extras.goalId } : {}),
       ...(extras.stepId ? { stepId: extras.stepId } : {}),
       ...(extras.topicId ? { topicId: extras.topicId } : {}),

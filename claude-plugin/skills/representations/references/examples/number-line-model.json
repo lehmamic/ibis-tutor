@@ -1,0 +1,48 @@
+{
+  "template": {
+    "name": "Zahlenstrahl mit Sprung",
+    "size": [180, 44],
+    "alt": "Zahlenstrahl von {start} bis {end}. Ein kleiner Strich ist {tick}. Ein Bogen springt von {from} nach {to}.",
+    "params": {
+      "start": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 },
+      "end": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 },
+      "tick": { "type": "number", "min": 0.001, "max": 1000 },
+      "label": { "type": "number", "min": 1, "max": 100, "step": 1 },
+      "from": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 },
+      "to": { "type": "number", "min": -1000, "max": 100000, "step": 0.001 }
+    },
+    "let": {
+      "n": "round((end - start) / tick)",
+      "g": "round(start / tick)",
+      "x0": "8",
+      "dx": "164 / n",
+      "axis": "32",
+      "a": "x0 + (from - start) / tick * dx",
+      "b": "x0 + (to - start) / tick * dx",
+      "out": "b >= a ? 7 : -7"
+    },
+    "draw": [
+      { "type": "line", "from": ["x0 - 4", "axis"], "to": ["x0 + n * dx + 4", "axis"], "width": 0.4 },
+      {
+        "type": "ticks",
+        "from": ["x0", "axis"],
+        "to": ["x0 + n * dx", "axis"],
+        "count": "n",
+        "length": "(g + i) % label == 0 ? 5 : 2.4",
+        "labels": { "text": "{round((g + i) * tick, 6)}", "if": "(g + i) % label == 0", "offset": [0, 8] }
+      },
+      {
+        "type": "arc",
+        "from": ["a", "axis - 3"],
+        "to": ["b", "axis - 3"],
+        "bend": "b >= a ? 13 : -13",
+        "heads": "end",
+        "stroke": "accent",
+        "width": 0.6
+      },
+      { "type": "text", "at": ["a - out", "axis - 4"], "text": "{from}", "color": "mark", "bold": true },
+      { "type": "text", "at": ["b + out", "axis - 4"], "text": "{to}", "color": "mark", "bold": true }
+    ]
+  },
+  "values": { "start": 0, "end": 2, "tick": 0.1, "label": 10, "from": 0.7, "to": 1.2 }
+}

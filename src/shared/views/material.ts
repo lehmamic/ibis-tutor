@@ -1,5 +1,5 @@
 import type { Task } from './content.ts';
-import type { SubjectId } from './kids.ts';
+import type { Diagnosis, SubjectId } from './kids.ts';
 
 export type MaterialTree = {
   subject: string;
@@ -50,7 +50,11 @@ export type MaterialResult = {
   stumblingBlocks: string[];
   goals: string[];
   files?: MaterialFileNote[];
+  refused?: number;
+  mistakes?: SheetMistake[];
 };
+
+export type SheetMistake = Diagnosis & { question: string; given: string; file?: string };
 
 export type MaterialFileNote = { file: string; problem?: string };
 
@@ -103,6 +107,7 @@ export type InboxJob = Job & {
   actions: JobActionsView;
   progress?: JobProgressView;
   files?: BatchFileView[];
+  unchecked?: number[];
 };
 
 export type StepState = 'done' | 'running' | 'next';

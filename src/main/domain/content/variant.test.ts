@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Task } from './types.ts';
-import { cleanTask, makeVariant } from './variant.ts';
+import { cleanTask, makeVariant, VARIANT_NEEDS_CHECK } from './variant.ts';
 
+const FR = { id: 'fr', name: 'Französisch' };
+const MA = { id: 'ma', name: 'Mathe' };
 const raw = { kind: 'word', question: ['Setz die Satzzeichen'], solutions: ['Bonjour, Paul.'] };
 
 test('a word task keeps only known strict forms, once each', () => {
@@ -20,7 +22,11 @@ test('a word task keeps only known strict forms, once each', () => {
 
 test('a variant practises the same form as its base', () => {
   const base = { ...cleanTask({ ...raw, strict: ['punctuation'] })!, id: 't-1', subject: 'fr' } as Task;
-  const variant = makeVariant(base, { question: ['Noch einmal'], solutions: ['Salut, Marie.'], hint: '', explain: '' });
+  const variant = makeVariant(
+    base,
+    { question: ['Noch einmal'], solutions: ['Salut, Marie.'], hint: '', explain: '' },
+    FR,
+  );
   assert.deepEqual(variant.strict, ['punctuation']);
 });
 
@@ -59,9 +65,42 @@ test('a variant keeps the template and changes only the values', () => {
     id: 't-2',
     subject: 'ma',
   } as Task;
-  const variant = makeVariant(base, { question: ['Und hier?'], values: { v: 7.3 }, hint: '', explain: '' });
+  const variant = makeVariant(
+    base,
+    { question: ['Und hier?'], values: { v: 7.3 }, hint: '', explain: '', check: { way: 'secondWay', result: '7.3' } },
+    MA,
+  );
   assert.deepEqual(variant.representation?.template, base.representation?.template);
   assert.deepEqual(variant.representation?.values, { v: 7.3 });
   assert.deepEqual(variant.solutions, ['A = 7.3']);
-  assert.throws(() => makeVariant(base, { question: ['?'], values: { v: 12 }, hint: '', explain: '' }), /values/);
+  assert.throws(() => makeVariant(base, { question: ['?'], values: { v: 12 }, hint: '', explain: '' }, MA), /values/);
+});
+
+test('a task keeps its reading, its check and the steps of its hint', () => {
+  const task = cleanTask({
+    kind: 'number',
+    question: ['3 · 4'],
+    solutions: ['12'],
+    hint: ['Zeichne 3 Reihen', 'Zähl eine Reihe', ''],
+    reading: 'inferred',
+    check: { way: 'reverse', result: '12', script: true },
+  });
+  assert.deepEqual(task?.hint, ['Zeichne 3 Reihen', 'Zähl eine Reihe']);
+  assert.equal(task?.reading, 'inferred');
+  assert.deepEqual(task?.check, { way: 'reverse', result: '12', script: true });
+  const plain = cleanTask({ kind: 'number', question: ['3 · 4'], solutions: ['12'], check: { way: 'magic' } })!;
+  assert.equal('check' in plain || 'reading' in plain, false);
+});
+
+test('a maths variant needs a check that agrees, and a checked base needs one in any subject', () => {
+  const base = { ...cleanTask({ kind: 'number', question: ['3 · 4'], solutions: ['12'] })!, id: 't-3', subject: 'ma' };
+  const input = { question: ['3 · 5'], solutions: ['15'], hint: ['Zeichne', 'Zähl'], explain: '' };
+  const way = 'reverse' as const;
+  assert.throws(() => makeVariant(base, input, MA), { message: VARIANT_NEEDS_CHECK });
+  assert.throws(() => makeVariant(base, { ...input, check: { way, result: '20' } }, MA), /"20".*"15"/);
+  const variant = makeVariant(base, { ...input, check: { way, result: '15.0' } }, MA);
+  assert.deepEqual([variant.check, variant.hint], [{ way, result: '15.0' }, ['Zeichne', 'Zähl']]);
+  assert.deepEqual(makeVariant(base, input, FR).solutions, ['15']);
+  const checked = { ...base, check: { way, result: '12' } };
+  assert.throws(() => makeVariant(checked, input, FR), { message: VARIANT_NEEDS_CHECK });
 });

@@ -30,6 +30,7 @@ import {
 } from '../src/main/application/goals/commands/UpdatePlanStep.ts';
 import { ActInPracticeCommand } from '../src/main/application/ibis/commands/ActInPractice.ts';
 import { ChooseSubjectCommand } from '../src/main/application/ibis/commands/ChooseSubject.ts';
+import { RecordDiagnosisCommand } from '../src/main/application/ibis/commands/RecordDiagnosis.ts';
 import { ShowSolutionCommand } from '../src/main/application/ibis/commands/ShowSolution.ts';
 import { ShowTaskCommand } from '../src/main/application/ibis/commands/ShowTask.ts';
 import { ShowVariantCommand } from '../src/main/application/ibis/commands/ShowVariant.ts';
@@ -94,6 +95,10 @@ import {
   FailWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/FailWorksheetCheck.ts';
 import {
+  RecordSheetDiagnosisCommand,
+  RecordSheetDiagnosisCommandHandler,
+} from '../src/main/application/worksheets/commands/RecordSheetDiagnosis.ts';
+import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
@@ -107,8 +112,9 @@ import { ibisWorld } from './fakes/ibis.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
 import { materialWorld } from './fakes/materials.ts';
 import { practiceWorld, waitingJob } from './fakes/practice.ts';
+import { subject } from './fakes/subjects.ts';
 import { topic } from './fakes/topics.ts';
-import { worksheetWorld } from './fakes/worksheets.ts';
+import { MATH_READ, MATH_SHEET, worksheetWorld, wrongMathSheet } from './fakes/worksheets.ts';
 
 const KID = 'kim';
 const APPLICATION = path.resolve(import.meta.dirname, '..', 'src', 'main', 'application');
@@ -148,6 +154,7 @@ function world() {
       register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(ws.worksheetDeps)),
       register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(ws.worksheetDeps)),
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(ws.worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
       ...outsideGoals(w, events, profiles),
     ],
@@ -238,6 +245,7 @@ function world() {
     status: 'returned',
     scan: 'ws-r-scan.jpg',
   });
+  ws.worksheets.files.set(MATH_SHEET, wrongMathSheet());
   return { mediator, events, w };
 }
 
@@ -294,6 +302,10 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
     w.mode.adults = true;
     w.mode.adultProfile = KID;
   },
+  'worksheets/RecordSheetDiagnosis': async ({ w, mediator }) => {
+    w.subjects.subjects.push(subject('ma', 'Mathe'));
+    await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: MATH_SHEET, answer: MATH_READ });
+  },
   'goals/SyncAppointments': ({ w }) => {
     w.goals.seed(KID, {
       goals: [],
@@ -312,18 +324,28 @@ const PRACTICE_STEPS: Record<string, Step> = {
 };
 
 const IBIS_STEPS: Record<string, Step> = {
-  'ibis/ChooseSubject': (send) => send(ChooseSubjectCommand, { args: { subjectId: 'fr' } }),
-  'ibis/ShowTask': (send) => send(ShowTaskCommand, { args: { taskId: 'a1' } }),
+  'ibis/ChooseSubject': (send) => send(ChooseSubjectCommand, { args: { subjectId: 'ma' } }),
+  'ibis/ShowTask': (send) => send(ShowTaskCommand, { args: { taskId: 'm1' } }),
   'ibis/ActInPractice': (send) => send(ActInPracticeCommand, { action: { type: 'answer', text: 'falsch' } }),
+  'ibis/RecordDiagnosis': (send) =>
+    send(RecordDiagnosisCommand, { args: { label: 'operation', step: 'zählt zusammen statt ab' } }),
   'ibis/ShowSolution': (send) => send(ShowSolutionCommand, { args: {} }),
   'ibis/ShowVariant': (send) =>
     send(ShowVariantCommand, {
-      args: { baseTaskId: 'a1', question: ['Neue Frage'], solutions: ['neu'], hint: '', explain: '' },
+      args: {
+        baseTaskId: 'm1',
+        question: ['Neue Frage'],
+        solutions: ['neu'],
+        hint: '',
+        explain: '',
+        check: { way: 'secondWay', result: 'neu' },
+      },
     }),
 };
 
 const SILENT_BECAUSE = {
   'practice/': 'ADR-005',
+  'ibis/RecordDiagnosis': 'ADR-020',
   'ibis/': 'ADR-010',
 } as const;
 
@@ -390,6 +412,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'ibis/StartPracticeFromTalk': "Ibis' own action",
   'ibis/CreateIbisWorksheet': "Ibis' own action",
   'ibis/PracticeSay': "Ibis' own action",
+  'ibis/ShowModel': "Ibis' own action",
   'ibis/FinishSession': "Ibis' own action",
   'material/UploadMaterial': 'handed to a job',
   'material/AddMaterialText': 'handed to a job',
@@ -463,6 +486,10 @@ const CASES: Record<string, Record<string, unknown>> = {
       ],
     },
   },
+  'worksheets/RecordSheetDiagnosis': {
+    sheetId: MATH_SHEET,
+    answer: { items: [{ n: 1, label: 'regrouping', step: '40 − 10 statt 30 − 10' }] },
+  },
   'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
 };
 
@@ -500,7 +527,7 @@ test('the steps of a practice alone raise no event (ADR-005)', async () => {
 
 test('the steps of a practice with Ibis raise no event (ADR-010)', async () => {
   const w = ibisWorld();
-  const episode = await w.start({ subjectId: 'fr' });
+  const episode = await w.start({ subjectId: 'ma' });
   w.events.written.length = 0;
   for (const [key, step] of Object.entries(IBIS_STEPS)) {
     await step((type, input) =>

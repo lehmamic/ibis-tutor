@@ -21,6 +21,12 @@ export type Graphic = { type: 'svg'; svg: string; alt: string };
 
 export type TaskKind = 'choice' | 'word' | 'number' | 'representation';
 
+export type CheckWay = 'substitute' | 'reverse' | 'secondWay';
+
+export type TaskCheck = { way: CheckWay; result: string; script?: true };
+
+export type Reading = 'clear' | 'inferred' | 'unsure';
+
 export type Task = {
   id: string;
   subject: SubjectId;
@@ -31,7 +37,7 @@ export type Task = {
   choices?: string[];
   solutions: string[];
   explain: string;
-  hint: string;
+  hint: string | string[];
   graphic?: Graphic;
   representation?: Representation;
   wordId?: string;
@@ -41,6 +47,9 @@ export type Task = {
   file?: string;
   topicId?: string;
   strict?: FormKind[];
+  reading?: Reading;
+  readingNote?: string;
+  check?: TaskCheck;
 };
 
 export type ContentPlace = { subjectId: string; topicId?: string };

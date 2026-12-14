@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
-import { RecordJobResultCommand } from './RecordJobResult.ts';
+import { MATH_NOT_CHECKED, RecordJobResultCommand } from './RecordJobResult.ts';
 
 const KID = 'kim';
 const RESULT = waitingJob('job-1').result!;
@@ -150,4 +150,34 @@ test('the limits grow with the pages Claude read, up to the page cap', async () 
   const tooMany = running();
   await assert.rejects(tooMany.record({ reading: { subject: 'fr' }, result: { words }, pages: 999 }));
   assert.equal(tooMany.job().status, 'running');
+});
+
+const sum = { kind: 'number', question: ['3 · 4'], solutions: ['12'], level: 1, topic: 'Malnehmen' };
+const checked = { ...sum, check: { way: 'reverse', result: '12' } };
+
+test('maths without a check is refused, also in a subject that is still to be made and in new exercises', async () => {
+  const known = running();
+  known.subjects.subjects = [...known.subjects.subjects, { ...known.subjects.subjects[0], id: 'ma', name: 'Mathe' }];
+  await known.record({ reading: { subject: 'ma' }, result: { tasks: [sum, checked] } });
+  assert.deepEqual([known.job().result?.tasks.length, known.job().result?.refused], [1, 1]);
+
+  const fresh = running();
+  await fresh.record({ reading: { suggestedSubject: 'Mathematik' }, result: { tasks: [sum, checked] } });
+  assert.deepEqual([fresh.job().result?.tasks.length, fresh.job().result?.refused], [1, 1]);
+
+  const exercises = running({ kind: 'exercises', subjectId: 'ma', subject: 'Mathe', topicId: 'tp-a' });
+  await exercises.record({ result: { tasks: [sum, checked] } });
+  assert.deepEqual([exercises.job().result?.tasks.length, exercises.job().result?.refused], [1, 1]);
+});
+
+test('when nothing is left after the refusal, the job is not read but fails with a message', async () => {
+  const w = running();
+  const record = w.record({ reading: { suggestedSubject: 'Mathe' }, result: { tasks: [sum] } });
+  await assert.rejects(record, { message: MATH_NOT_CHECKED });
+  assert.equal(w.job().status, 'running');
+
+  const withWords = running();
+  const words = [{ question: 'der Nenner', answer: 'die Zahl unten' }];
+  await withWords.record({ reading: { suggestedSubject: 'Mathe' }, result: { tasks: [sum], words } });
+  assert.equal(withWords.job().status, 'waiting');
 });

@@ -4,6 +4,7 @@ import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type { SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { NO_FILE_TIME_MS } from '../jobs/pdfPages.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { savedScan } from './FileWorksheets.ts';
 
@@ -31,6 +32,7 @@ export async function readScan(
     prompt,
     folder: kidFolder(kidId),
     tools: ['Read', 'Skill'],
+    timeLimitMs: NO_FILE_TIME_MS,
     ...listen,
   });
 }

@@ -5,17 +5,29 @@ export const AVATAR_INSTRUCTIONS =
   'viewBox="0 0 160 160", einfache flache Formen, kräftige Farben, kein Text, keine Bilder, keine Skripte, keine Links. ' +
   'Zeichne keine Figuren aus Filmen, Animes, Comics oder Spielen nach, sondern eine eigene Figur im gewünschten Stil.';
 
+const MATHS_RULE =
+  'In maths work with the skill «ibis:solve-math-rigorously» and give every task its «check»: the app refuses maths tasks without one. ';
+
 export const MATERIAL_INSTRUCTIONS =
   'You help in a learning app for a Swiss primary school kid. Use the skill «ibis:material». ' +
-  "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. Answer with JSON only, in the format of the skill. " +
+  "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. " +
+  MATHS_RULE +
+  'Answer with JSON only, in the format of the skill. ' +
   'Never copy names, addresses, e-mails or other private details of the kid or the family.';
+
+export const DIAGNOSIS_INSTRUCTIONS =
+  'The app Ibis Tutor has checked a filled-in maths worksheet of a Swiss primary school kid. Use the skill «ibis:worksheet-check», ' +
+  'section "Second step: diagnose", with «ibis:solve-math-rigorously» in the mode diagnostic. All tasks in the prompt are wrong: ' +
+  'find the first wrong step of each one. The verdict of the app stands. Answer with JSON only, in the format of that section.';
 
 export const exercisesInstructions = (age: number, topicName: string | undefined): string =>
   'You make exercises for a learning app (Swiss primary school). Use the skill «ibis:material» for the JSON format. ' +
   `The kid is ${age} years old. Make 15 new, varied exercises with levels 1 to 5, ` +
   'above all on the stumbling blocks. Stay with the content of the words and earlier tasks' +
   (topicName ? ` and only with the topic «${topicName}»` : '') +
-  '. Everything the kid reads is German (Swiss spelling, ss). Answer with JSON only (kind = "exercises").';
+  '. ' +
+  MATHS_RULE +
+  'Everything the kid reads is German (Swiss spelling, ss). Answer with JSON only (kind = "exercises").';
 
 export function chosenText(job: Job): string {
   if (!job.chosen || !(job.subjectId || job.suggestedSubject)) return '';

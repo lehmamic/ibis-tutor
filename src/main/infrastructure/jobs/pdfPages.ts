@@ -2,10 +2,13 @@ import { MAX_MATERIAL_PAGES } from '../../domain/material/cleanResult.ts';
 import { TIME_LIMIT_MS } from '../claude/claude.ts';
 
 export const PAGE_TIME_MS = 90_000;
+// Why: in maths each solution is checked a second way or with a script, and the subject is known only after reading.
+export const CHECK_TIME_MS = 180_000;
+export const NO_FILE_TIME_MS = TIME_LIMIT_MS + CHECK_TIME_MS;
 // Why a cap: more pages is no school material any more.
 const MAX_PAGES = MAX_MATERIAL_PAGES;
 export const materialTime = (pages: number): number =>
-  TIME_LIMIT_MS + (Math.min(MAX_PAGES, Math.max(1, pages)) - 1) * PAGE_TIME_MS;
+  NO_FILE_TIME_MS + (Math.min(MAX_PAGES, Math.max(1, pages)) - 1) * PAGE_TIME_MS;
 
 // Why 10 as the guess: enough for a chapter, without keeping a stuck job running for an hour.
 export const GUESSED_PAGES = 10;

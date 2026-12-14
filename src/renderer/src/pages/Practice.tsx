@@ -422,7 +422,7 @@ function Round({
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
   const [note, setNote] = useState('');
-  const [showHint, setShowHint] = useState(false);
+  const [hintsShown, setHintsShown] = useState(0);
   const [busy, setBusy] = useState(false);
   const open = useRef(false);
 
@@ -482,7 +482,7 @@ function Round({
       setView(v);
       setAnswer('');
       setNote('');
-      setShowHint(false);
+      setHintsShown(0);
       return;
     }
     open.current = false;
@@ -546,6 +546,7 @@ function Round({
 
   const task = view!.task;
   if (!task) return null;
+  const hints = task.hints ?? [];
   const state = task.state;
   const locked = state === 'right' || state === 'shown';
   return (
@@ -646,11 +647,13 @@ function Round({
         </form>
       )}
 
-      {showHint && (
-        <Muted>
-          <Icon of={Lightbulb} size={16} /> {task.hint}
-        </Muted>
-      )}
+      <div role="status">
+        {hints.slice(0, hintsShown).map((hint, i) => (
+          <Muted key={i}>
+            <Icon of={Lightbulb} size={16} /> {hint}
+          </Muted>
+        ))}
+      </div>
       {state === 'retry' && (
         <Feedback $ok={false}>
           <strong>Noch nicht ganz.</strong>
@@ -679,9 +682,9 @@ function Round({
             {view!.hasNext ? 'Weiter' : 'Fertig'}
           </Button>
         )}
-        {!locked && !showHint && task.hint && (
-          <Button $variant="ghost" onClick={() => setShowHint(true)}>
-            <Icon of={Lightbulb} size={18} /> Tipp
+        {!locked && hintsShown < hints.length && (
+          <Button $variant="ghost" onClick={() => setHintsShown(hintsShown + 1)}>
+            <Icon of={Lightbulb} size={18} /> {hintsShown ? 'Nächster Tipp' : 'Tipp'}
           </Button>
         )}
         <Button

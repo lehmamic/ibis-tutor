@@ -1,0 +1,61 @@
+{
+  "template": {
+    "name": "Stellenwerttafel",
+    "size": [130, 64],
+    "alt": "Stellenwerttafel mit {len(numbers)} Zahlen untereinander, jede Ziffer steht in der Spalte ihrer Stelle.",
+    "params": {
+      "high": { "type": "number", "min": 0, "max": 5, "step": 1 },
+      "decimals": { "type": "number", "min": 0, "max": 3, "step": 1 },
+      "numbers": { "type": "numbers", "min": 0, "max": 999999, "step": 0.001, "count": [1, 4] }
+    },
+    "let": { "cols": "high + 1 + decimals", "w": "12", "h": "10", "x0": "65 - cols * w / 2", "y0": "8" },
+    "draw": [
+      {
+        "type": "rect",
+        "repeat": { "count": "cols", "as": "c" },
+        "at": ["x0 + c * w", "y0"],
+        "size": ["w", "h"],
+        "fill": "soft",
+        "stroke": "muted"
+      },
+      {
+        "type": "text",
+        "repeat": { "count": "cols", "as": "c" },
+        "at": ["x0 + (c + 0.5) * w", "y0 + 6.6"],
+        "text": "{high - c == 5 ? 'HT' : high - c == 4 ? 'ZT' : high - c == 3 ? 'T' : high - c == 2 ? 'H' : high - c == 1 ? 'Z' : high - c == 0 ? 'E' : high - c == -1 ? 'z' : high - c == -2 ? 'h' : 't'}",
+        "bold": true
+      },
+      {
+        "type": "rect",
+        "repeat": [
+          { "count": "len(numbers)", "as": "r" },
+          { "count": "cols", "as": "c" }
+        ],
+        "at": ["x0 + c * w", "y0 + (r + 1) * h"],
+        "size": ["w", "h"],
+        "fill": "paper",
+        "stroke": "muted"
+      },
+      {
+        "type": "text",
+        "repeat": [
+          { "count": "len(numbers)", "as": "r" },
+          { "count": "cols", "as": "c" }
+        ],
+        "if": "high - c <= 0 || numbers[r] >= 10 ^ (high - c)",
+        "at": ["x0 + (c + 0.5) * w", "y0 + (r + 1) * h + 6.8"],
+        "text": "{floor(round(numbers[r] / 10 ^ (high - c), 6)) % 10}",
+        "size": 5
+      },
+      {
+        "type": "line",
+        "if": "decimals > 0",
+        "from": ["x0 + (high + 1) * w", "y0"],
+        "to": ["x0 + (high + 1) * w", "y0 + (len(numbers) + 1) * h"],
+        "stroke": "accent",
+        "width": 0.8
+      }
+    ]
+  },
+  "values": { "high": 1, "decimals": 2, "numbers": [0.5, 0.45, 12.3] }
+}

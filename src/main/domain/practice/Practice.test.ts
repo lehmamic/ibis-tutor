@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { WRITE_SOMETHING } from './checkAnswer.ts';
-import { Practice, starsFor } from './Practice.ts';
+import { mistakeTag, Practice, starsFor } from './Practice.ts';
 import type { PracticeInfo, PracticeTask } from './types.ts';
 
 const task = (id: string, over: Partial<PracticeTask> = {}): PracticeTask => ({
@@ -290,4 +290,52 @@ test('the session id comes from the start and the kind, so a finish run again fi
   assert.equal(older.sessionId, undefined);
   const broken = Practice.restore('kim', { ...started.toState(), startedAt: '7. Dez 10:00' });
   assert.equal(broken.sessionId, undefined);
+});
+
+const ibisPractice = (mode: PracticeInfo['mode'] = 'learn') => Practice.withIbis('kim', info(mode));
+const placeValue = { label: 'placeValue' as const, step: 'vergleicht die Anzahl Ziffern' };
+
+test('a diagnosis without an id is about the task on the screen and goes on its last wrong try', () => {
+  const p = ibisPractice();
+  p.put(task('a'));
+  p.answer('x');
+  p.answer('y');
+  p.diagnose(placeValue);
+  assert.deepEqual(
+    p.current!.attempts.map((a) => a.diagnosis),
+    [undefined, placeValue],
+  );
+  p.diagnose({ label: 'units', step: 'cm statt m' });
+  assert.equal(p.current!.attempts[1].diagnosis?.label, 'units');
+});
+
+test('a finished task can still be diagnosed, and the label text becomes its mistake tag in the session', () => {
+  const p = ibisPractice();
+  const first = p.put(task('a'));
+  p.answer('x');
+  p.answer('la mère');
+  p.put(task('b'));
+  p.diagnose(placeValue, first.shownId);
+  const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())));
+  const [saved] = back.toSession('2026-12-07')!.tasks;
+  assert.equal(saved.tag, 'Stellenwert');
+  assert.deepEqual(saved.diagnosis, placeValue);
+});
+
+test('the label «other» keeps the tag of the app', () => {
+  const p = ibisPractice();
+  p.put(task('a'));
+  p.answer('x');
+  p.diagnose({ label: 'other', step: 'rät' });
+  assert.equal(mistakeTag(p.current!), 'Wort');
+});
+
+test('there is nothing to diagnose without a wrong answer or for an unknown task', () => {
+  const p = ibisPractice();
+  assert.throws(() => p.diagnose(placeValue), /No task on the screen/);
+  p.put(task('a'));
+  assert.throws(() => p.diagnose(placeValue), /no wrong answer/);
+  p.answer('la mère');
+  assert.throws(() => p.diagnose(placeValue), /no wrong answer/);
+  assert.throws(() => p.diagnose(placeValue, 's9'), /Unknown shownId/);
 });

@@ -1,6 +1,6 @@
 ---
 name: material
-description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Tutor, and makes exercises from them. Finds subject and topic. Returns words, exercises, goals and stumbling blocks as JSON.
+description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Tutor, and makes exercises from them. Finds subject and topic. In maths it says how surely each task was read and how its solution was checked. Returns words, exercises, goals and stumbling blocks as JSON. Use it for every material or exercises job of the app.
 ---
 
 # Reading material for Ibis Tutor
@@ -14,8 +14,8 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
 2. **Word lists** (e.g. a vocabulary page): return every pair. `question` = German, `answer` = foreign language, always with the article (le, la, l', les, the …) and all accents. Several right answers are separated by `|`.
 3. **Filled-in worksheets:** look for patterns of mistakes, not just the count, e.g. "Mehrzahl-s fehlt (grand-parents statt grands-parents)". Write them short under `stumblingBlocks`.
 4. **Goals:** if the page says what should be learned, copy it short under `goals`.
-5. **Exercises:** make 10–20 exercises from the material, levels 1 (easy) to 5 (hard). Mix the kinds. Focus on the stumbling blocks.
-6. **Maths:** for calculations and numbers use the skill `ibis:solve-math-rigorously` (read the photo, check every solution) if it is available. Every solution must be correct.
+5. **Exercises:** make 10–20 exercises from the material, levels 1 (easy) to 5 (hard). Mix the kinds. Focus on the stumbling blocks. A `hint` is one tip, or a list of up to 4 steps that each help a bit more (the app shows one after the other): representation → next calculation → half the approach → method. No step gives the solution.
+6. **Maths:** whenever the material or an exercise is maths, load `ibis:solve-math-rigorously` and work as «Maths» below says. The app drops every maths task without a valid `check`.
 7. **Figures:** if an exercise needs a figure from the book (number line, ruler with arrows, number pyramid, clock, grid, shape, formula …), load the skill `ibis:representations` and rebuild it as a `representation` (template and values) with the same division, labels and arrows as the original. Put the answers into the figure there. Never draw SVG.
 8. **Subject, topic, tags, goal:** you get the kid's subjects (id and name), their topics (id, subject, name; `done: true` = finished in school) and the active goals (exams and Vorhaben).
    - `subject`: the fitting subject id. If none fits, `subject: null` and a short name in `suggestedSubject` (e.g. "NMG").
@@ -25,6 +25,32 @@ You read one or more files from a kid's `material/` folder (Swiss primary school
    - `goalId`: the id of the goal the material is for, if one clearly fits: same subject, and the material's topic is one of the goal's `topicIds`. A goal's `limit` (the kid's words, e.g. «nur Voci S. 72–73») and `aim` can help to match it.
 9. **Text material:** a typed text names topics and gives examples. Make exercises in the same style and at the same level, and check every solution. Do not invent topics the text does not name.
 10. **Privacy:** never copy names, addresses, e-mail addresses, phone numbers or family names of the kid. Names of characters printed in the book are fine.
+
+## Maths
+
+A wrong digit or a wrong solution teaches the kid something wrong, and nobody notices. So each maths task carries two claims the app and the parents can look at: how surely it was read, and how its solution was checked.
+
+**Read** (mode `photo-solver`, its photo and diagram playbooks; `math_photo_helper.py` for a dark, blurred or tilted photo, when your instructions name the scripts). Set on every task made from a file:
+
+| `reading` | When |
+| --- | --- |
+| `clear` | every number, sign and label is plainly legible |
+| `inferred` | a part is not legible, but the rest of the page leaves only one possibility |
+| `unsure` | more than one reading is possible; take the likelier one |
+
+For `inferred` and `unsure`, add a short German `readingNote` that names the place («Ziffer nach dem Komma verwischt: 3 oder 8»). The parents compare exactly that place with the page. Typed text has no `reading`.
+
+**Solve with the method of the page.** If the page shows a way to calculate, `explain` and `hint` use that way, because the kid learns it at school. If it shows none, take the simplest way a kid of this age knows. New exercises without a page follow the mode `fast-answer` with the verification playbook.
+
+**Check every solution in a second step** and write it as `check`:
+
+- `way`: `substitute` (put the result back into the task), `reverse` (the reverse calculation) or `secondWay` (solve it again another way).
+- `result`: what the check arrived at, written like the solution. For `number` and `choice` it must agree with `solutions[0]`. If it does not, one of the two is wrong: find out which, never adjust the check. For `representation`, write the checked values of the fields.
+- `script: true` only when a script of the skill (`math_verify.py`) really did this check in this job. Your instructions name the scripts when they are there; check several tasks with one call where you can. Without them, check by a second way in your head and leave `script` out: the parents see the difference.
+
+**Filled-in sheets:** for each task the kid got wrong, use the mode `diagnostic` and add an entry to `mistakes`: the question, what the kid wrote (`given`), a `label`, the **first** wrong `step` and the smallest `correction`. A later error that only follows from the first one is not a second mistake: the kid calculated on correctly with a wrong number. Labels: `placeValue`, `regrouping` (carrying and borrowing), `counting`, `operation` (wrong operation), `unequalParts` (unequal parts of a fraction), `units`, `division` (sharing and measuring mixed up), `wordProblem` (text misunderstood), `facts` (times tables), `rounding`, `misread` (task misread), `other`. The app turns the labels into stumbling blocks, so `stumblingBlocks` only needs what they do not say.
+
+## Answer
 
 Answer with JSON only:
 
@@ -44,15 +70,20 @@ Answer with JSON only:
   "tasks": [
     { "file": "1712-1~seite.jpg", "topic": "mon, ma, mes", "level": 1, "kind": "choice", "question": ["Was passt? ", { "big": "Voici ___ cousins.", "lang": "fr" }],
       "choices": ["mon", "ma", "mes"], "solutions": ["mes"], "explain": "cousins ist Mehrzahl, darum mes.", "hint": "le → mon · la → ma · les → mes" },
+    { "file": "1712-2~seite.jpg", "topic": "Stellenwerte", "level": 2, "kind": "number", "question": ["Rechne: ", { "big": "0.3 + 0.45" }], "solutions": ["0.75"],
+      "reading": "unsure", "readingNote": "erste Zahl verwischt: 0.3 oder 0.8", "check": { "way": "reverse", "result": "0.75", "script": true },
+      "explain": "3 Zehntel und 4 Zehntel sind 7 Zehntel, dazu 5 Hundertstel.", "hint": ["Zeichne eine Stellenwerttafel.", "Wie viele Zehntel sind es zusammen?"] },
     { "file": "1712-2~seite.jpg", "topic": "Zahlenstrahl", "level": 2, "kind": "representation", "question": ["Welche Zahl zeigt der Pfeil? Schreib sie ins Feld."],
-      "explain": "…", "hint": "…", "representation": { "template": { "name": "Zahlenstrahl mit Pfeilen", "size": [180, 52], "alt": "…", "params": { … }, "draw": [ … ], "answers": [ … ] }, "values": { … } } }
+      "reading": "clear", "check": { "way": "secondWay", "result": "1.7 und 2.3" }, "explain": "…", "hint": "…", "representation": { "template": { "name": "Zahlenstrahl mit Pfeilen", "size": [180, 52], "alt": "…", "params": { … }, "draw": [ … ], "answers": [ … ] }, "values": { … } } }
   ],
+  "mistakes": [{ "file": "1712-2~seite.jpg", "question": "42 − 17", "given": "35", "label": "regrouping", "step": "rechnet 40 − 10, obwohl ein Zehner gewechselt ist", "correction": "30 − 10 = 20" }],
   "stumblingBlocks": [],
   "goals": []
 }
 ```
 
 - `kind` of a task: `choice` (needs `choices`, the right one must be in it), `word` (the kid types text), `number` (the kid types a number), `representation` (the kid answers inside the figure; the app computes the solutions, so leave `solutions` out).
+- `reading`, `readingNote`, `check`, `mistakes`: only in maths, see «Maths». `mistakes` only for a filled-in sheet (`kind: "worksheet"`).
 - `question`: a list of text parts; `{ "big": "…" }` marks the important part.
 - `solutions` of a `word` task: the exact spelling, with the right capitals (German nouns start with a capital), apostrophes and accents. The app counts small form slips (spaces, end punctuation, `oe` for `œ`, a small letter at the start of a French or English sentence) as right and shows a short note.
 - `strict` (optional, `word` tasks only): when a task practises exactly one of these forms, list it, and that slip counts as a mistake there: `"punctuation"`, `"spacing"`, `"ligature"` (œ) or `"capital"` (capital at the start of a sentence). Example: a task "Setz die Satzzeichen" gets `"strict": ["punctuation"]`. Vocabulary tasks and all other tasks get none: leave it out when unsure, so the kid does not lose a star for a slip the task is not about.

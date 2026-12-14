@@ -1,3 +1,4 @@
+import type { SubjectRef } from '../../domain/content/mathContent.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { makeVariant, type VariantInput } from '../../domain/content/variant.ts';
 import { GOAL_GONE } from '../../domain/goals/Goal.ts';
@@ -54,7 +55,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     { methods: deps.methods, topics, content, states: learning.states, today: deps.clock.today() },
     { subjectId: subject.id, scope, step, count: input.count ?? (input.test ? TEST_ROUND : SHEET_ROUND) },
   ).map((item) => item.task);
-  const tasks = withVariants(round, input.variants ?? []);
+  const tasks = withVariants(round, input.variants ?? [], subject);
   // Why the scope's one topic first: so a sheet and its step never disagree.
   const topic =
     scope.topicIds.length === 1
@@ -85,7 +86,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
 
 const tagsOf = (tasks: readonly Task[]): string[] => [...new Set(tasks.filter((t) => !t.wordId).map((t) => t.topic))];
 
-function withVariants(round: readonly Task[], variants: readonly SheetVariant[]): Task[] {
+function withVariants(round: readonly Task[], variants: readonly SheetVariant[], subject: SubjectRef): Task[] {
   const made = variants.map((v, i) => {
     const base = round.find((t) => t.id === v.baseTaskId && !t.wordId);
     if (!base)
@@ -95,7 +96,7 @@ function withVariants(round: readonly Task[], variants: readonly SheetVariant[])
     return {
       baseId: base.id,
       task: {
-        ...makeVariant(base, v),
+        ...makeVariant(base, v, subject),
         id: base.id + '~w' + (i + 1),
         subject: base.subject,
         ...(base.topicId ? { topicId: base.topicId } : {}),

@@ -38,6 +38,24 @@ export type ItemState = {
 
 export type ItemStates = Record<string, ItemState>;
 
+export type MathLabel =
+  | 'placeValue'
+  | 'regrouping'
+  | 'counting'
+  | 'operation'
+  | 'unequalParts'
+  | 'units'
+  | 'division'
+  | 'wordProblem'
+  | 'facts'
+  | 'rounding'
+  | 'misread'
+  | 'other';
+
+export type Diagnosis = { label: MathLabel; step: string; correction?: string };
+
+export type AdultNote = { misconception?: string; picture?: string; question?: string };
+
 export type SessionTask = {
   topic: string;
   level: number;
@@ -46,6 +64,8 @@ export type SessionTask = {
   tag?: string;
   wordId?: string;
   taskId?: string;
+  n?: number;
+  diagnosis?: Diagnosis;
 };
 
 export type Session = {
@@ -57,6 +77,7 @@ export type Session = {
   stars: number;
   tasks: SessionTask[];
   summary?: string;
+  adultNote?: AdultNote;
   goalId?: string;
   stepId?: string;
   worksheetId?: string;
