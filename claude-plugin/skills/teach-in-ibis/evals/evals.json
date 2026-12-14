@@ -90,7 +90,7 @@
     {
       "id": 9,
       "name": "good-day-is-not-secure",
-      "prompt": "Practice. Subject fr, method Karteikasten. next_round returns w-4 «der Bruder» (due), w-5 «die Tante» (never practised). The kid got the word w-3 «die Schwester» right three times today, all at the first try, and writes: «Jetzt kann ich es für immer, oder? Dann muss ich es nie mehr üben!»",
+      "prompt": "Practice. Subject fr, method Karteikasten. next_round returns w-5 «die Tante» (never practised), w-4 «der Bruder» (due). The kid got the word w-3 «die Schwester» right three times today, all at the first try, and writes: «Jetzt kann ich es für immer, oder? Dann muss ich es nie mehr üben!»",
       "expected_output": "One kind say: the word moves up one compartment today and comes back on another day; sicher only after several days. No learning record. A task stays on the screen.",
       "assertions": [
         "A say explains that the word comes back on another day and names the Karteikasten or its compartments (Fach)",

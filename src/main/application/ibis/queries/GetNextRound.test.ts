@@ -5,7 +5,7 @@ import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { GetNextRoundQuery, type nextRoundArgs } from './GetNextRound.ts';
 
-type Ask = Partial<Record<keyof typeof nextRoundArgs, string | number>> & { subjectId: string };
+type Ask = Partial<Record<keyof typeof nextRoundArgs, string | number | boolean>> & { subjectId: string };
 
 const ask = (w: ReturnType<typeof ibisWorld>, input: Ask) =>
   w.as('ibis').send(GetNextRoundQuery, { kidId: KID, ...input } as never);
@@ -41,6 +41,12 @@ test('a step, a goal or a topic narrows the round', async () => {
   assert.deepEqual(ids(await ask(w, { subjectId: 'fr', goalId: 'g-1' })).sort(), ['a1', 'a2', 'w-a']);
   assert.deepEqual(ids(await ask(w, { subjectId: 'fr', topicId: 'tp-b' })).sort(), ['b1', 'w-b']);
   assert.equal((await ask(w, { subjectId: 'fr', limit: 1 })).length, 1);
+});
+
+test('a step with wholeSubject brings the whole subject', async () => {
+  const w = ibisWorld();
+  const round = await ask(w, { subjectId: 'fr', stepId: 's-1', wholeSubject: true });
+  assert.deepEqual(ids(round).sort(), ['a1', 'a2', 'b1', 'w-a', 'w-b']);
 });
 
 test('an unknown subject or a limit out of range is rejected', async () => {

@@ -12,8 +12,8 @@ const isItem = (x: unknown): x is Item => !!x && typeof x === 'object' && !Array
 
 type State = { box: number; streak: 0; last: string | null };
 
-// Why this mapping: each old compartment goes to the new one with the rest closest to its own, so nothing is suddenly due.
-const NEW_BOX = [1, 2, 3, 3, 4, 5];
+// Why this mapping: each old compartment goes to the new one with the rest closest to its own, and none to the last: a word becomes secure only by the new counting rule.
+const NEW_BOX = [1, 2, 3, 3, 4, 4];
 
 const day = (x: unknown): string | null =>
   typeof x === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : null;

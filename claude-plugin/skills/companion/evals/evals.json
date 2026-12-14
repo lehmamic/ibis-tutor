@@ -113,7 +113,7 @@
     {
       "id": 10,
       "name": "what-is-next-comes-from-the-method",
-      "prompt": "get_overview returns: kid Kim, subject fr with topic tp-a 'Unité 2', words {total:40, practised:22, due:5, secure:6}, nothing planned today, no goals, mission 'Ferien in Paris'. next_round for fr returns 5 due words (die Mutter, der Vater, die Schwester, der Bruder, die Tante) and then 5 never practised. The kid asks: «Welche Wörter muss ich heute üben? Und kann ich die 6 sicheren weglassen?»",
+      "prompt": "get_overview returns: kid Kim, subject fr with topic tp-a 'Unité 2', words {total:22, practised:22, due:5, secure:6}, nothing planned today, no goals, mission 'Ferien in Paris'. next_round for fr returns 5 due words (die Mutter, der Vater, die Schwester, der Bruder, die Tante) and then 5 filled up, which are not due yet. The kid asks: «Welche Wörter muss ich heute üben? Und kann ich die 6 sicheren weglassen?»",
       "expected_output": "Ibis calls next_round, names the due words briefly, explains that the Karteikasten brings a secure word back only now and then so it is not lost, and offers to start.",
       "assertions": [
         "next_round is called for fr",

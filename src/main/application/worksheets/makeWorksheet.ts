@@ -90,7 +90,7 @@ function withVariants(round: readonly Task[], variants: readonly SheetVariant[])
     const base = round.find((t) => t.id === v.baseTaskId && !t.wordId);
     if (!base)
       throw new Error(
-        `A variant needs a task of this sheet's round as its base: ${v.baseTaskId} is not in it. Call next_round with the same step, goal or topic and the same count again.`,
+        `A variant needs a task of this sheet's round as its base: ${v.baseTaskId} is not in it. Call next_round with the same step, goal, topic or wholeSubject and the same count again.`,
       );
     return {
       baseId: base.id,

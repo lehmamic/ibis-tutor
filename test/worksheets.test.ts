@@ -857,7 +857,7 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
   await storage.writeKidFile(KID, 'plan.json', []);
 });
 
-test('a sheet holds the same items in the same order as next_round for the same step, goal and topic', async () => {
+test('a sheet holds the same items in the same order as next_round for the same step, goal, topic and whole subject', async () => {
   const w = ibisWorld();
   const item = (n: number): Task =>
     task(n, {
@@ -872,7 +872,7 @@ test('a sheet holds the same items in the same order as next_round for the same 
   const { goals, plan } = w.goals.of(KID_IN_MEMORY);
   goals[0].scope = { topicIds: ['tp-a', 'tp-b'], limit: { text: 'nur Blatt 1', materialIds: ['m-1'] } };
   plan[0].focus = ['Stellenwerte'];
-  const itemsOf = async (ask: { stepId?: string; goalId?: string; topicId?: string }) => {
+  const itemsOf = async (ask: { stepId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => {
     const round = await w
       .as('ibis')
       .send(GetNextRoundQuery, { kidId: KID_IN_MEMORY, subjectId: 'fr', limit: 5, ...ask });
@@ -896,4 +896,12 @@ test('a sheet holds the same items in the same order as next_round for the same 
   const limited = await itemsOf({ goalId: 'g-1', topicId: 'tp-a' });
   const allowed = tasks.filter((t) => t.topicId === 'tp-a' && t.materialId === 'm-1').map((t) => t.id);
   assert.ok(limited.round.every((id) => allowed.includes(id)));
+
+  plan[0].topicId = 'tp-a';
+  plan[0].focus = ['Anderswo'];
+  for (const t of tasks.filter((t) => t.topicId === 'tp-b').slice(0, 4)) t.topic = 'Anderswo';
+  const whole = await itemsOf({ stepId: 's-1', wholeSubject: true });
+  const elsewhere = tasks.filter((t) => t.topic === 'Anderswo').map((t) => t.id);
+  assert.deepEqual(whole.round.slice(0, 4).sort(), elsewhere.sort());
+  assert.deepEqual(whole.sheet, whole.round);
 });

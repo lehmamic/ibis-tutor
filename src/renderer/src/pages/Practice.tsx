@@ -160,7 +160,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
           <SubjectCard disabled={!hasTasks} onClick={() => setMode('mixed')}>
             <h3>Gemischt üben</h3>
             <Muted $small>
-              {ROUND} Aufgaben{methodNames && ` · ${methodNames}`}. Was dran ist, kommt zuerst.
+              {ROUND} Aufgaben{methodNames && ` · ${methodNames}`}. Die App wählt, was drankommt.
             </Muted>
           </SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode('flashcards')}>

@@ -13,6 +13,7 @@ export const nextRoundArgs = {
   stepId: z.string().optional(),
   goalId: z.string().optional(),
   topicId: z.string().optional(),
+  wholeSubject: z.boolean().optional(),
   limit: z.number().int().min(1).max(MAX_ROUND).default(DEFAULT_ROUND),
 };
 
@@ -28,8 +29,8 @@ export class GetNextRoundQueryHandler implements RequestHandler<Input, ListedRou
     this.deps = deps;
   }
 
-  async handle({ kidId, subjectId, stepId, goalId, topicId, limit }: Input): Promise<ListedRoundItem[]> {
-    const scope = await scopeFor(this.deps, kidId, subjectId, { stepId, goalId, topicId });
+  async handle({ kidId, subjectId, stepId, goalId, topicId, wholeSubject, limit }: Input): Promise<ListedRoundItem[]> {
+    const scope = await scopeFor(this.deps, kidId, subjectId, { stepId, goalId, topicId, wholeSubject });
     const [content, book, goals] = await Promise.all([
       this.deps.record.read(kidId),
       this.deps.topics.read(kidId),

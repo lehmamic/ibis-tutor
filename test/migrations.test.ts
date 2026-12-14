@@ -1115,8 +1115,8 @@ test('v10: words and practised tasks move into learning.json, a subject has no l
     'w-2': { box: 3, streak: 0, last: '2026-12-02' },
     'w-3': { box: 3, streak: 0, last: '2026-12-03' },
     'w-4': { box: 4, streak: 0, last: '2026-12-04' },
-    'w-5': { box: 5, streak: 0, last: '2026-12-05' },
-    'w-high': { box: 5, streak: 0, last: null },
+    'w-5': { box: 4, streak: 0, last: '2026-12-05' },
+    'w-high': { box: 4, streak: 0, last: null },
     't-1': { box: 1, streak: 0, last: '2026-12-03' },
     't-2': { box: 1, streak: 0, last: '2026-12-01' },
   });
