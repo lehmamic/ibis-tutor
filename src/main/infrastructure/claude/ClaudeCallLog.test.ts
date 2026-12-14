@@ -62,3 +62,30 @@ test('a turn is a debug entry', () => {
     durationMs: 1200,
   });
 });
+
+test('the model Claude Code chose is logged at the end, also after a timeout, and nothing else of the event', () => {
+  const logger = new MemoryLogger();
+  const call = startCall('avatar', 'sonnet', logger);
+  call.event({ type: 'system', subtype: 'init', model: 'claude-sonnet-4-6', cwd: '/kid/secret' });
+  call.event({ type: 'assistant', model: 'other' });
+  call.end({ outcome: 'timeout' });
+  const end = logger.at('warn')[0].fields!;
+  assert.equal(end.model, 'sonnet');
+  assert.equal(end.resolvedModel, 'claude-sonnet-4-6');
+  assert.ok(!JSON.stringify(logger.entries).includes('secret'));
+});
+
+test('without a readable model in an init event the entry has no resolvedModel', () => {
+  for (const event of [
+    { type: 'assistant', model: 'other' },
+    { type: 'system', subtype: 'status', model: 'other' },
+    { type: 'system', subtype: 'init' },
+    { type: 'system', subtype: 'init', model: 7 },
+  ]) {
+    const logger = new MemoryLogger();
+    const call = startCall('avatar', 'sonnet', logger);
+    call.event(event);
+    call.end({ outcome: 'ok' });
+    assert.ok(!('resolvedModel' in logger.entries[1].fields!), JSON.stringify(event));
+  }
+});

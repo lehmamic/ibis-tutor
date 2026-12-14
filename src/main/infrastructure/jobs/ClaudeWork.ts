@@ -58,6 +58,7 @@ export class ClaudeWork implements IClaudeWork {
         prompt: 'Beschreibung: ' + String(description).slice(0, 300),
         folder,
         tools: [],
+        effort: 'low',
         timeLimitMs: AVATAR_TIME_LIMIT_SECONDS * 1000,
         signal: drawing.signal,
       });
