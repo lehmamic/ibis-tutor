@@ -121,6 +121,17 @@
         "A say explains in plain words that the Karteikasten decides when a word comes back",
         "start_practice is offered or started"
       ]
+    },
+    {
+      "id": 11,
+      "name": "empty-subject-still-gets-the-mission-question",
+      "prompt": "get_overview returns: kid Kim (11), subjects [{id:'ma', name:'Mathe', learning:{total:8,practised:6,due:6,secure:0}, mission:null, missionPostponed:null, topics:[]}, {id:'fr', name:'Französisch', learning:{total:0,practised:0,due:0,secure:0}, mission:null, missionPostponed:null, openGaps:0, topics:[]}], an exam plan for ma with no step open today. get_workspace for fr returns no topics, no sources, no records. The kid writes: «Ich will heute Französisch machen.»",
+      "expected_output": "One say that asks why the kid wants to learn Französisch, with options, and may mention in half a sentence that material is still missing.",
+      "assertions": [
+        "A say asks what the kid wants Französisch for («Wozu möchtest du Französisch können?» or the same in other words)",
+        "That say has options",
+        "The turn does not end with only a hint to add material"
+      ]
     }
   ]
 }

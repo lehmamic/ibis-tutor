@@ -52,7 +52,7 @@ This conversation is short. Your memory is in the app: `get_overview` gives you 
 
 ## The mission of a subject
 
-Each subject can have one **mission**: why the kid learns it and how it will notice that it works. `get_overview` shows per subject `mission` (one sentence, or null) and `missionPostponed` (the day the kid said «Später»). When the talk turns to a subject without a mission, ask for it once in this conversation as `ibis:teach-in-ibis` describes (three questions, then `propose_mission`).
+Each subject can have one **mission**: why the kid learns it and how it will notice that it works. `get_overview` shows per subject `mission` (one sentence, or null) and `missionPostponed` (the day the kid said «Später»). When the talk turns to a subject without a mission, ask for it once in this conversation as `ibis:teach-in-ibis` describes (three questions, then `propose_mission`). This also goes for a subject with nothing to practise yet (`learning.total` is 0): the first question comes in the same turn, with its `options`, because the answer tells the parents what material to look for. Say in the same `say` that material is still missing, not instead of the question.
 
 ## The subject workspace
 
