@@ -25,3 +25,15 @@ test('at most ten blocks, and a result without mistakes or blocks reads as empty
   assert.deepEqual(resultBlocks({}), []);
   assert.deepEqual(resultBlocks(undefined), []);
 });
+
+test('broken lists from a damaged file read as empty, broken entries are skipped', () => {
+  const blocks = (result: unknown) => resultBlocks(result as Parameters<typeof resultBlocks>[0]);
+  assert.deepEqual(blocks(null), []);
+  assert.deepEqual(blocks({ mistakes: null, stumblingBlocks: ['Minus'] }), ['Minus']);
+  assert.deepEqual(blocks({ mistakes: [mistake('units')], stumblingBlocks: null }), ['Einheiten']);
+  assert.deepEqual(blocks({ mistakes: 'x', stumblingBlocks: {} }), []);
+  assert.deepEqual(blocks({ mistakes: [null, 'x', mistake('units')], stumblingBlocks: [null, 3, 'Minus'] }), [
+    'Einheiten',
+    'Minus',
+  ]);
+});

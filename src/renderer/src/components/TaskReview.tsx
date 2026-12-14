@@ -1,5 +1,5 @@
 import type { MaterialResult, SheetMistake } from '../../../shared/views/material.ts';
-import { checkText, questionText, type ReviewItem, reviewOrder } from '../lib/taskReview.ts';
+import { checkNote, questionText, type ReviewItem, reviewOrder } from '../lib/taskReview.ts';
 import { Fold } from './Fold.tsx';
 import { ReviewList } from './TaskReview.styled.tsx';
 
@@ -65,11 +65,7 @@ const READ_AS = { unsure: 'unsicher gelesen', inferred: 'erschlossen' } as const
 
 function doubts(task: ReviewItem['task'], unchecked: boolean): string {
   const reading = task.reading && task.reading !== 'clear' ? READ_AS[task.reading] : '';
-  return [
-    reading && (task.readingNote ? `${reading}: ${task.readingNote}` : reading),
-    (task.check || unchecked) &&
-      (task.check ? `Lösung geprüft: ${checkText(task.check)}` : `Lösung ${checkText(undefined)}`),
-  ]
+  return [reading && (task.readingNote ? `${reading}: ${task.readingNote}` : reading), checkNote(task, unchecked)]
     .filter(Boolean)
     .join(' · ');
 }

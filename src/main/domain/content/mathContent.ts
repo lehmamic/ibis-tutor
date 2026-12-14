@@ -18,14 +18,22 @@ const NOTE_CHARS = 160;
 export const isMathSubject = ({ id, name }: SubjectRef): boolean =>
   id === MATH_ID || MATH_NAME.test(name?.trim() ?? '');
 
+const isGymiSubject = ({ id, name }: SubjectRef): boolean => id === GYMI_ID || GYMI_NAME.test(name ?? '');
+
+const isKnownSubject = ({ id, name }: SubjectRef): boolean => !!id || !!name?.trim();
+
+export const mayHoldMath = (subject: SubjectRef): boolean =>
+  isMathSubject(subject) || isGymiSubject(subject) || !isKnownSubject(subject);
+
 // Why the kind for the Gymi: its subject mixes maths and German, and only these kinds are surely maths.
 export const needsCheck = (subject: SubjectRef, kind: TaskKind): boolean =>
-  isMathSubject(subject) ||
-  ((subject.id === GYMI_ID || GYMI_NAME.test(subject.name ?? '')) && GYMI_MATH_KINDS.includes(kind));
+  isMathSubject(subject) || (isGymiSubject(subject) && GYMI_MATH_KINDS.includes(kind));
 
 export function checkProblem(task: Pick<Task, 'kind' | 'solutions' | 'check'>): 'missing' | 'mismatch' | null {
-  const { kind, solutions, check } = task;
+  const { kind, check } = task;
   if (!check) return 'missing';
+  // Why: a damaged job file may hold a task without solutions.
+  const solutions = Array.isArray(task.solutions) ? task.solutions : [];
   if (kind === 'number') return checkNumber(check.result, solutions[0]).ok ? null : 'mismatch';
   if (kind === 'choice') return simplify(check.result) === simplify(solutions[0]) ? null : 'mismatch';
   return null;

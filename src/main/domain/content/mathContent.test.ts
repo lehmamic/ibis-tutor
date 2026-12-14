@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkProblem, cleanCheck, cleanReading, isMathSubject, needsCheck } from './mathContent.ts';
+import { checkProblem, cleanCheck, cleanReading, isMathSubject, mayHoldMath, needsCheck } from './mathContent.ts';
 import type { TaskCheck, TaskKind } from './types.ts';
 
 test('maths is known by its id or by its name', () => {
@@ -20,6 +20,13 @@ test('maths always needs a check, the Gymi only for numbers and figures, other s
   assert.equal(needsCheck({ id: 'fr', name: 'Französisch' }, 'number'), false);
 });
 
+test('maths, the Gymi and a subject nobody knows yet may hold maths, a known other subject does not', () => {
+  for (const subject of [{ id: 'ma' }, { id: 'gy' }, { name: 'Gymi-Vorbereitung' }, {}, { id: '', name: ' ' }])
+    assert.equal(mayHoldMath(subject), true, JSON.stringify(subject));
+  for (const subject of [{ id: 'fr' }, { id: 'fr', name: 'Französisch' }, { name: 'Deutsch' }])
+    assert.equal(mayHoldMath(subject), false, JSON.stringify(subject));
+});
+
 test('a check must be there and agree with the solution of a number or a choice', () => {
   const problem = (kind: TaskKind, solution: string, result?: string) => {
     const check: TaskCheck | undefined = result === undefined ? undefined : { way: 'reverse', result };
@@ -32,6 +39,12 @@ test('a check must be there and agree with the solution of a number or a choice'
   assert.equal(problem('choice', 'drei Viertel', 'ein Viertel'), 'mismatch');
   assert.equal(problem('word', 'Rechteck', 'vier rechte Winkel'), null);
   assert.equal(problem('representation', 'A = 2.5', '2.5'), null);
+});
+
+test('a task from a damaged file without solutions never agrees with its check', () => {
+  const check: TaskCheck = { way: 'reverse', result: '7' };
+  for (const kind of ['number', 'choice'] as const)
+    assert.equal(checkProblem({ kind, check } as Parameters<typeof checkProblem>[0]), 'mismatch');
 });
 
 test('a check keeps only known ways with a result, and script only when it is true', () => {

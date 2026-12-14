@@ -93,8 +93,10 @@ test('mistakes on a filled-in maths sheet keep their first wrong step, the stumb
   assert.equal(clean({ ...raw, mistakes: Array(50).fill(mistake) }, 1, [], MATH).mistakes?.length, 30);
 });
 
-test('only a filled-in sheet in maths has mistakes', () => {
+test('only a filled-in sheet that may hold maths has mistakes', () => {
   assert.equal(clean({ kind: 'textbook', mistakes: [mistake] }, 1, [], MATH).mistakes, undefined);
   const french = clean({ kind: 'worksheet', mistakes: [mistake] }, 1, [], { id: 'fr', name: 'Französisch' });
   assert.deepEqual([french.mistakes, french.stumblingBlocks], [undefined, []]);
+  for (const subject of [{ id: 'gy' }, { id: 'x1', name: 'Gymi-Vorbereitung' }, { id: '', name: undefined }])
+    assert.deepEqual(clean({ kind: 'worksheet', mistakes: [mistake] }, 1, [], subject).mistakes, [mistake]);
 });

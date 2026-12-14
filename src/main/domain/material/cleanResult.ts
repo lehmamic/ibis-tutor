@@ -1,4 +1,4 @@
-import { checkProblem, isMathSubject, needsCheck, type SubjectRef } from '../content/mathContent.ts';
+import { checkProblem, mayHoldMath, needsCheck, type SubjectRef } from '../content/mathContent.ts';
 import type { Task } from '../content/types.ts';
 import { cleanTask } from '../content/variant.ts';
 import { cleanDiagnosis } from '../practice/mathLabels.ts';
@@ -29,7 +29,7 @@ export function cleanResult(
   const accepted = tasks.filter((t) => !needsCheck(subject, t.kind) || !checkProblem(t));
   const refused = tasks.length - accepted.length;
   const kind = d.kind === 'worksheet' ? 'worksheet' : d.kind === 'exercises' ? 'exercises' : 'textbook';
-  const mistakes = kind === 'worksheet' && isMathSubject(subject) ? cleanMistakes(list(d.mistakes), files) : [];
+  const mistakes = kind === 'worksheet' && mayHoldMath(subject) ? cleanMistakes(list(d.mistakes), files) : [];
   return {
     summary: str(d.summary, 400),
     kind,

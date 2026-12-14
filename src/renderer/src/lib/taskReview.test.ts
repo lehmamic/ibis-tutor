@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { Task } from '../../../shared/views/content.ts';
+import type { Task, TaskCheck } from '../../../shared/views/content.ts';
 import type { InboxJob } from '../../../shared/views/material.ts';
-import { checkText, needsReview, questionText, reviewOrder } from './taskReview.ts';
+import { checkNote, needsReview, questionText, reviewOrder } from './taskReview.ts';
 
 const task = (topic: string, reading?: Task['reading']): Omit<Task, 'id' | 'subject'> => ({
   topic,
@@ -37,10 +37,16 @@ test('parents see unsure readings first, then inferred ones, then tasks without 
 });
 
 test('the check says its way and whether a script did it', () => {
-  assert.equal(checkText({ way: 'substitute', result: '1', script: true }), 'eingesetzt, mit Skript');
-  assert.equal(checkText({ way: 'reverse', result: '1' }), 'Umkehrrechnung, ohne Skript');
-  assert.equal(checkText({ way: 'secondWay', result: '1' }), 'zweiter Weg, ohne Skript');
-  assert.equal(checkText(undefined), 'ohne Prüfung');
+  const note = (check: TaskCheck) => checkNote({ check }, false);
+  assert.equal(note({ way: 'substitute', result: '1', script: true }), 'Lösung geprüft: eingesetzt, mit Skript');
+  assert.equal(note({ way: 'reverse', result: '1' }), 'Lösung geprüft: Umkehrrechnung, ohne Skript');
+  assert.equal(note({ way: 'secondWay', result: '1' }), 'Lösung geprüft: zweiter Weg, ohne Skript');
+});
+
+test('an unchecked solution says so, also when it has a check that disagrees; a task that needs none says nothing', () => {
+  assert.equal(checkNote({ check: { way: 'reverse', result: '7' } }, true), 'Lösung ohne Prüfung');
+  assert.equal(checkNote({}, true), 'Lösung ohne Prüfung');
+  assert.equal(checkNote({}, false), '');
 });
 
 test('a question reads as one text', () => {

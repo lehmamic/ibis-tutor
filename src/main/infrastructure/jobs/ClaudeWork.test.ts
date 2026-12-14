@@ -145,7 +145,7 @@ test('material and exercises name the maths rule and leave time for its checks',
   }
 });
 
-test('every job call hands the job signal to Claude, so a cancel stops it, and keeps the default effort', async () => {
+test('every job call hands the job signal to Claude, so a cancel stops it, and keeps the default effort; a returned sheet gets 300 seconds', async () => {
   const kid = 'kim-signal';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
   const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
@@ -171,6 +171,7 @@ test('every job call hands the job signal to Claude, so a cancel stops it, and k
     ],
   );
   assert.ok(asked.every((task) => task.effort === undefined));
+  assert.equal(asked[2].timeLimitMs, 300_000);
 });
 
 test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 seconds', async () => {

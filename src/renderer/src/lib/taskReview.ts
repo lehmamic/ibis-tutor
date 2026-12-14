@@ -7,8 +7,12 @@ export type ReviewItem = { task: ReviewTask; unchecked: boolean };
 
 const WAY = { substitute: 'eingesetzt', reverse: 'Umkehrrechnung', secondWay: 'zweiter Weg' } as const;
 
-export const checkText = (check: TaskCheck | undefined): string =>
-  check ? `${WAY[check.way]}, ${check.script ? 'mit Skript' : 'ohne Skript'}` : 'ohne Prüfung';
+const checkText = (check: TaskCheck): string => `${WAY[check.way]}, ${check.script ? 'mit Skript' : 'ohne Skript'}`;
+
+export function checkNote(task: Pick<ReviewTask, 'check'>, unchecked: boolean): string {
+  if (unchecked) return 'Lösung ohne Prüfung';
+  return task.check ? `Lösung geprüft: ${checkText(task.check)}` : '';
+}
 
 function rank({ task, unchecked }: ReviewItem): number {
   if (task.reading === 'unsure') return 0;
