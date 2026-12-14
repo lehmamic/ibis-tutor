@@ -1,3 +1,5 @@
+import type { LearningStateView } from './topicStats.ts';
+
 export type ScopeUse = 'sheet' | 'screen' | 'flashcards' | 'mixed';
 
 export type ScopeWayView = { enough: boolean; thin: boolean; widen: boolean };
@@ -9,6 +11,8 @@ export type PracticeScopeView = {
   tasks: number;
   words: number;
   empty: boolean;
+  learning: LearningStateView;
+  methods: string[];
   ways: Record<ScopeUse, ScopeWayView>;
 };
 

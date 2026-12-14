@@ -1,9 +1,10 @@
 import { liveTopics } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
-import { sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
+import { sheetContent, sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
+import { learningSummary } from '../methods/learningSummary.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -44,8 +45,10 @@ export async function talkOverview(
       missionBriefs(deps.workspace, kidId),
     ]);
   const topics = book.list();
+  const printed = sheetContent(content);
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
+  const source = { methods: deps.methods, topics, states: content.states, today: deps.clock.today() };
   const overview = {
     page,
     kid: {
@@ -59,7 +62,10 @@ export async function talkOverview(
     subjects: subjects.list().map((s) => ({
       id: s.id,
       name: s.name,
-      level: s.level,
+      learning: learningSummary(source, {
+        tasks: content.tasks.filter((t) => t.subject === s.id),
+        words: content.words.filter((w) => w.subject === s.id),
+      }),
       stumblingBlocks: s.stumblingBlocks,
       ...briefs[s.id],
       topics: liveTopics(topics)
@@ -67,7 +73,7 @@ export async function talkOverview(
         .map((t) => ({ id: t.id, name: t.name, status: t.status })),
     })),
     ...plan,
-    openWorksheets: sheets.filter((w) => w.status !== 'checked').map((w) => sheetBrief(topics, content.tasks, w)),
+    openWorksheets: sheets.filter((w) => w.status !== 'checked').map((w) => sheetBrief(topics, printed, w)),
     lastSessions: sessions.map((s) => ({
       date: s.date.slice(0, 10),
       subject: s.subject,
@@ -90,8 +96,9 @@ export async function worksheetList(deps: IbisDeps, kidId: string): Promise<obje
     deps.sheets.worksheets.list(kidId),
   ]);
   const topics = book.list();
+  const printed = sheetContent(content);
   return sheets.slice(0, LISTED_SHEETS).map((w) => ({
-    ...sheetBrief(topics, content.tasks, w),
+    ...sheetBrief(topics, printed, w),
     created: w.created.slice(0, 10),
     focus: w.focus,
     test: w.test,

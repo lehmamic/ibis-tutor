@@ -19,7 +19,7 @@ const ALLOWED_FILES: KidFileName[] = [
   'profile.json',
   'subjects.json',
   'appointments.json',
-  'flashcards.json',
+  'learning.json',
   'words.json',
   'tasks.json',
   'goals.json',

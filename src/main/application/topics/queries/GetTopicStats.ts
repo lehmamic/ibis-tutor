@@ -4,20 +4,20 @@ import { addDays, daysBetween } from '../../../../shared/contracts/dates.ts';
 import type { TopicPart, TopicStatsView } from '../../../../shared/views/topicStats.ts';
 import { nextExam } from '../../../domain/goals/stepRules.ts';
 import type { Session } from '../../../domain/kids/types.ts';
-import { isKnown } from '../../../domain/progress/flashcards.ts';
 import { resultBand } from '../../../domain/progress/resultBand.ts';
 import { practiceBlocks, sheetBlocks, SHOWN_PRACTICE_BLOCKS } from '../../../domain/progress/stumblingBlocks.ts';
 import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { learningSummary } from '../../methods/learningSummary.ts';
 import { kidId } from '../../schemas.ts';
 import { topicActivity } from '../topicActivity.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
 
 type Deps = Pick<
   TopicDeps,
-  'topics' | 'goals' | 'content' | 'clock' | 'sessions' | 'materials' | 'jobs' | 'subjects' | 'flashcards'
+  'topics' | 'goals' | 'content' | 'clock' | 'sessions' | 'materials' | 'jobs' | 'subjects' | 'learning' | 'methods'
 >;
 
 // Why 21: a kid gets a new topic about every two weeks, so a topic nobody touched for three weeks is not
@@ -91,17 +91,17 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
   }
 
   async handle({ kidId }: Input): Promise<TopicStatsView> {
-    const [book, goalBook, content, activity, deck] = await Promise.all([
+    const [book, goalBook, content, activity, learning] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
       topicActivity(this.deps, kidId),
-      this.deps.flashcards.read(kidId),
+      this.deps.learning.read(kidId),
     ]);
-    const cards = deck.cards;
     const all = book.list();
     const today = this.deps.clock.today();
     const { tasks, words } = content;
+    const source = { methods: this.deps.methods, topics: all, states: learning.states, today };
     const { sessions, inbox, subjects } = activity;
     const goals = goalBook.goals.map((g) => g.state);
     const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
@@ -155,7 +155,10 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
         rate,
         band: bandOf(rate),
         parts,
-        knownWords: ownWords.filter((w) => isKnown(cards[w.id])).length,
+        state: {
+          method: this.deps.methods.ofTopic(t).name,
+          ...learningSummary(source, { tasks: own, words: ownWords }),
+        },
         ...(exam ? { nextExam: { ...exam, inDays: daysBetween(today, exam.date) } } : {}),
         makingExercises: inbox.some((j) => j.kind === 'exercises' && j.status === 'running' && tid(j.topicId) === t.id),
         tile: false,

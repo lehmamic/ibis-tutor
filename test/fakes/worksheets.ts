@@ -36,6 +36,7 @@ import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
+import { testMethods } from './methods.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 
@@ -174,6 +175,8 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>, afterCommit:
     topics: w.topics,
     goals: w.goals,
     progress: w.progress,
+    learning: w.learning,
+    methods: testMethods,
     sessions: w.sessions,
     content: w.content.repository,
     jobs: w.jobs,
@@ -225,6 +228,7 @@ export function worksheetMediator() {
         w.goals,
         w.sessions,
         w.progress,
+        w.learning,
         w.content.repository,
         w.jobs,
         ws.files,

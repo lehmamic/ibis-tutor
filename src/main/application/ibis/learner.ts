@@ -1,9 +1,9 @@
 import { daysBetween } from '../../../shared/contracts/dates.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
-import { isDue } from '../../domain/progress/flashcards.ts';
 import { isNarrowed, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, ScopeItem } from '../../domain/topics/types.ts';
+import { learningSummary } from '../methods/learningSummary.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -32,19 +32,18 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
     today: now,
     kid: { nickname: kid.nickname, age: kid.age, grade: kid.grade, about: kid.about, maxMinutes: kid.maxMinutes },
     subjects: subjects.list().map((s) => {
-      // Why: this session's subject counts only its scope, as list_tasks and list_due_words show it.
+      // Why: this session's subject counts only its scope, as list_tasks and next_round show it.
       const mine = <T extends ScopeItem & { subject: string }>(all: T[], kind: ItemKind) =>
         s.id === subjectId ? scopeItems(topics, s.id, scope, all, kind) : all.filter((x) => x.subject === s.id);
-      const own = mine(content.words, 'word');
+      const own = { tasks: mine(content.tasks, 'task'), words: mine(content.words, 'word') };
       return {
         id: s.id,
         name: s.name,
-        level: s.level,
         stumblingBlocks: s.stumblingBlocks,
         ...briefs[s.id],
-        tasks: mine(content.tasks, 'task').length,
-        words: own.length,
-        dueWords: own.filter((w) => isDue(content.cards[w.id], now, daysBetween)).length,
+        tasks: own.tasks.length,
+        words: own.words.length,
+        learning: learningSummary({ methods: deps.methods, topics, states: content.states, today: now }, own),
       };
     }),
     soon: goalBook.appointments
@@ -76,7 +75,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
         ? { onlyTopics: scope.topicIds.map((id) => canonical(topics, id)?.name).filter((n): n is string => !!n) }
         : {}),
       ...(scope.limit ? { limit: scopeText(topics, goals, { goalId: practice.info.goalId, limit: scope.limit }) } : {}),
-      ...(isNarrowed(scope) ? { note: 'tasks, words and dueWords of this subject count only this scope' } : {}),
+      ...(isNarrowed(scope) ? { note: 'tasks, words and learning of this subject count only this scope' } : {}),
       tasksShown: practice.shownCount,
       finished: practice.finished.length,
     },

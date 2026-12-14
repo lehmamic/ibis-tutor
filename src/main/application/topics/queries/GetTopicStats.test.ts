@@ -27,7 +27,6 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
     name: 'Französisch',
     color: '',
     book: '',
-    level: 1,
     stumblingBlocks: ['Akzent'],
     material: 1,
   });
@@ -67,7 +66,8 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
       },
     ],
   });
-  w.cards['w-1'] = { box: 2, last: TODAY };
+  w.states['w-1'] = { box: 5, streak: 0, last: TODAY };
+  w.states['t-2'] = { box: 1, streak: 0, last: TODAY };
   const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
   assert.deepEqual(Object.keys(stats), ['tp-a', 'tp-rest', 'tp-exam'], 'only live topics');
   const a = stats['tp-a'];
@@ -80,7 +80,7 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
     { tag: 'Other', count: 1, rate: null, band: null },
   ]);
   assert.equal(a.band, 'weak');
-  assert.equal(a.knownWords, 1);
+  assert.deepEqual(a.state, { method: 'Karteikasten', total: 3, practised: 2, due: 1, secure: 1 });
   assert.equal(a.makingExercises, false);
   assert.deepEqual(a.blocks.fromSheets, ['Akzent'], 'only blocks still current in the subject');
   assert.equal(stats['tp-rest'].current, false, 'nobody touched it for weeks');

@@ -228,6 +228,7 @@ export type IbisApi = {
   ) => Promise<Maybe<LearningRecord>>;
   renameTopic: (id: string, topicId: string, name: string) => Promise<Maybe<Topic>>;
   setTopicStatus: (id: string, topicId: string, status: TopicStatus) => Promise<Maybe<Topic>>;
+  setTopicMethod: (id: string, topicId: string, method: string) => Promise<Maybe<Topic>>;
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;

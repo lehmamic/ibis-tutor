@@ -35,6 +35,33 @@ const goalScope = (g: Entry) => {
   return { topicIds, ...(limit ? { limit } : {}) };
 };
 
+const LAST_BOX = 5;
+const LONGEST_STREAK = 3;
+
+const between = (min: number, x: unknown, max: number) =>
+  Math.min(max, Math.max(min, Math.round(typeof x === 'number' && Number.isFinite(x) ? x : min)));
+
+const learningStates = (v: Entry): KidFiles['learning.json'] =>
+  Object.fromEntries(
+    Object.entries(v).flatMap(([id, s]) =>
+      isObject(s)
+        ? [
+            [
+              id,
+              {
+                box: between(1, s.box, LAST_BOX),
+                streak: between(0, s.streak, LONGEST_STREAK),
+                last: typeof s.last === 'string' ? s.last : null,
+                ...(typeof s.counted === 'string' ? { counted: s.counted } : {}),
+                ...(s.missed === true ? { missed: true as const } : {}),
+                ...(typeof s.session === 'string' ? { session: s.session } : {}),
+              },
+            ],
+          ]
+        : [],
+    ),
+  );
+
 const missionEntry = (m: unknown) => {
   if (!isObject(m)) return null;
   if (typeof m.why === 'string')
@@ -51,11 +78,10 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     list(
       v,
       (s) => strings(s, 'id', 'name'),
-      (s) =>
+      ({ level: _level, levelSession: _levelSession, ...s }) =>
         ({
           color: '',
           book: '',
-          level: 1,
           material: 0,
           ...s,
           stumblingBlocks: textList(s.stumblingBlocks),
@@ -66,13 +92,15 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
       v,
       (t) => strings(t, 'id', 'subject', 'name'),
       (t) => {
-        const { objectives, ...rest } = t;
+        const { objectives, method, methodBy, ...rest } = t;
         const lines = textList(objectives);
         return {
           ...rest,
           status: t.status === 'done' ? 'done' : 'active',
           created: typeof t.created === 'string' ? t.created : '',
           ...(lines.length ? { objectives: lines } : {}),
+          ...(typeof method === 'string' && method ? { method } : {}),
+          ...(methodBy === 'ibis' || methodBy === 'parents' ? { methodBy } : {}),
         } as unknown as KidFiles['topics.json'][number];
       },
     ),
@@ -125,7 +153,7 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
       },
     ),
   'appointments.json': (v) => list(v, (a) => strings(a, 'id')),
-  'flashcards.json': (v) => (isObject(v) ? (v as KidFiles['flashcards.json']) : null),
+  'learning.json': (v) => (isObject(v) ? learningStates(v) : null),
   'days.json': (v) => (isObject(v) ? (v as KidFiles['days.json']) : null),
   'missions.json': (v) =>
     isObject(v)

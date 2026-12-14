@@ -98,6 +98,8 @@ The shared components live in `components/ui.styled.tsx` and its neighbours.
 | `Sheet` | Card: `--card-radius` (22 px), fine border, `--card-shadow`. |
 | `Select` | Replaces the browser's `<select>`. Field like an input with a chevron on the right (gap `--input-chevron-gap`); the list is a popover with a check mark at the chosen entry. Keys: arrows, Enter, Escape, first letters. |
 | `DatePicker` | Replaces the browser's date field. Field with a calendar icon; a month calendar as a popover (Monday first, today with a copper border, the chosen day with a gradient, days before `min` locked). Keys: arrows (open and days), Page Up/Down for months. `required` and `min` work as on a form field. |
+| `Bar` | Progress bar in the subject colour. With `started` it has a light part behind it (`--bar-light`). |
+| `LearningState` | «2 von 18 sicher · 6 geübt» (2 of 18 secure, 6 practised) above a `Bar`: full colour for secure, light for practised. The text carries the meaning, the colour only supports it. |
 | `Notice` | Hint with an icon on the left, in blue or copper (`$tone="warm"`). |
 | `Pill` | Small tag; tones: neutral, warn, good, bad, past. |
 | `StepCard` | A plan step as a compact row: icon tile, title, facts line, topics in a `Fold` («Darum geht es (n)», "What it is about"). On the right: start buttons, a round check mark «erledigt» (done) and a «…» menu (Auf Papier, Verschieben, Überspringen: on paper, move, skip). When the card gets narrow, the buttons slide below the text (container query). |

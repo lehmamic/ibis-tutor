@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { starsFor } from '../../../domain/practice/Practice.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { recordAnswers } from '../../methods/recordAnswers.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 
@@ -16,6 +17,7 @@ type Input = z.output<typeof schema>;
 
 export const ClarifyWorksheetItemCommand = defineCommand<string>()('ClarifyWorksheetItem', schema, {
   profileLock: true,
+  ibisNews: true,
 });
 
 export class ClarifyWorksheetItemCommandHandler implements RequestHandler<Input, string> {
@@ -37,6 +39,8 @@ export class ClarifyWorksheetItemCommandHandler implements RequestHandler<Input,
         { stars: starsFor(1), total: 0, correct: 0 },
         this.deps.clock.today(),
       );
+    const content = await this.deps.content.read(kidId);
+    await recordAnswers(this.deps, kidId, content, [task], `${sheet.state.id}#${n}`);
     return `Task ${n} counts as ${correct ? 'right' : 'wrong'} now.`;
   }
 }

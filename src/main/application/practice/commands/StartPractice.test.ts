@@ -43,6 +43,17 @@ test("a practice of a goal with a limit takes only what the limit holds, the ste
   );
 });
 
+test('mixed practice of a flashcards step brings its tasks, with or without words', async () => {
+  for (const words of [[], [{ id: 'w1', subject: 'fr', question: 'q1', answer: 'sol-q1', topicId: 'tp-a' }]]) {
+    const w = practiceWithPlan('flashcards');
+    w.record.content = { ...w.record.content, words };
+    await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', stepId: 's-1' });
+    const state = (await w.practices.load(KID, 'alone'))!.toState();
+    const ids = [state.current?.task.id, ...(state.queue ?? []).map((t) => t.id)];
+    assert.deepEqual(ids, ['a1', 'a2']);
+  }
+});
+
 test('a scope with nothing to practise starts nothing, a step of another subject fails', async () => {
   const w = practiceWithPlan();
   assert.equal(await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' }), null);
@@ -105,5 +116,5 @@ test('a new flashcard practice does not offer again the words the open one just 
   const offered = [state.current?.task.wordId, ...(state.queue ?? []).map((t) => t.wordId)];
   assert.equal(offered.length, 10);
   assert.ok(!offered.includes(first), `${first} was answered right a moment ago`);
-  assert.equal(w.record.content.cards[first]?.box, 1);
+  assert.deepEqual([w.record.content.states[first]?.box, w.record.content.states[first]?.streak], [1, 1]);
 });

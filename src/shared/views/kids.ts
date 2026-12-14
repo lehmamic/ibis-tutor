@@ -22,14 +22,21 @@ export type Subject = {
   name: string;
   color: string;
   book: string;
-  level: number;
   stumblingBlocks: string[];
   material: number;
   fromMaterial?: boolean;
-  levelSession?: string;
 };
 
-export type Cards = Record<string, { box: number; last: string | null; session?: string }>;
+export type ItemState = {
+  box: number;
+  streak: number;
+  last: string | null;
+  counted?: string;
+  missed?: true;
+  session?: string;
+};
+
+export type ItemStates = Record<string, ItemState>;
 
 export type SessionTask = {
   topic: string;

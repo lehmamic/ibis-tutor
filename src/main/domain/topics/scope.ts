@@ -114,7 +114,7 @@ export type ScopeUse = 'sheet' | 'screen' | 'flashcards' | 'mixed';
 
 export const scopeEnough = (use: ScopeUse, tasks: number, words: number): boolean =>
   use === 'sheet'
-    ? tasks >= SHEET_TASKS.min
+    ? tasks + words >= SHEET_TASKS.min
     : use === 'flashcards'
       ? words > 0
       : use === 'mixed'

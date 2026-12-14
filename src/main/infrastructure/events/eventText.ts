@@ -2,6 +2,7 @@ import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { GoalEvent, LimitFacts, NamedTopic } from '../../domain/goals/events.ts';
 import type { KidEvent } from '../../domain/kids/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
+import type { MethodEvent } from '../../domain/methods/events.ts';
 import type { PracticeEvent } from '../../domain/practice/events.ts';
 import type { SubjectEvent } from '../../domain/subjects/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
@@ -9,7 +10,7 @@ import type { TopicStatus } from '../../domain/topics/types.ts';
 import type { WorksheetEvent } from '../../domain/worksheets/events.ts';
 
 export type KnownEvent =
-  GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent;
+  GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent | MethodEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(', ');
 const topicNow = (id: string, name: string, status: TopicStatus) =>
@@ -67,6 +68,10 @@ export function eventText(event: DomainEvent): string | undefined {
       return topicNow(e.topicId, e.name, e.status);
     case 'TopicStatusChanged':
       return topicNow(e.topicId, e.name, e.status);
+    case 'TopicMethodChanged':
+      return `The parents chose the learning method «${e.method}» for topic «${e.name}» (${e.topicId}). Keep it.`;
+    case 'TopicSecured':
+      return `Evidence: all ${e.items} items of topic «${e.name}» (${e.topicId}, subject ${e.subject}) are secure with the method «${e.method}». Praise the kid and write it down with add_learning_record (kind understood).`;
     case 'TopicMerged':
       return e.reason === 'kid'
         ? `Kid merged topic «${e.fromName}» (${e.fromId}) into «${e.intoName}» (${e.intoId}); its material, words and tasks moved along.`

@@ -72,21 +72,45 @@ test('a goal that went to another subject meanwhile is left out of the session',
   assert.equal(w.record.sessions[0].goalId, undefined);
 });
 
-test('mixed: the level of the subject follows, one step at a time', async () => {
+test('every answer moves the learning state of its word or task, the subject keeps no level', async () => {
   const w = practiceWithPlan();
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', wholeSubject: true });
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
+  const first = (await w.practices.load(KID, 'alone'))!.current!.task.id;
   await w.answer(true);
   await w.send(NextTaskCommand, { kidId: KID });
-  const up = await w.answer(true);
-  assert.equal(up.outcome.levelChange, 'up');
+  await w.answer(false);
   await w.send(FinishPracticeCommand, { kidId: KID });
-  assert.equal(w.record.content.subjects[0].level, 3);
+  const second = first === 'a1' ? 'a2' : 'a1';
+  const session = w.record.content.states[first].session;
+  assert.match(String(session), /-alone$/);
+  assert.deepEqual(w.record.content.states, {
+    [first]: { box: 1, streak: 1, last: TODAY, counted: TODAY, session },
+    [second]: { box: 1, streak: 0, last: TODAY, missed: true, session },
+  });
+  assert.ok(!('level' in w.record.content.subjects[0]));
+});
+
+test('a topic whose last item becomes secure is told to Ibis once', async () => {
+  const w = practiceWithPlan();
+  const almost = { box: 4, streak: 2, last: '2026-11-01' };
+  w.record.content.states = { a1: almost, a2: almost };
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
+  await w.answer(true);
+  await w.send(NextTaskCommand, { kidId: KID });
+  await w.answer(true);
+  await w.send(FinishPracticeCommand, { kidId: KID });
+  const secured = w.raised().filter((e) => e.type === 'TopicSecured');
+  assert.equal(secured.length, 1);
+  assert.match(eventText(secured[0])!, /tp-a.*add_learning_record/);
 });
 
 test('flashcards: the boxes follow the answers, in order', async () => {
   const w = practiceWithPlan();
   w.record.content.words = [{ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère' }];
-  w.record.content.cards = { w1: { box: 2, last: '2026-11-01' }, other: { box: 4, last: '2026-11-01' } };
+  w.record.content.states = {
+    w1: { box: 2, streak: 2, last: '2026-11-01' },
+    other: { box: 4, streak: 0, last: '2026-11-01' },
+  };
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mere' });
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
@@ -94,8 +118,9 @@ test('flashcards: the boxes follow the answers, in order', async () => {
   assert.equal(again.task?.state, 'ask');
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   await w.send(FinishPracticeCommand, { kidId: KID });
-  const { w1, other } = w.record.content.cards;
-  assert.deepEqual([w1.box, w1.last, other], [1, TODAY, { box: 4, last: '2026-11-01' }]);
+  const { w1, other } = w.record.content.states;
+  assert.deepEqual([w1.box, w1.streak, w1.last], [1, 1, TODAY]);
+  assert.deepEqual(other, { box: 4, streak: 0, last: '2026-11-01' });
 });
 
 test('practices a crash left open, alone and with Ibis, are saved as recovered at the next start', async () => {
@@ -131,10 +156,10 @@ test('recovering without an open practice changes nothing, so a second start sav
   assert.equal(w.record.sessions.length, 0);
 });
 
-test('a practice end that fails after counting saves no session and no flashcards', async () => {
+test('a practice end that fails after counting saves no session and no learning state', async () => {
   const w = practiceWithPlan();
   w.record.content.words = [{ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère' }];
-  w.record.content.cards = { w1: { box: 2, last: '2026-11-01' } };
+  w.record.content.states = { w1: { box: 2, streak: 2, last: '2026-11-01' } };
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   const finish = Practice.prototype.finish;
@@ -147,14 +172,14 @@ test('a practice end that fails after counting saves no session and no flashcard
     Practice.prototype.finish = finish;
   }
   assert.equal(w.record.sessions.length, 0);
-  assert.deepEqual(w.record.content.cards, { w1: { box: 2, last: '2026-11-01' } });
+  assert.deepEqual(w.record.content.states, { w1: { box: 2, streak: 2, last: '2026-11-01' } });
   assert.equal(w.progress.profile.stars, 0);
 });
 
 async function flashcardsAnsweredRight() {
   const w = practiceWithPlan();
   w.record.content.words = [{ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère' }];
-  w.record.content.cards = { w1: { box: 2, last: '2026-11-01' } };
+  w.record.content.states = { w1: { box: 2, streak: 2, last: '2026-11-01' } };
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   return w;
@@ -171,10 +196,10 @@ function failOnce(participant: { commit: (kidId: string) => Promise<void> }): vo
 const countedOnce = (w: Awaited<ReturnType<typeof flashcardsAnsweredRight>>) => {
   assert.equal(w.record.sessions.length, 1);
   assert.equal(w.progress.profile.stars, 15);
-  assert.equal(w.record.content.cards.w1.box, 3);
+  assert.equal(w.record.content.states.w1.box, 3);
 };
 
-for (const part of ['progress', 'flashcards', 'practices'] as const)
+for (const part of ['progress', 'learning', 'practices'] as const)
   test(`a finish that failed while saving ${part} runs again and counts the session once`, async () => {
     const w = await flashcardsAnsweredRight();
     failOnce(w[part]);
@@ -208,36 +233,4 @@ test('a step is ticked again when the finish runs again, so Ibis still hears abo
   assert.equal(w.goals.of(KID).plan[0].status, 'done');
   assert.equal(w.raised().filter((e) => e.type === 'PlanStepChanged').length, changes + 1);
   assert.equal(w.record.sessions.length, 1);
-});
-
-async function levelGoesUpTwice() {
-  const w = practiceWithPlan();
-  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', wholeSubject: true });
-  await w.answer(true);
-  for (let i = 0; i < 2; i++) {
-    await w.send(NextTaskCommand, { kidId: KID });
-    await w.answer(true);
-  }
-  assert.ok(((await w.practices.load(KID, 'alone'))?.levelChange ?? 0) > 3);
-  return w;
-}
-
-for (const part of ['topics', 'goals', 'progress', 'flashcards', 'practices'] as const)
-  test(`a finish that failed while saving ${part} moves the subject level once when it runs again`, async () => {
-    const w = await levelGoesUpTwice();
-    failOnce(w[part]);
-    await assert.rejects(w.send(FinishPracticeCommand, { kidId: KID }), /disk full/);
-    await w.send(FinishPracticeCommand, { kidId: KID });
-    assert.equal(w.record.content.subjects[0].level, 3);
-    assert.equal(w.record.sessions.length, 1);
-  });
-
-test('a practice without a start time moves the level as before', async () => {
-  const w = await levelGoesUpTwice();
-  const open = (await w.practices.load(KID, 'alone'))!;
-  const older = Practice.restore(KID, { ...open.toState(), startedAt: undefined as unknown as string });
-  w.practices.saveAsIs(older);
-  await w.send(FinishPracticeCommand, { kidId: KID });
-  assert.equal(w.record.content.subjects[0].level, 3);
-  assert.equal(w.subjects.subjects[0].levelSession, undefined);
 });

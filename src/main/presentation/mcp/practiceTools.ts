@@ -8,8 +8,8 @@ import { showSolutionArgs, ShowSolutionCommand } from '../../application/ibis/co
 import { showTaskArgs, ShowTaskCommand } from '../../application/ibis/commands/ShowTask.ts';
 import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/commands/ShowVariant.ts';
 import { getLearnerArgs, GetLearnerQuery } from '../../application/ibis/queries/GetLearner.ts';
+import { GetPracticeRoundQuery, practiceRoundArgs } from '../../application/ibis/queries/GetPracticeRound.ts';
 import { listPracticeTasksArgs, ListPracticeTasksQuery } from '../../application/ibis/queries/ListPracticeTasks.ts';
-import { listPracticeWordsArgs, ListPracticeWordsQuery } from '../../application/ibis/queries/ListPracticeWords.ts';
 import {
   addLearningRecordArgs,
   AddLearningRecordCommand,
@@ -32,7 +32,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'get_learner',
-    "The kid's profile, subjects (level, stumbling blocks, mission in one sentence, open gaps, number of tasks and words, due words), exams in the next 4 weeks and the last sessions. Call it first.",
+    "The kid's profile, subjects (stumbling blocks, mission in one sentence, open gaps, number of tasks and words, and learning: how many of them are practised, due and secure), exams in the next 4 weeks and the last sessions. Call it first.",
     getLearnerArgs,
     (args) => ibis.send(GetLearnerQuery, { ...own, args }),
   );
@@ -46,16 +46,16 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'list_tasks',
-    'Approved tasks of the subject: id, topic, level (1–5), kind, question, and how often they were answered right or wrong in the last sessions.',
+    'Approved tasks of the subject: id, topic, level (1–5), kind, question, and how often they were answered right or wrong in the last sessions. For looking things up and for variants: what comes next is decided by next_round.',
     listPracticeTasksArgs,
     (args) => ibis.send(ListPracticeTasksQuery, { ...own, args }),
   );
 
   tool(
-    'list_due_words',
-    'Flashcard words of the subject that are due today (spaced repetition), lowest box first. `box` is null for new words.',
-    listPracticeWordsArgs,
-    (args) => ibis.send(ListPracticeWordsQuery, { ...own, args }),
+    'next_round',
+    'What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. Show the items in this order with show_task, or a task as a variant with show_variant.',
+    practiceRoundArgs,
+    (args) => ibis.send(GetPracticeRoundQuery, { ...own, args }),
   );
 
   tool(
@@ -88,14 +88,14 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'finish_session',
-    "End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents. level: the subject's new level, if it should change (at most one step).",
+    'End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents.',
     finishSessionArgs,
     (args) => ibis.send(FinishSessionCommand, { ...own, args }),
   );
 
   tool(
     'get_workspace',
-    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, each topic with its objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
     getWorkspaceArgs,
     (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
   );

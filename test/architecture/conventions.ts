@@ -130,7 +130,7 @@ export const KID_FILE_OWNERS: Record<KidFileName, string> = {
   'profile.json': 'infrastructure/practice/JsonProgressRepository.ts',
   'subjects.json': 'infrastructure/persistence/JsonSubjectRepository.ts',
   'appointments.json': 'infrastructure/persistence/JsonGoalRepository.ts',
-  'flashcards.json': 'infrastructure/practice/JsonFlashcardRepository.ts',
+  'learning.json': 'infrastructure/practice/JsonLearningStateRepository.ts',
   'words.json': 'infrastructure/content/JsonContentRepository.ts',
   'tasks.json': 'infrastructure/content/JsonContentRepository.ts',
   'goals.json': 'infrastructure/persistence/JsonGoalRepository.ts',
@@ -565,9 +565,9 @@ export function checkSilentCatches(mainDir: string): string[] {
   });
 }
 
-// Why: these files hold the plan and the flashcards; their rules (late, progress, known words) live in queries, so
+// Why: these files hold the plan and the learning state; their rules (late, progress, secure items) live in queries, so
 // the window shows the plan view and the topic stats instead of computing from the raw files.
-export const VIEW_ONLY_FILES = ['plan.json', 'goals.json', 'appointments.json', 'days.json', 'flashcards.json'];
+export const VIEW_ONLY_FILES = ['plan.json', 'goals.json', 'appointments.json', 'days.json', 'learning.json'];
 const RAW_READ = /\bibis\s*\.\s*read\s*\(\s*[^,]+,\s*['"]([\w.]+)['"]/g;
 
 function rendererFiles(dir: string, root = dir): string[] {

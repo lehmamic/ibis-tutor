@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
 import type { PracticeTask } from '../../../domain/practice/types.ts';
@@ -77,12 +78,13 @@ test('with Ibis: an answer goes only to the practice it was given in', async () 
     kidId: KID,
     kind: 'ibis',
     summary: 'Gut gemacht.',
-    level: 5,
     startedAt: '2026-12-07T09:00:00.000Z',
   });
   assert.deepEqual(
     [end?.right, end?.total, w.record.sessions[0].mode, w.record.sessions[0].summary],
     [1, 1, 'tutor', 'Gut gemacht.'],
   );
-  assert.equal(w.record.content.subjects[0].level, 3);
+  assert.deepEqual(w.record.content.states, {
+    a1: { box: 1, streak: 1, last: TODAY, counted: TODAY, session: p.sessionId },
+  });
 });

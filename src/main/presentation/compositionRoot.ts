@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { daysBetween } from '../../shared/contracts/dates.ts';
 import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts';
 import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
@@ -185,6 +186,7 @@ import { AddTopicCommand, AddTopicCommandHandler } from '../application/topics/c
 import { MergeTopicsCommand, MergeTopicsCommandHandler } from '../application/topics/commands/MergeTopics.ts';
 import { MoveMaterialCommand, MoveMaterialCommandHandler } from '../application/topics/commands/MoveMaterial.ts';
 import { RenameTopicCommand, RenameTopicCommandHandler } from '../application/topics/commands/RenameTopic.ts';
+import { SetTopicMethodCommand, SetTopicMethodCommandHandler } from '../application/topics/commands/SetTopicMethod.ts';
 import { SetTopicStatusCommand, SetTopicStatusCommandHandler } from '../application/topics/commands/SetTopicStatus.ts';
 import { ContentFollowsTopicMerge } from '../application/topics/eventHandlers/ContentFollowsTopicMerge.ts';
 import { GoalsFollowTopicMerge } from '../application/topics/eventHandlers/GoalsFollowTopicMerge.ts';
@@ -239,6 +241,8 @@ import {
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
+import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
+import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -277,7 +281,7 @@ import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/per
 import { HOME, LEGACY_HOME, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
-import { JsonFlashcardRepository } from '../infrastructure/practice/JsonFlashcardRepository.ts';
+import { JsonLearningStateRepository } from '../infrastructure/practice/JsonLearningStateRepository.ts';
 import { JsonProgressRepository } from '../infrastructure/practice/JsonProgressRepository.ts';
 import { JsonSessionRepository } from '../infrastructure/practice/JsonSessionRepository.ts';
 import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
@@ -420,7 +424,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const jobs = new JsonJobRepository(subjects);
   const materials = new JsonMaterialRepository(jobs);
   const sessions = new JsonSessionRepository();
-  const flashcards = new JsonFlashcardRepository();
+  const learning = new JsonLearningStateRepository();
+  const methods = new MethodToolbox([new FlashcardBox(daysBetween)]);
   const days = new JsonDayTimesRepository();
   const progress = new JsonProgressRepository();
   const missions = new JsonMissionRepository();
@@ -446,7 +451,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     content,
-    flashcards,
+    learning,
+    methods,
     worksheets,
     practices: runningPractices,
     sessions,
@@ -458,9 +464,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   };
   const practiceDeps: PracticeDeps = {
     practices: runningPractices,
-    record: new PracticeRecord({ subjects, content, flashcards, sessions }),
+    record: new PracticeRecord({ subjects, content, learning, sessions }),
     sessions,
-    flashcards,
+    learning,
+    methods,
     progress,
     goals,
     topics,
@@ -566,6 +573,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     progress,
+    learning,
+    methods,
     sessions,
     content,
     jobs,
@@ -580,6 +589,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     notes,
     records,
     topics,
+    methods,
     subjects,
     profiles: progress,
     materials,
@@ -616,7 +626,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       days,
       sessions,
       progress,
-      flashcards,
+      learning,
       content,
       missions,
       glossary,
@@ -662,6 +672,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(topicDeps)),
       register(RenameTopicCommand, new RenameTopicCommandHandler(topicDeps)),
       register(SetTopicStatusCommand, new SetTopicStatusCommandHandler(topicDeps)),
+      register(SetTopicMethodCommand, new SetTopicMethodCommandHandler(topicDeps)),
       register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(topicDeps)),
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(topicDeps)),
       register(GetTopicsQuery, new GetTopicsQueryHandler(topicDeps)),

@@ -20,7 +20,6 @@ test('adding a subject raises SubjectAdded; a name that is there already is an e
     name: 'Mathe',
     color: '#abcdef',
     book: 'Mathbuch',
-    level: 1,
     stumblingBlocks: [],
     material: 0,
   });
@@ -81,20 +80,4 @@ test('a subject made for material may go away once its last material left; one t
     l.list().map((s) => s.id),
     ['fr', 'ma'],
   );
-});
-
-test('the level of a subject', () => {
-  const l = list(subject('fr', 'Französisch'));
-  l.setLevel('fr', 3);
-  assert.equal(l.byId('fr')?.level, 3);
-  assert.deepEqual(l.toFiles().subjects[0].level, 3);
-});
-
-test('a level moved by a session remembers that session, so the same finish does not move it again', () => {
-  const l = list(subject('fr', 'Französisch'));
-  l.setLevel('fr', 2, 'run-1');
-  assert.equal(l.toFiles().subjects[0].levelSession, 'run-1');
-  assert.ok(l.levelMovedBy('fr', 'run-1'));
-  assert.ok(!l.levelMovedBy('fr', 'run-2'));
-  assert.ok(!l.levelMovedBy('mathe', 'run-1'));
 });

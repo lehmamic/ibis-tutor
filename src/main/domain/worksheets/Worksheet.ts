@@ -219,7 +219,7 @@ export class Worksheet extends Entity {
       correct,
       attempts: 1,
       tag: correct ? tag : tag || t.topic,
-      taskId: baseId(t),
+      ...(t.wordId ? { wordId: t.wordId } : { taskId: baseId(t) }),
     };
   }
 

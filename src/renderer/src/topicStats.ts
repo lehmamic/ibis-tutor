@@ -17,7 +17,7 @@ const EMPTY: TopicStat = {
   rate: null,
   band: null,
   parts: [],
-  knownWords: 0,
+  state: { method: '', total: 0, practised: 0, due: 0, secure: 0 },
   makingExercises: false,
   tile: false,
 };
@@ -43,7 +43,7 @@ export function useTopicStats() {
       rate: (t: TopicRef) => of(t).rate,
       band: (t: TopicRef) => of(t).band,
       parts: (t: TopicRef) => of(t).parts,
-      knownWords: (t: TopicRef) => of(t).knownWords,
+      state: (t: TopicRef) => of(t).state,
       nextExam: (t: TopicRef) => of(t).nextExam,
       makingExercises: (t: TopicRef) => of(t).makingExercises,
       isTile: (t: TopicRef) => of(t).tile,

@@ -14,6 +14,7 @@ import {
   createWorksheetArgs,
 } from '../../application/ibis/commands/CreateIbisWorksheet.ts';
 import { openPageArgs, OpenPageCommand } from '../../application/ibis/commands/OpenPage.ts';
+import { proposeMethodArgs, ProposeMethodCommand } from '../../application/ibis/commands/ProposeMethod.ts';
 import { proposeMissionArgs, ProposeMissionCommand } from '../../application/ibis/commands/ProposeMission.ts';
 import {
   startPracticeArgs,
@@ -21,8 +22,8 @@ import {
 } from '../../application/ibis/commands/StartPracticeFromTalk.ts';
 import { talkSayArgs, TalkSayCommand } from '../../application/ibis/commands/TalkSay.ts';
 import { writeNoteArgs, WriteNoteCommand } from '../../application/ibis/commands/WriteNote.ts';
+import { GetNextRoundQuery, nextRoundArgs } from '../../application/ibis/queries/GetNextRound.ts';
 import { getOverviewArgs, GetTalkOverviewQuery } from '../../application/ibis/queries/GetTalkOverview.ts';
-import { listDueWordsArgs, ListDueWordsQuery } from '../../application/ibis/queries/ListDueWords.ts';
 import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
 import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
@@ -142,21 +143,28 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'list_tasks',
-    "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics, always inside the goal's limit) – use it for a sheet of a step. goalId: only what the goal's scope holds (topics and limit). topicId: only the tasks of that topic.",
+    "Approved tasks of a subject: id, topicId, topic (a short tag), level, kind, question, and how often they were answered right or wrong lately. stepId: only what that plan step practises (its topic, else its goal's topics, always inside the goal's limit); for looking things up and for variants: what comes next is decided by next_round. goalId: only what the goal's scope holds (topics and limit). topicId: only the tasks of that topic.",
     listTasksArgs,
     (args) => ibis.send(ListTasksQuery, { ...args, ...own }),
   );
 
   tool(
-    'list_due_words',
-    "Flashcard words of a subject that are due today (spaced repetition). stepId, goalId or topicId: only the words of what that step or goal practises (inside the goal's limit), or of that topic.",
-    listDueWordsArgs,
-    (args) => ibis.send(ListDueWordsQuery, { ...args, ...own }),
+    'next_round',
+    "What the kid should practise next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). stepId, goalId or topicId: only what that step or goal practises (inside the goal's limit), or that topic; topicId together with goalId: only that topic, still inside the goal's limit. wholeSubject true with a stepId or goalId: the whole subject instead, only if the kid wants that; the step's kind and focus still apply. Items that fit the step's focus come first. Use it to tell the kid what is next and before create_worksheet.",
+    nextRoundArgs,
+    (args) => ibis.send(GetNextRoundQuery, { ...args, ...own }),
+  );
+
+  tool(
+    'propose_method',
+    'Set the learning method (Lernmethode) of a topic: method is an id from get_workspace (methods). It takes effect at once; the parents can change it. Once the parents chose one, your proposal is refused: keep theirs.',
+    proposeMethodArgs,
+    (args) => ibis.send(ProposeMethodCommand, { ...own, args }),
   );
 
   tool(
     'create_worksheet',
-    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. What it may hold: a step's sheet only tasks of what the step practises (its topic, else its goal's topics; list_tasks with stepId), a goal's free sheet only tasks of the goal's scope (topics and limit; list_tasks with goalId); a goal without topics and limit, the whole subject. topicId: the topic a free sheet is about (else the one all its tasks come from). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. taskIds: 4–20 approved tasks (list_tasks); variants: tasks you made from an approved task (same kind and topic, solve and check them first). test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. The app fills it with the next round, the same words and tasks in the same order as next_round gives for the same stepId, goalId, topicId or wholeSubject: a step's sheet holds what the step practises, a goal's free sheet what the goal's scope holds (topics and limit); a goal without topics and limit, the whole subject. topicId: the topic a free sheet is about. count: 4–20 (default 10, a test 12). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. variants: tasks you made from a task of that round (same kind and topic, solve and check them first); the first variant of a task takes its place, further ones are added. test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
     createWorksheetArgs,
     (args) => ibis.send(CreateIbisWorksheetCommand, { ...own, args }),
   );
@@ -194,7 +202,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_workspace',
-    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, each topic with its objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
     getWorkspaceArgs,
     (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
   );

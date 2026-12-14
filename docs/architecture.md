@@ -124,7 +124,7 @@ The shared helpers in `application/schemas.ts` come in two kinds:
 - `domain/topics/` holds `Topic` and `TopicBook`.
 - `domain/subjects/SubjectList.ts` holds the kid's subjects: a name only once, the colour, the material count and stumbling blocks.
 - `domain/material/MaterialEntry.ts` holds one material with its job (who may correct it when; subject and topic by id or by name) and `MaterialJob` (queued, retried, approved, rejected).
-- `domain/worksheets/Worksheet.ts` holds one sheet: 4 to 20 tasks, given back once, read, checked, an unsure item clarified.
+- `domain/worksheets/Worksheet.ts` holds one sheet: 4 to 20 words and tasks, given back once, read, checked, an unsure item clarified.
 - The aggregates raise the domain events (`events.ts`). `infrastructure/events/eventText.ts` turns each into the one English sentence Ibis reads.
 
 Rules without an aggregate of their own live in the domain too, each once:
@@ -133,7 +133,7 @@ Rules without an aggregate of their own live in the domain too, each once:
 |---|---|
 | Stumbling blocks: wrong answers by tag, the blocks of approved sheets, and both for a topic | `domain/progress/stumblingBlocks.ts` |
 | Topic scopes, with `subjectScope` for the live topics of a subject | `domain/topics/scope.ts` |
-| Picking tasks and the flashcard task of a word | `domain/content/pick.ts` |
+| The task that asks for a word | `domain/content/pick.ts` |
 | A new kid's profile with its defaults (the id from `IIdGenerator`, the time from `IClock`) | `KidProfile.create` |
 
 ### Domain event handlers
@@ -159,7 +159,7 @@ Repositories take part in the unit of work in this order:
 4. day times
 5. sessions
 6. progress
-7. flashcards
+7. learning states
 8. content
 9. the subject workspace (missions, glossary, source notes, notes, learning records)
 10. the uploaded material files
@@ -177,7 +177,7 @@ Why this order:
 | Subjects first | A new subject is on disk before a topic or job points to it. |
 | Sessions before progress | Stars never exist without their session. |
 | Sessions before worksheets | A checked sheet never points to a missing session file. |
-| Progress and flashcards before running practices | A practice leaves `tutor/*.json` only once its counts are saved. |
+| Progress and learning states before running practices and worksheets | A practice leaves `tutor/*.json`, and a sheet counts as checked, only once the answers are saved. |
 | Content after topics and before jobs | An approved job never exists without its words and tasks, and they never point to a topic that is not saved. |
 | Content before material | A withdraw cut off between the two leaves the entry with its content already gone and can simply run again. |
 | Material before jobs | An entry whose job was not saved shows as failed. A job without its entry cannot find its files. |
@@ -195,7 +195,7 @@ Why this order:
 - A command that fails before its save leaves no file. One that fails after them can leave a file nothing points to; there is no rollback.
 - Opening the new PDF and telling the window about a composed sheet run through the `AfterCommitQueue`. Why: nothing opens a file that is not written.
 
-**Day times, sessions, flashcards.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) and flashcards (`JsonFlashcardRepository`, `flashcards.json`) are participants like the others.
+**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) and learning states (`JsonLearningStateRepository`, `learning.json`) are participants like the others.
 
 - A practice or a checked sheet adds its session with `ISessionRepository.add`, which gives the file name at once and writes it at commit.
 - A clarified worksheet item is counted by the session itself (`SessionRecord.clarify`).
@@ -204,8 +204,7 @@ Why this order:
 
 - The practice's session file is named after its start (`Practice.sessionId`), so the second finish overwrites the same file.
 - Progress remembers the last sessions it counted (`countedSessions`).
-- Each moved flashcard keeps the session that moved it.
-- The subject keeps the session that last moved its level (`levelSession`).
+- Each learning state keeps the session or sheet that changed it last (`session`).
 
 **Content.** `JsonContentRepository` holds `words.json` and `tasks.json` as one `ContentBook`. A command that throws after changing content leaves it unchanged on disk.
 
@@ -277,8 +276,7 @@ Commands without a unit of work (ADR-006):
 - tries: alone 2, with Ibis 3, a practice test 1;
 - stars and «right on the first try»;
 - the mistake tag;
-- the level in mixed (`nextDifficulty`);
-- the flashcard that comes back once.
+- the missed word or task that comes back once, after three others.
 
 Choices:
 
@@ -286,7 +284,7 @@ Choices:
 - The run keeps that order, so Ibis, the window and a restore after a crash see the same.
 - A worksheet mixes them once in `Worksheet.create` and stores them, so the printed sheet, its solutions and the photo check agree.
 
-`domain/progress` holds what the child collects: stars, streak and badges (`Progress`), the flashcard boxes and the subject level rule.
+`domain/progress` holds what the child collects: stars, streak and badges (`Progress`).
 
 Practising alone:
 
@@ -306,7 +304,7 @@ Running practices and crashes:
 
 - The running practices live in memory with a copy for a crash (`infrastructure/practice/FileRunningPractices.ts`: `tutor/alone.json`, `tutor/current.json`).
 - After a crash the next start finishes it with `FinishPractice` (actor app, `recovered`).
-- `FinishPractice` takes the content, plan and profile locks (`profileLock: true`): session, stars, flashcards, level and the plan step are saved together.
+- `FinishPractice` takes the content, plan and profile locks (`profileLock: true`): session, stars, learning states and the plan step are saved together.
 
 Numbers:
 
@@ -314,11 +312,67 @@ Numbers:
 |---|---|
 | Stars for right on the first try | 15 |
 | Stars for right on the second try | 8 |
-| Level alone in mixed | up after 2 right in a row, down after 2 wrong in a row |
 | Stars per session | 0 to 500 |
 | Streak | stays on the same day, grows by one the next day, starts again at 1 after a gap |
 | Badges | «7 Tage am Stück» (7 days in a row) and «Alles richtig» (all correct), once each |
-| Flashcards (Leitner system) | right moves a card one box on (at most the sixth), wrong sends it back to the first; due words from low boxes come first, then new ones |
+
+The numbers of the Karteikasten are in [Learning methods](#learning-methods).
+
+### Learning methods
+
+What comes next, what an answer changes and what counts as progress is decided by the learning method of a topic (ADR-018). The learning state belongs to the child and the item, a word or a task (ADR-017).
+
+| Part | Location |
+|---|---|
+| The interface: `next`, `afterAnswer`, `summary` | `domain/methods/LearningMethod.ts` |
+| The methods there are; a topic without a method, or with an unknown one, uses the first | `domain/methods/MethodToolbox.ts`, filled in `compositionRoot.ts` |
+| The Karteikasten | `domain/methods/FlashcardBox.ts`, `domain/methods/streakRule.ts` |
+| The learning states of a child; raises `TopicSecured` | `domain/methods/LearningStates.ts` |
+| The round of a scope, the only way to choose items | `application/methods/nextRound.ts` with `domain/methods/round.ts` |
+| Answers into learning states, the only way to change them | `application/methods/recordAnswers.ts` |
+| Counts (total, practised, due, secure) | `application/methods/learningSummary.ts` |
+
+Who uses them:
+
+- Practice alone (`StartPractice`), `next_round` (`GetNextRound` in a talk, `GetPracticeRound` in a practice) and worksheets (`makeWorksheet`) take their items from `nextRound`.
+- In a running practice, `GetPracticeRound` counts the answers given so far, so a missed item comes back after a few others.
+- `FinishPractice`, `RecordWorksheetCheck` and `ClarifyWorksheetItem` pass their answers to `recordAnswers`. The answer to a variant counts for its base task.
+- When every item of a topic is secure, `TopicSecured` tells Ibis, as evidence for a learning record.
+
+The rules of the Karteikasten:
+
+| Rule | Value |
+|---|---|
+| Compartments | 5; the last one is «sicher» (secure) |
+| Rest per compartment | 0, 1, 3, 7 and 14 days |
+| Moving on | 3 times in a row right at the first try |
+| Right answers that count | in compartment 1 all of them, from compartment 2 on at most one per day |
+| A form slip | counts as right |
+| Wrong | back to compartment 1 |
+| Order of a round | compartment 1 (missed, then never practised or longest ago, easy first), then what is due, then filled up from the lowest compartment |
+
+The order of a round (`buildRound`). The scope decides what can be in it, the method what is wanted now, and the focus of a plan step only who goes first:
+
+1. Items the method wants now, in the focus.
+2. Other items the method wants now.
+3. Items `'filled up'`, in the focus first.
+
+- Within each part the order of the methods stays; with several methods in one scope they take turns.
+- An item that was just shown waits until three others were shown (`REPEAT_GAP`).
+- A round is full as long as its scope holds enough items. The focus never shortens it.
+
+The scope of a step, a goal and a topic comes from one function, `askedScope` in `application/topics/scopeFor.ts`, for `next_round`, `list_tasks` and worksheets. A topic narrows the scope of a goal and never lifts its limit.
+
+Which method a topic has (`Topic.method`, `Topic.methodBy`):
+
+- Ibis sets it with `propose_method` (`ProposeMethod`). It takes effect at once.
+- The parents set it with `SetTopicMethod` (Eltern → Fächer). From then on Ibis' proposals are refused.
+- Changing it keeps the learning states, because all methods share their shape.
+
+To add a method:
+
+1. Write a class that implements `LearningMethod`, with its test.
+2. Add it to the `MethodToolbox` in `compositionRoot.ts`.
 
 ### Jobs
 
@@ -409,7 +463,7 @@ Why a test: a rule that is only written down is forgotten; a rule in a test fail
 | Only `presentation/` and `application/behaviors/` import `register` or `createMediator` from `application/behaviors/createMediator.ts` (tests aside). | `register-only-in-presentation` | The composition root decides which handler answers which request; a use case never wires the mediator itself. |
 | The renderer imports from outside `src/renderer` only `src/shared/contracts` and `src/shared/views`. | `renderer-contracts-only` | The window only displays. It sees data as contracts and view models, never the code behind them. |
 | `src/shared` imports nothing from `src/main`, `src/preload` or `src/renderer`. | `shared-standalone` | Shared code is used by the window and the main process alike, so it may not pull either side in. |
-| The window never reads `plan.json`, `goals.json`, `appointments.json`, `days.json` or `flashcards.json` raw (`ibis.read(…, '<file>')`). It takes the plan view (`GetPlanView`) and the topic stats (`GetTopicStats`). | "the window reads the plan and the flashcards only through views" (`renderer-reads-views`, `VIEW_ONLY_FILES`) | Late steps, progress, the minutes of a day and known words are rules; computed in the window they drift from the domain. |
+| The window never reads `plan.json`, `goals.json`, `appointments.json`, `days.json` or `learning.json` raw (`ibis.read(…, '<file>')`). It takes the plan view (`GetPlanView`) and the topic stats (`GetTopicStats`). | "the window reads the plan and the flashcards only through views" (`renderer-reads-views`, `VIEW_ONLY_FILES`) | Late steps, progress, the minutes of a day and secure items are rules; computed in the window they drift from the domain. |
 | A module in `src/shared/views` exports no function, only types and constant data (checked by importing it). | `views-no-logic` | A view is only a shape the window shows. Rules live in the domain and reach the window as query results, so they exist once. |
 | Tests (`*.test.ts`) keep no layer rule: they may use Node and the fakes in `test/`. But no file the app runs imports a test or anything in `test/` (`test/fakes`, `test/helpers`). | `no-test-code` | Tests and their fakes are not part of the app, so the build never needs them and a fake can never end up in the app. |
 | Every use case in `application/<aggregate>/commands/<X>` exports `XCommand` and `XCommandHandler`; in `queries/<X>` it exports `XQuery` and `XQueryHandler`. `XCommand.schema` is a zod schema, and `XCommand.name` is `X`. | "use cases follow the naming conventions" | One name leads to the request, its handler and its check. The Validation behavior needs the schema (ADR-002). |
@@ -510,6 +564,9 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | An accepted ADR follows the template and is not changed in substance | ADR template | Other test (format), Review (substance) | `test/adr.test.ts`, `REVIEW.md` |
 | Every MCP tool is called in its integration test | `AGENTS.md` "Claude integration" | Architecture test "every MCP tool is called in its integration test" | `checkMcpToolsTested` |
 | A command, query and event handler has its test next to it; app code imports no test | `AGENTS.md` "Tests" | Architecture test | `use-case-has-test`, `no-test-code` |
+| One learning state per child and item; a second finish or check counts nothing twice | ADR-017 | Other test | `domain/methods/LearningStates.test.ts`, `application/practice/commands/FinishPractice.test.ts` |
+| A new learning method passes through practice, `next_round` and worksheets without changing them | ADR-018 | Other test | `test/methods.test.ts` |
+| Items are chosen only by `nextRound`, states changed only by `recordAnswers` | ADR-017, ADR-018 | Review | `REVIEW.md` |
 | One mission per subject; the frame is not stored twice | ADR-012 | Other test | `application/workspace/commands/SetMission.test.ts` and its neighbours |
 | Figures are templates of safe blocks; no free SVG from Claude | ADR-015 | Other test | `domain/representations/*.test.ts`, `test/representationExamples.test.ts` |
 
@@ -567,7 +624,7 @@ Five rules apply in the whole code. They replace special cases in single places;
 
      | Lock | Files |
      |---|---|
-     | content (`practiceLock`) | subjects, topics, words, exercises, flashcards, material, inbox |
+     | content (`practiceLock`) | subjects, topics, words, exercises, learning states, material, inbox |
      | plan (`planLock`) | goals, plan, dates, days, worksheets |
      | profile (`profileLock`) | profile; always taken last |
 
@@ -671,10 +728,10 @@ flowchart LR
 
 1. «Mit Ibis» (with Ibis) on a step calls `window.ibis.practiceStart(…)`. The main process starts Claude Code and keeps it open as long as the exercise lasts (`startConversation` in `claude.ts`, format «stream-json»).
 2. Claude gets the skill `ibis:practice-session` and only the tools of the MCP server `ibis`. The server runs in the main process (`infrastructure/ibis/IbisServer.ts`), only on this computer and only with a secret key per conversation.
-3. Claude calls the tools (`presentation/mcp/practiceTools.ts`, each tool one request): `get_learner` (profile, subjects, exams, last exercises), `list_tasks`, `list_due_words`, `show_task`, `show_variant`, `say`, `show_solution` and `finish_session`. Every call changes at once what the child sees.
+3. Claude calls the tools (`presentation/mcp/practiceTools.ts`, each tool one request): `get_learner` (profile, subjects, exams, last exercises), `next_round` (what comes next, in order), `list_tasks`, `show_task`, `show_variant`, `say`, `show_solution` and `finish_session`. Every call changes at once what the child sees.
 4. The child answers. The main process checks the answer itself (`checkWord`, `checkNumber`) and shows «Richtig» (correct) or «Noch nicht ganz» (not quite yet) at once. Then it tells Claude what happened. Claude answers with a tip or the next task.
 5. Claude may only show approved tasks, or **variants** of them (same kind, new numbers). `cleanTask` checks variants, just like exercises from the material.
-6. At the end, `finish_session` saves the exercise like any other (stars, flashcards, level at most one level different) and a short summary for the parents.
+6. At the end, `finish_session` saves the exercise like any other (stars, learning states) and a short summary for the parents.
 7. If Claude does not answer or Claude Code is missing, the page shows this. The child can carry on practising without Ibis, and «Fertig für heute» (done for today) saves what is already done.
 
 During an exercise:
@@ -832,7 +889,7 @@ flowchart LR
    - The parents' profile has an overview by subject and topic. The query `GetMaterialOverview` builds it from the repositories; the grouping, solve rate and fallback names are in `domain/material/materialOverview.ts`.
    - For adults (mode «Erwachsene», adults), the main process approves the result itself at once. Without a matching subject it creates one (Claude's suggestion, otherwise the first topic); a subject with the same name is reused.
 8. **Practice.** On the **Üben** (practice) page, Ibis (Claude) leads through the exercise (see [Practice with Ibis](#practice-with-ibis)).
-   - Without Claude the child practises alone: the main process chooses the exercises (`StartPractice`: `pickTasks` around the level, or the due flashcards), checks every answer (`SubmitAnswer`), and counts stars, level and flashcards at the end (`FinishPractice`).
+   - Without Claude the child practises alone: the main process chooses the exercises (`StartPractice`, from the [round](#learning-methods) of the scope), checks every answer (`SubmitAnswer`), and counts stars and learning states at the end (`FinishPractice`).
    - The page only shows the screen it gets back (`shared/views/practice.ts`).
 
 ## Subjects and topics
@@ -847,7 +904,7 @@ flowchart LR
   T1 --> C["inside (topicId):<br/>Material · Words · Exercises · Sheets<br/>Key words: place value, rounding …"]
 ```
 
-Why topics: Ibis no longer has to read everything of a subject and decide for itself what belongs together. An exercise, a sheet or new exercises that start on the page of a topic stay in this topic (`practiceStart` with `topicId`; `list_tasks` and `list_due_words` then show only this topic).
+Why topics: Ibis no longer has to read everything of a subject and decide for itself what belongs together. An exercise, a sheet or new exercises that start on the page of a topic stay in this topic (`practiceStart` with `topicId`; `next_round` and `list_tasks` then show only this topic).
 
 ### Changing topics
 
@@ -902,7 +959,7 @@ New material never links itself to a goal. If its topic is not at the goal, Ibis
 
 What a step practises is its **learning area** (`practiceScope` in `domain/topics/scope.ts`): its topic, otherwise the topics of its goal, otherwise the whole subject.
 
-- Practising with Ibis, alone, on paper, and `list_tasks`/`list_due_words` with `stepId` all ask the same area.
+- Practising with Ibis, alone, on paper, and `next_round`/`list_tasks` with `stepId` all ask the same area.
 - A goal only practises topics of its subject (`practiceScope`).
 - `inScope(topics, scope, item, kind)` is the one check for words and tasks. The practice keeps its limit (`PracticeInfo.limit`).
 - `scopeEnough` tells whether the area is enough for a way (sheet, screen, flashcards, mixed).
@@ -994,7 +1051,7 @@ A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
 - A limit that matches nothing, or a part of it that matches nothing, is refused (`checkLimit` in `domain/topics/resolveScope.ts`). Ibis reports a gap; the app never widens it to the topic.
 - New words from the child and a change of subject drop the resolution (`Goal.scopeAfter`). A change of topics keeps it only if it still holds everything it names; otherwise it is open again.
 - An edit without `scope` (title, date, aim) leaves the limit as it is. Why: only a change of the scope may reopen it, so the resolution never widens by itself.
-- Two goals may share words or tasks. Why: learning state (cards, sessions, levels) lives on the content, never on the goal, so practising once counts for both.
+- Two goals may share words or tasks. Why: learning state lives on the content (ADR-017), never on the goal, so practising once counts for both.
 - Migration v9 moves `topicIds` into `scope.topicIds` and the old free lines (`topics`) into an open `scope.limit.text`, so Ibis resolves them.
 - Migration v9 also moves «kann ich / unsicher / neu» kept under a free line to the id of the topic the line names; levels under other lines go.
 - `update_goal` without `scope.topicIds` keeps the goal's topics. Why: the form sends only what changed, so a topic added meanwhile stays.
@@ -1019,7 +1076,7 @@ Repeating an exercise:
 What Ibis hears about an exercise:
 
 - At the start, at the end, in `lastSessions` (`practised`) and after an exercise alone, the text comes from `scopeText` (`application/topics/scopeText.ts`): goal and topics by name, the same as what is practised, even if the child chose «whole subject».
-- `get_learner` counts, in the subject of the exercise, only its area, like `list_tasks` and `list_due_words`.
+- `get_learner` counts, in the subject of the exercise, only its area, like `next_round` and `list_tasks`.
 
 Sheets and topics:
 

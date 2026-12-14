@@ -85,7 +85,6 @@ export class SubjectList extends Entity {
       book: String(input.book ?? '')
         .trim()
         .slice(0, 60),
-      level: 1,
       stumblingBlocks: [],
       material: 0,
       ...(fromMaterial ? { fromMaterial: true } : {}),
@@ -117,16 +116,5 @@ export class SubjectList extends Entity {
 
   remove(id: string): void {
     this.#subjects = this.#subjects.filter((s) => s.id !== id);
-  }
-
-  setLevel(subjectId: string, level: number, sessionId?: string): void {
-    const subject = this.#subjects.find((s) => s.id === subjectId);
-    if (!subject) return;
-    subject.level = level;
-    if (sessionId !== undefined) subject.levelSession = sessionId;
-  }
-
-  levelMovedBy(subjectId: string, sessionId: string): boolean {
-    return this.#subjects.find((s) => s.id === subjectId)?.levelSession === sessionId;
   }
 }

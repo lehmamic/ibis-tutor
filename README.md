@@ -148,14 +148,14 @@ Contents of the data folder:
 | `settings.json` | settings |
 | `deleted/` | deleted profiles |
 | `claude-plugin/` | the copied skills |
-| `kids/<id>/` | one folder per child: `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
+| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
 ## Parents profile and settings
 
 The parents have their own profile.
 
 - Choose it in the profile menu at the bottom left like a child; the app then asks for the password.
-- It has its own tabs: **Kinder** (children: create, edit, delete), **Freigaben** (approvals, for all children), **Material**, **Fortschritt** (progress) and **Einstellungen** (settings).
+- It has its own tabs: **Kinder** (children: create, edit, delete), **Freigaben** (approvals, for all children), **Fächer** (subjects: mission, learning method per topic, learning record, glossary, sources), **Material**, **Fortschritt** (progress) and **Einstellungen** (settings).
 - After 15 minutes without a parents action it closes again.
 
 | Setting | Effect |
@@ -478,6 +478,7 @@ Shipped migrations are never changed.
 | v7 | Material holds a list of files | 1.0.0-alpha.5 |
 | v8 | The profile says `about` instead of `goal`; topics keep the objectives of approved material | 1.0.0-alpha.6 |
 | v9 | Goals keep their topics and the old free lines in a scope (`scope.topicIds`, `scope.limit.text`) | 1.0.0-alpha.7 |
+| v10 | Words and tasks share one learning state per item in `learning.json` (before: `flashcards.json` for words only); subjects have no level any more | 1.0.0-alpha.8 |
 
 ## Structure
 

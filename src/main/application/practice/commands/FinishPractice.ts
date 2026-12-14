@@ -10,7 +10,6 @@ const schema = z.object({
   kidId,
   kind: practiceKind,
   summary: text(600),
-  level: z.number().int().min(1).max(5).optional(),
   recovered: z.boolean().optional().default(false),
   startedAt: filledText(40),
 });
@@ -33,7 +32,6 @@ export class FinishPracticeCommandHandler implements RequestHandler<Input, Pract
     if (!practice || practice.isDone || (input.startedAt && practice.info.startedAt !== input.startedAt)) return null;
     return finishPractice(this.deps, practice, {
       summary: input.summary || undefined,
-      level: input.kind === 'ibis' ? input.level : undefined,
       recovered: input.recovered,
     });
   }

@@ -34,6 +34,7 @@ Use cases and events:
 
 Rules that guard the rules:
 
+- Code outside `src/main/application/methods/nextRound.ts` chooses what the child practises next, or code outside `recordAnswers.ts` changes a learning state (ADR-017, ADR-018).
 - An entry is added to `test/architecture/exceptions.ts`. The list may only shrink (`docs/architecture.md`, "Architecture rules").
 - A changed or removed entry in `test/architecture/migrations.lock.json` or `test/architecture/formats.lock.json`. Only new keys may appear; a changed `formats` checksum needs a new migration.
 - An accepted ADR is changed in substance instead of being superseded by a new one.

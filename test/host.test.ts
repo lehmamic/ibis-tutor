@@ -41,7 +41,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
 ]);
 
 type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };

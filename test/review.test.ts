@@ -38,7 +38,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
 ]);
 await storage.writeKidFile(
   KID,
@@ -128,11 +128,7 @@ test('I2: starting a new practice saves the answers of the one before', async ()
 test('I3+I4: a check without usable answers fails, and the sheet can be given back again', async () => {
   const sheets = await import('./fakes/sheets.ts');
   const check = await import('./fakes/sheets.ts');
-  const sheet = await sheets.createWorksheet(
-    KID,
-    { subject: 'ma', title: 'B', taskIds: ['t-0', 't-1', 't-2', 't-3'] },
-    async () => Buffer.from(''),
-  );
+  const sheet = await sheets.createWorksheet(KID, { subject: 'ma', title: 'B', count: 4 }, async () => Buffer.from(''));
   assert.throws(() => check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 9, read: '1' }] }), /keine Antworten/);
   const items = check.mergeCheck(sheet, { code: sheet.code, items: [{ n: 1, read: '1' }] });
   assert.deepEqual(

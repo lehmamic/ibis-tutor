@@ -1,7 +1,5 @@
-import { daysBetween } from '../../../shared/contracts/dates.ts';
 import type { QuestionPart } from '../../domain/content/types.ts';
 import type { Session } from '../../domain/kids/types.ts';
-import { dueWords } from '../../domain/progress/flashcards.ts';
 import { inScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, PracticeScope, ScopeItem, TopicProps } from '../../domain/topics/types.ts';
@@ -21,14 +19,10 @@ export type ListedTask = {
   wrong?: number;
 };
 
-export type TaskList = { subjectLevel: number; topics: string[]; tasks: ListedTask[]; total: number };
-
-export type DueWord = { id: string; german: string; box: number | null; last: string | null };
+export type TaskList = { topics: string[]; tasks: ListedTask[]; total: number };
 
 export const MAX_TASKS = 60;
 export const DEFAULT_TASKS = 30;
-export const MAX_WORDS = 30;
-export const DEFAULT_WORDS = 10;
 
 export const plainText = (q: QuestionPart[]): string => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');
 
@@ -70,7 +64,6 @@ export function listTasks(
     (t) => (!filter.topic || t.topic === filter.topic) && (!filter.level || t.level === filter.level),
   );
   return {
-    subjectLevel: subject.level,
     topics: [...new Set(own.map((t) => t.topic))],
     tasks: list.slice(0, filter.limit).map((t) => ({
       id: t.id,
@@ -87,28 +80,4 @@ export function listTasks(
     })),
     total: list.length,
   };
-}
-
-export function listDueWords(
-  content: PracticeContent,
-  topics: readonly TopicProps[],
-  subjectId: string,
-  today: string,
-  limit: number,
-  scope?: PracticeScope,
-): DueWord[] {
-  const inTopic = scopeFilter(topics, scope, 'word');
-  const due = dueWords(
-    content.words.filter((w) => w.subject === subjectId && inTopic(w)),
-    content.cards,
-    today,
-    limit,
-    daysBetween,
-  );
-  return due.map((w) => ({
-    id: w.id,
-    german: w.question,
-    box: content.cards[w.id]?.box ?? null,
-    last: content.cards[w.id]?.last ?? null,
-  }));
 }

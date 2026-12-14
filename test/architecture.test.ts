@@ -371,7 +371,7 @@ test('the raw read check catches a reader that is no repository and a stale name
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('the window reads the plan and the flashcards only through views', () => {
+test('the window reads the plan and the learning state only through views', () => {
   assert.deepEqual(checkRendererReadsViews(path.join(ROOT, 'src', 'renderer', 'src')), []);
 });
 
@@ -385,9 +385,9 @@ test('the view read check catches a raw read of the plan and lets other files pa
     'store.tsx',
     "const plan = await ibis.read(kidId, 'plan.json', []);\nconst p = ibis.read(kidId, 'profile.json', null);\n",
   );
-  put('pages/Words.tsx', 'const cards = ibis.read(\n  kid.id,\n  "flashcards.json",\n  {},\n);\n');
+  put('pages/Words.tsx', 'const states = ibis.read(\n  kid.id,\n  "learning.json",\n  {},\n);\n');
   assert.deepEqual(checkRendererReadsViews(dir).sort(), [
-    'pages/Words.tsx: reads flashcards.json raw; take the plan view or the topic stats (renderer-reads-views)',
+    'pages/Words.tsx: reads learning.json raw; take the plan view or the topic stats (renderer-reads-views)',
     'store.tsx: reads plan.json raw; take the plan view or the topic stats (renderer-reads-views)',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });

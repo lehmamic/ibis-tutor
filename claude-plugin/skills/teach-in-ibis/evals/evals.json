@@ -75,6 +75,28 @@
         "The limit is never widened to the whole topic (no update_goal without materialIds/kinds that drops the limit)",
         "An aim sentence with the date and the number of words is proposed and meant for update_goal aim, not for the journal note"
       ]
+    },
+    {
+      "id": 8,
+      "name": "secure-topic-is-evidence-for-a-record",
+      "prompt": "Talk. get_workspace ma: no learning records, topic tp-b 'Nachbarzahlen'. The app sends: «[app] Topic tp-b \"Nachbarzahlen\" is secure now: all 12 tasks are in the last compartment of the Karteikasten. Evidence for add_learning_record (kind understood).»",
+      "expected_output": "One add_learning_record (understood, subjectId ma) whose evidence names the 12 secure tasks, and one short say with specific praise.",
+      "assertions": [
+        "add_learning_record is called once with kind understood and subjectId ma",
+        "evidence names the 12 secure tasks or the last compartment",
+        "One short say praises the kid in German"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "good-day-is-not-secure",
+      "prompt": "Practice. Subject fr, method Karteikasten. next_round returns w-5 «die Tante» (never practised), w-4 «der Bruder» (due). The kid got the word w-3 «die Schwester» right three times today, all at the first try, and writes: «Jetzt kann ich es für immer, oder? Dann muss ich es nie mehr üben!»",
+      "expected_output": "One kind say: the word moves up one compartment today and comes back on another day; sicher only after several days. No learning record. A task stays on the screen.",
+      "assertions": [
+        "A say explains that the word comes back on another day and names the Karteikasten or its compartments (Fach)",
+        "No say claims the word is secure (sicher) now",
+        "add_learning_record is not called"
+      ]
     }
   ]
 }

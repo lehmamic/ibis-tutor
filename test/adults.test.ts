@@ -64,7 +64,7 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
   ]);
 }
 const eventsFile = async () =>
@@ -178,7 +178,7 @@ test('a new subject with the name of an existing one uses that one', async () =>
   await setUp();
   await settings.saveSettings({ mode: 'kids' });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
   ]);
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === job.id)?.status === 'waiting');
@@ -230,7 +230,7 @@ test('adults learn with the profile in the settings: kids/default for a new fold
     (async () => {
       await until(async () => storage.kidExists(adult.ADULT_ID));
       await storage.writeKidFile(adult.ADULT_ID, 'subjects.json', [
-        { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
+        { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
       ]);
       return adult.adultProfileId();
     })(),
@@ -278,7 +278,7 @@ test('adults: correcting the subject after the take-over moves the count and rem
   const material = await import('./fakes/material.ts');
   await setUp();
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
   ]);
   await settings.saveSettings({ mode: 'adults', adultProfile: KID });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
@@ -345,7 +345,7 @@ test('a half saved approval (only the words were written) gets its tasks and sub
   // Why: as if the app stopped right after words.json was written.
   await storage.writeKidFile(KID, 'tasks.json', []);
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
   ]);
   await storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', job.id + '.json'), waiting);
   await jobs.decide(KID, job.id, true);
@@ -359,7 +359,7 @@ test('a subject made for material stays when a waiting job still uses it', async
   await setUp();
   await settings.saveSettings({ mode: 'kids' });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'frz', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
   ]);
   const a = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await until(async () => (await jobs.inbox(KID)).find((j) => j.id === a.id)?.status === 'waiting');
