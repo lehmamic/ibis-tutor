@@ -150,7 +150,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'next_round',
-    "What the kid should practise next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). stepId, goalId or topicId: only what that step or goal practises (inside the goal's limit), or that topic. Use it to tell the kid what is next and before create_worksheet.",
+    "What the kid should practise next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). stepId, goalId or topicId: only what that step or goal practises (inside the goal's limit), or that topic; topicId together with goalId: only that topic, still inside the goal's limit. Items that fit the step's focus come first. Use it to tell the kid what is next and before create_worksheet.",
     nextRoundArgs,
     (args) => ibis.send(GetNextRoundQuery, { ...args, ...own }),
   );

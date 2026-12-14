@@ -351,6 +351,18 @@ The rules of the Karteikasten:
 | Wrong | back to compartment 1 |
 | Order of a round | compartment 1 (missed, then never practised or longest ago, easy first), then what is due, then filled up from the lowest compartment |
 
+The order of a round (`buildRound`). The scope decides what can be in it, the method what is wanted now, and the focus of a plan step only who goes first:
+
+1. Items the method wants now, in the focus.
+2. Other items the method wants now.
+3. Items `'filled up'`, in the focus first.
+
+- Within each part the order of the methods stays; with several methods in one scope they take turns.
+- An item that was just shown waits until three others were shown (`REPEAT_GAP`).
+- A round is full as long as its scope holds enough items. The focus never shortens it.
+
+The scope of a step, a goal and a topic comes from one function, `askedScope` in `application/topics/scopeFor.ts`, for `next_round`, `list_tasks` and worksheets. A topic narrows the scope of a goal and never lifts its limit.
+
 Which method a topic has (`Topic.method`, `Topic.methodBy`):
 
 - Ibis sets it with `propose_method` (`ProposeMethod`). It takes effect at once.

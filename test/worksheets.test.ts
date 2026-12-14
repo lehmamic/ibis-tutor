@@ -3,7 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { CreateIbisWorksheetCommand } from '../src/main/application/ibis/commands/CreateIbisWorksheet.ts';
+import { GetNextRoundQuery } from '../src/main/application/ibis/queries/GetNextRound.ts';
 import type { Task } from '../src/shared/views/content.ts';
+import { ibisWorld, KID as KID_IN_MEMORY } from './fakes/ibis.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-sheets-');
@@ -192,7 +195,7 @@ test('a practice test sheet has no hints and shows the time', () => {
   assert.match(html, /Probeprüfung/);
 });
 
-test('without Ibis, a sheet for a plan step is picked by the fixed rule', async () => {
+test('without Ibis, a sheet for a plan step is the next round with its focus first', async () => {
   await storage.writeKidFile(KID, 'plan.json', [
     {
       id: 's-1',
@@ -207,8 +210,12 @@ test('without Ibis, a sheet for a plan step is picked by the fixed rule', async 
   ]);
   const sheet = await sheets.fallbackWorksheet(KID, { stepId: 's-1' }, print);
   assert.equal(sheet.stepId, 's-1');
-  assert.ok(sheet.tasks.length >= 4);
-  assert.ok(sheet.tasks.every((t) => t.topic === 'Stellenwerte'));
+  assert.equal(sheet.tasks.length, 10, 'the focus never shortens the sheet');
+  assert.deepEqual(
+    sheet.tasks.map((t) => t.topic),
+    [...Array(6).fill('Stellenwerte'), ...Array(4).fill('Nachbarzahlen')],
+    'the focus comes first',
+  );
 });
 
 test('a free sheet for a goal without topics: mixed over the whole subject', async () => {
@@ -848,4 +855,45 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'tasks.json', tasks);
   await storage.writeKidFile(KID, 'plan.json', []);
+});
+
+test('a sheet holds the same items in the same order as next_round for the same step, goal and topic', async () => {
+  const w = ibisWorld();
+  const item = (n: number): Task =>
+    task(n, {
+      subject: 'fr',
+      level: 1 + (n % 3),
+      topicId: n % 2 ? 'tp-a' : 'tp-b',
+      ...(n % 4 < 2 ? { materialId: 'm-1' } : {}),
+    });
+  const tasks = Array.from({ length: 24 }, (_, i) => item(i + 1));
+  w.record.content = { ...w.record.content, tasks: tasks as never, words: [] };
+  w.content.repository.tasks = tasks;
+  const { goals, plan } = w.goals.of(KID_IN_MEMORY);
+  goals[0].scope = { topicIds: ['tp-a', 'tp-b'], limit: { text: 'nur Blatt 1', materialIds: ['m-1'] } };
+  plan[0].focus = ['Stellenwerte'];
+  const itemsOf = async (ask: { stepId?: string; goalId?: string; topicId?: string }) => {
+    const round = await w
+      .as('ibis')
+      .send(GetNextRoundQuery, { kidId: KID_IN_MEMORY, subjectId: 'fr', limit: 5, ...ask });
+    const made = await w.tool(CreateIbisWorksheetCommand, { subject: 'fr', count: 5, ...ask });
+    return {
+      round: round.map((i) => ('taskId' in i ? i.taskId : i.wordId)),
+      sheet: w.worksheets.files.get(made.id)!.tasks.map((t) => t.id),
+    };
+  };
+  for (const ask of [
+    { stepId: 's-1' },
+    { goalId: 'g-1' },
+    { topicId: 'tp-a' },
+    { goalId: 'g-1', topicId: 'tp-a' },
+    { stepId: 's-1', topicId: 'tp-a' },
+  ]) {
+    const { round, sheet } = await itemsOf(ask);
+    assert.equal(round.length, 5);
+    assert.deepEqual(sheet, round, JSON.stringify(ask));
+  }
+  const limited = await itemsOf({ goalId: 'g-1', topicId: 'tp-a' });
+  const allowed = tasks.filter((t) => t.topicId === 'tp-a' && t.materialId === 'm-1').map((t) => t.id);
+  assert.ok(limited.round.every((id) => allowed.includes(id)));
 });

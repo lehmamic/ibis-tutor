@@ -6,6 +6,7 @@ import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/t
 import { canonical } from '../../domain/topics/Topic.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
+import { askedScope } from '../topics/scopeFor.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 
 export const SHEET_ROUND = 10;
@@ -46,24 +47,9 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   const subject = subjects.byId(input.subject);
   if (!subject) throw new Error('Unknown subject: ' + input.subject);
   const topics = book.list();
+  const scope = askedScope({ topics, goals, subjectId: subject.id }, input);
   const step = input.stepId ? goals.step(input.stepId)?.state : undefined;
-  if (input.stepId && !step) throw new Error('Unknown step: ' + input.stepId);
-  const goalId = step?.goalId ?? input.goalId;
-  const goal = goalId ? goals.goal(goalId)?.state : undefined;
-  if (goalId && goal?.subject !== subject.id)
-    throw new Error(`Goal ${goalId} is not a goal of subject ${subject.id}. Use a goalId from get_overview.`);
-  const outer = input.wholeSubject ? WHOLE_SUBJECT : practiceScope(topics, step, goal);
-  const of = step ? `Step ${step.id}` : goal ? `Goal ${goal.id}` : `Subject ${subject.id}`;
-  const given = input.topicId ? canonical(topics, input.topicId) : undefined;
-  if (input.topicId && (!given || given.subject !== subject.id))
-    throw new Error(
-      `Unknown topic ${input.topicId} for subject ${subject.id}. Use a topic id of this subject from get_overview, or leave topicId out.`,
-    );
-  if (given && !inTopics(topics, outer.topicIds, given.id))
-    throw new Error(
-      `${of} practises the topics [${outer.topicIds.join(', ')}], not ${given.id}. Leave topicId out or use one of them.`,
-    );
-  const scope = given && !step ? { ...outer, topicIds: [given.id] } : outer;
+  const goalId = goals.goal(step ? step.goalId : input.goalId)?.id;
   const round = nextRound(
     { methods: deps.methods, topics, content, states: learning.states, today: deps.clock.today() },
     { subjectId: subject.id, scope, step, count: input.count ?? (input.test ? TEST_ROUND : SHEET_ROUND) },

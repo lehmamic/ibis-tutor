@@ -3,19 +3,28 @@ import type { ItemStates, RoundPick } from './types.ts';
 
 export type RoundEntry = RoundPick & { method: { id: string; name: string } };
 
-export type RoundAsk = { today: string; count: number; recent?: readonly string[] };
+export type RoundAsk = {
+  today: string;
+  count: number;
+  recent?: readonly string[];
+  focused?: ReadonlySet<string>;
+};
 
 export const REPEAT_GAP = 3;
 
 export function buildRound(groups: readonly MethodItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
-  const recent = [...new Set((ask.recent ?? []).slice(-REPEAT_GAP))];
-  const count = ask.count + recent.length;
   const picks = groups.map(({ method, items }) =>
     method
-      .next(items, states, { today: ask.today, count })
+      .next(items, states, { today: ask.today, count: items.length })
       .map((pick): RoundEntry => ({ ...pick, method: { id: method.id, name: method.name } })),
   );
-  return withGap(inTurns(picks), ask.recent ?? []).slice(0, ask.count);
+  return withGap(wantedFirst(inTurns(picks), ask.focused), ask.recent ?? []).slice(0, ask.count);
+}
+
+// Why filled-up items stay last even in the focus: else the same few focused items would come first in every round.
+function wantedFirst(entries: readonly RoundEntry[], focused: ReadonlySet<string> = new Set()): RoundEntry[] {
+  const turn = (e: RoundEntry) => (e.reason === 'filled up' ? 2 : 0) + (focused.has(e.id) ? 0 : 1);
+  return [...entries].sort((a, b) => turn(a) - turn(b));
 }
 
 function inTurns<T>(lists: readonly (readonly T[])[]): T[] {

@@ -14,8 +14,13 @@ const TODAY = '2026-12-14';
 const toolbox = new MethodToolbox([new FlashcardBox(daysBetween), sampleMethod]);
 const topics = [topic('tp-a'), topic('tp-b', 'fr', { method: sampleMethod.id })];
 const item = (id: string, topicId = 'tp-a'): LearningItem => ({ id, kind: 'task', level: 1, topicId });
-const round = (items: LearningItem[], count: number, states: ItemStates = {}, recent: string[] = []) =>
-  buildRound(byMethod(items, topics, toolbox), states, { today: TODAY, count, recent });
+const round = (
+  items: LearningItem[],
+  count: number,
+  states: ItemStates = {},
+  recent: string[] = [],
+  focused: string[] = [],
+) => buildRound(byMethod(items, topics, toolbox), states, { today: TODAY, count, recent, focused: new Set(focused) });
 const ids = (...args: Parameters<typeof round>) => round(...args).map((e) => e.id);
 
 test('a scope with two methods takes turns and every entry names its method', () => {
@@ -49,4 +54,30 @@ test('fewer items than asked give a shorter round without doubles, and the same 
   assert.deepEqual(ids(items, 8), ['a', 'b']);
   assert.deepEqual(round(items, 8), round(items, 8));
   assert.deepEqual(round([], 8), []);
+});
+
+const RESTING = { box: 2, streak: 0, last: TODAY, counted: TODAY };
+
+test('the focus goes first among what is wanted, also from far back, and the rest fills the round', () => {
+  const items = Array.from({ length: 12 }, (_, i) => item(`i${i + 1}`));
+  assert.deepEqual(ids(items, 4, {}, [], ['i11', 'i12']), ['i11', 'i12', 'i1', 'i2']);
+});
+
+test('filled-up items stay last even in the focus, and go first among themselves', () => {
+  const states: ItemStates = { a: RESTING, b: RESTING };
+  const items = ['a', 'b', 'c', 'd'].map((id) => item(id));
+  assert.deepEqual(ids(items, 4, states, [], ['b']), ['c', 'd', 'b', 'a']);
+});
+
+test('the gap after a missed item holds with a focus', () => {
+  const missed: ItemStates = { a: { box: 1, streak: 0, last: TODAY, missed: true } };
+  const items = ['a', 'b', 'c', 'd', 'e'].map((id) => item(id));
+  assert.deepEqual(ids(items, 5, missed, ['a'], ['a']), ['b', 'c', 'd', 'a', 'e']);
+});
+
+test('with two methods, what one wants comes before what the other fills up with, the focus first', () => {
+  const states: ItemStates = { a1: RESTING, a2: RESTING };
+  const items = [item('a1'), item('a2'), item('b1', 'tp-b'), item('b2', 'tp-b')];
+  assert.deepEqual(ids(items, 4, states), ['b2', 'b1', 'a1', 'a2']);
+  assert.deepEqual(ids(items, 4, states, [], ['b1', 'a2']), ['b1', 'b2', 'a2', 'a1']);
 });

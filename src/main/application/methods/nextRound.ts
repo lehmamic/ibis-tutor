@@ -8,7 +8,6 @@ import type { ItemStates, LearningItem } from '../../domain/methods/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import type { ItemKind, PracticeScope, TopicProps } from '../../domain/topics/types.ts';
-import { SHEET_TASKS } from '../../domain/worksheets/Worksheet.ts';
 import { type LearningContent, taskItem, wordItem } from './learningItems.ts';
 import { answeredTopics } from './recordAnswers.ts';
 
@@ -47,6 +46,7 @@ export function nextRound(source: RoundSource, request: RoundRequest): RoundItem
     today: source.today,
     count: request.count,
     recent: request.recent,
+    focused: new Set(tasks.filter((t) => fitsFocus(t.topic, request.step?.focus ?? [])).map((t) => t.id)),
   }).map((entry) => ({ ...entry, ...byId.get(entry.id)! }));
 }
 
@@ -60,11 +60,10 @@ export function roundHolds(source: PoolSource, request: PoolRequest): number {
 
 function roundPool({ topics, content }: PoolSource, request: PoolRequest): LearningContent {
   const { subjectId, scope = WHOLE_SUBJECT, step } = request;
-  const only = step?.kind === 'flashcards' ? 'word' : request.only;
+  const only = request.only ?? (step?.kind === 'flashcards' ? 'word' : undefined);
   const words = only === 'task' ? [] : scopeItems(topics, subjectId, scope, content.words, 'word');
   const tasks = only === 'word' ? [] : scopeItems(topics, subjectId, scope, content.tasks, 'task');
-  const focused = tasks.filter((t) => fitsFocus(t.topic, step?.focus ?? []));
-  return focused.length >= SHEET_TASKS.min ? { tasks: focused, words: [] } : { tasks, words };
+  return { tasks, words };
 }
 
 // Why loosely: the topics of goals and of tasks are written by different people.

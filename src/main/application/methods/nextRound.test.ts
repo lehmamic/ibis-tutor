@@ -41,17 +41,23 @@ test('the scope, the kind and a step with flashcards narrow the round', () => {
   assert.deepEqual(ids({ step: { kind: 'flashcards', focus: [] } }), ['w-1', 'w-2', 'w-b']);
 });
 
-test('the focus of a step narrows the tasks only when at least four match', () => {
+test('the focus of a step brings its tasks first and never shortens the round', () => {
   const s = source();
   const request = { subjectId: 'fr', step: { kind: 'practice', focus: ['Verben'] } };
-  const verbs = ['v-1', 'v-2', 'v-3'].map((id) => task(id, { topic: 'Verben auf -er' }));
-  const with3 = { ...s, content: { ...s.content, tasks: [...s.content.tasks, ...verbs] } };
-  assert.equal(roundHolds(with3, request), 9);
-  const with4 = { ...s, content: { ...s.content, tasks: [...with3.content.tasks, task('v-4', { topic: 'Verben' })] } };
-  assert.deepEqual(
-    nextRound(with4, { ...request, count: 10 }).map((item) => item.id),
-    ['v-1', 'v-2', 'v-3', 'v-4'],
-  );
+  const withVerbs = (n: number) => {
+    const verbs = Array.from({ length: n }, (_, i) => task(`v-${i + 1}`, { topic: 'Verben auf -er' }));
+    return { ...s, content: { ...s.content, tasks: [...s.content.tasks, ...verbs] } };
+  };
+  const first = (n: number, count: number) => nextRound(withVerbs(n), { ...request, count }).map((item) => item.id);
+  assert.equal(roundHolds(withVerbs(4), request), 10);
+  assert.equal(first(4, 8).length, 8);
+  assert.deepEqual(first(4, 8).slice(0, 5), ['v-1', 'v-2', 'v-3', 'v-4', 'w-1']);
+  assert.deepEqual(first(1, 2), ['v-1', 'w-1'], 'one is enough to go first');
+  assert.equal(first(4, 20).length, 10, 'the whole subject stays in the round');
+});
+
+test('what is asked for wins over the kind of the step', () => {
+  assert.deepEqual(ids({ only: 'task', step: { kind: 'flashcards', focus: [] } }), ['t-easy', 't-other', 't-hard']);
 });
 
 test('a missed item comes first, due ones next, and a full round is filled up with items that still rest', () => {

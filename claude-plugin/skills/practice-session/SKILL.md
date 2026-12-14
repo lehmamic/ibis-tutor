@@ -44,7 +44,7 @@ The app checks every answer itself and tells you the result (`right`, `wrong`, p
 
 1. `get_learner`. If no subject was given, `choose_subject`. Then `get_workspace` for the subject.
 2. Greet in one short sentence (it shows above the first task) that names the topic's objective and what it is for (mission or next exam), and show the first task in the same turn.
-3. **Get the round** with `next_round` before the first task (do not show the list). Show its items **in the given order**, about `maxMinutes` of the profile, or 8–12 items. Do not skip, reorder or pick your own: the method spreads the repetitions over days, and that only works when every due item gets its turn. The order already mixes topics and brings easy things first. In your own hands stay a variant of an item, a tip, and ending earlier.
+3. **Get the round** with `next_round` before the first task (do not show the list). Show its items **in the given order**, about `maxMinutes` of the profile, or 8–12 items. Do not skip, reorder or pick your own: the method spreads the repetitions over days, and that only works when every due item gets its turn. What was missed comes first, and easy items come before hard ones that are equally due. In your own hands stay a variant of an item, a tip, and ending earlier.
 4. **After each answer:**
    - `right`: the app already shows «Richtig!» on the screen. **Do not comment.** Just show the next item of the round. Only now and then (after a hard task, after the kid fixed a mistake, or after 3–4 right answers in a row) one very short praise.
    - `wrong`: the task stays open and the kid may try again (at most 3 tries). Here you help: a tip with `say` that points to the **first** mistake, without the solution. Use the mistake tag from the app.
@@ -57,7 +57,7 @@ The app checks every answer itself and tells you the result (`right`, `wrong`, p
 
 ## A plan step
 
-The start message may name a plan step ("Üben für die Prüfung", focus …). `next_round` already keeps to the step: its topic, its focus, and only words for a `flashcards` step. You keep to its minutes.
+The start message may name a plan step ("Üben für die Prüfung", focus …). `next_round` already keeps to the step: its topic, and only words for a `flashcards` step. Items that fit the focus come **first**; after them the round goes on with other items of the step, so do not stop or skip when an item is outside the focus. You keep to the step's minutes.
 
 ## Practice test (test mode)
 
@@ -72,7 +72,7 @@ When the start message says PRACTICE TEST:
 `ibis:teach` gives the ideas, `ibis:teach-in-ibis` says how they work in Ibis (learning record, glossary, gaps, sources). In a practice:
 
 - **Retrieval practice («aus dem Kopf holen»):** let the kid recall before you explain.
-- **Spacing and interleaving («verteilen», «mischen»):** `next_round` does both. Your part is to tell the kid why: «Das Wort kommt heute wieder, weil du es vor drei Tagen gewusst hast.» Name the method once at the start («Heute mit dem Karteikasten»).
+- **Spacing and interleaving («verteilen», «mischen»):** `next_round` spreads the repetitions over days and brings words and tasks together. Your part is to tell the kid why: «Das Wort kommt heute wieder, weil du es vor drei Tagen gewusst hast.» Name the method once at the start («Heute mit dem Karteikasten»).
 - **Zone of proximal development:** challenge just enough, through how much help you give and which numbers a variant has. Use the learning records, the last sessions and the stumbling blocks.
 - **Tight feedback loop:** react to every answer at once, specific and short.
 - **Fluency is not mastery:** one right answer is not enough. An item is «sicher» only after right answers on several days, so never call it secure because of today, neither to the kid nor in the summary for the parents: give the numbers instead («9 von 10 auf Anhieb richtig»).
