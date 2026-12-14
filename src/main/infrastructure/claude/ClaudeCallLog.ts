@@ -15,7 +15,7 @@ export type CallFinish = {
 export type ClaudeCall = {
   correlationId: string;
   turn(ok: boolean, durationMs: number): void;
-  event(): void;
+  event(event: Record<string, unknown>): void;
   end(finish: CallFinish): void;
 };
 
@@ -29,6 +29,9 @@ export const stderrTail = (stderr: string | undefined): string | undefined => {
   return tail || undefined;
 };
 
+const modelOf = (event: Record<string, unknown>): string | undefined =>
+  event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string' ? event.model : undefined;
+
 export function startCall(kind: string, model: string | undefined, logger: ILogger = appLogger): ClaudeCall {
   const correlationId = newId('claude');
   const started = Date.now();
@@ -36,13 +39,15 @@ export function startCall(kind: string, model: string | undefined, logger: ILogg
   logger.info('claude', 'call.started', base);
   let ended = false;
   let firstEventMs: number | undefined;
+  let resolvedModel: string | undefined;
   return {
     correlationId,
     turn(ok, durationMs) {
       logger.debug('claude', 'turn.finished', { ...base, ok, durationMs });
     },
-    event() {
+    event(event) {
       firstEventMs ??= Date.now() - started;
+      resolvedModel ??= modelOf(event);
     },
     end({ outcome, exitCode, signal, spawnCode, stderr }) {
       if (ended) return;
@@ -51,6 +56,7 @@ export function startCall(kind: string, model: string | undefined, logger: ILogg
         ...base,
         durationMs: Date.now() - started,
         ...(firstEventMs !== undefined ? { firstEventMs } : {}),
+        ...(resolvedModel ? { resolvedModel } : {}),
         exitCode: exitCode ?? null,
         outcome,
         ...(signal ? { signal } : {}),

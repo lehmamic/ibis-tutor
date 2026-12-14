@@ -44,12 +44,13 @@ const job = (over: Partial<Job>): Job => ({
 
 const material = (files: string[]) => ({ context: {}, files }) as unknown as MaterialPrompt;
 
-test('an avatar is drawn as a short call without tools, with its own time limit', async () => {
+test('an avatar is drawn as a short call without tools, with low effort and its own time limit', async () => {
   const { work, asked } = claudeWork(async () => ({ ok: true, text: '<svg viewBox="0 0 10 10"></svg>' }));
   const answer = await work.drawAvatar('a fox', '/data');
   assert.equal(answer.ok, true);
   assert.equal(asked[0].kind, 'avatar');
   assert.deepEqual(asked[0].tools, []);
+  assert.equal(asked[0].effort, 'low');
   assert.equal(asked[0].timeLimitMs, AVATAR_TIME_LIMIT_SECONDS * 1000);
 });
 
@@ -130,7 +131,7 @@ test('exercises name the topic in the instructions and pass on what Claude does'
   assert.deepEqual(steps, ['answer']);
 });
 
-test('every job call hands the job signal to Claude, so a cancel stops it', async () => {
+test('every job call hands the job signal to Claude, so a cancel stops it, and keeps the default effort', async () => {
   const kid = 'kim-signal';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
   const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
@@ -155,4 +156,5 @@ test('every job call hands the job signal to Claude, so a cancel stops it', asyn
       ['worksheetCheck', true],
     ],
   );
+  assert.ok(asked.every((task) => task.effort === undefined));
 });

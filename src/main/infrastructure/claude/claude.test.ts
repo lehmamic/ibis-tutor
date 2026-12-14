@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
-import type { ClaudeActivity } from '../../application/abstractions/IClaudeRunner.ts';
+import type { ClaudeActivity, ClaudeEffort } from '../../application/abstractions/IClaudeRunner.ts';
 import {
   askClaude,
   endProcess,
@@ -23,11 +23,13 @@ const FAKE_CLAUDE = `#!/bin/sh
 case "$FAKE_CLAUDE_MODE" in
   ok) echo '{"type":"result","is_error":false,"result":"<svg></svg>"}' ;;
   stream)
-    echo '{"type":"system","subtype":"init"}'
+    echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'
     echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/kid/material/a.jpg"}}]}}'
     echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'
     echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}'
     printf '%s' '{"type":"result","is_error":false,"result":"{\\"words\\":[]}"}' ;;
+  arguments) printf '{"type":"result","is_error":false,"result":"%s"}' "$(printf '%s ' "$@" | tr -d '"\\\\' | tr '\\n' ' ')" ;;
+  slowAfterInit) echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'; exec sleep 20 ;;
   error) echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
   crash) echo 'something broke' >&2; exit 3 ;;
@@ -52,6 +54,7 @@ async function ask(
     command?: string;
     folder?: string;
     onActivity?: (activity: ClaudeActivity) => void;
+    effort?: ClaudeEffort;
   } = {},
 ) {
   process.env.FAKE_CLAUDE_MODE = mode;
@@ -101,8 +104,17 @@ test(
       { type: 'answer' },
     ]);
     assert.equal(typeof logger.entries[1].fields!.firstEventMs, 'number');
+    assert.equal(logger.entries[1].fields!.resolvedModel, 'claude-sonnet-4-6');
   },
 );
+
+test('the effort of a task reaches Claude, and without one Claude decides', unixOnly, async () => {
+  const low = await ask('arguments', { effort: 'low' });
+  assert.match(low.answer.ok ? low.answer.text : '', / --model sonnet --effort low /);
+  const unset = await ask('arguments');
+  assert.match(unset.answer.ok ? unset.answer.text : '', / --model sonnet /);
+  assert.doesNotMatch(unset.answer.ok ? unset.answer.text : '', /--effort/);
+});
 
 test('an error result is a failure with its text', unixOnly, async () => {
   const { answer } = await ask('error');
@@ -135,6 +147,13 @@ test('a call that takes too long ends at the time limit', unixOnly, async () => 
   assert.equal(reasonOf(answer), 'timeout');
   assert.ok(tookMs < 2000, `took ${tookMs} ms`);
   assert.equal(logger.at('warn')[0].fields!.outcome, 'timeout');
+});
+
+test('a call that takes too long still logs the model that answered', unixOnly, async () => {
+  const { logger } = await ask('slowAfterInit', { timeLimitMs: 1000 });
+  const end = logger.at('warn')[0].fields!;
+  assert.equal(end.outcome, 'timeout');
+  assert.equal(end.resolvedModel, 'claude-sonnet-4-6');
 });
 
 test('a cancel ends the call at once and is logged calmly', unixOnly, async () => {
