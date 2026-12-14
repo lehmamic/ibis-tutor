@@ -11,7 +11,7 @@ const MODE_NOT_USED = 'belongs to a mode or script Ibis does not use';
 const FIGURES_ARE_DATA = 'figures are templates and values, not pictures from a script (ADR-015)';
 const CONTENT_FROM_THE_APP = 'tasks and worksheets come from approved material through the app';
 
-export const MATHS_LEFT_OUT: { modes: LeftOut; playbooks: LeftOut; scripts: LeftOut } = {
+export const MATHS_LEFT_OUT: { modes: LeftOut; playbooks: LeftOut; scripts: LeftOut; others: LeftOut } = {
   modes: {
     'worked-solution': 'a whole solution is shown by the app after the task',
     worksheet: CONTENT_FROM_THE_APP,
@@ -37,6 +37,10 @@ export const MATHS_LEFT_OUT: { modes: LeftOut; playbooks: LeftOut; scripts: Left
     'math_table.py': FIGURES_ARE_DATA,
     'math_manipulatives.py': FIGURES_ARE_DATA,
     'run_validation_suite.py': 'tests the maths skill itself, for its authors',
+  },
+  others: {
+    'README.md': 'describes the maths skill for people who install it',
+    LICENSE: 'the license of the maths skill, not an instruction',
   },
 };
 
@@ -145,7 +149,7 @@ export async function folders(dir: string): Promise<string[]> {
 export async function filesBelow(dir: string, leaveOut: string[] = []): Promise<string[]> {
   const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
   return entries
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
     .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
     .filter((file) => !leaveOut.some((folder) => file.startsWith(`${folder}/`)))
     .sort();
@@ -158,10 +162,11 @@ export const teachNames = async (dir: string): Promise<string[]> => [
 
 export const mathsNames = async (
   dir: string,
-): Promise<{ modes: string[]; playbooks: string[]; scripts: string[] }> => ({
+): Promise<{ modes: string[]; playbooks: string[]; scripts: string[]; others: string[] }> => ({
   modes: modesOf(await fs.readFile(path.join(dir, 'SKILL.md'), 'utf8')),
   playbooks: found(await filesBelow(path.join(dir, 'references')), 'playbooks in the maths skill'),
   scripts: found(await filesBelow(path.join(dir, 'scripts')), 'scripts in the maths skill'),
+  others: (await filesBelow(dir, ['references', 'scripts', 'agents', '.venv'])).filter((file) => file !== 'SKILL.md'),
 });
 
 export type Update = { skill: string; before: string; after: string };

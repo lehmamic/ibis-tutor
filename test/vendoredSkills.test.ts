@@ -80,7 +80,7 @@ test('modes, playbooks and scripts are found in every way our skills and prompts
   ]);
 });
 
-test('every mode, playbook and script of the maths skill is named by us or left out, and what we name exists', async () => {
+test('every mode, playbook, script and other file of the maths skill is named by us or left out, and what we name exists', async () => {
   const upstream = await mathsNames(path.join(vendoredDir, MATHS));
   const named = {
     modes: [...names(ownSkills, modesNamedInSkill), ...names(mainTexts, modesNamedInCode)],
@@ -92,8 +92,9 @@ test('every mode, playbook and script of the maths skill is named by us or left 
       modes: compareNames(named.modes, Object.keys(MATHS_LEFT_OUT.modes), upstream.modes),
       playbooks: compareNames(named.playbooks, Object.keys(MATHS_LEFT_OUT.playbooks), upstream.playbooks),
       scripts: compareNames(named.scripts, Object.keys(MATHS_LEFT_OUT.scripts), upstream.scripts),
+      others: compareNames([], Object.keys(MATHS_LEFT_OUT.others), upstream.others),
     },
-    { modes: NOTHING_OPEN, playbooks: NOTHING_OPEN, scripts: NOTHING_OPEN },
+    { modes: NOTHING_OPEN, playbooks: NOTHING_OPEN, scripts: NOTHING_OPEN, others: NOTHING_OPEN },
   );
 });
 

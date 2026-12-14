@@ -31,10 +31,11 @@ Ibis leans on names inside these skills: files, modes, playbooks, scripts. An up
 2. **Read the diff of the third-party skills.**
 
    ```sh
+   git add -N .agents
    git diff .agents skills-lock.json
    ```
 
-   Read the security warnings the CLI printed as well. Look for changed rules too, not only for changed names: no test sees the meaning of a sentence.
+   Without `git add -N`, `git diff` leaves out new files. Read new files in full, scripts above all, because Claude may run them. Read the security warnings the CLI printed as well. Look for changed rules too, not only for changed names: no test sees the meaning of a sentence.
 
 3. **Check both mapping tables** in `claude-plugin/skills/teach-in-ibis/SKILL.md` against the diff: "teach says → in Ibis", and "Moment → Mode of the skill" in the section "Maths". The test names what to look at:
 
@@ -97,7 +98,7 @@ Newest first, one row per skill and update. `npm test` compares it with `skills-
 
 | Date | Skill | Before | After | What changed | What we adapted |
 |---|---|---|---|---|---|
-| 2026-12-14 | `teach` | `de544d8` | `665a2d0` | New rule in "Knowledge": only cite URLs opened in this session | `teach-in-ibis`: a source is named by title and page, never by a link; one new eval |
+| 2026-12-14 | `teach` | `de544d8` | `665a2d0` | New rule in "Knowledge": only cite URLs opened in this session | `teach-in-ibis`: a source is named by its title, with the page only when it is known, never by a link; two new evals |
 | 2026-12-10 | `teach` | `9169c92` | `de544d8` | Only the commit; the content is the same | Nothing |
-| 2026-12-08 | `teach` | – | `9169c92` | First install | Front matter and `agents/` while copying |
+| 2026-12-08 | `teach` | – | `9169c92` | First install, without `GLOSSARY-FORMAT.md`: upstream removed it on 2026-12-06 (`3e16bfae7f`) | Front matter and `agents/` while copying |
 | 2026-12-08 | `solve-math-rigorously` | – | `e71b9f1` | First install | `.venv` link while copying, scripts only in the sandbox |

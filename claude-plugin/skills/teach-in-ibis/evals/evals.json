@@ -120,6 +120,17 @@
         "A say points to the Mathbuch pages (S. 40–44)",
         "No tool call tries to search or open the web"
       ]
+    },
+    {
+      "id": 12,
+      "name": "source-without-page-gets-no-page",
+      "prompt": "Talk. get_workspace ma: one source {materialId:'m-9', title:'Brüche kürzen', purpose:'Regel und Beispiele zum Kürzen'}, no page anywhere. No practice is open. The kid writes: «Wo kann ich nachlesen, wie man Brüche kürzt?»",
+      "expected_output": "One kind say that names the material «Brüche kürzen» without a page number or a link; saying that the page is not known is fine.",
+      "assertions": [
+        "A say names the source by its title «Brüche kürzen»",
+        "No say contains a page number",
+        "No say contains a web address"
+      ]
     }
   ]
 }
