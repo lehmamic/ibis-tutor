@@ -57,7 +57,8 @@ import type { Job } from '../../src/shared/views/material.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
-import { InMemoryFlashcardRepository, InMemorySessionRepository } from './sessions.ts';
+import { testMethods } from './methods.ts';
+import { InMemoryLearningStateRepository, InMemorySessionRepository } from './sessions.ts';
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
 import { topic } from './topics.ts';
@@ -132,7 +133,7 @@ export class InMemoryRunningPractices implements IRunningPractices {
 }
 
 export class InMemoryPracticeRecord implements IPracticeRecord {
-  content: PracticeContent = { subjects: [], tasks: [], words: [], cards: {} };
+  content: PracticeContent = { subjects: [], tasks: [], words: [], states: {} };
   readonly sessions: Session[] = [];
 
   async read(): Promise<PracticeContent> {
@@ -174,10 +175,10 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const practices = new InMemoryRunningPractices();
   const record = new InMemoryPracticeRecord();
   const sessions = new InMemorySessionRepository(record.sessions);
-  const flashcards = new InMemoryFlashcardRepository({
-    get: () => record.content.cards,
-    set: (cards) => {
-      record.content.cards = cards;
+  const learning = new InMemoryLearningStateRepository({
+    get: () => record.content.states,
+    set: (states) => {
+      record.content.states = states;
     },
   });
   const progress = new InMemoryProgressRepository();
@@ -198,7 +199,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     practices,
     record,
     sessions,
-    flashcards,
+    learning,
+    methods: testMethods,
     progress,
     goals: world.goals,
     topics: world.topics,
@@ -242,7 +244,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     practices,
     record,
     sessions,
-    flashcards,
+    learning,
     progress,
     subjects,
     practiceDeps,
@@ -319,7 +321,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
         w.goals,
         w.sessions,
         w.progress,
-        w.flashcards,
+        w.learning,
         w.content.repository,
         w.jobs,
         w.practices,
@@ -387,12 +389,12 @@ export function practiceWithPlan(stepKind = 'practice') {
   });
   w.record.content = {
     subjects: [
-      { id: 'fr', name: 'Französisch', level: 2 },
-      { id: 'ma', name: 'Mathe', level: 2 },
+      { id: 'fr', name: 'Französisch' },
+      { id: 'ma', name: 'Mathe' },
     ],
     tasks: [task('a1', 'tp-a'), task('a2', 'tp-a'), task('b1', 'tp-b'), task('b2', 'tp-b')],
     words: [],
-    cards: {},
+    states: {},
   };
   const send = w.mediator.send.bind(w.mediator);
   const question = (v: { task?: { question: unknown[] } } | null | undefined) => String(v?.task?.question[0]);

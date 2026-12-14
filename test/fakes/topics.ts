@@ -15,6 +15,10 @@ import {
   RenameTopicCommandHandler,
 } from '../../src/main/application/topics/commands/RenameTopic.ts';
 import {
+  SetTopicMethodCommand,
+  SetTopicMethodCommandHandler,
+} from '../../src/main/application/topics/commands/SetTopicMethod.ts';
+import {
   SetTopicStatusCommand,
   SetTopicStatusCommandHandler,
 } from '../../src/main/application/topics/commands/SetTopicStatus.ts';
@@ -29,8 +33,8 @@ import {
   GetTopicStatsQueryHandler,
 } from '../../src/main/application/topics/queries/GetTopicStats.ts';
 import type { TopicDeps } from '../../src/main/application/topics/TopicDeps.ts';
-import { FlashcardDeck } from '../../src/main/domain/progress/FlashcardDeck.ts';
-import type { Cards } from '../../src/main/domain/progress/flashcards.ts';
+import { LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
+import type { ItemStates } from '../../src/main/domain/methods/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import type { Task } from '../../src/shared/views/content.ts';
@@ -38,6 +42,7 @@ import type { Job } from '../../src/shared/views/material.ts';
 import { InMemoryContent } from './content.ts';
 import { goalDeps, LIVE_CONVERSATIONS, TODAY } from './goals.ts';
 import { FakeLocks, RecordingEventLog } from './goals.ts';
+import { testMethods } from './methods.ts';
 
 export const topic = (id: string, subject = 'fr', extra: Partial<TopicProps> = {}): TopicProps => ({
   id,
@@ -88,12 +93,13 @@ export function addMaterial(
 export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const world = goalDeps(options);
   const content = new InMemoryContent();
-  const cards: Cards = {};
+  const states: ItemStates = {};
   const deps: TopicDeps = {
     topics: world.topics,
     goals: world.goals,
     content: content.repository,
-    flashcards: { read: async (kidId) => FlashcardDeck.restore(kidId, cards) },
+    learning: { read: async (kidId) => LearningStates.restore(kidId, states) },
+    methods: testMethods,
     worksheets: content.worksheets,
     practices: content.practices,
     sessions: content.sessionRepository,
@@ -107,7 +113,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     new ContentFollowsTopicMerge(content.repository, content.jobRepository),
     new GoalsFollowTopicMerge(world.goals),
   ];
-  return { ...world, content, cards, topicDeps: deps, eventHandlers };
+  return { ...world, content, states, topicDeps: deps, eventHandlers };
 }
 
 export function topicMediator() {
@@ -119,6 +125,7 @@ export function topicMediator() {
     [
       register(AddTopicCommand, new AddTopicCommandHandler(deps)),
       register(RenameTopicCommand, new RenameTopicCommandHandler(deps)),
+      register(SetTopicMethodCommand, new SetTopicMethodCommandHandler(deps)),
       register(SetTopicStatusCommand, new SetTopicStatusCommandHandler(deps)),
       register(MergeTopicsCommand, new MergeTopicsCommandHandler(deps)),
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(deps)),

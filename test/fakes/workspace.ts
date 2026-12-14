@@ -8,6 +8,7 @@ import { NoteBook } from '../../src/main/domain/workspace/NoteBook.ts';
 import { SourceNotes } from '../../src/main/domain/workspace/SourceNotes.ts';
 import type { GlossaryTerm, Note, SourceNotesFile } from '../../src/main/domain/workspace/types.ts';
 import { OneFileSessions } from '../../src/main/infrastructure/persistence/OneFileSessions.ts';
+import { testMethods } from './methods.ts';
 import type { practiceWorld } from './practice.ts';
 
 type Aggregate<K extends string, T> = { takeEvents(): DomainEvent[]; toFiles(): Record<K, T> };
@@ -59,6 +60,7 @@ export function workspaceDeps(
   return {
     ...repos,
     topics: w.topics,
+    methods: testMethods,
     subjects: w.subjects,
     profiles,
     materials: w.content.materials,

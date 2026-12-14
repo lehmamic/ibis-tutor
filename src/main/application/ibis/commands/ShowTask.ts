@@ -34,7 +34,7 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, ShownTask> 
     const task = args.taskId
       ? content.tasks.find((t) => t.id === args.taskId && practice.allows(t, 'task', topics))
       : word && wordTask(word);
-    if (!task) throw new Error('Not found. Use an id from list_tasks or list_due_words.');
+    if (!task) throw new Error('Not found. Use an id from next_round or list_tasks.');
     const shown = putTask(practice, task);
     await showPractice(this.deps, kidId, running);
     return shown;

@@ -1,5 +1,6 @@
 import { shuffleChoices } from '../content/shuffleChoices.ts';
 import { Entity } from '../Entity.ts';
+import type { ItemAnswer } from '../methods/LearningStates.ts';
 import { inLimit, sameTopic } from '../topics/scope.ts';
 import {
   type ItemKind,
@@ -30,12 +31,6 @@ export const triesFor = (mode: PracticeMode): number => (mode === 'test' ? 1 : m
 
 export const starsFor = (attempt: number): number => (attempt === 1 ? 15 : attempt === 2 ? 8 : 0);
 
-export function nextDifficulty(level: number, lastTwo: boolean[]): { level: number; up?: boolean; down?: boolean } {
-  if (lastTwo.length === 2 && lastTwo.every(Boolean)) return { level: Math.min(5, level + 1), up: level < 5 };
-  if (lastTwo.length === 2 && lastTwo.every((x) => !x)) return { level: Math.max(1, level - 1), down: level > 1 };
-  return { level };
-}
-
 export const isOver = (run: Readonly<Run>, tries: number): boolean =>
   run.revealed || run.attempts.some((a) => a.ok) || run.attempts.length >= tries;
 export const rightFirstTry = (run: Readonly<Run>): boolean => run.attempts[0]?.ok === true;
@@ -45,6 +40,10 @@ export const starsOf = (run: Readonly<Run>): number => {
 };
 export const mistakeTag = (run: Readonly<Run>): string | undefined =>
   rightFirstTry(run) ? run.attempts[0].tag : run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
+
+const itemOf = ({ task, variantOf }: Readonly<Run>): string => task.wordId ?? variantOf ?? task.id;
+
+const REPEAT_AFTER = 3;
 
 const ISO_UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -91,12 +90,10 @@ export class Practice extends Entity {
   #held: Run | null;
   #queue: PracticeTask[];
   #shown: number;
-  #level: number | undefined;
-  readonly #startLevel: number | undefined;
   readonly #repeated: Set<string>;
   readonly #extra: Record<string, unknown>;
   // Why: what this practice listed stays allowed even when its material is moved or its topic merged meanwhile:
-  // Claude may show what it has seen in list_tasks and list_due_words.
+  // Claude may show what it has seen in list_tasks and next_round.
   readonly #listed: Set<string>;
   readonly #random: () => number;
   #done = false;
@@ -116,8 +113,6 @@ export class Practice extends Entity {
     this.#held = isRun(state.held) ? state.held : null;
     this.#queue = (state.queue ?? []).filter(isTask);
     this.#shown = state.shown ?? this.#finished.length + (this.#current ? 1 : 0);
-    this.#level = typeof state.level === 'number' ? state.level : undefined;
-    this.#startLevel = typeof state.startLevel === 'number' ? state.startLevel : this.#level;
     this.#repeated = new Set(Array.isArray(state.repeated) ? state.repeated.filter((x) => typeof x === 'string') : []);
     this.#extra = extra;
     this.#listed = new Set(Array.isArray(state.listed) ? state.listed.filter((x) => typeof x === 'string') : []);
@@ -128,11 +123,9 @@ export class Practice extends Entity {
     kidId: string,
     info: Omit<PracticeInfo, 'kind'>,
     tasks: PracticeTask[],
-    level: number,
     random: () => number = Math.random,
   ): Practice {
-    const state = { queue: tasks, level, startLevel: level };
-    const practice = new Practice(kidId, { ...info, kind: 'alone' }, state, {}, random);
+    const practice = new Practice(kidId, { ...info, kind: 'alone' }, { queue: tasks }, {}, random);
     practice.#takeNext();
     return practice;
   }
@@ -146,7 +139,8 @@ export class Practice extends Entity {
     return new Practice(kidId, { ...info, kind: 'ibis' }, {}, extra, random);
   }
 
-  // Why: an older file of a practice with Ibis has no kind and keeps one topic as topicId; it must still read back.
+  // Why: an older file of a practice with Ibis has no kind and keeps one topic as topicId, one of a practice alone
+  // holds the level of its subject; both must still read back.
   static restore(kidId: string, state: PracticeState, random: () => number = Math.random): Practice {
     const {
       kind: k,
@@ -236,14 +230,6 @@ export class Practice extends Entity {
     return this.#queue.length;
   }
 
-  get level(): number | undefined {
-    return this.#level;
-  }
-
-  get levelChange(): number | undefined {
-    return this.#level !== undefined && this.#level !== this.#startLevel ? this.#level : undefined;
-  }
-
   get complete(): boolean {
     return (
       this.info.kind === 'alone' &&
@@ -262,6 +248,14 @@ export class Practice extends Entity {
   get over(): Run[] {
     const c = this.#current;
     return [...this.#finished, ...(c && isOver(c, this.tries) ? [c] : [])];
+  }
+
+  get itemAnswers(): ItemAnswer[] {
+    return this.answered.map((run) => ({ itemId: itemOf(run), correct: rightFirstTry(run) }));
+  }
+
+  get recentItems(): string[] {
+    return [...this.#finished, this.#current, this.#held].filter((run) => run !== null).map(itemOf);
   }
 
   get stars(): number {
@@ -317,26 +311,15 @@ export class Practice extends Entity {
       tries: this.tries,
       over,
     };
-    if (over && this.info.kind === 'alone') return { ...outcome, ...this.#closeAlone(run) };
+    if (over && this.info.kind === 'alone') this.#repeatMissed(run);
     return outcome;
   }
 
-  #closeAlone(run: Run): { levelChange?: 'up' | 'down' } {
-    const word = run.task.wordId;
-    if (
-      this.info.mode === 'flashcards' &&
-      !rightFirstTry(run) &&
-      word &&
-      !this.#repeated.has(word) &&
-      !this.#queue.some((t) => t.wordId === word)
-    ) {
-      this.#repeated.add(word);
-      this.#queue.push(run.task);
-    }
-    if (this.info.mode !== 'mixed' || this.#level === undefined) return {};
-    const change = nextDifficulty(this.#level, this.over.slice(-2).map(rightFirstTry));
-    this.#level = change.level;
-    return change.up ? { levelChange: 'up' } : change.down ? { levelChange: 'down' } : {};
+  #repeatMissed(run: Run): void {
+    const item = itemOf(run);
+    if (rightFirstTry(run) || this.#repeated.has(item)) return;
+    this.#repeated.add(item);
+    this.#queue.splice(REPEAT_AFTER, 0, run.task);
   }
 
   next(): boolean {
@@ -478,9 +461,7 @@ export class Practice extends Entity {
       finished: this.#finished,
       current: this.#current,
       ...(this.#held ? { held: this.#held } : {}),
-      ...(i.kind === 'alone'
-        ? { queue: this.#queue, level: this.#level, startLevel: this.#startLevel, repeated: [...this.#repeated] }
-        : {}),
+      ...(i.kind === 'alone' ? { queue: this.#queue, repeated: [...this.#repeated] } : {}),
       ...(this.#listed.size ? { listed: [...this.#listed] } : {}),
       shown: this.#shown,
     };

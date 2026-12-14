@@ -1,5 +1,7 @@
 export type TopicStatus = 'active' | 'done';
 
+export type MethodChooser = 'ibis' | 'parents';
+
 export type TopicProps = {
   id: string;
   subject: string;
@@ -8,6 +10,8 @@ export type TopicProps = {
   created: string;
   fromMaterial?: boolean;
   objectives?: string[];
+  method?: string;
+  methodBy?: MethodChooser;
   // Why keep merged topics: ids that jobs, practices or sessions still hold must lead to the topic that took over.
   mergedInto?: string;
 };

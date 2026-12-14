@@ -89,8 +89,8 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 2, stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
   ]);
 }
 async function waitingJob(id: string, over: Partial<Job> = {}): Promise<string> {
@@ -207,34 +207,34 @@ test('every file is checked when it is read: broken entries are left out, a brok
   );
   await fs.writeFile(path.join(folder, 'material.json'), JSON.stringify({ not: 'a list' }));
   await fs.writeFile(path.join(folder, 'words.json'), '{ broken');
-  await fs.writeFile(path.join(folder, 'flashcards.json'), JSON.stringify([1, 2]));
+  await fs.writeFile(path.join(folder, 'learning.json'), JSON.stringify({ a: 7, b: { box: 9, streak: -2 } }));
   assert.deepEqual(await storage.readKidFile(KID, 'topics.json', []), [
     { id: 'tp-1', subject: 'fr', name: 'Unité 2', status: 'active', created: '' },
   ]);
   assert.deepEqual(await storage.readKidFile(KID, 'material.json', []), []);
   assert.deepEqual(await storage.readKidFile(KID, 'words.json', []), []);
-  assert.deepEqual(await storage.readKidFile(KID, 'flashcards.json', {}), {});
+  assert.deepEqual(await storage.readKidFile(KID, 'learning.json', {}), { b: { box: 5, streak: 0, last: null } });
   assert.deepEqual(await material.materialList(KID), []);
 });
 
 test('subjects are made only by the engine room: an id from the name, no name twice', async () => {
   await setUp();
   const s = await subjects.addSubject(KID, { name: 'Musik', book: '', color: '#123456' });
-  assert.deepEqual([s.id, s.name, s.color, s.level, !!s.fromMaterial], ['musik', 'Musik', '#123456', 1, false]);
+  assert.deepEqual([s.id, s.name, s.color, !!s.fromMaterial], ['musik', 'Musik', '#123456', false]);
   await assert.rejects(subjects.addSubject(KID, { name: 'musik', book: '', color: '' }), /gibt es schon/);
   await assert.rejects(subjects.addSubject(KID, { name: '  ', book: '', color: '' }), /Namen/);
 });
 
-test('a practice by itself saves flashcards in the engine room, without losing what changed meanwhile', async () => {
+test('a practice by itself saves the learning state in the engine room, without losing what changed meanwhile', async () => {
   await setUp();
   await storage.writeKidFile(KID, 'words.json', [
     { id: 'w-1', subject: 'fr', question: 'die Mutter', answer: 'la mère' },
     { id: 'w-2', subject: 'fr', question: 'der Vater', answer: 'le père' },
   ]);
-  await storage.writeKidFile(KID, 'flashcards.json', { 'w-other': { box: 3, last: '2026-11-01' } });
+  await storage.writeKidFile(KID, 'learning.json', { 'w-other': { box: 3, streak: 1, last: '2026-11-01' } });
   const kid = mediatorFor('kid');
   let view = await kid.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
-  for (let i = 0; i < 2 && view?.task; i++) {
+  for (let i = 0; i < 3 && view?.task; i++) {
     const big = view.task.question.find((q) => typeof q === 'object' && 'big' in q) as { big: string };
     const right = big.big === 'die Mutter';
     for (let t = 0; t < 2; t++) {
@@ -245,11 +245,11 @@ test('a practice by itself saves flashcards in the engine room, without losing w
     if (view!.hasNext) view = await kid.send(NextTaskCommand, { kidId: KID });
   }
   const end = await kid.send(FinishPracticeCommand, { kidId: KID });
-  assert.deepEqual([end?.right, end?.total], [1, 2]);
-  const cards = await storage.readKidFile(KID, 'flashcards.json', {});
-  assert.deepEqual(Object.keys(cards).sort(), ['w-1', 'w-2', 'w-other']);
-  assert.equal(cards['w-other'].box, 3);
-  assert.ok(cards['w-1'].box > cards['w-2'].box);
+  assert.deepEqual([end?.right, end?.total], [1, 3]);
+  const states = await storage.readKidFile(KID, 'learning.json', {});
+  assert.deepEqual(Object.keys(states).sort(), ['w-1', 'w-2', 'w-other']);
+  assert.deepEqual(states['w-other'], { box: 3, streak: 1, last: '2026-11-01' });
+  assert.ok(states['w-1'].streak > states['w-2'].streak);
 });
 
 test('files uploaded together are one material: one entry, one job, read in one go, approved once', async () => {

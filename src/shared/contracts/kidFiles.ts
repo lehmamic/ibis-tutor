@@ -1,6 +1,6 @@
 import type { Task, Word } from '../views/content.ts';
 import type { Appointment, DayTimes, Goal, PlanStep } from '../views/goals.ts';
-import type { Cards, Profile, Subject } from '../views/kids.ts';
+import type { ItemStates, Profile, Subject } from '../views/kids.ts';
 import type { MaterialFile } from '../views/material.ts';
 import type { Topic } from '../views/topics.ts';
 import type { GlossaryTerm, LearningRecord, MissionEntry, Note, SourceNotesFile } from '../views/workspace.ts';
@@ -9,7 +9,7 @@ export type KidFiles = {
   'profile.json': Profile;
   'subjects.json': Subject[];
   'appointments.json': Appointment[];
-  'flashcards.json': Cards;
+  'learning.json': ItemStates;
   'words.json': Word[];
   'tasks.json': Task[];
   'goals.json': Goal[];

@@ -1,7 +1,7 @@
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import { sameWords } from '../workspace/text.ts';
-import type { TopicProps, TopicStatus } from './types.ts';
+import type { MethodChooser, TopicProps, TopicStatus } from './types.ts';
 
 // Why this topic: content from before topics existed (migration v5) and material without a topic name need one.
 export const DEFAULT_TOPIC = 'Bisheriger Stoff';
@@ -87,6 +87,10 @@ export class Topic extends Entity {
     return !this.#props.mergedInto;
   }
 
+  get methodBy(): MethodChooser | undefined {
+    return this.#props.methodBy;
+  }
+
   get mergedInto(): string | undefined {
     return this.#props.mergedInto;
   }
@@ -119,6 +123,11 @@ export class Topic extends Entity {
   addObjectives(lines: readonly unknown[]): void {
     const objectives = joinObjectives(this.objectives, lines);
     if (objectives.length) this.#props.objectives = objectives;
+  }
+
+  useMethod(method: string, by: MethodChooser): void {
+    this.#props.method = method;
+    this.#props.methodBy = by;
   }
 
   mergeInto(intoId: string): void {

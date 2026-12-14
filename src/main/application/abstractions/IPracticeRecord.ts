@@ -1,14 +1,14 @@
 import type { Session } from '../../domain/kids/types.ts';
+import type { ItemStates } from '../../domain/methods/types.ts';
 import type { PracticeTask } from '../../domain/practice/types.ts';
-import type { Cards } from '../../domain/progress/flashcards.ts';
 
-export type PracticeSubject = { id: string; name: string; level: number };
+export type PracticeSubject = { id: string; name: string };
 export type PracticeWord = { id: string; subject: string; question: string; answer: string; topicId?: string };
 export type PracticeContent = {
   subjects: PracticeSubject[];
   tasks: (PracticeTask & { topicId?: string })[];
   words: PracticeWord[];
-  cards: Cards;
+  states: ItemStates;
 };
 
 export interface IPracticeRecord {

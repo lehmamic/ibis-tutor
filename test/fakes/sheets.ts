@@ -36,6 +36,7 @@ import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/Js
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
+import { JsonLearningStateRepository } from '../../src/main/infrastructure/practice/JsonLearningStateRepository.ts';
 import { JsonProgressRepository } from '../../src/main/infrastructure/practice/JsonProgressRepository.ts';
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
@@ -45,6 +46,7 @@ import {
   writeWorksheet,
 } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
+import { testMethods } from './methods.ts';
 
 export { stepForSheet } from '../../src/main/application/worksheets/stepForSheet.ts';
 
@@ -62,6 +64,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     goals = new JsonGoalRepository(),
     progress = new JsonProgressRepository();
   const jobs = new JsonJobRepository(subjects);
+  const learning = new JsonLearningStateRepository();
   const sessions = new JsonSessionRepository();
   const content = new JsonContentRepository();
   const files = new FileWorksheets({ print });
@@ -80,6 +83,8 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     topics,
     goals,
     progress,
+    learning,
+    methods: testMethods,
     sessions,
     content,
     jobs,
@@ -101,7 +106,19 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
       actor: who,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, sessions, progress, content, jobs, files, worksheets, afterCommit],
+      participants: [
+        subjects,
+        topics,
+        goals,
+        sessions,
+        progress,
+        learning,
+        content,
+        jobs,
+        files,
+        worksheets,
+        afterCommit,
+      ],
       events: eventLog,
       afterCommitSteps: afterCommit,
     }),

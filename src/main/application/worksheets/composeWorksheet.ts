@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SHEET_FOCUS, SHEET_TITLE_LENGTH } from '../../domain/worksheets/Worksheet.ts';
+import { SHEET_FOCUS, SHEET_TASKS, SHEET_TITLE_LENGTH } from '../../domain/worksheets/Worksheet.ts';
 import { variantArgs } from '../content/taskArgs.ts';
 import { filledList, optionalText } from '../schemas.ts';
 import { makeWorksheet } from './makeWorksheet.ts';
@@ -16,10 +16,10 @@ export const composedSheetArgs = {
   title: optionalText(SHEET_TITLE_LENGTH),
   test: z.boolean().optional(),
   minutes: z.number().optional(),
-  taskIds: z.array(z.string()).max(20),
+  count: z.number().int().min(SHEET_TASKS.min).max(SHEET_TASKS.max).optional(),
   variants: z
     .array(z.object({ baseTaskId: z.string(), ...variantArgs }))
-    .max(20)
+    .max(SHEET_TASKS.max)
     .optional(),
 };
 

@@ -40,8 +40,8 @@ test('a correction tells Ibis only when the kid made it; approved material is fo
 test('approved material moved to another subject takes its content, count and topic name along', async () => {
   const { w, mw, mediator } = materialMediator();
   const subjects: Subject[] = [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 1, stumblingBlocks: [], material: 1 },
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 1, stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 1 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
   ];
   w.record.content.subjects = subjects;
   w.jobs.files.set('job-1', { ...waitingJob('job-1'), status: 'approved', topicId: 'tp-a' });

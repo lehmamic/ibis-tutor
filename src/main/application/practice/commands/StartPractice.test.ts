@@ -105,5 +105,5 @@ test('a new flashcard practice does not offer again the words the open one just 
   const offered = [state.current?.task.wordId, ...(state.queue ?? []).map((t) => t.wordId)];
   assert.equal(offered.length, 10);
   assert.ok(!offered.includes(first), `${first} was answered right a moment ago`);
-  assert.equal(w.record.content.cards[first]?.box, 1);
+  assert.deepEqual([w.record.content.states[first]?.box, w.record.content.states[first]?.streak], [1, 1]);
 });

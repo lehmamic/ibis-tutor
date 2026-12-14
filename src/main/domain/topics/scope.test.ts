@@ -94,8 +94,9 @@ test('the scope is never widened by itself: too few items stay too few; only no 
   assert.equal(inScope(topics, { topicIds: [], limit: { tags: ['x'] } }, {}, 'task'), false);
 });
 
-test('enough in a scope: a sheet needs 4 tasks, the flashcards a word, the screen one task or word', () => {
-  assert.equal(scopeEnough('sheet', 3, 10), false);
+test('enough in a scope: a sheet needs 4 items, the flashcards a word, the screen one task or word', () => {
+  assert.equal(scopeEnough('sheet', 3, 0), false);
+  assert.equal(scopeEnough('sheet', 3, 1), true);
   assert.equal(scopeEnough('sheet', 4, 0), true);
   assert.equal(scopeEnough('flashcards', 5, 0), false);
   assert.equal(scopeEnough('screen', 0, 1), true);
@@ -129,6 +130,10 @@ test('a thin way offers the whole subject only when the subject has enough', () 
     { subject: 'fr', topicId: 'tp-b' },
   ];
   const words = [{ subject: 'fr', topicId: 'tp-b' }];
+  assert.deepEqual(scopeWays(topics, 'fr', { topicIds: ['tp-a'] }, { sheet: 'sheet' }, tasks, []).sheet, {
+    thin: true,
+    widen: false,
+  });
   const ways = scopeWays(
     topics,
     'fr',
@@ -137,7 +142,7 @@ test('a thin way offers the whole subject only when the subject has enough', () 
     tasks,
     words,
   );
-  assert.deepEqual(ways.sheet, { thin: true, widen: false });
+  assert.deepEqual(ways.sheet, { thin: true, widen: true }, 'words count for a sheet too');
   assert.deepEqual(ways.flashcards, { thin: true, widen: true });
   assert.deepEqual(ways.mixed, { thin: false, widen: false });
   assert.deepEqual(

@@ -58,7 +58,7 @@ async function scopes() {
     name: 'Französisch',
     color: '',
     book: '',
-    level: 1,
+
     stumblingBlocks: [],
     material: 0,
   });

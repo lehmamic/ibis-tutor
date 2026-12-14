@@ -40,7 +40,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
 ]);
 await storage.writeKidFile(KID, 'tasks.json', [
   {
@@ -112,11 +112,12 @@ test('talk tools: goals, plan, steps', async () => {
     'update_goal',
     'drop_goal',
     'get_overview',
-    'list_due_words',
     'list_tasks',
+    'next_round',
     'note',
     'open_page',
     'plan_goal',
+    'propose_method',
     'say',
     'start_practice',
     'update_step',
@@ -216,7 +217,14 @@ test('talk tools: goals, plan, steps', async () => {
     typo.error && /Unknown topic tp-typo for subject fr/.test(typo.text),
     'a wrong topic id is an error, not an empty list',
   );
-  assert.equal((await call('list_due_words', { subjectId: 'fr' })).json()[0].id, 'w-1');
+  assert.deepEqual(
+    (await call('next_round', { subjectId: 'fr' })).json().map((x: Record<string, string>) => x.wordId ?? x.taskId),
+    ['w-1', 't-1'],
+  );
+  assert.match((await call('propose_method', { topicId: topic.id, method: 'flashcards' })).text, /Karteikasten/);
+  const workspace = (await call('get_workspace', { subjectId: 'fr' })).json();
+  assert.deepEqual(workspace.methods, [{ id: 'flashcards', name: 'Karteikasten' }]);
+  assert.equal(workspace.topics.find((t: { id: string }) => t.id === topic.id).method, 'flashcards');
   assert.deepEqual(
     (await call('list_tasks', { subjectId: 'fr', topicId: topic.id })).json().tasks,
     [],
@@ -228,11 +236,13 @@ test('talk tools: goals, plan, steps', async () => {
     ['t-1'],
   );
   assert.deepEqual(
-    (await call('list_due_words', { subjectId: 'fr', stepId: topicStep.id })).json().map((w: { id: string }) => w.id),
-    ['w-1'],
+    (await call('next_round', { subjectId: 'fr', stepId: topicStep.id }))
+      .json()
+      .map((x: Record<string, string>) => x.wordId ?? x.taskId),
+    ['w-1', 't-1'],
   );
   assert.match(
-    (await call('list_due_words', { subjectId: 'fr', stepId: 's-gone' })).text,
+    (await call('next_round', { subjectId: 'fr', stepId: 's-gone' })).text,
     /Unknown step s-gone for subject fr/,
   );
 });
@@ -287,7 +297,7 @@ test('the talk tools show Claude the limits that the schemas check', async () =>
   assert.equal(step.focus.maxItems, 5);
   assert.equal(props('list_tasks').limit.maximum, 60);
   assert.equal(props('list_tasks').limit.default, 30);
-  assert.equal(props('list_due_words').limit.maximum, 30);
+  assert.equal(props('next_round').limit.maximum, 30);
 });
 
 test('a talk tool refuses a wrong argument instead of guessing', async () => {
@@ -342,7 +352,7 @@ test('talk tools: a free worksheet for a goal keeps its goal and focus', async (
     subject: 'fr',
     focus: ['Familie'],
     title: 'Familie',
-    taskIds: ['f-0', 'f-1', 'f-2', 'f-3'],
+    count: 4,
   });
   assert.equal(made.error, false, made.text);
   const sheet = (await call('list_worksheets')).json().find((w: { id: string }) => w.id === made.json().id);
@@ -565,11 +575,10 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   });
   assert.equal(added.error, false, added.text);
   const goal = added.json().goal;
-  const ids = (list: { id: string }[]) => list.map((x) => x.id);
-  assert.deepEqual(ids((await call('list_due_words', { subjectId: 'fr', goalId: goal.id })).json()).sort(), [
-    'w-72a',
-    'w-72b',
-  ]);
+  assert.deepEqual(
+    (await call('next_round', { subjectId: 'fr', goalId: goal.id })).json().map((x: { wordId: string }) => x.wordId),
+    ['w-72a', 'w-72b'],
+  );
   assert.deepEqual((await call('list_tasks', { subjectId: 'fr', goalId: goal.id })).json().tasks, []);
   const planned = await call('plan_goal', {
     goalId: goal.id,

@@ -78,6 +78,7 @@ export async function subjectSources(deps: WorkspaceDeps, kidId: string, subject
       id: t.id,
       name: t.name,
       status: t.status,
+      method: deps.methods.ofTopic(t).id,
       objectives: t.objectives ?? [],
       sources: own.filter((s) => s.topicId === t.id).map(view),
     })),
@@ -106,6 +107,7 @@ export async function subjectWorkspace(
   const kid = profile.state;
   return {
     subject: { id: subject.id, name: subject.name },
+    methods: deps.methods.list(),
     mission: missions.forSubject(subject.id) ?? null,
     missionPostponed: missions.postponedOn(subject.id) ?? null,
     frame: { maxMinutes: kid.maxMinutes, freeDays: [...kid.freeDays], book: subject.book },

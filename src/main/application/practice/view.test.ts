@@ -16,14 +16,9 @@ const outcome = (counted: boolean): AnswerOutcome => ({
   attempt: 1,
   tries: 2,
   over: false,
-  levelChange: 'down',
 });
 
 test('the answer view shows the hint only when the answer was not counted', () => {
   assert.equal(practiceAnswerView(practice(), outcome(false)).hint, 'Schau auf die Endung.');
   assert.equal(practiceAnswerView(practice(), outcome(true)).hint, undefined);
-});
-
-test('the answer view carries the level change', () => {
-  assert.equal(practiceAnswerView(practice(), outcome(true)).levelChange, 'down');
 });

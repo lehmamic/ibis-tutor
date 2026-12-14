@@ -3,7 +3,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { Practice } from '../../domain/practice/Practice.ts';
 import { type ResolvedPracticeStart, resolvePracticeStart } from '../../domain/practice/practiceStart.ts';
-import { isNarrowed, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
+import { inTopics, isNarrowed, liveTopics, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
@@ -36,7 +36,18 @@ function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeConte
   throw new KidError(names || !scope.limit ? nothingToPractise(names) : NOTHING_IN_LIMIT);
 }
 
-function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', covers: string): string {
+const methodIntro = (names: string[]): string =>
+  names.length
+    ? ` Learning method: ${names.map((n) => `«${n}»`).join(', ')} (name it to the kid). The app decides what comes next: next_round.`
+    : '';
+
+function practiceIntro(
+  input: PracticeStart,
+  c: Chosen,
+  mode: 'learn' | 'test',
+  covers: string,
+  methodNames: string[],
+): string {
   const { subject, goal } = c;
   const step = c.step?.state;
   const about =
@@ -46,9 +57,9 @@ function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', 
         ? ` It is for the goal "${goal.title}".`
         : '') +
     (input.wholeSubject
-      ? ' The kid chose the whole subject this once (the planned topics have too little): list_tasks and list_due_words show the whole subject.'
+      ? ' The kid chose the whole subject this once (the planned topics have too little): next_round and list_tasks show the whole subject.'
       : covers
-        ? ` Only the ${covers}: list_tasks, list_due_words and get_learner show only their tasks and words.`
+        ? ` Only the ${covers}: next_round, list_tasks and get_learner show only their tasks and words.`
         : '');
   const test =
     mode === 'test'
@@ -59,6 +70,7 @@ function practiceIntro(input: PracticeStart, c: Chosen, mode: 'learn' | 'test', 
       ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
       : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
     about +
+    methodIntro(methodNames) +
     test +
     ' Load the skill ibis:practice-session and begin.'
   );
@@ -97,9 +109,16 @@ export async function startIbisPractice(
     { again: input },
   );
   deps.practices.start(practice);
+  const methodNames = [
+    ...new Set(
+      liveTopics(topics)
+        .filter((t) => t.subject === subject?.id && inTopics(topics, scope.topicIds, t.id))
+        .map((t) => deps.methods.ofTopic(t).name),
+    ),
+  ];
   const begin = {
     startedAt: practice.info.startedAt,
-    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { ...scope, limitOf: goalId })),
+    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { ...scope, limitOf: goalId }), methodNames),
     covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, ...scope }),
     view: practiceView(practice, subject),
   };
