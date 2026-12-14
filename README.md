@@ -281,6 +281,7 @@ At the start, the app checks whether `claude` is there and logged in (`claude --
   - After about 40 seconds it says that it takes longer than usual.
   - After 90 seconds the call ends.
   - If it fails, the app says why and offers «Nochmals versuchen» (try again) and two pictures from the built-in drawer.
+  - If drawing is slow, update Claude Code (`claude update`): an old version uses an older, slower model. The log field `resolvedModel` names the model.
 - Every Claude call is in the app log (area `claude`).
 - If Claude does not answer in the chat, the app checks right away. The Ibis column then says «Ibis kann nicht starten: Claude Code ist nicht angemeldet» (Ibis cannot start: Claude Code is not logged in) instead of just «Pause», and leads to the login with «Einrichten». When Claude is ready afterwards, Ibis greets again right away.
 
