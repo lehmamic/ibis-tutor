@@ -22,6 +22,7 @@ import {
   Star,
   Target,
 } from '../components/Icon.tsx';
+import { secureText } from '../components/LearningState.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
@@ -121,6 +122,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
       .map((id) => allTopics.find((t) => t.id === id)?.name)
       .filter(Boolean)
       .join(', ');
+    const methodNames = area?.methods.join(', ');
     const anyThin = thin.ibis || thin.mixed || thin.flashcards;
     const subjectEmpty = !whole?.ways[use].enough;
     const ibisStart: PracticeStart = step
@@ -157,10 +159,12 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
           </SubjectCard>
           <SubjectCard disabled={!hasTasks} onClick={() => setMode('mixed')}>
             <h3>Gemischt üben</h3>
-            <Muted $small>{ROUND} Aufgaben, passt sich deiner Stufe an</Muted>
+            <Muted $small>
+              {ROUND} Aufgaben{methodNames && ` · ${methodNames}`}. Die App wählt, was drankommt.
+            </Muted>
           </SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode('flashcards')}>
-            <h3>Lernkartei</h3>
+            <h3>Wörter im Karteikasten</h3>
             <Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted>
           </SubjectCard>
         </Grid>
@@ -182,7 +186,7 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
                 ? 'nichts zum Üben'
                 : thin.mixed
                   ? 'keine Aufgaben'
-                  : 'keine Wörter für die Lernkartei'}
+                  : 'keine Wörter für den Karteikasten'}
               . Lass auf der{' '}
               <a href={scopeHref(subject.id, scope)}>{scope.length === 1 ? 'Themenseite' : 'Fachseite'}</a> neue Übungen
               machen, oder{' '}
@@ -250,15 +254,15 @@ function Overview({ onIbis, error }: { onIbis: () => void; error: string }) {
           return (
             <SubjectBand key={s.id} aria-label={s.name}>
               <header>
-                <h2>
-                  <TitleDot $color={s.color} />
-                  {s.name}{' '}
-                  <LevelBoxes title={`Stufe ${s.level} von 5`} aria-label={`Stufe ${s.level} von 5`}>
-                    {[1, 2, 3, 4, 5].map((k) => (
-                      <i key={k} data-on={k <= s.level} />
-                    ))}
-                  </LevelBoxes>
-                </h2>
+                <div>
+                  <h2>
+                    <TitleDot $color={s.color} />
+                    {s.name}
+                  </h2>
+                  {!!scopes.subjects[s.id]?.learning.total && (
+                    <Muted $small>{secureText(scopes.subjects[s.id].learning)}</Muted>
+                  )}
+                </div>
                 {hasContent(s.id) && (
                   <Button $small $variant="ghost" onClick={() => goTo('practice/' + s.id)}>
                     Ganzes Fach üben <Icon of={ArrowRight} size={16} />
@@ -418,7 +422,6 @@ function Round({
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
   const [note, setNote] = useState('');
-  const [levelNote, setLevelNote] = useState('');
   const [hintsShown, setHintsShown] = useState(0);
   const [busy, setBusy] = useState(false);
   const open = useRef(false);
@@ -464,14 +467,6 @@ function Round({
     }
     setNote(r.hint ?? '');
     setView(r.view);
-    if (r.levelChange)
-      setLevelNote(
-        r.levelChange === 'up'
-          ? 'Stark! Jetzt wird es etwas schwieriger.'
-          : 'Wir machen es etwas leichter. Kein Problem!',
-      );
-    else if (r.view.mode === 'mixed' && r.view.task?.state !== 'retry' && r.view.task?.state !== 'ask')
-      setLevelNote('');
   }
 
   async function next() {
@@ -576,7 +571,6 @@ function Round({
           </LevelBoxes>
         )}
       </Spread>
-      {levelNote && state === 'ask' && <Notice $tone="warm">{levelNote}</Notice>}
       <QuestionText>
         {task.question.map((part, i) =>
           typeof part === 'string' ? (

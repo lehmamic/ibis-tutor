@@ -54,6 +54,5 @@ export function practiceAnswerView(practice: Practice, outcome: AnswerOutcome): 
   return {
     view: practiceView(practice),
     ...(outcome.hint && !outcome.counted ? { hint: outcome.hint } : {}),
-    ...(outcome.levelChange ? { levelChange: outcome.levelChange } : {}),
   };
 }

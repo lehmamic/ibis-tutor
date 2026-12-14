@@ -1,11 +1,11 @@
 import type { IDayTimesRepository } from '../../src/main/application/abstractions/IDayTimesRepository.ts';
-import type { IFlashcardRepository } from '../../src/main/application/abstractions/IFlashcardRepository.ts';
+import type { ILearningStateRepository } from '../../src/main/application/abstractions/ILearningStateRepository.ts';
 import type { ISessionRepository } from '../../src/main/application/abstractions/ISessionRepository.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import { type DayMinutes, DayTimes, type DayTimesFiles } from '../../src/main/domain/goals/DayTimes.ts';
 import type { Session } from '../../src/main/domain/kids/types.ts';
-import { FlashcardDeck, type FlashcardFiles } from '../../src/main/domain/progress/FlashcardDeck.ts';
-import type { Cards } from '../../src/main/domain/progress/flashcards.ts';
+import { type LearningStateFiles, LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
+import type { ItemStates } from '../../src/main/domain/methods/types.ts';
 import { SessionRecord } from '../../src/main/domain/progress/SessionRecord.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
 
@@ -79,28 +79,28 @@ export class InMemorySessionRepository implements ISessionRepository {
   }
 }
 
-export class InMemoryFlashcardRepository
-  extends AggregateSessions<FlashcardFiles, FlashcardDeck>
-  implements IFlashcardRepository
+export class InMemoryLearningStateRepository
+  extends AggregateSessions<LearningStateFiles, LearningStates>
+  implements ILearningStateRepository
 {
-  protected readonly fileNames: readonly 'cards'[] = ['cards'];
-  readonly #store: Store<Cards>;
+  protected readonly fileNames: readonly 'states'[] = ['states'];
+  readonly #store: Store<ItemStates>;
 
-  constructor(store: Store<Cards>) {
+  constructor(store: Store<ItemStates>) {
     super();
     this.#store = store;
   }
 
-  protected async readFiles(): Promise<FlashcardFiles> {
-    return { cards: copy(this.#store.get()) };
+  protected async readFiles(): Promise<LearningStateFiles> {
+    return { states: copy(this.#store.get()) };
   }
 
-  protected async writeFile(_kidId: string, _name: 'cards', content: Cards): Promise<void> {
+  protected async writeFile(_kidId: string, _name: 'states', content: ItemStates): Promise<void> {
     this.#store.set(copy(content));
   }
 
-  protected restore(kidId: string, files: FlashcardFiles): FlashcardDeck {
-    return FlashcardDeck.restore(kidId, files.cards);
+  protected restore(kidId: string, files: LearningStateFiles): LearningStates {
+    return LearningStates.restore(kidId, files.states);
   }
 }
 

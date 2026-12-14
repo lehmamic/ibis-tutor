@@ -21,7 +21,6 @@ export const finishSessionArgs = {
     .string()
     .transform((s) => clip(s, SUMMARY_LENGTH))
     .meta({ type: 'string', maxLength: SUMMARY_LENGTH }),
-  level: z.number().int().min(1).max(5).optional(),
   adultNote,
 };
 

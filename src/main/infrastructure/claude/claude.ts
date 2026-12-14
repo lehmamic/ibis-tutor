@@ -105,6 +105,7 @@ export async function askClaude({
   folder,
   tools = [],
   model = claudeModel(),
+  effort,
   timeLimitMs = TIME_LIMIT_MS,
   signal,
   onActivity,
@@ -123,7 +124,7 @@ export async function askClaude({
     const activity = onActivity ? activityReader(onActivity) : null;
     const reader = lineReader(
       (event) => {
-        call.event();
+        call.event(event);
         if (isResult(event)) result = event;
         else activity?.(event);
       },
@@ -165,6 +166,7 @@ export async function askClaude({
       ...commonArgs(tools, tools, folder, instructions),
     ];
     if (model) args.push('--model', model);
+    if (effort) args.push('--effort', effort);
     try {
       child = spawn(command, args, { cwd: folder, env: process.env }) as ChildProcessWithoutNullStreams;
     } catch (e) {

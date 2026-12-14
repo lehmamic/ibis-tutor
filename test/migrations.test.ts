@@ -1077,6 +1077,62 @@ test("v9: goals keep their topics and free lines in a scope, the lines as the li
   assert.equal(goals[4], 'broken');
 });
 
+test('v10: words and practised tasks move into learning.json, a subject has no level any more; safe to run twice', async () => {
+  const home = await tempDir('v10');
+  const kim = (file: string) => path.join(home, 'kids/kim', file);
+  const read = async (file: string) => JSON.parse(await fs.readFile(kim(file), 'utf8'));
+  await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });
+  await write(kim('flashcards.json'), {
+    'w-0': { box: 0, last: null },
+    'w-1': { box: 1, last: '2026-12-01' },
+    'w-2': { box: 2, last: '2026-12-02' },
+    'w-3': { box: 3, last: '2026-12-03' },
+    'w-4': { box: 4, last: '2026-12-04' },
+    'w-5': { box: 5, last: '2026-12-05' },
+    'w-high': { box: 9, last: 7 },
+    'w-broken': 'broken',
+  });
+  await write(kim('subjects.json'), [
+    { id: 'fr', name: 'Französisch', level: 3, levelSession: 's', material: 1 },
+    { id: 'ma', name: 'Mathe' },
+    'broken',
+  ]);
+  const session = (date: string, ...tasks: unknown[]) =>
+    write(kim(`sessions/${date.slice(0, 10)}.json`), { date, tasks });
+  await session('2026-12-03T10:00:00.000Z', { taskId: 't-1', correct: true }, { wordId: 'w-1' }, 'broken');
+  await session('2026-12-01T10:00:00.000Z', { taskId: 't-1' }, { taskId: 't-2' }, { taskId: 7 });
+  await write(kim('sessions/broken.json'), '{ not json');
+  await write(path.join(home, 'kids/lea/flashcards.json'), '{ not json');
+  await write(path.join(home, 'kids/lea/subjects.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.8', migrations: MIGRATIONS.slice(0, 10), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 10);
+  const states = await read('learning.json');
+  assert.deepEqual(states, {
+    'w-0': { box: 1, streak: 0, last: null },
+    'w-1': { box: 2, streak: 0, last: '2026-12-01' },
+    'w-2': { box: 3, streak: 0, last: '2026-12-02' },
+    'w-3': { box: 3, streak: 0, last: '2026-12-03' },
+    'w-4': { box: 4, streak: 0, last: '2026-12-04' },
+    'w-5': { box: 4, streak: 0, last: '2026-12-05' },
+    'w-high': { box: 4, streak: 0, last: null },
+    't-1': { box: 1, streak: 0, last: '2026-12-03' },
+    't-2': { box: 1, streak: 0, last: '2026-12-01' },
+  });
+  assert.equal(await exists(kim('flashcards.json')), false);
+  assert.deepEqual(await read('subjects.json'), [
+    { id: 'fr', name: 'Französisch', material: 1 },
+    { id: 'ma', name: 'Mathe' },
+    'broken',
+  ]);
+  assert.equal(await exists(path.join(home, 'kids/lea/flashcards.json')), true, 'a broken file stays for a look');
+
+  await write(kim('learning.json'), { ...states, 'w-1': { box: 4, streak: 2, last: '2026-12-08' } });
+  await MIGRATIONS[9].run({ home, legacyHome: null, log: quiet });
+  assert.equal((await read('learning.json'))['w-1'].box, 4, 'a second run keeps what changed since');
+});
+
 test('v11: tasks, sessions and practices stay as they are; the version only keeps an older app out', async () => {
   const home = await tempDir('v11');
   const tasks = [{ id: 't1', subject: 'ma', question: ['3 · 4'], solutions: ['12'], hint: 'Zähl die Reihen' }];

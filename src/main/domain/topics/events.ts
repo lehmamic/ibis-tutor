@@ -23,6 +23,13 @@ export interface TopicStatusChanged extends DomainEvent {
   status: TopicStatus;
 }
 
+export interface TopicMethodChanged extends DomainEvent {
+  type: 'TopicMethodChanged';
+  topicId: string;
+  name: string;
+  method: string;
+}
+
 export interface TopicMerged extends DomainEvent {
   type: 'TopicMerged';
   fromId: string;
@@ -46,4 +53,5 @@ export interface TopicRemoved extends DomainEvent {
   removed: string[];
 }
 
-export type TopicEvent = TopicAdded | TopicRenamed | TopicStatusChanged | TopicMerged | MaterialMoved | TopicRemoved;
+export type TopicEvent =
+  TopicAdded | TopicRenamed | TopicStatusChanged | TopicMethodChanged | TopicMerged | MaterialMoved | TopicRemoved;

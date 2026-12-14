@@ -22,5 +22,7 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-014](014-job-progress-cancel-and-file-fixes-raise-no-events.md) | Job progress, cancel and file fixes raise no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-015](015-representations-are-data.md) | Representations are data in a restricted language, no types in code and no free SVG | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-016](016-driving-adapters-in-presentation.md) | Driving adapters live in presentation, driven adapters in infrastructure | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-017](017-learning-state-belongs-to-child-and-item.md) | The learning state belongs to the child and the item | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-018](018-learning-methods-are-a-toolbox.md) | Learning methods are a toolbox, and the app decides what comes next | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-019](019-maths-follows-the-maths-skill.md) | Maths follows the maths skill at every step | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-020](020-diagnosis-is-a-practice-step.md) | A diagnosis is a silent step of the practice with Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

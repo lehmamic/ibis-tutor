@@ -10,6 +10,8 @@ export type Topic = {
   created: string;
   fromMaterial?: boolean;
   objectives?: string[];
+  method?: string;
+  methodBy?: 'ibis' | 'parents';
   // Why kept: an id a job, practice or session still holds must lead to the topic that took over, never into nothing.
   mergedInto?: string;
 };

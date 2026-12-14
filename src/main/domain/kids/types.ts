@@ -24,11 +24,9 @@ export type Subject = {
   name: string;
   color: string;
   book: string;
-  level: number;
   stumblingBlocks: string[];
   material: number;
   fromMaterial?: boolean;
-  levelSession?: string;
 };
 
 export type SessionTask = {

@@ -6,20 +6,23 @@ import { ComposeWorksheetCommand } from './ComposeWorksheet.ts';
 
 const KID = 'kim';
 
-test('a sheet Ibis puts together is saved without news for Ibis; a wrong task is an error for Ibis and saves nothing', async () => {
+test('a sheet Ibis puts together is saved without news for Ibis; a base outside the round is an error for Ibis and saves nothing', async () => {
   const { w, ws, mediator, raised } = worksheetMediator();
   w.actor.actor = 'ibis';
   await assert.rejects(
     mediator.send(ComposeWorksheetCommand, {
       kidId: KID,
-      sheet: { subject: 'fr', taskIds: ['t-1', 't-2', 't-3', 'nope'] },
+      sheet: {
+        subject: 'fr',
+        variants: [{ baseTaskId: 'nope', question: ['Wort 9'], solutions: ['mot9'], hint: '', explain: '' }],
+      },
     }),
-    /Unknown task: nope/,
+    /nope is not in it. Call next_round/,
   );
   assert.equal(ws.worksheets.files.size, 0);
   const made = await mediator.send(ComposeWorksheetCommand, {
     kidId: KID,
-    sheet: { stepId: 's-1', taskIds: ['t-1', 't-2', 't-3', 't-4'] },
+    sheet: { stepId: 's-1', count: 4 },
   });
   assert.deepEqual([made.tasks, made.opened], [4, true]);
   assert.equal(ws.worksheets.files.get(made.id)?.title, 'Blatt');

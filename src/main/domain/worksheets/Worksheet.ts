@@ -56,7 +56,7 @@ export function mathMistakes(sheet: Readonly<WorksheetRecord>, subject: SubjectR
   return (sheet.check ?? []).flatMap((item) => {
     const task = sheet.tasks[item.n - 1];
     const wrong = item.correct === false && item.read !== '';
-    return task && wrong && needsCheck(subject, task.kind) ? [{ task, item }] : [];
+    return task && !task.wordId && wrong && needsCheck(subject, task.kind) ? [{ task, item }] : [];
   });
 }
 
@@ -269,7 +269,7 @@ export class Worksheet extends Entity {
       correct,
       attempts: 1,
       tag: correct ? tag : tag || t.topic,
-      taskId: baseId(t),
+      ...(t.wordId ? { wordId: t.wordId } : { taskId: baseId(t) }),
       n,
     };
   }

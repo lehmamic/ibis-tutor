@@ -17,6 +17,7 @@ import { KidSaysCommand, KidSaysCommandHandler } from '../../application/ibis/co
 import { OpenIbisCommand, OpenIbisCommandHandler } from '../../application/ibis/commands/OpenIbis.ts';
 import { OpenPageCommand, OpenPageCommandHandler } from '../../application/ibis/commands/OpenPage.ts';
 import { PracticeSayCommand, PracticeSayCommandHandler } from '../../application/ibis/commands/PracticeSay.ts';
+import { ProposeMethodCommand, ProposeMethodCommandHandler } from '../../application/ibis/commands/ProposeMethod.ts';
 import { ProposeMissionCommand, ProposeMissionCommandHandler } from '../../application/ibis/commands/ProposeMission.ts';
 import {
   RecordDiagnosisCommand,
@@ -40,8 +41,12 @@ import { WriteNoteCommand, WriteNoteCommandHandler } from '../../application/ibi
 import type { IbisDeps } from '../../application/ibis/IbisDeps.ts';
 import { GetIbisViewQuery, GetIbisViewQueryHandler } from '../../application/ibis/queries/GetIbisView.ts';
 import { GetLearnerQuery, GetLearnerQueryHandler } from '../../application/ibis/queries/GetLearner.ts';
+import { GetNextRoundQuery, GetNextRoundQueryHandler } from '../../application/ibis/queries/GetNextRound.ts';
+import {
+  GetPracticeRoundQuery,
+  GetPracticeRoundQueryHandler,
+} from '../../application/ibis/queries/GetPracticeRound.ts';
 import { GetTalkOverviewQuery, GetTalkOverviewQueryHandler } from '../../application/ibis/queries/GetTalkOverview.ts';
-import { ListDueWordsQuery, ListDueWordsQueryHandler } from '../../application/ibis/queries/ListDueWords.ts';
 import {
   ListIbisWorksheetsQuery,
   ListIbisWorksheetsQueryHandler,
@@ -50,10 +55,6 @@ import {
   ListPracticeTasksQuery,
   ListPracticeTasksQueryHandler,
 } from '../../application/ibis/queries/ListPracticeTasks.ts';
-import {
-  ListPracticeWordsQuery,
-  ListPracticeWordsQueryHandler,
-} from '../../application/ibis/queries/ListPracticeWords.ts';
 import { ListTasksQuery, ListTasksQueryHandler } from '../../application/ibis/queries/ListTasks.ts';
 
 export function ibisHandlers(deps: IbisDeps): Registration[] {
@@ -62,6 +63,7 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(AnswerIbisFormCommand, new AnswerIbisFormCommandHandler(deps)),
     register(AskDaysCommand, new AskDaysCommandHandler(deps)),
     register(AskTopicsCommand, new AskTopicsCommandHandler(deps)),
+    register(ProposeMethodCommand, new ProposeMethodCommandHandler(deps)),
     register(ProposeMissionCommand, new ProposeMissionCommandHandler(deps)),
     register(ChooseSubjectCommand, new ChooseSubjectCommandHandler(deps)),
     register(CreateIbisWorksheetCommand, new CreateIbisWorksheetCommandHandler(deps)),
@@ -84,10 +86,10 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(GetIbisViewQuery, new GetIbisViewQueryHandler(deps)),
     register(GetLearnerQuery, new GetLearnerQueryHandler(deps)),
     register(GetTalkOverviewQuery, new GetTalkOverviewQueryHandler(deps)),
-    register(ListDueWordsQuery, new ListDueWordsQueryHandler(deps)),
+    register(GetNextRoundQuery, new GetNextRoundQueryHandler(deps)),
     register(ListIbisWorksheetsQuery, new ListIbisWorksheetsQueryHandler(deps)),
     register(ListPracticeTasksQuery, new ListPracticeTasksQueryHandler(deps)),
-    register(ListPracticeWordsQuery, new ListPracticeWordsQueryHandler(deps)),
+    register(GetPracticeRoundQuery, new GetPracticeRoundQueryHandler(deps)),
     register(ListTasksQuery, new ListTasksQueryHandler(deps)),
   ];
 }

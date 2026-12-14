@@ -49,7 +49,6 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
       id: s,
       ...SUBJECT_TEMPLATES[s],
       book: '',
-      level: 1,
       stumblingBlocks: [],
       material: 0,
     }));

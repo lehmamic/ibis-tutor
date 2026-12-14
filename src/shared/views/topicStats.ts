@@ -4,6 +4,10 @@ export type ResultBand = 'good' | 'ok' | 'weak';
 
 export type TopicPart = { tag: string; count: number; rate: number | null; band: ResultBand | null };
 
+export type LearningStateView = { total: number; practised: number; due: number; secure: number };
+
+export type TopicStateView = LearningStateView & { method: string };
+
 export type TopicStat = {
   taskIds: string[];
   wordIds: string[];
@@ -15,7 +19,7 @@ export type TopicStat = {
   rate: number | null;
   band: ResultBand | null;
   parts: TopicPart[];
-  knownWords: number;
+  state: TopicStateView;
   nextExam?: NextExamView;
   makingExercises: boolean;
   tile: boolean;

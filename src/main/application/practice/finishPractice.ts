@@ -3,13 +3,12 @@ import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { AdultNote, PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
-import { subjectLevelAfter } from '../../domain/progress/level.ts';
+import { recordAnswers } from '../methods/recordAnswers.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
 
 export type FinishOptions = {
   summary?: string;
-  level?: number;
   adultNote?: AdultNote;
   recovered?: boolean;
 };
@@ -73,14 +72,7 @@ export async function finishPractice(
     const progress = await deps.progress.load(kidId);
     progress.record(session, deps.clock.today(), sessionId);
     result.profile = progress.state as Profile;
-    const words = session.tasks.flatMap((t) => (t.wordId ? [{ wordId: t.wordId, correct: t.correct }] : []));
-    if (words.length) {
-      const deck = await deps.flashcards.load(kidId);
-      if (sessionId === undefined) for (const w of words) deck.answer(w.wordId, w.correct, deps.clock.today());
-      else deck.answerSession(sessionId, words, deps.clock.today());
-    }
-    const wanted = info.kind === 'alone' ? practice.levelChange : options.level;
-    if (subject && wanted !== undefined) await moveLevel(deps, kidId, subject.id, wanted, sessionId);
+    await recordAnswers(deps, kidId, content, session.tasks, sessionId);
   }
   if (ticks && step) {
     step.update({ status: 'done', result: { right, total: runs.length } }, deps.clock.now());
@@ -93,20 +85,6 @@ export async function finishPractice(
   );
   practice.finish(subject ? { subjectName: subject.name, covers } : undefined, options.recovered);
   return result;
-}
-
-async function moveLevel(
-  deps: PracticeDeps,
-  kidId: string,
-  subjectId: string,
-  wanted: number,
-  sessionId: string | undefined,
-): Promise<void> {
-  const subjects = await deps.subjects.load(kidId);
-  const current = subjects.byId(subjectId);
-  if (!current || (sessionId !== undefined && subjects.levelMovedBy(subjectId, sessionId))) return;
-  const level = subjectLevelAfter(current.level, wanted);
-  if (level !== current.level) subjects.setLevel(subjectId, level, sessionId);
 }
 
 export async function finishOpenPractice(deps: PracticeDeps, kidId: string, kind: PracticeKind): Promise<boolean> {

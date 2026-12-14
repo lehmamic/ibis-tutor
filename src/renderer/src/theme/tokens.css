@@ -169,6 +169,7 @@
   --diff-mark-ink: var(--orange);
   --dot-size: 10px;
   --bar-h: 10px;
+  --bar-light: 0.3;
   --accent-bar: 4px;
   --choice-min: 120px;
   --stat-min: 96px;

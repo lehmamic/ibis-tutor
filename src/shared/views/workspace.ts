@@ -81,6 +81,8 @@ export type WorkspaceTopic = {
   id: string;
   name: string;
   status: 'active' | 'done';
+  method: string;
+  methodBy?: 'ibis' | 'parents';
   objectives: string[];
   sources: WorkspaceSource[];
 };
@@ -89,6 +91,7 @@ export type WorkspaceGap = { id?: string; topicId?: string; topic?: string; text
 
 export type SubjectWorkspace = {
   subject: { id: string; name: string };
+  methods: { id: string; name: string }[];
   mission: Mission | null;
   missionPostponed: string | null;
   frame: { maxMinutes: number; freeDays: number[]; book: string };

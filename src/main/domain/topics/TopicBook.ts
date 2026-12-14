@@ -113,6 +113,20 @@ export class TopicBook extends Entity {
     return topic;
   }
 
+  proposeMethod(id: string, method: string): 'set' | 'parentsChose' {
+    const topic = this.#found(id);
+    if (topic.methodBy === 'parents') return 'parentsChose';
+    topic.useMethod(method, 'ibis');
+    return 'set';
+  }
+
+  setMethod(id: string, method: { id: string; name: string }): Topic {
+    const topic = this.#found(id);
+    topic.useMethod(method.id, 'parents');
+    this.#tell({ type: 'TopicMethodChanged', topicId: topic.id, name: topic.name, method: method.name });
+    return topic;
+  }
+
   addObjectives(id: string | undefined, lines: readonly unknown[]): void {
     this.canonical(id)?.addObjectives(lines);
   }

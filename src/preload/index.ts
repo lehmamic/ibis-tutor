@@ -113,6 +113,7 @@ const api = {
   addTopic: ask('topics:add'),
   renameTopic: ask('topics:rename'),
   setTopicStatus: ask('topics:setStatus'),
+  setTopicMethod: ask('topics:setMethod'),
   mergeTopic: ask('topics:merge'),
   moveMaterial: ask('topics:moveMaterial'),
   topicStats: ask('topics:stats'),

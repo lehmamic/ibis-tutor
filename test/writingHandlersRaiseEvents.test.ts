@@ -75,6 +75,10 @@ import {
 } from '../src/main/application/topics/commands/MoveMaterial.ts';
 import { RenameTopicCommand, RenameTopicCommandHandler } from '../src/main/application/topics/commands/RenameTopic.ts';
 import {
+  SetTopicMethodCommand,
+  SetTopicMethodCommandHandler,
+} from '../src/main/application/topics/commands/SetTopicMethod.ts';
+import {
   SetTopicStatusCommand,
   SetTopicStatusCommandHandler,
 } from '../src/main/application/topics/commands/SetTopicStatus.ts';
@@ -133,6 +137,7 @@ function world() {
       register(DeleteAppointmentCommand, new DeleteAppointmentCommandHandler(w.deps)),
       register(AddTopicCommand, new AddTopicCommandHandler(w.topicDeps)),
       register(RenameTopicCommand, new RenameTopicCommandHandler(w.topicDeps)),
+      register(SetTopicMethodCommand, new SetTopicMethodCommandHandler(w.topicDeps)),
       register(SetTopicStatusCommand, new SetTopicStatusCommandHandler(w.topicDeps)),
       register(MergeTopicsCommand, new MergeTopicsCommandHandler(w.topicDeps)),
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(w.topicDeps)),
@@ -166,7 +171,7 @@ function world() {
         w.days,
         w.sessions,
         w.progress,
-        w.flashcards,
+        w.learning,
         mw.store,
         mw.materials,
         w.content.repository,
@@ -209,9 +214,9 @@ function world() {
     appointments: [{ id: 'a-1', type: 'homework', subject: 'fr', title: 'Heft', date: addDays(TODAY, 2) }],
   });
   w.record.content = {
-    subjects: [{ id: 'fr', name: 'Französisch', level: 1 }],
+    subjects: [{ id: 'fr', name: 'Französisch' }],
     words: [],
-    cards: {},
+    states: {},
     tasks: [
       {
         id: 't-1',
@@ -285,6 +290,9 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
     await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
   },
   'jobs/DecideJob': ({ w }) => {
+    w.actor.parentsOpen = true;
+  },
+  'topics/SetTopicMethod': ({ w }) => {
     w.actor.parentsOpen = true;
   },
   'jobs/RecordJobResult': ({ w }) => {
@@ -419,6 +427,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'material/RemoveMaterialFile': 'job progress, cancel and file fixes',
   'material/ReplaceMaterialFile': 'job progress, cancel and file fixes',
   'jobs/FinishCheckJob': 'step of a running job',
+  'ibis/ProposeMethod': "Ibis' own action",
   'ibis/ProposeMission': 'teach workspace',
   'workspace/AddTerm': 'teach workspace',
   'workspace/UpdateTerm': 'teach workspace',
@@ -454,6 +463,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'topics/MergeTopics': { topicId: 'tp-a', intoId: 'tp-b' },
   'topics/MoveMaterial': { materialId: 'm-1', topicId: 'tp-b' },
   'topics/RenameTopic': { topicId: 'tp-a', name: 'Unité 1' },
+  'topics/SetTopicMethod': { topicId: 'tp-a', method: 'flashcards' },
   'topics/SetTopicStatus': { topicId: 'tp-a', status: 'done' },
   'practice/FinishPractice': {},
   'jobs/DecideJob': { jobId: 'job-1', approve: true },
@@ -464,7 +474,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },
   'material/MakeExercises': { subjectId: 'fr', topicId: 'tp-a' },
   'worksheets/CreateWorksheet': { subjectId: 'fr' },
-  'worksheets/ComposeWorksheet': { sheet: { subject: 'fr', taskIds: ['t-1', 't-2', 't-3', 't-4'] } },
+  'worksheets/ComposeWorksheet': { sheet: { subject: 'fr', count: 4 } },
   'worksheets/RecordWorksheetCheck': {
     sheetId: 'ws-r',
     answer: {

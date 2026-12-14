@@ -39,7 +39,7 @@ import { Button, Muted, Pill } from './ui.styled.tsx';
 export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practice: { icon: PencilLine, label: 'Üben' },
   review: { icon: RotateCcw, label: 'Wiederholen' },
-  flashcards: { icon: Layers, label: 'Lernkartei' },
+  flashcards: { icon: Layers, label: 'Karteikasten' },
   worksheet: { icon: FileText, label: 'Arbeitsblatt' },
   practiceTest: { icon: ClipboardCheck, label: 'Probeprüfung' },
   homework: { icon: Paperclip, label: 'Hausaufgabe' },
@@ -295,7 +295,7 @@ export function StepCard({
                 {onlySheet
                   ? 'zu wenig für ein Blatt'
                   : thin.includes('flashcards')
-                    ? 'keine Wörter für die Lernkartei'
+                    ? 'keine Wörter für den Karteikasten'
                     : 'nichts zum Üben'}
                 . <a href={scopeHref(step.subject, scope)}>Neue Übungen machen lassen</a>
                 {widen.length > 0 && (

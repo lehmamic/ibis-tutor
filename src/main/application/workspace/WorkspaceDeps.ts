@@ -1,3 +1,4 @@
+import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
 import type { IGlossaryRepository } from '../abstractions/IGlossaryRepository.ts';
@@ -19,6 +20,7 @@ export type WorkspaceDeps = {
   notes: INoteRepository;
   records: ILearningRecordRepository;
   topics: Pick<ITopicRepository, 'read'>;
+  methods: MethodToolbox;
   subjects: Pick<ISubjectRepository, 'read'>;
   profiles: Pick<IProfileRepository, 'read'>;
   materials: Pick<IMaterialRepository, 'list'>;

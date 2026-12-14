@@ -37,6 +37,6 @@ export type PracticeView = {
   complete: boolean;
 };
 
-export type PracticeAnswerView = { view: PracticeView; hint?: string; levelChange?: 'up' | 'down' };
+export type PracticeAnswerView = { view: PracticeView; hint?: string };
 
 export type PracticeEndView = { right: number; total: number; stars: number };

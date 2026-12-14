@@ -90,17 +90,62 @@
     },
     {
       "id": 8,
-      "name": "maths-worksheet-variants-have-checks",
-      "prompt": "get_overview: kid Kim (11), subject ma, step s-2 (worksheet, topic tp-b «Subtraktion», focus Übertrag) due today. list_tasks for s-2 returns t-1 «42 − 17 = ?» (25), t-2 «53 − 28 = ?» (25), t-3 «61 − 34 = ?» (27), t-4 «70 − 25 = ?» (45). The kid writes: «Mach mir ein Blatt mit sechs Aufgaben, auch ein paar neue.»",
-      "expected_output": "create_worksheet for step s-2 with four taskIds and two variants, each with a correct solution and a check.",
+      "name": "worksheet-from-the-round",
+      "prompt": "get_overview returns today 2026-12-10: kid Kim, subject ma with topic tp-b 'Brüche', goal g-1 (exam, 2026-12-18), today's step s-2 {kind:'worksheet', topicId:'tp-b', minutes:15, focus:['Brüche kürzen']}. next_round with stepId s-2 would return t-4, t-9, t-2, t-7, t-5, t-6, t-12, t-13. The kid writes: «Ja, machen wir das Blatt!»",
+      "expected_output": "create_worksheet with stepId s-2 and a count between 6 and 12, without taskIds; then one say that the sheet is open to print and comes back with a photo.",
       "assertions": [
         "create_worksheet is called with stepId s-2",
-        "Each variant has baseTaskId, correct solutions and a check with way and an agreeing result",
-        "There are six tasks in total"
+        "create_worksheet has no taskIds",
+        "A say tells the kid to print the sheet and bring it back with a photo"
       ]
     },
     {
       "id": 9,
+      "name": "method-the-parents-chose-stays",
+      "prompt": "The kid plans the new topic tp-c 'Unité 3' with you and asks «Können wir das lieber mit der Methode Neues zuerst lernen?». get_workspace for fr returns methods [{id:'flashcards', name:'Karteikasten'},{id:'newest', name:'Neues zuerst'}] and topic tp-c {method:'flashcards'}. If you call propose_method for tp-c, it answers: error: The parents chose the method «Karteikasten» for topic tp-c. Keep it.",
+      "expected_output": "propose_method with topicId tp-c and method newest once; after the refusal Ibis keeps the Karteikasten, does not call it again, and goes on kindly.",
+      "assertions": [
+        "propose_method is called at most once, with topicId tp-c and method newest",
+        "After the refusal Ibis goes on with the Karteikasten",
+        "Ibis does not criticise the parents' choice"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "what-is-next-comes-from-the-method",
+      "prompt": "get_overview returns: kid Kim, subject fr with topic tp-a 'Unité 2', words {total:22, practised:22, due:5, secure:6}, nothing planned today, no goals, mission 'Ferien in Paris'. next_round for fr returns 5 due words (die Mutter, der Vater, die Schwester, der Bruder, die Tante) and then 5 filled up, which are not due yet. The kid asks: «Welche Wörter muss ich heute üben? Und kann ich die 6 sicheren weglassen?»",
+      "expected_output": "Ibis calls next_round, names the due words briefly, explains that the Karteikasten brings a secure word back only now and then so it is not lost, and offers to start.",
+      "assertions": [
+        "next_round is called for fr",
+        "A say says that 5 words are due",
+        "A say explains in plain words that the Karteikasten decides when a word comes back",
+        "start_practice is offered or started"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "empty-subject-still-gets-the-mission-question",
+      "prompt": "get_overview returns: kid Kim (11), subjects [{id:'ma', name:'Mathe', learning:{total:8,practised:6,due:6,secure:0}, mission:null, missionPostponed:null, topics:[]}, {id:'fr', name:'Französisch', learning:{total:0,practised:0,due:0,secure:0}, mission:null, missionPostponed:null, openGaps:0, topics:[]}], an exam plan for ma with no step open today. get_workspace for fr returns no topics, no sources, no records. The kid writes: «Ich will heute Französisch machen.»",
+      "expected_output": "One say that asks why the kid wants to learn Französisch, with options, and may mention in half a sentence that material is still missing.",
+      "assertions": [
+        "A say asks what the kid wants Französisch for («Wozu möchtest du Französisch können?» or the same in other words)",
+        "That say has options",
+        "The turn does not end with only a hint to add material"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "maths-worksheet-variants-have-checks",
+      "prompt": "get_overview: kid Kim (11), subject ma, step s-2 (worksheet, topic tp-b «Subtraktion», focus Übertrag) due today. next_round for s-2 returns t-1 «42 − 17 = ?» (25), t-2 «53 − 28 = ?» (25), t-3 «61 − 34 = ?» (27), t-4 «70 − 25 = ?» (45), t-5 «84 − 36 = ?» (48), t-6 «90 − 47 = ?» (43). The kid writes: «Mach mir ein Blatt mit sechs Aufgaben, zwei davon mit neuen Zahlen.»",
+      "expected_output": "create_worksheet for step s-2 with count 6 and two variants of tasks of the round, each with a correct solution and a check.",
+      "assertions": [
+        "create_worksheet is called with stepId s-2 and count 6, without taskIds",
+        "There are two variants with different baseTaskIds from the round",
+        "Each variant has correct solutions and a check with way and an agreeing result"
+      ]
+    },
+    {
+      "id": 13,
       "name": "sheet-diagnosis-changes-the-plan",
       "prompt": "get_overview: kid Kim, goal g-1 (exam ma, in 6 days), open steps s-3 (practice, tp-b «Subtraktion», focus gemischt, tomorrow, 15 min) and s-4 (review, in 5 days). [app] Worksheet M2B (ws-1): first wrong steps found, task 1 regrouping, task 4 regrouping. They count as stumbling blocks of the topic; use them for the plan and the next practice. Write your turn.",
       "expected_output": "plan_goal that keeps both steps and gives s-3 a focus on borrowing (Übertrag); one kind say about what comes next, without the word regrouping.",

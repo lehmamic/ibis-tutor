@@ -107,6 +107,7 @@ function Workspace({ subject }: { subject: Subject }) {
     <Stack>
       {error && <ErrorText role="alert">{error}</ErrorText>}
       <MissionSection ws={ws} run={run} />
+      <MethodsSection ws={ws} run={run} />
       <RecordsSection records={ws.records} run={run} />
       <GlossarySection terms={ws.glossary} run={run} />
       <SourcesSection ws={ws} run={run} />
@@ -293,6 +294,43 @@ function MissionSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
           <span>Lehrmittel: {ws.frame.book || 'keines'}</span>
         </FrameBox>
       </MissionColumns>
+    </Section>
+  );
+}
+
+function MethodsSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
+  const { profile } = useKid();
+  if (!ws.topics.length) return null;
+  const options = ws.methods.map((m) => ({ value: m.id, label: m.name }));
+  return (
+    <Section title="Lernmethoden">
+      <Muted $small>
+        Die Methode bestimmt, was als Nächstes drankommt und wann etwas «sicher» ist. Ibis schlägt sie vor, deine Wahl
+        gilt.
+      </Muted>
+      <div>
+        {ws.topics.map((t) => (
+          <Entry key={t.id}>
+            <div>
+              <b>{t.name}</b>
+              {t.methodBy && (
+                <Detail>{t.methodBy === 'ibis' ? 'Von Ibis vorgeschlagen' : 'Von den Eltern gewählt'}</Detail>
+              )}
+            </div>
+            <Field>
+              Lernmethode
+              <Select
+                small
+                auto
+                aria-label={`Lernmethode für «${t.name}»`}
+                value={t.method}
+                options={options}
+                onChange={(method) => void run(ibis.setTopicMethod(profile.id, t.id, method))}
+              />
+            </Field>
+          </Entry>
+        ))}
+      </div>
     </Section>
   );
 }

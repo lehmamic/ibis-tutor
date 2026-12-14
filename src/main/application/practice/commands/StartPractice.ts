@@ -1,16 +1,12 @@
 import { z } from 'zod';
 
-import { daysBetween } from '../../../../shared/contracts/dates.ts';
 import type { PracticeView } from '../../../../shared/views/practice.ts';
-import { pickTasks, wordTask } from '../../../domain/content/pick.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
 import { resolvePracticeStart, SUBJECT_GONE } from '../../../domain/practice/practiceStart.ts';
-import type { PracticeTask } from '../../../domain/practice/types.ts';
-import { dueWords } from '../../../domain/progress/flashcards.ts';
-import { scopeItems } from '../../../domain/topics/scope.ts';
 import type { PracticeContent } from '../../abstractions/IPracticeRecord.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { nextRound } from '../../methods/nextRound.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import { finishOpenPractice } from '../finishPractice.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
@@ -54,20 +50,24 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
     const { scope, step } = start;
     const finished = await finishOpenPractice(this.deps, kidId, 'alone');
     const fresh = finished ? await this.afterFinish(kidId, content) : content;
-    const subject = fresh.subjects.find((s) => s.id === start.subject!.id) ?? start.subject;
-    const topics = book.list();
-    const today = this.deps.clock.today();
-    const tasks: PracticeTask[] =
-      mode === 'flashcards'
-        ? dueWords(
-            scopeItems(topics, subject.id, scope, fresh.words, 'word'),
-            fresh.cards,
-            today,
-            FLASHCARDS,
-            daysBetween,
-          ).map(wordTask)
-        : pickTasks(scopeItems(topics, subject.id, scope, fresh.tasks, 'task'), subject.level, ROUND);
-    if (!tasks.length) return null;
+    const { subject } = start;
+    const round = nextRound(
+      {
+        methods: this.deps.methods,
+        topics: book.list(),
+        content: fresh,
+        states: fresh.states,
+        today: this.deps.clock.today(),
+      },
+      {
+        subjectId: subject.id,
+        scope,
+        step: step?.state,
+        only: mode === 'flashcards' ? 'word' : 'task',
+        count: mode === 'flashcards' ? FLASHCARDS : ROUND,
+      },
+    );
+    if (!round.length) return null;
     const practice = Practice.alone(
       kidId,
       {
@@ -78,16 +78,14 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
         ...(step ? { stepId: step.id } : {}),
         ...(start.goalId ? { goalId: start.goalId } : {}),
       },
-      tasks,
-      subject.level,
+      round.map((item) => item.task),
     );
     this.deps.practices.start(practice);
     return practiceView(practice);
   }
 
-  // Why load: the finish only staged the new level and flashcards in the unit of work, a read sees the old files.
+  // Why load: the finish only staged the new learning states in the unit of work, a read sees the old file.
   private async afterFinish(kidId: string, content: PracticeContent): Promise<PracticeContent> {
-    const [deck, subjects] = await Promise.all([this.deps.flashcards.load(kidId), this.deps.subjects.load(kidId)]);
-    return { ...content, subjects: subjects.list(), cards: deck.cards };
+    return { ...content, states: (await this.deps.learning.load(kidId)).states };
   }
 }

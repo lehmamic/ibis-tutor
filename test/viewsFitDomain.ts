@@ -6,6 +6,7 @@ import type * as DomainFeedback from '../src/main/domain/feedback/types.ts';
 import type * as DomainGoals from '../src/main/domain/goals/types.ts';
 import type * as DomainKids from '../src/main/domain/kids/types.ts';
 import type * as DomainMaterial from '../src/main/domain/material/types.ts';
+import type * as DomainMethods from '../src/main/domain/methods/types.ts';
 import type * as DomainPractice from '../src/main/domain/practice/types.ts';
 import type * as DomainRecords from '../src/main/domain/records/types.ts';
 import type * as DomainRepresentations from '../src/main/domain/representations/types.ts';
@@ -30,6 +31,7 @@ export const fits: true[] = [
   true as Same<DomainKids.Profile, ViewKids.Profile>,
   true as Same<DomainKids.Subject, ViewKids.Subject>,
   true as Same<DomainKids.Session, ViewKids.Session>,
+  true as Same<DomainMethods.ItemState, ViewKids.ItemState>,
   true as Same<DomainContent.Word, ViewContent.Word>,
   true as Same<DomainContent.Task, ViewContent.Task>,
   true as Same<DomainRepresentations.Representation, ViewRepresentations.Representation>,

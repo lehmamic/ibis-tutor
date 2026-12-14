@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { WorksheetListItem } from '../../../../shared/views/worksheets.ts';
-import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
+import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
 import { checkCount, isOpenSheet } from '../../../domain/worksheets/Worksheet.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -24,7 +24,7 @@ export class ListWorksheetsQueryHandler implements RequestHandler<Input, Workshe
     const [sheets, book, tasks] = await Promise.all([
       this.deps.worksheets.list(kidId),
       this.deps.topics.read(kidId),
-      this.deps.content.read(kidId).then((c) => [...c.tasks]),
+      this.deps.content.read(kidId).then(sheetContent),
     ]);
     const topics = book.list();
     return sheets.map((sheet) => {

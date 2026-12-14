@@ -51,7 +51,7 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: ['Akzente'], material: 1 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: ['Akzente'], material: 1 },
   ]);
   await storage.writeKidFile(KID, 'tasks.json', [
     task('t-1', {}),
@@ -90,8 +90,7 @@ async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], ser
   const toClaude = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!.sent;
   const warm = fakes.find((f) => f.sent[0] && !f.sent[0].includes('ibis:practice-session'))!;
   const show = (args: { taskId?: string; wordId?: string }) => ibis.tool(ShowTaskCommand, session, args);
-  const finish = (summary: string, level?: number) =>
-    ibis.tool(FinishSessionCommand, session, { summary, ...(level ? { level } : {}) });
+  const finish = (summary: string) => ibis.tool(FinishSessionCommand, session, { summary });
   return { host, session, toClaude, warm, show, finish };
 }
 
@@ -129,11 +128,11 @@ test('Claude leads a session through the ibis tools', async () => {
     'finish_session',
     'get_learner',
     'get_workspace',
-    'list_due_words',
     'list_glossary',
     'list_learning_records',
     'list_sources',
     'list_tasks',
+    'next_round',
     'note_gap',
     'record_diagnosis',
     'say',
@@ -170,7 +169,8 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal((await call('note_gap', { subjectId: 'fr', text: 'Uhrzeit' })).error, false);
   const sources = JSON.parse((await call('list_sources', { subjectId: 'fr' })).text);
   assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
-  assert.equal(learner.subjects[0].dueWords, 1);
+  assert.deepEqual(learner.subjects[0].learning, { total: 3, practised: 0, due: 0, secure: 0 });
+  const round = async () => JSON.parse((await call('next_round')).text);
 
   const noSubject = await call('choose_subject', { subjectId: 'xx' });
   assert.equal(noSubject.error, true);
@@ -178,6 +178,14 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal((await call('choose_subject', { subjectId: 'fr' })).text, 'Subject set: fr');
 
   assert.equal(JSON.parse((await call('list_tasks')).text).tasks.length, 2);
+  assert.deepEqual(
+    (await round()).map((x: Record<string, string>) => [x.wordId ?? x.taskId, x.method, x.reason]),
+    [
+      ['w-1', 'Karteikasten', 'never practised'],
+      ['t-1', 'Karteikasten', 'never practised'],
+      ['t-2', 'Karteikasten', 'never practised'],
+    ],
+  );
 
   const shown = JSON.parse((await call('show_task', { taskId: 't-1' })).text);
   assert.deepEqual(shown.solutions, ['le frère']);
@@ -200,6 +208,15 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal(view.task?.state, 'right');
   assert.equal(view.task?.solution, 'le frère');
   assert.equal(view.stars, 8);
+  assert.deepEqual(
+    (await round()).map((x: Record<string, string>) => [x.wordId ?? x.taskId, x.reason]),
+    [
+      ['w-1', 'never practised'],
+      ['t-2', 'never practised'],
+      ['t-1', 'again after a mistake'],
+    ],
+    'a missed item comes back, but not at once',
+  );
   const bad = await call('show_variant', {
     baseTaskId: 't-2',
     question: ['Voici ___ sœur.'],
@@ -235,7 +252,7 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal(last().task?.state, 'shown');
 
   warm.job.onTurnEnd(true);
-  const done = await call('finish_session', { summary: 'Gut geübt.', level: 5 });
+  const done = await call('finish_session', { summary: 'Gut geübt.' });
   assert.equal(done.error, false);
   view = last();
   assert.equal(view.status, 'done');
@@ -245,7 +262,8 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal(saved.mode, 'tutor');
   assert.equal(saved.total, 2);
   assert.equal(saved.tasks[1].taskId, 't-2');
-  assert.equal((await storage.readKidFile(KID, 'subjects.json', []))[0].level, 3);
+  const states = await storage.readKidFile(KID, 'learning.json', {});
+  assert.deepEqual([states['t-1'].missed, states['t-2'].streak], [true, 1], 'a variant counts for its base task');
   assert.equal((await storage.readKidFile(KID, 'profile.json', null as never)).stars, 23);
 
   await client.close();
@@ -433,15 +451,15 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
     ['t-1'],
   );
   assert.deepEqual(
-    JSON.parse((await call('list_due_words')).text).map((w: { id: string }) => w.id),
-    ['w-1'],
+    JSON.parse((await call('next_round')).text).map((x: Record<string, string>) => x.wordId ?? x.taskId),
+    ['w-1', 't-1'],
   );
   assert.equal((await call('show_task', { taskId: 't-2' })).error, true);
   assert.equal((await call('show_task', { wordId: 'w-2' })).error, true);
   assert.equal((await call('show_task', { taskId: 't-1' })).error, false);
   assert.match((await call('get_learner')).text, /"onlyTopics":\["Unité 2"\]/);
   const fr = JSON.parse((await call('get_learner')).text).subjects.find((x: { id: string }) => x.id === 'fr');
-  assert.deepEqual([fr.tasks, fr.words, fr.dueWords], [1, 1, 1]);
+  assert.deepEqual([fr.tasks, fr.words, fr.learning.total], [1, 1, 2]);
 
   await client.close();
   host.close();
@@ -592,7 +610,7 @@ test('a figure task lists its params and values, and a variant with new values s
 test('in maths a variant needs its check, and a mistake gets a diagnosis and a model (MCP)', async () => {
   await setUp();
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', level: 2, stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
   ]);
   await storage.writeKidFile(KID, 'tasks.json', [
     task('m-1', { subject: 'ma', topic: 'Addition', kind: 'number', question: ['27 + 15 = ?'], solutions: ['42'] }),

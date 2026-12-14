@@ -3,7 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { CreateIbisWorksheetCommand } from '../src/main/application/ibis/commands/CreateIbisWorksheet.ts';
+import { GetNextRoundQuery } from '../src/main/application/ibis/queries/GetNextRound.ts';
 import type { Task } from '../src/shared/views/content.ts';
+import { ibisWorld, KID as KID_IN_MEMORY } from './fakes/ibis.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-sheets-');
@@ -46,7 +49,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
 ]);
 await storage.writeKidFile(
   KID,
@@ -54,15 +57,53 @@ await storage.writeKidFile(
   Array.from({ length: 12 }, (_, i) => task(i + 1)),
 );
 
-test('a worksheet needs 4 to 20 approved tasks of the subject', async () => {
-  await assert.rejects(
-    sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', taskIds: ['t-1', 't-2', 't-3', 'nope'] }, print),
-    /Unknown task/,
+const variantOf = (baseTaskId: string, number = '800') => ({
+  baseTaskId,
+  question: ['Was kommt nach ', { big: String(Number(number) - 1) }, '?'],
+  solutions: [number],
+  hint: '',
+  explain: 'plus 1',
+  check: { way: 'reverse' as const, result: number },
+});
+
+test('a worksheet needs 4 to 20 items, taken from the next round of its scope', async () => {
+  for (const count of [3, 21])
+    await assert.rejects(sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', count }, print), /count/);
+  const sheet = await sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', count: 5 }, print);
+  assert.deepEqual(
+    sheet.tasks.map((t) => t.id),
+    ['t-1', 't-2', 't-3', 't-4', 't-5'],
   );
+  const test = await sheets.createWorksheet(KID, { subject: 'ma', title: 'Probe', test: true }, print);
+  assert.equal(test.tasks.length, 12);
   await assert.rejects(
-    sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', taskIds: ['t-1', 't-2'] }, print),
-    /4 to 20/,
+    sheets.createWorksheet(KID, { subject: 'ma', title: 'x', count: 4, variants: [variantOf('t-9')] }, print),
+    /t-9 is not in it\. Call next_round/,
   );
+});
+
+test('a word on a sheet is printed like a task and counts for the word', async () => {
+  await storage.writeKidFile(KID, 'words.json', [
+    { id: 'w-9', subject: 'ma', question: 'die Summe', answer: 'la somme', source: '' } as never,
+  ]);
+  const sheet = await sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', count: 4 }, print);
+  assert.deepEqual([sheet.tasks[0].wordId, sheet.tasks.length], ['w-9', 4]);
+  assert.ok(prints.at(-1)!.includes('die Summe'));
+  await sheets.applyCheck(KID, sheet, {
+    code: sheet.code,
+    items: sheet.tasks.map((t, i) => ({ n: i + 1, read: i < 3 ? t.solutions[0] : '?', unsure: i === 3 })),
+  });
+  const ids = sheet.tasks.slice(1).map((t) => t.id);
+  const states = await storage.readKidFile(KID, 'learning.json', {});
+  assert.deepEqual(Object.keys(states).sort(), ['w-9', ids[0], ids[1]].sort());
+  assert.equal(states['w-9'].streak, 1);
+  assert.equal((await storage.recentSessions(KID))[0].tasks[0].wordId, 'w-9');
+  await sheets.clarifyItem(KID, sheet.id, 4, false);
+  const clarified = await storage.readKidFile(KID, 'learning.json', {});
+  assert.deepEqual([clarified[ids[2]].streak, clarified[ids[2]].missed], [0, true]);
+  assert.deepEqual(clarified['w-9'], states['w-9'], 'the other items stay as they were');
+  await storage.writeKidFile(KID, 'words.json', []);
+  await storage.writeKidFile(KID, 'learning.json', {});
 });
 
 test('a worksheet is saved with a code, printed without the name, and variants are checked', async () => {
@@ -71,22 +112,17 @@ test('a worksheet is saved with a code, printed without the name, and variants a
     {
       subject: 'ma',
       title: 'Nachbarzahlen',
-      taskIds: ['t-1', 't-2', 't-3'],
-      variants: [
-        {
-          baseTaskId: 't-1',
-          question: ['Was kommt nach ', { big: '799' }, '?'],
-          solutions: ['800'],
-          hint: '',
-          explain: 'plus 1',
-          check: { way: 'reverse', result: '800' },
-        },
-      ],
+      count: 4,
+      variants: [variantOf('t-1'), variantOf('t-1', '900')],
     },
     print,
   );
   assert.match(sheet.code, /^[A-HJ-NP-Z2-9]{3}$/);
-  assert.equal(sheet.tasks.length, 4);
+  assert.deepEqual(
+    sheet.tasks.map((t) => t.id),
+    ['t-1~w1', 't-2', 't-3', 't-4', 't-1~w2'],
+    'the first variant takes the place of its base, the next one is added',
+  );
   assert.equal(
     (
       await storage.readJson<{ code: string } | null>(
@@ -106,7 +142,7 @@ test('a worksheet is saved with a code, printed without the name, and variants a
       {
         subject: 'ma',
         title: 'x',
-        taskIds: ['t-1', 't-2', 't-3'],
+        count: 4,
         variants: [{ baseTaskId: 't-1', question: ['?'], solutions: [''], hint: '', explain: '' }],
       },
       print,
@@ -123,28 +159,16 @@ test('a sheet whose tasks (and their variants) all come from one topic is a shee
   await storage.writeKidFile(
     KID,
     'tasks.json',
-    before.map((t) => (['t-1', 't-3', 't-5'].includes(t.id) ? { ...t, topicId: 'tp-n' } : t)),
+    before.map((t) => (['t-1', 't-3', 't-5', 't-7'].includes(t.id) ? { ...t, level: 1, topicId: 'tp-n' } : t)),
   );
-  const variant = {
-    baseTaskId: 't-1',
-    question: ['Was kommt nach ', { big: '799' }, '?'],
-    solutions: ['800'],
-    hint: '',
-    explain: 'plus 1',
-    check: { way: 'reverse' as const, result: '800' },
-  };
   const one = await sheets.createWorksheet(
     KID,
-    { subject: 'ma', title: 'x', taskIds: ['t-1', 't-3', 't-5'], variants: [variant] },
+    { subject: 'ma', title: 'x', count: 4, variants: [variantOf('t-1'), variantOf('t-3', '900')] },
     print,
   );
   assert.equal(one.topicId, 'tp-n');
-  assert.equal(one.tasks.at(-1)!.topicId, 'tp-n', "a variant keeps its base's topic");
-  const mixed = await sheets.createWorksheet(
-    KID,
-    { subject: 'ma', title: 'x', taskIds: ['t-1', 't-2', 't-3', 't-5'] },
-    print,
-  );
+  assert.equal(one.tasks[0].topicId, 'tp-n', "a variant keeps its base's topic");
+  const mixed = await sheets.createWorksheet(KID, { subject: 'ma', title: 'x', count: 5 }, print);
   assert.equal(mixed.topicId, undefined, 'a task without that topic makes the sheet mixed');
   await storage.writeKidFile(KID, 'tasks.json', before);
   await storage.writeKidFile(KID, 'topics.json', []);
@@ -153,15 +177,7 @@ test('a sheet whose tasks (and their variants) all come from one topic is a shee
 test('codes stay unique', async () => {
   const codes = new Set<string>();
   for (let i = 0; i < 50; i++)
-    codes.add(
-      (
-        await sheets.createWorksheet(
-          KID,
-          { subject: 'ma', title: 'B' + i, taskIds: ['t-1', 't-2', 't-3', 't-4'] },
-          print,
-        )
-      ).code,
-    );
+    codes.add((await sheets.createWorksheet(KID, { subject: 'ma', title: 'B' + i, count: 4 }, print)).code);
   assert.equal(codes.size, 50);
 });
 
@@ -180,7 +196,7 @@ test('a practice test sheet has no hints and shows the time', () => {
   assert.match(html, /Probeprüfung/);
 });
 
-test('without Ibis, a sheet for a plan step is picked by the fixed rule', async () => {
+test('without Ibis, a sheet for a plan step is the next round with its focus first', async () => {
   await storage.writeKidFile(KID, 'plan.json', [
     {
       id: 's-1',
@@ -195,8 +211,12 @@ test('without Ibis, a sheet for a plan step is picked by the fixed rule', async 
   ]);
   const sheet = await sheets.fallbackWorksheet(KID, { stepId: 's-1' }, print);
   assert.equal(sheet.stepId, 's-1');
-  assert.ok(sheet.tasks.length >= 4);
-  assert.ok(sheet.tasks.every((t) => t.topic === 'Stellenwerte'));
+  assert.equal(sheet.tasks.length, 10, 'the focus never shortens the sheet');
+  assert.deepEqual(
+    sheet.tasks.map((t) => t.topic),
+    [...Array(6).fill('Stellenwerte'), ...Array(4).fill('Nachbarzahlen')],
+    'the focus comes first',
+  );
 });
 
 test('a free sheet for a goal without topics: mixed over the whole subject', async () => {
@@ -273,21 +293,11 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
   assert.equal(sheet.topicId, 'tp-z');
   assert.deepEqual(sheet.tasks.map((t) => t.id).sort(), ['t-1', 't-2', 't-3', 't-4', 't-5']);
   await assert.rejects(
-    sheets.createWorksheet(
-      KID,
-      { subject: 'ma', title: 'x', stepId: 's-z', taskIds: ['t-1', 't-2', 't-3', 't-9'] },
-      print,
-    ),
-    /practises the topics \[tp-z\].*t-9/,
+    sheets.createWorksheet(KID, { subject: 'ma', title: 'x', stepId: 's-z', variants: [variantOf('t-9')] }, print),
+    /t-9 is not in it/,
   );
   assert.equal(
-    (
-      await sheets.createWorksheet(
-        KID,
-        { subject: 'ma', title: 'x', stepId: 's-z', taskIds: ['t-1', 't-2', 't-3', 't-4'] },
-        print,
-      )
-    ).topicId,
+    (await sheets.createWorksheet(KID, { subject: 'ma', title: 'x', stepId: 's-z', count: 4 }, print)).topicId,
     'tp-z',
   );
   await storage.writeKidFile(KID, 'topics.json', [
@@ -295,19 +305,11 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
     { id: 'tp-y', subject: 'ma', name: 'Andere', status: 'active', created: '2026-12-01' },
   ]);
   await assert.rejects(
-    sheets.createWorksheet(
-      KID,
-      { subject: 'ma', title: 'x', stepId: 's-z', topicId: 'tp-y', taskIds: ['t-1', 't-2', 't-3', 't-4'] },
-      print,
-    ),
+    sheets.createWorksheet(KID, { subject: 'ma', title: 'x', stepId: 's-z', topicId: 'tp-y', count: 4 }, print),
     /Step s-z practises the topics \[tp-z\], not tp-y/,
   );
   await assert.rejects(
-    sheets.createWorksheet(
-      KID,
-      { subject: 'ma', title: 'x', topicId: 'tp-nope', taskIds: ['t-1', 't-2', 't-3', 't-4'] },
-      print,
-    ),
+    sheets.createWorksheet(KID, { subject: 'ma', title: 'x', topicId: 'tp-nope', count: 4 }, print),
     /Unknown topic tp-nope for subject ma/,
   );
   await storage.writeKidFile(
@@ -349,19 +351,14 @@ test("a step on a topic: its sheet takes only that topic's tasks, the whole subj
   await assert.rejects(
     sheets.createWorksheet(
       KID,
-      { subject: 'ma', title: 'x', goalId: 'g-zy', topicId: 'tp-z', taskIds: ['t-1', 't-2', 't-3', 't-9'] },
+      { subject: 'ma', title: 'x', goalId: 'g-zy', topicId: 'tp-z', variants: [variantOf('t-9')] },
       print,
     ),
-    /\[tp-z\].*t-9/,
+    /t-9 is not in it/,
   );
   assert.equal(
-    (
-      await sheets.createWorksheet(
-        KID,
-        { subject: 'ma', title: 'x', goalId: 'g-zy', topicId: 'tp-z', taskIds: ['t-1', 't-2', 't-3', 't-4'] },
-        print,
-      )
-    ).topicId,
+    (await sheets.createWorksheet(KID, { subject: 'ma', title: 'x', goalId: 'g-zy', topicId: 'tp-z', count: 4 }, print))
+      .topicId,
     'tp-z',
   );
   await storage.writeKidFile(
@@ -405,7 +402,8 @@ const jobs = await import('./fakes/jobs.ts');
 
 async function sheetWithTasks() {
   await storage.writeKidFile(KID, 'tasks.json', [
-    ...Array.from({ length: 12 }, (_, i) => task(i + 1)),
+    task(1, { level: 1 }),
+    task(2, { level: 1 }),
     {
       id: 'w-1',
       subject: 'ma',
@@ -429,8 +427,10 @@ async function sheetWithTasks() {
       explain: '',
       hint: '',
     },
+    ...Array.from({ length: 10 }, (_, i) => task(i + 3)),
   ]);
-  return sheets.createWorksheet(KID, { subject: 'ma', title: 'Zurück', taskIds: ['t-1', 't-2', 'w-1', 'c-1'] }, print);
+  await storage.writeKidFile(KID, 'learning.json', {});
+  return sheets.createWorksheet(KID, { subject: 'ma', title: 'Zurück', count: 4 }, print);
 }
 
 test('mergeCheck uses the stored solutions and ignores numbers that do not exist', async () => {
@@ -834,12 +834,8 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
     's-gz',
   );
   await assert.rejects(
-    sheets.createWorksheet(
-      KID,
-      { subject: 'ma', title: 'x', goalId: 'g-z', taskIds: ['t-1', 't-2', 't-3', 't-12'] },
-      print,
-    ),
-    /Goal g-z practises the topics \[tp-z\].*t-12/,
+    sheets.createWorksheet(KID, { subject: 'ma', title: 'x', goalId: 'g-z', variants: [variantOf('t-12')] }, print),
+    /t-12 is not in it/,
   );
 
   const { practiceScope } = await import('./fakes/kidTopics.ts');
@@ -860,4 +856,53 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'tasks.json', tasks);
   await storage.writeKidFile(KID, 'plan.json', []);
+});
+
+test('a sheet holds the same items in the same order as next_round for the same step, goal, topic and whole subject', async () => {
+  const w = ibisWorld();
+  const item = (n: number): Task =>
+    task(n, {
+      subject: 'fr',
+      level: 1 + (n % 3),
+      topicId: n % 2 ? 'tp-a' : 'tp-b',
+      ...(n % 4 < 2 ? { materialId: 'm-1' } : {}),
+    });
+  const tasks = Array.from({ length: 24 }, (_, i) => item(i + 1));
+  w.record.content = { ...w.record.content, tasks: tasks as never, words: [] };
+  w.content.repository.tasks = tasks;
+  const { goals, plan } = w.goals.of(KID_IN_MEMORY);
+  goals[0].scope = { topicIds: ['tp-a', 'tp-b'], limit: { text: 'nur Blatt 1', materialIds: ['m-1'] } };
+  plan[0].focus = ['Stellenwerte'];
+  const itemsOf = async (ask: { stepId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean }) => {
+    const round = await w
+      .as('ibis')
+      .send(GetNextRoundQuery, { kidId: KID_IN_MEMORY, subjectId: 'fr', limit: 5, ...ask });
+    const made = await w.tool(CreateIbisWorksheetCommand, { subject: 'fr', count: 5, ...ask });
+    return {
+      round: round.map((i) => ('taskId' in i ? i.taskId : i.wordId)),
+      sheet: w.worksheets.files.get(made.id)!.tasks.map((t) => t.id),
+    };
+  };
+  for (const ask of [
+    { stepId: 's-1' },
+    { goalId: 'g-1' },
+    { topicId: 'tp-a' },
+    { goalId: 'g-1', topicId: 'tp-a' },
+    { stepId: 's-1', topicId: 'tp-a' },
+  ]) {
+    const { round, sheet } = await itemsOf(ask);
+    assert.equal(round.length, 5);
+    assert.deepEqual(sheet, round, JSON.stringify(ask));
+  }
+  const limited = await itemsOf({ goalId: 'g-1', topicId: 'tp-a' });
+  const allowed = tasks.filter((t) => t.topicId === 'tp-a' && t.materialId === 'm-1').map((t) => t.id);
+  assert.ok(limited.round.every((id) => allowed.includes(id)));
+
+  plan[0].topicId = 'tp-a';
+  plan[0].focus = ['Anderswo'];
+  for (const t of tasks.filter((t) => t.topicId === 'tp-b').slice(0, 4)) t.topic = 'Anderswo';
+  const whole = await itemsOf({ stepId: 's-1', wholeSubject: true });
+  const elsewhere = tasks.filter((t) => t.topic === 'Anderswo').map((t) => t.id);
+  assert.deepEqual(whole.round.slice(0, 4).sort(), elsewhere.sort());
+  assert.deepEqual(whole.sheet, whole.round);
 });

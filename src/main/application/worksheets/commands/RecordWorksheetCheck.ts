@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
+import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { CheckCount } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { recordAnswers } from '../../methods/recordAnswers.ts';
 import { kidId } from '../../schemas.ts';
 import { SHEET_ID } from '../sheetSchemas.ts';
 import { stepForSheet } from '../stepForSheet.ts';
@@ -27,12 +28,13 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     const sheet = await this.deps.worksheets.load(kidId, sheetId);
     if (!sheet || sheet.isChecked) return null;
     const items = sheet.read(answer);
-    const [book, goals, tasks] = await Promise.all([
+    const [book, goals, content] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.load(kidId),
-      this.deps.content.read(kidId).then((c) => [...c.tasks]),
+      this.deps.content.read(kidId),
     ]);
     const topics = book.list();
+    const tasks = sheetContent(content);
     let matched: { id: string; title: string } | undefined;
     if (!sheet.state.stepId) {
       const step = stepForSheet(
@@ -50,6 +52,7 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     const session = sheet.session(items, this.deps.clock.now(), topic?.id);
     const file = this.deps.sessions.add(kidId, session);
     (await this.deps.progress.load(kidId)).record(session, this.deps.clock.today());
+    await recordAnswers(this.deps, kidId, content, session.tasks, sheetId);
     const count = sheet.recordCheck(items, file, matched);
     const step = sheet.state.stepId ? goals.step(sheet.state.stepId) : undefined;
     if (step) {

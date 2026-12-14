@@ -3,6 +3,7 @@ import { AddTopicCommand } from '../../application/topics/commands/AddTopic.ts';
 import { MergeTopicsCommand } from '../../application/topics/commands/MergeTopics.ts';
 import { MoveMaterialCommand } from '../../application/topics/commands/MoveMaterial.ts';
 import { RenameTopicCommand } from '../../application/topics/commands/RenameTopic.ts';
+import { SetTopicMethodCommand } from '../../application/topics/commands/SetTopicMethod.ts';
 import { SetTopicStatusCommand } from '../../application/topics/commands/SetTopicStatus.ts';
 import { GetPracticeScopesQuery } from '../../application/topics/queries/GetPracticeScopes.ts';
 import { GetTopicsQuery } from '../../application/topics/queries/GetTopics.ts';
@@ -18,6 +19,9 @@ export function registerTopicChannels(register: Register, mediator: Mediator): v
   );
   register('topics:setStatus', (kidId, topicId, status) =>
     mediator.send(SetTopicStatusCommand, { kidId: id(kidId), topicId, status }),
+  );
+  register('topics:setMethod', (kidId, topicId, method) =>
+    mediator.send(SetTopicMethodCommand, { kidId: id(kidId), topicId, method: method as string }),
   );
   register('topics:merge', async (kidId, topicId, intoId) => {
     await mediator.send(MergeTopicsCommand, { kidId: id(kidId), topicId, intoId });

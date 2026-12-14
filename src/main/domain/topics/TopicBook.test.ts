@@ -205,3 +205,23 @@ test('objectives: added without doubles and capped, kept on the live topic, join
   assert.deepEqual(c.canonical('tp-a')?.objectives, ['B', 'A']);
   assert.deepEqual(book(topic('tp-x')).list()[0].objectives, undefined);
 });
+
+test('the method the parents chose stays when Ibis proposes another one, and only their choice raises an event', () => {
+  const b = TopicBook.restore('kim', [{ id: 'tp-a', subject: 'fr', name: 'Familie', status: 'active', created: '' }]);
+  assert.equal(b.proposeMethod('tp-a', 'one'), 'set');
+  assert.deepEqual([b.list()[0].method, b.list()[0].methodBy], ['one', 'ibis']);
+  assert.deepEqual(b.takeEvents(), []);
+  b.setMethod('tp-a', { id: 'two', name: 'Zwei' });
+  assert.deepEqual(b.takeEvents(), [{ type: 'TopicMethodChanged', topicId: 'tp-a', name: 'Familie', method: 'Zwei' }]);
+  assert.equal(b.proposeMethod('tp-a', 'one'), 'parentsChose');
+  assert.deepEqual([b.list()[0].method, b.list()[0].methodBy], ['two', 'parents']);
+});
+
+test('a merge keeps the method of the topic that stays', () => {
+  const b = TopicBook.restore('kim', [
+    { id: 'tp-a', subject: 'fr', name: 'A', status: 'active', created: '', method: 'one' },
+    { id: 'tp-b', subject: 'fr', name: 'B', status: 'active', created: '', method: 'two' },
+  ]);
+  b.merge('tp-a', 'tp-b');
+  assert.equal(b.canonical('tp-a')?.state.method, 'two');
+});

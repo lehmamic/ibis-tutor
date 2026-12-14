@@ -152,17 +152,23 @@ const BarTrack = styled.div`
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--line) 70%, transparent);
   overflow: hidden;
+  display: grid;
+  > i {
+    grid-area: 1 / 1;
+  }
 `;
-const BarFill = styled.i<{ $color?: string }>`
+const BarFill = styled.i<{ $color?: string; $light?: boolean }>`
   display: block;
+  opacity: ${({ $light }) => ($light ? 'var(--bar-light)' : 1)};
   height: 100%;
   border-radius: var(--radius-full);
   background: ${({ $color }) => $color || 'var(--gradient)'};
   transition: width var(--dur) var(--ease-out);
 `;
-export function Bar({ percent, color }: { percent: number; color?: string }) {
+export function Bar({ percent, started, color }: { percent: number; started?: number; color?: string }) {
   return (
     <BarTrack aria-hidden="true">
+      {started !== undefined && <BarFill $light $color={color} style={{ width: started + '%' }} />}
       <BarFill $color={color} style={{ width: percent + '%' }} />
     </BarTrack>
   );

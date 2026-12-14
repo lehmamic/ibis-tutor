@@ -59,11 +59,10 @@ await storage.writeKidFile(KID, 'subjects.json', [
     name: 'Mathe',
     color: '#b86d22',
     book: '',
-    level: 2,
     stumblingBlocks: ['Zählen über den Hunderter'],
     material: 1,
   },
-  { id: 'fr', name: 'Französisch', color: '#2f6db5', book: '', level: 2, stumblingBlocks: [], material: 0 },
+  { id: 'fr', name: 'Französisch', color: '#2f6db5', book: '', stumblingBlocks: [], material: 0 },
 ]);
 const task = (i: number, q: string, a: string, topic: string): Task => ({
   id: 't-' + i,

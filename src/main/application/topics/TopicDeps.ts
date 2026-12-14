@@ -1,9 +1,10 @@
+import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
-import type { IFlashcardRepository } from '../abstractions/IFlashcardRepository.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -15,7 +16,8 @@ export type TopicDeps = {
   topics: ITopicRepository;
   goals: IGoalRepository;
   content: IContentRepository;
-  flashcards: Pick<IFlashcardRepository, 'read'>;
+  learning: Pick<ILearningStateRepository, 'read'>;
+  methods: MethodToolbox;
   worksheets: Pick<IWorksheetRepository, 'listOpen'>;
   practices: Pick<IRunningPractices, 'peek'>;
   sessions: Pick<ISessionRepository, 'recent'>;

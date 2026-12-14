@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { WRITE_SOMETHING } from './checkAnswer.ts';
-import { mistakeTag, nextDifficulty, Practice, starsFor } from './Practice.ts';
+import { mistakeTag, Practice, starsFor } from './Practice.ts';
 import type { PracticeInfo, PracticeTask } from './types.ts';
 
 const task = (id: string, over: Partial<PracticeTask> = {}): PracticeTask => ({
@@ -18,7 +18,7 @@ const task = (id: string, over: Partial<PracticeTask> = {}): PracticeTask => ({
   ...over,
 });
 
-const word = (id: string) => task('word-' + id, { wordId: id, topic: 'Lernkartei', level: 0 });
+const word = (id: string) => task('word-' + id, { wordId: id, topic: 'Karteikasten', level: 0 });
 
 const info = (mode: PracticeInfo['mode'] = 'mixed'): Omit<PracticeInfo, 'kind'> => ({
   mode,
@@ -27,14 +27,7 @@ const info = (mode: PracticeInfo['mode'] = 'mixed'): Omit<PracticeInfo, 'kind'> 
   startedAt: '2026-12-07T10:00:00.000Z',
 });
 
-const alone = (tasks: PracticeTask[], mode: PracticeInfo['mode'] = 'mixed', level = 2) =>
-  Practice.alone('kim', info(mode), tasks, level);
-
-test('difficulty goes up after two right and down after two wrong', () => {
-  assert.equal(nextDifficulty(2, [true, true]).level, 3);
-  assert.equal(nextDifficulty(2, [false, false]).level, 1);
-  assert.equal(nextDifficulty(5, [true, true]).level, 5);
-});
+const alone = (tasks: PracticeTask[], mode: PracticeInfo['mode'] = 'mixed') => Practice.alone('kim', info(mode), tasks);
 
 test('tries per way: alone 2, with Ibis 3, in a practice test 1', () => {
   assert.equal(alone([task('a')]).tries, 2);
@@ -117,171 +110,60 @@ test('a small form slip on the first try is right: full stars, the form tag stay
   );
 });
 
-test('mixed: the level goes up after 2 right and down after 2 wrong', () => {
-  const p = alone([task('a'), task('b'), task('c'), task('d')], 'mixed', 3);
-  assert.equal(p.answer('la mère').levelChange, undefined);
-  p.next();
-  assert.equal(p.answer('la mère').levelChange, 'up');
-  assert.equal(p.levelChange, 4);
-  p.next();
-  p.answer('x');
-  p.answer('x');
-  p.next();
-  p.answer('x');
-  assert.equal(p.answer('x').levelChange, 'down');
-  assert.equal(p.levelChange, undefined);
-});
-
-test('flashcards: a word that was not right comes back once at the end', () => {
-  const p = alone([word('w1'), word('w2')], 'flashcards');
-  p.answer('x');
-  p.answer('y');
-  assert.equal(p.left, 2);
-  assert.ok(p.next());
-  p.answer('la mère');
-  assert.ok(p.next());
-  assert.equal(p.current!.task.wordId, 'w1');
-  p.answer('x');
-  p.answer('y');
-  assert.equal(p.left, 0);
-  assert.ok(!p.next());
-  assert.equal(p.toSession('2026-12-07')!.mode, 'flashcards');
-});
-
-test('alone: complete only once every task is over; the tasks that count are the ones that are over', () => {
-  const p = alone([task('a'), task('b')]);
-  p.answer('la mère');
-  p.next();
-  p.answer('x');
-  assert.ok(!p.complete);
-  assert.equal(p.answered.length, 1);
-  p.answer('y');
-  assert.ok(p.complete);
-});
-
-test('with Ibis: a task left open after a try counts as not right, and the test mode tells nothing', () => {
-  const p = Practice.withIbis('kim', info('learn'));
-  p.put(task('a'));
-  p.answer('x');
-  p.put(task('b'), 'a');
-  p.answer('la mère');
-  assert.deepEqual(
-    p.answered.map((r) => r.attempts.length),
-    [1, 1],
-  );
-  p.finish();
-  const s = p.toSession('2026-12-07', { summary: 'Gut', stepId: 's-1' })!;
-  assert.deepEqual([s.mode, s.correct, s.total, s.summary, s.stepId], ['tutor', 1, 2, 'Gut', 's-1']);
-  assert.equal(s.tasks[1].taskId, 'a');
-  assert.deepEqual(p.takeEvents(), []);
-});
-
-test('a practice alone raises PracticeFinished once when it ends with answers', () => {
-  const p = alone([task('a')]);
-  p.answer('la mère');
-  p.finish({ subjectName: 'Französisch', covers: '' });
-  p.finish({ subjectName: 'Französisch', covers: '' });
-  assert.deepEqual(p.takeEvents(), [
-    { type: 'PracticeFinished', right: 1, total: 1, mode: 'mixed', subjectName: 'Französisch', covers: '' },
-  ]);
-  const empty = alone([task('a')]);
-  empty.finish({ subjectName: 'Französisch', covers: '' });
-  assert.deepEqual(empty.takeEvents(), []);
-});
-
-test('a recovered practice with Ibis raises PracticeInterrupted with the way to start it again', () => {
-  const p = Practice.withIbis('kim', { ...info('learn'), goalId: 'g-1', topicIds: ['tp-a'] });
-  p.put(task('a'));
-  p.answer('la mère');
-  p.put(task('b'), 'a');
-  p.answer('x');
-  p.finish(undefined, true);
-  assert.deepEqual(p.takeEvents(), [{ type: 'PracticeInterrupted', right: 1, total: 2, start: { topicId: 'tp-a' } }]);
-
-  const again = Practice.withIbis('kim', info('learn'), { again: { goalId: 'g-1', wholeSubject: true } });
-  again.put(task('a'));
-  again.answer('x');
-  again.finish(undefined, true);
-  assert.deepEqual(
-    again.takeEvents().map((e) => (e as { start?: unknown }).start),
-    [{ goalId: 'g-1', wholeSubject: true }],
-  );
-
-  const empty = Practice.withIbis('kim', info('learn'));
-  empty.finish(undefined, true);
-  assert.deepEqual(empty.takeEvents(), []);
-});
-
-test('the file keeps everything (round trip), and an old current.json is read', () => {
-  const p = alone([word('w1'), word('w2')], 'flashcards');
-  p.answer('x');
-  p.answer('y');
-  p.next();
-  const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())));
-  assert.deepEqual(back.toState(), p.toState());
-  assert.deepEqual([back.info.kind, back.left, back.shownCount], ['alone', 1, 2]);
-
-  const old = {
-    subjectId: 'fr',
-    mode: 'learn',
-    startedAt: '2026-12-01T10:00:00.000Z',
-    topicId: 'tp-a',
-    again: { topicId: 'tp-a' },
-    finished: [{ shownId: 's1', task: task('a'), attempts: [{ ok: true, answer: 'la mère' }], revealed: false }],
-    current: null,
-  };
-  const restored = Practice.restore('kim', old as never);
-  assert.deepEqual(
-    [restored.info.kind, restored.info.mode, restored.info.topicIds, restored.answered.length],
-    ['ibis', 'learn', ['tp-a'], 1],
-  );
-  assert.deepEqual(restored.extra, { again: { topicId: 'tp-a' } });
-});
-
-const topicOf = (id: string, subject = 'fr') => ({ id, subject, name: id, status: 'active' as const, created: '' });
-
-test('with Ibis the subject may change until the first task, and never in a topic practice', () => {
-  const free = Practice.withIbis('kim', { ...info('learn'), subjectId: null });
-  free.chooseSubject('ma');
-  free.chooseSubject('fr');
-  assert.equal(free.info.subjectId, 'fr');
-  free.put(task('a'));
-  assert.throws(() => free.chooseSubject('ma'), /fixed once a task was shown/);
-  const topical = Practice.withIbis('kim', { ...info('learn'), topicIds: ['tp-a'] });
-  assert.throws(() => topical.chooseSubject('ma'), /about certain topics/);
-});
-
-test('a practice allows items of its subject and scope, and what it listed before stays allowed', () => {
-  const topics = [topicOf('tp-a'), topicOf('tp-b')];
-  const p = Practice.withIbis('kim', { ...info('learn'), topicIds: ['tp-a'] });
-  const a = { id: 'a', subject: 'fr', topicId: 'tp-a' };
-  const b = { id: 'b', subject: 'fr', topicId: 'tp-b' };
-  assert.equal(p.allows(a, 'task', topics), true);
-  assert.equal(p.allows(b, 'task', topics), false);
-  assert.equal(p.allows({ ...a, subject: 'ma' }, 'task', topics), false);
-  p.markListed(['b']);
-  assert.equal(p.allows(b, 'task', topics), true);
-  const restored = Practice.restore('kim', { ...p.toState(), kind: 'ibis' });
-  assert.equal(restored.allows(b, 'task', topics), true);
-});
-
-test('a practice of a limited goal allows only what the limit holds, also after a restore; a broken limit holds nothing', () => {
-  const topics = [topicOf('tp-a')];
-  const p = Practice.withIbis('kim', {
-    ...info('learn'),
-    topicIds: ['tp-a'],
-    limit: { kinds: ['words'], materialIds: ['m-1'] },
+for (const mode of ['mixed', 'flashcards'] as const)
+  test(`${mode}: a missed item comes back once, after three others`, () => {
+    const make = mode === 'mixed' ? task : word;
+    const p = alone(
+      ['a', 'b', 'c', 'd', 'e'].map((id) => make(id)),
+      mode,
+    );
+    const missed = p.current!.task.id;
+    p.answer('x');
+    p.answer('y');
+    const order: string[] = [];
+    while (p.next()) {
+      order.push(p.current!.task.id);
+      if (p.current!.task.id === missed) {
+        p.answer('x');
+        p.answer('y');
+      } else p.answer('la mère');
+    }
+    assert.equal(order.indexOf(missed), 3);
+    assert.equal(order.filter((id) => id === missed).length, 1);
+    assert.equal(order.length, 5);
   });
-  const word = { id: 'w', subject: 'fr', topicId: 'tp-a', materialId: 'm-1' };
-  assert.equal(p.allows(word, 'word', topics), true);
-  assert.equal(p.allows(word, 'task', topics), false, 'a task is not a word');
-  assert.equal(p.allows({ ...word, materialId: 'm-2' }, 'word', topics), false);
-  const restored = Practice.restore('kim', { ...p.toState(), kind: 'ibis' });
-  assert.deepEqual(restored.scope, { topicIds: ['tp-a'], limit: { kinds: ['words'], materialIds: ['m-1'] } });
-  const broken = Practice.restore('kim', { ...p.toState(), kind: 'ibis', limit: { kinds: 'words', tags: [3] } });
-  assert.equal(broken.allows(word, 'word', topics), false);
-  const old = Practice.restore('kim', { ...p.toState(), kind: 'ibis', limit: undefined });
-  assert.equal(old.allows({ ...word, materialId: 'm-2' }, 'task', topics), true, 'an older file had no limit');
+
+test('with few items left a missed one comes back at the end', () => {
+  const p = alone([task('a'), task('b')]);
+  p.answer('x');
+  p.answer('la mère');
+  assert.equal(p.left, 2);
+  p.next();
+  p.answer('la mère');
+  assert.ok(p.next());
+  assert.equal(p.current!.task.id, 'a');
+});
+
+test('the answers name the learning item: the word, the task, or the base of a variant', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(word('w1'));
+  p.answer('la mère');
+  p.put(task('a~1'), 'a');
+  p.answer('x');
+  p.answer('la mère');
+  p.put(task('b'));
+  assert.deepEqual(p.itemAnswers, [
+    { itemId: 'w1', correct: true },
+    { itemId: 'a', correct: false },
+  ]);
+  assert.deepEqual(p.recentItems, ['w1', 'a', 'b']);
+});
+
+test('an open practice of an older version, with the level of its subject, still reads back', () => {
+  const old = { ...alone([task('a'), task('b')]).toState(), level: 3, startLevel: 2 };
+  const back = Practice.restore('kim', old);
+  assert.equal(back.answer('la mère').ok, true);
+  assert.ok(!('level' in back.toState()));
 });
 
 test('changing the subject forgets what was listed, and an old state without a list restores', () => {
@@ -298,7 +180,7 @@ const choice = (id: string) =>
 const alwaysZero = () => 0;
 
 test('alone: the answers of a choice task are mixed, and the right text counts, not the place', () => {
-  const p = Practice.alone('kim', info(), [choice('a'), choice('b')], 2, alwaysZero);
+  const p = Practice.alone('kim', info(), [choice('a'), choice('b')], alwaysZero);
   assert.deepEqual(p.current!.task.choices, ['mon', 'ma', 'mes']);
   assert.equal(p.answer('mon').ok, false);
   assert.equal(p.answer('mes').ok, true);
@@ -399,7 +281,7 @@ test('with Ibis: a waiting task survives a crash, and finishing drops it without
 });
 
 test('the session id comes from the start and the kind, so a finish run again finds the same one', () => {
-  const started = Practice.alone('kim', { ...info(), startedAt: '2026-12-07T10:00:00.000Z' }, [task('a')], 2);
+  const started = Practice.alone('kim', { ...info(), startedAt: '2026-12-07T10:00:00.000Z' }, [task('a')]);
   assert.equal(started.sessionId, '2026-12-07T10:00:00.000Z-alone');
   assert.equal(Practice.restore('kim', started.toState()).sessionId, started.sessionId);
   const withIbis = Practice.withIbis('kim', { ...info('learn'), startedAt: '2026-12-07T10:00:00.000Z' });

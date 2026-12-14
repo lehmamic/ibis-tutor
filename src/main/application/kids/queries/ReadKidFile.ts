@@ -9,7 +9,6 @@ const FILES = [
   'profile.json',
   'subjects.json',
   'appointments.json',
-  'flashcards.json',
   'words.json',
   'tasks.json',
   'goals.json',

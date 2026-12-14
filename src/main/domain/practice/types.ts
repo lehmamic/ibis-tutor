@@ -114,7 +114,6 @@ export type AnswerOutcome = {
   attempt: number;
   tries: number;
   over: boolean;
-  levelChange?: 'up' | 'down';
 };
 
 // Why optional fields: older files of a practice with Ibis have only finished and current (and topicId), and
@@ -134,8 +133,6 @@ export type PracticeState = {
   held?: Run | null;
   queue?: PracticeTask[];
   shown?: number;
-  level?: number;
-  startLevel?: number;
   repeated?: string[];
   listed?: string[];
   [extra: string]: unknown;

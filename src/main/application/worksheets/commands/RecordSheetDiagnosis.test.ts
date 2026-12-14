@@ -39,6 +39,15 @@ test('sheet and session get the diagnosis together, at the task with that number
   assert.ok(raised().includes('WorksheetDiagnosed'));
 });
 
+test('the diagnosis does not count the answers a second time', async () => {
+  const { w, record } = await checkedSheet();
+  const before = structuredClone((await w.learning.read(KID)).states);
+  assert.ok(Object.keys(before).length);
+  await record({ items: [{ n: 4, ...diagnosis }] });
+  assert.deepEqual((await w.learning.read(KID)).states, before);
+  assert.equal(w.record.sessions.length, 1);
+});
+
 test('a second answer, or one for a sheet that is gone, changes nothing', async () => {
   const { ws, record } = await checkedSheet();
   await record({});

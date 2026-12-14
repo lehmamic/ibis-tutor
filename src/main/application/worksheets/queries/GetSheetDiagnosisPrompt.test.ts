@@ -30,6 +30,16 @@ test('the prompt has the wrong tasks with an answer, their solution and how they
   });
 });
 
+test('a wrong word on a maths sheet is no calculation to diagnose', async () => {
+  const [first, ...rest] = wrongMathSheet().tasks;
+  const word = { ...first, kind: 'word' as const, wordId: 'w-1', question: ['die Summe'], solutions: ['la somme'] };
+  const { ask } = await checked({ tasks: [word, ...rest] });
+  assert.deepEqual(
+    (await ask())?.tasks.map((t) => t.n),
+    [4],
+  );
+});
+
 test('there is nothing to diagnose on an open, a diagnosed, a right, an unsure or a French sheet', async () => {
   const { ws, ask } = await checked();
   const saved = ws.worksheets.files.get(MATH_SHEET)!;

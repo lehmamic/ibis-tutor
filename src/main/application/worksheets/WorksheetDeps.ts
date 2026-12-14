@@ -1,3 +1,4 @@
+import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import type { IAfterCommit } from '../abstractions/IAfterCommit.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
@@ -6,6 +7,7 @@ import type { IFileOpener } from '../abstractions/IFiles.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
@@ -24,6 +26,8 @@ export type WorksheetDeps = {
   topics: ITopicRepository;
   goals: IGoalRepository;
   progress: IProgressRepository;
+  learning: ILearningStateRepository;
+  methods: MethodToolbox;
   sessions: ISessionRepository;
   content: IContentRepository;
   jobs: IJobRepository;

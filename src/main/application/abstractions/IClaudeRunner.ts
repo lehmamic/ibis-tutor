@@ -3,12 +3,15 @@ import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
 export type ClaudeCallKind = 'avatar' | 'material' | 'exercises' | 'worksheetCheck' | 'sheetDiagnosis' | 'test';
 
+export type ClaudeEffort = 'low' | 'medium' | 'high';
+
 export type ClaudeTask = {
   kind: ClaudeCallKind;
   instructions: string;
   prompt: string;
   folder: string;
   tools?: string[];
+  effort?: ClaudeEffort;
   timeLimitMs?: number;
   signal?: AbortSignal;
   onActivity?: (activity: ClaudeActivity) => void;

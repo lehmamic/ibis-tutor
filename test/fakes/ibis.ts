@@ -323,15 +323,15 @@ function seed(w: ReturnType<typeof practiceWorld>): void {
   });
   w.record.content = {
     subjects: [
-      { id: 'fr', name: 'Französisch', level: 2 },
-      { id: 'ma', name: 'Mathe', level: 2 },
+      { id: 'fr', name: 'Französisch' },
+      { id: 'ma', name: 'Mathe' },
     ] as never,
     tasks: [ibisTask('a1', 'tp-a'), ibisTask('a2', 'tp-a'), ibisTask('b1', 'tp-b'), ibisTask('m1', 'tp-m', 'ma')],
     words: [
       { id: 'w-a', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' },
       { id: 'w-b', subject: 'fr', question: 'eins', answer: 'un', topicId: 'tp-b' },
     ] as never,
-    cards: {},
+    states: {},
   };
 }
 
@@ -395,7 +395,7 @@ export function ibisWorld() {
         w.days,
         w.sessions,
         w.progress,
-        w.flashcards,
+        w.learning,
         w.content.repository,
         ...workspaceParticipants(workspace),
         w.jobs,
