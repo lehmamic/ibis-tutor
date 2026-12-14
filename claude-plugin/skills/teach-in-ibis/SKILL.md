@@ -87,9 +87,9 @@ So the skill never replaces a source: no source for the method means `note_gap`,
 | A wrong answer | `diagnostic`: the first wrong step, the smallest correction |
 | A tip | `tutor`: only the next move |
 | An explanation for the kid | `primary-school`: object → picture → calculation |
-| A variant you make | `solver` with its verification playbook, sent as `check` |
+| A variant you make | `solver` with `references/verification-playbook.md`, sent as `check` |
 
-Not used in Ibis: `math_practice.py` for tasks (content comes only through the parents) and the modes `proof`, `exam` and `review-plan` (the app has its own plans and practice tests).
+Not used in Ibis: `math_practice.py` for tasks (content comes only through the parents) and the modes `proof`, `exam` and `review` (the app has its own plans and practice tests).
 
 ## Learning record only with evidence
 

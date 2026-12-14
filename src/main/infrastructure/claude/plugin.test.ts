@@ -41,6 +41,33 @@ test('our skills and the skills from npx skills land in one plugin; the math ski
   assert.match(await fs.readFile(path.join(repo, '.agents/skills/teach/SKILL.md'), 'utf8'), /disable-model-invocation/);
 });
 
+test('every third-party skill is adapted: plain front matter, no agents/, .venv and requirements.txt exactly with scripts/', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+  const { target } = await installPlugin(repo, home, path.join(home, 'python'));
+  const present = (file: string) =>
+    fs.lstat(file).then(
+      () => true,
+      () => false,
+    );
+  const entries = await fs.readdir(path.join(repo, '.agents/skills'), { withFileTypes: true });
+  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  assert.ok(names.length > 0);
+  for (const name of names) {
+    const copy = path.join(target, 'skills', name);
+    const text = await fs.readFile(path.join(copy, 'SKILL.md'), 'utf8');
+    const frontMatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
+    const keys = [...frontMatter.matchAll(/^([\w-]+):/gm)].map((match) => match[1]).sort();
+    assert.deepEqual(keys, ['description', 'name'], `${name}: a new front matter line needs a decision in adaptSkill`);
+    assert.match(frontMatter, new RegExp(`^name: "?${name}"?$`, 'm'));
+    assert.equal(await present(path.join(copy, 'agents')), false, `${name}: agents/ was copied`);
+    const hasScripts = await present(path.join(repo, '.agents/skills', name, 'scripts'));
+    assert.equal(await present(path.join(copy, '.venv')), hasScripts, `${name}: .venv`);
+    assert.equal(scriptSkills().includes(copy), hasScripts, `${name}: scriptSkills`);
+    const requirements = path.join(copy, 'scripts', 'requirements.txt');
+    assert.equal((await requirementFiles()).includes(requirements), hasScripts, `${name}: requirements.txt`);
+  }
+});
+
 test("a .venv in the repository (from the skill's bootstrap_env.sh) is not copied and does not break the link", async () => {
   const repo2 = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-repo-'));
   await fs.mkdir(path.join(repo2, 'claude-plugin/skills/companion'), { recursive: true });
