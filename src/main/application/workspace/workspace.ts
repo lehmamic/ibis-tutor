@@ -79,6 +79,7 @@ export async function subjectSources(deps: WorkspaceDeps, kidId: string, subject
       name: t.name,
       status: t.status,
       method: deps.methods.ofTopic(t).id,
+      ...(t.methodBy ? { methodBy: t.methodBy } : {}),
       objectives: t.objectives ?? [],
       sources: own.filter((s) => s.topicId === t.id).map(view),
     })),

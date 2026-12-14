@@ -6,7 +6,7 @@ import { ListRow, Stat, Stats } from '../pages.styled.tsx';
 
 const MODES: Record<Session['mode'], string> = {
   mixed: 'Übung',
-  flashcards: 'Lernkartei',
+  flashcards: 'Karteikasten',
   practiceTest: 'Probeprüfung',
   tutor: 'mit Ibis',
   worksheet: 'Arbeitsblatt',

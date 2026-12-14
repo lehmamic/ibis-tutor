@@ -58,7 +58,6 @@ async function scopes() {
     name: 'Französisch',
     color: '',
     book: '',
-
     stumblingBlocks: [],
     material: 0,
   });
@@ -66,6 +65,8 @@ async function scopes() {
     goals: [goal('g-ab', ['tp-a', 'tp-b']), goal('g-a', ['tp-old', 'tp-m'])],
     plan: [step('s-a', 'g-ab', 'tp-old'), step('s-gone', 'g-ab', 'tp-gone'), step('s-free', 'g-ab')],
   });
+  w.states['w-1'] = { box: 5, streak: 0, last: TODAY };
+  w.states['t-1'] = { box: 1, streak: 1, last: TODAY };
   return new GetPracticeScopesQueryHandler(w.topicDeps).handle({ kidId: KID });
 }
 
@@ -86,7 +87,7 @@ test("a goal's area holds only topics of its subject; a topic's area follows mer
   assert.deepEqual([view.subjects.fr.tasks, view.subjects.fr.words], [7, 1]);
 });
 
-test('enough, thin and widen per way: a sheet needs 4 tasks, flashcards a word, and widen asks the whole subject', async () => {
+test('enough, thin and widen per way: a sheet needs 4 items, flashcards a word, and widen asks the whole subject', async () => {
   const a = (await scopes()).topics['tp-a'].ways;
   assert.deepEqual(a.sheet, { enough: false, thin: true, widen: true });
   assert.deepEqual(a.flashcards, { enough: false, thin: true, widen: true });
@@ -96,4 +97,11 @@ test('enough, thin and widen per way: a sheet needs 4 tasks, flashcards a word, 
   assert.deepEqual(b.sheet, { enough: true, thin: false, widen: false });
   const whole = (await scopes()).subjects.fr.ways;
   assert.deepEqual(whole.sheet, { enough: true, thin: false, widen: false }, 'the whole subject is never thin');
+});
+
+test('an area says how much is practised and secure, and which methods it uses', async () => {
+  const view = await scopes();
+  assert.deepEqual(view.subjects.fr.learning, { total: 8, practised: 2, due: 1, secure: 1 });
+  assert.deepEqual(view.topics['tp-a'].learning, { total: 2, practised: 1, due: 1, secure: 0 });
+  assert.deepEqual(view.subjects.fr.methods, ['Karteikasten']);
 });

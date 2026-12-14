@@ -31,6 +31,7 @@ import {
   Upload,
   WandSparkles,
 } from '../components/Icon.tsx';
+import { LearningState, secureText } from '../components/LearningState.tsx';
 import { Menu } from '../components/Menu.tsx';
 import { Modal } from '../components/Modal.tsx';
 import { Select } from '../components/Select.tsx';
@@ -52,7 +53,7 @@ import {
 } from '../components/ui.styled.tsx';
 import { goTo, ibis, useKid } from '../store.tsx';
 import { useTopicStats } from '../topicStats.ts';
-import { LevelBoxes, PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
+import { PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 import { BulletList, CardGrid, CardLink, PartRow, Parts, TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startTutor } from './Tutor.tsx';
@@ -76,13 +77,6 @@ export function Subjects({ subjectId, topicId }: { subjectId?: string; topicId?:
   return <Overview />;
 }
 
-const Levels = ({ level }: { level: number }) => (
-  <LevelBoxes title={`Stufe ${level} von 5`} aria-label={`Stufe ${level} von 5`}>
-    {[1, 2, 3, 4, 5].map((k) => (
-      <i key={k} data-on={k <= level} />
-    ))}
-  </LevelBoxes>
-);
 const RatePill = ({ rate, band }: { rate: number | null; band: ResultBand | null }) =>
   rate === null || band === null ? (
     <Pill $tone="past">noch nicht geübt</Pill>
@@ -91,7 +85,7 @@ const RatePill = ({ rate, band }: { rate: number | null; band: ResultBand | null
   );
 
 function Overview() {
-  const { profile, subjects, topics, tasks, words, planView, reload } = useKid();
+  const { profile, subjects, topics, tasks, words, scopes, planView, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length;
@@ -119,23 +113,21 @@ function Overview() {
             .filter(stats.isCurrent)
             .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
           const exam = planView.nextExams[s.id];
+          const learning = scopes.subjects[s.id]?.learning;
           const n = {
             tasks: tasks.filter((t) => t.subject === s.id).length,
             words: words.filter((w) => w.subject === s.id).length,
           };
           return (
             <CardLink key={s.id} href={'#subjects/' + s.id} $color={s.color}>
-              <Spread>
-                <div>
-                  <h2>
-                    <Icon of={Library} size={24} />
-                    {s.name}
-                  </h2>
-                  {s.book && <Muted $small>{s.book}</Muted>}
-                </div>
-                <Levels level={s.level} />
-              </Spread>
-              <Bar percent={s.level * 20} color={s.color} />
+              <div>
+                <h2>
+                  <Icon of={Library} size={24} />
+                  {s.name}
+                </h2>
+                {s.book && <Muted $small>{s.book}</Muted>}
+              </div>
+              {!!learning?.total && <LearningState state={learning} color={s.color} />}
               <Row>
                 {current.slice(0, SUBJECT_PILLS).map((t) => (
                   <Pill key={t.id} $tone="past">
@@ -248,6 +240,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState('');
   const [making, setMaking] = useState(false);
+  const learning = scopes.subjects[subject.id]?.learning;
   const own = topics.filter((t) => t.subject === subject.id);
   const current = own.filter(stats.isCurrent);
   const earlier = own
@@ -281,7 +274,8 @@ function SubjectPage({ subject }: { subject: Subject }) {
           <Muted $small>
             {subject.book ? subject.book + ' · ' : ''}
             {plural(own.length, 'Thema', 'Themen')} · {plural(n.tasks, 'Übung', 'Übungen')}
-            {n.words ? ' · ' + plural(n.words, 'Wort', 'Wörter') : ''} · Stufe {subject.level} von 5
+            {n.words ? ' · ' + plural(n.words, 'Wort', 'Wörter') : ''}
+            {learning?.total ? ' · ' + secureText(learning) : ''}
           </Muted>
         </div>
         <Row>
@@ -540,7 +534,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const goals = stats.goalsOf(topic);
   const sheets = worksheets.filter((w) => w.currentTopicId === topic.id);
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
-  const known = stats.knownWords(topic);
+  const learning = stats.state(topic);
   const parts = stats.parts(topic);
   const title = (jobId: string) => inbox.find((j) => j.id === jobId)?.title;
 
@@ -748,14 +742,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
                 ? 'Übe das Thema einmal, dann siehst du hier, wie gut es sitzt.'
                 : 'So oft war deine Antwort beim ersten Versuch richtig.'}
             </Muted>
-            {words.length > 0 && (
-              <>
-                <span>
-                  Lernkartei: {known} von {words.length} Wörtern sitzen
-                </span>
-                <Bar percent={(100 * known) / words.length} color={subject.color} />
-              </>
-            )}
+            {learning.total > 0 && <LearningState state={learning} label={learning.method} color={subject.color} />}
           </Sheet>
           <Sheet>
             <h2>Stolpersteine</h2>

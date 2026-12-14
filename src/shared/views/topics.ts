@@ -16,11 +16,8 @@ export type Topic = {
   mergedInto?: string;
 };
 
-export type MethodView = { id: string; name: string };
-
 export type TopicsView = {
   all: Topic[];
   live: Topic[];
   liveId: Record<string, string>;
-  methods: MethodView[];
 };

@@ -82,6 +82,7 @@ export type WorkspaceTopic = {
   name: string;
   status: 'active' | 'done';
   method: string;
+  methodBy?: 'ibis' | 'parents';
   objectives: string[];
   sources: WorkspaceSource[];
 };

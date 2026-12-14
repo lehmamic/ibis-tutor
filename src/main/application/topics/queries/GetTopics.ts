@@ -13,9 +13,9 @@ type Input = z.output<typeof schema>;
 export const GetTopicsQuery = defineQuery<TopicsView>()('GetTopics', schema);
 
 export class GetTopicsQueryHandler implements RequestHandler<Input, TopicsView> {
-  private readonly deps: Pick<TopicDeps, 'topics' | 'methods'>;
+  private readonly deps: Pick<TopicDeps, 'topics'>;
 
-  constructor(deps: Pick<TopicDeps, 'topics' | 'methods'>) {
+  constructor(deps: Pick<TopicDeps, 'topics'>) {
     this.deps = deps;
   }
 
@@ -26,6 +26,6 @@ export class GetTopicsQueryHandler implements RequestHandler<Input, TopicsView> 
       const live = canonical(all, t.id);
       if (live) liveId[t.id] = live.id;
     }
-    return { all, live: liveTopics(all), liveId, methods: this.deps.methods.list() };
+    return { all, live: liveTopics(all), liveId };
   }
 }
