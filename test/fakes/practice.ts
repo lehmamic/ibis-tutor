@@ -229,6 +229,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     knownAdultProfile: async () => mode.adultProfile || null,
   };
   const cancelled: string[] = [];
+  const sourceNotes = workspaceRepositories().sources;
   const jobDeps: JobDeps = {
     kids: {
       exists: async (kidId) => kids.has(kidId),
@@ -245,6 +246,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     materials: world.content.materials,
     profiles,
     sessions,
+    sources: sourceNotes,
     mode: appMode,
     clock: world.deps.clock,
     ids: world.deps.ids,
@@ -266,6 +268,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     jobDeps,
     cancelled,
     profiles,
+    sourceNotes,
   };
 }
 

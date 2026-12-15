@@ -507,6 +507,7 @@ test('talk tools: the subject workspace (mission, records, glossary, sources, ga
     'list_sources',
     'annotate_source',
     'note_gap',
+    'request_source_search',
     'add_note',
     'update_note',
   ])
@@ -658,6 +659,21 @@ test('talk tools: material text goes to a job, an unsure worksheet item needs a 
   const unsure = await call('resolve_unsure', { worksheetId: 'ws-none', n: 1, correct: true });
   assert.equal(unsure.error, true);
   assert.match(unsure.text, /Unknown or unchecked worksheet: ws-none/);
+});
+
+test('talk tools: a search for sources goes to a background job; an unknown subject is refused', async () => {
+  const sent = await call('request_source_search', { subjectId: 'fr', gap: 'Wie man die Uhrzeit sagt' });
+  assert.equal(sent.error, false, sent.text);
+  assert.match(sent.text, /^Search started\./);
+  const inbox = await fs.readdir(path.join(storage.kidFolder(KID), 'inbox'));
+  const jobs = await Promise.all(
+    inbox.map(async (n) => JSON.parse(await fs.readFile(path.join(storage.kidFolder(KID), 'inbox', n), 'utf8'))),
+  );
+  assert.ok(jobs.some((j) => j.kind === 'source-search' && j.search.gap === 'Wie man die Uhrzeit sagt'));
+
+  const unknown = await call('request_source_search', { subjectId: 'xx', gap: 'Brüche' });
+  assert.equal(unknown.error, true);
+  assert.match(unknown.text, /Unknown subject/);
 });
 
 test('start_practice hands the panel to the practice, also for one topic', async () => {

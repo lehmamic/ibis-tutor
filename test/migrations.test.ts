@@ -1148,10 +1148,24 @@ test('v11: tasks, sessions and practices stay as they are; the version only keep
   assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
 });
 
-test('v12: self-ratings move from the goals to ratings.json with the day of the migration; safe to run twice', async () => {
+test('v12: jobs and source notes stay as they are; the version only keeps an older app out', async () => {
   const home = await tempDir('v12');
-  const kim = (f: string) => path.join(home, 'kids/kim', f);
+  const notes = { purposes: { 'm-1': 'Brüche erklären' }, gaps: [], contacts: [] };
   await write(path.join(home, 'version.json'), { format: 11, app: '1.0.0-alpha.8', migrations: [] });
+  await write(path.join(home, 'kids/kim/sources.json'), notes);
+  const before = await fs.readFile(path.join(home, 'kids/kim/sources.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 12), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 12);
+  await MIGRATIONS[11].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/sources.json'), 'utf8'), before);
+});
+
+test('v13: self-ratings move from the goals to ratings.json with the day of the migration; safe to run twice', async () => {
+  const home = await tempDir('v13');
+  const kim = (f: string) => path.join(home, 'kids/kim', f);
+  await write(path.join(home, 'version.json'), { format: 12, app: '1.0.0-alpha.9', migrations: [] });
   await write(kim('topics.json'), [
     { id: 'tp-a', subject: 'fr', name: 'Familie' },
     { id: 'tp-b', subject: 'fr', name: 'Zahlen' },
@@ -1181,9 +1195,9 @@ test('v12: self-ratings move from the goals to ratings.json with the day of the 
   await write(kim('ratings.json'), { 'tp-c': { level: 'new', date: '2026-12-01' } });
   await write(path.join(home, 'kids/lea/goals.json'), 'broken');
 
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 12), log: quiet });
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 13), log: quiet });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 12);
+  assert.equal(report.to, 13);
   assert.ok(report.backup, 'a backup was made first');
   const day = today();
   const ratings = JSON.parse(await fs.readFile(kim('ratings.json'), 'utf8'));
@@ -1199,7 +1213,7 @@ test('v12: self-ratings move from the goals to ratings.json with the day of the 
   );
   assert.equal(goals[3], 'broken');
   const first = [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')];
-  await MIGRATIONS[11].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
   assert.deepEqual(
     [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')],
     first,

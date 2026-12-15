@@ -1,7 +1,8 @@
 import type { SubjectWorkspace, WorkspaceGap, WorkspaceSource } from '../../../shared/views/workspace.ts';
 import type { Subject } from '../../domain/kids/types.ts';
+import type { WebFind } from '../../domain/material/types.ts';
 import { RuleError } from '../../domain/RuleError.ts';
-import { approvedSources, computedGaps, type Source } from '../../domain/workspace/sources.ts';
+import { approvedSources, computedGaps, pendingFinds, type Source } from '../../domain/workspace/sources.ts';
 import type { WorkspaceDeps } from './WorkspaceDeps.ts';
 
 export type MissionBrief = { mission: string | null; missionPostponed: string | null; openGaps: number };
@@ -45,7 +46,7 @@ async function sourcesAndTopics(deps: WorkspaceDeps, kidId: string) {
     deps.jobs.readAll(kidId),
   ]);
   const topics = book.list();
-  return { topics, sources: approvedSources(files, jobs, topics) };
+  return { topics, sources: approvedSources(files, jobs, topics), finds: pendingFinds(jobs, topics) };
 }
 
 export async function isSource(deps: WorkspaceDeps, kidId: string, materialId: string): Promise<boolean> {
@@ -53,12 +54,16 @@ export async function isSource(deps: WorkspaceDeps, kidId: string, materialId: s
 }
 
 export async function subjectSources(deps: WorkspaceDeps, kidId: string, subject: string) {
-  const [{ topics, sources }, notes] = await Promise.all([sourcesAndTopics(deps, kidId), deps.sources.read(kidId)]);
+  const [{ topics, sources, finds }, notes] = await Promise.all([
+    sourcesAndTopics(deps, kidId),
+    deps.sources.read(kidId),
+  ]);
   const own = sources.filter((s) => s.subject === subject);
   const view = (s: Source): WorkspaceSource => ({
     materialId: s.materialId,
     title: s.title,
     ...(notes.purpose(s.materialId) ? { purpose: notes.purpose(s.materialId) } : {}),
+    ...(s.find ? { web: webSource(s.find) } : {}),
   });
   const live = topics.filter((t) => t.subject === subject && !t.mergedInto);
   const reported = notes.gaps(subject);
@@ -85,10 +90,20 @@ export async function subjectSources(deps: WorkspaceDeps, kidId: string, subject
     })),
     sourcesWithoutTopic: own.filter((s) => !live.some((t) => t.id === s.topicId)).map(view),
     gaps,
+    finds: finds
+      .filter((f) => f.subject === subject)
+      .map((f) => ({ title: f.title, ...(f.topicId ? { topicId: f.topicId } : {}), status: f.status })),
     closedGaps: reported.filter((g) => g.closed),
     contacts: notes.contacts(subject),
   };
 }
+
+// Why the summary as data: later conversations read what the app kept, never the page itself.
+const webSource = (find: WebFind): NonNullable<WorkspaceSource['web']> => ({
+  summary: find.summary,
+  sender: find.sender,
+  ...(find.kidMayOpen ? { url: find.url } : {}),
+});
 
 export async function subjectWorkspace(
   deps: WorkspaceDeps,

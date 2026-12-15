@@ -21,7 +21,7 @@ export function jobActions(job: JobState, adults: boolean): JobActions {
     correct: !!job.materialId && (adults ? job.status === 'approved' : waiting),
     // Why not a sheet check: the returned sheet waits for the check and has no way back from a cancelled one.
     cancel: !ownSheet && job.status === 'running',
-    fixFiles: !!job.materialId && (waiting || job.status === 'failed'),
+    fixFiles: !!job.materialId && job.kind !== 'source' && (waiting || job.status === 'failed'),
     decide: waiting ? (adults ? 'retry' : 'approve') : null,
     retry: job.status === 'failed',
     withdrawFailed: adults && job.status === 'failed' && !!job.materialId,

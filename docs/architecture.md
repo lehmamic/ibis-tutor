@@ -331,7 +331,7 @@ What comes next, what an answer changes and what counts as progress is decided b
 | The round of a scope, the only way to choose items | `application/methods/nextRound.ts` with `domain/methods/round.ts` |
 | Answers into learning states, the only way to change them | `application/methods/recordAnswers.ts` |
 | Counts (total, practised, due, secure) | `application/methods/learningSummary.ts` |
-| The learning phase of a topic, computed and never stored (ADR-021) | `domain/methods/phase.ts`, applied in `domain/methods/round.ts` |
+| The learning phase of a topic, computed and never stored (ADR-022) | `domain/methods/phase.ts`, applied in `domain/methods/round.ts` |
 | Prior knowledge and self-ratings in a round | `application/methods/learnerFacts.ts` (`records.json`, `ratings.json`) |
 | The area when the child chooses nothing | `domain/practice/practiceArea.ts`, `application/practice/defaultArea.ts` |
 | The state of a topic for Ibis (`get_topic_state`) | `application/methods/topicState.ts` |
@@ -389,6 +389,7 @@ Approval:
 
 - `DecideJob` (the parents, `inbox:decide`) and `ApproveJob` (adults approve their own material, actor app) share `application/jobs/decide.ts`.
 - It handles the subject, the topic through the `TopicBook`, the words and tasks into practising (`ContentBook.addFromJob`, only what is missing after a half saved approval) and the events `MaterialApproved` and `MaterialNotForGoal`.
+- For a web find (kind `source`, ADR-021) a yes writes its «use for» line as the source's purpose, stores whether the child may open the page and raises `SourceApproved`; a no puts the address on the rejected list in `sources.json` and raises `SourceRejected`.
 
 Queueing:
 
@@ -418,6 +419,7 @@ The steps of a job:
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `RecordSheetDiagnosis` | Stores the first wrong step of each wrong maths task in the sheet and its session and raises `WorksheetDiagnosed`. Once per sheet. |
 | `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
+| `RecordSourceFinds` | Cleans the answer of a source search (`cleanFinds`), turns each find into a waiting `source` job with a `web` material entry in the search's place, and ends the search with `SourcesFound`. The worker then offers each find to `ApproveJob` (adults mode only). |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
 
@@ -606,6 +608,8 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The window reaches the main process only through `window.ibis`; input is checked | [Security](#security) | Architecture test (`renderer-contracts-only`), Review (new input) | `REVIEW.md` |
 | Parent actions need the password | [Parents' lock](#parents-lock) | Other test, Review (new actions) | `application/behaviors/AuthorizationBehavior.test.ts`, `REVIEW.md` |
 | Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`; `Bash` only in the sandbox | `AGENTS.md` "Claude integration" | Other test (sandbox), Review (new calls) | `infrastructure/claude/mathShell.test.ts`, `REVIEW.md` |
+| Only the source-search job has web tools, never with file tools, a shell, an MCP tool or the child's folder; its prompt holds no child data | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test | `infrastructure/claude/mathShell.test.ts` (`commonArgs`), `infrastructure/jobs/ClaudeWork.test.ts`, `application/sources/queries/GetSourceSearchPrompt.test.ts` |
+| A find shows the child neither address nor content before the approval, and the address after it only when the parents allowed it | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test, Review (new views of jobs) | `domain/material/findView.test.ts`, `application/material/queries/ListInbox.test.ts`, `REVIEW.md` |
 | The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
 | Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |

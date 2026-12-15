@@ -26,6 +26,7 @@ function setup() {
       modelFixed: false,
       theme: () => 'dark',
       weekStart: () => 1,
+      sourceSearch: () => true,
     },
     password: { hasPassword: async () => true },
     access: { isFirstStart: async () => false },

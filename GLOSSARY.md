@@ -85,7 +85,10 @@ _Avoid_: Prüfung alone (that is an exam)
 Approved **Material** with one line that says what it is good for.
 
 **Fund** (`find`):
-A page from the internet that waits for the **Freigabe**.
+A page from the internet that the source-search job found or the parents added; it waits for the **Freigabe** and is then a **Quelle**.
+
+**Quellensuche** (`source-search`):
+The background job that searches the internet for at most three **Funde** for one **Lücke** (ADR-021).
 
 **Lücke** (`gap`):
 Something to learn that has no **Quelle** yet.

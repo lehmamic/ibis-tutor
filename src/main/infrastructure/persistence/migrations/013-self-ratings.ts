@@ -61,7 +61,7 @@ async function migrateKid(folder: string, day: string): Promise<number> {
 }
 
 export const selfRatings: Migration = {
-  version: 12,
+  version: 13,
   name: "a self-rating belongs to the kid and the topic, with a date: goals' topicLevels move to ratings.json",
   async run({ home, log }) {
     let kids: string[] = [];

@@ -56,7 +56,17 @@ const isTiming = (timing: unknown) =>
   typeof timing.finishedAt === 'string' &&
   listOf(timing.steps, isStepTime);
 
-// Why drop instead of fail: a broken run or timing only loses progress or one measurement, never the job.
+const isFind = (find: unknown) =>
+  isFields(find) &&
+  (['url', 'title', 'sender', 'reason', 'useFor', 'summary'] as const).every((k) => typeof find[k] === 'string') &&
+  Array.isArray(find.quotes) &&
+  find.quotes.every((q) => typeof q === 'string') &&
+  typeof find.kidMayOpen === 'boolean';
+
+const isSearch = (search: unknown) =>
+  isFields(search) && typeof search.gap === 'string' && (search.url === undefined || typeof search.url === 'string');
+
+// Why drop instead of fail: a broken run, timing, find or search only loses that part, never the job.
 function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
   if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.created !== 'string') return null;
@@ -64,6 +74,8 @@ function normalizeJob(job: unknown): Job | null {
   j.subject = typeof j.subject === 'string' ? j.subject : '';
   if (j.run !== undefined && !isRun(j.run)) delete j.run;
   if (j.timing !== undefined && !isTiming(j.timing)) delete j.timing;
+  if (j.find !== undefined && !isFind(j.find)) delete j.find;
+  if (j.search !== undefined && !isSearch(j.search)) delete j.search;
   return j;
 }
 

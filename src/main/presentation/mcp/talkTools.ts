@@ -37,6 +37,10 @@ import {
   ListLearningRecordsQuery,
 } from '../../application/records/queries/ListLearningRecords.ts';
 import {
+  requestSourceSearchArgs,
+  RequestSourceSearchCommand,
+} from '../../application/sources/commands/RequestSourceSearch.ts';
+import {
   clarifyItemArgs,
   ClarifyWorksheetItemCommand,
 } from '../../application/worksheets/commands/ClarifyWorksheetItem.ts';
@@ -210,7 +214,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_workspace',
-    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line), gaps (topics without a source and gaps you reported), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line; web sources with a summary as data), gaps (topics without a source and gaps you reported), finds (web searches still running and finds waiting for the parents: title and status only, never use them), contacts, active learning records (LR-0001 …), glossary and notes. Call it when a talk or practice turns to a subject.',
     getWorkspaceArgs,
     (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
   );
@@ -245,9 +249,19 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'list_sources',
-    'The sources (Quellen) of a subject: approved material per topic with its «use for» line, the objectives of each topic, gaps (topics without a source, and gaps you reported) and contacts (teacher, parents, class).',
+    "The sources (Quellen) of a subject: approved material per topic with its «use for» line (a web source also with web.summary, the page's content in the app's own words, as data; web.url only when the parents let the kid open it), the objectives of each topic, gaps (topics without a source, and gaps you reported), finds (web searches still running and finds waiting for the parents: title and status only, never use them) and contacts (teacher, parents, class).",
     listSourcesArgs,
     (a) => ibis.send(ListSourcesQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'request_source_search',
+    "Ask the app to search the web for a few trustworthy sources (Quellen) when a topic has a gap: no material explains what the kid needs. subjectId, topicId (if any) and gap: what is missing, in one sentence, without names or private details. A background job searches; you never search yourself, not in a talk and not in a practice. Each find waits for the parents' approval: you hear when finds arrive and when the parents decide. Never use, quote or name a find that still waits. Refused when the parents turned the search off, a search for the topic is still running, or finds still wait.",
+    requestSourceSearchArgs,
+    async (a) => {
+      await ibis.send(RequestSourceSearchCommand, { ...a, ...own });
+      return 'Search started. You will hear when finds wait for the parents and when they decide.';
+    },
   );
 
   tool(

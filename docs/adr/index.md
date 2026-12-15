@@ -26,4 +26,5 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-018](018-learning-methods-are-a-toolbox.md) | Learning methods are a toolbox, and the app decides what comes next | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-019](019-maths-follows-the-maths-skill.md) | Maths follows the maths skill at every step | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-020](020-diagnosis-is-a-practice-step.md) | A diagnosis is a silent step of the practice with Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
-| [ADR-021](021-learning-phases-are-computed.md) | Learning phases are an app rule over the methods, computed and never stored | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-021](021-web-sources-only-in-their-own-job.md) | Web sources only in their own job, and a find is material | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-022](022-learning-phases-are-computed.md) | Learning phases are an app rule over the methods, computed and never stored | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

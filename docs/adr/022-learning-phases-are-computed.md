@@ -1,4 +1,4 @@
-# ADR-021: Learning phases are an app rule over the methods, computed and never stored
+# ADR-022: Learning phases are an app rule over the methods, computed and never stored
 
 ## Status
 

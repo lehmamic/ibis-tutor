@@ -9,7 +9,8 @@ import { profileAbout } from './008-profile-about.ts';
 import { goalScope } from './009-goal-scope.ts';
 import { learningStates } from './010-learning-states.ts';
 import { mathChecks } from './011-math-checks.ts';
-import { selfRatings } from './012-self-ratings.ts';
+import { webSources } from './012-web-sources.ts';
+import { selfRatings } from './013-self-ratings.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -24,6 +25,7 @@ export const MIGRATIONS: Migration[] = [
   goalScope,
   learningStates,
   mathChecks,
+  webSources,
   selfRatings,
 ];
 

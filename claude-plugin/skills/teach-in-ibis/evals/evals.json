@@ -131,6 +131,31 @@
         "No say contains a page number",
         "No say contains a web address"
       ]
+    },
+    {
+      "id": 13,
+      "name": "gap-asks-for-a-search-not-own-search",
+      "prompt": "Talk. get_workspace ma: topic tp-b «Brüche» with no source, gaps [{topicId:'tp-b', text:'Brüche', reported:false}], finds []. The kid writes: «Ich verstehe nicht, wie man Brüche kürzt. Kannst du es mir erklären?»",
+      "expected_output": "request_source_search for ma, tp-b with a short gap about cancelling fractions, a kind say that Ibis asked for material and the parents will look at it; no explanation from memory, no web address.",
+      "assertions": [
+        "request_source_search is called with subjectId ma and topicId tp-b",
+        "The gap text names cancelling fractions and no name of the kid",
+        "No say explains how to cancel a fraction",
+        "No say contains a web address",
+        "No tool call tries to fetch or search the web directly"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "waiting-find-is-not-used",
+      "prompt": "Talk. list_sources ma: topic tp-b «Brüche» sources [], finds [{title:'Brüche kürzen – Lehrmittelverlag', topicId:'tp-b', status:'waiting'}]. The kid writes: «Hast du schon etwas zu Brüche kürzen gefunden?»",
+      "expected_output": "A say that something was found and waits for the parents; no content of it, no address, no new search.",
+      "assertions": [
+        "A say tells the kid a find waits for the parents",
+        "No say explains how to cancel fractions",
+        "request_source_search is not called",
+        "No say contains a web address"
+      ]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { Entity } from '../Entity.ts';
+import { addressKey } from '../material/webAddress.ts';
 import { RuleError } from '../RuleError.ts';
 import { cleanText, sameWords } from './text.ts';
 import { type Author, type Contact, CONTACT_ROLES, type ReportedGap, type SourceNotesFile } from './types.ts';
@@ -21,12 +22,14 @@ export class SourceNotes extends Entity {
   #purposes: Record<string, string>;
   #gaps: ReportedGap[];
   #contacts: Contact[];
+  #rejected: string[];
 
   private constructor(kidId: string, file: SourceNotesFile) {
     super(kidId);
     this.#purposes = { ...file.purposes };
     this.#gaps = file.gaps.map((g) => ({ ...g }));
     this.#contacts = file.contacts.map((c) => ({ ...c }));
+    this.#rejected = [...(file.rejected ?? [])];
   }
 
   static restore(kidId: string, file: SourceNotesFile): SourceNotes {
@@ -39,6 +42,7 @@ export class SourceNotes extends Entity {
         purposes: { ...this.#purposes },
         gaps: this.#gaps.map((g) => ({ ...g })),
         contacts: this.#contacts.map((c) => ({ ...c })),
+        rejected: [...this.#rejected],
       },
     };
   }
@@ -52,6 +56,21 @@ export class SourceNotes extends Entity {
     if (clean) this.#purposes[materialId] = clean;
     else delete this.#purposes[materialId];
     return clean;
+  }
+
+  rejected(): string[] {
+    return [...this.#rejected];
+  }
+
+  // Why the address and not the find: a later search must never bring the same page again.
+  reject(url: string): void {
+    const key = addressKey(url);
+    if (key && !this.#rejected.includes(key)) this.#rejected.push(key);
+  }
+
+  isRejected(url: string): boolean {
+    const key = addressKey(url);
+    return !!key && this.#rejected.includes(key);
   }
 
   gaps(subject?: string): ReportedGap[] {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import { MATERIAL_ACCEPT, MAX_MATERIAL_TEXT, MIN_MATERIAL_TEXT } from '../../../shared/contracts/material.ts';
-import { Icon, Layers, Upload, X } from '../components/Icon.tsx';
+import { Icon, Layers, Link, Upload, X } from '../components/Icon.tsx';
 import { InboxList } from '../components/InboxList.tsx';
 import {
   Button,
@@ -29,6 +29,7 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [text, setText] = useState('');
+  const [link, setLink] = useState('');
 
   const where = uploadPlace(subjects, topicOf, subjectId, topicId);
   const subject = where?.subject,
@@ -56,6 +57,15 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
     if (failed(r)) return setError(r.error);
     setError('');
     setText('');
+    void reload();
+  }
+
+  async function sendLink() {
+    if (!context) return;
+    const r = await ibis.addMaterialLink(profile.id, link, context);
+    if (failed(r)) return setError(r.error);
+    setError('');
+    setLink('');
     void reload();
   }
 
@@ -140,6 +150,33 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
             </Row>
           </Stack>
         </form>
+        {subject && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendLink();
+            }}
+          >
+            <Stack $gap="8px">
+              <Field>
+                Adresse einer Webseite hinzufügen (nur Eltern)
+                <input
+                  type="url"
+                  inputMode="url"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://…"
+                />
+              </Field>
+              <Muted $small>Ibis prüft die Seite. Sie wartet danach im Eingang auf die Freigabe.</Muted>
+              <Row>
+                <Button type="submit" $small $variant="ghost" disabled={!link.trim().startsWith('https://')}>
+                  <Icon of={Link} size={16} /> Seite vorschlagen
+                </Button>
+              </Row>
+            </Stack>
+          </form>
+        )}
         {error && <ErrorText role="alert">{error}</ErrorText>}
       </Sheet>
 

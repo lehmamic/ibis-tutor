@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
+import { find, sourceJob, sourceWorld } from '../../../../../test/fakes/sources.ts';
 import { DEFAULT_TOPIC } from '../../../domain/topics/Topic.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
 import { NEEDS_SUBJECT } from '../decide.ts';
+import { DecideJobCommand } from './DecideJob.ts';
 
 test('only the parents decide', async () => {
   const w = jobMediator();
@@ -118,4 +120,43 @@ test('a maths job that waited since before the check can still be approved', asy
   w.subjects.subjects = [...w.subjects.subjects, { ...w.subjects.subjects[0], id: 'ma', name: 'Mathe' }];
   assert.equal(await w.decide(), true);
   assert.equal(w.content.tasks.length, 1);
+});
+
+test('yes to a find: it becomes a source with its «use for» line; the kid may open it only when allowed', async () => {
+  const s = sourceWorld();
+  s.put(sourceJob('job-1'));
+  s.put(sourceJob('job-2'));
+  s.w.actor.parentsOpen = true;
+  await s.mediator.send(DecideJobCommand, { kidId: 'kim', jobId: 'job-1', approve: true, kidMayOpen: true });
+  await s.mediator.send(DecideJobCommand, { kidId: 'kim', jobId: 'job-2', approve: true });
+  const [one, two] = ['job-1', 'job-2'].map((id) => s.w.jobs.files.get(id)!);
+  assert.deepEqual([one.status, one.find?.kidMayOpen, two.find?.kidMayOpen], ['approved', true, false]);
+  assert.equal(s.w.sourceNotes.of('kim').purposes['m-job-1'], 'Brüche mit Bildern erklären');
+  const approved = s.raised().filter((e) => e.type === 'SourceApproved');
+  assert.deepEqual(approved[0], {
+    type: 'SourceApproved',
+    materialId: 'm-job-1',
+    title: 'Brüche verstehen',
+    subject: 'ma',
+    topicId: 'tp-b',
+    by: 'parents',
+  });
+  assert.ok(!s.raised().some((e) => e.type === 'MaterialApproved'));
+});
+
+test('no to a find: its address goes on the list of rejected pages, and Ibis hears it without the address', async () => {
+  const s = sourceWorld();
+  s.put(sourceJob('job-1', { find: find('https://Example.ch/seite#oben') }));
+  s.w.actor.parentsOpen = true;
+  await s.mediator.send(DecideJobCommand, { kidId: 'kim', jobId: 'job-1', approve: false });
+  assert.equal(s.w.jobs.files.get('job-1')!.status, 'rejected');
+  assert.deepEqual(s.w.sourceNotes.of('kim').rejected, ['https://example.ch/seite']);
+  assert.deepEqual(
+    s.raised().find((e) => e.type === 'SourceRejected'),
+    {
+      type: 'SourceRejected',
+      subject: 'ma',
+      topicId: 'tp-b',
+    },
+  );
 });

@@ -7,6 +7,7 @@ export type AppSettings = {
   weekStart?: WeekStart;
   updates?: UpdateSettings;
   adultProfile?: string;
+  sourceSearch?: boolean;
 };
 
 export type UpdateSettings = { auto?: boolean; channel?: UpdateChannel; lastCheck?: string };
@@ -19,6 +20,7 @@ export interface ISettings {
   readonly modelFixed: boolean;
   theme(): AppTheme;
   weekStart(): WeekStart;
+  sourceSearch(): boolean;
   save(change: AppSettings): Promise<AppSettings>;
   modeIn(folder: string): Promise<AppMode | null>;
 }

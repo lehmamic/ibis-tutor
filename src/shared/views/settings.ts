@@ -30,6 +30,7 @@ export type SettingsView = {
   hasPassword: boolean;
   theme: AppTheme;
   weekStart: WeekStart;
+  sourceSearch: boolean;
   version: string;
   adultProfile: string | null;
 };

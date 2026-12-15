@@ -19,6 +19,7 @@ import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts'
 import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
 import type { IJobNotices, JobEndNote } from '../../application/abstractions/IJobNotices.ts';
 import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
+import type { IWebPageOpener } from '../../application/abstractions/IWebPageOpener.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
@@ -34,6 +35,8 @@ const DONE_TITLE: Record<JobEndNote['kind'], string> = {
   material: 'Material ist fertig gelesen',
   exercises: 'Neue Übungen sind fertig',
   'worksheet-check': 'Blatt ist geprüft',
+  'source-search': 'Die Suche nach Quellen ist fertig',
+  source: 'Eine Quelle wartet auf die Eltern',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';
@@ -74,7 +77,7 @@ function loadRenderer(w: BrowserWindow, view: string): void {
 }
 
 export class ElectronShell
-  implements IWindow, IJobNotices, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer
+  implements IWindow, IJobNotices, IAppLifecycle, IFileOpener, IPdfPrinter, IFeedbackDesk, ILogViewer, IWebPageOpener
 {
   #win: BrowserWindow | null = null;
   // Why kept: a notification that is garbage collected no longer reports its click.
@@ -218,6 +221,10 @@ export class ElectronShell
   // Why only this page: the URL is built from text the user typed, so nothing else may open from here.
   async openIssue(url: string): Promise<void> {
     if (!url.startsWith(ISSUE_PAGE + '?')) throw new Error('Not a GitHub issue URL of Ibis Tutor');
+    if (!process.env.IBIS_SMOKE) await openHttpsLink(url);
+  }
+
+  async openWebPage(url: string): Promise<void> {
     if (!process.env.IBIS_SMOKE) await openHttpsLink(url);
   }
 

@@ -142,6 +142,7 @@ test('Claude leads a session through the ibis tools', async () => {
     'show_task',
     'show_variant',
   ]);
+  assert.ok(!names.includes('request_source_search'), 'the web search never runs from practice');
 
   const learner = JSON.parse((await call('get_learner')).text);
   assert.equal(learner.kid.nickname, 'Kim');
