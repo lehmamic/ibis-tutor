@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { GoalEvent } from '../../domain/goals/events.ts';
+import type { MaterialEvent } from '../../domain/material/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
 import { eventText } from './eventText.ts';
 
@@ -139,4 +140,30 @@ test('each event is the sentence Ibis read before the mediator, word for word', 
   ];
   for (const [event, sentence] of sentences) assert.equal(eventText(event), sentence);
   assert.equal(eventText({ type: 'Unknown' }), undefined);
+});
+
+test('Ibis hears of finds and of the parents decision, never the address', () => {
+  const texts = [
+    eventText({
+      type: 'SourcesFound',
+      jobId: 'job-1',
+      subject: 'ma',
+      topicId: 'tp-b',
+      count: 2,
+      byParents: false,
+    } as MaterialEvent),
+    eventText({ type: 'SourcesFound', jobId: 'job-1', subject: 'ma', count: 0, byParents: true } as MaterialEvent),
+    eventText({
+      type: 'SourceApproved',
+      materialId: 'm-1',
+      title: 'Brüche',
+      subject: 'ma',
+      by: 'parents',
+    } as MaterialEvent),
+    eventText({ type: 'SourceRejected', subject: 'ma', topicId: 'tp-b' } as MaterialEvent),
+  ];
+  assert.ok(texts.every((t) => t && !t.includes('http')));
+  assert.match(texts[0]!, /2 source\(s\).*wait for the parents/);
+  assert.match(texts[2]!, /parents approved.*m-1/);
+  assert.match(texts[3]!, /said no/);
 });

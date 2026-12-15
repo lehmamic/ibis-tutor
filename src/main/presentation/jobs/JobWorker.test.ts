@@ -28,12 +28,13 @@ const job = (id: string, over: Partial<Job>): Job => ({
 const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', j.id + '.json'), j);
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
 
-type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet'>;
+type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'searchSources'>;
 const noWork: Work = {
   readMaterial: () => Promise.reject(new Error('no call expected')),
   makeExercises: () => Promise.reject(new Error('no call expected')),
   readWorksheet: () => Promise.reject(new Error('no call expected')),
   diagnoseSheet: () => Promise.reject(new Error('no call expected')),
+  searchSources: () => Promise.reject(new Error('no call expected')),
 };
 const kidsThere = { exists: async () => true };
 
@@ -337,4 +338,55 @@ test('cancelling during the diagnosis saves none and logs no failure', async () 
   await w.finished;
   assert.ok(!w.sent.includes('RecordSheetDiagnosis'));
   assert.ok(!w.logger.entries.some((e) => e.event === 'job.diagnosis.failed'));
+});
+
+async function searchWorker(search: () => Promise<Record<string, unknown>>, found: string[] | Error) {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { FailJobCommand } = await import('../../application/jobs/commands/FailJob.ts');
+  const { RecordSourceFindsCommand } = await import('../../application/sources/commands/RecordSourceFinds.ts');
+  const { GetSourceSearchPromptQuery } = await import('../../application/sources/queries/GetSourceSearchPrompt.ts');
+  const sent: string[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { jobId?: string; error?: string }) => {
+      sent.push(type.name + (type.name === 'ApproveJob' || type.name === 'FailJob' ? ':' + (input.jobId ?? '') : ''));
+      if (type === StartJobRunCommand) return job('job-6', { kind: 'source-search', search: { gap: 'Brüche' } });
+      if (type === GetSourceSearchPromptQuery) return { subject: 'Mathe', gap: 'Brüche', avoid: [] };
+      if (type === RecordSourceFindsCommand) {
+        if (found instanceof Error) throw found;
+        return found;
+      }
+      if (type === FailJobCommand) return true;
+      return false;
+    },
+  } as unknown as Mediator;
+  const work: Work = { ...noWork, searchSources: search };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger: new MemoryLogger() });
+  const ends: unknown[] = [];
+  await new Promise<void>((resolve) =>
+    worker.start('kim-search', 'job-6', (end) => {
+      ends.push(end);
+      if (end) resolve();
+    }),
+  );
+  return { sent, ends };
+}
+
+test('a source search records its finds and offers each to the adults profile', async () => {
+  const w = await searchWorker(async () => ({ finds: [] }), ['job-7', 'job-8']);
+  assert.deepEqual(w.sent, [
+    'StartJobRun',
+    'GetSourceSearchPrompt',
+    'RecordSourceFinds',
+    'ApproveJob:job-7',
+    'ApproveJob:job-8',
+  ]);
+  assert.deepEqual(w.ends.at(-1), { kind: 'source-search', outcome: 'done' });
+});
+
+test('a failed source search or an answer the app cannot keep ends as a failed job', async () => {
+  const failedCall = await searchWorker(() => Promise.reject(new KidError('Claude hat aufgehört.')), []);
+  assert.deepEqual(failedCall.sent, ['StartJobRun', 'GetSourceSearchPrompt', 'FailJob:job-6']);
+  const refused = await searchWorker(async () => ({}), new KidError('Das Fach gibt es nicht mehr.'));
+  assert.deepEqual(refused.sent.at(-1), 'FailJob:job-6');
+  assert.deepEqual(refused.ends.at(-1), { kind: 'source-search', outcome: 'failed' });
 });

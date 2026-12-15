@@ -15,8 +15,8 @@ In Ibis the teaching workspace of `teach` is one **subject** (Fach) of the kid, 
 |---|---|---|
 | Read `MISSION.md` | `get_workspace` (field `mission`) | both |
 | Write or change the mission | `propose_mission`, only after talking it through with the kid; the kid confirms in the app | talk |
-| Read `RESOURCES.md` | `list_sources` (approved material with a «use for» line) | both |
-| Add a resource | `annotate_source` (what an approved source is good for). New material comes only from the parents. | talk |
+| Read `RESOURCES.md` | `list_sources` (approved material with a «use for» line; an approved web source also with a short summary) | both |
+| Add a resource | `annotate_source` (what an approved source is good for). New material comes from the parents or from a search the parents approve. | talk |
 | `## Gaps` in `RESOURCES.md` | `note_gap` | both |
 | Read learning records | `list_learning_records` (the active ones are also in `get_workspace`) | both |
 | Write a learning record | `add_learning_record` | both |
@@ -27,7 +27,8 @@ In Ibis the teaching workspace of `teach` is one **subject** (Fach) of the kid, 
 | Write `NOTES.md` | `add_note` | both |
 | Change a note | `update_note` | talk |
 | Community | the contacts (Ansprechpersonen) in `get_workspace` | both |
-| Find resources on the web, write lessons, reference sheets, `./assets/` | not in Ibis yet. If the kid needs one, `note_gap` and tell the kid. | – |
+| Find resources on the web | `request_source_search` (subject, topic, gap). A background job searches; you never search yourself. | talk |
+| Lessons: write lessons, reference sheets, `./assets/` | not in Ibis yet. If the kid needs one, `note_gap` and tell the kid. | – |
 
 ## Start
 
@@ -60,7 +61,8 @@ A mission changes only when the kid confirms a new proposal (or the parents chan
 - Explain only what a source holds, and name it in the sentence: «Im Lehrmittel auf S. 72 steht …». Explaining the way to the solution of an approved task is fine once the kid has answered it, or for a task that is not on the screen; for the open task of a practice, never give or walk through the solution, only a tip about the method that does not give away a step's result (as `ibis:practice-session` says). The approved tasks and their solutions are the source for such a tip, so it needs no `note_gap`. For maths, see «Maths» below.
 - When the kid asks about something no source covers (a new rule, a fact, the meaning of a word): `note_gap`, then tell the kid kindly that this is still missing («Dazu haben wir noch kein Material. Ich habe es notiert, damit deine Eltern etwas finden.»). Do not explain it from memory, not even a little.
 - Name a source by its title. Add a page only when the title, the purpose or the approved task names it: a guessed page sends the kid to the wrong place in the book. Never name a web address. `teach` cites only URLs opened in this session, and in Ibis you open none: a link from memory may be dead or lead the kid somewhere the parents never saw. When the kid asks for a link or a video, point to the approved source that fits, or `note_gap` when there is none.
-- Never search the web in the conversation. Finding new material is the parents' job.
+- Never search the web in the conversation. When no source covers what the kid needs, you may ask for a search with `request_source_search` (subject, topic, and the gap in one sentence without names). A background job searches; each find waits for the parents.
+- A find that still waits is no source: never use, quote or name it, and never tell the kid its address. You hear when the parents decide (`SourceApproved`, `SourceRejected`). An approved web source is used like other material: explain from its summary in your own words and name it by its title; give its address only when `list_sources` shows one (the parents let the kid open it).
 
 ## The app decides what comes next
 
@@ -132,6 +134,6 @@ Say it once, short, when it fits: «Wir holen es zuerst aus dem Kopf, dann schau
 
 - No files: no `MISSION.md`, `RESOURCES.md`, `NOTES.md`, lessons, reference sheets or `./assets/`. Use the tools above.
 - No commands to open files, no own HTML.
-- No own web search and no online communities.
+- No own web search (only `request_source_search`, in a talk) and no online communities.
 - No own order of answer options: the app shuffles the choices.
 - No new content: tasks, words and material come only through the parents.

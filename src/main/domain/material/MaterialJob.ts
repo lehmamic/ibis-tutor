@@ -6,10 +6,13 @@ import type {
   MaterialApproved,
   MaterialNotForGoal,
   MaterialRead,
+  SourceApproved,
+  SourceRejected,
+  SourcesFound,
 } from './events.ts';
 import { jobActions } from './jobActions.ts';
 import { closeRun, freshRun, type JobActivity, nextProgress } from './jobProgress.ts';
-import type { JobKind, JobOutcome, JobRun, JobStatus, JobTiming } from './types.ts';
+import type { JobKind, JobOutcome, JobRun, JobStatus, JobTiming, WebFind } from './types.ts';
 
 export type { JobKind } from './types.ts';
 
@@ -51,6 +54,9 @@ export type JobProps = {
   result?: { tasks: unknown[]; words: unknown[]; stumblingBlocks: string[] };
   run?: JobRun;
   timing?: JobTiming;
+  materialId?: string;
+  find?: WebFind;
+  found?: number;
 };
 
 type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[]; mistakes?: unknown[] };
@@ -220,6 +226,30 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return true;
   }
 
+  // Why done and not waiting: the search itself is never approved; each find waits on its own.
+  found(count: number, byParents: boolean, now: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running' || this.kind !== 'source-search') return false;
+    this.#close('read', now);
+    p.status = 'approved';
+    p.found = count;
+    const event: SourcesFound = {
+      type: 'SourcesFound',
+      jobId: p.id,
+      subject: p.subjectId,
+      ...(p.topicId ? { topicId: p.topicId } : {}),
+      count,
+      byParents,
+    };
+    this.raise(event);
+    return true;
+  }
+
+  allowKid(mayOpen: boolean): void {
+    const find = this.#props.find;
+    if (find) find.kidMayOpen = mayOpen;
+  }
+
   followTopic(topic: { id: string; subject: string } | undefined): void {
     const p = this.#props;
     if (!p.topicId) return;
@@ -257,6 +287,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   approve(by: MaterialApproved['by']): void {
     const p = this.#props;
     p.status = 'approved';
+    if (this.kind === 'source') return this.#sourceApproved(by);
     if (!p.result) return;
     const event: MaterialApproved = {
       type: 'MaterialApproved',
@@ -269,8 +300,31 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     this.raise(event);
   }
 
+  #sourceApproved(by: SourceApproved['by']): void {
+    const p = this.#props;
+    if (!p.materialId) return;
+    const event: SourceApproved = {
+      type: 'SourceApproved',
+      materialId: p.materialId,
+      title: p.find?.title ?? p.title,
+      subject: p.subjectId,
+      ...(p.topicId ? { topicId: p.topicId } : {}),
+      by,
+    };
+    this.raise(event);
+  }
+
   reject(): void {
-    this.#props.status = 'rejected';
+    const p = this.#props;
+    const decided = p.status === 'waiting' && this.kind === 'source';
+    p.status = 'rejected';
+    if (!decided) return;
+    const event: SourceRejected = {
+      type: 'SourceRejected',
+      subject: p.subjectId,
+      ...(p.topicId ? { topicId: p.topicId } : {}),
+    };
+    this.raise(event);
   }
 
   // Why nothing is linked by itself: the kid decides what a goal is about; Ibis hears it and can ask.

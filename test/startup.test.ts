@@ -59,6 +59,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
     copyImage: async () => {},
     copyText: async () => {},
     openIssue: async () => {},
+    openWebPage: async () => {},
     showFolder() {},
     showLogViewer() {},
     jobEnded() {},

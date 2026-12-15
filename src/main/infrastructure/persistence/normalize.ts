@@ -197,6 +197,7 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
               (c) => strings(c, 'id', 'name'),
               (c) => ({ role: 'other', reach: '', ...c }) as unknown as KidFiles['sources.json']['contacts'][number],
             ) ?? [],
+          rejected: Array.isArray(v.rejected) ? v.rejected.filter((r): r is string => typeof r === 'string') : [],
         }
       : null,
   'notes.json': (v) =>

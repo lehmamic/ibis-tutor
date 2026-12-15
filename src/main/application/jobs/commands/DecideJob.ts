@@ -11,6 +11,7 @@ const schema = z.object({
   jobId: JOB_ID,
   approve: z.boolean(),
   newSubject: z.object({ name: text(30), color: text(7) }).optional(),
+  kidMayOpen: z.boolean().optional(),
 });
 type Input = z.output<typeof schema>;
 
@@ -26,7 +27,7 @@ export class DecideJobCommandHandler implements RequestHandler<Input, boolean> {
     this.deps = deps;
   }
 
-  handle({ kidId, jobId, approve, newSubject }: Input): Promise<boolean> {
-    return decideJob(this.deps, kidId, jobId, approve, newSubject);
+  handle({ kidId, jobId, approve, newSubject, kidMayOpen }: Input): Promise<boolean> {
+    return decideJob(this.deps, kidId, jobId, approve, { newSubject, kidMayOpen });
   }
 }

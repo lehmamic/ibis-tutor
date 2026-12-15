@@ -56,6 +56,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         <ClaudeSetup
           afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />}
         />
+        <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
       </Group>
 
       <Group
@@ -687,6 +688,34 @@ function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () =>
           }}
           options={WEEK_DAYS.map(([value, label]) => ({ value: String(value), label }))}
         />
+      )}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>}
+    />
+  );
+}
+
+function SourceSearchSetting({ on, onChanged }: { on: boolean; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState('');
+  return (
+    <Setting
+      name="Ibis darf im Internet nach Quellen suchen"
+      hint="Fehlt Material zu einem Thema, sucht Ibis im Hintergrund ein paar gute Seiten. Jede Seite wartet im Eingang, bis Eltern sie freigeben. Das Kind sucht nie selber."
+      control={(ids) => (
+        <Switch>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-labelledby={ids.name}
+            aria-describedby={ids.hint}
+            checked={on}
+            onChange={async (e) => {
+              const r = await ibis.setSourceSearch(e.target.checked);
+              if (failed(r)) return setError(r.error);
+              setError('');
+              await onChanged();
+            }}
+          />
+        </Switch>
       )}
       detail={error && <ErrorText role="alert">{error}</ErrorText>}
     />

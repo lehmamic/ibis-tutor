@@ -12,6 +12,7 @@ import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { ILogViewer } from '../application/abstractions/ILogViewer.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
+import type { IWebPageOpener } from '../application/abstractions/IWebPageOpener.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
 import { AfterCommitQueue } from '../application/behaviors/AfterCommitQueue.ts';
@@ -168,6 +169,10 @@ import { PickFolderCommand, PickFolderCommandHandler } from '../application/sett
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
+import {
+  SetSourceSearchCommand,
+  SetSourceSearchCommandHandler,
+} from '../application/settings/commands/SetSourceSearch.ts';
 import { SetThemeCommand, SetThemeCommandHandler } from '../application/settings/commands/SetTheme.ts';
 import { SetWeekStartCommand, SetWeekStartCommandHandler } from '../application/settings/commands/SetWeekStart.ts';
 import {
@@ -180,6 +185,7 @@ import { RunSetupStepCommand, RunSetupStepCommandHandler } from '../application/
 import { CheckSetupQuery, CheckSetupQueryHandler } from '../application/setup/queries/CheckSetup.ts';
 import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/queries/GetSetup.ts';
 import { TestClaudeQuery, TestClaudeQueryHandler } from '../application/setup/queries/TestClaude.ts';
+import type { SourceDeps } from '../application/sources/SourceDeps.ts';
 import { AddSubjectCommand, AddSubjectCommandHandler } from '../application/subjects/commands/AddSubject.ts';
 import type { SubjectDeps } from '../application/subjects/SubjectDeps.ts';
 import { AddTopicCommand, AddTopicCommandHandler } from '../application/topics/commands/AddTopic.ts';
@@ -304,6 +310,7 @@ import { createUpdater, type UpdateEngine, type Updater } from '../infrastructur
 import { FileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
 import { JsonWorksheetRepository } from '../infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { ibisHandlers } from './handlers/ibisHandlers.ts';
+import { sourceHandlers } from './handlers/sourceHandlers.ts';
 import { workspaceHandlers } from './handlers/workspaceHandlers.ts';
 import { type Register, viaMediator } from './ipc/channels.ts';
 import { registerFeedbackChannels } from './ipc/feedbackChannels.ts';
@@ -328,7 +335,8 @@ export type Shell = IWindow &
   IFileOpener &
   IPdfPrinter &
   IFeedbackDesk &
-  ILogViewer & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
+  ILogViewer &
+  IWebPageOpener & { send(channel: string, ...args: unknown[]): void; openWindow(): void };
 
 // Why: tests import this file without Electron; index.ts plugs the real shell in with plugIn().
 const NO_SHELL: Shell = {
@@ -348,6 +356,7 @@ const NO_SHELL: Shell = {
   copyImage: async () => {},
   copyText: async () => {},
   openIssue: async () => {},
+  openWebPage: async () => {},
   showFolder() {},
   showLogViewer() {},
 };
@@ -373,6 +382,7 @@ const screen: Shell = {
   copyImage: (png) => shell.copyImage(png),
   copyText: (text) => shell.copyText(text),
   openIssue: (url) => shell.openIssue(url),
+  openWebPage: (url) => shell.openWebPage(url),
   showFolder: (folder) => shell.showFolder(folder),
   showLogViewer: () => shell.showLogViewer(),
 };
@@ -495,7 +505,22 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     materials,
     profiles: progress,
     sessions,
+    sources: sourceNotes,
     mode: appMode,
+    clock: systemClock,
+    ids: idGenerator,
+  };
+  const sourceDeps: SourceDeps = {
+    jobs,
+    materials,
+    subjects,
+    topics,
+    sources: sourceNotes,
+    profiles: progress,
+    settings: jsonSettings,
+    mode: appMode,
+    actor: actors,
+    pages: screen,
     clock: systemClock,
     ids: idGenerator,
   };
@@ -722,6 +747,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetModelCommand, new SetModelCommandHandler(settingsDeps)),
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
+      register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
       register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(settingsDeps)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(settingsDeps)),
       register(CheckForUpdatesCommand, new CheckForUpdatesCommandHandler(settingsDeps)),
@@ -772,6 +798,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
       ...workspaceHandlers(workspaceDeps),
+      ...sourceHandlers(sourceDeps),
     ],
     behaviors,
   );

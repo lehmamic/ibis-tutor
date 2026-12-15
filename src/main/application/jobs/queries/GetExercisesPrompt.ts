@@ -43,10 +43,11 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
     const fits = (x: { subject: string; topicId?: string }) =>
       x.subject === subject.id && (!topic || inTopic(x.topicId));
     const topicItems = new Set([...content.tasks, ...content.words].filter((x) => inTopic(x.topicId)).map((x) => x.id));
+    const jobs = topic ? await this.deps.jobs.readAll(kidId) : [];
     const blocks = topic
       ? topicBlocks({
           sessions: await this.deps.sessions.recent(kidId, BLOCK_SESSIONS),
-          jobs: await this.deps.jobs.readAll(kidId),
+          jobs,
           fitsJob: (j) => inTopic(j.topicId),
           countsItem: (id) => topicItems.has(id),
           subjectBlocks: subject.stumblingBlocks,
@@ -66,6 +67,11 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
         .filter(fits)
         .slice(0, PROMPT_TASKS)
         .map((t) => t.question),
+      sources: jobs.flatMap((j) =>
+        j.kind === 'source' && j.status === 'approved' && j.find && inTopic(j.topicId)
+          ? [{ title: j.title, summary: j.find.summary }]
+          : [],
+      ),
     };
   }
 }

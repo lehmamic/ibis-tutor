@@ -24,6 +24,7 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
     hasPassword: location.missing ? Boolean(location.chosenLock()) : await deps.password.hasPassword(),
     theme: settings.theme(),
     weekStart: settings.weekStart(),
+    sourceSearch: settings.sourceSearch(),
     version: deps.app.version(),
     adultProfile,
   };
