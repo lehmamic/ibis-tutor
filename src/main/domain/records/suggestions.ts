@@ -32,7 +32,12 @@ const dayOf = (date: string): string => date.slice(0, 10);
 
 const labels = (blocks: readonly StumblingBlock[]) => new Set(blocks.map((b) => b.label));
 
-function corrected(change: TopicChange): RecordSuggestion[] {
+function wobblingOf(change: TopicChange, records: readonly LearningRecord[]): { supersedes?: string } {
+  const record = records.findLast((r) => r.kind === 'wobbling' && r.topicIds.includes(change.topicId));
+  return record ? { supersedes: formatNumber(record.number) } : {};
+}
+
+function corrected(change: TopicChange, records: readonly LearningRecord[]): RecordSuggestion[] {
   const now = labels(change.after.blocks.active);
   return change.before.blocks.active.flatMap((block): RecordSuggestion[] => {
     const cleared = change.after.blocks.cleared.findLast((c) => c.label === block.label);
@@ -46,6 +51,7 @@ function corrected(change: TopicChange): RecordSuggestion[] {
         label: block.label,
         evidence: `Stumbling block «${block.label}» since ${block.since} (${block.n} mistakes on ${block.days} days); then ${cleared.evidence.length} right answers in a row (${days.join(', ')}).`,
         itemIds: [...new Set(cleared.evidence.map((a) => a.itemId))],
+        ...wobblingOf(change, records),
       },
     ];
   });
@@ -73,6 +79,7 @@ function understood(change: TopicChange, records: readonly LearningRecord[]): Re
       reason: 'understood',
       kind: 'understood',
       evidence: 'Every item of the topic is secure now (phase maintain).',
+      ...wobblingOf(change, records),
     },
   ];
 }
@@ -88,7 +95,7 @@ function supersede(change: TopicChange, records: readonly LearningRecord[]): Rec
       {
         ...topicOf(change),
         reason: 'supersede',
-        kind: record.kind,
+        kind: 'wobbling',
         label: block.label,
         supersedes: formatNumber(record.number),
         evidence: `${formatNumber(record.number)} says the topic is secure, but «${block.label}» is a stumbling block again since ${block.since} (${block.n} mistakes on ${block.days} days).`,
@@ -116,7 +123,7 @@ export function recordSuggestions(
   activeRecords: readonly LearningRecord[],
 ): RecordSuggestion[] {
   return changes.flatMap((change) => [
-    ...corrected(change),
+    ...corrected(change, activeRecords),
     ...priorKnowledge(change),
     ...understood(change, activeRecords),
     ...supersede(change, activeRecords),

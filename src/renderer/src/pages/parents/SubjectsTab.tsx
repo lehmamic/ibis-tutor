@@ -27,6 +27,7 @@ const RECORD_KINDS: Record<RecordKind, string> = {
   understood: 'verstanden',
   priorKnowledge: 'Vorwissen',
   misconceptionCorrected: 'Fehlvorstellung korrigiert',
+  wobbling: 'Wackelt wieder',
   missionChanged: 'Mission geändert',
 };
 const ROLES: Record<ContactRole, string> = {

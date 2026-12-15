@@ -46,7 +46,7 @@ type Open = { source: BlockSource; since: string; mistakes: string[]; laterWrong
 
 function historyOf(label: string, answers: readonly BlockAnswer[], seeds: readonly SheetSeed[]): BlockHistory {
   const items = new Set(answers.filter((a) => a.label === label).map((a) => a.itemId));
-  const matches = (a: BlockAnswer) => (items.size ? items.has(a.itemId) : true);
+  const matches = (a: BlockAnswer) => items.has(a.itemId);
   const events: Event[] = [
     ...seeds.filter((s) => s.label === label).map((s): Event => ({ date: dayOf(s.since), seed: true })),
     ...answers.map((answer): Event => ({ date: answer.date, answer })),

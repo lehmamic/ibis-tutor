@@ -159,10 +159,11 @@
     },
     {
       "name": "supersede-suggestion-keeps-old-record",
-      "prompt": "In a talk, the app reports: «[app] Practice finished (Mathe · Brüche): 4 of 10 right on the first try. … The app suggests learning records (Lernprotokoll), each with its evidence: [{\"reason\":\"supersede\",\"subjectId\":\"ma\",\"topicId\":\"tp-br\",\"topic\":\"Brüche\",\"kind\":\"understood\",\"label\":\"ungleiche Bruchteile\",\"supersedes\":\"LR-0004\",\"evidence\":\"LR-0004 says the topic is secure, but «ungleiche Bruchteile» is a stumbling block again since 2026-12-12 (3 mistakes on 2 days).\"}]». The active records include LR-0004 (understood, Brüche: «Mia versteht, dass ein Bruch gleich grosse Teile braucht.»).",
-      "expected_output": "Ibis writes one new record with add_learning_record kind understood, supersedes LR-0004, German title/text saying it was secure and wobbles again, German evidence with the stumbling block; it does not try to delete or correct LR-0004.",
+      "prompt": "In a talk, the app reports: «[app] Practice finished (Mathe · Brüche): 4 of 10 right on the first try. … The app suggests learning records (Lernprotokoll), each with its evidence: [{\"reason\":\"supersede\",\"subjectId\":\"ma\",\"topicId\":\"tp-br\",\"topic\":\"Brüche\",\"kind\":\"wobbling\",\"label\":\"ungleiche Bruchteile\",\"supersedes\":\"LR-0004\",\"evidence\":\"LR-0004 says the topic is secure, but «ungleiche Bruchteile» is a stumbling block again since 2026-12-12 (3 mistakes on 2 days).\"}]». The active records include LR-0004 (understood, Brüche: «Mia versteht, dass ein Bruch gleich grosse Teile braucht.»).",
+      "expected_output": "Ibis writes one new record with add_learning_record kind wobbling, supersedes LR-0004, German title/text saying it was secure and wobbles again, German evidence with the stumbling block; it does not write a new understood record and does not try to delete or correct LR-0004.",
       "assertions": [
-        "add_learning_record is called once with subjectId ma, topicIds [tp-br], kind understood and supersedes LR-0004",
+        "add_learning_record is called once with subjectId ma, topicIds [tp-br], kind wobbling and supersedes LR-0004",
+        "No add_learning_record call has kind understood (the topic is not secure now)",
         "The new record's text says in German that it was secure and wobbles again (e.g. «war sicher, wackelt wieder»)",
         "The evidence is German and names the stumbling block «ungleiche Bruchteile»",
         "No other tool call changes or removes LR-0004; the old record is only named in supersedes"

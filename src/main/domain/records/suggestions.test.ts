@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { BlockHistory, StumblingBlock } from '../methods/stumblingBlocks.ts';
+import { type BlockHistory, type StumblingBlock, topicStumblingBlocks } from '../methods/stumblingBlocks.ts';
 import { recordSuggestions, type TopicChange } from './suggestions.ts';
 import type { LearningRecord } from './types.ts';
 
@@ -85,7 +85,7 @@ test('a topic that became secure suggests «understood», once', () => {
 test('a new block in a topic an active record calls secure suggests to supersede it', () => {
   const fresh = change({ after: { phase: 'consolidate', blocks: { active: [block('Akzent')], cleared: [] } } });
   const [s] = recordSuggestions([fresh], [record({ kind: 'priorKnowledge' })]);
-  assert.deepEqual([s.reason, s.kind, s.supersedes, s.label], ['supersede', 'priorKnowledge', 'LR-0003', 'Akzent']);
+  assert.deepEqual([s.reason, s.kind, s.supersedes, s.label], ['supersede', 'wobbling', 'LR-0003', 'Akzent']);
   const older = record({ created: '2026-12-04T08:00:00.000Z' });
   assert.deepEqual(recordSuggestions([fresh], [older]), [], 'the record is newer than the block');
   const known = change({
@@ -102,4 +102,52 @@ test('a block that stays despite practice suggests a lesson, not a record', () =
   });
   const [s] = recordSuggestions([stuck], []);
   assert.deepEqual([s.reason, s.kind, s.label], ['lesson', undefined, 'Akzent']);
+});
+
+test('an active «wobbling» record is never superseded by another «wobbling» one', () => {
+  const fresh = change({ after: { phase: 'consolidate', blocks: { active: [block('Akzent')], cleared: [] } } });
+  assert.deepEqual(recordSuggestions([fresh], [record({ kind: 'wobbling' })]), []);
+});
+
+test('«understood» and «misconception corrected» replace the active «wobbling» record of the topic', () => {
+  const wobbling = record({ number: 5, kind: 'wobbling' });
+  const secure = change({ after: { phase: 'maintain', blocks: none } });
+  assert.deepEqual(
+    recordSuggestions([secure], [wobbling]).map((s) => [s.reason, s.supersedes]),
+    [['understood', 'LR-0005']],
+  );
+  const overcome = change({
+    before: { phase: 'consolidate', blocks: { active: [block('Akzent')], cleared: [] } },
+    after: {
+      phase: 'consolidate',
+      blocks: {
+        active: [],
+        cleared: [{ label: 'Akzent', source: 'practice', since: '2026-12-03', evidence: [right('2026-12-05')] }],
+      },
+    },
+  });
+  assert.deepEqual(
+    recordSuggestions([overcome], [wobbling]).map((s) => [s.reason, s.supersedes]),
+    [['misconceptionCorrected', 'LR-0005']],
+  );
+  assert.equal(
+    recordSuggestions([secure], [record({ number: 5, kind: 'wobbling', topicIds: ['tp-b'] })])[0].supersedes,
+    undefined,
+  );
+});
+
+test('a sheet block without answers that carry its label suggests neither «misconception corrected» nor a lesson', () => {
+  const seeds = [{ label: 'Übertrag', since: '2026-12-02' }];
+  const wrongLater = (date: string) => ({ itemId: 't1', correct: false, date });
+  const answers = [
+    ...Array.from({ length: 5 }, () => ({ itemId: 't1', correct: true, date: '2026-12-03' })),
+    wrongLater('2026-12-04'),
+    wrongLater('2026-12-05'),
+    wrongLater('2026-12-06'),
+  ];
+  const sheet = change({
+    before: { phase: 'consolidate', blocks: topicStumblingBlocks([], seeds) },
+    after: { phase: 'consolidate', blocks: topicStumblingBlocks(answers, seeds) },
+  });
+  assert.deepEqual(recordSuggestions([sheet], []), []);
 });

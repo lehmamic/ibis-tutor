@@ -8,7 +8,7 @@
     "src/main/domain/material/types.ts": "91ef5628290e6e72b13652ccf6a52f9d648632c282cb5c40849881e5f04920a3",
     "src/main/domain/methods/types.ts": "f9fd983b5b851ee3907b7c7b0e4cdfa43491ef43584b2ccaac04dfeb3e5c0e2f",
     "src/main/domain/practice/types.ts": "5b05e4a760884fc745a48e7a59015c874cedf62eae321805293b08fe927ba3d3",
-    "src/main/domain/records/types.ts": "9290ca2f7b810dcfcbd290d667ea85d8ea16c4bc35721240c10e5c66d3a6f270",
+    "src/main/domain/records/types.ts": "cfdbb84e9e3dc582384526343d0547c706a0d9a5bf521e38f1cf380805c9434a",
     "src/main/domain/representations/types.ts": "eaad58322301adc24a691ea2aadff3b34d61735a808009ee78c958b433575dcd",
     "src/main/domain/topics/types.ts": "e10ed1c626d4615243a83deca0f256a537289ebfb9dc2336af1aeaf208bbc400",
     "src/main/domain/worksheets/types.ts": "07d36c43d40135784ec6ae12dccf24d018f44a2101f0116f86cfee4478ddcfa9",

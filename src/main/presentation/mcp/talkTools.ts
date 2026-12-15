@@ -228,7 +228,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'add_learning_record',
-    'Write a learning record only with evidence, best from a suggestion of the app (after a practice) with its evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    'Write a learning record only with evidence, best from a suggestion of the app (after a practice) with its evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right), wobbling (was secure, wobbles again; only with supersedes, from a supersede suggestion). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
     addLearningRecordArgs,
     (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
   );

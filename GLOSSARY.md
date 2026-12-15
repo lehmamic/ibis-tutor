@@ -49,12 +49,12 @@ What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fe
 The first step of a calculation that is not right.
 
 **Stolperstein** (`stumbling block`):
-A pattern of mistakes in a **Thema**, computed from all its answers: the same **Fehler-Etikett** at least 3 times on at least 2 days. It goes when the last 5 matching answers were right. A worksheet photo brings its **Stolpersteine** to the **Thema** of its material. A **Stolperstein** that stays despite practice is «stuck»: Ibis explains it another way.
+A pattern of mistakes in a **Thema**, computed from all its answers: the same **Fehler-Etikett** at least 3 times on at least 2 days. It goes when the last 5 matching answers were right. A worksheet photo brings its **Stolpersteine** to the **Thema** of its material; such a **Stolperstein** goes only after answers in practice carry its **Fehler-Etikett** and the last 5 answers to those items were right. A **Stolperstein** that stays despite practice is «stuck»: Ibis explains it another way.
 
 ## What Ibis keeps
 
 **Lernprotokoll** (`learning record`):
-Numbered insights about the child (LR-0001, LR-0002, …), each with a **Fach**, a kind and evidence. The app suggests an entry when the answers show it (a **Stolperstein** overcome, the overview done, a whole **Thema** secure, a secure **Thema** wobbling again); Ibis only words it. Nothing in it is deleted; a newer entry replaces an older one.
+Numbered insights about the child (LR-0001, LR-0002, …), each with a **Fach**, a kind and evidence. The app suggests an entry when the answers show it (a **Stolperstein** overcome, the overview done, a whole **Thema** secure, a secure **Thema** wobbling again); Ibis only words it. A «wobbling» entry («Wackelt wieder») replaces the entry that called the **Thema** secure, until a new secure entry replaces it. Nothing in it is deleted; a newer entry replaces an older one.
 _Avoid_: Journal
 
 **Journal** (`journal`):

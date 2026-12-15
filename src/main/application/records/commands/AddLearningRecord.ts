@@ -15,7 +15,7 @@ import type { WorkspaceDeps } from '../../workspace/WorkspaceDeps.ts';
 export const addLearningRecordArgs = {
   subjectId: requiredText(20),
   topicIds: list(5, 60),
-  kind: strictOneOf(['understood', 'priorKnowledge', 'misconceptionCorrected']),
+  kind: strictOneOf(['understood', 'priorKnowledge', 'misconceptionCorrected', 'wobbling']),
   title: text(TITLE_LENGTH),
   text: text(RECORD_TEXT_LENGTH),
   evidence: filledText(300),

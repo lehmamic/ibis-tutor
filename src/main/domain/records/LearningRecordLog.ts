@@ -90,6 +90,11 @@ export class LearningRecordLog extends Entity {
         'Eine geänderte Mission trägt die App selbst ein.',
         'missionChanged records are written by the app when a mission changes; propose the mission instead.',
       );
+    if (input.kind === 'wobbling' && supersedes === undefined)
+      throw new RuleError(
+        '«Wackelt wieder» ersetzt immer einen Eintrag.',
+        'A wobbling record replaces the active record that said the topic is secure: send supersedes.',
+      );
     const title = cleanText(input.title, TITLE_LENGTH);
     const text = cleanText(input.text, RECORD_TEXT_LENGTH);
     if (!title || !text)

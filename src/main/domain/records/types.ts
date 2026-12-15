@@ -1,4 +1,10 @@
-export const RECORD_KINDS = ['understood', 'priorKnowledge', 'misconceptionCorrected', 'missionChanged'] as const;
+export const RECORD_KINDS = [
+  'understood',
+  'priorKnowledge',
+  'misconceptionCorrected',
+  'wobbling',
+  'missionChanged',
+] as const;
 
 export type RecordKind = (typeof RECORD_KINDS)[number];
 

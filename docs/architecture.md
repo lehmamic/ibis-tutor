@@ -132,7 +132,7 @@ Rules without an aggregate of their own live in the domain too, each once:
 | Rule | Location |
 |---|---|
 | Stumbling blocks of a topic: the label of an answer, forming (3 times on 2 days), overcoming (5 right in a row), stuck, and the blocks of approved sheets | `domain/methods/stumblingBlocks.ts`; the answers and sheets of each topic come from `application/methods/topicBlocks.ts` |
-| Learning record suggestions when a practice ends: misconception corrected, prior knowledge, understood, supersede, lesson | `domain/records/suggestions.ts`; computed in `application/records/suggestionsAtFinish.ts` |
+| Learning record suggestions when a practice ends: misconception corrected, prior knowledge, understood, supersede (a `wobbling` record that replaces the secure one), lesson | `domain/records/suggestions.ts`; computed in `application/records/suggestionsAtFinish.ts` |
 | Topic scopes, with `subjectScope` for the live topics of a subject | `domain/topics/scope.ts` |
 | The task that asks for a word | `domain/content/pick.ts` |
 | A new kid's profile with its defaults (the id from `IIdGenerator`, the time from `IClock`) | `KidProfile.create` |

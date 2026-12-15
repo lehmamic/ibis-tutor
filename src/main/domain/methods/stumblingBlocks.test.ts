@@ -64,14 +64,33 @@ test('a block with three more mistakes on later days is stuck', () => {
   assert.equal(topicStumblingBlocks(later).active[0].stuck, true);
 });
 
-test('a block from a worksheet photo is active from the photo and cleared by five right answers in the topic', () => {
+test('a block from a worksheet photo is active from the photo; answers without its label neither clear it nor make it stuck', () => {
   const seeds = [{ label: 'Übertrag', since: '2026-12-02T10:00:00.000Z' }];
-  assert.deepEqual(topicStumblingBlocks([], seeds).active, [
-    { label: 'Übertrag', source: 'sheet', n: 0, days: 0, since: '2026-12-02', stuck: false, itemIds: [] },
-  ]);
-  assert.equal(topicStumblingBlocks(rights('t1', '2026-12-01'), seeds).active.length, 1);
-  const { active, cleared } = topicStumblingBlocks(rights('t1', '2026-12-03'), seeds);
-  assert.deepEqual([active, cleared[0].source], [[], 'sheet']);
+  const open = { label: 'Übertrag', source: 'sheet', n: 0, days: 0, since: '2026-12-02', stuck: false, itemIds: [] };
+  assert.deepEqual(topicStumblingBlocks([], seeds).active, [open]);
+  const unrelated = [
+    ...rights('t1', '2026-12-03'),
+    wrong('t1', '2026-12-04', 'Plus'),
+    wrong('t1', '2026-12-05', 'Plus'),
+    wrong('t1', '2026-12-06', 'Plus'),
+  ];
+  const { active, cleared } = topicStumblingBlocks(unrelated, seeds);
+  assert.deepEqual(
+    active.filter((b) => b.source === 'sheet'),
+    [open],
+  );
+  assert.deepEqual(cleared, []);
+});
+
+test('a block from a worksheet photo clears after five right answers to the items whose answers later carry its label', () => {
+  const seeds = [{ label: 'Übertrag', since: '2026-12-02' }];
+  const answers = [...rights('t1', '2026-12-03'), wrong('t2', '2026-12-03', 'Übertrag'), ...rights('t2', '2026-12-04')];
+  const { active, cleared } = topicStumblingBlocks(answers, seeds);
+  assert.deepEqual(active, []);
+  assert.deepEqual(
+    [cleared[0].source, cleared[0].evidence.map((a) => a.itemId)],
+    ['sheet', ['t2', 't2', 't2', 't2', 't2']],
+  );
 });
 
 test('only a diagnosis gives a label in maths, form tags never give one', () => {
