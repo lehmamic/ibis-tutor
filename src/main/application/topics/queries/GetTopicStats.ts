@@ -5,12 +5,12 @@ import type { TopicPart, TopicStatsView } from '../../../../shared/views/topicSt
 import { nextExam } from '../../../domain/goals/stepRules.ts';
 import type { Session } from '../../../domain/kids/types.ts';
 import { resultBand } from '../../../domain/progress/resultBand.ts';
-import { practiceBlocks, sheetBlocks, SHOWN_PRACTICE_BLOCKS } from '../../../domain/progress/stumblingBlocks.ts';
 import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learningSummary } from '../../methods/learningSummary.ts';
+import { BLOCK_HISTORY_SESSIONS, topicBlocks } from '../../methods/topicBlocks.ts';
 import { kidId } from '../../schemas.ts';
 import { topicLives } from '../currentTopics.ts';
 import { topicActivity } from '../topicActivity.ts';
@@ -88,12 +88,13 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
   }
 
   async handle({ kidId }: Input): Promise<TopicStatsView> {
-    const [book, goalBook, content, activity, learning] = await Promise.all([
+    const [book, goalBook, content, activity, learning, history] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
       topicActivity(this.deps, kidId),
       this.deps.learning.read(kidId),
+      this.deps.sessions.recent(kidId, BLOCK_HISTORY_SESSIONS),
     ]);
     const all = book.list();
     const today = this.deps.clock.today();
@@ -104,6 +105,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
     const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
     const record = taskRecord(sessions);
     const tid = (id?: string) => canonical(all, id)?.id;
+    const blocks = topicBlocks({ topics: all, content, subjects, sessions: history, jobs: inbox });
     const lives = topicLives({ topics: all, items: [...tasks, ...words], sessions, material, goals, today });
 
     const view: TopicStatsView = {};
@@ -111,13 +113,6 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
       const own = tasks.filter((x) => tid(x.topicId) === t.id);
       const ownWords = words.filter((x) => tid(x.topicId) === t.id);
       const ids = new Set([...own, ...ownWords].map((x) => x.id));
-      const fromPractice = practiceBlocks(sessions, {
-        subjectId: t.subject,
-        counts: (id) => ids.has(id),
-        limit: SHOWN_PRACTICE_BLOCKS,
-      });
-      const currentBlocks = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
-      const fromSheets = sheetBlocks(inbox, { fits: (j) => tid(j.topicId) === t.id, current: currentBlocks });
       const { lastActive, current, goals: ownGoals } = lives.get(t.id)!;
       const parts = [...new Set(own.map((x) => x.topic))]
         .map((tag): TopicPart => {
@@ -133,7 +128,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
         wordIds: ownWords.map((x) => x.id),
         materialIds: material.filter((m) => tid(m.topicId) === t.id).map((m) => m.id),
         goalIds: ownGoals.map((g) => g.id),
-        blocks: { fromPractice, fromSheets },
+        blocks: (blocks.get(t.id)?.active ?? []).map(({ label, source, n, stuck }) => ({ label, source, n, stuck })),
         lastActive,
         current,
         rate,

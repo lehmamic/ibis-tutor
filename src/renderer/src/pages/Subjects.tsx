@@ -251,9 +251,6 @@ function SubjectPage({ subject }: { subject: Subject }) {
     tasks: tasks.filter((t) => t.subject === subject.id).length,
     words: words.filter((w) => w.subject === subject.id).length,
   };
-  // Why: blocks no topic shows (e.g. from material whose job file is gone) are listed here, so none gets lost.
-  const shownAtTopics = new Set(own.flatMap((t) => stats.blocks(t).fromSheets));
-  const loose = subject.stumblingBlocks.filter((b) => !shownAtTopics.has(b));
   const makeSheet = async () => {
     setMaking(true);
     const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });
@@ -307,19 +304,6 @@ function SubjectPage({ subject }: { subject: Subject }) {
         </Notice>
       )}
       {earlier.length > 0 && <EarlierTopics topics={earlier} stats={stats} open={!current.length} />}
-
-      {loose.length > 0 && (
-        <Sheet>
-          <h2>Stolpersteine im Fach</h2>
-          <Muted $small>Aus Material, das zu keinem Thema gehört.</Muted>
-          {loose.map((b) => (
-            <Row key={b}>
-              <Pill $tone="warn">vom Blatt</Pill>
-              <span>{b}</span>
-            </Row>
-          ))}
-        </Sheet>
-      )}
 
       <Sheet>
         <Spread>
@@ -418,8 +402,7 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
     material = stats.materialOf(topic);
   const tags = [...new Set(tasks.map((t) => t.topic))];
   const rate = stats.rate(topic);
-  const { fromPractice, fromSheets } = stats.blocks(topic);
-  const block = fromPractice[0]?.tag ?? fromSheets[0];
+  const block = stats.blocks(topic)[0]?.label;
   const exam = stats.nextExam(topic);
   return (
     <CardLink href={`#subjects/${topic.subject}/${topic.id}`} $color={color} $done={topic.status === 'done'}>
@@ -530,7 +513,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
     words = stats.wordsOf(topic),
     material = stats.materialOf(topic);
   const rate = stats.rate(topic);
-  const { fromPractice, fromSheets } = stats.blocks(topic);
+  const blocks = stats.blocks(topic);
   const goals = stats.goalsOf(topic);
   const sheets = worksheets.filter((w) => w.currentTopicId === topic.id);
   const others = topics.filter((t) => t.subject === subject.id && t.id !== topic.id);
@@ -746,19 +729,16 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           </Sheet>
           <Sheet>
             <h2>Stolpersteine</h2>
-            {!fromPractice.length && !fromSheets.length && (
-              <Muted>Noch keine. Sobald du übst, erkennt Ibis, wo du stolperst.</Muted>
+            {!blocks.length && (
+              <Muted>Noch keine. Wenn du dreimal an zwei Tagen gleich stolperst, zeigt Ibis es hier.</Muted>
             )}
-            {fromPractice.map((m) => (
-              <Row key={m.tag}>
-                <Pill $tone="bad">{m.n}× beim Üben</Pill>
-                <span>{m.tag}</span>
-              </Row>
-            ))}
-            {fromSheets.map((b) => (
-              <Row key={b}>
-                <Pill $tone="warn">vom Blatt</Pill>
-                <span>{b}</span>
+            {blocks.map((b) => (
+              <Row key={b.label}>
+                <Pill $tone={b.source === 'practice' ? 'bad' : 'warn'}>
+                  {b.source === 'practice' ? `${b.n}× beim Üben` : 'vom Blatt'}
+                </Pill>
+                <span>{b.label}</span>
+                {b.stuck && <Pill $tone="warn">Ibis erklärt es neu</Pill>}
               </Row>
             ))}
           </Sheet>

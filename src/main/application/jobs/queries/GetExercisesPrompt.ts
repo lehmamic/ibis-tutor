@@ -2,18 +2,20 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
-import { topicBlocks } from '../../../domain/progress/stumblingBlocks.ts';
-import { sameTopic } from '../../../domain/topics/scope.ts';
+import { topicPhase } from '../../../domain/methods/phase.ts';
+import { liveTopics, sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
+import type { TopicProps } from '../../../domain/topics/types.ts';
 import type { ExercisesPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { learningSummary } from '../../methods/learningSummary.ts';
+import { BLOCK_HISTORY_SESSIONS, topicBlocks } from '../../methods/topicBlocks.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
 
 export const PROMPT_WORDS = 60;
 export const PROMPT_TASKS = 20;
-export const BLOCK_SESSIONS = 30;
 export const TOPIC_BLOCKS = 6;
 
 const schema = z.object({ kidId, jobId: JOB_ID });
@@ -21,7 +23,10 @@ type Input = z.output<typeof schema>;
 
 export const GetExercisesPromptQuery = defineQuery<ExercisesPrompt>()('GetExercisesPrompt', schema);
 
-type Deps = Pick<JobDeps, 'jobs' | 'subjects' | 'topics' | 'content' | 'profiles' | 'sessions'>;
+type Deps = Pick<
+  JobDeps,
+  'jobs' | 'subjects' | 'topics' | 'content' | 'profiles' | 'sessions' | 'learning' | 'methods' | 'clock'
+>;
 
 export class GetExercisesPromptQueryHandler implements RequestHandler<Input, ExercisesPrompt> {
   private readonly deps: Deps;
@@ -33,32 +38,38 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
   async handle({ kidId, jobId }: Input): Promise<ExercisesPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
     if (!job) throw new KidError('Diesen Auftrag gibt es nicht.');
-    const subject = (await this.deps.subjects.read(kidId)).byId(job.subjectId);
+    const subjects = await this.deps.subjects.read(kidId);
+    const subject = subjects.byId(job.subjectId);
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');
     const all = (await this.deps.topics.read(kidId)).list();
     const topic = canonical(all, job.topicId);
     if (job.topicId && !topic) throw new KidError('Das Thema gibt es nicht mehr.');
-    const [content, profile] = await Promise.all([this.deps.content.read(kidId), this.deps.profiles.read(kidId)]);
+    const [content, profile, jobs, sessions, learning] = await Promise.all([
+      this.deps.content.read(kidId),
+      this.deps.profiles.read(kidId),
+      this.deps.jobs.readAll(kidId),
+      this.deps.sessions.recent(kidId, BLOCK_HISTORY_SESSIONS),
+      this.deps.learning.read(kidId),
+    ]);
     const inTopic = (id?: string) => !!topic && sameTopic(all, id, topic.id);
     const fits = (x: { subject: string; topicId?: string }) =>
       x.subject === subject.id && (!topic || inTopic(x.topicId));
-    const topicItems = new Set([...content.tasks, ...content.words].filter((x) => inTopic(x.topicId)).map((x) => x.id));
-    const jobs = topic ? await this.deps.jobs.readAll(kidId) : [];
-    const blocks = topic
-      ? topicBlocks({
-          sessions: await this.deps.sessions.recent(kidId, BLOCK_SESSIONS),
-          jobs,
-          fitsJob: (j) => inTopic(j.topicId),
-          countsItem: (id) => topicItems.has(id),
-          subjectBlocks: subject.stumblingBlocks,
-          limit: TOPIC_BLOCKS,
-        })
-      : subject.stumblingBlocks;
+    const blocks = topicBlocks({ topics: all, content, subjects: subjects.list(), sessions, jobs });
+    const source = { methods: this.deps.methods, topics: all, states: learning.states, today: this.deps.clock.today() };
+    const consolidating = (t: TopicProps) => {
+      const own = <T extends { topicId?: string }>(list: readonly T[]) =>
+        list.filter((x) => sameTopic(all, x.topicId, t.id));
+      return (
+        topicPhase(learningSummary(source, { tasks: own(content.tasks), words: own(content.words) })) === 'consolidate'
+      );
+    };
+    const asked = topic ? [topic] : liveTopics(all).filter((t) => t.subject === subject.id);
+    const labels = asked.filter(consolidating).flatMap((t) => (blocks.get(t.id)?.active ?? []).map((b) => b.label));
     return {
       age: profile.state.age || DEFAULT_AGE,
       subject: subject.name,
       ...(topic ? { topic: topic.name } : {}),
-      stumblingBlocks: blocks,
+      stumblingBlocks: [...new Set(labels)].slice(0, TOPIC_BLOCKS),
       words: content.words
         .filter(fits)
         .slice(0, PROMPT_WORDS)

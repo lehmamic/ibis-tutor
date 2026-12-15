@@ -5,6 +5,7 @@ import { LearningStates } from '../../domain/methods/LearningStates.ts';
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import { type LearningPhase, PHASE_LABELS } from '../../domain/methods/phase.ts';
 import { buildRound, type RoundEntry, topicPhases } from '../../domain/methods/round.ts';
+import type { StumblingBlock } from '../../domain/methods/stumblingBlocks.ts';
 import type { ItemStates, LearningItem } from '../../domain/methods/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
@@ -23,6 +24,7 @@ export type RoundSource = {
   today: string;
   known?: ReadonlySet<string>;
   ratings?: Readonly<Record<string, SelfRating>>;
+  blocks?: ReadonlyMap<string, { active: readonly StumblingBlock[] }>;
 };
 
 type StepRules = { kind: string; focus: readonly string[] };
@@ -61,9 +63,13 @@ export function nextRound(source: RoundSource, request: RoundRequest): Round {
     focused: new Set(tasks.filter((t) => fitsFocus(t.topic, request.step?.focus ?? [])).map((t) => t.id)),
     known: source.known,
     ratedKnown: new Set(Object.keys(ratings).filter((id) => ratings[id].level === 'known')),
+    blocked: blockedItems(source.blocks),
   }).map((entry) => ({ ...entry, ...byId.get(entry.id)! }));
   return { phases: pool.phases, items };
 }
+
+const blockedItems = (blocks: RoundSource['blocks']): Set<string> =>
+  new Set([...(blocks?.values() ?? [])].flatMap((h) => h.active.flatMap((b) => b.itemIds)));
 
 type Pool = { content: LearningContent; groups: ReturnType<typeof byTopic>; phases: RoundPhase[] };
 

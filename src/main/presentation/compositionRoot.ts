@@ -554,6 +554,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     images,
     profiles: progress,
     sessions,
+    learning,
+    methods,
     sources: sourceNotes,
     mode: appMode,
     clock: systemClock,

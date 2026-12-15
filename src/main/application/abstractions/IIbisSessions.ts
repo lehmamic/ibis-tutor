@@ -1,12 +1,19 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TaskModel, TutorView } from '../../../shared/views/ibis.ts';
+import type { RecordSuggestion } from '../../domain/records/suggestions.ts';
 import type { IbisEvent } from './IIbisEvents.ts';
 
 export type PracticePart = Omit<TutorView, 'id' | 'status' | 'error' | 'coach' | 'kidQuestion'>;
 
 export type PracticeBegin = { startedAt: string; intro: string; covers: string; view: PracticePart };
 
-export type PracticeEnd = { summary: string; right: number; total: number; view?: PracticePart };
+export type PracticeEnd = {
+  summary: string;
+  right: number;
+  total: number;
+  view?: PracticePart;
+  suggestions?: RecordSuggestion[];
+};
 
 export interface IPracticeEpisode {
   readonly startedAt: string;

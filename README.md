@@ -486,6 +486,7 @@ Shipped migrations are never changed.
 | v12 | Jobs may search the web for sources (`source-search`) and hold finds (`source`, material with source `web`); `sources.json` may list rejected addresses; no data changes, the version keeps an older app out | 1.0.0-alpha.9 |
 | v13 | The self-rating of a topic moves from the goals (`topicLevels`) to the child (`ratings.json`, per topic with a date) | 1.0.0-alpha.9 |
 | v14 | The shared representation library `representations/library.json` (templates with versions and crops), tasks with `representation.source` and `original`, crops in `kids/<id>/originals/`, jobs of kind `representation`; no data changes, the library starts empty, the version keeps an older app out | next release |
+| v15 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks | next release |
 
 ## Structure
 

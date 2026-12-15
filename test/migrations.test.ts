@@ -1236,6 +1236,66 @@ test('v14: tasks and jobs stay as they are and the library starts empty; the ver
   assert.equal(await exists(path.join(home, 'representations')), false);
 });
 
+test('v15: subject stumbling blocks leave subjects.json and approved jobs get the topic of their content; safe to run twice', async () => {
+  const home = await tempDir('v15');
+  const kim = (f: string) => path.join(home, 'kids/kim', f);
+  const logged: string[] = [];
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kim('subjects.json'), [
+    { id: 'ma', name: 'Mathe', stumblingBlocks: ['Übertrag', 'Lost'], material: 2 },
+    { id: 'fr', name: 'Französisch', material: 0 },
+  ]);
+  await write(kim('topics.json'), [
+    { id: 'tp-a', subject: 'ma', name: 'Plus' },
+    { id: 'tp-old', subject: 'ma', name: 'Alt', mergedInto: 'tp-a' },
+    { id: 'tp-b', subject: 'ma', name: 'Minus' },
+  ]);
+  await write(kim('tasks.json'), [
+    { id: 't1', subject: 'ma', jobId: 'job-1', topicId: 'tp-old' },
+    { id: 't2', subject: 'ma', jobId: 'job-2', topicId: 'tp-b' },
+  ]);
+  const job = (id: string, over: Record<string, unknown>) => ({
+    id,
+    subjectId: 'ma',
+    status: 'approved',
+    result: { stumblingBlocks: ['Übertrag'] },
+    ...over,
+  });
+  await write(kim('inbox/job-1.json'), job('job-1', {}));
+  await write(kim('inbox/job-2.json'), job('job-2', { topicId: 'tp-b' }));
+  await write(kim('inbox/job-3.json'), job('job-3', { status: 'waiting' }));
+  await write(kim('inbox/job-4.json'), 'broken');
+
+  const report = await migrate({
+    home,
+    appVersion: '1.0.0-alpha.9',
+    migrations: MIGRATIONS.slice(0, 15),
+    log: (m) => logged.push(m),
+  });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 15);
+  assert.ok(report.backup, 'a backup was made first');
+  const read = async (f: string) => JSON.parse(await fs.readFile(kim(f), 'utf8'));
+  assert.deepEqual(await read('subjects.json'), [
+    { id: 'ma', name: 'Mathe', material: 2 },
+    { id: 'fr', name: 'Französisch', material: 0 },
+  ]);
+  assert.equal((await read('inbox/job-1.json')).topicId, 'tp-a', 'the live topic of its tasks');
+  assert.equal((await read('inbox/job-2.json')).topicId, 'tp-b', 'a job with a topic keeps it');
+  assert.equal((await read('inbox/job-3.json')).topicId, undefined, 'a job not approved stays as it is');
+  assert.ok(logged.some((m) => /1 approved job/.test(m)));
+  assert.ok(
+    logged.some((m) => /1 subject stumbling block/.test(m)),
+    'only the count, no content',
+  );
+  assert.ok(!logged.some((m) => m.includes('Lost')));
+
+  const before = await Promise.all(['subjects.json', 'inbox/job-1.json'].map((f) => fs.readFile(kim(f), 'utf8')));
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  const after = await Promise.all(['subjects.json', 'inbox/job-1.json'].map((f) => fs.readFile(kim(f), 'utf8')));
+  assert.deepEqual(after, before);
+});
+
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
   const home = await tempDir('v9-to-v11');
   await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });

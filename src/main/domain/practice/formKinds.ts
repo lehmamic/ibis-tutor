@@ -95,3 +95,9 @@ export function caseSlips(
   );
   return { atSentenceStartOnly: slips.length > 0 && slips.every((i) => starts.includes(i)), missingCapital };
 }
+
+const FORM_TAGS: ReadonlySet<string> = new Set(
+  FORM_KINDS.flatMap((k) => [FORM_RULES[k].formTag, FORM_RULES[k].strictTag]),
+);
+
+export const isFormTag = (tag: string): boolean => FORM_TAGS.has(tag);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import type { Session } from '../../../domain/kids/types.ts';
 import { FinishSessionCommand } from './FinishSession.ts';
 import { ShowTaskCommand } from './ShowTask.ts';
 
@@ -74,4 +75,33 @@ test('the note for the parents is saved without its empty parts and never reache
     misconception: 'Vermutung: der Zehner bleibt stehen',
   });
   assert.equal(await finishWith({ question: '' }), undefined);
+});
+
+test('a stumbling block overcome in this practice comes back as a record suggestion with its evidence', async () => {
+  const w = ibisWorld();
+  const answer = (correct: boolean) => ({
+    topic: 'Familie',
+    level: 1,
+    correct,
+    attempts: 1,
+    taskId: 'a1',
+    ...(correct ? {} : { tag: 'Akzent' }),
+  });
+  const session = (date: string, tasks: ReturnType<typeof answer>[]) =>
+    ({ subject: 'fr', mode: 'tutor', date, total: tasks.length, correct: 0, stars: 0, tasks }) as Session;
+  w.record.sessions.push(
+    session('2026-12-01T08:00:00.000Z', [answer(false), answer(false)]),
+    session('2026-12-02T08:00:00.000Z', [answer(false), answer(true), answer(true), answer(true), answer(true)]),
+  );
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  const result = await w.tool(FinishSessionCommand, { summary: 'Gut geübt.' });
+  const suggestions = episode.end?.suggestions ?? [];
+  assert.deepEqual(
+    suggestions.map((s) => [s.reason, s.topicId, s.label]),
+    [['misconceptionCorrected', 'tp-a', 'Akzent']],
+  );
+  assert.match(suggestions[0].evidence, /5 right answers in a row/);
+  assert.match(result, /suggests learning records.*misconceptionCorrected/);
 });

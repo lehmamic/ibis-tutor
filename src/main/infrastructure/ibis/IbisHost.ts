@@ -1,7 +1,7 @@
 import type { IbisPage } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
-import type { IIbisHost, PracticeBegin } from '../../application/abstractions/IIbisSessions.ts';
+import type { IIbisHost, PracticeBegin, PracticeEnd } from '../../application/abstractions/IIbisSessions.ts';
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import { kidFolder } from '../persistence/storage.ts';
@@ -16,6 +16,7 @@ import {
   TALK_INSTRUCTIONS,
   warmPrompt,
 } from './prompts.ts';
+import { suggestionText } from './suggestionText.ts';
 import { TalkEpisode } from './TalkEpisode.ts';
 import { currentNumber, record, toJournal, type TranscriptFrom } from './transcript.ts';
 
@@ -310,8 +311,8 @@ export class IbisHost implements IIbisHost {
             this.changed();
           }
         },
-        onFinished: (summary, right, total) => {
-          if (ep === this.practiceEpisode) this.endPractice(summary, right, total);
+        onFinished: (end) => {
+          if (ep === this.practiceEpisode) this.endPractice(end);
         },
       },
     );
@@ -347,13 +348,14 @@ export class IbisHost implements IIbisHost {
     this.changed();
   }
 
-  private endPractice(summary: string, right: number, total: number): void {
+  private endPractice({ summary, right, total, suggestions = [] }: PracticeEnd): void {
     this.owner = 'talk';
     const ep = this.warm && this.warm.isOpen ? this.warm : null;
     this.warm = null;
     const message =
       `[app] Practice finished${this.covers ? ` (${this.covers})` : ''}: ${right} of ${total} right on the first try.${summary ? ' Summary: ' + summary : ''}` +
-      ' Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.';
+      ' Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.' +
+      suggestionText(suggestions);
     if (this.practiceEpisode) this.deps.server.remove(this.practiceEpisode);
     if (this.claudeMissing()) {
       if (ep) {

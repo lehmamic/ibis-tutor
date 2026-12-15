@@ -5,6 +5,7 @@ import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { sourceJob } from '../../../../../test/fakes/sources.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
+import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { Task, Word } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
@@ -62,10 +63,9 @@ test('the exercises prompt takes words and tasks of the subject and of the topic
   assert.deepEqual(prompt.earlierTasks, [['q-t1']]);
 });
 
-test('without a topic the prompt takes the whole subject and its stumbling blocks, and the age defaults', async () => {
+test('without a topic the prompt takes the whole subject, and the age defaults', async () => {
   const w = world({});
   w.profiles.files.set(KID, { id: KID } as Profile);
-  w.subjects.subjects[0].stumblingBlocks = ['Artikel'];
   const prompt = await w.ask();
   assert.equal(prompt.age, DEFAULT_AGE);
   assert.equal(prompt.topic, undefined);
@@ -73,34 +73,55 @@ test('without a topic the prompt takes the whole subject and its stumbling block
     prompt.words.map(([q]) => q),
     ['q-w1', 'q-w2', 'q-w3'],
   );
-  assert.deepEqual(prompt.stumblingBlocks, ['Artikel']);
+  assert.deepEqual(prompt.stumblingBlocks, []);
 });
 
-test('the stumbling blocks of a topic come from its approved sheets first, then from wrong answers', async () => {
-  const w = world({ topicId: 'tp-a' });
+const answer = (wordId: string, date: string, tag: string) => ({
+  subject: 'fr',
+  mode: 'mixed',
+  date: `${date}T08:00:00.000Z`,
+  total: 1,
+  correct: 0,
+  stars: 0,
+  tasks: [{ topic: 't', level: 1, correct: false, attempts: 1, tag, wordId }],
+});
+
+function withBlocks(job: Parameters<typeof jobMediator>[0]) {
+  const w = world(job);
   w.profiles.files.set(KID, { id: KID, age: 10 } as Profile);
-  w.subjects.subjects[0].stumblingBlocks = ['Akzent', 'alt'];
   w.jobs.files.set(
     'job-2',
-    waitingJob('job-2', {
-      status: 'approved',
-      topicId: 'tp-old',
-      result: { stumblingBlocks: ['Akzent', 'weg'] } as never,
-    }),
+    waitingJob('job-2', { status: 'approved', topicId: 'tp-old', result: { stumblingBlocks: ['Akzent'] } as never }),
   );
-  w.sessions.saved.push({
-    subject: 'fr',
-    mode: 'mixed',
-    date: TODAY,
-    total: 2,
-    correct: 0,
-    stars: 0,
-    tasks: [
-      { topic: 't', level: 1, correct: false, attempts: 1, tag: 'Plural', wordId: 'w2' },
-      { topic: 't', level: 1, correct: false, attempts: 1, tag: 'fremd', wordId: 'w3' },
-    ],
-  } as Session);
-  assert.deepEqual((await w.ask()).stumblingBlocks, ['Akzent', 'Plural']);
+  const yesterday = addDays(TODAY, -1);
+  w.sessions.saved.push(
+    ...([
+      answer('w2', yesterday, 'Plural'),
+      answer('w2', yesterday, 'Plural'),
+      answer('w2', TODAY, 'Plural'),
+      answer('w3', yesterday, 'fremd'),
+      answer('w3', yesterday, 'fremd'),
+      answer('w3', TODAY, 'fremd'),
+    ] as Session[]),
+  );
+  const practised = { box: 1, streak: 0, last: TODAY };
+  const consolidate = () => {
+    w.record.content.states = { w1: practised, w2: practised, t1: practised };
+  };
+  return { ...w, consolidate };
+}
+
+test('the stumbling blocks of the topic steer the exercises only in the consolidate phase', async () => {
+  const w = withBlocks({ topicId: 'tp-a' });
+  assert.deepEqual((await w.ask()).stumblingBlocks, [], 'the overview shows the whole topic first');
+  w.consolidate();
+  assert.deepEqual((await w.ask()).stumblingBlocks, ['Plural', 'Akzent'], 'blocks of other topics stay out');
+});
+
+test('a job for the whole subject takes the blocks of its topics in the consolidate phase', async () => {
+  const w = withBlocks({});
+  w.consolidate();
+  assert.deepEqual((await w.ask()).stumblingBlocks, ['Plural', 'Akzent']);
 });
 
 test('a subject or topic that is gone fails with a message for the kid', async () => {

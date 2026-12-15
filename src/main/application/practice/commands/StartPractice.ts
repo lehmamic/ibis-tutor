@@ -66,7 +66,7 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
         content: fresh,
         states: fresh.states,
         today: this.deps.clock.today(),
-        ...(await learnerFacts(this.deps, kidId, topics)),
+        ...(await learnerFacts(this.deps, kidId, topics, { content: fresh, subjects: fresh.subjects })),
       },
       {
         subjectId: subject.id,

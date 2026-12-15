@@ -38,7 +38,7 @@ export class GetPracticeRoundQueryHandler implements RequestHandler<Input, Liste
       content,
       states: content.states,
       today: this.deps.clock.today(),
-      ...(await learnerFacts(this.deps, kidId, topics)),
+      ...(await learnerFacts(this.deps, kidId, topics, { content, subjects: content.subjects })),
     };
     const round = nextRound(
       { ...saved, states: statesDuring(saved, practice) },

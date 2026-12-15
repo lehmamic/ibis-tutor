@@ -61,7 +61,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_overview',
-    "Everything you need to start: the kid (with about: what the kid tells about itself), subjects with their topics (ids for start_practice), the mission of each subject in one sentence (null: none yet; missionPostponed: the day the kid said «Später») and its number of open gaps, goals (exams and Vorhaben) with their aim, limit (limit.open: the kid's words are not resolved yet, resolve them with resolve_scope and update_goal), progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
+    "Everything you need to start: the kid (with about: what the kid tells about itself), subjects with their topics (ids for start_practice) and the stumbling blocks of those topics (stuck: explain it another way), the mission of each subject in one sentence (null: none yet; missionPostponed: the day the kid said «Später») and its number of open gaps, goals (exams and Vorhaben) with their aim, limit (limit.open: the kid's words are not resolved yet, resolve them with resolve_scope and update_goal), progress and next steps, today's steps, homework, open worksheets, last sessions, your journal notes from earlier conversations, the page the kid has open, and new events since your last conversation. Call it first.",
     getOverviewArgs,
     (args) => ibis.send(GetTalkOverviewQuery, { ...own, args }),
   );
@@ -162,7 +162,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_topic_state',
-    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), stumbling blocks, selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
+    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), blocks (stumbling blocks of the topic: label, source practice or sheet, n mistakes on days, since, stuck: true when the block stays despite practice, then explain it another way instead of more of the same; a block forms when the same label comes 3 times on 2 days and goes after 5 right answers in a row; only in the phase consolidate the rounds start with its items), selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
     topicStateArgs,
     (args) => ibis.send(GetTopicStateQuery, { ...own, args }),
   );
@@ -228,7 +228,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'add_learning_record',
-    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    'Write a learning record only with evidence, best from a suggestion of the app (after a practice) with its evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
     addLearningRecordArgs,
     (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
   );

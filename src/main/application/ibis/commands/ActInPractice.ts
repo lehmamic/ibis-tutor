@@ -46,7 +46,10 @@ export class ActInPracticeCommandHandler implements RequestHandler<Input, true> 
     }
     if (episode.isDone) return;
     // Why: without Claude nobody calls finish_session, so the app saves what is there.
-    if (!episode.isOpen) return finishIbisPractice(this.deps, kidId, episode, {});
+    if (!episode.isOpen) {
+      await finishIbisPractice(this.deps, kidId, episode, {});
+      return;
+    }
     episode.tell('[app] The kid wants to stop now. Say goodbye in one sentence and call finish_session.');
   }
 

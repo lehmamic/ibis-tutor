@@ -122,7 +122,7 @@ The shared helpers in `application/schemas.ts` come in two kinds:
 
 - `domain/goals/` holds `Goal`, `PlanStep` and `GoalBook`: a kid's goals, steps and appointments, and the changes that span them.
 - `domain/topics/` holds `Topic` and `TopicBook`.
-- `domain/subjects/SubjectList.ts` holds the kid's subjects: a name only once, the colour, the material count and stumbling blocks.
+- `domain/subjects/SubjectList.ts` holds the kid's subjects: a name only once, the colour and the material count.
 - `domain/material/MaterialEntry.ts` holds one material with its job (who may correct it when; subject and topic by id or by name) and `MaterialJob` (queued, retried, approved, rejected).
 - `domain/worksheets/Worksheet.ts` holds one sheet: 4 to 20 words and tasks, given back once, read, checked, an unsure item clarified.
 - The aggregates raise the domain events (`events.ts`). `infrastructure/events/eventText.ts` turns each into the one English sentence Ibis reads.
@@ -131,7 +131,8 @@ Rules without an aggregate of their own live in the domain too, each once:
 
 | Rule | Location |
 |---|---|
-| Stumbling blocks: wrong answers by tag, the blocks of approved sheets, and both for a topic | `domain/progress/stumblingBlocks.ts` |
+| Stumbling blocks of a topic: the label of an answer, forming (3 times on 2 days), overcoming (5 right in a row), stuck, and the blocks of approved sheets | `domain/methods/stumblingBlocks.ts`; the answers and sheets of each topic come from `application/methods/topicBlocks.ts` |
+| Learning record suggestions when a practice ends: misconception corrected, prior knowledge, understood, supersede, lesson | `domain/records/suggestions.ts`; computed in `application/records/suggestionsAtFinish.ts` |
 | Topic scopes, with `subjectScope` for the live topics of a subject | `domain/topics/scope.ts` |
 | The task that asks for a word | `domain/content/pick.ts` |
 | A new kid's profile with its defaults (the id from `IIdGenerator`, the time from `IClock`) | `KidProfile.create` |
@@ -404,7 +405,7 @@ The job worker and the Claude work (ADR-016):
 - `ClaudeWork` checks that the files are there, counts PDF pages, builds the prompt, sets the time limit, calls `IClaudeRunner` (`infrastructure/claude/CliClaudeRunner.ts`) and parses the JSON. A failure the kid may read comes back as a `KidError`.
 - The worker reads no kid files and decides nothing. Which jobs to resume and which waiting jobs the adults mode approves comes from the query `ListOpenJobs`; the sheet to check comes from `GetWorksheetCheckPrompt`, the tasks to diagnose from `GetSheetDiagnosisPrompt`.
 - It sends Claude's answers raw. Cleaning and judging happen in `RecordJobResult`, `RecordWorksheetCheck` and `RecordSheetDiagnosis`.
-- What Claude's prompt needs comes from the queries in `application/jobs/queries`: `GetMaterialPrompt` (subjects, live topics, active goals, the files of the material) and `GetExercisesPrompt` (age, subject, topic, words, earlier tasks and stumbling blocks).
+- What Claude's prompt needs comes from the queries in `application/jobs/queries`: `GetMaterialPrompt` (subjects, live topics, active goals, the files of the material) and `GetExercisesPrompt` (age, subject, topic, words, earlier tasks, and the stumbling blocks of the topics in the phase consolidate).
 - The worker hands these prompts to `IClaudeWork`; only the adapter turns them into text.
 - The worker writes no files and no events: every step of a job is a command it sends as the app (ADR-009).
 

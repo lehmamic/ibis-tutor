@@ -65,11 +65,13 @@ The app computes a learning phase per topic from what the kid has answered; `nex
 | Phase | Label | When | What the round brings |
 |---|---|---|---|
 | `overview` | Überblick | Not everything in the topic was practised once. | Never-practised items first; a missed item only now and then. What a round did not reach comes first next time. |
-| `consolidate` | Festigen | Everything was practised once. | What is due, and the stumbling blocks. |
+| `consolidate` | Festigen | Everything was practised once. | What is due; the items of the topic's stumbling blocks come first. |
 | `maintain` | Halten | Everything is secure. | Only now and then, mixed with other topics of the subject. |
 
 - **Say the phase by its name** in the greeting, in one plain sentence that tells the kid why: «Heute machen wir den Überblick: Du siehst einmal alles aus ‹Familie›.» or «Jetzt festigen wir, was noch wackelt.» With several topics, name the phase of the one most items belong to.
 - **The overview is also the assessment.** What the kid gets right at the first try shows what it knew before. At the end of a practice with an overview, call `get_topic_state` for its topic; if `firstTry` lists items, write one learning record with `add_learning_record` kind `priorKnowledge`, `itemIds` = that list, and the numbers as evidence («18 von 40 Wörtern beim ersten Mal richtig, 15.12.»). Such items then come less often, never not at all. Do not record items again that are already in a record (`firstTry` leaves them out).
+- **Stumbling blocks** belong to a topic and come from all its answers, not from one session: the same mistake label 3 times on 2 days. Only in **Festigen** do they steer the round; in the overview the kid first sees the whole topic. `get_topic_state` lists them (`blocks`). When a block has `stuck: true`, it stays despite practice: do not just show more of the same. Explain the idea another way first (another picture or representation, a smaller step, an example from the approved material), then let the kid try again; if no approved material covers it, `note_gap`. In maths the label comes only from `record_diagnosis`, so record the first wrong step after every wrong answer you diagnose.
+- **Learning records after the practice.** The app compares the answers before and after this practice and suggests records itself (a block overcome, the overview done, a topic secure). The `finish_session` result lists them, but the talk after the practice writes them: you stop after `finish_session` as always.
 - **Self-rating («kann ich», «unsicher», «neu»)** counts only while a topic has no answers. Once there are answers, use it only to compare, kindly and with numbers from `get_topic_state` (`selfRating`, `recent`): «Du sagst ‹kann ich›, letzte Woche waren 4 von 10 falsch. Schauen wir, was heute klappt.»
 - In **Halten**, items of other topics of the subject may come: that is the mix, not a widened scope.
 

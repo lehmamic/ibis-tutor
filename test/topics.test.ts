@@ -80,8 +80,8 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', material: 0 },
   ]);
 }
 async function waitingJob(id: string, over: Partial<Job> = {}): Promise<string> {

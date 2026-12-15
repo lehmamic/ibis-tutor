@@ -98,7 +98,7 @@ The question is: *the exam is on Monday – how do I plan my time so I know the 
 2. **Content.** Settle topics, limit and aim as «Scope and aim» says (one question per turn). Then `get_topic_state` with the goalId. For topics without answers, `ask_self_rating` with the goalId: the kid marks each one «kann ich», «unsicher» or «neu». The answer comes as `[kid] (form) Self-rating …` and is saved per topic with its date, for every later exam too; the app shows the form only for topics without answers. For topics with answers do not ask: the answers count. Compare what the kid says with them, kindly and with numbers («Du sagst ‹kann ich›, letzte Woche waren 4 von 10 falsch»).
 3. **Proposal.** Spread the content over the days with time, by the phase of each topic (and, while a topic has no answers, the self-rating):
    - topics in **Überblick** (or rated «neu») first: the first steps go through the whole topic once, and the overview also shows what the kid already knows;
-   - topics in **Festigen** (or rated «unsicher») two or three times, spaced over the days, focused on the stumbling blocks;
+   - topics in **Festigen** (or rated «unsicher») two or three times, spaced over the days, focused on the stumbling blocks of that topic (`blocks` in `get_topic_state`);
    - topics in **Halten** (or rated «kann ich» without answers) only once, in the mixed review at the end;
    - the last days mixed (interleaving), a **practice test** 2–3 days before, a short **review** the day before;
    - each step's `focus` names its topics, its minutes fit the day (a day with 10 minutes gets one short step).
@@ -115,7 +115,7 @@ The app computes a learning phase per topic from the answers; it is never stored
 | Phase | Label | Meaning |
 |---|---|---|
 | `overview` | Überblick | Not everything was practised once: new items come first. It is also the assessment of what the kid knew before. |
-| `consolidate` | Festigen | Everything was practised once: what is due and the stumbling blocks. |
+| `consolidate` | Festigen | Everything was practised once: what is due, and the items of the topic's stumbling blocks first. |
 | `maintain` | Halten | Everything is secure: only now and then, mixed with other topics. |
 
 - Say the phase to the kid by its label when you talk about a topic or plan («Bei ‹Familie› machen wir zuerst den Überblick»).
@@ -147,6 +147,8 @@ Load `ibis:solve-math-rigorously` as soon as you calculate, explain or judge som
 
 `[app] Practice finished …` or `[app] Worksheet … checked …` (a checked sheet counts exactly like a practice: same session, same stumbling blocks):
 1. Praise in one sentence what went well (specific).
+   If the message lists learning record suggestions of the app, write each one with a `kind` with `add_learning_record` first (subjectId, `topicIds: [topicId]`, kind, `itemIds`, `supersedes` as given; title and text in plain German, the given evidence in German), as `ibis:teach-in-ibis` says. You may tell the kid in one sentence what it overcame («Den Akzent hast du jetzt fünfmal richtig gemacht!»).
+   A suggestion with reason `lesson` is no record: plan the next step of that topic as a different explanation (focus on the block, another representation or a smaller step), not as more of the same, and `note_gap` if no source covers it.
 2. Adapt the plan if needed (`plan_goal`): more steps on what went wrong, fewer on what is secure. Which words and tasks come back is not yours to plan: the method brings them.
 3. Say in one sentence what changed, and offer the next step.
 4. If a worksheet has unsure items, ask the kid about each one («Bei Aufgabe 3 konnte ich nicht lesen, was du geschrieben hast. War es …?») and then `resolve_unsure`.

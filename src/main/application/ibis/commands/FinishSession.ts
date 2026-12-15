@@ -43,7 +43,8 @@ export class FinishSessionCommandHandler implements RequestHandler<Input, string
   async handle({ kidId, token, args }: Input): Promise<string> {
     const episode = this.deps.ibis.practice(token, kidId);
     if (episode.isDone) return 'Already finished.';
-    await finishIbisPractice(this.deps, kidId, episode, args);
-    return 'Saved. The kid sees the end screen. Stop now.';
+    const suggestions = await finishIbisPractice(this.deps, kidId, episode, args);
+    if (!suggestions.length) return 'Saved. The kid sees the end screen. Stop now.';
+    return `Saved. The kid sees the end screen. Stop now. The app suggests learning records, Ibis writes them in the talk after the practice: ${JSON.stringify(suggestions)}`;
   }
 }

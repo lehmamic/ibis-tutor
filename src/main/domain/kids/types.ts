@@ -24,7 +24,6 @@ export type Subject = {
   name: string;
   color: string;
   book: string;
-  stumblingBlocks: string[];
   material: number;
   fromMaterial?: boolean;
 };

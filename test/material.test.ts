@@ -52,8 +52,8 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
   ]);
 }
 
@@ -239,7 +239,7 @@ test('Claude gets more time for each more page of one material', () => {
   assert.equal(jobs.materialTime(4), 300_000 + 3 * jobs.PAGE_TIME_MS);
 });
 
-test('the labels of a filled-in maths sheet reach the subject and the topic with the approval', async () => {
+test('the labels of a filled-in maths sheet reach the topic of the material with the approval, not the subject', async () => {
   await setUp();
   const { cleanResult } = await import('../src/main/domain/material/cleanResult.ts');
   const { GetTopicStatsQuery } = await import('../src/main/application/topics/queries/GetTopicStats.ts');
@@ -255,10 +255,10 @@ test('the labels of a filled-in maths sheet reach the subject and the topic with
   await waitingJob('job-9', { subjectId: 'ma', subject: 'Mathe', result: sheet });
   await jobs.decide(KID, 'job-9', true);
   const [maths] = await storage.readKidFile(KID, 'subjects.json', []);
-  assert.deepEqual(maths.stumblingBlocks, ['Übertrag']);
+  assert.equal('stumblingBlocks' in maths, false);
   const stats = await mediatorFor('kid').send(GetTopicStatsQuery, { kidId: KID });
   assert.deepEqual(
-    Object.values(stats).map((s) => s.blocks.fromSheets),
-    [['Übertrag']],
+    Object.values(stats).map((s) => s.blocks.map((b) => [b.label, b.source])),
+    [[['Übertrag', 'sheet']]],
   );
 });

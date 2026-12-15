@@ -6,6 +6,8 @@ export type TopicPart = { tag: string; count: number; rate: number | null; band:
 
 export type LearningStateView = { total: number; practised: number; due: number; secure: number };
 
+export type TopicBlockView = { label: string; source: 'practice' | 'sheet'; n: number; stuck: boolean };
+
 export type TopicStateView = LearningStateView & { method: string };
 
 export type TopicStat = {
@@ -13,7 +15,7 @@ export type TopicStat = {
   wordIds: string[];
   materialIds: string[];
   goalIds: string[];
-  blocks: { fromPractice: { tag: string; n: number }[]; fromSheets: string[] };
+  blocks: TopicBlockView[];
   lastActive: string;
   current: boolean;
   rate: number | null;

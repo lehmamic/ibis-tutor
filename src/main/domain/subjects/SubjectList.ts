@@ -9,7 +9,6 @@ export type SubjectFiles = { subjects: Subject[] };
 export type NewSubject = { name: string; color?: string; book?: string };
 
 const COLOR = /^#[0-9a-f]{6}$/i;
-const MAX_BLOCKS = 6;
 
 export const SUBJECT_NAME_NEEDED = 'Gib dem Fach einen Namen.';
 
@@ -32,7 +31,7 @@ export class SubjectList extends Entity {
 
   private constructor(kidId: string, subjects: Subject[]) {
     super(kidId);
-    this.#subjects = subjects.map((s) => ({ ...s, stumblingBlocks: [...(s.stumblingBlocks ?? [])] }));
+    this.#subjects = subjects.map((s) => ({ ...s }));
   }
 
   static restore(kidId: string, subjects: Subject[]): SubjectList {
@@ -40,7 +39,7 @@ export class SubjectList extends Entity {
   }
 
   list(): Subject[] {
-    return this.#subjects.map((s) => ({ ...s, stumblingBlocks: [...s.stumblingBlocks] }));
+    return this.#subjects.map((s) => ({ ...s }));
   }
 
   toFiles(): SubjectFiles {
@@ -53,7 +52,7 @@ export class SubjectList extends Entity {
 
   byId(id: string | undefined): Subject | undefined {
     const found = this.#subjects.find((s) => s.id === id);
-    return found && { ...found, stumblingBlocks: [...found.stumblingBlocks] };
+    return found && { ...found };
   }
 
   named(name: string): Subject | undefined {
@@ -85,7 +84,6 @@ export class SubjectList extends Entity {
       book: String(input.book ?? '')
         .trim()
         .slice(0, 60),
-      stumblingBlocks: [],
       material: 0,
       ...(fromMaterial ? { fromMaterial: true } : {}),
     };
@@ -93,24 +91,16 @@ export class SubjectList extends Entity {
     return this.byId(subject.id)!;
   }
 
-  materialArrived(subjectId: string, blocks: readonly string[]): void {
+  materialArrived(subjectId: string): void {
     const to = this.#subjects.find((s) => s.id === subjectId);
-    if (!to) return;
-    to.material = (to.material || 0) + 1;
-    to.stumblingBlocks = [...new Set([...blocks, ...to.stumblingBlocks])].slice(0, MAX_BLOCKS);
+    if (to) to.material = (to.material || 0) + 1;
   }
 
-  materialLeft(
-    fromId: string,
-    toId: string,
-    blocks: readonly string[],
-    stillGiven: ReadonlySet<string>,
-  ): Subject | undefined {
-    this.materialArrived(toId, blocks);
+  materialLeft(fromId: string, toId: string): Subject | undefined {
+    this.materialArrived(toId);
     const from = this.#subjects.find((s) => s.id === fromId);
     if (!from) return undefined;
     from.material = Math.max(0, (from.material || 0) - 1);
-    from.stumblingBlocks = from.stumblingBlocks.filter((b) => !blocks.includes(b) || stillGiven.has(b));
     return from.fromMaterial && from.material === 0 ? this.byId(from.id) : undefined;
   }
 

@@ -10,7 +10,6 @@ export const subject = (id: string, name = id, over: Partial<Subject> = {}): Sub
   name,
   color: '',
   book: '',
-  stumblingBlocks: [],
   material: 0,
   ...over,
 });

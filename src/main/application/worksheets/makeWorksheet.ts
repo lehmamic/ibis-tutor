@@ -60,7 +60,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
       content,
       states: learning.states,
       today: deps.clock.today(),
-      ...(await learnerFacts(deps, kidId, topics)),
+      ...(await learnerFacts(deps, kidId, topics, { content, subjects: subjects.list() })),
     },
     { subjectId: subject.id, scope, step, count: input.count ?? (input.test ? TEST_ROUND : SHEET_ROUND) },
   ).items.map((item) => item.task);

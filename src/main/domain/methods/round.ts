@@ -11,6 +11,7 @@ export type RoundAsk = {
   focused?: ReadonlySet<string>;
   known?: ReadonlySet<string>;
   ratedKnown?: ReadonlySet<string>;
+  blocked?: ReadonlySet<string>;
 };
 
 export type TopicPhase = { group: TopicItems; phase: LearningPhase; summary: MethodSummary };
@@ -30,7 +31,9 @@ export function buildRound(groups: readonly TopicItems[], states: ItemStates, as
   const turns = topicPhases(groups, states, ask.today).map(({ group, phase, summary }) => {
     const { method, items, topic } = group;
     const picks = knownLater(method.next(items, states, { today: ask.today, count: items.length }), known);
-    const entries = (phase === 'overview' ? overviewOrder(picks) : picks).map((pick): RoundEntry => ({
+    const ordered =
+      phase === 'overview' ? overviewOrder(picks) : phase === 'consolidate' ? blockedFirst(picks, ask.blocked) : picks;
+    const entries = ordered.map((pick): RoundEntry => ({
       ...pick,
       method: { id: method.id, name: method.name },
       phase,
@@ -54,6 +57,13 @@ function overviewOrder(picks: readonly RoundPick[]): RoundPick[] {
     if ((i + 1) % OVERVIEW_MISTAKE_EVERY === 0 && next < missed.length) order.push(missed[next++]);
   });
   return [...order, ...missed.slice(next), ...rest];
+}
+
+// Why only in the consolidate phase: the overview shows the whole topic first, and a held topic has no blocks left.
+// Why filled-up items stay last: they are not due, a block does not make them due.
+function blockedFirst(picks: readonly RoundPick[], blocked: ReadonlySet<string> = new Set()): RoundPick[] {
+  const first = (p: RoundPick) => blocked.has(p.id) && p.reason !== 'filled up';
+  return [...picks.filter(first), ...picks.filter((p) => !first(p))];
 }
 
 // Why after the others of the same reason and never dropped: prior knowledge comes less often, but not never.

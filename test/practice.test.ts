@@ -51,7 +51,7 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: ['Akzente'], material: 1 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 1 },
   ]);
   await storage.writeKidFile(KID, 'tasks.json', [
     task('t-1', {}),
@@ -619,7 +619,7 @@ test('a figure task lists its params and values, and a variant with new values s
 test('in maths a variant needs its check, and a mistake gets a diagnosis and a model (MCP)', async () => {
   await setUp();
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', material: 0 },
   ]);
   await storage.writeKidFile(KID, 'tasks.json', [
     task('m-1', { subject: 'ma', topic: 'Addition', kind: 'number', question: ['27 + 15 = ?'], solutions: ['42'] }),

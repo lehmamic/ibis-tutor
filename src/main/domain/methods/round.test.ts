@@ -182,3 +182,22 @@ test('a topic rated «kann ich» without answers waits behind the others, the ra
   const answered: ItemStates = { a2: { box: 1, streak: 1, last: '2026-12-01' } };
   assert.deepEqual(ids(items, 4, answered, [], [], { ratedKnown: ['tp-a'] }), ['a1', 'b2', 'a2', 'b1']);
 });
+
+test('items of a stumbling block come first only while the topic is in the consolidate phase', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'].map((id) => item(id));
+  const blockedRound = (states: ItemStates) =>
+    buildRound(byTopic(items, topics, toolbox), states, { today: TODAY, count: 5, blocked: new Set(['d']) }).map(
+      (e) => e.id,
+    );
+  const consolidating = { ...allPractised({}), a: PRACTISED };
+  assert.equal(blockedRound(consolidating)[0], 'd');
+  const overview = allPractised({});
+  assert.notEqual(blockedRound(overview)[0], 'd', 'the overview shows the whole topic first');
+  const secure = { box: 5, streak: 3, last: TODAY };
+  const maintain = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((id) => [id, secure]));
+  assert.deepEqual(
+    blockedRound(maintain),
+    round(items, 5, maintain).map((e) => e.id),
+    'a held topic stays as it is',
+  );
+});

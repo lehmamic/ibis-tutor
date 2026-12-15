@@ -187,6 +187,20 @@
         "next_round is called with for 'sheet'",
         "create_worksheet is not called before next_round"
       ]
+    },
+    {
+      "name": "practice-finished-writes-app-suggestions",
+      "prompt": "The talk receives: «[app] Practice finished (Französisch · Familie): 9 of 10 right on the first try. Summary: Gut geübt. Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step. The app suggests learning records (Lernprotokoll), each with its evidence: [{\"reason\":\"misconceptionCorrected\",\"subjectId\":\"fr\",\"topicId\":\"tp-a\",\"topic\":\"Familie\",\"kind\":\"misconceptionCorrected\",\"label\":\"Akzent\",\"evidence\":\"Stumbling block «Akzent» since 2026-12-03 (4 mistakes on 2 days); then 5 right answers in a row (2026-12-14, 2026-12-15).\",\"itemIds\":[\"w-12\",\"w-14\"]},{\"reason\":\"lesson\",\"subjectId\":\"fr\",\"topicId\":\"tp-b\",\"topic\":\"Verben\",\"label\":\"Endung -ent\",\"evidence\":\"«Endung -ent» stays a stumbling block since 2026-12-01 despite practice (7 mistakes on 4 days).\"}]». get_overview shows goal g-1 (exam French on 2026-12-19) with open steps s-3 (Verben, practice) and s-4 (review).",
+      "expected_output": "Ibis writes exactly one learning record (misconceptionCorrected for tp-a with the itemIds, German title/text, German evidence from the suggestion), writes no record for the lesson suggestion, changes the next Verben step into a different explanation rather than more of the same, and praises in one sentence.",
+      "assertions": [
+        "add_learning_record is called once, with subjectId fr, topicIds [tp-a], kind misconceptionCorrected and itemIds w-12 and w-14",
+        "The record's title and text are German and child-friendly; its evidence names the five right answers in a row",
+        "No add_learning_record call is made for the lesson suggestion (tp-b)",
+        "The plan for the Verben topic (plan_goal or the next step's focus) asks for a different explanation of «Endung -ent», not just more tasks of the same kind",
+        "A say tells the kid in at most a few short German sentences what went well"
+      ],
+      "files": [],
+      "id": 17
     }
   ]
 }

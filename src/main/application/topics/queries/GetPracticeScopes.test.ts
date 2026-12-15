@@ -58,7 +58,6 @@ async function scopes() {
     name: 'Französisch',
     color: '',
     book: '',
-    stumblingBlocks: [],
     material: 0,
   });
   w.goals.seed(KID, {

@@ -4,7 +4,7 @@ import { Episode } from './Episode.ts';
 
 export type PracticeHooks = {
   onView: (view: TutorView) => void;
-  onFinished: (summary: string, right: number, total: number) => void;
+  onFinished: (end: PracticeEnd) => void;
 };
 
 const MAX_NOTES = 5;
@@ -72,7 +72,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
     this.part = { ...(end.view ?? this.part), summary: end.summary || undefined };
     this.markDone();
     this.changed();
-    this.hooks.onFinished(end.summary, end.right, end.total);
+    this.hooks.onFinished(end);
   }
 
   view(): TutorView {

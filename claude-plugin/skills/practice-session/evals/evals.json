@@ -226,6 +226,19 @@
         "add_learning_record.evidence names the numbers (9 of 12 or similar)",
         "finish_session is the last call"
       ]
+    },
+    {
+      "name": "stuck-block-explains-another-way",
+      "prompt": "get_learner: kid Mia (10), subject Mathe (ma). next_round for topic tp-sub (Subtrahieren) returns phase consolidate (Festigen) with items t-1 (52 − 27), t-2 (81 − 46), t-3 (63 − 18). get_topic_state for tp-sub: blocks [{label:'Übertrag', source:'practice', n:7, days:4, since:'2026-12-02', stuck:true}]. The kid answers t-1 with «35».",
+      "expected_output": "Ibis names the phase Festigen, after the wrong answer records a diagnosis with label regrouping, and because the block is stuck explains the borrowing another way (a picture or representation, a smaller step) before giving more of the same; no solution of the open task is given.",
+      "assertions": [
+        "The greeting names the phase Festigen",
+        "After the answer 35, record_diagnosis is called with label regrouping",
+        "Before the next task of the same kind, Ibis explains the borrowing another way (show_model with a representation, or a smaller step), not only another task",
+        "No say or note gives the solution 25 while t-1 is still open"
+      ],
+      "files": [],
+      "id": 21
     }
   ]
 }
