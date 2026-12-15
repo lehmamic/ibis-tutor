@@ -1,6 +1,6 @@
 import { Entity } from '../Entity.ts';
 import { earnedBadges } from './badges.ts';
-import { type Level, levelFromStars } from './level.ts';
+import { type Level, levelOfProfile } from './level.ts';
 import { MAX_SESSION_STARS } from './rewards.ts';
 
 export const REMEMBERED_SESSIONS = 20;
@@ -12,14 +12,24 @@ export type ProgressProps = {
   badges: string[];
   countedSessions?: string[];
   levelFloor?: number;
+  levelFloorStars?: number;
   overcomeBlocks?: string[];
+  securedTopics?: string[];
 };
 export type Counted = { stars: unknown; total: unknown; correct: unknown };
 export type LearningFacts = {
   secureWords?: number;
-  securedTopics?: number;
+  securedTopics?: readonly string[];
   overcomeBlocks?: readonly string[];
   examPrepared?: boolean;
+};
+
+const known = (list: unknown): string[] =>
+  Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+
+const unknownIn = (list: unknown, ids: readonly string[]): string[] => {
+  const seen = new Set(known(list));
+  return [...new Set(ids)].filter((id) => !seen.has(id));
 };
 
 export const dayBefore = (day: string): string => {
@@ -58,12 +68,15 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
   }
 
   get level(): Level {
-    return levelFromStars(this.#props.stars, this.#props.levelFloor);
+    return levelOfProfile(this.#props);
   }
 
   overcome(tags: readonly string[]): string[] {
-    const known = new Set(Array.isArray(this.#props.overcomeBlocks) ? this.#props.overcomeBlocks : []);
-    return [...new Set(tags)].filter((tag) => !known.has(tag));
+    return unknownIn(this.#props.overcomeBlocks, tags);
+  }
+
+  firstSecured(topicIds: readonly string[]): string[] {
+    return unknownIn(this.#props.securedTopics, topicIds);
   }
 
   record(counted: Counted, today: string, sessionId?: string, learned: LearningFacts = {}): void {
@@ -73,14 +86,16 @@ export class Progress<P extends ProgressProps = ProgressProps> extends Entity {
     p.lastDay = today;
     p.stars = (p.stars || 0) + Math.max(0, Math.min(MAX_SESSION_STARS, Number(counted.stars) || 0));
     const overcome = this.overcome(learned.overcomeBlocks ?? []);
-    if (overcome.length) p.overcomeBlocks = [...(Array.isArray(p.overcomeBlocks) ? p.overcomeBlocks : []), ...overcome];
+    if (overcome.length) p.overcomeBlocks = [...known(p.overcomeBlocks), ...overcome];
+    const secured = this.firstSecured(learned.securedTopics ?? []);
+    if (secured.length) p.securedTopics = [...known(p.securedTopics), ...secured];
     if (!Array.isArray(p.badges)) p.badges = [];
     const badges = earnedBadges({
       streak: p.streak,
       total: Number(counted.total) || 0,
       correct: Number(counted.correct),
       secureWords: learned.secureWords,
-      securedTopics: learned.securedTopics,
+      securedTopics: secured.length,
       overcomeBlocks: overcome.length,
       examPrepared: learned.examPrepared,
     });

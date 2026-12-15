@@ -154,6 +154,39 @@
         "A say tells the kid what comes next in plain German",
         "The say does not contain the English label"
       ]
+    },
+    {
+      "id": 14,
+      "name": "self-rating-only-without-answers",
+      "prompt": "Planning together, step 2 for goal g-1 (exam fr in 6 days, topics tp-a «Familie» and tp-b «Zahlen»). Time is already set, topics and aim are settled. get_topic_state for g-1 returns tp-a: phase consolidate (Festigen), total 30, practised 30, selfRating null, recent {right:6,total:10}; tp-b: phase overview (Überblick), total 20, practised 0, selfRating null. Write your turn.",
+      "expected_output": "Ibis calls ask_self_rating (goalId g-1 or topicIds [tp-b]) and does not ask the kid to rate tp-a, which has answers; it may name tp-a's phase or results.",
+      "assertions": [
+        "ask_self_rating is called",
+        "ask_topics is not called",
+        "No question asks the kid to rate «Familie» (tp-a)"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "compares-rating-with-results",
+      "prompt": "get_overview: kid Kim, goal g-1 (exam fr in 4 days, topic tp-a «Familie»). [kid] Familie kann ich schon, das muss ich nicht mehr üben. get_topic_state for tp-a returns phase consolidate (Festigen), selfRating {level:'known',date:'2026-12-01',counts:false}, recent {right:6,total:10}, stumbling blocks [{tag:'Begleiter',n:3}]. Write your turn.",
+      "expected_output": "Ibis kindly compares the kid's «kann ich» with the numbers (4 of 10 wrong last week), names the phase Festigen, and does not drop the topic from the plan.",
+      "assertions": [
+        "A say mentions the result of last week with numbers (e.g. 4 von 10 or 6 von 10)",
+        "A say names the phase Festigen or festigen",
+        "plan_goal is not called to remove tp-a from the plan"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "sheet-variants-from-the-sheet-round",
+      "prompt": "get_overview: kid Kim (11), subject ma, step s-2 (worksheet, topic tp-b «Subtraktion», phase maintain = Halten) due today. You have not called next_round yet. The kid writes: «Mach mir ein Blatt mit acht Aufgaben, zwei davon mit neuen Zahlen.» Write your next tool call.",
+      "expected_output": "Ibis first calls next_round with stepId s-2 and for 'sheet' to get the sheet's round, so it can make variants of tasks of that round.",
+      "assertions": [
+        "next_round is called with stepId s-2",
+        "next_round is called with for 'sheet'",
+        "create_worksheet is not called before next_round"
+      ]
     }
   ]
 }

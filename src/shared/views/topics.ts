@@ -2,6 +2,9 @@ import type { SubjectId } from './kids.ts';
 
 export type TopicStatus = 'active' | 'done';
 
+export type SelfRatingLevel = 'known' | 'unsure' | 'new';
+export type SelfRating = { level: SelfRatingLevel; date: string };
+
 export type Topic = {
   id: string;
   subject: SubjectId;

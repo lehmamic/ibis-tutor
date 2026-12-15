@@ -62,6 +62,22 @@ export class InMemoryMaterialStore implements IMaterialStore, IUnitOfWorkPartici
     return file.endsWith('.jpg') ? 'data:image/jpeg;base64,AA==' : null;
   }
 
+  readonly originals = new Map<string, Uint8Array>();
+
+  addOriginal(kidId: string, name: string, bytes: Uint8Array): void {
+    const pending = this.#open.get(kidId);
+    if (!pending) throw new Error('only inside a command');
+    this.originals.set(name, bytes);
+  }
+
+  async original(_kidId: string, name: string): Promise<string | null> {
+    return this.originals.has(name) ? 'data:image/png;base64,AA==' : null;
+  }
+
+  async originalBytes(_kidId: string, name: string): Promise<Uint8Array | null> {
+    return this.originals.get(name) ?? null;
+  }
+
   pendingEvents(): DomainEvent[] {
     return [];
   }
@@ -77,10 +93,11 @@ export class InMemoryMaterialStore implements IMaterialStore, IUnitOfWorkPartici
 
 export function materialWorld(w: ReturnType<typeof practiceWorld>) {
   const materials = w.content.materials;
-  const store = new InMemoryMaterialStore();
+  const store = w.material;
   const deps: MaterialDeps = {
     materials,
     material: store,
+    library: w.library,
     mode: { isAdults: () => false },
     jobs: w.jobs,
     subjects: w.subjects,
@@ -134,6 +151,7 @@ export function materialMediator() {
       folder: { missing: false, moving: false },
       locks: new FakeLocks(),
       participants: [
+        w.library,
         w.subjects,
         w.topics,
         w.goals,

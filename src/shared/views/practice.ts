@@ -5,6 +5,7 @@ export type DiffPart = { text: string; mark?: true };
 export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
 
 export type PracticeTaskView = {
+  taskId: string;
   topic: string;
   level: number;
   kind: 'choice' | 'word' | 'number' | 'representation';
@@ -12,6 +13,7 @@ export type PracticeTaskView = {
   choices?: string[];
   graphic?: Graphic;
   representation?: KidScene;
+  original?: true;
   wrongFields?: string[];
   hints?: string[];
   attempts: number;

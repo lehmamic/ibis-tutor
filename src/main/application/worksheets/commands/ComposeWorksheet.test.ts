@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { ComposeWorksheetCommand } from './ComposeWorksheet.ts';
 
@@ -28,4 +29,14 @@ test('a sheet Ibis puts together is saved without news for Ibis; a base outside 
   assert.equal(ws.worksheets.files.get(made.id)?.title, 'Blatt');
   assert.deepEqual(raised(), []);
   assert.deepEqual(ws.news, ['plan']);
+});
+
+test('a sheet Ibis asks for without an area takes the practice test planned today, with its title and as a test', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  w.actor.actor = 'ibis';
+  const plan = w.goals.of(KID).plan;
+  plan[0] = { ...plan[0], date: TODAY, kind: 'practiceTest', title: 'Probe' };
+  const made = await mediator.send(ComposeWorksheetCommand, { kidId: KID, sheet: { subject: 'fr' } });
+  const sheet = ws.worksheets.files.get(made.id)!;
+  assert.deepEqual([sheet.stepId, sheet.title, sheet.test, made.test], ['s-1', 'Probe', true, true]);
 });

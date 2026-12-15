@@ -3,7 +3,7 @@ import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { AdultNote, PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
-import type { RewardPart } from '../../domain/progress/rewards.ts';
+import type { Reward, RewardPart } from '../../domain/progress/rewards.ts';
 import { learnAndReward } from '../methods/learnAndReward.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
@@ -23,6 +23,10 @@ export type PracticeResult = {
   info: PracticeInfo;
   extra: Record<string, unknown>;
 };
+
+// Why: a finish that runs again keeps the stars it saved the first time; the learning it counted cannot pay twice.
+const keptReward = (earlier: Reward | undefined, stars: number): Reward =>
+  earlier?.total === stars ? earlier : { total: stars, parts: [] };
 
 function filledNote(note: AdultNote | undefined): AdultNote | undefined {
   const filled = Object.entries(note ?? {}).filter(([, text]) => text);
@@ -77,14 +81,17 @@ export async function finishPractice(
     goals.finishIfDone(step.goalId);
   }
   if (session) {
-    const { reward, facts } = await learnAndReward(deps, kidId, content, {
+    const stored = sessionId === undefined ? null : await deps.sessions.ofPractice(kidId, sessionId);
+    const { reward: fresh, facts } = await learnAndReward(deps, kidId, content, {
       tasks: session.tasks,
       session: sessionId,
       ...practice.answerCounts,
       stepsDone,
+      stored: !!stored,
     });
-    const counted = { ...session, stars: reward.total };
-    deps.sessions.add(kidId, counted, sessionId);
+    const counted = stored ? stored.toFile() : { ...session, stars: fresh.total };
+    const reward = stored ? keptReward(practice.reward, counted.stars) : fresh;
+    if (!stored) deps.sessions.add(kidId, counted, sessionId);
     const progress = await deps.progress.load(kidId);
     progress.record(counted, today, sessionId, {
       ...facts,

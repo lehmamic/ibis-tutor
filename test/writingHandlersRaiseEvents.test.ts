@@ -54,6 +54,10 @@ import {
   MakeExercisesCommandHandler,
 } from '../src/main/application/material/commands/MakeExercises.ts';
 import {
+  ReportRepresentationMismatchCommand,
+  ReportRepresentationMismatchCommandHandler,
+} from '../src/main/application/material/commands/ReportRepresentationMismatch.ts';
+import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
 } from '../src/main/application/practice/commands/FinishPractice.ts';
@@ -151,6 +155,7 @@ function world() {
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(mw.materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(mw.materialDeps)),
+      register(ReportRepresentationMismatchCommand, new ReportRepresentationMismatchCommandHandler(mw.materialDeps)),
       register(CreateWorksheetCommand, new CreateWorksheetCommandHandler(ws.worksheetDeps)),
       register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(ws.worksheetDeps)),
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
@@ -173,6 +178,7 @@ function world() {
         w.progress,
         w.learning,
         mw.store,
+        w.library,
         mw.materials,
         w.content.repository,
         w.jobs,
@@ -295,6 +301,20 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   'topics/SetTopicMethod': ({ w }) => {
     w.actor.parentsOpen = true;
   },
+  'material/ReportRepresentationMismatch': ({ w }) => {
+    w.content.repository.tasks.push({
+      id: 't-fig',
+      subject: 'fr',
+      topic: 'Zahlen',
+      level: 1,
+      kind: 'number',
+      question: ['Wo ist 40?'],
+      solutions: ['40'],
+      explain: '',
+      hint: '',
+      original: 'job-0-0.png',
+    });
+  },
   'jobs/RecordJobResult': ({ w }) => {
     w.jobs.files.set('job-1', waitingJob('job-1', { status: 'running' }));
   },
@@ -402,7 +422,6 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'feedback/ShowFeedbackFiles': 'app feedback',
   'feedback/CopyFeedback': 'app feedback',
   'goals/SetDayTimes': "Ibis' own action",
-  'goals/SetTopicLevels': "Ibis' own action",
   'worksheets/ClarifyWorksheetItem': "Ibis' own action",
   'ibis/OpenIbis': "Ibis' own action",
   'ibis/KidSays': "Ibis' own action",
@@ -414,7 +433,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'ibis/HandOverIbisEvents': "Ibis' own action",
   'ibis/OpenPage': "Ibis' own action",
   'ibis/AskDays': "Ibis' own action",
-  'ibis/AskTopics': "Ibis' own action",
+  'ibis/AskSelfRating': "Ibis' own action",
   'ibis/StartPracticeFromTalk': "Ibis' own action",
   'ibis/CreateIbisWorksheet': "Ibis' own action",
   'ibis/PracticeSay': "Ibis' own action",
@@ -479,6 +498,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },
   'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },
   'material/MakeExercises': { subjectId: 'fr', topicId: 'tp-a' },
+  'material/ReportRepresentationMismatch': { taskId: 't-fig', by: 'kid' },
   'worksheets/CreateWorksheet': { subjectId: 'fr' },
   'worksheets/ComposeWorksheet': { sheet: { subject: 'fr', count: 4 } },
   'worksheets/RecordWorksheetCheck': {

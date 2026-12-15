@@ -36,8 +36,8 @@ The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**.
 **Sicher** (`secure`):
 Known right at the first try, again and again over several days. In the **Karteikasten** it is the fifth compartment.
 
-**Selbsteinschätzung** (`topic level`):
-What the child says about a **Thema**: «kann ich», «unsicher» or «neu». It stands next to the **Lernstand** and does not replace it.
+**Selbsteinschätzung** (`self-rating`):
+What the child says about a **Thema**: «kann ich», «unsicher» or «neu», with a date (`ratings.json`). It counts only while the **Thema** has no answers; afterwards it stands next to the **Lernstand** for comparison and does not replace it.
 
 **Fehler-Etikett** (`mistake tag`):
 The name of a kind of mistake on one answer. In maths it comes from a fixed list, such as «Übertrag» or «Stellenwert».
@@ -106,6 +106,19 @@ The description of a **Darstellung** with params, such as «Zahlenstrahl mit Ber
 **Baustein** (`block`):
 One element of the language a **Vorlage** is written in: a drawing block (line, ticks, text …), an answer block (input, point, pointer …) or a rule (param, computed value, expression).
 
+**Darstellungs-Bibliothek** (`RepresentationLibrary`):
+The shared store of every **Vorlage** of the installation, for all children, with numbered versions. Claude searches it before it builds a new **Vorlage**.
+_Avoid_: Katalog, Vorlagenliste
+
+**Version** (`TemplateVersion`):
+One state of a **Vorlage** in the **Darstellungs-Bibliothek**: waiting for approval, approved or rejected. A task keeps the version it was made with.
+
+**Original-Ausschnitt** (`original`):
+The crop of one exercise from the photo of the material, shown as «aus dem Heft» when no **Darstellung** fits and next to a new **Vorlage** for the parents' approval.
+
+**Rückmeldung zur Darstellung** (`RepresentationMismatchReported`):
+The child's or the parents' «Sieht anders aus als in der Schule» on a task. It starts a job that proposes a new **Version**.
+
 ## Plans
 
 **Ziel** (`goal`):
@@ -145,10 +158,17 @@ One of the five compartments, with a rest of 0, 1, 3, 7 and 14 days. Three times
 _Avoid_: **Fach** alone, when the school subject could be meant
 
 **Lernphase** (`phase`):
-Where a **Lernplan** stands: **Überblick**, Festigen or Halten.
+Where a **Thema** stands, computed from the **Lernstand** and never stored: **Überblick**, **Festigen** or **Halten**.
 
 **Überblick** (`overview`):
-Every **Lerninhalt** once; it also shows where the child stands.
+Every **Lerninhalt** once; it also shows where the child stands. A **Thema** is in it while one **Lerninhalt** was never practised.
+
+**Festigen** (`consolidate`):
+Every **Lerninhalt** was practised once; now what is due and the stumbling blocks come.
+
+**Halten** (`maintain`):
+Every **Lerninhalt** is **Sicher**; it comes only now and then, mixed with other **Themen** of the **Fach**.
+
 
 **Schlussdurchgang** (`final round`):
 The whole **Umfang** once more, shortly before the **Prüfung**.

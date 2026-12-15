@@ -58,7 +58,7 @@ The exact rules and their tests are in [Architecture rules](#architecture-rules)
 | `src/main/domain` | Aggregates and their rules: `goals`, `topics`, `subjects`, `content`, `material`, `worksheets`, `practice`, `progress`, `records` (learning records), `workspace` (missions, glossary, source notes, notes), `representations` (figure templates), `kids/KidProfile`.<br>The saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets).<br>Domain events per area (`kids`, `subjects`, `material`, `worksheets` …).<br>`feedback/issueUrl.ts`: the prefilled GitHub issue URL and its limits.<br>`KidError`, `svg.ts` (`safeSvg`).<br>No IO. |
 | `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IClaudeWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
 | `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Claude work for jobs and avatars (`jobs/ClaudeWork.ts`, `prompts.ts`, `pdfPages.ts`), Claude (`claude/`).<br>Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`) and the transcript of a talk (`ibis/transcript.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventText.ts`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
-| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
+| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `jobTools.ts` (the representation library for a material job), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
 | `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows.<br>A view with the same shape as a domain type is written twice, because shared code may not import the main process. `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift.<br>Application and infrastructure use the domain types. |
 
 ## Mediator and behaviors
@@ -67,7 +67,7 @@ Everything the window and Ibis do runs through the mediator (ADR-002, ADR-003). 
 
 ### Senders
 
-- Every IPC channel (`presentation/ipc/*Channels.ts`, registered by `registerChannels` in the composition root) and every MCP tool (`presentation/mcp/talkTools.ts`, `practiceTools.ts`) only builds a command or query and sends it with `mediatorFor(actor)`.
+- Every IPC channel (`presentation/ipc/*Channels.ts`, registered by `registerChannels` in the composition root) and every MCP tool (`presentation/mcp/talkTools.ts`, `practiceTools.ts`, `jobTools.ts`) only builds a command or query and sends it with `mediatorFor(actor)`.
 - The window sends as the kid; the tools send as Ibis.
 - An MCP tool sends the kid and the secret token of its conversation along.
 - The Authorization behavior refuses every request from Ibis whose token belongs to no live talk or practice of that kid (`IIbisSessions.isLive`).
@@ -195,7 +195,7 @@ Why this order:
 - A command that fails before its save leaves no file. One that fails after them can leave a file nothing points to; there is no rollback.
 - Opening the new PDF and telling the window about a composed sheet run through the `AfterCommitQueue`. Why: nothing opens a file that is not written.
 
-**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) and learning states (`JsonLearningStateRepository`, `learning.json`) are participants like the others.
+**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) learning states (`JsonLearningStateRepository`, `learning.json`) and self-ratings (`JsonSelfRatingRepository`, `ratings.json`) are participants like the others.
 
 - A practice or a checked sheet adds its session with `ISessionRepository.add`, which gives the file name at once and writes it at commit.
 - A clarified worksheet item is counted by the session itself (`SessionRecord.clarify`).
@@ -331,11 +331,20 @@ What comes next, what an answer changes and what counts as progress is decided b
 | The round of a scope, the only way to choose items | `application/methods/nextRound.ts` with `domain/methods/round.ts` |
 | Answers into learning states, the only way to change them | `application/methods/recordAnswers.ts` |
 | Counts (total, practised, due, secure) | `application/methods/learningSummary.ts` |
+| The learning phase of a topic, computed and never stored (ADR-022) | `domain/methods/phase.ts`, applied in `domain/methods/round.ts` |
+| Prior knowledge and self-ratings in a round | `application/methods/learnerFacts.ts` (`records.json`, `ratings.json`) |
+| The area when the child chooses nothing | `domain/practice/practiceArea.ts`, `application/practice/defaultArea.ts` |
+| The state of a topic for Ibis (`get_topic_state`) | `application/methods/topicState.ts` |
 
 Who uses them:
 
 - Practice alone (`StartPractice`), `next_round` (`GetNextRound` in a talk, `GetPracticeRound` in a practice) and worksheets (`makeWorksheet`) take their items from `nextRound`.
 - In a running practice, `GetPracticeRound` counts the answers given so far, so a missed item comes back after a few others.
+- The round takes the topics in turns. Each topic orders its items by its phase: Überblick brings never-practised items first and a missed one only after every third; Festigen keeps the method's order; Halten brings only due items.
+- Only a topic the child chose alone is mixed with the other topics of its subject in Halten, never a step, a goal or a worksheet. The caller says so with `RoundRequest.topicAlone`. Why: a goal with one topic, a replaced step and a free sheet have the same scope as a topic chosen alone.
+- Items in an active `priorKnowledge` record (`itemIds`) come after the others of the same reason. A topic rated «kann ich» without answers comes after the other topics' wanted items.
+- Without a step, goal, topic or `wholeSubject`, the area rule chooses: a plan step of today whose kind fits, else the next exam with items never practised, else the current topic (`application/topics/currentTopics.ts`, shared with `GetTopicStats`), else a topic the mission's success lines name, else the whole subject.
+- `next_round` in a talk takes `for` (`practice`, the default, or `sheet`). The area use (`ibis` or `sheet`) and the Halten mix follow from it. Why: the list must match the round that is really built, so a sheet's variants have a base from the sheet's round. A worksheet chooses its area once, before it derives title, focus, minutes and `test` from the chosen step (`application/worksheets/sheetArea.ts`).
 - `FinishPractice`, `RecordWorksheetCheck` and `ClarifyWorksheetItem` pass their answers to `recordAnswers`. The answer to a variant counts for its base task.
 - When every item of a topic is secure, `TopicSecured` tells Ibis, as evidence for a learning record.
 
@@ -430,6 +439,34 @@ Progress, end notice and timings (all job kinds share one mechanism):
 
 - The window only ticks the clock; the main process computes steps, expectation and states.
 - Why the resumed run starts fresh: the shown progress stays honest, Claude reads the files again anyway.
+
+### Representation library
+
+Templates of figures live in one library for all children (ADR-023, ADR-015).
+
+```mermaid
+flowchart LR
+  M[Material job] -->|find_representations| L[(representations/library.json)]
+  M -->|draw_representation| F[FigureImages]
+  M --> R[RecordJobResult]
+  R -->|propose, crops| L
+  D[DecideJob / ApproveJob] -->|decide| L
+  K[Kid or parents: looks different] --> C[ReportRepresentationMismatch]
+  C --> J[Revision job, kind representation]
+  J --> R
+```
+
+| Part | Rule | Where |
+|---|---|---|
+| Library | `RepresentationLibrary` holds entries with numbered versions (`pending`, `approved`, `rejected`). One pending version per template at a time; a rejected job drops its versions. | `domain/representations/RepresentationLibrary.ts` |
+| Storage | `representations/library.json` and `representations/<id>/v<n>-original.png`. Shared by all kids: the repository re-reads the file on commit and replays only its own changes under the lock `representations`. It is the first unit of work participant, so a replay it refuses leaves no other file written. A broken file reads as an empty library. | `infrastructure/representations/JsonRepresentationLibrary.ts` |
+| Unit of work | The library is a participant after the material files, so its crops are on disk before a task refers to them. | `presentation/compositionRoot.ts` |
+| Linking | `RecordJobResult` cuts the crops (`IFigureImages.crop`), resolves `use: { id, version }` to the approved snapshot and proposes `new` templates once per name; a task keeps `representation.source` and `original`. | `domain/representations/linkTemplates.ts` |
+| Job tools | A material job's Claude call gets an MCP token (`IbisSessions.openJob`) that sees only `find_representations` and `draw_representation`; the token ends with the call. Drawing is limited to three rounds per template (`MAX_DRAW_ROUNDS`). | `presentation/mcp/jobTools.ts`, `infrastructure/ibis/JobEpisode.ts` |
+| Drawing | An offscreen sandboxed window without scripts renders the resolved scene; its next `paint` is the PNG. A hidden window paints nothing, so `capturePage` on it fails. Without the window the tool refuses. | `infrastructure/electron/FigureImages.ts` |
+| Approval | Approving a job approves its pending versions; a revision job raises `RepresentationApproved` and replaces the snapshot of the kid's tasks whose values still fit (`ContentBook.upgradeTemplate`). | `application/jobs/decide.ts` |
+| Feedback | `ReportRepresentationMismatch` queues a job of kind `representation` with the task, the template version and an optional photo; `GetRevisionPrompt` feeds it to `IClaudeWork.reviseRepresentation`. | `application/material/commands/ReportRepresentationMismatch.ts`, `application/jobs/revision.ts` |
+| Evaluation | `GetRepresentationStats` counts per template tasks, versions and reports, plus fallbacks to the crop and traced SVG. | `pages/parents/RepresentationStats.tsx` |
 
 ### Tests
 
@@ -761,7 +798,7 @@ Planning together:
 
 - Ibis asks with two small forms in the column:
   - how much time the child has on each day until the exam (`days.json`, 0 = no time);
-  - how well the child already knows each topic: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`topicLevels` on the goal).
+  - how well the child already knows each topic without answers: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`ask_self_rating`, saved per topic with a date in `ratings.json`; topics with answers are not asked).
 - Then Ibis spreads the material over the days: new things first, unsure things more often, and at the end mixed with a mock test.
 - The limit set by the parents stays the upper bound.
 
@@ -964,7 +1001,7 @@ Application and infrastructure call these rules. The window never computes them;
 | Item | Its topic | Rule |
 |---|---|---|
 | Word, task, material | its `topicId` (the material through its job) | |
-| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
+| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Self-ratings «kann ich / unsicher / neu» (I can do it / unsure / new) belong to the child and the topic, with a date, in `ratings.json`; they count only while the topic has no answers (see [Learning methods](#learning-methods)). |
 | Plan step | its `topicId`, always one of the topics of its goal | `stepTopicOf` |
 | What is practised | the learning area `practiceScope` (`PracticeScope { topicIds, limit? }`): the topic of the step, otherwise the topics of its goal, otherwise the whole subject, always with the goal's resolved limit | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
 | Sheet | `sheetTopic`: the one topic its tasks come from now (read from `tasks.json`, `sheetTaskTopics`); if they are all deleted, the topic from the print | |

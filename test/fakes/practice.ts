@@ -50,6 +50,8 @@ import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
 import { Progress, type ProgressProps } from '../../src/main/domain/progress/Progress.ts';
+import { SelfRatings } from '../../src/main/domain/topics/SelfRatings.ts';
+import type { SelfRatingFile } from '../../src/main/domain/topics/types.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { Subject } from '../../src/shared/views/kids.ts';
@@ -57,12 +59,14 @@ import type { Job } from '../../src/shared/views/material.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
+import { InMemoryMaterialStore } from './materials.ts';
 import { testMethods } from './methods.ts';
+import { FakeFigureImages, InMemoryRepresentationLibrary } from './representations.ts';
 import { InMemoryLearningStateRepository, InMemorySessionRepository } from './sessions.ts';
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
 import { topic } from './topics.ts';
-import { workspaceRepositories } from './workspace.ts';
+import { InMemoryOneFile, workspaceRepositories } from './workspace.ts';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -196,6 +200,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     today: world.deps.clock.today,
     now: () => new Date(clockStart + ticks++ * 1000).toISOString(),
   };
+  const workspace = workspaceRepositories();
+  const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
   const practiceDeps: PracticeDeps = {
     practices,
     record,
@@ -206,6 +212,11 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     goals: world.goals,
     topics: world.topics,
     subjects,
+    ratings,
+    records: workspace.records,
+    missions: workspace.missions,
+    materials: world.content.materials,
+    jobs: world.content.jobRepository,
     clock,
   };
   const jobs = world.content.jobRepository;
@@ -220,6 +231,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     knownAdultProfile: async () => mode.adultProfile || null,
   };
   const cancelled: string[] = [];
+  const library = new InMemoryRepresentationLibrary();
+  const images = new FakeFigureImages();
+  const material = new InMemoryMaterialStore();
   const sourceNotes = workspaceRepositories().sources;
   const jobDeps: JobDeps = {
     kids: {
@@ -235,6 +249,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     topics: world.topics,
     goals: world.goals,
     materials: world.content.materials,
+    material,
+    library,
+    images,
     profiles,
     sessions,
     sources: sourceNotes,
@@ -251,12 +268,17 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     progress,
     subjects,
     practiceDeps,
+    workspace,
+    ratings,
     jobs,
     kids,
     mode,
     jobDeps,
     cancelled,
     profiles,
+    library,
+    images,
+    material,
     sourceNotes,
   };
 }
@@ -326,7 +348,10 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
         w.sessions,
         w.progress,
         w.learning,
+        w.ratings,
         w.content.repository,
+        w.material,
+        w.library,
         w.jobs,
         w.practices,
       ],

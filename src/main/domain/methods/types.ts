@@ -22,6 +22,11 @@ export type MethodSummary = { total: number; practised: number; due: number; sec
 
 export type DaysBetween = (from: string, to: string) => number;
 
-export type LearningProgress = { boxMoves: number; newlySecure: number; securedTopics: number; secureWords: number };
+export type LearningProgress = {
+  boxMoves: number;
+  newlySecure: number;
+  securedTopicIds: readonly string[];
+  secureWords: number;
+};
 
-export const NO_PROGRESS: LearningProgress = { boxMoves: 0, newlySecure: 0, securedTopics: 0, secureWords: 0 };
+export const NO_PROGRESS: LearningProgress = { boxMoves: 0, newlySecure: 0, securedTopicIds: [], secureWords: 0 };

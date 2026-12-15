@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { topic } from '../../../../../test/fakes/topics.ts';
+import { sheetTask, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 
 const KID = 'kim';
@@ -34,4 +36,23 @@ test('the PDF is written and opened only after the sheet is saved', async () => 
   seen.length = 0;
   await assert.rejects(mediator.send(CreateWorksheetCommand, { kidId: KID, stepId: 's-1' }), /disk full/);
   assert.deepEqual([seen, ws.files.pdfs], [[], [sheet.id]], 'a failed save writes no PDF and opens nothing');
+});
+
+test('a free sheet on one topic in Halten holds only tasks of this topic', async () => {
+  const { w, mediator } = worksheetMediator();
+  w.topics.topics.push(topic('tp-b'));
+  w.content.repository.tasks.push(...[6, 7, 8, 9].map((i) => sheetTask(i, { topicId: 'tp-b', topic: 'Zahlen' })));
+  const secure = { box: 5, streak: 0, last: TODAY, counted: TODAY };
+  w.record.content.states = Object.fromEntries([1, 2, 3, 4, 5].map((i) => ['t-' + i, secure]));
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, topicId: 'tp-a' });
+  assert.equal(sheet.topicId, 'tp-a');
+  assert.deepEqual(new Set(sheet.tasks.map((t) => t.topicId)), new Set(['tp-a']));
+});
+
+test('a sheet by the rule without an area takes the practice test planned today, with its title and as a test', async () => {
+  const { w, mediator } = worksheetMediator();
+  const plan = w.goals.of(KID).plan;
+  plan[0] = { ...plan[0], date: TODAY, kind: 'practiceTest', title: 'Probe' };
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' });
+  assert.deepEqual([sheet.stepId, sheet.title, sheet.test], ['s-1', 'Probe', true]);
 });

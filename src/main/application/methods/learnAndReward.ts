@@ -20,6 +20,7 @@ export type LearnedRound = {
   firstTry: number;
   secondTry: number;
   stepsDone: number;
+  stored?: boolean;
 };
 
 export async function learnAndReward(
@@ -35,10 +36,12 @@ export async function learnAndReward(
     deps.sessions.recent(kidId, BLOCK_SESSIONS),
   ]);
   const states = learning.states;
-  const blocks = profile.overcome(overcomeBlocks([...earlier, { tasks: [...round.tasks] }], (id) => states[id]?.box));
-  const reward = rewardOf({ ...round, progress, overcomeBlocks: blocks.length });
+  const sessions = round.stored ? earlier : [...earlier, { tasks: [...round.tasks] }];
+  const blocks = profile.overcome(overcomeBlocks(sessions, (id) => states[id]?.box));
+  const secured = profile.firstSecured(progress.securedTopicIds);
+  const reward = rewardOf({ ...round, progress, securedTopics: secured.length, overcomeBlocks: blocks.length });
   return {
     reward,
-    facts: { secureWords: progress.secureWords, securedTopics: progress.securedTopics, overcomeBlocks: blocks },
+    facts: { secureWords: progress.secureWords, securedTopics: secured, overcomeBlocks: blocks },
   };
 }

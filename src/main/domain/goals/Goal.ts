@@ -3,7 +3,7 @@ import { KidError } from '../KidError.ts';
 import { RuleError } from '../RuleError.ts';
 import { isResolved } from '../topics/scope.ts';
 import type { ResolvedLimit } from '../topics/types.ts';
-import { DATE, type GoalKind, type GoalProps, type GoalScope, type ScopeLimit, type TopicLevel } from './types.ts';
+import { DATE, type GoalKind, type GoalProps, type GoalScope, type ScopeLimit } from './types.ts';
 
 export const GOAL_GONE = 'Dieses Ziel gibt es nicht mehr. Lade die Seite neu.';
 export const EXAM_NEEDS_DATE = 'Eine Prüfung braucht ein Datum in der Zukunft.';
@@ -174,10 +174,6 @@ export class Goal extends Entity {
 
   drop(): void {
     this.#props.status = 'dropped';
-  }
-
-  rateTopics(levels: Record<string, TopicLevel>): void {
-    this.#props.topicLevels = levels;
   }
 
   finish(): void {

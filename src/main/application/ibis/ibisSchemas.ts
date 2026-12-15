@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { IbisFormAnswer, PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
-import type { TopicLevel } from '../../../shared/views/goals.ts';
+import type { SelfRatingLevel } from '../../../shared/views/topics.ts';
 import { ANSWER_LENGTH } from '../../domain/practice/checkTaskAnswer.ts';
 import { clip, text } from '../schemas.ts';
 
@@ -24,11 +24,10 @@ export const formAnswer = z.unknown().transform((v, ctx): IbisFormAnswer => {
   if (a.kind === 'topics' && a.levels && typeof a.levels === 'object')
     return {
       kind: 'topics',
-      goalId: clip(a.goalId, 60),
       levels: Object.fromEntries(
         Object.entries(object(a.levels))
           .slice(0, 20)
-          .map(([t, l]) => [clip(t, 120), clip(l, 10) as TopicLevel]),
+          .map(([t, l]) => [clip(t, 120), clip(l, 10) as SelfRatingLevel]),
       ),
     };
   if (a.kind === 'mission' && (a.choice === 'yes' || a.choice === 'later'))

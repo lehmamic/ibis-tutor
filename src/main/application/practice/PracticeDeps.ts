@@ -1,10 +1,15 @@
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
+import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { ILearningRecordRepository } from '../abstractions/ILearningRecordRepository.ts';
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
+import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
+import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
 import type { IPracticeRecord } from '../abstractions/IPracticeRecord.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
+import type { ISelfRatingRepository } from '../abstractions/ISelfRatingRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
@@ -19,5 +24,10 @@ export type PracticeDeps = {
   goals: IGoalRepository;
   topics: ITopicRepository;
   subjects: ISubjectRepository;
+  ratings: ISelfRatingRepository;
+  records: Pick<ILearningRecordRepository, 'read'>;
+  missions: Pick<IMissionRepository, 'read'>;
+  materials: Pick<IMaterialRepository, 'list'>;
+  jobs: Pick<IJobRepository, 'readAll'>;
   clock: IClock;
 };

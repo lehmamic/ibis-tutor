@@ -1,6 +1,6 @@
 import { addDays } from '../../../shared/contracts/dates.ts';
-import type { PlanStepProps, TopicLevel } from '../../domain/goals/types.ts';
-import { goalLevels, isResolved, liveScope } from '../../domain/topics/scope.ts';
+import type { PlanStepProps } from '../../domain/goals/types.ts';
+import { isResolved, liveScope } from '../../domain/topics/scope.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { brief, type StepBrief, todaysSteps } from './overview.ts';
 
@@ -14,7 +14,6 @@ export type PlanOverview = {
     aim?: string;
     limit?: { text: string; open: boolean };
     topicIds: string[];
-    topicLevels: Record<string, TopicLevel>;
     progress: { done: number; total: number };
     lastResults: { title: string; right: number; total: number }[];
     next: StepBrief[];
@@ -51,7 +50,6 @@ export async function planOverview(deps: PlanOverviewDeps, kidId: string): Promi
           ...(g.aim ? { aim: g.aim } : {}),
           ...(g.scope.limit ? { limit: { text: g.scope.limit.text, open: !isResolved(g.scope.limit) } } : {}),
           topicIds: liveScope(topics, g.scope.topicIds),
-          topicLevels: goalLevels(topics, g),
           progress: {
             done: steps.filter((s) => s.status === 'done').length,
             total: steps.filter((s) => s.status !== 'skipped').length,

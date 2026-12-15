@@ -1,5 +1,5 @@
 // Why never change this file: it has shipped; a fix is a new migration.
-// Why safe to run twice: the floor only rises and the known blocks are a set.
+// Why safe to run twice: the floor only rises, its stars are set only with it, and the known blocks are a set.
 // Why the rules are copied here: the domain rules may change later; this step must keep doing what it did when it shipped.
 
 import fs from 'node:fs/promises';
@@ -17,18 +17,22 @@ const LEVEL_STEP_STARS = 80;
 const MIN_BLOCK_MISSES = 2;
 const OVERCOME_BOX = 3;
 
-const whole = (n: unknown): number => Math.max(0, Math.floor(Number(n) || 0));
+const MAX_STARS = 1e12;
+
+const whole = (n: unknown): number => Math.min(MAX_STARS, Math.max(0, Math.floor(Number(n) || 0)));
 
 const oldLevel = (stars: number): number => Math.floor(stars / OLD_STARS_PER_LEVEL) + 1;
 
+const starsForLevels = (count: number): number =>
+  count * FIRST_LEVEL_STARS + (LEVEL_STEP_STARS * count * (count - 1)) / 2;
+
 function newLevel(stars: number): number {
-  let level = 1;
-  let rest = stars;
-  while (rest >= FIRST_LEVEL_STARS + LEVEL_STEP_STARS * (level - 1)) {
-    rest -= FIRST_LEVEL_STARS + LEVEL_STEP_STARS * (level - 1);
-    level++;
-  }
-  return level;
+  const half = LEVEL_STEP_STARS / 2;
+  const b = FIRST_LEVEL_STARS - half;
+  let count = Math.max(0, Math.floor((-b + Math.sqrt(b * b + 4 * half * stars)) / (2 * half)));
+  while (count > 0 && starsForLevels(count) > stars) count--;
+  while (starsForLevels(count + 1) <= stars) count++;
+  return count + 1;
 }
 
 async function sessionTasks(folder: string): Promise<Item[]> {
@@ -77,16 +81,19 @@ async function migrateProfile(folder: string): Promise<string | null> {
     ? profile.overcomeBlocks.filter((b): b is string => typeof b === 'string')
     : [];
   const blocks = [...new Set([...known, ...(await overcomeBlocks(folder))])];
-  const changed = (floor > 0 && floor !== profile.levelFloor) || blocks.length !== known.length;
+  const floorMoved = floor > 0 && floor !== profile.levelFloor;
+  const floorStarsMissing = floor > 0 && typeof profile.levelFloorStars !== 'number';
+  const changed = floorMoved || floorStarsMissing || blocks.length !== known.length;
   if (!changed) return null;
   if (floor > 0) profile.levelFloor = floor;
+  if (floorMoved || floorStarsMissing) profile.levelFloorStars = stars;
   profile.overcomeBlocks = blocks;
   await writeJson(file, profile);
   return `level ${before} before, ${Math.max(floor, newLevel(stars))} now, ${blocks.length} block(s) beaten before`;
 }
 
 export const rewardLevels: Migration = {
-  version: 13,
+  version: 15,
   name: 'levels need more stars each; nobody sinks below the old level, blocks beaten before give no stars again',
   async run({ home, log }) {
     let kids: string[] = [];

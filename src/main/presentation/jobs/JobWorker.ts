@@ -11,6 +11,7 @@ import { RecordJobResultCommand } from '../../application/jobs/commands/RecordJo
 import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.ts';
 import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExercisesPrompt.ts';
 import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
+import { GetRevisionPromptQuery } from '../../application/jobs/queries/GetRevisionPrompt.ts';
 import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
 import { RecordSourceFindsCommand } from '../../application/sources/commands/RecordSourceFinds.ts';
 import { GetSourceSearchPromptQuery } from '../../application/sources/queries/GetSourceSearchPrompt.ts';
@@ -26,7 +27,10 @@ import type { Job, JobOutcome, JobRun } from '../../domain/material/types.ts';
 
 export type JobWorkerDeps = {
   mediator: Mediator;
-  work: Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'searchSources'>;
+  work: Pick<
+    IClaudeWork,
+    'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation' | 'searchSources'
+  >;
   kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
 };
@@ -189,6 +193,10 @@ export class JobWorker implements IJobs {
       if (job.kind === 'material') {
         const material = await mediator.send(GetMaterialPromptQuery, ids);
         return await work.readMaterial(kidId, job, material, running.listener);
+      }
+      if (job.kind === 'representation') {
+        const revision = await mediator.send(GetRevisionPromptQuery, ids);
+        return { answer: await work.reviseRepresentation(kidId, job, revision, running.listener), pages: 1 };
       }
       const exercises = await mediator.send(GetExercisesPromptQuery, ids);
       return { answer: await work.makeExercises(kidId, exercises, running.listener), pages: 1 };

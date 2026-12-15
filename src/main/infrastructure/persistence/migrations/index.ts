@@ -10,7 +10,9 @@ import { goalScope } from './009-goal-scope.ts';
 import { learningStates } from './010-learning-states.ts';
 import { mathChecks } from './011-math-checks.ts';
 import { webSources } from './012-web-sources.ts';
-import { rewardLevels } from './013-reward-levels.ts';
+import { selfRatings } from './013-self-ratings.ts';
+import { representationLibrary } from './014-representation-library.ts';
+import { rewardLevels } from './015-reward-levels.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -26,6 +28,8 @@ export const MIGRATIONS: Migration[] = [
   learningStates,
   mathChecks,
   webSources,
+  selfRatings,
+  representationLibrary,
   rewardLevels,
 ];
 

@@ -2,11 +2,13 @@ import type { PracticeStart } from '../../../shared/contracts/inputs.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { Subject } from '../../domain/kids/types.ts';
 import { Practice } from '../../domain/practice/Practice.ts';
+import { choseNothing, type PracticeArea } from '../../domain/practice/practiceArea.ts';
 import { type ResolvedPracticeStart, resolvePracticeStart } from '../../domain/practice/practiceStart.ts';
 import { inTopics, isNarrowed, liveTopics, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
+import { defaultArea } from '../practice/defaultArea.ts';
 import { finishOpenPractice } from '../practice/finishPractice.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -41,12 +43,28 @@ const methodIntro = (names: string[]): string =>
     ? ` Learning method: ${names.map((n) => `«${n}»`).join(', ')} (name it to the kid). The app decides what comes next: next_round.`
     : '';
 
+const PHASE_INTRO =
+  ' next_round names the learning phase of each topic (Überblick, Festigen, Halten): tell the kid the phase by its name, e.g. «Heute machen wir den Überblick».';
+
+const MAINTAIN_MIX =
+  ' A topic chosen alone that is in the phase Halten is mixed with other topics of the subject by next_round; that is the only time items of other topics come.';
+
+const areaIntro = (area: PracticeArea | undefined): string =>
+  !area
+    ? ''
+    : 'stepId' in area
+      ? ' The kid chose nothing, so the app took the plan step of today.'
+      : 'goalId' in area
+        ? ' The kid chose nothing, so the app took the next exam that still has parts never practised.'
+        : ' The kid chose nothing, so the app took the current topic (or the one the mission names). The kid can choose another topic any time.';
+
 function practiceIntro(
   input: PracticeStart,
   c: Chosen,
   mode: 'learn' | 'test',
   covers: string,
   methodNames: string[],
+  area: PracticeArea | undefined,
 ): string {
   const { subject, goal } = c;
   const step = c.step?.state;
@@ -70,7 +88,10 @@ function practiceIntro(
       ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
       : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
     about +
+    areaIntro(area) +
     methodIntro(methodNames) +
+    (methodNames.length ? PHASE_INTRO : '') +
+    (c.topic && !c.step && !c.goal ? MAINTAIN_MIX : '') +
     test +
     ' Load the skill ibis:practice-session and begin.'
   );
@@ -88,7 +109,11 @@ export async function startIbisPractice(
     deps.subjects.read(kidId),
     deps.record.read(kidId),
   ]);
-  const chosen = resolvePracticeStart(input, { book, goals: goalBook, subjects: subjects.list() });
+  const area =
+    input.subjectId && choseNothing(input) && subjects.byId(input.subjectId)
+      ? await defaultArea(deps, kidId, input.subjectId, 'ibis', content)
+      : undefined;
+  const chosen = resolvePracticeStart({ ...input, ...area }, { book, goals: goalBook, subjects: subjects.list() });
   const { subject, step, scope, goalId } = chosen;
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
@@ -118,7 +143,14 @@ export async function startIbisPractice(
   ];
   const begin = {
     startedAt: practice.info.startedAt,
-    intro: practiceIntro(input, chosen, mode, scopeText(topics, goals, { ...scope, limitOf: goalId }), methodNames),
+    intro: practiceIntro(
+      input,
+      chosen,
+      mode,
+      scopeText(topics, goals, { ...scope, limitOf: goalId }),
+      methodNames,
+      area,
+    ),
     covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, ...scope }),
     view: practiceView(practice, subject),
   };

@@ -48,8 +48,12 @@ This document states how the child earns **Sterne** (stars), reaches a **Stufe**
 | n → n + 1 | 180 + 80 · (n − 1) |
 
 - `levelFromStars(stars, floor)` returns the level, the stars in the current level (`rest`) and the stars the current level needs (`next`).
-- `levelFloor` on the profile holds the level a child had under the old rule (every 400 stars) when it is higher; the shown level never sinks below it, and `rest` starts at 0 there.
-- Migration 13 (`013-reward-levels.ts`) sets the floor and the stumbling blocks that were already overcome; all stars stay.
+- `levelFloor` on the profile holds the level a child had under the old rule (every 400 stars) when it is higher; the shown level never sinks below it.
+- `levelFloorStars` holds the stars at the moment the floor was set; stars won after it fill the bar of the floor level and lift the child from there (`levelOfProfile`).
+- The level is computed in closed form, so a huge or broken star count returns at once.
+- A topic pays its «secure» stars once (`securedTopics` on the profile), like a stumbling block (`overcomeBlocks`).
+- A finish that runs again after a crash keeps the session and the stars it saved the first time.
+- Migration 15 (`015-reward-levels.ts`) sets the floor and the stumbling blocks that were already overcome; all stars stay.
 
 ## Badges
 

@@ -105,22 +105,31 @@ test('a profile without counted sessions (an older file) starts the list', () =>
 
 test('learning badges come once each: secure words, a secured topic, a block beaten, an exam prepared', () => {
   const p = fresh();
-  p.record(session(1), '2026-12-07', undefined, { secureWords: 9, securedTopics: 0, overcomeBlocks: [] });
+  p.record(session(1), '2026-12-07', undefined, { secureWords: 9, securedTopics: [], overcomeBlocks: [] });
   assert.deepEqual(p.state.badges, []);
   p.record(session(1), '2026-12-07', undefined, {
     secureWords: 10,
-    securedTopics: 1,
+    securedTopics: ['tp-a'],
     overcomeBlocks: ['Zehnerübergang'],
     examPrepared: true,
   });
   p.record(session(1), '2026-12-07', undefined, {
     secureWords: 12,
-    securedTopics: 1,
+    securedTopics: ['tp-a'],
     overcomeBlocks: ['Brüche'],
     examPrepared: true,
   });
   assert.deepEqual(p.state.badges, [WORDS_BADGE, TOPIC_BADGE, BLOCK_BADGE, EXAM_BADGE]);
   assert.deepEqual(p.state.overcomeBlocks, ['Zehnerübergang', 'Brüche']);
+  assert.deepEqual(p.state.securedTopics, ['tp-a']);
+});
+
+test('a topic secured before pays no more, and an older profile without secured topics starts the list', () => {
+  const p = fresh({ securedTopics: 'broken' as unknown as string[] });
+  assert.deepEqual(p.firstSecured(['tp-a', 'tp-a', 'tp-b']), ['tp-a', 'tp-b']);
+  p.record(session(1), '2026-12-07', undefined, { securedTopics: ['tp-a'] });
+  assert.deepEqual(p.firstSecured(['tp-a', 'tp-b']), ['tp-b']);
+  assert.deepEqual(p.state.securedTopics, ['tp-a']);
 });
 
 test('a block beaten before counts no more, and an older profile without blocks starts the list', () => {
@@ -133,4 +142,13 @@ test('a block beaten before counts no more, and an older profile without blocks 
 test('the level comes from the stars and never sinks below the floor', () => {
   assert.deepEqual(fresh({ stars: 820 }).level, { level: 4, rest: 40, next: 420 });
   assert.equal(fresh({ stars: 820, levelFloor: 6 }).level.level, 6);
+});
+
+test('stars won after the floor was set fill the bar from the floor', () => {
+  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21, levelFloorStars: 8000 }).level, {
+    level: 21,
+    rest: 100,
+    next: 1780,
+  });
+  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21 }).level, { level: 21, rest: 0, next: 1780 });
 });

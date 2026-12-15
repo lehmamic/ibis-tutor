@@ -53,6 +53,7 @@ import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
+import { InMemoryRepresentationLibrary } from './representations.ts';
 
 const profile = (id: string, over: Partial<Profile> = {}): Profile => ({
   id,
@@ -81,6 +82,7 @@ export function appMediator() {
   ]);
   const created: { profile: Profile; subjects: unknown[] }[] = [];
   const stopped: string[] = [];
+  const library = new InMemoryRepresentationLibrary();
   const kids: IKidStore = {
     list: async () => [...profiles.values()],
     exists: async (id) => profiles.has(id),
@@ -243,7 +245,7 @@ export function appMediator() {
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     actor,
     files: { open: () => {} },
-    library: {},
+    library,
   };
   const sheets = {
     worksheets: {
@@ -290,12 +292,12 @@ export function appMediator() {
       actor,
       folder: deps.location,
       locks: new FakeLocks(),
-      participants: [profileRepo],
+      participants: [library, profileRepo],
       events,
       access,
     }),
   );
-  return { mediator, actor, events, profiles, created, stopped, state, mode, folder };
+  return { mediator, actor, events, profiles, created, stopped, state, mode, folder, library };
 }
 
 export const fired = (w: ReturnType<typeof appMediator>) => w.events.written.flatMap((x) => x.events);

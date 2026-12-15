@@ -63,6 +63,21 @@ const learningStates = (v: Entry): KidFiles['learning.json'] =>
     ),
   );
 
+const RATING_LEVELS = new Set(['known', 'unsure', 'new']);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const selfRatings = (v: Entry): KidFiles['ratings.json'] =>
+  Object.fromEntries(
+    Object.entries(v).filter(
+      ([, r]) => isObject(r) && RATING_LEVELS.has(r.level as string) && typeof r.date === 'string' && DAY.test(r.date),
+    ),
+  ) as KidFiles['ratings.json'];
+
+const itemIdList = (x: unknown) => {
+  const ids = textList(x).filter(Boolean);
+  return ids.length ? { itemIds: ids } : {};
+};
+
 const missionEntry = (m: unknown) => {
   if (!isObject(m)) return null;
   if (typeof m.why === 'string')
@@ -211,14 +226,16 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     list(
       v,
       (r) => Number.isInteger(r.number) && strings(r, 'subject', 'kind', 'title', 'text'),
-      (r) =>
+      ({ itemIds, ...r }) =>
         ({
           by: 'ibis',
           created: '',
           ...r,
           topicIds: textList(r.topicIds),
+          ...itemIdList(itemIds),
         }) as unknown as KidFiles['records.json'][number],
     ),
+  'ratings.json': (v) => (isObject(v) ? selfRatings(v) : null),
 };
 
 export function normalizeKidFile<N extends KidFileName>(name: N, value: unknown, fallback: KidFiles[N]): KidFiles[N] {

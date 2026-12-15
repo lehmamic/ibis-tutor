@@ -26,3 +26,8 @@ export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
 export type PracticeScope = { topicIds: string[]; limit?: ResolvedLimit };
 export type ScopeItem = { topicId?: string; materialId?: string; topic?: string; wordId?: string };
 export type ItemKind = 'word' | 'task';
+
+export const SELF_RATING_LEVELS = ['known', 'unsure', 'new'] as const;
+export type SelfRatingLevel = (typeof SELF_RATING_LEVELS)[number];
+export type SelfRating = { level: SelfRatingLevel; date: string };
+export type SelfRatingFile = Record<string, SelfRating>;

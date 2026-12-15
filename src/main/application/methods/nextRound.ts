@@ -1,13 +1,14 @@
 import { wordTask } from '../../domain/content/pick.ts';
 import type { Task } from '../../domain/content/types.ts';
-import { byMethod } from '../../domain/methods/itemGroups.ts';
+import { byTopic } from '../../domain/methods/itemGroups.ts';
 import { LearningStates } from '../../domain/methods/LearningStates.ts';
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
-import { buildRound, type RoundEntry } from '../../domain/methods/round.ts';
+import { type LearningPhase, PHASE_LABELS } from '../../domain/methods/phase.ts';
+import { buildRound, type RoundEntry, topicPhases } from '../../domain/methods/round.ts';
 import type { ItemStates, LearningItem } from '../../domain/methods/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
-import type { ItemKind, PracticeScope, TopicProps } from '../../domain/topics/types.ts';
+import type { ItemKind, PracticeScope, SelfRating, TopicProps } from '../../domain/topics/types.ts';
 import { type LearningContent, taskItem, wordItem } from './learningItems.ts';
 import { answeredTopics } from './recordAnswers.ts';
 
@@ -20,6 +21,8 @@ export type RoundSource = {
   content: LearningContent;
   states: ItemStates;
   today: string;
+  known?: ReadonlySet<string>;
+  ratings?: Readonly<Record<string, SelfRating>>;
 };
 
 type StepRules = { kind: string; focus: readonly string[] };
@@ -31,27 +34,59 @@ export type RoundRequest = {
   only?: ItemKind;
   count: number;
   recent?: readonly string[];
+  topicAlone?: boolean;
 };
 
 export type RoundItem = RoundEntry & { kind: ItemKind; task: Task };
 
-export function nextRound(source: RoundSource, request: RoundRequest): RoundItem[] {
-  const { tasks, words } = roundPool(source, request);
+export type RoundPhase = { topicId: string; topic: string; phase: LearningPhase; label: string };
+
+export type Round = { phases: RoundPhase[]; items: RoundItem[] };
+
+export function nextRound(source: RoundSource, request: RoundRequest): Round {
+  const asked = poolOf(source, request);
+  const pool = maintainedAlone(source, request, asked.phases)
+    ? poolOf(source, { ...request, scope: WHOLE_SUBJECT })
+    : asked;
+  const { tasks, words } = pool.content;
   const byId = new Map<string, { kind: ItemKind; task: Task }>([
     ...tasks.map((t) => [t.id, { kind: 'task', task: { ...t } }] as const),
     ...words.map((w) => [w.id, { kind: 'word', task: wordTask(w) }] as const),
   ]);
-  const items = inTurns(words.map(wordItem), tasks.map(taskItem));
-  return buildRound(byMethod(items, source.topics, source.methods), source.states, {
+  const ratings = source.ratings ?? {};
+  const items = buildRound(pool.groups, source.states, {
     today: source.today,
     count: request.count,
     recent: request.recent,
     focused: new Set(tasks.filter((t) => fitsFocus(t.topic, request.step?.focus ?? [])).map((t) => t.id)),
+    known: source.known,
+    ratedKnown: new Set(Object.keys(ratings).filter((id) => ratings[id].level === 'known')),
   }).map((entry) => ({ ...entry, ...byId.get(entry.id)! }));
+  return { phases: pool.phases, items };
+}
+
+type Pool = { content: LearningContent; groups: ReturnType<typeof byTopic>; phases: RoundPhase[] };
+
+function poolOf(source: RoundSource, request: PoolRequest): Pool {
+  const content = roundPool(source, request);
+  const items = inTurns(content.words.map(wordItem), content.tasks.map(taskItem));
+  const groups = byTopic(items, source.topics, source.methods);
+  const phases = topicPhases(groups, source.states, source.today).flatMap(({ group, phase }) =>
+    group.topic ? [{ topicId: group.topic.id, topic: group.topic.name, phase, label: PHASE_LABELS[phase] }] : [],
+  );
+  return { content, groups, phases };
+}
+
+// Why the caller decides: a goal with one topic, a replaced step and a free sheet have the same scope as a topic the
+// child chose alone, but they keep their limits and are never mixed with other topics.
+function maintainedAlone(source: RoundSource, request: RoundRequest, phases: readonly RoundPhase[]): boolean {
+  const { scope, step, topicAlone } = request;
+  if (!topicAlone || step || !scope || scope.limit || scope.topicIds.length !== 1) return false;
+  return phases.length === 1 && phases[0].phase === 'maintain';
 }
 
 type PoolSource = Pick<RoundSource, 'topics' | 'content'>;
-type PoolRequest = Omit<RoundRequest, 'count' | 'recent'>;
+type PoolRequest = Omit<RoundRequest, 'count' | 'recent' | 'topicAlone'>;
 
 export function roundHolds(source: PoolSource, request: PoolRequest): number {
   const { tasks, words } = roundPool(source, request);

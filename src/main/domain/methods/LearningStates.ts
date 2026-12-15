@@ -37,7 +37,7 @@ export class LearningStates extends Entity {
   record({ answers, topics, today, session }: AnswerRound): LearningProgress {
     let boxMoves = 0;
     let newlySecure = 0;
-    let securedTopics = 0;
+    const securedTopicIds: string[] = [];
     for (const group of topics) {
       const own = new Set(group.items.map((i) => i.id));
       const fresh = answers.filter((a) => own.has(a.itemId) && !this.#changedBy(a.itemId, session));
@@ -58,11 +58,11 @@ export class LearningStates extends Entity {
       }
       const after = this.#secureCount(group, today);
       if (before < group.items.length && after === group.items.length) {
-        if (group.topic) securedTopics++;
+        if (group.topic) securedTopicIds.push(group.topic.id);
         this.#tellSecured(group);
       }
     }
-    return { boxMoves, newlySecure, securedTopics, secureWords: this.#secureWords(topics, today) };
+    return { boxMoves, newlySecure, securedTopicIds, secureWords: this.#secureWords(topics, today) };
   }
 
   // Why: a finish that was cut off runs again and must not count the same answers twice.

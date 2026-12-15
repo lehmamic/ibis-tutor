@@ -13,6 +13,7 @@ import {
   type Migration,
   readVersion,
 } from '../src/main/infrastructure/persistence/migrations/runner.ts';
+import { today } from '../src/shared/contracts/dates.ts';
 import {
   checkMigrationLock,
   checkMigrationTests,
@@ -1161,11 +1162,85 @@ test('v12: jobs and source notes stay as they are; the version only keeps an old
   assert.equal(await fs.readFile(path.join(home, 'kids/kim/sources.json'), 'utf8'), before);
 });
 
-test('v13: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+test('v13: self-ratings move from the goals to ratings.json with the day of the migration; safe to run twice', async () => {
   const home = await tempDir('v13');
+  const kim = (f: string) => path.join(home, 'kids/kim', f);
+  await write(path.join(home, 'version.json'), { format: 12, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kim('topics.json'), [
+    { id: 'tp-a', subject: 'fr', name: 'Familie' },
+    { id: 'tp-b', subject: 'fr', name: 'Zahlen' },
+    { id: 'tp-old', subject: 'fr', name: 'Alt', mergedInto: 'tp-b' },
+    { id: 'tp-c', subject: 'fr', name: 'Farben' },
+  ]);
+  await write(kim('goals.json'), [
+    {
+      id: 'g-new',
+      subject: 'fr',
+      kind: 'exam',
+      scope: { topicIds: ['tp-a'] },
+      topicLevels: { 'tp-a': 'known', 'tp-c': 'super' },
+      created: '2026-12-10',
+    },
+    {
+      id: 'g-old',
+      subject: 'fr',
+      kind: 'exam',
+      scope: { topicIds: ['tp-a', 'tp-old'] },
+      topicLevels: { 'tp-a': 'new', 'tp-old': 'unsure', 'Freie Zeile': 'new' },
+      created: '2026-11-01',
+    },
+    { id: 'g-plain', subject: 'fr', kind: 'topic', scope: { topicIds: [] } },
+    'broken',
+  ]);
+  await write(kim('ratings.json'), { 'tp-c': { level: 'new', date: '2026-12-01' } });
+  await write(path.join(home, 'kids/lea/goals.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 13), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 13);
+  assert.ok(report.backup, 'a backup was made first');
+  const day = today();
+  const ratings = JSON.parse(await fs.readFile(kim('ratings.json'), 'utf8'));
+  assert.deepEqual(ratings, {
+    'tp-c': { level: 'new', date: '2026-12-01' },
+    'tp-a': { level: 'known', date: day },
+    'tp-b': { level: 'unsure', date: day },
+  });
+  const goals = JSON.parse(await fs.readFile(kim('goals.json'), 'utf8'));
+  assert.equal(
+    goals.filter((g: unknown) => typeof g === 'object').some((g: object) => 'topicLevels' in g),
+    false,
+  );
+  assert.equal(goals[3], 'broken');
+  const first = [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')];
+  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(
+    [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')],
+    first,
+    'a second run changes nothing',
+  );
+});
+
+test('v14: tasks and jobs stay as they are and the library starts empty; the version only keeps an older app out', async () => {
+  const home = await tempDir('v14');
+  const tasks = [{ id: 't1', subject: 'ma', question: ['3 · 4'], solutions: ['12'], hint: '' }];
+  await write(path.join(home, 'version.json'), { format: 13, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'kids/kim/tasks.json'), tasks);
+  const before = await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 14), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 14);
+  await MIGRATIONS[13].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
+  assert.equal(await exists(path.join(home, 'representations')), false);
+});
+
+test('v15: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+  const home = await tempDir('v15');
   const kid = (name: string, file: string) => path.join(home, 'kids', name, file);
   const read = async (name: string) => JSON.parse(await fs.readFile(kid(name, 'profile.json'), 'utf8'));
-  await write(path.join(home, 'version.json'), { format: 12, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
   await write(kid('kim', 'profile.json'), { id: 'kim', stars: 8000, badges: ['Alles richtig'] });
   await write(kid('lea', 'profile.json'), { id: 'lea', stars: 820, badges: [] });
   await write(kid('lea', 'learning.json'), { 't-1': { box: 3 }, 't-2': { box: 4 }, 't-3': { box: 1 } });
@@ -1175,19 +1250,23 @@ test('v13: stars stay, the level never sinks below the old one, blocks beaten be
   await write(kid('lea', 'sessions/broken.json'), '{ not json');
   await write(kid('max', 'profile.json'), '{ not json');
 
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 13), log: quiet });
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 13);
+  assert.equal(report.to, 15);
   const kim = await read('kim');
-  assert.deepEqual([kim.stars, kim.levelFloor, kim.badges], [8000, 21, ['Alles richtig']]);
+  assert.deepEqual([kim.stars, kim.levelFloor, kim.levelFloorStars, kim.badges], [8000, 21, 8000, ['Alles richtig']]);
   const lea = await read('lea');
-  assert.deepEqual([lea.stars, lea.levelFloor, lea.overcomeBlocks], [820, undefined, ['Zehner']]);
+  assert.deepEqual(
+    [lea.stars, lea.levelFloor, lea.levelFloorStars, lea.overcomeBlocks],
+    [820, undefined, undefined, ['Zehner']],
+  );
   assert.equal(await fs.readFile(kid('max', 'profile.json'), 'utf8'), '{ not json');
 
-  await write(kid('kim', 'profile.json'), { ...kim, levelFloor: 25 });
-  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
-  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
-  assert.equal((await read('kim')).levelFloor, 25, 'a second run never lowers the floor');
+  await write(kid('kim', 'profile.json'), { ...kim, stars: 8500, levelFloor: 25 });
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  const again = await read('kim');
+  assert.deepEqual([again.levelFloor, again.levelFloorStars], [25, 8000], 'a second run keeps the floor and its stars');
   assert.deepEqual((await read('lea')).overcomeBlocks, ['Zehner']);
 });
 

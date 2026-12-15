@@ -694,34 +694,6 @@ test('a topic Ibis made, left by its material: into the new topic when the kid c
   assert.deepEqual((await storage.readKidFile(KID, 'goals.json', []))[0].scope.topicIds, [c.id]);
 });
 
-test('a level the kid gave a topic counts for the topic it went into, also when the goal still holds the old id', async () => {
-  await setUp();
-  const a = await kidTopics.addTopic(KID, 'fr', 'Unité 1');
-  const b = await kidTopics.addTopic(KID, 'fr', 'Unité 2');
-  await storage.writeKidFile(KID, 'goals.json', [
-    {
-      id: 'g-l',
-      subject: 'fr',
-      kind: 'topic',
-      title: 'Ziel',
-      scope: { topicIds: [a.id] },
-      topicLevels: { [a.id]: 'new' },
-      status: 'active',
-      created: '2026-12-01',
-    },
-  ]);
-  await storage.writeKidFile(
-    KID,
-    'topics.json',
-    (await storage.readKidFile(KID, 'topics.json', [])).map((t) => (t.id === a.id ? { ...t, mergedInto: b.id } : t)),
-  );
-  const goals = await import('./helpers/goals.ts');
-  const overview = (await goals.goalsOverview(KID)) as { goals: { topicLevels: object }[] };
-  assert.deepEqual(overview.goals[0].topicLevels, { [b.id]: 'new' }, 'Ibis sees the level under the live topic');
-  assert.deepEqual(await goals.setTopicLevels(KID, 'g-l', { [b.id]: 'unsure' }, 'kid'), { [b.id]: 'unsure' });
-  assert.deepEqual(await goals.setTopicLevels(KID, 'g-l', { [a.id]: 'known' }, 'kid'), { [b.id]: 'known' });
-});
-
 test("an Ibis topic a kid's topic went into before this version stays, so the kid's topic keeps leading somewhere", async () => {
   await setUp();
   const m = await waitingJob('job-96', { suggestedTopic: 'Von Ibis alt' });

@@ -47,6 +47,7 @@ import { readKidFile, writeKidFile } from '../../src/main/infrastructure/persist
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../../src/main/infrastructure/practice/FileRunningPractices.ts';
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
+import { JsonRepresentationLibrary } from '../../src/main/infrastructure/representations/JsonRepresentationLibrary.ts';
 import { newId } from '../../src/main/infrastructure/system/ids.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { JsonWorksheetRepository } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
@@ -62,6 +63,7 @@ function readDeps(): MaterialDeps {
   return {
     materials,
     material: new FileMaterialStore(),
+    library: new JsonRepresentationLibrary(),
     mode: { isAdults: () => false },
     jobs,
     subjects,
@@ -108,9 +110,11 @@ function mediator(
   const sessions = new JsonSessionRepository();
   const worksheets = new JsonWorksheetRepository();
   const materialFiles = new FileMaterialStore();
+  const library = new JsonRepresentationLibrary();
   const deps: MaterialDeps = {
     materials,
     material: materialFiles,
+    library,
     mode: { isAdults: () => false },
     jobs,
     subjects,
@@ -144,7 +148,7 @@ function mediator(
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [subjects, topics, goals, materialFiles, materials, content, jobs, worksheets],
+      participants: [library, subjects, topics, goals, materialFiles, materials, content, jobs, worksheets],
       events: eventLog,
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),

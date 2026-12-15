@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import type { GoalEvent } from '../../domain/goals/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
+import type { RepresentationEvent } from '../../domain/representations/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
 import { eventText } from './eventText.ts';
 
@@ -140,6 +141,25 @@ test('each event is the sentence Ibis read before the mediator, word for word', 
   ];
   for (const [event, sentence] of sentences) assert.equal(eventText(event), sentence);
   assert.equal(eventText({ type: 'Unknown' }), undefined);
+});
+
+test('a report about a figure and a new template version have their sentences for Ibis', () => {
+  const reported = eventText({
+    type: 'RepresentationMismatchReported',
+    taskId: 't-1',
+    jobId: 'job-1',
+    by: 'kid',
+    photo: true,
+  } as RepresentationEvent);
+  assert.match(reported!, /looks different/);
+  assert.match(reported!, /photo/);
+  const approved = eventText({
+    type: 'RepresentationApproved',
+    jobId: 'job-1',
+    templates: [{ id: 'rt-1', version: 2 }],
+    upgraded: 3,
+  } as RepresentationEvent);
+  assert.match(approved!, /3 task\(s\)/);
 });
 
 test('Ibis hears of finds and of the parents decision, never the address', () => {

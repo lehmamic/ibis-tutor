@@ -7,6 +7,7 @@ import type { IUnitOfWorkParticipant } from './IUnitOfWork.ts';
 export interface ISessionRepository extends IUnitOfWorkParticipant {
   add(kidId: string, session: Session, id?: string): string;
   load(kidId: string, file: string): Promise<SessionRecord | null>;
+  ofPractice(kidId: string, id: string): Promise<SessionRecord | null>;
   recent(kidId: string, count: number): Promise<Session[]>;
   subjectsWithSessions(kidId: string): Promise<Set<string>>;
 }

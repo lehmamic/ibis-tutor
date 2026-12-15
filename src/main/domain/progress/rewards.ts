@@ -20,7 +20,8 @@ export type Reward = { total: number; parts: RewardPart[] };
 export type RewardFacts = {
   firstTry: number;
   secondTry: number;
-  progress?: Pick<LearningProgress, 'boxMoves' | 'newlySecure' | 'securedTopics'>;
+  progress?: Pick<LearningProgress, 'boxMoves' | 'newlySecure'>;
+  securedTopics?: number;
   overcomeBlocks?: number;
   stepsDone?: number;
 };
@@ -36,7 +37,7 @@ export function rewardOf(facts: RewardFacts): Reward {
     ['secondTry', counted(facts.secondTry)],
     ['boxUp', counted(facts.progress?.boxMoves)],
     ['secure', counted(facts.progress?.newlySecure)],
-    ['topic', counted(facts.progress?.securedTopics)],
+    ['topic', counted(facts.securedTopics)],
     ['block', counted(facts.overcomeBlocks)],
     ['step', counted(facts.stepsDone)],
   ];

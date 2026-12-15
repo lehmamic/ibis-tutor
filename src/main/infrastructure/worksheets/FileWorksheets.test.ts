@@ -21,7 +21,17 @@ const sheet = {
   status: 'created' as const,
 };
 const inFolder = (name: string) => fs.existsSync(path.join(kidFolder(KID), 'worksheets', name));
-const files = () => new FileWorksheets({ print: async () => Buffer.from('%PDF') });
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const files = (printed: string[] = []) =>
+  new FileWorksheets(
+    {
+      print: async (html) => {
+        printed.push(html);
+        return Buffer.from('%PDF');
+      },
+    },
+    { original: async (_kid, name) => (name === 'job-1-0.png' ? PNG : null) },
+  );
 
 test('the PDF and the photo are written only when the command saves', async () => {
   const store = files();
@@ -47,4 +57,32 @@ test('a command that fails before its save leaves no file', async () => {
 test('a file is added only inside a command', async () => {
   await assert.rejects(files().addPdf(KID, sheet, { subjectName: 'Französisch' }), /only inside a command/);
   assert.throws(() => files().addScan(KID, 'ws-1', 'a.jpg', new ArrayBuffer(1)), /only inside a command/);
+});
+
+test('a task that only has its crop from the sheet prints the crop', async () => {
+  const printed: string[] = [];
+  const store = files(printed);
+  const task = (id: string, original?: string) => ({
+    id,
+    subject: 'ma',
+    topic: 'Zahlenstrahl',
+    level: 2,
+    kind: 'number' as const,
+    question: ['Welche Zahl?'],
+    solutions: ['40'],
+    explain: '',
+    hint: '',
+    ...(original ? { original } : {}),
+  });
+  store.begin(KID);
+  await store.addPdf(
+    KID,
+    { ...sheet, id: 'ws-3', tasks: [task('t-1', 'job-1-0.png'), task('t-2', 'job-9-0.png')] },
+    {
+      subjectName: 'Mathe',
+    },
+  );
+  store.end(KID);
+  assert.equal(printed[0]!.split(PNG).length - 1, 1);
+  assert.match(printed[0]!, /alt="Abbildung aus dem Heft"/);
 });

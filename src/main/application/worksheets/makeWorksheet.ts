@@ -6,8 +6,10 @@ import { KidError } from '../../domain/KidError.ts';
 import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
+import { learnerFacts } from '../methods/learnerFacts.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
+import { withSheetArea } from './sheetArea.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 
 export const SHEET_ROUND = 10;
@@ -52,9 +54,16 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   const step = input.stepId ? goals.step(input.stepId)?.state : undefined;
   const goalId = goals.goal(step ? step.goalId : input.goalId)?.id;
   const round = nextRound(
-    { methods: deps.methods, topics, content, states: learning.states, today: deps.clock.today() },
+    {
+      methods: deps.methods,
+      topics,
+      content,
+      states: learning.states,
+      today: deps.clock.today(),
+      ...(await learnerFacts(deps, kidId, topics)),
+    },
     { subjectId: subject.id, scope, step, count: input.count ?? (input.test ? TEST_ROUND : SHEET_ROUND) },
-  ).map((item) => item.task);
+  ).items.map((item) => item.task);
   const tasks = withVariants(round, input.variants ?? [], subject);
   // Why the scope's one topic first: so a sheet and its step never disagree.
   const topic =
@@ -91,7 +100,7 @@ function withVariants(round: readonly Task[], variants: readonly SheetVariant[],
     const base = round.find((t) => t.id === v.baseTaskId && !t.wordId);
     if (!base)
       throw new Error(
-        `A variant needs a task of this sheet's round as its base: ${v.baseTaskId} is not in it. Call next_round with the same step, goal, topic or wholeSubject and the same count again.`,
+        `A variant needs a task of this sheet's round as its base: ${v.baseTaskId} is not in it. Call next_round with for sheet, the same step, goal, topic or wholeSubject and the same count again.`,
       );
     return {
       baseId: base.id,
@@ -108,7 +117,8 @@ function withVariants(round: readonly Task[], variants: readonly SheetVariant[],
   return [...round.map((t) => first.get(t.id) ?? t), ...more];
 }
 
-export async function sheetByRule(deps: WorksheetDeps, kidId: string, input: SheetByRule): Promise<Worksheet> {
+export async function sheetByRule(deps: WorksheetDeps, kidId: string, asked: SheetByRule): Promise<Worksheet> {
+  const input = await withSheetArea(deps, kidId, asked.subjectId, asked);
   if (input.topicId && !input.stepId) return topicSheet(deps, kidId, input.topicId, input.goalId);
   const [subjects, book, goals, content] = await Promise.all([
     deps.subjects.read(kidId),

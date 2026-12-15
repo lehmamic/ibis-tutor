@@ -2,7 +2,7 @@ import { register, type Registration } from '../../application/behaviors/createM
 import { ActInPracticeCommand, ActInPracticeCommandHandler } from '../../application/ibis/commands/ActInPractice.ts';
 import { AnswerIbisFormCommand, AnswerIbisFormCommandHandler } from '../../application/ibis/commands/AnswerIbisForm.ts';
 import { AskDaysCommand, AskDaysCommandHandler } from '../../application/ibis/commands/AskDays.ts';
-import { AskTopicsCommand, AskTopicsCommandHandler } from '../../application/ibis/commands/AskTopics.ts';
+import { AskSelfRatingCommand, AskSelfRatingCommandHandler } from '../../application/ibis/commands/AskSelfRating.ts';
 import { ChooseSubjectCommand, ChooseSubjectCommandHandler } from '../../application/ibis/commands/ChooseSubject.ts';
 import {
   CreateIbisWorksheetCommand,
@@ -47,6 +47,7 @@ import {
   GetPracticeRoundQueryHandler,
 } from '../../application/ibis/queries/GetPracticeRound.ts';
 import { GetTalkOverviewQuery, GetTalkOverviewQueryHandler } from '../../application/ibis/queries/GetTalkOverview.ts';
+import { GetTopicStateQuery, GetTopicStateQueryHandler } from '../../application/ibis/queries/GetTopicState.ts';
 import {
   ListIbisWorksheetsQuery,
   ListIbisWorksheetsQueryHandler,
@@ -62,7 +63,7 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(ActInPracticeCommand, new ActInPracticeCommandHandler(deps)),
     register(AnswerIbisFormCommand, new AnswerIbisFormCommandHandler(deps)),
     register(AskDaysCommand, new AskDaysCommandHandler(deps)),
-    register(AskTopicsCommand, new AskTopicsCommandHandler(deps)),
+    register(AskSelfRatingCommand, new AskSelfRatingCommandHandler(deps)),
     register(ProposeMethodCommand, new ProposeMethodCommandHandler(deps)),
     register(ProposeMissionCommand, new ProposeMissionCommandHandler(deps)),
     register(ChooseSubjectCommand, new ChooseSubjectCommandHandler(deps)),
@@ -87,6 +88,7 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(GetLearnerQuery, new GetLearnerQueryHandler(deps)),
     register(GetTalkOverviewQuery, new GetTalkOverviewQueryHandler(deps)),
     register(GetNextRoundQuery, new GetNextRoundQueryHandler(deps)),
+    register(GetTopicStateQuery, new GetTopicStateQueryHandler(deps)),
     register(ListIbisWorksheetsQuery, new ListIbisWorksheetsQueryHandler(deps)),
     register(ListPracticeTasksQuery, new ListPracticeTasksQueryHandler(deps)),
     register(GetPracticeRoundQuery, new GetPracticeRoundQueryHandler(deps)),

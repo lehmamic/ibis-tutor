@@ -49,6 +49,10 @@ export class InMemorySessionRepository implements ISessionRepository {
     return records.get(file) ?? null;
   }
 
+  ofPractice(kidId: string, id: string): Promise<SessionRecord | null> {
+    return this.load(kidId, `${id}.json`);
+  }
+
   async recent(_kidId: string, count: number): Promise<Session[]> {
     return copy(this.saved).reverse().slice(0, count);
   }

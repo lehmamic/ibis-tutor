@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { AnswerIbisFormCommand } from './AnswerIbisForm.ts';
-import { AskTopicsCommand } from './AskTopics.ts';
+import { AskSelfRatingCommand } from './AskSelfRating.ts';
 import { ProposeMissionCommand } from './ProposeMission.ts';
 
-const answer = { kind: 'topics' as const, goalId: 'g-1', levels: { 'tp-a': 'unsure' as const } };
+const answer = { kind: 'topics' as const, levels: { 'tp-a': 'unsure' as const } };
 
 test('an answer to the open topics form is saved and told to Ibis once', async () => {
   const w = ibisWorld();
-  await w.tool(AskTopicsCommand, { text: '', goalId: 'g-1' });
+  await w.tool(AskSelfRatingCommand, { text: '', goalId: 'g-1', topicIds: [] });
   assert.equal(await w.as('kid').send(AnswerIbisFormCommand, { kidId: KID, answer }), true);
   assert.deepEqual(
     w.host.answered.map((a) => a.answered),

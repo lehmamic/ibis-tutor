@@ -47,7 +47,13 @@ export const OLD_RULES: RewardRules = {
 export const NEW_RULES: RewardRules = {
   name: 'new',
   stars: ({ firstTry, secondTry, progress, stepDone }) =>
-    rewardOf({ firstTry, secondTry, progress, stepsDone: stepDone ? 1 : 0 }).total,
+    rewardOf({
+      firstTry,
+      secondTry,
+      progress,
+      securedTopics: progress.securedTopicIds.length,
+      stepsDone: stepDone ? 1 : 0,
+    }).total,
   level: (stars) => levelFromStars(stars).level,
 };
 

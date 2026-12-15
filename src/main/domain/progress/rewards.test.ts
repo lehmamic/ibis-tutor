@@ -17,7 +17,7 @@ test('the reward lists what brought the stars and adds them up', () => {
   const reward = rewardOf({
     firstTry: 7,
     secondTry: 2,
-    progress: { boxMoves: 3, newlySecure: 1, securedTopics: 0 },
+    progress: { boxMoves: 3, newlySecure: 1 },
     overcomeBlocks: 1,
     stepsDone: 1,
   });
@@ -35,7 +35,7 @@ test('the reward lists what brought the stars and adds them up', () => {
 test('a session gives 0 stars at least and the cap at most', () => {
   assert.deepEqual(rewardOf({ firstTry: -3, secondTry: Number.NaN }), { total: 0, parts: [] });
   assert.equal(
-    rewardOf({ firstTry: 0, secondTry: 0, progress: { boxMoves: 50, newlySecure: 0, securedTopics: 0 } }).total,
+    rewardOf({ firstTry: 0, secondTry: 0, progress: { boxMoves: 50, newlySecure: 0 } }).total,
     MAX_SESSION_STARS,
   );
 });

@@ -23,10 +23,33 @@ test('broken stars count as none', () => {
   assert.deepEqual(levelFromStars(-50), { level: 1, rest: 0, next: 180 });
 });
 
-test('the level never sinks below the floor; the rest starts again there', () => {
-  assert.deepEqual(levelFromStars(200, 5), { level: 5, rest: 0, next: 500 });
-  assert.deepEqual(levelFromStars(820, 2), { level: 4, rest: 40, next: 420 });
-  assert.deepEqual(levelFromStars(820, Number.NaN), { level: 4, rest: 40, next: 420 });
+test('the level never sinks below the floor; stars after the floor fill its bar and lift it', () => {
+  const floor = { level: 5, stars: 200 };
+  assert.deepEqual(levelFromStars(200, floor), { level: 5, rest: 0, next: 500 });
+  assert.deepEqual(levelFromStars(260, floor), { level: 5, rest: 60, next: 500 });
+  assert.deepEqual(levelFromStars(200 + 500 + 30, floor), { level: 6, rest: 30, next: 580 });
+  assert.deepEqual(levelFromStars(820, { level: 2, stars: 0 }), { level: 4, rest: 40, next: 420 });
+  assert.deepEqual(levelFromStars(820, { level: Number.NaN, stars: 0 }), { level: 4, rest: 40, next: 420 });
+});
+
+test('stars below the floor stars count as none above the floor', () => {
+  assert.deepEqual(levelFromStars(100, { level: 5, stars: 200 }), { level: 5, rest: 0, next: 500 });
+});
+
+test('the level in closed form equals adding level by level', () => {
+  const byLoop = (stars: number) => {
+    let level = 1;
+    let rest = stars;
+    while (rest >= starsForLevel(level)) rest -= starsForLevel(level++);
+    return { level, rest, next: starsForLevel(level) };
+  };
+  for (let stars = 0; stars <= 50_000; stars++) assert.deepEqual(levelFromStars(stars), byLoop(stars));
+});
+
+test('huge or broken stars return at once', () => {
+  assert.ok(levelFromStars(1e300).level > 1);
+  assert.ok(levelFromStars(Number.POSITIVE_INFINITY).level >= 1);
+  assert.ok(levelFromStars(1e300, { level: 3, stars: 0 }).level > 3);
 });
 
 test('the old rule gave a level every 400 stars', () => {

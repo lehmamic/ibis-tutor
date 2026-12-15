@@ -35,30 +35,32 @@ export function Today() {
                   : 'Heute ist nichts geplant.'}
             </Muted>
           </div>
-          {rewards && (
-            <Stats>
-              <Stat>
-                <b>
-                  <Icon of={Flame} size={20} /> {profile.streak}
-                </b>
-                <span>Tage am Stück</span>
-              </Stat>
-              <Stat>
-                <b>
-                  <Icon of={Star} size={20} /> Stufe {level}
-                </b>
-                <span>
-                  {rest}/{levelStars} Sterne
-                </span>
-              </Stat>
-              <Stat>
-                <b>
-                  <Icon of={Award} size={20} /> {profile.badges.length}
-                </b>
-                <span>Abzeichen</span>
-              </Stat>
-            </Stats>
-          )}
+          <Stats>
+            <Stat>
+              <b>
+                <Icon of={Flame} size={20} /> {profile.streak}
+              </b>
+              <span>Tage am Stück</span>
+            </Stat>
+            {rewards && (
+              <>
+                <Stat>
+                  <b>
+                    <Icon of={Star} size={20} /> Stufe {level}
+                  </b>
+                  <span>
+                    {rest}/{levelStars} Sterne
+                  </span>
+                </Stat>
+                <Stat>
+                  <b>
+                    <Icon of={Award} size={20} /> {profile.badges.length}
+                  </b>
+                  <span>Abzeichen</span>
+                </Stat>
+              </>
+            )}
+          </Stats>
         </Hello>
         {rewards && <Bar percent={(100 * rest) / levelStars} color="var(--orange)" />}
       </Sheet>

@@ -32,7 +32,11 @@ import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
 import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
+import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
+import { JsonLearningRecordRepository } from '../../src/main/infrastructure/persistence/JsonLearningRecordRepository.ts';
+import { JsonMissionRepository } from '../../src/main/infrastructure/persistence/JsonMissionRepository.ts';
+import { JsonSelfRatingRepository } from '../../src/main/infrastructure/persistence/JsonSelfRatingRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { StorageLockManager } from '../../src/main/infrastructure/persistence/StorageLockManager.ts';
@@ -67,7 +71,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
   const learning = new JsonLearningStateRepository();
   const sessions = new JsonSessionRepository();
   const content = new JsonContentRepository();
-  const files = new FileWorksheets({ print });
+  const files = new FileWorksheets({ print }, { original: async () => null });
   const afterCommit = new AfterCommitQueue({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   const deps: WorksheetDeps = {
     worksheets,
@@ -85,6 +89,10 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     progress,
     learning,
     methods: testMethods,
+    ratings: new JsonSelfRatingRepository(),
+    records: new JsonLearningRecordRepository(),
+    missions: new JsonMissionRepository(),
+    materials: new JsonMaterialRepository(jobs),
     sessions,
     content,
     jobs,

@@ -83,7 +83,9 @@ export type RepresentationTemplate = {
 export type ParamValue = number | string | readonly number[];
 export type ParamValues = Readonly<Record<string, ParamValue>>;
 
-export type Representation = { template: RepresentationTemplate; values: ParamValues };
+export type RepresentationSource = { id: string; version: number };
+
+export type Representation = { template: RepresentationTemplate; values: ParamValues; source?: RepresentationSource };
 
 export type XY = readonly [number, number];
 export type PrimStyle = { stroke: Color; fill: Color; width: number; dash: boolean };
@@ -144,3 +146,17 @@ export type KidField = {
 };
 
 export type KidScene = { size: XY; alt: string; items: readonly Primitive[]; fields: readonly KidField[] };
+
+export type RepresentationStats = {
+  templates: {
+    id: string;
+    name: string;
+    versions: number;
+    pending: number;
+    tasks: number;
+    reports: number;
+  }[];
+  fallbacks: number;
+  traced: number;
+  unlinked: number;
+};

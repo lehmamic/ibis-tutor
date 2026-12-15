@@ -221,7 +221,7 @@ test("the kid's time per day and how well it knows the topics are saved", async 
     },
     'kid',
   );
-  const [family, owns] = goal.scope.topicIds;
+  assert.equal(goal.scope.topicIds.length, 2);
   await learning.takeEvents(KID);
   const day = schoolDay(2),
     later = schoolDay(4);
@@ -231,10 +231,7 @@ test("the kid's time per day and how well it knows the topics are saved", async 
     goals.planGoal(KID, goal.id, [{ date: day, minutes: 15, kind: 'practice', title: 'Üben' }]),
     /no time/,
   );
-  const levels = await goals.setTopicLevels(KID, goal.id, { [family]: 'known', [owns]: 'new', Fremd: 'new' }, 'kid');
-  assert.deepEqual(levels, { [family]: 'known', [owns]: 'new' });
-  const overview = (await goals.goalsOverview(KID)) as { goals: { topicLevels: object }[]; dayTimes: object };
-  assert.deepEqual(overview.goals[0].topicLevels, levels);
+  const overview = await goals.goalsOverview(KID);
   assert.deepEqual(overview.dayTimes, { [day]: 0, [later]: 40 });
 });
 

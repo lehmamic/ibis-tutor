@@ -199,10 +199,10 @@ function failOnce(participant: { commit: (kidId: string) => Promise<void> }): vo
 }
 
 const BOX_UP_STARS = STARS.firstTry + STARS.boxUp;
-const RERUN_STARS = { progress: BOX_UP_STARS, learning: BOX_UP_STARS, practices: STARS.firstTry };
 
 const countedOnce = (w: Awaited<ReturnType<typeof flashcardsAnsweredRight>>) => {
   assert.equal(w.record.sessions.length, 1);
+  assert.equal(w.record.sessions[0].stars, BOX_UP_STARS, 'the stored session keeps its stars');
   assert.equal(w.progress.profile.stars, BOX_UP_STARS);
   assert.equal(w.record.content.states.w1.box, 3);
 };
@@ -215,7 +215,7 @@ for (const part of ['progress', 'learning', 'practices'] as const)
     assert.equal(w.record.sessions.length, 1, 'the session was written before the failure');
     assert.equal(w.practices.files.size, 1, 'the practice is still open');
     const again = await w.send(FinishPracticeCommand, { kidId: KID });
-    assert.deepEqual([again?.right, again?.total, again?.stars], [1, 1, RERUN_STARS[part]]);
+    assert.deepEqual([again?.right, again?.total, again?.stars], [1, 1, BOX_UP_STARS]);
     countedOnce(w);
     assert.equal(w.practices.files.size, 0);
   });

@@ -3,11 +3,14 @@ import { z } from 'zod';
 import type { PracticeView } from '../../../../shared/views/practice.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
+import { choseNothing } from '../../../domain/practice/practiceArea.ts';
 import { resolvePracticeStart, SUBJECT_GONE } from '../../../domain/practice/practiceStart.ts';
 import type { PracticeContent } from '../../abstractions/IPracticeRecord.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { learnerFacts } from '../../methods/learnerFacts.ts';
 import { nextRound } from '../../methods/nextRound.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
+import { defaultArea } from '../defaultArea.ts';
 import { finishOpenPractice } from '../finishPractice.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
 import { practiceView } from '../view.ts';
@@ -45,19 +48,25 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
       this.deps.goals.read(kidId),
       this.deps.record.read(kidId),
     ]);
-    const start = resolvePracticeStart(input, { book, goals, subjects: content.subjects });
+    const area =
+      input.subjectId && choseNothing(input)
+        ? await defaultArea(this.deps, kidId, input.subjectId, mode === 'flashcards' ? 'flashcards' : 'alone', content)
+        : undefined;
+    const start = resolvePracticeStart({ ...input, ...area }, { book, goals, subjects: content.subjects });
     if (!start.subject) throw new KidError(SUBJECT_GONE);
     const { scope, step } = start;
     const finished = await finishOpenPractice(this.deps, kidId, 'alone');
     const fresh = finished ? await this.afterFinish(kidId, content) : content;
     const { subject } = start;
-    const round = nextRound(
+    const topics = book.list();
+    const { items: round } = nextRound(
       {
         methods: this.deps.methods,
-        topics: book.list(),
+        topics,
         content: fresh,
         states: fresh.states,
         today: this.deps.clock.today(),
+        ...(await learnerFacts(this.deps, kidId, topics)),
       },
       {
         subjectId: subject.id,
@@ -65,6 +74,7 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
         step: step?.state,
         only: mode === 'flashcards' ? 'word' : 'task',
         count: mode === 'flashcards' ? FLASHCARDS : ROUND,
+        topicAlone: !!start.topic && !step && !start.goalId && !input.wholeSubject,
       },
     );
     if (!round.length) return null;
