@@ -39,7 +39,7 @@ async function setUp() {
     created: '2026-01-01',
   });
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
   ]);
   await storage.writeKidFile(KID, 'appointments.json', []);
   await storage.writeKidFile(KID, 'goals.json', []);
@@ -238,8 +238,8 @@ test("the kid's time per day and how well it knows the topics are saved", async 
 test("a goal on topics: the fixed rule spreads them over the practice steps, other subjects' topics are refused", async () => {
   await setUp();
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
-    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', material: 0 },
   ]);
   await storage.writeKidFile(KID, 'topics.json', [
     { id: 'tp-1', subject: 'fr', name: 'Unité 1', status: 'active', created: '2026-12-01' },
@@ -398,8 +398,8 @@ test('a typed name of a topic the goal has already counts once, also at the limi
 test('a step opened again belongs to its goal as it is now: subject and topic follow', async () => {
   await setUp();
   await storage.writeKidFile(KID, 'subjects.json', [
-    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
-    { id: 'ma', name: 'Mathe', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
+    { id: 'ma', name: 'Mathe', color: '#1f4fd1', book: '', material: 0 },
   ]);
   await storage.writeKidFile(KID, 'topics.json', [
     { id: 'tp-a', subject: 'fr', name: 'Unité 1', status: 'active', created: '2026-01-01' },

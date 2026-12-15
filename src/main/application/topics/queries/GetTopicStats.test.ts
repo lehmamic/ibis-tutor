@@ -28,7 +28,6 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
     name: 'Französisch',
     color: '',
     book: '',
-    stumblingBlocks: ['Akzent'],
     material: 1,
   });
   w.content.jobs[0].result = {
@@ -83,7 +82,14 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
   assert.equal(a.band, 'weak');
   assert.deepEqual(a.state, { method: 'Karteikasten', total: 3, practised: 2, due: 1, secure: 1 });
   assert.equal(a.makingExercises, false);
-  assert.deepEqual(a.blocks.fromSheets, ['Akzent'], 'only blocks still current in the subject');
+  assert.deepEqual(
+    a.blocks.map((b) => [b.label, b.source]),
+    [
+      ['Akzent', 'sheet'],
+      ['Old', 'sheet'],
+    ],
+    'the blocks of the approved sheet belong to its topic',
+  );
   assert.equal(stats['tp-rest'].current, false, 'nobody touched it for weeks');
   assert.deepEqual(
     Object.keys(stats).filter((id) => stats[id].tile),

@@ -100,7 +100,6 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
           book: '',
           material: 0,
           ...s,
-          stumblingBlocks: textList(s.stumblingBlocks),
         }) as unknown as KidFiles['subjects.json'][number],
     ),
   'topics.json': (v) =>

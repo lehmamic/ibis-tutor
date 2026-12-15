@@ -4,6 +4,7 @@ import { isNarrowed, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, ScopeItem } from '../../domain/topics/types.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
+import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -23,6 +24,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
     missionBriefs(deps.workspace, kidId),
   ]);
   const topics = book.list();
+  const blocks = await loadTopicBlocks(deps, kidId, { topics, content, subjects: subjects.list() });
   const goals = goalBook.goals.map((g) => g.state);
   const { subjectId } = practice.info;
   const scope = practice.scope;
@@ -39,7 +41,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
       return {
         id: s.id,
         name: s.name,
-        stumblingBlocks: s.stumblingBlocks,
+        stumblingBlocks: subjectBlocks(blocks, topics, s.id),
         ...briefs[s.id],
         tasks: own.tasks.length,
         words: own.words.length,

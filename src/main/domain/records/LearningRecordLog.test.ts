@@ -35,6 +35,21 @@ test('a record supersedes an active one of the same subject; nothing is deleted'
   assert.throws(() => log.add(understood, 'ibis', 'd3', 9), /Unknown learning record LR-0009/);
 });
 
+test('a «wobbling» record replaces a secure one and is never written alone', () => {
+  const log = LearningRecordLog.restore('kim', []);
+  log.add(understood, 'ibis', 'd1');
+  const wobbling = { ...understood, kind: 'wobbling' as const, title: 'Wackelt wieder', text: 'Le und la wackeln.' };
+  assert.throws(() => log.add(wobbling, 'ibis', 'd2'), /send supersedes/);
+  assert.equal(log.add(wobbling, 'ibis', 'd2', 1).kind, 'wobbling');
+  assert.deepEqual(
+    log.list().map((r) => [r.kind, r.supersededBy]),
+    [
+      ['understood', 2],
+      ['wobbling', undefined],
+    ],
+  );
+});
+
 test('only the app writes missionChanged, and a record needs a title and a text', () => {
   const log = LearningRecordLog.restore('kim', []);
   assert.throws(() => log.add({ ...understood, kind: 'missionChanged' }, 'ibis', 'd1'), /written by the app/);

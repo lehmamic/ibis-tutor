@@ -20,7 +20,6 @@ test('adding a subject raises SubjectAdded; a name that is there already is an e
     name: 'Mathe',
     color: '#abcdef',
     book: 'Mathbuch',
-    stumblingBlocks: [],
     material: 0,
   });
   const events = l.takeEvents();
@@ -49,22 +48,19 @@ test('find or make: the subject of that name, else a new one with an id from the
   assert.deepEqual(l.takeEvents(), [], 'material tells about itself');
 });
 
-test('approved material counts in its subject and brings its stumbling blocks first, at most six', () => {
-  const l = list(subject('fr', 'Französisch', { stumblingBlocks: ['a', 'b', 'c', 'd', 'e'] }));
-  l.materialArrived('fr', ['x', 'a']);
-  assert.deepEqual(
-    l.byId('fr'),
-    subject('fr', 'Französisch', { material: 1, stumblingBlocks: ['x', 'a', 'b', 'c', 'd', 'e'] }),
-  );
-  l.materialArrived('nope', ['y']);
+test('approved material counts in its subject', () => {
+  const l = list(subject('fr', 'Französisch'));
+  l.materialArrived('fr');
+  assert.deepEqual(l.byId('fr'), subject('fr', 'Französisch', { material: 1 }));
+  l.materialArrived('nope');
   assert.equal(l.list().length, 1);
 });
 
-test('material that leaves takes its count and its blocks along, but blocks other material gives too stay', () => {
-  const l = list(subject('fr', 'Französisch', { material: 2, stumblingBlocks: ['a', 'b'] }), subject('ma', 'Mathe'));
-  assert.equal(l.materialLeft('fr', 'ma', ['a', 'b'], new Set(['b'])), undefined);
-  assert.deepEqual(l.byId('fr'), subject('fr', 'Französisch', { material: 1, stumblingBlocks: ['b'] }));
-  assert.deepEqual(l.byId('ma'), subject('ma', 'Mathe', { material: 1, stumblingBlocks: ['a', 'b'] }));
+test('material that leaves takes its count along to the new subject', () => {
+  const l = list(subject('fr', 'Französisch', { material: 2 }), subject('ma', 'Mathe'));
+  assert.equal(l.materialLeft('fr', 'ma'), undefined);
+  assert.deepEqual(l.byId('fr'), subject('fr', 'Französisch', { material: 1 }));
+  assert.deepEqual(l.byId('ma'), subject('ma', 'Mathe', { material: 1 }));
 });
 
 test('a subject made for material may go away once its last material left; one the kid made never', () => {
@@ -73,8 +69,8 @@ test('a subject made for material may go away once its last material left; one t
     subject('fr', 'Französisch', { material: 1 }),
     subject('ma', 'Mathe'),
   );
-  assert.equal(l.materialLeft('nmg', 'ma', [], new Set())?.id, 'nmg');
-  assert.equal(l.materialLeft('fr', 'ma', [], new Set()), undefined);
+  assert.equal(l.materialLeft('nmg', 'ma')?.id, 'nmg');
+  assert.equal(l.materialLeft('fr', 'ma'), undefined);
   l.remove('nmg');
   assert.deepEqual(
     l.list().map((s) => s.id),

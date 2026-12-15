@@ -38,7 +38,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
+  { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', material: 0 },
 ]);
 await storage.writeKidFile(
   KID,

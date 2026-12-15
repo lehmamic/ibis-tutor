@@ -55,6 +55,8 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     const { reward, facts } = await learnAndReward(this.deps, kidId, content, {
       tasks: session.tasks,
       session: sheetId,
+      subject: session.subject,
+      date: session.date,
       firstTry: session.correct,
       secondTry: 0,
       stepsDone: step?.isOpen ? 1 : 0,

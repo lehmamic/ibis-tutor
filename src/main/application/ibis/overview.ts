@@ -5,6 +5,7 @@ import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
+import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -45,6 +46,7 @@ export async function talkOverview(
       missionBriefs(deps.workspace, kidId),
     ]);
   const topics = book.list();
+  const blocks = await loadTopicBlocks(deps, kidId, { topics, content, subjects: subjects.list() });
   const printed = sheetContent(content);
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
@@ -66,7 +68,7 @@ export async function talkOverview(
         tasks: content.tasks.filter((t) => t.subject === s.id),
         words: content.words.filter((w) => w.subject === s.id),
       }),
-      stumblingBlocks: s.stumblingBlocks,
+      stumblingBlocks: subjectBlocks(blocks, topics, s.id),
       ...briefs[s.id],
       topics: liveTopics(topics)
         .filter((t) => t.subject === s.id)

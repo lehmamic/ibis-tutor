@@ -97,6 +97,8 @@ export async function finishPractice(
     const { reward: fresh, facts } = await learnAndReward(deps, kidId, content, {
       tasks: session.tasks,
       session: sessionId,
+      subject: session.subject,
+      date: session.date,
       ...practice.answerCounts,
       stepsDone,
       stored: !!stored,

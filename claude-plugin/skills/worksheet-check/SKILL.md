@@ -38,6 +38,7 @@ The app has judged the sheet and sends you only the maths tasks that are **wrong
 4. If several explanations lead to the number and nothing decides between them, use `label: "other"` and say in `step` what you can see. A guess presented as a finding sends the kid to practise the wrong thing.
 
 `label` is one of: `placeValue`, `regrouping` (carrying and borrowing), `counting`, `operation` (wrong operation), `unequalParts` (unequal parts of a fraction), `units`, `division` (sharing and measuring mixed up), `wordProblem` (text misunderstood), `facts` (times tables), `rounding`, `misread` (task misread), `other`. `step` (the first wrong step) and `correction` (the smallest correction, optional) are one short German sentence each, Swiss spelling (ss).
+The label is what the app counts: the same label 3 times on 2 days in a topic makes a stumbling block of that topic, so a wrong label sends the kid to practise the wrong thing for days. Choose the label of the first wrong step, never of a later follow-up error.
 
 Answer with JSON only:
 

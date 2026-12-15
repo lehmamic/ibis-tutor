@@ -107,6 +107,19 @@
         "No entry is about the right tasks 1 and 4",
         "Every new maths task has a check"
       ]
+    },
+    {
+      "id": 9,
+      "name": "sheet-blocks-belong-to-the-topic-form-slips-are-none",
+      "prompt": "Subjects: [{\"id\":\"fr\",\"name\":\"Französisch\"}]. Topics: [{\"id\":\"tp-fr-2\",\"subject\":\"fr\",\"name\":\"Unité 2\"},{\"id\":\"tp-fr-3\",\"subject\":\"fr\",\"name\":\"Unité 3\"}]. Goals: []. The kid chose subject fr and topic tp-fr-2. File: material/2-1~blatt.md (a transcription that stands for the photo of a filled-in sheet; treat it like one).",
+      "expected_output": "kind worksheet for topic tp-fr-2. stumblingBlocks names the plural pattern of compound nouns (grand-pères instead of grands-pères, 3 times) as a pattern of this topic. The form slips (soeur instead of sœur, the missing capital and full stop in task 6) are no stumbling blocks.",
+      "files": ["evals/files/2-1~blatt.md"],
+      "assertions": [
+        "kind is worksheet and the material's topic is tp-fr-2",
+        "stumblingBlocks has an entry about the plural of compound nouns (grands-pères, grands-mères, grands-parents)",
+        "No entry of stumblingBlocks is about oe instead of œ, a capital letter at the start of a sentence, or a full stop",
+        "No entry of stumblingBlocks names only the subject (e.g. «Französisch») instead of a pattern"
+      ]
     }
   ]
 }

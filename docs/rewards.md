@@ -15,7 +15,7 @@ This document states how the child earns **Sterne** (stars), reaches a **Stufe**
 | Level thresholds, level floor | `src/main/domain/progress/level.ts` |
 | Badges | `src/main/domain/progress/badges.ts`, `Progress.record` |
 | Progress facts of a round | `LearningStates.record` in `src/main/domain/methods/LearningStates.ts` |
-| Stumbling block overcome | `overcomeBlocks` in `src/main/domain/progress/stumblingBlocks.ts` |
+| Stumbling block overcome | `topicStumblingBlocks` in `src/main/domain/methods/stumblingBlocks.ts`, `clearedBlockKeys` in `learnAndReward.ts` |
 | Counting at the end of a practice, a sheet check or a clarification | `src/main/application/methods/learnAndReward.ts` |
 | Simulation and targets | `src/main/domain/progress/rewardSimulation.ts`, `rewardSimulation.test.ts` |
 | Replay of a real data folder | `scripts/simulate-rewards.ts` |
@@ -36,7 +36,8 @@ This document states how the child earns **Sterne** (stars), reaches a **Stufe**
 
 - A mistake never costs a star.
 - An item remembers the highest box it reached (`top` in `learning.json`); climbing back after a mistake is no new progress. Why: relearning and repeating known items would otherwise pay again and again.
-- A stumbling block is a mistake tag with at least 2 wrong answers that carry an item id; it counts as overcome when every item it was wrong on is in box 3 or higher. The profile keeps the overcome tags (`overcomeBlocks`), so the stars and the badge come once.
+- A stumbling block is overcome when it is cleared by the topic rule (`topicStumblingBlocks`: a block forms after 3 mistakes with the same label on 2 days and clears after 5 right answers in a row). The profile keeps each overcome block as `<topicId>:<label>` (`overcomeBlocks`), so the stars and the badge come once per topic and label.
+- Why one rule: the reward and the learning record «misconception corrected» follow the same block, so the child is never rewarded for a block that never formed.
 - Answers during a practice show only the answer stars; the end screen lists every part of the reward (`Reward.parts`).
 - A finish that was cut off and runs again finds the answers already in the learning state and gives only the answer stars for that run. The profile counts each session once (`countedSessions`).
 

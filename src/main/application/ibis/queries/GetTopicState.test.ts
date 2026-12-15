@@ -23,6 +23,7 @@ test('the state of a topic names its phase, its counts, and what the kid got rig
   const w = ibisWorld();
   w.record.sessions.push(
     session(addDays(TODAY, -20), [answer('a1', true), answer('a2', false, 'Akzent')]),
+    session(addDays(TODAY, -10), [answer('a2', false, 'Akzent'), answer('a2', false, 'Akzent')]),
     session(addDays(TODAY, -2), [answer('a1', false), answer('a2', true), answer('w-a~v1', true)]),
   );
   w.record.content.states = { a1: { box: 1, streak: 0, last: TODAY, missed: true } };
@@ -39,7 +40,9 @@ test('the state of a topic names its phase, its counts, and what the kid got rig
   );
   assert.deepEqual(state.firstTry.sort(), ['a1', 'w-a'], 'a variant counts for its base, a later right answer not');
   assert.deepEqual(state.recent, { right: 2, total: 3 });
-  assert.deepEqual(state.blocks, [{ tag: 'Akzent', n: 1 }]);
+  assert.deepEqual(state.blocks, [
+    { label: 'Akzent', source: 'practice', n: 3, days: 2, since: addDays(TODAY, -10), stuck: false },
+  ]);
   assert.equal(state.selfRating, null);
 });
 

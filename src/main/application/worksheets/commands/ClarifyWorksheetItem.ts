@@ -36,6 +36,8 @@ export class ClarifyWorksheetItemCommandHandler implements RequestHandler<Input,
     const { reward, facts } = await learnAndReward(this.deps, kidId, content, {
       tasks: [task],
       session: `${sheet.state.id}#${n}`,
+      subject: sheet.state.subject,
+      date: this.deps.clock.now(),
       firstTry: correct ? 1 : 0,
       secondTry: 0,
       stepsDone: 0,

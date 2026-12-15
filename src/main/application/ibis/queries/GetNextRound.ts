@@ -76,7 +76,7 @@ export class GetNextRoundQueryHandler implements RequestHandler<Input, ListedRou
         content,
         states: content.states,
         today: this.deps.clock.today(),
-        ...(await learnerFacts(this.deps, kidId, topics)),
+        ...(await learnerFacts(this.deps, kidId, topics, { content, subjects: content.subjects })),
       },
       {
         subjectId: subject,

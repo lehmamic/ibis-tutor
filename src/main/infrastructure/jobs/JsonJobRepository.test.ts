@@ -71,7 +71,7 @@ test('loadAll gives the jobs added in the open command, newest first, once each'
 
 test('an open job forgets a subject removed in the same command, while queries keep the saved subjects', async () => {
   const kid = 'kim-subject-gone';
-  const fr = { id: 'fr', name: 'Französisch', color: '', book: '', level: 1, stumblingBlocks: [], material: 0 };
+  const fr = { id: 'fr', name: 'Französisch', color: '', book: '', level: 1, material: 0 };
   await storage.writeKidFile(kid, 'subjects.json', [fr]);
   await saveJob(kid, job('job-3', { subjectId: 'fr', subject: 'Französisch', status: 'waiting' }));
   const subjects = new JsonSubjectRepository();

@@ -60,7 +60,7 @@ export type Note = {
   updated: string;
 };
 
-export type RecordKind = 'understood' | 'priorKnowledge' | 'misconceptionCorrected' | 'missionChanged';
+export type RecordKind = 'understood' | 'priorKnowledge' | 'misconceptionCorrected' | 'wobbling' | 'missionChanged';
 
 export type LearningRecord = {
   number: number;

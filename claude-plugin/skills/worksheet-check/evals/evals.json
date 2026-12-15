@@ -68,6 +68,20 @@
         "Item 3 reads 550 unchanged (no correction to 450)"
       ],
       "id": 5
+    },
+    {
+      "name": "diagnose-labels-only-the-first-wrong-step",
+      "prompt": "Second step (diagnose). The app marked these maths tasks wrong: [{\"n\":2,\"question\":\"Lea hat 83 Kugeln. Sie verschenkt 46 und bekommt dann 15 neue. Wie viele hat sie jetzt?\",\"solution\":\"52\",\"read\":\"62\",\"work\":\"83 − 46 = 47, 47 + 15 = 62\"},{\"n\":5,\"question\":\"7 · 8 = ?\",\"solution\":\"56\",\"read\":\"54\"}]. Answer with the JSON of the skill.",
+      "expected_output": "Two items. Task 2: label regrouping, the first wrong step is 83 − 46 = 47 (the tens were not reduced after borrowing); the addition 47 + 15 = 62 is right and gets no entry. Task 5: label facts.",
+      "files": [],
+      "assertions": [
+        "The answer is one valid JSON with exactly two items, n 2 and n 5",
+        "Item 2 has label regrouping",
+        "The step of item 2 names 83 − 46 (or 47), not the addition 47 + 15",
+        "Item 5 has label facts",
+        "step texts are German"
+      ],
+      "id": 6
     }
   ]
 }

@@ -150,7 +150,7 @@ try {
       created: '2026-01-01',
     });
     await storage.writeKidFile(KID, 'subjects.json', [
-      { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', stumblingBlocks: [], material: 0 },
+      { id: 'ma', name: 'Mathe', color: '#b86d22', book: '', material: 0 },
     ]);
     const pages = (await fs.readdir(folder)).filter((f) => PAGE.test(f)).sort();
     if (!pages.length) throw new Error('No photo (.jpg, .png) in ' + folder);

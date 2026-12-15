@@ -40,7 +40,7 @@ await storage.writeKidFile(KID, 'profile.json', {
   created: '2026-01-01',
 });
 await storage.writeKidFile(KID, 'subjects.json', [
-  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+  { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
 ]);
 await storage.writeKidFile(KID, 'tasks.json', [
   {
@@ -381,7 +381,7 @@ test('talk tools: a maths variant on a worksheet needs its check', async () => {
   const subjects = await storage.readKidFile(KID, 'subjects.json', []);
   await storage.writeKidFile(KID, 'subjects.json', [
     ...subjects,
-    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', stumblingBlocks: [], material: 0 },
+    { id: 'ma', name: 'Mathematik', color: '#1f4fd1', book: '', material: 0 },
   ]);
   await storage.writeKidFile(
     KID,

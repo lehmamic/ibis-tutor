@@ -42,7 +42,7 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
     ]);
     const topics = book.list();
     const asked = askedTopics(topics, goals, args);
-    const facts = await learnerFacts(this.deps, kidId, topics);
+    const facts = await learnerFacts(this.deps, kidId, topics, { content, subjects: content.subjects });
     const source = {
       methods: this.deps.methods,
       topics,

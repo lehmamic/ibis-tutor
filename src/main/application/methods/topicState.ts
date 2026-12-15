@@ -3,8 +3,8 @@ import type { Task, Word } from '../../domain/content/types.ts';
 import type { Session } from '../../domain/kids/types.ts';
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import { type LearningPhase, PHASE_LABELS, topicPhase } from '../../domain/methods/phase.ts';
+import { baseItemId, type StumblingBlock } from '../../domain/methods/stumblingBlocks.ts';
 import type { ItemStates } from '../../domain/methods/types.ts';
-import { practiceBlocks, SHOWN_PRACTICE_BLOCKS } from '../../domain/progress/stumblingBlocks.ts';
 import { MAX_RECORD_ITEMS } from '../../domain/records/LearningRecordLog.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { SelfRating, TopicProps } from '../../domain/topics/types.ts';
@@ -24,7 +24,7 @@ export type TopicState = {
   neverPractised: number;
   due: number;
   secure: number;
-  blocks: { tag: string; n: number }[];
+  blocks: Omit<StumblingBlock, 'itemIds'>[];
   selfRating: (SelfRating & { counts: boolean }) | null;
   recent: { right: number; total: number };
   firstTry: string[];
@@ -39,16 +39,9 @@ export type TopicStateSource = {
   sessions: readonly Session[];
   ratings: Readonly<Record<string, SelfRating>>;
   known: ReadonlySet<string>;
+  blocks: ReadonlyMap<string, { active: readonly StumblingBlock[] }>;
   today: string;
 };
-
-// Why 30: the topic page counts stumbling blocks over the same last sessions (topicActivity).
-const BLOCK_SESSIONS = 30;
-
-const latest = (sessions: readonly Session[]) =>
-  [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, BLOCK_SESSIONS);
-
-const baseOf = (id: string): string => id.replace(/~[vw]\d+$/, '');
 
 type Answer = { id: string; correct: boolean; date: string };
 
@@ -58,7 +51,7 @@ function answersInOrder(sessions: readonly Session[]): Answer[] {
     .flatMap((s) =>
       s.tasks.flatMap((t) => {
         const id = t.wordId ?? t.taskId;
-        return id ? [{ id: baseOf(id), correct: t.correct, date: s.date.slice(0, 10) }] : [];
+        return id ? [{ id: baseItemId(id), correct: t.correct, date: s.date.slice(0, 10) }] : [];
       }),
     );
 }
@@ -89,11 +82,7 @@ export function topicState(source: TopicStateSource, topic: TopicProps): TopicSt
     neverPractised: summary.total - summary.practised,
     due: summary.due,
     secure: summary.secure,
-    blocks: practiceBlocks(latest(source.sessions), {
-      subjectId: topic.subject,
-      counts: (id) => ids.has(baseOf(id)),
-      limit: SHOWN_PRACTICE_BLOCKS,
-    }),
+    blocks: (source.blocks.get(topic.id)?.active ?? []).map(({ itemIds: _, ...block }) => block),
     selfRating: rating ? { ...rating, counts: summary.practised === 0 } : null,
     recent: { right: lastWeek.filter((a) => a.correct).length, total: lastWeek.length },
     firstTry: [...first]

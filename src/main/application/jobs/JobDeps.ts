@@ -1,3 +1,4 @@
+import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
@@ -7,6 +8,7 @@ import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IJobs } from '../abstractions/IJobs.ts';
 import type { IKidStore } from '../abstractions/IKidStore.ts';
+import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
@@ -34,6 +36,8 @@ export type JobDeps = {
   images: Pick<IFigureImages, 'crop'>;
   profiles: Pick<IProfileRepository, 'read'>;
   sessions: Pick<ISessionRepository, 'recent'>;
+  learning: Pick<ILearningStateRepository, 'read'>;
+  methods: MethodToolbox;
   sources: ISourceNotesRepository;
   mode: IAppMode;
   clock: IClock;

@@ -255,6 +255,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     images,
     profiles,
     sessions,
+    learning,
+    methods: practiceDeps.methods,
     sources: sourceNotes,
     mode: appMode,
     clock: world.deps.clock,

@@ -49,7 +49,6 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
       id: s,
       ...SUBJECT_TEMPLATES[s],
       book: '',
-      stumblingBlocks: [],
       material: 0,
     }));
     await this.deps.profiles.create(profile);

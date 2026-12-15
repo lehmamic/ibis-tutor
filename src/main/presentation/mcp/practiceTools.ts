@@ -35,7 +35,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'get_learner',
-    "The kid's profile, subjects (stumbling blocks, mission in one sentence, open gaps, number of tasks and words, and learning: how many of them are practised, due and secure), exams in the next 4 weeks and the last sessions. Call it first.",
+    "The kid's profile, subjects (stumbling blocks per topic with stuck, mission in one sentence, open gaps, number of tasks and words, and learning: how many of them are practised, due and secure), exams in the next 4 weeks and the last sessions. Call it first.",
     getLearnerArgs,
     (args) => ibis.send(GetLearnerQuery, { ...own, args }),
   );
@@ -63,7 +63,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'get_topic_state',
-    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), stumbling blocks, selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
+    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), blocks (stumbling blocks of the topic: label, source practice or sheet, n mistakes on days, since, stuck: true when the block stays despite practice, then explain it another way instead of more of the same; a block forms when the same label comes 3 times on 2 days and goes after 5 right answers in a row; only in the phase consolidate the rounds start with its items), selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
     topicStateArgs,
     (args) => ibis.send(GetTopicStateQuery, { ...own, args }),
   );
@@ -98,7 +98,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'record_diagnosis',
-    'Only maths, after a wrong answer: keep the first wrong step. label: placeValue, regrouping, counting, operation (wrong operation), unequalParts (unequal parts of a fraction), units, division (sharing and measuring mixed up), wordProblem (text misunderstood), facts (times tables), rounding, misread (task misread), other. step: the first wrong step, in German, as the kid did it. correction: the smallest correction. shownId: an earlier task; without it the task on the screen. The kid does not see it; the label goes to the stumbling blocks. A second call for the same answer replaces the first.',
+    'Only maths, after a wrong answer: keep the first wrong step. label: placeValue, regrouping, counting, operation (wrong operation), unequalParts (unequal parts of a fraction), units, division (sharing and measuring mixed up), wordProblem (text misunderstood), facts (times tables), rounding, misread (task misread), other. step: the first wrong step, in German, as the kid did it. correction: the smallest correction. shownId: an earlier task; without it the task on the screen. The kid does not see it; the label counts for the stumbling blocks of the topic (3 times on 2 days make one). A second call for the same answer replaces the first.',
     recordDiagnosisArgs,
     (args) => ibis.send(RecordDiagnosisCommand, { ...own, args }),
   );
@@ -112,7 +112,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'finish_session',
-    'End the session: saves stars and results and shows the end screen. summary: 2–3 sentences for the parents. adultNote (only the parents see it, German, each part optional, one sentence): misconception: what the kid probably believes; picture: the figure that helped or would help; question: one question the parents can ask at home.',
+    'End the session: saves stars and results and shows the end screen. The result may list learning record suggestions of the app; the talk after the practice writes them, so stop after it. summary: 2–3 sentences for the parents. adultNote (only the parents see it, German, each part optional, one sentence): misconception: what the kid probably believes; picture: the figure that helped or would help; question: one question the parents can ask at home.',
     finishSessionArgs,
     (args) => ibis.send(FinishSessionCommand, { ...own, args }),
   );
@@ -133,7 +133,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'add_learning_record',
-    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    'Write a learning record only with evidence, best from a suggestion of the app (after a practice) with its evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right), wobbling (was secure, wobbles again; only with supersedes, from a supersede suggestion). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
     addLearningRecordArgs,
     (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
   );

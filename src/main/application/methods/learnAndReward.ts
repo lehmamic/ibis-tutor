@@ -1,27 +1,36 @@
 import type { SessionTask } from '../../domain/kids/types.ts';
 import type { LearningFacts } from '../../domain/progress/Progress.ts';
 import { type Reward, rewardOf } from '../../domain/progress/rewards.ts';
-import { overcomeBlocks } from '../../domain/progress/stumblingBlocks.ts';
+import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
+import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { LearningContent } from './learningItems.ts';
 import { recordAnswers, type RecordDeps } from './recordAnswers.ts';
-
-export const BLOCK_SESSIONS = 200;
+import { BLOCK_HISTORY_SESSIONS, type TopicBlocks, topicBlocks } from './topicBlocks.ts';
 
 export type RewardDeps = RecordDeps & {
   sessions: Pick<ISessionRepository, 'recent'>;
   progress: Pick<IProgressRepository, 'load'>;
+  subjects: Pick<ISubjectRepository, 'read'>;
+  jobs: Pick<IJobRepository, 'readAll'>;
 };
 
 export type LearnedRound = {
   tasks: readonly SessionTask[];
   session: string | undefined;
+  subject: string;
+  date: string;
   firstTry: number;
   secondTry: number;
   stepsDone: number;
   stored?: boolean;
 };
+
+export const overcomeKey = (topicId: string, label: string): string => `${topicId}:${label}`;
+
+export const clearedBlockKeys = (blocks: TopicBlocks): string[] =>
+  [...blocks].flatMap(([topicId, history]) => history.cleared.map((b) => overcomeKey(topicId, b.label)));
 
 export async function learnAndReward(
   deps: RewardDeps,
@@ -30,18 +39,21 @@ export async function learnAndReward(
   round: LearnedRound,
 ): Promise<{ reward: Reward; facts: LearningFacts }> {
   const progress = await recordAnswers(deps, kidId, content, round.tasks, round.session);
-  const [learning, profile, earlier] = await Promise.all([
-    deps.learning.load(kidId),
+  const [profile, book, subjects, earlier, jobs] = await Promise.all([
     deps.progress.load(kidId),
-    deps.sessions.recent(kidId, BLOCK_SESSIONS),
+    deps.topics.read(kidId),
+    deps.subjects.read(kidId),
+    deps.sessions.recent(kidId, BLOCK_HISTORY_SESSIONS),
+    deps.jobs.readAll(kidId),
   ]);
-  const states = learning.states;
-  const sessions = round.stored ? earlier : [...earlier, { tasks: [...round.tasks] }];
-  const blocks = profile.overcome(overcomeBlocks(sessions, (id) => states[id]?.box));
+  const current = { subject: round.subject, date: round.date, tasks: [...round.tasks] };
+  const sessions = round.stored ? earlier : [...earlier, current];
+  const blocks = topicBlocks({ topics: book.list(), content, subjects: subjects.list(), sessions, jobs });
+  const overcome = profile.overcome(clearedBlockKeys(blocks));
   const secured = profile.firstSecured(progress.securedTopicIds);
-  const reward = rewardOf({ ...round, progress, securedTopics: secured.length, overcomeBlocks: blocks.length });
+  const reward = rewardOf({ ...round, progress, securedTopics: secured.length, overcomeBlocks: overcome.length });
   return {
     reward,
-    facts: { secureWords: progress.secureWords, securedTopics: secured, overcomeBlocks: blocks },
+    facts: { secureWords: progress.secureWords, securedTopics: secured, overcomeBlocks: overcome },
   };
 }

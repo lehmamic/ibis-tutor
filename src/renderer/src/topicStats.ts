@@ -11,7 +11,7 @@ const EMPTY: TopicStat = {
   wordIds: [],
   materialIds: [],
   goalIds: [],
-  blocks: { fromPractice: [], fromSheets: [] },
+  blocks: [],
   lastActive: '',
   current: false,
   rate: null,

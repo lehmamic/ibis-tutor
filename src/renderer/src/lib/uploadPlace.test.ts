@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 test('material uploaded from a page goes only to a subject and topic that are still there', async () => {
   const { uploadPlace } = await import('./uploadPlace.ts');
-  const subjects = [{ id: 'ma', name: 'Mathe', color: '', book: '', level: 1, stumblingBlocks: [], material: 0 }];
+  const subjects = [{ id: 'ma', name: 'Mathe', color: '', book: '', level: 1, material: 0 }];
   const topics = [
     { id: 'tp-1', subject: 'ma', name: 'Brüche', status: 'active' as const, created: '' },
     { id: 'tp-old', subject: 'ma', name: 'Alt', status: 'active' as const, created: '', mergedInto: 'tp-1' },
