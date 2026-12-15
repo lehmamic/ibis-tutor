@@ -7,6 +7,7 @@ import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
+import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
@@ -16,6 +17,7 @@ import type { IWorksheetRepository } from '../abstractions/IWorksheetRepository.
 export type MaterialDeps = {
   materials: IMaterialRepository;
   material: IMaterialStore;
+  library: Pick<IRepresentationLibrary, 'load' | 'read' | 'original'>;
   mode: Pick<IAppMode, 'isAdults'>;
   jobs: IJobRepository;
   subjects: ISubjectRepository;

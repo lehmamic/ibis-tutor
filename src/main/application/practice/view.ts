@@ -18,6 +18,7 @@ export function practiceView(practice: Practice): PracticeView {
     const hints = hintSteps(t.hint);
     const scene = t.representation ? sceneOf(t.representation) : null;
     task = {
+      taskId: t.id,
       topic: t.topic,
       level: t.level,
       kind: t.kind,
@@ -25,6 +26,7 @@ export function practiceView(practice: Practice): PracticeView {
       ...(t.choices ? { choices: t.choices } : {}),
       ...(t.graphic ? { graphic: t.graphic } : {}),
       ...(scene ? { representation: kidScene(scene, done) } : {}),
+      ...(t.original && !scene ? { original: true as const } : {}),
       ...(!done && last && !last.ok && last.fields ? { wrongFields: last.fields } : {}),
       ...(hints.length ? { hints } : {}),
       attempts: run.attempts.length,

@@ -4,12 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
+import type { JobEpisode } from './JobEpisode.ts';
 import type { PracticeEpisode } from './PracticeEpisode.ts';
 import type { TalkEpisode } from './TalkEpisode.ts';
 
-type AnyEpisode = TalkEpisode | PracticeEpisode;
+type AnyEpisode = TalkEpisode | PracticeEpisode | JobEpisode;
 
-export type ToolSession = { kind: 'talk' | 'practice'; kidId: string; token: string };
+export type ToolSession = { kind: 'talk' | 'practice' | 'job'; kidId: string; token: string };
 export type RegisterTools = (mcp: McpServer, session: ToolSession) => void;
 
 const MAX_BODY = 1_000_000;
@@ -43,6 +44,8 @@ export class IbisServer {
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    // Why: the server only serves running episodes; it must never keep the process alive on its own.
+    server.unref();
     this.port = (server.address() as AddressInfo).port;
     this.http = server;
   }

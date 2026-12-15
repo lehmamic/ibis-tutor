@@ -1,5 +1,6 @@
 import type { Task } from './content.ts';
 import type { Diagnosis, SubjectId } from './kids.ts';
+import type { KidScene, ParamValues } from './representations.ts';
 
 export type MaterialTree = {
   subject: string;
@@ -52,13 +53,19 @@ export type MaterialResult = {
   files?: MaterialFileNote[];
   refused?: number;
   mistakes?: SheetMistake[];
+  templates?: NewTemplate[];
+  revised?: { values?: ParamValues };
 };
+
+export type NewTemplate = { id: string; version: number; name: string; original?: string };
+
+export type Revision = { taskId: string; templateId?: string; version?: number; photo?: string };
 
 export type SheetMistake = Diagnosis & { question: string; given: string; file?: string };
 
 export type MaterialFileNote = { file: string; problem?: string };
 
-export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source';
+export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation';
 
 export type MaterialSource = 'file' | 'text' | 'web';
 
@@ -77,7 +84,7 @@ export type SourceSearch = { gap: string; url?: string };
 
 export type FindView = Omit<WebFind, 'url'> & { url?: string };
 
-export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'writing' | 'checking';
+export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'drawing' | 'writing' | 'checking';
 
 export type FileState = 'waiting' | 'reading' | 'read' | 'problem';
 
@@ -126,7 +133,10 @@ export type InboxJob = Omit<Job, 'find'> & {
   progress?: JobProgressView;
   files?: BatchFileView[];
   unchecked?: number[];
+  templates?: TemplateView[];
 };
+
+export type TemplateView = { id: string; version: number; name: string; original?: string; replica?: KidScene };
 
 export type StepState = 'done' | 'running' | 'next';
 
@@ -168,6 +178,7 @@ export type Job = {
   // Why optional: jobs from older versions have no kind; then "file" decides.
   kind?: JobKind;
   worksheetId?: string;
+  revision?: Revision;
   attempts?: number;
   // Why on every job: older material jobs kept their file here; newer ones keep their files in material.json.
   file: string;

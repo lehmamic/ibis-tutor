@@ -11,6 +11,7 @@ import { learningStates } from './010-learning-states.ts';
 import { mathChecks } from './011-math-checks.ts';
 import { webSources } from './012-web-sources.ts';
 import { selfRatings } from './013-self-ratings.ts';
+import { representationLibrary } from './014-representation-library.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -27,6 +28,7 @@ export const MIGRATIONS: Migration[] = [
   mathChecks,
   webSources,
   selfRatings,
+  representationLibrary,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

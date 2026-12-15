@@ -6,6 +6,7 @@ import { app, ipcMain } from 'electron';
 import { fixPath } from './infrastructure/claude/shellPath.ts';
 import { installAppMenu } from './infrastructure/electron/appMenu.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
+import { FigureImages } from './infrastructure/electron/FigureImages.ts';
 import { FileLogFiles } from './infrastructure/logging/FileLogFiles.ts';
 import { loadLogKey } from './infrastructure/logging/logKey.ts';
 import { LogRedactor } from './infrastructure/logging/LogRedactor.ts';
@@ -43,6 +44,7 @@ logger.info('startup', 'app.started', {
 const shell = new ElectronShell(ICON, stopIbis);
 plugIn({
   shell,
+  images: new FigureImages(),
   toolsEngine: toolsEngine(),
   updateEngine: () => updateEngine(),
   log: { logger, files: new FileLogFiles(LOG_FOLDER), rememberKids: (ids) => redactor.rememberKids(ids) },

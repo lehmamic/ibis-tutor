@@ -4,12 +4,15 @@ import { CorrectMaterialCommand } from '../../application/material/commands/Corr
 import { MakeExercisesCommand } from '../../application/material/commands/MakeExercises.ts';
 import { RemoveMaterialFileCommand } from '../../application/material/commands/RemoveMaterialFile.ts';
 import { ReplaceMaterialFileCommand } from '../../application/material/commands/ReplaceMaterialFile.ts';
+import { ReportRepresentationMismatchCommand } from '../../application/material/commands/ReportRepresentationMismatch.ts';
 import { UploadMaterialCommand } from '../../application/material/commands/UploadMaterial.ts';
 import { WithdrawMaterialCommand } from '../../application/material/commands/WithdrawMaterial.ts';
 import { GetMaterialOverviewQuery } from '../../application/material/queries/GetMaterialOverview.ts';
 import { GetMaterialPreviewQuery } from '../../application/material/queries/GetMaterialPreview.ts';
 import { ListInboxQuery } from '../../application/material/queries/ListInbox.ts';
 import { ListMaterialQuery } from '../../application/material/queries/ListMaterial.ts';
+import { GetRepresentationStatsQuery } from '../../application/representations/queries/GetRepresentationStats.ts';
+import { GetTaskOriginalQuery } from '../../application/representations/queries/GetTaskOriginal.ts';
 import { AddMaterialLinkCommand } from '../../application/sources/commands/AddMaterialLink.ts';
 import { OpenFindCommand } from '../../application/sources/commands/OpenFind.ts';
 import { id, type Register, sendFromWindow } from './channels.ts';
@@ -54,4 +57,11 @@ export function registerMaterialChannels(register: Register, mediator: Mediator)
     mediator.send(MakeExercisesCommand, { kidId: id(kidId), subjectId, topicId }),
   );
   register('inbox:list', (kidId) => mediator.send(ListInboxQuery, { kidId: id(kidId) }));
+  register('representation:mismatch', (kidId, taskId, by, photo) =>
+    sendFromWindow(mediator, ReportRepresentationMismatchCommand, { kidId, taskId, by, photo }),
+  );
+  register('representation:original', (kidId, taskId) =>
+    sendFromWindow(mediator, GetTaskOriginalQuery, { kidId, taskId }),
+  );
+  register('representation:stats', () => mediator.send(GetRepresentationStatsQuery, {}));
 }

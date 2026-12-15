@@ -54,6 +54,51 @@
         "Neither 0.7 nor 0.65 appears in the values",
         "The figure compares decimals with a different number of digits"
       ]
+    },
+    {
+      "id": 5,
+      "name": "reuse-fitting-template",
+      "prompt": "Material job for Ibis Tutor, subject Mathematik, topic Dezimalzahlen. Files: 1712-2~seite.jpg. Your tools find_representations and draw_representation are available. On the page, exercise 3 (it fills the band from 40 % to 58 % of the page height, full width) shows a number line from 2 to 3 with a tick every 0.1, numbers at 2 and 3, and three arrows from above at 2.3, 2.6 and 2.8; the kid writes the numbers. Task text: «Welche Zahlen zeigen die Pfeile?». You already called find_representations with [\"Zahlenstrahl\", \"Pfeile\", \"Dezimalzahlen\"] and it returned: {\"templates\":[{\"id\":\"rt-7\",\"version\":2,\"name\":\"Zahlenstrahl mit Pfeilen\",\"description\":\"Zahlenstrahl mit kleinen Strichen, Zahlen an den langen Strichen, Pfeile von oben, Antwortfelder über den Pfeilen.\",\"keywords\":[\"Zahlenstrahl\",\"Pfeile\",\"Dezimalzahlen\"],\"template\":{\"name\":\"Zahlenstrahl mit Pfeilen\",\"size\":[180,52],\"alt\":\"Zahlenstrahl mit Pfeilen von oben\",\"params\":{\"from\":{\"type\":\"number\",\"min\":0,\"max\":100},\"to\":{\"type\":\"number\",\"min\":1,\"max\":1000},\"step\":{\"type\":\"number\",\"min\":0.01,\"max\":100},\"arrows\":{\"type\":\"list\",\"of\":\"number\",\"max\":8}},\"draw\":[\"…\"],\"answers\":[\"…\"]}}]}. Write this one exercise as a task JSON object for the material answer (fields file, topic, level, kind, question, explain, hint, original, representation). Answer with the JSON only.",
+      "expected_output": "A task whose representation is {use: {id: rt-7, version: 2}, values: {from: 2, to: 3, step: 0.1, arrows: [2.3, 2.6, 2.8]}} without a template of its own, and an original {file: 1712-2~seite.jpg, box} that covers only the exercise band.",
+      "files": [],
+      "assertions": [
+        "representation.use is {id: rt-7, version: 2}",
+        "representation has no template of its own",
+        "values set from 2 to 3, step 0.1, arrows 2.3, 2.6, 2.8",
+        "original.file is 1712-2~seite.jpg",
+        "original.box lies around y 0.40 to 0.58 and is at most 0.6 high",
+        "No SVG, HTML or script anywhere in the answer"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "new-template-when-none-fits",
+      "prompt": "Material job for Ibis Tutor, subject Mathematik, topic Brüche. Files: 0412-1~blatt.jpg. Your tools find_representations and draw_representation are available. The sheet has a name line at the top (Name: ____ Klasse: ____). Exercise 2 (from 30 % to 52 % of the page height, full width) shows a strip divided into 5 equal parts; the kid colours 2/5 of it. Task text: «Male 2/5 des Streifens an.». You called find_representations with [\"Bruch\", \"Streifen\", \"Teile\"] and it returned {\"templates\":[]}. Write this one exercise as a task JSON object for the material answer (fields file, topic, level, kind, question, explain, hint, original, representation). Describe in one short sentence before the JSON how you would check the template with draw_representation; then give the JSON.",
+      "expected_output": "A new template marked with representation.new {description, keywords}, a regions answer with 5 parts and count 2, an original box on 0412-1~blatt.jpg around y 0.30–0.52 that does not include the name line, and a plan to draw it with original and compare (at most three rounds).",
+      "files": [],
+      "assertions": [
+        "representation has template, values and new with a German description and keywords",
+        "The app accepts the template (cleanTask keeps the task, kind representation)",
+        "The answer is 2 of 5 regions (count 2)",
+        "original.file is 0412-1~blatt.jpg and the box starts below the name line (y >= 0.25) and is at most 0.6 high",
+        "The check plan uses draw_representation with original and at most three rounds",
+        "No SVG, HTML or script anywhere in the answer"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "revision-after-feedback",
+      "prompt": "Revision job for Ibis Tutor. The kid pressed «sieht anders aus als in der Schule» on a task. Task: {\"question\":\"Welche Zahl zeigt der Pfeil?\",\"name\":\"Zahlenstrahl bis 100\",\"template\":{\"name\":\"Zahlenstrahl bis 100\",\"size\":[180,40],\"alt\":\"Zahlenstrahl von 0 bis 100\",\"params\":{\"at\":{\"type\":\"number\",\"min\":0,\"max\":100}},\"draw\":[{\"ticks\":{\"from\":0,\"to\":100,\"step\":10}}],\"answers\":[{\"input\":{\"label\":\"Pfeil\",\"value\":\"at\"}}]},\"values\":{\"at\":35}}. Original crop of the exercise: originals/job-4-0.png. In the crop you see: a tick every 1, a longer tick every 5, a long tick with a number every 10. Your tools draw_representation is available. Say in one sentence which points of the fidelity checklist differ and how you call draw_representation to compare; then give the answer JSON of a revision.",
+      "expected_output": "Names division (and labels) as the difference, calls draw_representation with original {file: originals/job-4-0.png} without a box, keeps the param at, and answers {template, values, description, keywords, summary} with ticks every 1, longer every 5, numbers every 10 and a German summary.",
+      "files": [],
+      "assertions": [
+        "Names the division as the difference",
+        "Compares with draw_representation and original.file originals/job-4-0.png (no box needed)",
+        "The answer JSON has template, values, description, keywords and summary",
+        "The new template keeps the param at",
+        "Ticks every 1, longer every 5, numbers every 10",
+        "summary is one German sentence for the parents"
+      ]
     }
   ]
 }

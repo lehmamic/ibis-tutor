@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { makeVariant } from '../../../domain/content/variant.ts';
+import { makeVariant, variantId } from '../../../domain/content/variant.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { variantArgs } from '../../content/taskArgs.ts';
 import { kidId, token } from '../../schemas.ts';
@@ -33,7 +33,7 @@ export class ShowVariantCommandHandler implements RequestHandler<Input, ShownTas
       throw new Error('A variant needs an approved task as its base. Use a taskId from next_round or list_tasks.');
     const variant = {
       ...makeVariant(base, args, subject),
-      id: base.id + '~v' + (practice.shownCount + 1),
+      id: variantId(base.id, practice.shownCount + 1),
       subject: subject.id,
     };
     const shown = putTask(practice, variant, base.id);

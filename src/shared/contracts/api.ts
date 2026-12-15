@@ -13,6 +13,7 @@ import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, Material
 import type { PlanView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
+import type { RepresentationStats } from '../views/representations.ts';
 import type { SettingsView, UpdateView } from '../views/settings.ts';
 import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
@@ -143,6 +144,14 @@ export type IbisApi = {
     upload: { name: string; bytes: ArrayBuffer }[],
   ) => Promise<Maybe<true>>;
   materialPreview: (id: string, materialId: string, file: string) => Promise<Maybe<string | null>>;
+  reportMismatch: (
+    id: string,
+    taskId: string,
+    by: 'kid' | 'parents',
+    photo?: { name: string; bytes: ArrayBuffer }[],
+  ) => Promise<Maybe<true>>;
+  taskOriginal: (id: string, taskId: string) => Promise<Maybe<string | null>>;
+  representationStats: () => Promise<Maybe<RepresentationStats>>;
   onJobEnded: (listener: (note: JobEndNoteView) => void) => () => void;
   onJobOpen: (listener: (note: JobEndNoteView) => void) => () => void;
   createWorksheet: (

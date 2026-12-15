@@ -39,6 +39,7 @@ export type Task = {
   hint: string | string[];
   graphic?: Graphic;
   representation?: Representation;
+  original?: string;
   wordId?: string;
   // Why: only shown, never used to find the material; materialId does that.
   source?: string;

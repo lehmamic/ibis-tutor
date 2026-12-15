@@ -59,3 +59,7 @@ test('unknown or broken events are ignored', () => {
     [],
   );
 });
+
+test('a call to the drawing tool becomes the drawing step', () => {
+  assert.deepEqual(read([toolUse('t1', 'mcp__ibis__draw_representation', { values: {} })]), [{ type: 'drawing' }]);
+});

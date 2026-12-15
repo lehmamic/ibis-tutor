@@ -82,7 +82,34 @@ export type RepresentationTemplate = {
 export type ParamValue = number | string | readonly number[];
 export type ParamValues = Readonly<Record<string, ParamValue>>;
 
-export type Representation = { template: RepresentationTemplate; values: ParamValues };
+export type RepresentationSource = { id: string; version: number };
+
+export type Representation = { template: RepresentationTemplate; values: ParamValues; source?: RepresentationSource };
+
+export type CropBox = { x: number; y: number; w: number; h: number };
+
+export type TemplateStatus = 'pending' | 'approved' | 'rejected';
+
+export type TemplateOrigin = { kidId: string; jobId: string; materialId?: string; file?: string };
+
+export type TemplateVersion = {
+  version: number;
+  status: TemplateStatus;
+  template: RepresentationTemplate;
+  origin: TemplateOrigin;
+  original?: string;
+  created: string;
+};
+
+export type TemplateEntry = {
+  id: string;
+  name: string;
+  description: string;
+  keywords: string[];
+  versions: TemplateVersion[];
+};
+
+export type LibraryFile = { templates: TemplateEntry[] };
 
 export type XY = readonly [number, number];
 export type PrimStyle = { stroke: Color; fill: Color; width: number; dash: boolean };

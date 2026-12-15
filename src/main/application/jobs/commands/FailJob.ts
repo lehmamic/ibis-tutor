@@ -22,6 +22,7 @@ export class FailJobCommandHandler implements RequestHandler<Input, boolean> {
     if (!job?.isRunning) return false;
     job.followTopic((await this.deps.topics.read(kidId)).canonical(job.state.topicId));
     job.fail(error, this.deps.clock.now());
+    (await this.deps.library.load(kidId)).decide(job.state.id, false);
     await this.deps.jobs.save(job);
     return true;
   }

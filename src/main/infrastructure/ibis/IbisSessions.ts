@@ -9,6 +9,7 @@ import { kidExists } from '../persistence/storage.ts';
 import { claudeModel } from '../settings/settings.ts';
 import { allHosts, hostOf, IbisHost } from './IbisHost.ts';
 import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
+import { JobEpisode } from './JobEpisode.ts';
 import type { PracticeEpisode } from './PracticeEpisode.ts';
 import type { TalkEpisode } from './TalkEpisode.ts';
 
@@ -21,6 +22,8 @@ export type Screen = {
 export type HandOver = (kidId: string, events: IbisEvent[]) => Promise<void>;
 
 const CONVERSATION_ENDED = 'This conversation has ended.';
+
+export const JOB_TOOLS = ['mcp__ibis__find_representations', 'mcp__ibis__draw_representation'];
 
 export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
@@ -77,6 +80,20 @@ export class IbisSessions implements IIbisSessions {
     const episode = episodeFor(token);
     if (episode?.kind !== 'practice' || episode.kidId !== kidId) throw new Error(CONVERSATION_ENDED);
     return episode;
+  }
+
+  job(token: string, kidId: string): JobEpisode {
+    const episode = episodeFor(token);
+    if (episode?.kind !== 'job' || episode.kidId !== kidId) throw new Error(CONVERSATION_ENDED);
+    return episode;
+  }
+
+  // Why the token ends with the call: a job that is over reaches no tool.
+  async openJob(kidId: string, jobId: string): Promise<{ mcpConfig: object; tools: string[]; close: () => void }> {
+    await this.#server.start();
+    const episode = new JobEpisode(kidId, jobId);
+    this.#server.add(episode);
+    return { mcpConfig: this.#server.mcpConfig(episode), tools: JOB_TOOLS, close: () => this.#server.remove(episode) };
   }
 
   isLive(token: string | undefined, kidId: string): boolean {

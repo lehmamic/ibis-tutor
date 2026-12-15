@@ -2,9 +2,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { isFormKind } from '../practice/formKinds.ts';
 import { solutionLine } from '../representations/kidScene.ts';
+import { ORIGINAL_NAME } from '../representations/linkTemplates.ts';
 import { resolveRepresentation } from '../representations/resolve.ts';
 import { cleanTemplate, RepresentationError } from '../representations/template.ts';
-import type { Representation, RepresentationTemplate, Scene } from '../representations/types.ts';
+import type { Representation, RepresentationSource, RepresentationTemplate, Scene } from '../representations/types.ts';
 import { cleanHint, type Hint } from './hintSteps.ts';
 import { checkProblem, cleanCheck, cleanReading, needsCheck, type SubjectRef } from './mathContent.ts';
 import type { Task, TaskKind } from './types.ts';
@@ -13,15 +14,21 @@ const KINDS: readonly TaskKind[] = ['choice', 'word', 'number', 'representation'
 
 type Drawn = { representation: Representation; scene: Scene };
 
-function drawn(template: RepresentationTemplate, values: unknown): Drawn {
-  const representation = { template, values } as Representation;
+function drawn(template: RepresentationTemplate, values: unknown, source?: RepresentationSource): Drawn {
+  const representation = { template, values, ...(source ? { source } : {}) } as Representation;
   return { representation, scene: resolveRepresentation(representation) };
+}
+
+function cleanSource(x: any): RepresentationSource | undefined {
+  return x && typeof x.id === 'string' && Number.isInteger(x.version) && x.version > 0
+    ? { id: x.id.slice(0, 40), version: x.version }
+    : undefined;
 }
 
 export function cleanRepresentation(x: any): Drawn | null {
   if (!x || typeof x !== 'object') return null;
   try {
-    return drawn(cleanTemplate(x.template), x.values);
+    return drawn(cleanTemplate(x.template), x.values, cleanSource(x.source));
   } catch (e) {
     if (e instanceof RepresentationError) return null;
     throw e;
@@ -30,7 +37,10 @@ export function cleanRepresentation(x: any): Drawn | null {
 
 export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   const str = (s: unknown, n: number) => String(s ?? '').slice(0, n);
-  const figure = x?.representation === undefined ? undefined : cleanRepresentation(x.representation);
+  const original = typeof x?.original === 'string' && ORIGINAL_NAME.test(x.original) ? x.original : undefined;
+  const cleaned = x?.representation === undefined ? undefined : cleanRepresentation(x.representation);
+  // Why: a figure that does not resolve is left out when the task has its crop from the sheet; the kid sees that one.
+  const figure = cleaned === null && original ? undefined : cleaned;
   if (figure === null) return null;
   const answersInFigure = !!figure?.scene.fields.length;
   const kind: TaskKind | null = answersInFigure ? 'representation' : KINDS.includes(x?.kind) ? x.kind : null;
@@ -65,6 +75,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     explain: str(x.explain, 400),
     hint: cleanHint(x.hint),
     ...(figure ? { representation: figure.representation } : {}),
+    ...(original ? { original } : {}),
     ...(strict.length ? { strict } : {}),
     ...cleanReading(x),
     ...(check ? { check } : {}),
@@ -90,6 +101,17 @@ export type VariantInput = {
   level?: number;
   check?: unknown;
 };
+
+const VARIANT_MARK = '~v';
+
+export function variantId(baseId: string, shown: number): string {
+  return baseId + VARIANT_MARK + shown;
+}
+
+export function baseTaskId(taskId: string): string {
+  const mark = taskId.lastIndexOf(VARIANT_MARK);
+  return mark > 0 && /^\d+$/.test(taskId.slice(mark + VARIANT_MARK.length)) ? taskId.slice(0, mark) : taskId;
+}
 
 export const VARIANT_NEEDS_CHECK =
   'A maths variant needs check {way, result, script}: solve it, then check it another way.';
@@ -129,7 +151,7 @@ function refuseUnchecked(variant: Omit<Task, 'id' | 'subject'>): void {
 function variantRepresentation(base: Representation, values: unknown): Representation {
   const given = values === undefined ? base.values : values;
   try {
-    return drawn(base.template, given).representation;
+    return drawn(base.template, given, base.source).representation;
   } catch (e) {
     if (e instanceof RepresentationError) throw new Error(`Invalid variant values: ${e.message}`, { cause: e });
     throw e;

@@ -18,6 +18,7 @@ export class RemoveKidCommandHandler implements RequestHandler<Input, true> {
 
   async handle(input: Input): Promise<true> {
     this.deps.ibis.stop(input.kidId);
+    (await this.deps.library.load(input.kidId)).releaseKid(input.kidId);
     await this.deps.kids.remove(input.kidId);
     return true;
   }

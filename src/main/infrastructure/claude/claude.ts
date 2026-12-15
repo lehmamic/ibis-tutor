@@ -126,6 +126,7 @@ export async function askClaude({
   timeLimitMs = TIME_LIMIT_MS,
   signal,
   onActivity,
+  mcp,
   command = 'claude',
   logger,
 }: AskOptions): Promise<ClaudeAnswer> {
@@ -180,7 +181,8 @@ export async function askClaude({
       'stream-json',
       '--verbose',
       ...(onActivity ? ['--include-partial-messages'] : []),
-      ...commonArgs(tools, tools, folder, instructions),
+      ...commonArgs(tools, [...tools, ...(mcp?.tools ?? [])], folder, instructions),
+      ...(mcp ? ['--mcp-config', JSON.stringify(mcp.config)] : []),
     ];
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);
