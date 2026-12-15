@@ -35,6 +35,14 @@ h1 { font-size: 20pt; margin: 0; font-weight: 800; }
 .code { font: 800 14pt "Avenir Next", Arial, sans-serif; letter-spacing: .15em; border: 2px solid #1b2747; border-radius: 6px; padding: 1px 8px; align-self: flex-end; }
 `;
 
+const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+
+function originalImg(dataUrl: string | undefined): string {
+  return dataUrl && PNG_DATA_URL.test(dataUrl)
+    ? `<img class="graphic" alt="Abbildung aus dem Heft" src="${dataUrl}">`
+    : '';
+}
+
 export function worksheetHtml({
   title,
   subject,
@@ -42,6 +50,7 @@ export function worksheetHtml({
   tasks,
   test = false,
   minutes,
+  originals = new Map(),
 }: {
   title: string;
   subject: string;
@@ -49,6 +58,7 @@ export function worksheetHtml({
   tasks: Task[];
   test?: boolean;
   minutes?: number;
+  originals?: ReadonlyMap<string, string>;
 }): string {
   const sure = test ? '' : '<span class="sure">Wie sicher? ○○○</span>';
   const items = tasks
@@ -64,7 +74,7 @@ export function worksheetHtml({
         ? sceneSvg(kidScene(scene, false))
         : t.graphic
           ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">`
-          : '';
+          : originalImg(originals.get(t.id));
       return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
     })
     .join('');

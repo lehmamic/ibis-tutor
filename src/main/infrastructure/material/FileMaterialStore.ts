@@ -11,7 +11,13 @@ import { pdfPages } from '../jobs/pdfPages.ts';
 import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
 
 const MATERIAL = 'material';
+const ORIGINALS = 'originals';
 const materialFile = (kidId: string, name: string) => path.join(kidFolder(kidId), MATERIAL, path.basename(name));
+const originalFile = (kidId: string, name: string) => path.join(kidFolder(kidId), ORIGINALS, path.basename(name));
+
+export const materialPath = materialFile;
+export const originalInFolder = (name: string): string => `${ORIGINALS}/${path.basename(name)}`;
+export const materialInFolder = (name: string): string => `${MATERIAL}/${path.basename(name)}`;
 
 type Pending = Map<string, Uint8Array>;
 
@@ -72,6 +78,26 @@ export class FileMaterialStore implements IMaterialStore, IUnitOfWorkParticipant
       return `data:${type};base64,${(await fs.readFile(saved)).toString('base64')}`;
     } catch {
       // Why silent: a file that is gone simply has no preview; the row still shows its name.
+      return null;
+    }
+  }
+
+  addOriginal(kidId: string, name: string, bytes: Uint8Array): void {
+    const pending = this.#open.get(kidId);
+    if (!pending) throw new Error('An original is added only inside a command (UnitOfWork)');
+    pending.set(originalFile(kidId, name), bytes);
+  }
+
+  async original(kidId: string, name: string): Promise<string | null> {
+    const bytes = await this.originalBytes(kidId, name);
+    return bytes ? `data:image/png;base64,${Buffer.from(bytes).toString('base64')}` : null;
+  }
+
+  async originalBytes(kidId: string, name: string): Promise<Uint8Array | null> {
+    try {
+      return await fs.readFile(originalFile(kidId, name));
+    } catch {
+      // Why silent: a task whose crop is gone is shown without it.
       return null;
     }
   }

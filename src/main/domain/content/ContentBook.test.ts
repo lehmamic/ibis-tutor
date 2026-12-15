@@ -176,3 +176,46 @@ test('approved words and tasks remember the file of the material they came from'
   );
   assert.deepEqual([book.words[0].file, book.tasks[0].file], ['seite-1.jpg', 'seite-2.jpg']);
 });
+
+test('a new template version replaces the snapshot of every task whose values still fit', () => {
+  const line = (max: number, label: string) => ({
+    name: 'Strahl',
+    size: [100, 40] as const,
+    alt: 'Strahl',
+    params: { n: { type: 'number' as const, min: 0, max } },
+    draw: [{ type: 'text' as const, at: [10, 20] as const, text: label + '{n}' }],
+  });
+  const old = line(100, '');
+  const book = ContentBook.restore('kim', {
+    words: [],
+    tasks: [
+      task('t-1', {
+        kind: 'number',
+        representation: { template: old, values: { n: 40 }, source: { id: 'rt-1', version: 1 } },
+      }),
+      task('t-2', {
+        kind: 'number',
+        representation: { template: old, values: { n: 90 }, source: { id: 'rt-1', version: 1 } },
+      }),
+      task('t-3', { kind: 'number', representation: { template: old, values: { n: 40 } } }),
+      task('t-4', {
+        kind: 'number',
+        original: 'job-1-0.png',
+        graphic: { type: 'svg', svg: '<svg/>', alt: 'nachgezeichnet' },
+      }),
+    ],
+  });
+  const next = line(50, 'Zahl ');
+  assert.equal(book.upgradeTemplate({ id: 'rt-1', version: 2, template: next }), 1);
+  assert.deepEqual(
+    book.tasks.map((t) => t.representation?.source?.version ?? null),
+    [2, 1, null, null],
+    'a task whose values no longer fit keeps its old version',
+  );
+  assert.equal(
+    book.upgradeTemplate({ id: 'rt-1', version: 3, template: next }, { taskId: 't-4', values: { n: 7 } }),
+    2,
+  );
+  assert.deepEqual(book.task('t-4')?.representation?.values, { n: 7 });
+  assert.equal(book.task('t-4')?.graphic, undefined, 'the traced fallback goes once a template draws the task');
+});

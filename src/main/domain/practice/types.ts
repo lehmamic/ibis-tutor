@@ -16,6 +16,7 @@ export type PracticeTask = {
   hint: string | string[];
   graphic?: { type: 'svg'; svg: string; alt: string };
   representation?: Representation;
+  original?: string;
   wordId?: string;
   topicId?: string;
   strict?: FormKind[];

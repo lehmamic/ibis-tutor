@@ -3,6 +3,7 @@ import type { QuestionPart, Task } from '../../domain/content/types.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 import type { Job } from '../../domain/material/types.ts';
 import type { FieldGuide } from '../../domain/representations/kidScene.ts';
+import type { ParamValues, RepresentationTemplate } from '../../domain/representations/types.ts';
 
 export type MaterialPrompt = {
   context: {
@@ -45,6 +46,16 @@ export type SheetToDiagnose = {
   tasks: { n: number; question: string; solution: string; read: string; work?: string }[];
 };
 
+export type RevisionPrompt = {
+  question: string;
+  name: string;
+  template?: RepresentationTemplate;
+  values?: ParamValues;
+  original?: string;
+  photo?: string;
+  material: string[];
+};
+
 export type SourceSearchPrompt = {
   subject: string;
   topic?: string;
@@ -69,6 +80,7 @@ export interface IClaudeWork {
   makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData>;
   readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData>;
   diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData>;
+  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData>;
   searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
   drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;

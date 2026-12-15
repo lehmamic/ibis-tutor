@@ -14,6 +14,7 @@ import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { FindDetails } from './FindDetails.tsx';
 import { Icon, Images, Lock, TriangleAlert } from './Icon.tsx';
 import { JobProgress } from './JobProgress.tsx';
+import { TemplatePair } from './representation/FigureFeedback.tsx';
 import { TaskReview } from './TaskReview.tsx';
 import { Button, ErrorText, Field, Grid, Muted, Notice, Pill, Row, Stack } from './ui.styled.tsx';
 
@@ -198,6 +199,9 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
                     : ''}
                 </Muted>
                 <Doubts job={job} />
+                {job.templates?.map((t) => (
+                  <TemplatePair key={`${t.id}-${t.version}`} template={t} />
+                ))}
                 {review && job.status === 'waiting' && <TaskReview result={job.result} unchecked={job.unchecked} />}
                 {!review && job.status === 'waiting' && job.id === reviewedJob && (
                   <ReviewFirst>

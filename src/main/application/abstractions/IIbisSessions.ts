@@ -41,11 +41,17 @@ export interface IIbisHost {
   beginPractice(begin: PracticeBegin): void;
 }
 
+export interface IJobEpisode {
+  readonly jobId: string;
+  drawn(template: string): number;
+}
+
 export interface IIbisSessions {
   claudeReady(): void;
   host(kidId: string): Promise<IIbisHost>;
   talk(token: string, kidId: string): ITalkEpisode;
   practice(token: string, kidId: string): IPracticeEpisode;
+  job(token: string, kidId: string): IJobEpisode;
   isLive(token: string | undefined, kidId: string): boolean;
   stop(kidId: string): void;
   stopAll(): void;

@@ -102,3 +102,22 @@ test('a resumed run starts fresh but says where the last one stopped', () => {
   assert.deepEqual(freshRun(at(40), resumed).resumed, { step: 'reading', file: 2 });
   assert.equal(freshRun(at(0)).resumed, undefined);
 });
+
+test('a revision draws and then writes; material shows the drawing step only when Claude draws', () => {
+  const revision = play('representation', [
+    [2, { type: 'drawing' }],
+    [9, { type: 'answer' }],
+  ]);
+  assert.deepEqual([revision.step, revision.steps.map((s) => s.step)], ['writing', ['starting', 'drawing']]);
+  assert.deepEqual(stepsOf('representation', revision), ['starting', 'drawing', 'writing']);
+  const material = play('material', [
+    [1, FILES],
+    [2, { type: 'read', file: 'a.jpg' }],
+    [4, { type: 'drawing' }],
+  ]);
+  assert.deepEqual(
+    [material.step, stepsOf('material', material)],
+    ['drawing', ['starting', 'reading', 'drawing', 'writing']],
+  );
+  assert.deepEqual(stepsOf('material', play('material', [[1, FILES]])), ['starting', 'reading', 'writing']);
+});

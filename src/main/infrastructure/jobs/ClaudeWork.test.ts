@@ -185,6 +185,65 @@ test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 sec
   assert.match(call.instructions, /ibis:worksheet-check.*ibis:solve-math-rigorously/);
 });
 
+function withJobTools(answer: (task: ClaudeTask) => Promise<ClaudeReply>) {
+  const opened: string[] = [];
+  const asked: ClaudeTask[] = [];
+  const tools = {
+    openJob: async (kidId: string, jobId: string) => {
+      opened.push(`open ${kidId} ${jobId}`);
+      return {
+        mcpConfig: { mcpServers: {} },
+        tools: ['mcp__ibis__find_representations'],
+        close: () => opened.push('close'),
+      };
+    },
+  };
+  const work = new ClaudeWork({
+    claude: { ask: (task) => (asked.push(task), answer(task)) },
+    logger: new MemoryLogger(),
+    tools,
+  });
+  return { work, opened, asked };
+}
+
+test('a material job reaches the library tools only during its Claude call, also when the call fails', async () => {
+  const kid = 'kim-tools';
+  await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'material', 'page.jpg'), 'x');
+  const ok = withJobTools(async () => ({ ok: true, text: '{"kind":"words"}' }));
+  await ok.work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listening().listener);
+  assert.deepEqual(ok.opened, [`open ${kid} job-1`, 'close']);
+  assert.deepEqual(ok.asked[0].mcp?.tools, ['mcp__ibis__find_representations']);
+  assert.match(ok.asked[0].instructions, /find_representations/);
+
+  const failed = withJobTools(async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', reason: 'timeout' }));
+  await assert.rejects(
+    failed.work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listening().listener),
+  );
+  assert.deepEqual(failed.opened, [`open ${kid} job-1`, 'close']);
+});
+
+test('a revision sends the template, the crop and the photo, with the library tools', async () => {
+  const { work, opened, asked } = withJobTools(async () => ({ ok: true, text: '{"template":{}}' }));
+  const answer = await work.reviseRepresentation(
+    'kim-rev',
+    job({ kind: 'representation' }),
+    {
+      question: 'Wo ist 40?',
+      name: 'Zahlenstrahl',
+      values: { to: 40 },
+      original: 'job-0-0.png',
+      photo: '1~heft.jpg',
+      material: [],
+    },
+    listening().listener,
+  );
+  assert.deepEqual(answer, { template: {} });
+  assert.equal(asked[0].kind, 'representation');
+  assert.match(asked[0].prompt, /originals\/job-0-0\.png/);
+  assert.match(asked[0].prompt, /1~heft\.jpg/);
+  assert.deepEqual(opened, ['open kim-rev job-1', 'close']);
+});
+
 test('the source search runs with only web tools and skills, in an empty folder of its own, and knows no kid', async () => {
   const seen: { folder: string; files: string[] }[] = [];
   const { work, asked } = claudeWork(async (task) => {

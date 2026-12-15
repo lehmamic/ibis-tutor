@@ -2,7 +2,14 @@ import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
 export type ClaudeCallKind =
-  'avatar' | 'material' | 'exercises' | 'worksheetCheck' | 'sheetDiagnosis' | 'sourceSearch' | 'test';
+  | 'avatar'
+  | 'material'
+  | 'exercises'
+  | 'worksheetCheck'
+  | 'sheetDiagnosis'
+  | 'sourceSearch'
+  | 'representation'
+  | 'test';
 
 export type ClaudeEffort = 'low' | 'medium' | 'high';
 
@@ -16,6 +23,7 @@ export type ClaudeTask = {
   timeLimitMs?: number;
   signal?: AbortSignal;
   onActivity?: (activity: ClaudeActivity) => void;
+  mcp?: { config: object; tools: string[] };
 };
 
 export type ClaudeActivity = Exclude<JobActivity, { type: 'files' }>;

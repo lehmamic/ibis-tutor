@@ -196,6 +196,19 @@ test('a practice test sheet has no hints and shows the time', () => {
   assert.match(html, /Probeprüfung/);
 });
 
+test('a task without a figure prints its crop from the sheet, and only a PNG data URL', () => {
+  const html = (url: string) =>
+    worksheetHtml({
+      title: 'Blatt',
+      subject: 'Mathe',
+      code: 'ABC',
+      tasks: [task(1, { original: 'job-1-0.png' })],
+      originals: new Map([['t-1', url]]),
+    });
+  assert.match(html('data:image/png;base64,iVBORw0KGgo='), /<img class="graphic" alt="Abbildung aus dem Heft"/);
+  assert.doesNotMatch(html('javascript:alert(1)'), /Abbildung aus dem Heft/);
+});
+
 test('without Ibis, a sheet for a plan step is the next round with its focus first', async () => {
   await storage.writeKidFile(KID, 'plan.json', [
     {

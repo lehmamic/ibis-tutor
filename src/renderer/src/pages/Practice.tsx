@@ -24,6 +24,7 @@ import {
 } from '../components/Icon.tsx';
 import { secureText } from '../components/LearningState.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
+import { MismatchButton, OriginalCrop, TracedNote } from '../components/representation/FigureFeedback.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { scopeHref, ScopePath, useGoalTopics } from '../components/Topics.tsx';
@@ -582,7 +583,9 @@ function Round({
         )}
       </QuestionText>
       {task.graphic && <Graphic graphic={task.graphic} />}
+      {task.graphic && <TracedNote />}
       {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
+      {task.original && <OriginalCrop key={task.taskId} kidId={profile.id} taskId={task.taskId} />}
 
       {task.kind === 'representation' && task.representation ? (
         <FigureForm
@@ -699,6 +702,9 @@ function Round({
           <Icon of={MessageCircleQuestion} size={18} /> Ich verstehe es nicht
         </Button>
       </Row>
+      {locked && (task.representation || task.graphic || task.original) && (
+        <MismatchButton key={task.taskId} kidId={profile.id} taskId={task.taskId} by="kid" />
+      )}
     </Sheet>
   );
 }

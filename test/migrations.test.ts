@@ -1221,6 +1221,21 @@ test('v13: self-ratings move from the goals to ratings.json with the day of the 
   );
 });
 
+test('v14: tasks and jobs stay as they are and the library starts empty; the version only keeps an older app out', async () => {
+  const home = await tempDir('v14');
+  const tasks = [{ id: 't1', subject: 'ma', question: ['3 · 4'], solutions: ['12'], hint: '' }];
+  await write(path.join(home, 'version.json'), { format: 13, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'kids/kim/tasks.json'), tasks);
+  const before = await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 14), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 14);
+  await MIGRATIONS[13].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
+  assert.equal(await exists(path.join(home, 'representations')), false);
+});
+
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
   const home = await tempDir('v9-to-v11');
   await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });
@@ -1233,18 +1248,18 @@ test('a folder at v9 gets the learning states and the maths checks in one start'
   assert.deepEqual(states, { 'w-1': { box: 2, streak: 0, last: '2026-12-01' } });
 });
 
-test('v14: the one photo of a returned worksheet becomes the first page of «scans»; safe to run twice', async () => {
-  const home = await tempDir('v14');
+test('v15: the one photo of a returned worksheet becomes the first page of «scans»; safe to run twice', async () => {
+  const home = await tempDir('v15');
   const sheet = (f: string) => path.join(home, 'kids/kim/worksheets', f);
-  await write(path.join(home, 'version.json'), { format: 13, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
   await write(sheet('ws-1.json'), { id: 'ws-1', status: 'returned', scan: 'ws-1-scan.jpg', tasks: [] });
   await write(sheet('ws-2.json'), { id: 'ws-2', status: 'created', tasks: [] });
   await write(sheet('ws-3.json'), { id: 'ws-3', status: 'created', scan: 42, tasks: [] });
   await write(sheet('ws-4.json'), 'broken');
 
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 14), log: quiet });
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 14);
+  assert.equal(report.to, 15);
   assert.ok(report.backup, 'a backup was made first');
   const read = async (f: string) => JSON.parse(await fs.readFile(sheet(f), 'utf8'));
   assert.deepEqual(await read('ws-1.json'), { id: 'ws-1', status: 'returned', scans: ['ws-1-scan.jpg'], tasks: [] });
@@ -1252,6 +1267,6 @@ test('v14: the one photo of a returned worksheet becomes the first page of «sca
   assert.deepEqual(await read('ws-3.json'), { id: 'ws-3', status: 'created', tasks: [] });
   assert.equal(await fs.readFile(sheet('ws-4.json'), 'utf8'), 'broken');
   const first = await fs.readFile(sheet('ws-1.json'), 'utf8');
-  await MIGRATIONS[13].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(sheet('ws-1.json'), 'utf8'), first, 'a second run changes nothing');
 });

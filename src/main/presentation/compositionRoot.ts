@@ -6,6 +6,7 @@ import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts
 import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
 import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
+import type { IFigureImages } from '../application/abstractions/IFigureImages.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
 import type { IJobNotices } from '../application/abstractions/IJobNotices.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
@@ -91,6 +92,10 @@ import {
   GetMaterialPromptQuery,
   GetMaterialPromptQueryHandler,
 } from '../application/jobs/queries/GetMaterialPrompt.ts';
+import {
+  GetRevisionPromptQuery,
+  GetRevisionPromptQueryHandler,
+} from '../application/jobs/queries/GetRevisionPrompt.ts';
 import { ListOpenJobsQuery, ListOpenJobsQueryHandler } from '../application/jobs/queries/ListOpenJobs.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../application/kids/commands/AddKid.ts';
 import {
@@ -132,6 +137,10 @@ import {
   ReplaceMaterialFileCommandHandler,
 } from '../application/material/commands/ReplaceMaterialFile.ts';
 import {
+  ReportRepresentationMismatchCommand,
+  ReportRepresentationMismatchCommandHandler,
+} from '../application/material/commands/ReportRepresentationMismatch.ts';
+import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
 } from '../application/material/commands/UploadMaterial.ts';
@@ -163,6 +172,23 @@ import { NextTaskCommand, NextTaskCommandHandler } from '../application/practice
 import { StartPracticeCommand, StartPracticeCommandHandler } from '../application/practice/commands/StartPractice.ts';
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from '../application/practice/commands/SubmitAnswer.ts';
 import type { PracticeDeps } from '../application/practice/PracticeDeps.ts';
+import {
+  DrawRepresentationQuery,
+  DrawRepresentationQueryHandler,
+} from '../application/representations/queries/DrawRepresentation.ts';
+import {
+  FindRepresentationsQuery,
+  FindRepresentationsQueryHandler,
+} from '../application/representations/queries/FindRepresentations.ts';
+import {
+  GetRepresentationStatsQuery,
+  GetRepresentationStatsQueryHandler,
+} from '../application/representations/queries/GetRepresentationStats.ts';
+import {
+  GetTaskOriginalQuery,
+  GetTaskOriginalQueryHandler,
+} from '../application/representations/queries/GetTaskOriginal.ts';
+import type { RepresentationDeps } from '../application/representations/RepresentationDeps.ts';
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
 import { PickFolderCommand, PickFolderCommandHandler } from '../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
@@ -303,6 +329,7 @@ import { JsonLearningStateRepository } from '../infrastructure/practice/JsonLear
 import { JsonProgressRepository } from '../infrastructure/practice/JsonProgressRepository.ts';
 import { JsonSessionRepository } from '../infrastructure/practice/JsonSessionRepository.ts';
 import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
+import { JsonRepresentationLibrary } from '../infrastructure/representations/JsonRepresentationLibrary.ts';
 import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
@@ -365,7 +392,18 @@ const NO_SHELL: Shell = {
   showLogViewer() {},
 };
 
+// Why: drawing needs Electron; tests and the start before plugIn() get a clear error instead.
+const NO_IMAGES: IFigureImages = {
+  draw: () => Promise.reject(new Error('Drawing is not available here; go on without the comparison.')),
+  crop: async () => null,
+};
+
 let shell: Shell = NO_SHELL;
+let figureImages: IFigureImages = NO_IMAGES;
+const images: IFigureImages = {
+  draw: (scene) => figureImages.draw(scene),
+  crop: (kidId, file, box) => figureImages.crop(kidId, file, box),
+};
 let tools: Tools | null = null;
 let updater: Updater | null = null;
 
@@ -427,7 +465,7 @@ const ibis = new IbisSessions(
   (kidId, events) => mediatorFor('app').send(HandOverIbisEventsCommand, { kidId, events }),
 );
 
-const claudeWork = new ClaudeWork({ claude: claudeRunner, logger: appLogger });
+const claudeWork = new ClaudeWork({ claude: claudeRunner, logger: appLogger, tools: ibis });
 
 const worker = new JobWorker({
   mediator: mediatorFor('app'),
@@ -503,6 +541,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     planSettings: deps.planSettings,
     clock: systemClock,
   };
+  const materialFiles = new FileMaterialStore();
+  const library = new JsonRepresentationLibrary();
   const jobDeps: JobDeps = {
     kids: fileKidStore,
     jobs,
@@ -514,12 +554,27 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     goals,
     materials,
+    material: materialFiles,
+    library,
+    images,
     profiles: progress,
     sessions,
     sources: sourceNotes,
     mode: appMode,
     clock: systemClock,
     ids: idGenerator,
+  };
+  const representationDeps: RepresentationDeps = {
+    library,
+    images,
+    sessions: ibis,
+    jobs,
+    content,
+    material: materialFiles,
+    kids: fileKidStore,
+    mode: appMode,
+    actor: actors,
+    clock: systemClock,
   };
   const sourceDeps: SourceDeps = {
     jobs,
@@ -539,6 +594,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const kidDeps: KidDeps = {
     kids: fileKidStore,
     profiles: progress,
+    library,
     sessions,
     subjects,
     mode: appMode,
@@ -564,10 +620,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     setup,
     logger: appLogger,
   };
-  const materialFiles = new FileMaterialStore();
   const materialDeps: MaterialDeps = {
     materials,
     material: materialFiles,
+    library,
     mode: appMode,
     jobs,
     subjects,
@@ -605,7 +661,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     logger: appLogger,
   };
-  const worksheetFiles = new FileWorksheets(screen);
+  const worksheetFiles = new FileWorksheets(screen, materialFiles);
   const afterCommit = new AfterCommitQueue(appLogger);
   const worksheetDeps: WorksheetDeps = {
     worksheets,
@@ -668,7 +724,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     locks: new StorageLockManager(),
     // Why this order: after a crash nothing points to an unsaved file, a cut withdraw can run again, a practice leaves
     // its file only once its session and counts are saved, and Ibis hears of it last (docs/architecture.md, Repository).
+    // The shared library goes first: its commit can refuse a change another kid made meanwhile, before any file is written.
     participants: [
+      library,
       subjects,
       topics,
       goals,
@@ -801,6 +859,12 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetMaterialPreviewQuery, new GetMaterialPreviewQueryHandler(materialDeps)),
       register(GetMaterialOverviewQuery, new GetMaterialOverviewQueryHandler(materialDeps)),
       register(ListInboxQuery, new ListInboxQueryHandler(materialDeps)),
+      register(ReportRepresentationMismatchCommand, new ReportRepresentationMismatchCommandHandler(materialDeps)),
+      register(GetRevisionPromptQuery, new GetRevisionPromptQueryHandler(jobDeps)),
+      register(FindRepresentationsQuery, new FindRepresentationsQueryHandler(representationDeps)),
+      register(DrawRepresentationQuery, new DrawRepresentationQueryHandler(representationDeps)),
+      register(GetRepresentationStatsQuery, new GetRepresentationStatsQueryHandler(representationDeps)),
+      register(GetTaskOriginalQuery, new GetTaskOriginalQueryHandler(representationDeps)),
       register(ListMaterialQuery, new ListMaterialQueryHandler(materialDeps)),
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(worksheetDeps)),
       register(ComposeWorksheetCommand, new ComposeWorksheetCommandHandler(worksheetDeps)),
@@ -884,6 +948,7 @@ const logs = {
 
 export type Plugs = {
   shell: Shell;
+  images?: IFigureImages;
   log?: LogPlug;
   toolsEngine: ToolsEngine;
   updateEngine: () => { engine: UpdateEngine; available: boolean };
@@ -891,8 +956,13 @@ export type Plugs = {
 
 let startUpdates = (): void => {};
 
+export function plugInImages(images: IFigureImages): void {
+  figureImages = images;
+}
+
 export function plugIn(plugs: Plugs): void {
   shell = plugs.shell;
+  if (plugs.images) plugInImages(plugs.images);
   if (plugs.log) {
     appLogger.use(plugs.log.logger);
     logPlug = plugs.log;

@@ -30,3 +30,13 @@ test('withdrawn material leaves practising and its job is rejected; an entry wit
     ['m-1'],
   );
 });
+
+test('withdrawing material with a waiting job releases the template versions its reading proposed', async () => {
+  const { w, mw, mediator } = materialMediator();
+  w.jobs.files.set('job-1', waitingJob('job-1'));
+  mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Zahlen', jobId: 'job-1', created: TODAY });
+  w.library.pending('rt-1', 'job-1');
+  w.actor.parentsOpen = true;
+  await mediator.send(WithdrawMaterialCommand, { kidId: KID, materialId: 'm-1' });
+  assert.equal(w.library.pendingCount(), 0);
+});

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { MATERIAL_FILE } from '../../../shared/contracts/material.ts';
 import type { IPdfPrinter } from '../../application/abstractions/IFiles.ts';
+import type { IMaterialStore } from '../../application/abstractions/IMaterialStore.ts';
 import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
 import type { IWorksheetFiles } from '../../application/abstractions/IWorksheetFiles.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
@@ -25,13 +26,16 @@ export async function savedScan(kidId: string, scanName: string): Promise<string
 }
 
 type Pending = Map<string, Uint8Array>;
+type Originals = Pick<IMaterialStore, 'original'>;
 
 export class FileWorksheets implements IWorksheetFiles, IUnitOfWorkParticipant {
   private readonly printer: IPdfPrinter;
+  private readonly originals: Originals;
   readonly #open = new Map<string, Pending>();
 
-  constructor(printer: IPdfPrinter) {
+  constructor(printer: IPdfPrinter, originals: Originals) {
     this.printer = printer;
+    this.originals = originals;
   }
 
   begin(kidId: string): void {
@@ -46,6 +50,7 @@ export class FileWorksheets implements IWorksheetFiles, IUnitOfWorkParticipant {
 
   async addPdf(kidId: string, sheet: WorksheetRecord, print: { subjectName: string; minutes?: number }): Promise<void> {
     const pending = this.#pending(kidId);
+    const originals = await this.#originals(kidId, sheet);
     const pdf = await this.printer.print(
       worksheetHtml({
         title: sheet.title,
@@ -54,9 +59,18 @@ export class FileWorksheets implements IWorksheetFiles, IUnitOfWorkParticipant {
         tasks: sheet.tasks,
         test: sheet.test,
         minutes: print.minutes,
+        originals,
       }),
     );
     pending.set(worksheetPdf(kidId, sheet.id), new Uint8Array(pdf));
+  }
+
+  async #originals(kidId: string, sheet: WorksheetRecord): Promise<Map<string, string>> {
+    const onlyCrop = sheet.tasks.filter((t) => t.original && !t.representation && !t.graphic);
+    const crops = await Promise.all(
+      onlyCrop.map(async (t) => [t.id, await this.originals.original(kidId, t.original!)] as const),
+    );
+    return new Map(crops.filter((c): c is readonly [string, string] => c[1] !== null));
   }
 
   pdfPath(kidId: string, sheetId: string): string {

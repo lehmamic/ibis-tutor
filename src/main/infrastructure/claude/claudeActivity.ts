@@ -29,6 +29,8 @@ const startsText = (event: Record<string, unknown>): boolean => {
   return type === 'content_block_start' && field(block, 'type') === 'text';
 };
 
+export const DRAW_TOOL = 'mcp__ibis__draw_representation';
+
 // Why a reader per call: a Read's result arrives in a later event and names only the id of its tool call.
 export function activityReader(
   onActivity: (activity: ClaudeActivity) => void,
@@ -53,6 +55,8 @@ function toolUse(block: Block, reads: Map<string, string>, onActivity: (activity
     const file = path.basename(filePath);
     if (typeof block.id === 'string') reads.set(block.id, file);
     onActivity({ type: 'read', file });
+  } else if (block.name === DRAW_TOOL) {
+    onActivity({ type: 'drawing' });
   } else if (block.name === 'Skill') {
     const name = field(block.input, 'skill') ?? field(block.input, 'command') ?? field(block.input, 'name');
     if (name) onActivity({ type: 'skill', name });

@@ -172,6 +172,10 @@ export const KID_PATH_OWNERS = {
     owner: 'infrastructure/material/FileMaterialStore.ts',
     write: /\bmaterialFile\(|\b(?:writeJson|writeFileAtomic|writeFile)\([^;]*["']material["']/,
   },
+  'originals/': {
+    owner: 'infrastructure/material/FileMaterialStore.ts',
+    write: /\boriginalFile\(|\b(?:writeJson|writeFileAtomic|writeFile)\([^;]*["']originals["']/,
+  },
   'tutor/current.json': {
     owner: 'infrastructure/practice/FileRunningPractices.ts',
     write: /\bpracticeFile\(|\b(?:writeJson|writeFileAtomic|rm)\([^;]*["']current\.json["']/,
@@ -289,6 +293,14 @@ export function kidDataOwners(): string[] {
   return [
     ...new Set([...Object.values(KID_FILE_OWNERS), ...Object.values(KID_PATH_OWNERS).map((p) => p.owner)]),
   ].sort();
+}
+
+export function participantOrder(mainDir: string): string[] {
+  const root = fs.readFileSync(path.join(mainDir, COMPOSITION_ROOT), 'utf8');
+  return (PARTICIPANTS.exec(root)?.[1] ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
 }
 
 // Why: an owner outside the participants would write at once, so a failed command would leave half its change.
@@ -675,7 +687,11 @@ export function checkOneRequestPerEntry(mainDir: string): string[] {
   });
 }
 
-export const MCP_TOOL_TESTS = { 'talkTools.ts': 'talk.test.ts', 'practiceTools.ts': 'practice.test.ts' } as const;
+export const MCP_TOOL_TESTS = {
+  'talkTools.ts': 'talk.test.ts',
+  'practiceTools.ts': 'practice.test.ts',
+  'jobTools.ts': 'jobTools.test.ts',
+} as const;
 
 // Why: AGENTS.md checks a tool's wiring in its integration test, so a tool that is only listed is never tried.
 export function checkMcpToolsTested(mainDir: string, testDir: string): string[] {

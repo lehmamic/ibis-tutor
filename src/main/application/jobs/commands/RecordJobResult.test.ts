@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
+import { NUMBER_LINE } from '../../../../../test/fakes/representations.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
+import { DecideJobCommand } from './DecideJob.ts';
 import { MATH_NOT_CHECKED, RecordJobResultCommand } from './RecordJobResult.ts';
 
 const KID = 'kim';
@@ -180,4 +182,95 @@ test('when nothing is left after the refusal, the job is not read but fails with
   const words = [{ question: 'der Nenner', answer: 'die Zahl unten' }];
   await withWords.record({ reading: { suggestedSubject: 'Mathe' }, result: { tasks: [sum], words } });
   assert.equal(withWords.job().status, 'waiting');
+});
+
+test('a new template waits with its crop until the material is approved; then the library offers it', async () => {
+  const w = running({
+    run: {
+      startedAt: '',
+      step: 'reading',
+      stepStartedAt: '',
+      pages: 1,
+      files: [{ file: 'a.jpg', state: 'read' }],
+      steps: [],
+    },
+  });
+  const drawn = {
+    ...sum,
+    kind: 'number',
+    question: ['Wo ist 40?'],
+    solutions: ['40'],
+    check: { way: 'reverse', result: '40' },
+    original: { file: 'a.jpg', box: { x: 0, y: 0.3, w: 1, h: 0.2 } },
+    representation: {
+      template: NUMBER_LINE,
+      values: { to: 40 },
+      new: { description: 'Linie mit Zahlen', keywords: ['Zahlenstrahl'] },
+    },
+  };
+  await w.record({
+    reading: { subject: 'fr' },
+    result: { tasks: [drawn, { ...drawn, representation: { use: { id: 'rt-x', version: 1 }, values: {} } }] },
+  });
+  const task = w.job().result!.tasks[0];
+  assert.deepEqual(task.representation?.source, { id: 'rt-1', version: 1 });
+  assert.equal(task.original, 'job-1-0.png');
+  assert.equal(w.job().result!.tasks[1].representation, undefined, 'an unknown template falls back to the crop');
+  assert.deepEqual(w.images.cropped.length, 2);
+  assert.deepEqual(
+    w.job().result?.templates?.map((t) => [t.id, t.version]),
+    [['rt-1', 1]],
+  );
+  assert.deepEqual((await w.library.read()).search(['zahlenstrahl']), [], 'not reusable before approval');
+
+  w.actor.actor = 'kid';
+  w.actor.parentsOpen = true;
+  await w.mediator.send(DecideJobCommand, { kidId: KID, jobId: 'job-1', approve: true });
+  assert.equal((await w.library.read()).search(['zahlenstrahl'])[0]?.id, 'rt-1');
+});
+
+test('a rejected material drops its new templates', async () => {
+  const w = running({
+    run: {
+      startedAt: '',
+      step: 'reading',
+      stepStartedAt: '',
+      pages: 1,
+      files: [{ file: 'a.jpg', state: 'read' }],
+      steps: [],
+    },
+  });
+  const drawn = {
+    ...checked,
+    representation: { template: NUMBER_LINE, values: { to: 40 }, new: { description: 'x', keywords: [] } },
+  };
+  await w.record({ reading: { subject: 'fr' }, result: { tasks: [drawn] } });
+  w.actor.actor = 'kid';
+  w.actor.parentsOpen = true;
+  await w.mediator.send(DecideJobCommand, { kidId: KID, jobId: 'job-1', approve: false });
+  assert.equal((await w.library.read()).version({ id: 'rt-1', version: 1 })?.status, 'rejected');
+});
+
+test('a template proposed only for a task the reading refused does not wait for approval', async () => {
+  const w = running();
+  w.subjects.subjects = [...w.subjects.subjects, { ...w.subjects.subjects[0], id: 'ma', name: 'Mathe' }];
+  const drawn = (task: Record<string, unknown>, name: string) => ({
+    ...task,
+    representation: {
+      template: { ...NUMBER_LINE, name },
+      values: { to: 40 },
+      new: { description: name, keywords: [] },
+    },
+  });
+  await w.record({ reading: { subject: 'ma' }, result: { tasks: [drawn(checked, 'Kept'), drawn(sum, 'Refused')] } });
+  assert.equal(w.job().result?.refused, 1);
+  assert.deepEqual(
+    w.job().result?.templates?.map((t) => t.name),
+    ['Kept'],
+  );
+  const statuses = (await w.library.read()).entries.map((e) => [e.name, e.versions[0].status]);
+  assert.deepEqual(statuses, [
+    ['Kept', 'pending'],
+    ['Refused', 'rejected'],
+  ]);
 });

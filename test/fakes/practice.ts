@@ -59,7 +59,9 @@ import type { Job } from '../../src/shared/views/material.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
+import { InMemoryMaterialStore } from './materials.ts';
 import { testMethods } from './methods.ts';
+import { FakeFigureImages, InMemoryRepresentationLibrary } from './representations.ts';
 import { InMemoryLearningStateRepository, InMemorySessionRepository } from './sessions.ts';
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
@@ -230,6 +232,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     knownAdultProfile: async () => mode.adultProfile || null,
   };
   const cancelled: string[] = [];
+  const library = new InMemoryRepresentationLibrary();
+  const images = new FakeFigureImages();
+  const material = new InMemoryMaterialStore();
   const sourceNotes = workspaceRepositories().sources;
   const jobDeps: JobDeps = {
     kids: {
@@ -245,6 +250,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     topics: world.topics,
     goals: world.goals,
     materials: world.content.materials,
+    material,
+    library,
+    images,
     profiles,
     sessions,
     sources: sourceNotes,
@@ -269,6 +277,9 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     jobDeps,
     cancelled,
     profiles,
+    library,
+    images,
+    material,
     sourceNotes,
   };
 }
@@ -340,6 +351,8 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
         w.learning,
         w.ratings,
         w.content.repository,
+        w.material,
+        w.library,
         w.jobs,
         w.practices,
       ],

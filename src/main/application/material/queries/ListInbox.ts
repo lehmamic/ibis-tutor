@@ -9,6 +9,7 @@ import type { InboxJob, Job, JobTiming } from '../../../domain/material/types.ts
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
+import { templateViews } from '../templateViews.ts';
 
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
@@ -28,6 +29,11 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
     const jobs = await this.deps.jobs.readAll(input.kidId);
     const timings = jobs.flatMap((job) => (job.timing ? [job.timing] : []));
     const filesOf = new Map((await this.deps.materials.list(input.kidId)).map((m) => [m.jobId, m.files]));
+    const library = await this.deps.library.read();
+    const templates = new Map<string, InboxJob['templates']>();
+    for (const job of jobs)
+      if (job.status === 'waiting' && job.result?.templates?.length)
+        templates.set(job.id, await templateViews(this.deps.library, library, job));
     return jobs.map((job) => {
       const unchecked = uncheckedTasks(job);
       const files = filesOf.get(job.id) ?? [];
@@ -39,6 +45,7 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
         ...this.#progress(job, timings),
         ...(job.kind === 'material' && files.length ? { files: batchFiles(job, files.map(baseName)) } : {}),
         ...(unchecked.length ? { unchecked } : {}),
+        ...(templates.get(job.id)?.length ? { templates: templates.get(job.id) } : {}),
       };
     });
   }

@@ -31,7 +31,7 @@ async function migrateKid(folder: string): Promise<number> {
 }
 
 export const sheetPages: Migration = {
-  version: 14,
+  version: 15,
   name: 'a returned worksheet has one photo per page: «scan» becomes the list «scans»',
   async run({ home, log }) {
     let kids: string[] = [];

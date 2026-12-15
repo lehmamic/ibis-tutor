@@ -3,6 +3,7 @@ import type { IbisEvent } from '../../src/main/application/abstractions/IIbisEve
 import type {
   IIbisHost,
   IIbisSessions,
+  IJobEpisode,
   IPracticeEpisode,
   ITalkEpisode,
   PracticeBegin,
@@ -214,12 +215,44 @@ export class FakeIbisHost implements IIbisHost {
   }
 }
 
+export class FakeJobEpisode implements IJobEpisode {
+  readonly #draws = new Map<string, number>();
+  readonly token: string;
+  readonly kidId: string;
+  readonly jobId: string;
+
+  constructor(token: string, kidId: string, jobId: string) {
+    this.token = token;
+    this.kidId = kidId;
+    this.jobId = jobId;
+  }
+
+  drawn(template: string): number {
+    const count = (this.#draws.get(template) ?? 0) + 1;
+    this.#draws.set(template, count);
+    return count;
+  }
+}
+
 export class FakeIbisSessions implements IIbisSessions {
   readonly #talks = new Map<string, FakeTalkEpisode>();
   readonly #practices = new Map<string, FakePracticeEpisode>();
   readonly #hosts = new Map<string, FakeIbisHost>();
+  readonly #jobs = new Map<string, FakeJobEpisode>();
 
   claudeReady(): void {}
+
+  openJob(kidId: string, jobId: string): FakeJobEpisode {
+    const episode = new FakeJobEpisode(`j${kidId}${jobId}`.replace(/\W/g, '_'), kidId, jobId);
+    this.#jobs.set(episode.token, episode);
+    return episode;
+  }
+
+  job(token: string, kidId: string): FakeJobEpisode {
+    const episode = this.#jobs.get(token);
+    if (!episode || episode.kidId !== kidId) throw new Error('This conversation has ended.');
+    return episode;
+  }
 
   async host(kidId: string): Promise<FakeIbisHost> {
     return this.hostOf(kidId);
@@ -249,12 +282,16 @@ export class FakeIbisSessions implements IIbisSessions {
   }
 
   isLive(token: string | undefined, kidId: string): boolean {
-    return token !== undefined && (this.#talks.get(token) ?? this.#practices.get(token))?.kidId === kidId;
+    return (
+      token !== undefined &&
+      (this.#talks.get(token) ?? this.#practices.get(token) ?? this.#jobs.get(token))?.kidId === kidId
+    );
   }
 
   end(token: string): void {
     this.#talks.delete(token);
     this.#practices.delete(token);
+    this.#jobs.delete(token);
   }
 
   stop(): void {}

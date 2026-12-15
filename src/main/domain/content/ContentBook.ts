@@ -1,5 +1,9 @@
 import { Entity } from '../Entity.ts';
 import type { Job } from '../material/types.ts';
+import { solutionLine } from '../representations/kidScene.ts';
+import { RepresentationError } from '../representations/RepresentationError.ts';
+import { resolveRepresentation } from '../representations/resolve.ts';
+import type { ParamValues, Representation, RepresentationTemplate } from '../representations/types.ts';
 import type { ContentFiles, ContentPlace, ContentRetag, Task, Word } from './types.ts';
 
 type Origin = { jobId?: string; materialId?: string; topicId?: string; subject?: string };
@@ -92,11 +96,54 @@ export class ContentBook extends Entity {
     for (const x of [...this.#words, ...this.#tasks]) if (made(x)) x.topicId = topicId;
   }
 
+  // Why only tasks whose values still resolve: a new version never breaks a task; the others keep their snapshot.
+  upgradeTemplate(
+    approved: { id: string; version: number; template: RepresentationTemplate },
+    reported?: { taskId: string; values?: ParamValues },
+  ): number {
+    let upgraded = 0;
+    for (const task of this.#tasks) {
+      const own = task.id === reported?.taskId;
+      if (!own && task.representation?.source?.id !== approved.id) continue;
+      const values = (own ? reported?.values : undefined) ?? task.representation?.values;
+      if (!values) continue;
+      const representation: Representation = {
+        template: approved.template,
+        values,
+        source: { id: approved.id, version: approved.version },
+      };
+      const solutions = solutionsAfter(task, representation);
+      if (!solutions) continue;
+      task.representation = representation;
+      delete task.graphic;
+      task.solutions = solutions;
+      upgraded++;
+    }
+    return upgraded;
+  }
+
+  task(id: string): Readonly<Task> | undefined {
+    return this.#tasks.find((t) => t.id === id);
+  }
+
   usesTopic(isHere: (topicId: string | undefined) => boolean): boolean {
     return [...this.#words, ...this.#tasks].some((x) => isHere(x.topicId));
   }
 
   usesSubject(subjectId: string): boolean {
     return [...this.#words, ...this.#tasks].some((x) => x.subject === subjectId);
+  }
+}
+
+function solutionsAfter(task: Task, representation: Representation): string[] | null {
+  try {
+    const scene = resolveRepresentation(representation);
+    const answersInFigure = scene.fields.length > 0;
+    if (answersInFigure !== (task.kind === 'representation')) return null;
+    return answersInFigure ? [solutionLine(scene)] : task.solutions;
+  } catch (e) {
+    // Why silent: values that no longer fit the new version leave the task on its old snapshot.
+    if (e instanceof RepresentationError) return null;
+    throw e;
   }
 }
