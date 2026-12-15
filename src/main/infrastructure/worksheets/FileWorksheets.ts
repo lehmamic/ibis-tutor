@@ -63,11 +63,11 @@ export class FileWorksheets implements IWorksheetFiles, IUnitOfWorkParticipant {
     return worksheetPdf(kidId, sheetId);
   }
 
-  addScan(kidId: string, sheetId: string, uploadedName: string, bytes: ArrayBuffer): string {
+  addScan(kidId: string, sheetId: string, page: number, { name, bytes }: { name: string; bytes: ArrayBuffer }): string {
     const pending = this.#pending(kidId);
-    const ext = MATERIAL_FILE.exec(uploadedName)?.[1]?.toLowerCase();
-    if (!ext) throw new Error('A returned sheet is a photo or a PDF: ' + uploadedName);
-    const scanName = sheetId + '-scan.' + ext;
+    const ext = MATERIAL_FILE.exec(name)?.[1]?.toLowerCase();
+    if (!ext) throw new Error('A returned sheet is a photo or a PDF: ' + name);
+    const scanName = sheetId + '-scan' + (page > 1 ? '-' + page : '') + '.' + ext;
     pending.set(scanFile(kidId, scanName), new Uint8Array(bytes.slice(0)));
     return scanName;
   }

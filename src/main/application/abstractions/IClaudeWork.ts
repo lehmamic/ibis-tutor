@@ -36,7 +36,7 @@ export type SheetToRead = {
   sheetId: string;
   code: string;
   title: string;
-  scan: string;
+  scans: string[];
   tasks: { n: number; question: string; kind: Task['kind']; choices?: string[]; fields?: FieldGuide[] }[];
 };
 

@@ -27,6 +27,7 @@ import {
 import type { composedSheetArgs } from '../../src/main/application/worksheets/composeWorksheet.ts';
 import type { SheetByRule } from '../../src/main/application/worksheets/makeWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
+import { withSuggestions } from '../../src/main/domain/practice/amounts.ts';
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
@@ -96,6 +97,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     sessions,
     content,
     jobs,
+    planSettings: { read: async () => ({ maxMinutes: 30, freeDays: [], dayLimits: {}, amounts: withSuggestions({}) }) },
     clock: systemClock,
     ids: idGenerator,
     actor: who,

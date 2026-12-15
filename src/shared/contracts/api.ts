@@ -13,7 +13,7 @@ import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, Material
 import type { PlanView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
-import type { SettingsView, UpdateView } from '../views/settings.ts';
+import type { PracticeAmountsChange, SettingsView, UpdateView } from '../views/settings.ts';
 import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicStatsView } from '../views/topicStats.ts';
@@ -66,6 +66,7 @@ export type IbisApi = {
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
   setSourceSearch: (on: boolean) => Promise<Maybe<SettingsView>>;
+  setPracticeAmounts: (amounts: PracticeAmountsChange) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: 'copy' | 'use') => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;
@@ -151,7 +152,7 @@ export type IbisApi = {
   ) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetListItem[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
-  returnWorksheet: (id: string, sheetId: string, file: { name: string; bytes: ArrayBuffer }) => Promise<Maybe<true>>;
+  returnWorksheet: (id: string, sheetId: string, files: { name: string; bytes: ArrayBuffer }[]) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (
     id: string,

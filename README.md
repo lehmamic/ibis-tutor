@@ -175,7 +175,7 @@ Adults mode («Erwachsene»):
 - The adults' profile is named in `settings.json` (`adultProfile`; new folders use `kids/default`).
 - Name, course, goal and learning time are in the settings under «Lernen».
 
-The settings are in `settings.json` in the data folder. Deleted profiles go to `deleted/` in the data folder.
+The settings are in `settings.json` in the data folder. `amounts` holds only the parents' deviations from the suggested **Übungsmenge** (`tasksPer10`, `wordsPer10`, `pagesPerSheet`, see `src/main/domain/practice/amounts.ts`); a missing or broken value means the suggestion. Deleted profiles go to `deleted/` in the data folder.
 
 ## Feedback
 
@@ -482,6 +482,7 @@ Shipped migrations are never changed.
 | v11 | Maths tasks may carry a `check`, a `reading` and hints in steps, wrong answers a diagnosis; no data changes, the version keeps an older app out | 1.0.0-alpha.8 |
 | v12 | Jobs may search the web for sources (`source-search`) and hold finds (`source`, material with source `web`); `sources.json` may list rejected addresses; no data changes, the version keeps an older app out | 1.0.0-alpha.9 |
 | v13 | The self-rating of a topic moves from the goals (`topicLevels`) to the child (`ratings.json`, per topic with a date) | 1.0.0-alpha.9 |
+| v14 | A returned worksheet lists one photo per page (`scans`; before: one `scan`) | 1.0.0-alpha.9 |
 
 ## Structure
 

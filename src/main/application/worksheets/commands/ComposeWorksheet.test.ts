@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
-import { worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { sheetTask, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { ComposeWorksheetCommand } from './ComposeWorksheet.ts';
 
 const KID = 'kim';
@@ -39,4 +39,38 @@ test('a sheet Ibis asks for without an area takes the practice test planned toda
   const made = await mediator.send(ComposeWorksheetCommand, { kidId: KID, sheet: { subject: 'fr' } });
   const sheet = ws.worksheets.files.get(made.id)!;
   assert.deepEqual([sheet.stepId, sheet.title, sheet.test, made.test], ['s-1', 'Probe', true, true]);
+});
+
+test('a free test sheet Ibis asks for follows its minutes, as next_round with for sheet and test plans it', async () => {
+  const { w, mediator } = worksheetMediator();
+  w.actor.actor = 'ibis';
+  w.content.repository.tasks = Array.from({ length: 40 }, (_, i) => sheetTask(i + 1));
+  const made = await mediator.send(ComposeWorksheetCommand, {
+    kidId: KID,
+    sheet: { subject: 'fr', wholeSubject: true, test: true, minutes: 20 },
+  });
+  assert.deepEqual([made.tasks, made.test], [10, true]);
+});
+
+test('a full sheet with extra variants of one task drops tasks from the end and never holds more than 60 tasks', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  w.actor.actor = 'ibis';
+  w.content.repository.tasks = Array.from({ length: 60 }, (_, i) => sheetTask(i + 1));
+  const variant = (n: number) => ({
+    baseTaskId: 't-1',
+    question: ['Wort 1 ' + n],
+    solutions: ['mot1 ' + n],
+    hint: '',
+    explain: '',
+  });
+  const made = await mediator.send(ComposeWorksheetCommand, {
+    kidId: KID,
+    sheet: { subject: 'fr', wholeSubject: true, count: 60, variants: [variant(1), variant(2), variant(3)] },
+  });
+  const tasks = ws.worksheets.files.get(made.id)!.tasks;
+  assert.equal(tasks.length, 60);
+  assert.deepEqual(
+    tasks.filter((t) => t.id.startsWith('t-1~w')).map((t) => t.id),
+    ['t-1~w1', 't-1~w2', 't-1~w3'],
+  );
 });

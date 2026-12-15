@@ -131,6 +131,12 @@ _Avoid_: Übungsziel
 **Lernplan** (`plan`):
 The steps with dates that lead to a **Prüfung** or through a **Vorhaben**.
 
+**Übungsmenge** (`amounts`):
+How much goes into a practice or onto a worksheet: tasks and words per 10 planned minutes, pages per worksheet. The app computes a round from the planned minutes of the step (else the daily time of the profile); the parents change the pace in the settings.
+
+**Vorschlag** (`suggested`):
+The value of an **Übungsmenge** the app suggests (a task every 2 minutes, a word a minute, 2 pages of about 15 tasks). The settings store only deviations from it.
+
 ## Ways to learn
 
 **Lernmethode** (`method`):

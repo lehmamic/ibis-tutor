@@ -4,5 +4,5 @@ import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 export interface IWorksheetFiles {
   addPdf(kidId: string, sheet: WorksheetRecord, print: { subjectName: string; minutes?: number }): Promise<void>;
   pdfPath(kidId: string, sheetId: string): string;
-  addScan(kidId: string, sheetId: string, uploadedName: string, bytes: ArrayBuffer): string;
+  addScan(kidId: string, sheetId: string, page: number, upload: { name: string; bytes: ArrayBuffer }): string;
 }

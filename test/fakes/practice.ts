@@ -215,6 +215,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     missions: workspace.missions,
     materials: world.content.materials,
     jobs: world.content.jobRepository,
+    planSettings: world.deps.planSettings,
     clock,
   };
   const jobs = world.content.jobRepository;

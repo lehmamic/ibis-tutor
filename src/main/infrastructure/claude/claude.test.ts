@@ -211,9 +211,9 @@ test('a conversation killed by a signal is logged as a failure, not ok', unixOnl
 });
 
 test('a process that ignores SIGTERM is killed for sure', unixOnly, async () => {
-  const child = spawn('/bin/sh', ['-c', "trap '' TERM; while true; do sleep 0.1; done"]);
+  const child = spawn('/bin/sh', ['-c', "trap '' TERM; echo ready; while true; do sleep 0.1; done"]);
   const exited = new Promise<NodeJS.Signals | null>((resolve) => child.on('exit', (_code, signal) => resolve(signal)));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await new Promise((resolve) => child.stdout.once('data', resolve));
   endProcess(child);
   const signal = await Promise.race([
     exited,

@@ -66,8 +66,8 @@ const variantOf = (baseTaskId: string, number = '800') => ({
   check: { way: 'reverse' as const, result: number },
 });
 
-test('a worksheet needs 4 to 20 items, taken from the next round of its scope', async () => {
-  for (const count of [3, 21])
+test('a worksheet needs 4 to 60 items, taken from the next round of its scope', async () => {
+  for (const count of [3, 61])
     await assert.rejects(sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', count }, print), /count/);
   const sheet = await sheets.createWorksheet(KID, { subject: 'ma', title: 'Blatt', count: 5 }, print);
   assert.deepEqual(
@@ -211,10 +211,10 @@ test('without Ibis, a sheet for a plan step is the next round with its focus fir
   ]);
   const sheet = await sheets.fallbackWorksheet(KID, { stepId: 's-1' }, print);
   assert.equal(sheet.stepId, 's-1');
-  assert.equal(sheet.tasks.length, 10, 'the focus never shortens the sheet');
+  assert.equal(sheet.tasks.length, 12, 'the focus never shortens the sheet, and a sheet holds two pages');
   assert.deepEqual(
     sheet.tasks.map((t) => t.topic),
-    [...Array(6).fill('Stellenwerte'), ...Array(4).fill('Nachbarzahlen')],
+    [...Array(6).fill('Stellenwerte'), ...Array(6).fill('Nachbarzahlen')],
     'the focus comes first',
   );
 });
@@ -466,9 +466,9 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   const html = prints.at(-1)!;
   assert.ok(html.includes(`<div class="choices">${order.map((c) => `<span>${c}</span>`).join('')}</div>`));
   assert.match(html, /<li><b>4\.<\/b> mes<\/li>/);
-  sheet.scan = sheet.id + '-scan.jpg';
+  sheet.scans = [sheet.id + '-scan.jpg', sheet.id + '-scan-2.jpg'];
   await fs.mkdir(path.join(storage.kidFolder(KID), 'worksheets'), { recursive: true });
-  await fs.writeFile(path.join(storage.kidFolder(KID), 'worksheets', sheet.scan), 'jpg');
+  for (const scan of sheet.scans) await fs.writeFile(path.join(storage.kidFolder(KID), 'worksheets', scan), 'jpg');
   const { GetWorksheetCheckPromptQueryHandler } =
     await import('../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts');
   const toRead = await new GetWorksheetCheckPromptQueryHandler({
@@ -478,13 +478,40 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   assert.equal(toRead.checked, false);
   if (toRead.checked) return;
   let prompt = '';
+  let timeLimitMs = 0;
   await readScan(KID, toRead, {
     ask: async (task) => {
       prompt = task.prompt;
+      timeLimitMs = task.timeLimitMs ?? 0;
       return { ok: true, text: '{}' };
     },
   });
+  const { materialTime } = await import('../src/main/infrastructure/jobs/pdfPages.ts');
+  assert.equal(timeLimitMs, materialTime(2), 'every page gets its time');
+  assert.ok(materialTime(2) > materialTime(1));
   assert.deepEqual(JSON.parse(prompt).tasks[3].choices, order);
+  assert.deepEqual(
+    JSON.parse(prompt).files,
+    sheet.scans.map((scan) => 'worksheets/' + scan),
+    'every page is read',
+  );
+  const pdf = sheet.id + '-scan.pdf';
+  await fs.writeFile(
+    path.join(storage.kidFolder(KID), 'worksheets', pdf),
+    '%PDF-1.4\n1 0 obj << /Type /Pages /Count 3 >> endobj\n',
+    'latin1',
+  );
+  await readScan(
+    KID,
+    { ...toRead, scans: [pdf, sheet.scans[1]] },
+    {
+      ask: async (task) => {
+        timeLimitMs = task.timeLimitMs ?? 0;
+        return { ok: true, text: '{}' };
+      },
+    },
+  );
+  assert.equal(timeLimitMs, materialTime(4), 'a scanned PDF counts its pages');
 });
 
 test('a checked sheet counts like a practice, without the unsure items, and ticks off its step', async () => {
@@ -529,14 +556,14 @@ test('a checked sheet counts like a practice, without the unsure items, and tick
 test('a check that was interrupted is started again at the next start', async () => {
   const sheet = await sheetWithTasks();
   sheet.status = 'returned';
-  sheet.scan = sheet.id + '-scan.jpg';
+  sheet.scans = [sheet.id + '-scan.jpg'];
   const { writeWorksheet } = await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts');
   await writeWorksheet(KID, sheet);
   await storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', 'job-77.json'), {
     id: 'job-77',
     kind: 'worksheet-check',
     worksheetId: sheet.id,
-    file: sheet.scan,
+    file: sheet.scans[0],
     subjectId: 'ma',
     subject: 'Mathe',
     title: 'Blatt ' + sheet.code,

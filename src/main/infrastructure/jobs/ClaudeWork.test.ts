@@ -156,7 +156,7 @@ test('every job call hands the job signal to Claude, so a cancel stops it, and k
     sheetId: 'ws-1',
     code: 'A',
     title: 'Blatt',
-    scan: 'ws-1-scan.jpg',
+    scans: ['ws-1-scan.jpg'],
     tasks: [],
   };
   await work.readMaterial(kid, job({ kind: 'material', text: 'Seite 12' }), material([]), listener);

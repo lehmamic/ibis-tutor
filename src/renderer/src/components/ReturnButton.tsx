@@ -27,14 +27,16 @@ export function ReturnButton({
         <input
           type="file"
           accept="image/*,.pdf,.heic"
+          multiple
           hidden
           onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const r = await ibis.returnWorksheet(profile.id, sheetId, {
-              name: file.name,
-              bytes: await file.arrayBuffer(),
-            });
+            const files = [...(e.target.files ?? [])];
+            if (!files.length) return;
+            const r = await ibis.returnWorksheet(
+              profile.id,
+              sheetId,
+              await Promise.all(files.map(async (file) => ({ name: file.name, bytes: await file.arrayBuffer() }))),
+            );
             setError(failed(r) ? r.error : '');
             onDone?.();
             void reload();

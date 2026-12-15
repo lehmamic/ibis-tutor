@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { sheetAsked } from '../../domain/worksheets/sheetSize.ts';
 import { SHEET_FOCUS, SHEET_TASKS, SHEET_TITLE_LENGTH } from '../../domain/worksheets/Worksheet.ts';
 import { variantArgs } from '../content/taskArgs.ts';
 import { filledList, optionalText } from '../schemas.ts';
@@ -40,8 +41,7 @@ export async function composeWorksheet(deps: WorksheetDeps, kidId: string, asked
     title: input.title || step?.title || 'Arbeitsblatt',
     goalId: step?.goalId ?? input.goalId,
     focus: input.focus ?? step?.focus,
-    minutes: input.minutes ?? step?.minutes,
-    test: input.test ?? step?.kind === 'practiceTest',
+    ...sheetAsked(step, input),
   });
   const pdf = deps.files.pdfPath(kidId, sheet.state.id);
   await deps.afterCommit.run(kidId, () => {

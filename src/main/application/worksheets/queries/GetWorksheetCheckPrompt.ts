@@ -4,6 +4,7 @@ import { KidError } from '../../../domain/KidError.ts';
 import { fieldGuide } from '../../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../../domain/representations/resolve.ts';
 import type { Scene } from '../../../domain/representations/types.ts';
+import { scansOf } from '../../../domain/worksheets/Worksheet.ts';
 import type { SheetToRead } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
@@ -38,13 +39,14 @@ export class GetWorksheetCheckPromptQueryHandler implements RequestHandler<Input
     if (!sheet) throw new KidError(SHEET_GONE);
     // Why: the sheet may have been checked already before a crash.
     if (sheet.status === 'checked') return { checked: true };
-    if (!sheet.scan) throw new KidError(NO_SCAN);
+    const scans = scansOf(sheet);
+    if (!scans.length) throw new KidError(NO_SCAN);
     return {
       checked: false,
       sheetId: sheet.id,
       code: sheet.code,
       title: sheet.title,
-      scan: sheet.scan,
+      scans,
       tasks: sheet.tasks.map((task, i) => ({
         n: i + 1,
         question: plainQuestion(task),
