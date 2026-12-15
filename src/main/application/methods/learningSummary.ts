@@ -4,7 +4,7 @@ import type { ItemStates, MethodSummary } from '../../domain/methods/types.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import { type LearningContent, learningItems } from './learningItems.ts';
 
-const NOTHING: MethodSummary = { total: 0, practised: 0, due: 0, secure: 0 };
+const NOTHING: MethodSummary = { total: 0, practised: 0, due: 0, secure: 0, dueSecure: 0 };
 
 export type SummarySource = {
   methods: MethodToolbox;
@@ -25,6 +25,7 @@ export function learningSummary(
         practised: sum.practised + s.practised,
         due: sum.due + s.due,
         secure: sum.secure + s.secure,
+        dueSecure: sum.dueSecure + s.dueSecure,
       }),
       NOTHING,
     );

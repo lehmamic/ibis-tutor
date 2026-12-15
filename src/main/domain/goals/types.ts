@@ -5,7 +5,15 @@ export { LIMIT_KINDS } from '../topics/types.ts';
 
 export type GoalKind = 'exam' | 'topic';
 export type GoalStatus = 'active' | 'done' | 'dropped';
-export const STEP_KINDS = ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework'] as const;
+export const STEP_KINDS = [
+  'practice',
+  'flashcards',
+  'worksheet',
+  'practiceTest',
+  'review',
+  'finalPass',
+  'homework',
+] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type StepStatus = 'open' | 'done' | 'skipped';
 export type StepMedium = 'paper' | 'screen';

@@ -94,5 +94,12 @@ test('the progress of a topic is what its method says', async () => {
   w.content.words.push({ id: 'w-1', subject: 'fr', question: 'q', answer: 'a', topicId: 'tp-a' });
   w.states['w-1'] = { box: 1, streak: 1, last: null };
   const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
-  assert.deepEqual(stats['tp-a'].state, { method: sampleMethod.name, total: 1, practised: 1, due: 0, secure: 1 });
+  assert.deepEqual(stats['tp-a'].state, {
+    method: sampleMethod.name,
+    total: 1,
+    practised: 1,
+    due: 0,
+    secure: 1,
+    dueSecure: 0,
+  });
 });

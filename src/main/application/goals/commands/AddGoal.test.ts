@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { goalMediator, TODAY } from '../../../../../test/fakes/goals.ts';
+import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { GoalEvent } from '../../../domain/goals/events.ts';
+import { DEFAULT_STEP_MINUTES } from '../../../domain/goals/stepMinutes.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { AddGoalCommand } from './AddGoal.ts';
 import { RemoveGoalCommand } from './RemoveGoal.ts';
@@ -110,4 +112,33 @@ test('a command writes only the files it changed', async () => {
   assert.deepEqual(w.goals.writes.splice(0), ['plan']);
   await w.as('kid').send(RemoveGoalCommand, { kidId: KID, goalId: 'g-gone' });
   assert.deepEqual(w.goals.writes, []);
+});
+
+test('a new exam over a topic the kid just named sizes its final pass by that topic, not by the whole subject', async () => {
+  const w = goalMediator();
+  w.topics.topics.push(topic('tp-1'));
+  w.content.words.push(
+    ...Array.from({ length: 30 }, (_, i) => ({
+      id: `w-${i}`,
+      subject: 'fr',
+      question: `q${i}`,
+      answer: `a${i}`,
+      topicId: 'tp-1',
+    })),
+  );
+  const { goal, steps } = await w.as('kid').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'Neu',
+    subject: 'fr',
+    kind: 'exam',
+    date: addDays(TODAY, 10),
+    newTopics: ['Neu'],
+  });
+  assert.deepEqual(goal.scope.topicIds, ['tp-new-1']);
+  const finalPass = steps.filter((s) => s.kind === 'finalPass');
+  assert.deepEqual(
+    finalPass.map((s) => s.minutes),
+    [DEFAULT_STEP_MINUTES],
+    'the new topic has no items yet',
+  );
 });

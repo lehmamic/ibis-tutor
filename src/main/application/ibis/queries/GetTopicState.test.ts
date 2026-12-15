@@ -79,3 +79,61 @@ test('the self-rating counts only while the topic has no answers, and recorded p
   await assert.rejects(w.tool(GetTopicStateQuery, {}), /topicId, goalId or stepId/);
   await assert.rejects(w.tool(GetTopicStateQuery, { topicId: 'nope' }), /Unknown topic/);
 });
+
+test('a goal with a limit counts only its items, with answers from any time, and compares the self-rating', async () => {
+  const w = ibisWorld();
+  w.goals.seed('kim', {
+    goals: [
+      {
+        id: 'g-1',
+        title: 'Voci',
+        subject: 'fr',
+        kind: 'exam',
+        targetDate: addDays(TODAY, 5),
+        scope: { topicIds: ['tp-a'], limit: { text: 'nur Wörter', kinds: ['words'] } },
+        status: 'active',
+        created: TODAY,
+      },
+    ],
+    plan: [],
+  });
+  const long = addDays(TODAY, -20);
+  w.record.content.states = {
+    'w-a': { box: 5, streak: 0, last: long },
+    a1: { box: 2, streak: 0, last: TODAY },
+  };
+  w.record.sessions.push(
+    { ...session(long, [answer('w-a', true)]), goalId: 'g-old' } as Session,
+    session(
+      addDays(TODAY, -2),
+      [1, 2, 3, 4, 5].map(() => answer('w-a', true)),
+    ),
+  );
+  w.ratings.files.set('kim', { 'tp-a': { level: 'new', date: addDays(TODAY, -3) } });
+  const record = (number: number, title: string, supersededBy?: number) => ({
+    number,
+    subject: 'fr',
+    topicIds: ['tp-a'],
+    kind: 'understood' as const,
+    title,
+    text: '…',
+    created: TODAY,
+    by: 'ibis' as const,
+    ...(supersededBy ? { supersededBy } : {}),
+  });
+  w.workspace.records.files.set('kim', [record(1, 'Alt', 2), record(2, 'Akzente sitzen')]);
+  const [state] = await w.tool(GetTopicStateQuery, { goalId: 'g-1' });
+  assert.deepEqual(
+    [state.total, state.practised, state.secure, state.inProgress, state.neverPractised, state.dueSecure],
+    [1, 1, 1, 0, 0, 1],
+    'only the word counts, and the secure word is due again',
+  );
+  assert.equal(state.lastPractised, long);
+  assert.deepEqual(
+    state.records.map((r) => r.title),
+    ['Akzente sitzen'],
+  );
+  assert.deepEqual(state.selfRating, { level: 'new', date: addDays(TODAY, -3), counts: false, fits: false });
+  const [whole] = await w.tool(GetTopicStateQuery, { topicId: 'tp-a' });
+  assert.deepEqual([whole.total, whole.inProgress], [3, 1]);
+});

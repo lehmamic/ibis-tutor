@@ -15,5 +15,6 @@
   "014-representation-library.ts": "579bef023abfc1aa1b9b6bd7c24e3e0cbb2250963f9dca3706f4348947420fb4",
   "015-sheet-pages.ts": "a51ab645bd9e6313e738ce41703c44119913d2b5791451d77cd797dfa6bd6e02",
   "016-reward-levels.ts": "5f5484efdb0d1b2d606044085c43bc9ddf964b009f31533c8e0d25831efcd389",
-  "017-topic-stumbling-blocks.ts": "7cb6ff885a2e0288378e701f42f8b99515f20bebeb0c48374c4c6a231d3c7b29"
+  "017-topic-stumbling-blocks.ts": "7cb6ff885a2e0288378e701f42f8b99515f20bebeb0c48374c4c6a231d3c7b29",
+  "018-final-pass-steps.ts": "88fd73a1eaad4d61e0814311335c180e3407a8721d7b07fbc3559b93ed2782c7"
 }

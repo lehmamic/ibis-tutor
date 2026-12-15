@@ -1397,3 +1397,26 @@ test('v16: a card that fell back before the update keeps the highest box its rig
   await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
   assert.deepEqual(await states(), expected, 'a second run changes nothing');
 });
+
+test('v18: plans stay as they are; the version only keeps an older app away from the final pass', async () => {
+  const home = await tempDir('v18');
+  const goals = {
+    goals: [{ id: 'g-1', title: 'Prüfung', subject: 'fr', kind: 'exam', targetDate: '2026-12-12', status: 'active' }],
+    plan: [{ id: 's-1', goalId: 'g-1', date: '2026-12-10', minutes: 15, kind: 'review', status: 'open' }],
+  };
+  await write(path.join(home, 'version.json'), { format: 17, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'kids/kim/goals.json'), goals);
+  const before = await fs.readFile(path.join(home, 'kids/kim/goals.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 18), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [17, 18]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/goals.json'), 'utf8'), before);
+  await MIGRATIONS[17].run({ home, legacyHome: null, log: quiet });
+  assert.equal(
+    await fs.readFile(path.join(home, 'kids/kim/goals.json'), 'utf8'),
+    before,
+    'a second run changes nothing',
+  );
+});

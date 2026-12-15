@@ -16,8 +16,14 @@ test('the overview gives the talk the kid, the journal and the new events', asyn
     page: string;
     journal: string[];
     newEvents: string[];
+    goals: { id: string; readiness: { total: number; neverPractised: number; enough: boolean } }[];
   };
   assert.equal(overview.kid.nickname, 'Kim');
+  assert.deepEqual(
+    overview.goals.map((g) => [g.id, g.readiness.total, g.readiness.neverPractised, g.readiness.enough]),
+    [['g-1', 3, 3, false]],
+    'every goal shows how ready the kid is',
+  );
   assert.deepEqual(overview.journal, ['2026-12-06 talk: Kim mag Französisch.']);
   assert.deepEqual(overview.newEvents, ['Kid added homework']);
   assert.ok(await w.tool(ListIbisWorksheetsQuery, {}));

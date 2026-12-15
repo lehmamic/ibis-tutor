@@ -41,6 +41,11 @@ test('the scope, the kind and a step with flashcards narrow the round', () => {
   assert.deepEqual(ids({ step: { kind: 'flashcards', focus: [] } }), ['w-1', 'w-b', 'w-2']);
 });
 
+test('a final pass over a scope with tasks and words brings both', () => {
+  const round = ids({ step: { kind: 'finalPass', focus: [] }, scope: { topicIds: ['tp-a'] } });
+  assert.deepEqual([...round].sort(), ['t-easy', 't-hard', 'w-1', 'w-2']);
+});
+
 test('the focus of a step brings its tasks first and never shortens the round', () => {
   const s = source();
   const request = { subjectId: 'fr', step: { kind: 'practice', focus: ['Verben'] } };

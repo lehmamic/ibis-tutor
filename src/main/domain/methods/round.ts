@@ -12,6 +12,7 @@ export type RoundAsk = {
   known?: ReadonlySet<string>;
   ratedKnown?: ReadonlySet<string>;
   blocked?: ReadonlySet<string>;
+  finalPass?: boolean;
 };
 
 export type TopicPhase = { group: TopicItems; phase: LearningPhase; summary: MethodSummary };
@@ -26,6 +27,7 @@ export const topicPhases = (groups: readonly TopicItems[], states: ItemStates, t
   });
 
 export function buildRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
+  if (ask.finalPass) return finalPassRound(groups, states, ask);
   const known = ask.known ?? new Set<string>();
   const later = new Set<string>();
   const turns = topicPhases(groups, states, ask.today).map(({ group, phase, summary }) => {
@@ -43,6 +45,27 @@ export function buildRound(groups: readonly TopicItems[], states: ItemStates, as
     return entries;
   });
   return withGap(wantedFirst(inTurns(turns), ask.focused, later), ask.recent ?? []).slice(0, ask.count);
+}
+
+// Why least recently practised first, ignoring phase and prior knowledge: consecutive final-pass steps then cover the
+// whole scope once, without storing which items an earlier part already had.
+function finalPassRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
+  const lastOf = (id: string) => states[id]?.last ?? '';
+  const turns = topicPhases(groups, states, ask.today).map(({ group, phase }) => {
+    const { method, items, topic } = group;
+    const picks = method.next(items, states, { today: ask.today, count: items.length });
+    const reasons = new Map(picks.map((p) => [p.id, p.reason]));
+    return items
+      .map((i): RoundPick => ({ id: i.id, reason: reasons.get(i.id) ?? 'filled up' }))
+      .sort((a, b) => lastOf(a.id).localeCompare(lastOf(b.id)))
+      .map((pick): RoundEntry => ({
+        ...pick,
+        method: { id: method.id, name: method.name },
+        phase,
+        ...(topic ? { topicId: topic.id } : {}),
+      }));
+  });
+  return withGap(inTurns(turns), ask.recent ?? []).slice(0, ask.count);
 }
 
 // Why a missed item only now and then: the overview comes first, so the whole topic is seen once soon.

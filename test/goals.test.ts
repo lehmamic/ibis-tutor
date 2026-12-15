@@ -80,12 +80,20 @@ test('planGoal checks the rules and keeps done steps', async () => {
     goals.planGoal(KID, goal.id, [{ date: wednesday, minutes: 15, kind: 'practice', title: 'Üben', focus: [] }]),
     /free day/,
   );
+  const exam = addDays(now, 12);
+  const dayBefore = addDays(exam, -1);
+  const finalPass = [3, 6].includes(toDate(dayBefore).getDay()) ? addDays(exam, -2) : dayBefore;
+  await assert.rejects(
+    goals.planGoal(KID, goal.id, [{ date: schoolDay(2), minutes: 20, kind: 'practice', title: 'Üben', focus: [] }]),
+    /needs a final pass/,
+  );
   const planned = await goals.planGoal(KID, goal.id, [
     { date: schoolDay(2), minutes: 20, kind: 'practice', title: 'Wörter', focus: ['Familie'] },
+    { date: finalPass, minutes: 15, kind: 'finalPass', title: 'Schlussdurchgang', focus: [] },
   ]);
-  assert.equal(planned.length, 1);
+  assert.equal(planned.length, 2);
   const plan = await storage.readKidFile(KID, 'plan.json', []);
-  assert.equal(plan.filter((s) => s.goalId === goal.id).length, 2);
+  assert.equal(plan.filter((s) => s.goalId === goal.id).length, 3);
   assert.ok(plan.some((s) => s.status === 'done' && s.result?.right === 4 && s.doneAt));
 });
 

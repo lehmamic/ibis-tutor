@@ -3,7 +3,8 @@ import type { IbisForm, MissionChoice } from '../../../shared/views/ibis.ts';
 import type { DayMinutes } from '../../domain/goals/DayTimes.ts';
 import { liveScope, practiceScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { SelfRatingLevel, TopicProps } from '../../domain/topics/types.ts';
+import type { ResolvedLimit, SelfRatingLevel, TopicProps } from '../../domain/topics/types.ts';
+import { STATE_SESSIONS, topicState } from '../methods/topicState.ts';
 import { answeredTopicIds, SELF_RATING_NAMES } from '../topics/selfRatings.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 
@@ -43,38 +44,63 @@ export async function daysForm(
 
 export type SelfRatingAsk = { goalId?: string; topicIds: readonly string[] };
 
-export type SelfRatingForm = { form?: TopicsForm; answered: string[] };
+export type SelfRatingForm = { form?: TopicsForm; answered: string[]; diverging: string[] };
 
-async function askedTopics(deps: IbisDeps, kidId: string, ask: SelfRatingAsk, topics: TopicProps[]) {
+type AskedTopics = { ids: string[]; limit?: ResolvedLimit };
+
+async function askedTopics(
+  deps: IbisDeps,
+  kidId: string,
+  ask: SelfRatingAsk,
+  topics: TopicProps[],
+): Promise<AskedTopics> {
   if (ask.topicIds.length) {
     const unknown = ask.topicIds.filter((id) => !canonical(topics, id));
     if (unknown.length) throw new Error('Unknown topic ids: ' + unknown.join(', ') + '. Use ids from get_overview.');
-    return liveScope(topics, [...ask.topicIds]);
+    return { ids: liveScope(topics, [...ask.topicIds]) };
   }
   const goal = (await deps.goals.read(kidId)).goal(ask.goalId);
   if (!goal?.isActive) throw unknownGoal(ask.goalId);
-  const ids = practiceScope(topics, undefined, goal.state).topicIds;
+  const { topicIds: ids, limit } = practiceScope(topics, undefined, goal.state);
   if (!ids.length)
     throw new Error(
       'This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.',
     );
-  return ids;
+  return { ids, ...(limit ? { limit } : {}) };
 }
 
+// Why a topic with answers comes back when its rating diverges: comparing the two is what the kid learns from.
 export async function selfRatingForm(deps: IbisDeps, kidId: string, ask: SelfRatingAsk): Promise<SelfRatingForm> {
-  const [topicBook, content, ratings] = await Promise.all([
+  const [topicBook, content, ratings, sessions] = await Promise.all([
     deps.topics.read(kidId),
     deps.record.read(kidId),
     deps.ratings.read(kidId),
+    deps.sessions.recent(kidId, STATE_SESSIONS),
   ]);
   const topics = topicBook.list();
-  const ids = await askedTopics(deps, kidId, ask, topics);
+  const { ids, limit } = await askedTopics(deps, kidId, ask, topics);
   const answered = answeredTopicIds(topics, [...content.tasks, ...content.words], content.states);
-  const open = ids.filter((id) => !answered.has(id));
   const levels = ratings.all(topics);
-  const name = (id: string) => topics.find((t) => t.id === id)!.name;
+  const source = {
+    methods: deps.methods,
+    topics,
+    content,
+    states: content.states,
+    sessions,
+    ratings: levels,
+    known: new Set<string>(),
+    blocks: new Map(),
+    today: deps.clock.today(),
+  };
+  const topicOf = (id: string) => topics.find((t) => t.id === id)!;
+  const diverging = ids.filter(
+    (id) => answered.has(id) && levels[id] && topicState(source, topicOf(id), limit).selfRating?.fits === false,
+  );
+  const open = ids.filter((id) => !answered.has(id) || diverging.includes(id));
+  const name = (id: string) => topicOf(id).name;
   return {
-    answered: ids.filter((id) => answered.has(id)).map(name),
+    answered: ids.filter((id) => answered.has(id) && !diverging.includes(id)).map(name),
+    diverging: diverging.map(name),
     ...(open.length
       ? {
           form: {

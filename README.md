@@ -489,6 +489,7 @@ Shipped migrations are never changed.
 | v15 | A returned worksheet lists one photo per page (`scans`; before: one `scan`) | next release |
 | v16 | Levels need more stars each (`levelFloor` and `levelFloorStars` keep the old level), the profile remembers overcome stumbling blocks (`overcomeBlocks`) and secured topics (`securedTopics`); all stars stay | next release |
 | v17 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | next release |
+| v18 | Plan steps get the kind `finalPass` (the final pass over the whole scope before an exam); no data changes, old plans stay valid, the version keeps an older app out | next release |
 
 ## Structure
 

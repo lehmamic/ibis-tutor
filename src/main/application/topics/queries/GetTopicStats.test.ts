@@ -80,7 +80,7 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
     { tag: 'Other', count: 1, rate: null, band: null },
   ]);
   assert.equal(a.band, 'weak');
-  assert.deepEqual(a.state, { method: 'Karteikasten', total: 3, practised: 2, due: 1, secure: 1 });
+  assert.deepEqual(a.state, { method: 'Karteikasten', total: 3, practised: 2, due: 1, secure: 1, dueSecure: 0 });
   assert.equal(a.makingExercises, false);
   assert.deepEqual(
     a.blocks.map((b) => [b.label, b.source]),

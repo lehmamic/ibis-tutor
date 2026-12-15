@@ -4,6 +4,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { fallbackSteps } from './planRules.ts';
 import { type LimitArgs, limitChange } from './scopeArgs.ts';
+import { scopeNeeds } from './scopeNeeds.ts';
 import { checkGoalScope } from './scopeResolution.ts';
 import { goalTopics, withNames } from './stepTopics.ts';
 
@@ -62,10 +63,17 @@ export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[])
     }
     goal.linkAppointment(appointment.id);
   }
-  const settings = await deps.planSettings.read(kidId);
-  const steps = fallbackSteps({ today, ...settings, goal: goal.state, otherSteps: book.steps.map((s) => s.state) }).map(
-    (s) => ({ ...s, id: deps.ids.newId('s') }),
-  );
+  const [settings, needs] = await Promise.all([
+    deps.planSettings.read(kidId),
+    scopeNeeds(deps, kidId, goal.state, topicBook.list()),
+  ]);
+  const steps = fallbackSteps({
+    today,
+    ...settings,
+    goal: goal.state,
+    otherSteps: book.steps.map((s) => s.state),
+    needs,
+  }).map((s) => ({ ...s, id: deps.ids.newId('s') }));
   book.addGoal(goal, steps, fresh.made);
   return { goal: goal.state, steps };
 }

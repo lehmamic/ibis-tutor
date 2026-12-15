@@ -144,6 +144,12 @@ _Avoid_: Übungsziel
 **Lernplan** (`plan`):
 The steps with dates that lead to a **Prüfung** or through a **Vorhaben**.
 
+**Schlussdurchgang** (`finalPass`):
+A step of an exam plan in which the whole **Umfang** comes once, the items practised longest ago first, like going through the whole Karteikasten once more. Its last part lies one or two days before the **Prüfung**; a long one is split over several days. It runs only with Ibis on screen. A **Vorhaben** has none.
+
+**Bereit-Anzeige** (`readiness`):
+What the app computes per **Ziel** from its **Umfang** and the learning state: practised, secure, never practised, open stumbling blocks and the last practice test. It is never stored. `enough` says the child practised enough: for a **Prüfung** everything practised, no open stumbling block and a practice test with at least 4 of 5 right; for a **Vorhaben** everything secure.
+
 **Übungsmenge** (`amounts`):
 How much goes into a practice or onto a worksheet: tasks and words per 10 planned minutes, pages per worksheet. The app computes a round from the planned minutes of the step (else the daily time of the profile); the parents change the pace in the settings.
 

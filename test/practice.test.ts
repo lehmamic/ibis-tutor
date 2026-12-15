@@ -172,7 +172,7 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal((await call('note_gap', { subjectId: 'fr', text: 'Uhrzeit' })).error, false);
   const sources = JSON.parse((await call('list_sources', { subjectId: 'fr' })).text);
   assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
-  assert.deepEqual(learner.subjects[0].learning, { total: 3, practised: 0, due: 0, secure: 0 });
+  assert.deepEqual(learner.subjects[0].learning, { total: 3, practised: 0, due: 0, secure: 0, dueSecure: 0 });
   const round = async () => JSON.parse((await call('next_round')).text).items;
 
   const noSubject = await call('choose_subject', { subjectId: 'xx' });

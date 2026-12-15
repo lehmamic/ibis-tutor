@@ -128,6 +128,7 @@ const api = {
   topics: ask('topics:list'),
   practiceScopes: ask('topics:scopes'),
   planView: ask('plan:view'),
+  planReadiness: ask('plan:readiness'),
   createWorksheet: ask('worksheets:create'),
   listWorksheets: ask('worksheets:list'),
   openWorksheet: ask('worksheets:open'),

@@ -97,6 +97,16 @@ const schoolDay = (from: number) => {
   while ([3, 6].includes(toDate(d).getDay())) d = addDays(d, 1);
   return d;
 };
+const finalPassDay = (exam: string) => {
+  const dayBefore = addDays(exam, -1);
+  return [3, 6].includes(toDate(dayBefore).getDay()) ? addDays(exam, -2) : dayBefore;
+};
+const finalPass = (exam: string) => ({
+  date: finalPassDay(exam),
+  minutes: 10,
+  kind: 'finalPass',
+  title: 'Schlussdurchgang',
+});
 const freeDay = () => {
   let d = addDays(today(), 1);
   while (toDate(d).getDay() !== 3) d = addDays(d, 1);
@@ -155,9 +165,10 @@ test('talk tools: goals, plan, steps', async () => {
     steps: [
       { date: schoolDay(1), minutes: 15, kind: 'flashcards', title: 'Wörter', focus: ['Familie'] },
       { date: schoolDay(4), minutes: 20, kind: 'practiceTest', title: 'Probeprüfung' },
+      finalPass(addDays(today(), 12)),
     ],
   });
-  assert.equal(good.error, false);
+  assert.equal(good.error, false, good.text);
   const stepId = good.json()[1].id;
   assert.equal((await call('update_step', { stepId, medium: 'paper' })).json().medium, 'paper');
 
@@ -276,7 +287,15 @@ test('the talk tools show the types of the command shapes to Claude', async () =
   assert.equal((scope.properties.limit as { properties: Record<string, unknown> }).properties.text !== undefined, true);
   assert.equal(props('resolve_scope').subjectId.type, 'string');
   const step = (props('plan_goal').steps.items as { properties: Record<string, { enum?: string[] }> }).properties;
-  assert.deepEqual(step.kind.enum, ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework']);
+  assert.deepEqual(step.kind.enum, [
+    'practice',
+    'flashcards',
+    'worksheet',
+    'practiceTest',
+    'review',
+    'finalPass',
+    'homework',
+  ]);
   assert.equal(props('plan_goal').steps.maxItems, 30);
   assert.equal(props('resolve_unsure').n.type, 'integer');
   assert.ok(!('token' in props('add_goal')) && !('kidId' in props('add_goal')), 'the app adds kid and token');
@@ -636,7 +655,10 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   assert.deepEqual((await call('list_tasks', { subjectId: 'fr', goalId: goal.id })).json().tasks, []);
   const planned = await call('plan_goal', {
     goalId: goal.id,
-    steps: [{ date: schoolDay(1), minutes: 5, kind: 'practice', title: 'Voci', topicId: 'tp-voc' }],
+    steps: [
+      { date: schoolDay(1), minutes: 5, kind: 'practice', title: 'Voci', topicId: 'tp-voc' },
+      finalPass(addDays(today(), 5)),
+    ],
   });
   assert.equal(planned.error, false, planned.text);
   const [step] = planned.json();

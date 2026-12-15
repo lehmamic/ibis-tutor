@@ -1,6 +1,7 @@
 import { pretty, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import { Award, Flame, Hand, Icon, Inbox, Star } from '../components/Icon.tsx';
 import { Ibis } from '../components/Pictures.tsx';
+import { useReadiness } from '../components/Readiness.tsx';
 import { StepCard } from '../components/StepCard.tsx';
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { goTo, useKid, useRewards } from '../store.tsx';
@@ -9,6 +10,7 @@ import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
   const { profile, subjects, words, tasks, inbox, goals, worksheets, planView } = useKid();
+  const readiness = useReadiness();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
   const { today, week, level, rest, levelStars } = planView;
   const rewards = useRewards();
@@ -133,7 +135,7 @@ export function Today() {
               <h2>Meine Ziele</h2>
               <Grid $min="280px">
                 {active.map((g) => (
-                  <GoalCard key={g.id} goal={g} />
+                  <GoalCard key={g.id} goal={g} readiness={readiness[g.id]} />
                 ))}
               </Grid>
             </Stack>

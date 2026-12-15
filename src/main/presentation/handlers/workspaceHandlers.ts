@@ -1,4 +1,5 @@
 import { register, type Registration } from '../../application/behaviors/createMediator.ts';
+import type { ReadinessDeps } from '../../application/goals/readiness.ts';
 import {
   AddLearningRecordCommand,
   AddLearningRecordCommandHandler,
@@ -47,7 +48,7 @@ import { ListGlossaryQuery, ListGlossaryQueryHandler } from '../../application/w
 import { ListSourcesQuery, ListSourcesQueryHandler } from '../../application/workspace/queries/ListSources.ts';
 import type { WorkspaceDeps } from '../../application/workspace/WorkspaceDeps.ts';
 
-export function workspaceHandlers(deps: WorkspaceDeps): Registration[] {
+export function workspaceHandlers(deps: WorkspaceDeps, plans: ReadinessDeps): Registration[] {
   return [
     register(AddTermCommand, new AddTermCommandHandler(deps)),
     register(UpdateTermCommand, new UpdateTermCommandHandler(deps)),
@@ -63,7 +64,7 @@ export function workspaceHandlers(deps: WorkspaceDeps): Registration[] {
     register(SaveNoteCommand, new SaveNoteCommandHandler(deps)),
     register(RemoveNoteCommand, new RemoveNoteCommandHandler(deps)),
     register(SetMissionCommand, new SetMissionCommandHandler(deps)),
-    register(GetWorkspaceQuery, new GetWorkspaceQueryHandler(deps)),
+    register(GetWorkspaceQuery, new GetWorkspaceQueryHandler(deps, plans)),
     register(GetSubjectMissionQuery, new GetSubjectMissionQueryHandler(deps)),
     register(GetSubjectWorkspaceQuery, new GetSubjectWorkspaceQueryHandler(deps)),
     register(ListGlossaryQuery, new ListGlossaryQueryHandler(deps)),

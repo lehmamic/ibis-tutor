@@ -20,6 +20,7 @@ import {
   FileText,
   Icon,
   Layers,
+  ListChecks,
   Monitor,
   Paperclip,
   PencilLine,
@@ -42,6 +43,7 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   flashcards: { icon: Layers, label: 'Karteikasten' },
   worksheet: { icon: FileText, label: 'Arbeitsblatt' },
   practiceTest: { icon: ClipboardCheck, label: 'Probeprüfung' },
+  finalPass: { icon: ListChecks, label: 'Schlussdurchgang' },
   homework: { icon: Paperclip, label: 'Hausaufgabe' },
 };
 
@@ -66,7 +68,7 @@ export function StepCard({
   const done = step.status === 'done';
   const sheet = worksheets.find((w) => w.stepId === step.id);
   const { late } = step;
-  const { open, onPaper, canPrint, withIbisOrAlone, ways } = step.actions;
+  const { open, onPaper, canPrint, withIbisOrAlone, onlyWithIbis, ways } = step.actions;
 
   const run = (work: () => Promise<unknown>) => async () => {
     setBusy(true);
@@ -139,15 +141,15 @@ export function StepCard({
       </Pill>
     ) : (
       <>
+        {(withIbisOrAlone || onlyWithIbis) && (
+          <Button disabled={busy} onClick={withIbis()}>
+            <Icon of={Sparkles} size={18} /> Mit Ibis
+          </Button>
+        )}
         {withIbisOrAlone && (
-          <>
-            <Button disabled={busy} onClick={withIbis()}>
-              <Icon of={Sparkles} size={18} /> Mit Ibis
-            </Button>
-            <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>
-              Allein
-            </Button>
-          </>
+          <Button $variant="ghost" onClick={() => goTo(`practice/${step.subject}/${step.id}`)}>
+            Allein
+          </Button>
         )}
         {onPaper &&
           (!sheet ? (

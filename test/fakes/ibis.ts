@@ -418,7 +418,7 @@ export function ibisWorld() {
   const events = new RecordingEventLog();
   const locks = new FakeLocks();
   const mediator: Mediator = createMediator(
-    [...ibisHandlers(deps), ...workspaceHandlers(deps.workspace)],
+    [...ibisHandlers(deps), ...workspaceHandlers(deps.workspace, deps)],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },

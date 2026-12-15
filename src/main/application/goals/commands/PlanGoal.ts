@@ -73,12 +73,15 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
       };
     });
     const others = book.steps.filter((s) => s.goalId !== goalId).map((s) => s.state);
+    const kept = book.steps.filter((s) => s.goalId === goalId && s.state.status === 'done').map((s) => s.state);
     const errors = validatePlan({
       today,
       ...settings,
       steps: fresh,
       otherSteps: others,
       deadline: goal.kind === 'exam' ? goal.targetDate : undefined,
+      kind: goal.kind,
+      keptSteps: kept,
     });
     if (errors.length) throw new Error(errors.join(' '));
     book.replacePlan(goalId, fresh, today);

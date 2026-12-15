@@ -4,7 +4,7 @@ export type ResultBand = 'good' | 'ok' | 'weak';
 
 export type TopicPart = { tag: string; count: number; rate: number | null; band: ResultBand | null };
 
-export type LearningStateView = { total: number; practised: number; due: number; secure: number };
+export type LearningStateView = { total: number; practised: number; due: number; secure: number; dueSecure: number };
 
 export type TopicBlockView = { label: string; source: 'practice' | 'sheet'; n: number; stuck: boolean };
 
