@@ -195,6 +195,10 @@ import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/se
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
 import {
+  SetPracticeAmountsCommand,
+  SetPracticeAmountsCommandHandler,
+} from '../application/settings/commands/SetPracticeAmounts.ts';
+import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
 } from '../application/settings/commands/SetSourceSearch.ts';
@@ -498,7 +502,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     content,
     materials,
     jobs,
-    planSettings: new JsonPlanSettings(days, progress),
+    planSettings: new JsonPlanSettings(days, progress, jsonSettings),
     days,
     clock: systemClock,
     ids: idGenerator,
@@ -534,6 +538,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     missions,
     materials,
     jobs,
+    planSettings: deps.planSettings,
     clock: systemClock,
   };
   const materialFiles = new FileMaterialStore();
@@ -677,6 +682,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     sessions,
     content,
     jobs,
+    planSettings: deps.planSettings,
     clock: systemClock,
     ids: idGenerator,
     actor: actors,
@@ -816,6 +822,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
+      register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(settingsDeps)),
       register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(settingsDeps)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(settingsDeps)),
       register(CheckForUpdatesCommand, new CheckForUpdatesCommandHandler(settingsDeps)),

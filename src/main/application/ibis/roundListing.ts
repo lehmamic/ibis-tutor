@@ -1,14 +1,19 @@
 import type { LearningPhase } from '../../domain/methods/phase.ts';
 import type { RoundReason } from '../../domain/methods/types.ts';
 import type { PracticeArea } from '../../domain/practice/practiceArea.ts';
-import type { Round, RoundPhase } from '../methods/nextRound.ts';
+import type { PlannedRound, Round, RoundPhase } from '../methods/nextRound.ts';
 import { plainText } from './library.ts';
 
 export type ListedRoundItem = { method: string; reason: RoundReason; phase: LearningPhase; topicId?: string } & (
   { wordId: string; german: string } | { taskId: string; topic: string; level: number; kind: string; question: string }
 );
 
-export type ListedRound = { chosenByApp?: PracticeArea; phases: RoundPhase[]; items: ListedRoundItem[] };
+export type ListedRound = {
+  chosenByApp?: PracticeArea;
+  planned?: PlannedRound;
+  phases: RoundPhase[];
+  items: ListedRoundItem[];
+};
 
 export const roundListing = (
   round: Round,

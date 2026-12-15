@@ -35,6 +35,7 @@ import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
 import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
 import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
+import { withSuggestions } from '../../src/main/domain/practice/amounts.ts';
 import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
@@ -142,7 +143,13 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
   let id = 0;
   let made = 0;
   const subjects = options.subjects ?? ['fr', 'ma'];
-  const settings: PlanSettings = { maxMinutes: 40, freeDays: [3, 6], dayLimits: {}, ...options.settings };
+  const settings: PlanSettings = {
+    maxMinutes: 40,
+    freeDays: [3, 6],
+    dayLimits: {},
+    amounts: withSuggestions({}),
+    ...options.settings,
+  };
   const days = new InMemoryDayTimesRepository({
     get: () => settings.dayLimits,
     set: (value) => {

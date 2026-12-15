@@ -6,6 +6,7 @@ import type { ILearningRecordRepository } from '../abstractions/ILearningRecordR
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IPracticeRecord } from '../abstractions/IPracticeRecord.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
@@ -29,5 +30,6 @@ export type PracticeDeps = {
   missions: Pick<IMissionRepository, 'read'>;
   materials: Pick<IMaterialRepository, 'list'>;
   jobs: Pick<IJobRepository, 'readAll'>;
+  planSettings: IPlanSettings;
   clock: IClock;
 };

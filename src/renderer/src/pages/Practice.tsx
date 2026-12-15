@@ -62,8 +62,6 @@ import {
 import { TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startWith } from './Tutor.tsx';
 
-const ROUND = 8;
-
 export function Practice({ subjectId, focus }: { subjectId?: string; focus?: string }) {
   const { profile, subjects, plan, goals, allTopics, topicOf, scopes } = useKid();
   const [mode, setMode] = useState<'mixed' | 'flashcards' | null>(null);
@@ -161,12 +159,13 @@ export function Practice({ subjectId, focus }: { subjectId?: string; focus?: str
           <SubjectCard disabled={!hasTasks} onClick={() => setMode('mixed')}>
             <h3>Gemischt üben</h3>
             <Muted $small>
-              {ROUND} Aufgaben{methodNames && ` · ${methodNames}`}. Die App wählt, was drankommt.
+              So viele Aufgaben, wie in deine Lernzeit passen{methodNames && ` · ${methodNames}`}. Die App wählt, was
+              drankommt.
             </Muted>
           </SubjectCard>
           <SubjectCard disabled={!hasWords} onClick={() => setMode('flashcards')}>
             <h3>Wörter im Karteikasten</h3>
-            <Muted $small>10 Wörter. Was du nicht weisst, kommt bald wieder.</Muted>
+            <Muted $small>So viele Wörter, wie in deine Lernzeit passen. Was du nicht weisst, kommt bald wieder.</Muted>
           </SubjectCard>
         </Grid>
         {error && <Notice $tone="warm">{error}</Notice>}

@@ -249,7 +249,7 @@ function world() {
     tasks: w.content.repository.tasks.slice(0, 4),
     created: TODAY,
     status: 'returned',
-    scan: 'ws-r-scan.jpg',
+    scans: ['ws-r-scan.jpg'],
   });
   ws.worksheets.files.set(MATH_SHEET, wrongMathSheet());
   return { mediator, events, w };
@@ -396,6 +396,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'settings/SetTheme': 'app and parents',
   'settings/SetWeekStart': 'app and parents',
   'settings/SetSourceSearch': 'app and parents',
+  'settings/SetPracticeAmounts': 'app and parents',
   'sources/AddMaterialLink': 'handed to a job',
   'sources/RequestSourceSearch': "Ibis' own action",
   'sources/RecordSourceFinds': 'step of a running job',

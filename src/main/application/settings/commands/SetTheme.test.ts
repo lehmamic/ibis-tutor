@@ -27,6 +27,7 @@ function setup() {
       theme: () => 'dark',
       weekStart: () => 1,
       sourceSearch: () => true,
+      amounts: () => ({}),
     },
     password: { hasPassword: async () => true },
     access: { isFirstStart: async () => false },

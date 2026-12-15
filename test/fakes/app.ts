@@ -1,6 +1,7 @@
 import type { IAccessContext } from '../../src/main/application/abstractions/IAccessContext.ts';
 import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
 import type { IKidStore } from '../../src/main/application/abstractions/IKidStore.ts';
+import type { SettingsChange } from '../../src/main/application/abstractions/ISettings.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../../src/main/application/kids/commands/AddKid.ts';
@@ -21,6 +22,10 @@ import {
 } from '../../src/main/application/settings/commands/MoveFolder.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../../src/main/application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../../src/main/application/settings/commands/SetModel.ts';
+import {
+  SetPracticeAmountsCommand,
+  SetPracticeAmountsCommandHandler,
+} from '../../src/main/application/settings/commands/SetPracticeAmounts.ts';
 import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
@@ -45,6 +50,7 @@ import {
   ReturnWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/ReturnWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
+import { type AmountChanges, withEdits } from '../../src/main/domain/practice/amounts.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
@@ -112,6 +118,7 @@ export function appMediator() {
     ids: 0,
     setupSteps: [] as string[],
     saved: {} as Record<string, unknown>,
+    changes: [] as SettingsChange[],
   };
   const access: IAccessContext = {
     hasPassword: async () => state.password,
@@ -178,9 +185,13 @@ export function appMediator() {
       theme: () => 'system',
       weekStart: () => 1,
       sourceSearch: () => state.saved.sourceSearch !== false,
-      save: async (c: Record<string, unknown>) => {
-        Object.assign(state.saved, c);
-        return c;
+      amounts: () => (state.saved.amounts ?? {}) as AmountChanges,
+      save: async (c: SettingsChange) => {
+        state.changes.push(c);
+        const { amounts: edits, ...rest } = c;
+        Object.assign(state.saved, rest);
+        if (edits) state.saved.amounts = withEdits(state.saved.amounts, edits);
+        return state.saved;
       },
       modeIn: async () => null,
     },
@@ -272,6 +283,7 @@ export function appMediator() {
       register(SetModelCommand, new SetModelCommandHandler(s)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(s)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(s)),
+      register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(s)),
       register(MoveFolderCommand, new MoveFolderCommandHandler(s)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(s)),
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),

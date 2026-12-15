@@ -37,7 +37,7 @@ test('the PDF and the photo are written only when the command saves', async () =
   const store = files();
   store.begin(KID);
   await store.addPdf(KID, sheet, { subjectName: 'Französisch' });
-  assert.equal(store.addScan(KID, 'ws-1', 'Foto.JPG', new ArrayBuffer(3)), 'ws-1-scan.jpg');
+  assert.equal(store.addScan(KID, 'ws-1', 1, { name: 'Foto.JPG', bytes: new ArrayBuffer(3) }), 'ws-1-scan.jpg');
   assert.deepEqual([inFolder('ws-1.pdf'), inFolder('ws-1-scan.jpg')], [false, false]);
   await store.commit(KID);
   store.end(KID);
@@ -48,15 +48,18 @@ test('a command that fails before its save leaves no file', async () => {
   const store = files();
   store.begin(KID);
   await store.addPdf(KID, { ...sheet, id: 'ws-2' }, { subjectName: 'Französisch' });
-  store.addScan(KID, 'ws-2', 'a.png', new ArrayBuffer(3));
+  store.addScan(KID, 'ws-2', 2, { name: 'a.png', bytes: new ArrayBuffer(3) });
   store.end(KID);
   await store.commit(KID);
-  assert.deepEqual([inFolder('ws-2.pdf'), inFolder('ws-2-scan.png')], [false, false]);
+  assert.deepEqual([inFolder('ws-2.pdf'), inFolder('ws-2-scan-2.png')], [false, false]);
 });
 
 test('a file is added only inside a command', async () => {
   await assert.rejects(files().addPdf(KID, sheet, { subjectName: 'Französisch' }), /only inside a command/);
-  assert.throws(() => files().addScan(KID, 'ws-1', 'a.jpg', new ArrayBuffer(1)), /only inside a command/);
+  assert.throws(
+    () => files().addScan(KID, 'ws-1', 1, { name: 'a.jpg', bytes: new ArrayBuffer(1) }),
+    /only inside a command/,
+  );
 });
 
 test('a task that only has its crop from the sheet prints the crop', async () => {

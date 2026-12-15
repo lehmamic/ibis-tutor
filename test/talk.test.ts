@@ -303,7 +303,9 @@ test('the talk tools show Claude the limits that the schemas check', async () =>
   assert.equal(step.focus.maxItems, 5);
   assert.equal(props('list_tasks').limit.maximum, 60);
   assert.equal(props('list_tasks').limit.default, 30);
-  assert.equal(props('next_round').limit.maximum, 30);
+  assert.equal(props('next_round').limit.maximum, 60);
+  assert.equal(props('next_round').minutes.maximum, 120);
+  assert.equal(props('create_worksheet').count.maximum, 60);
 });
 
 test('a talk tool refuses a wrong argument instead of guessing', async () => {
@@ -763,6 +765,7 @@ test('start_practice hands the panel to the practice, also for one topic', async
   assert.equal(host.view().practice?.topicId, 'tp-a');
   assert.match(practiceStart(), /Only the topics "Unité 2"/);
   assert.doesNotMatch(practiceStart(), /learning goal/);
+  assert.match(practiceStart(), /Planned: about \d+ items in \d+ minutes/);
   await client.close();
   host.close();
   server.stop();
