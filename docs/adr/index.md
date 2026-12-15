@@ -26,3 +26,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-018](018-learning-methods-are-a-toolbox.md) | Learning methods are a toolbox, and the app decides what comes next | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-019](019-maths-follows-the-maths-skill.md) | Maths follows the maths skill at every step | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-020](020-diagnosis-is-a-practice-step.md) | A diagnosis is a silent step of the practice with Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-021](021-representation-library.md) | Representation templates live in one shared library with versions, and Claude reuses, checks and revises them | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

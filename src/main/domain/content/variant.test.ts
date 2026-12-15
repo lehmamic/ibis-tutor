@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Task } from './types.ts';
-import { cleanTask, makeVariant, VARIANT_NEEDS_CHECK } from './variant.ts';
+import { baseTaskId, cleanTask, makeVariant, VARIANT_NEEDS_CHECK, variantId } from './variant.ts';
 
 const FR = { id: 'fr', name: 'Französisch' };
 const MA = { id: 'ma', name: 'Mathe' };
@@ -76,6 +76,36 @@ test('a variant keeps the template and changes only the values', () => {
   assert.throws(() => makeVariant(base, { question: ['?'], values: { v: 12 }, hint: '', explain: '' }, MA), /values/);
 });
 
+test('a task keeps its library link and its crop; a broken figure falls back to the crop', () => {
+  const linked = cleanTask({
+    kind: 'number',
+    question: ['Welche Zahl?'],
+    representation: { ...line, source: { id: 'rt-1', version: 2 } },
+    original: 'job-1-0.png',
+  });
+  assert.deepEqual(linked?.representation?.source, { id: 'rt-1', version: 2 });
+  assert.equal(linked?.original, 'job-1-0.png');
+  const fallback = cleanTask({
+    kind: 'number',
+    question: ['Wo ist 40?'],
+    solutions: ['40'],
+    representation: { ...line, values: { v: 99 } },
+    original: 'job-1-1.png',
+  });
+  assert.deepEqual([fallback?.representation, fallback?.original], [undefined, 'job-1-1.png']);
+  assert.equal(
+    cleanTask({ kind: 'number', question: ['?'], solutions: ['1'], original: '../x.png' })?.original,
+    undefined,
+  );
+  const base = { ...linked!, id: 't-1', subject: 'ma' } as Task;
+  const variant = makeVariant(
+    base,
+    { question: ['Und hier?'], values: { v: 7 }, hint: '', explain: '', check: { way: 'secondWay', result: '7' } },
+    MA,
+  );
+  assert.deepEqual(variant.representation?.source, { id: 'rt-1', version: 2 });
+});
+
 test('a task keeps its reading, its check and the steps of its hint', () => {
   const task = cleanTask({
     kind: 'number',
@@ -103,4 +133,11 @@ test('a maths variant needs a check that agrees, and a checked base needs one in
   assert.deepEqual(makeVariant(base, input, FR).solutions, ['15']);
   const checked = { ...base, check: { way, result: '12' } };
   assert.throws(() => makeVariant(checked, input, FR), { message: VARIANT_NEEDS_CHECK });
+});
+
+test('a variant id leads back to its base task; other ids stay as they are', () => {
+  assert.equal(baseTaskId(variantId('t-1', 3)), 't-1');
+  assert.equal(baseTaskId('t-1'), 't-1');
+  assert.equal(baseTaskId('t~vx'), 't~vx');
+  assert.equal(baseTaskId('~v2'), '~v2');
 });

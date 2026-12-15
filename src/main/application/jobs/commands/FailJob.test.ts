@@ -31,3 +31,13 @@ test('material forgets a topic that is gone, exercises keep theirs so a retry fa
   await fail(exercises);
   assert.equal(exercises.job().topicId, 'tp-gone');
 });
+
+test('a failed run releases the template versions its reading proposed', async () => {
+  const w = jobMediator({ status: 'running' });
+  w.actor.actor = 'app';
+  w.library.pending('rt-1', 'job-1');
+  w.library.pending('rt-2', 'job-7');
+  await fail(w);
+  assert.equal(w.library.pendingCount(), 1);
+  assert.equal(w.library.file.templates[0].versions[0].status, 'rejected');
+});

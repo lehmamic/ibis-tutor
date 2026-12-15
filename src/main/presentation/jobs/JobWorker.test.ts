@@ -28,12 +28,16 @@ const job = (id: string, over: Partial<Job>): Job => ({
 const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', j.id + '.json'), j);
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
 
-type Work = Pick<IClaudeWork, 'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet'>;
+type Work = Pick<
+  IClaudeWork,
+  'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation'
+>;
 const noWork: Work = {
   readMaterial: () => Promise.reject(new Error('no call expected')),
   makeExercises: () => Promise.reject(new Error('no call expected')),
   readWorksheet: () => Promise.reject(new Error('no call expected')),
   diagnoseSheet: () => Promise.reject(new Error('no call expected')),
+  reviseRepresentation: () => Promise.reject(new Error('no call expected')),
 };
 const kidsThere = { exists: async () => true };
 

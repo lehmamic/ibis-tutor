@@ -1,13 +1,16 @@
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
+import type { IFigureImages } from '../abstractions/IFigureImages.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { IJobs } from '../abstractions/IJobs.ts';
 import type { IKidStore } from '../abstractions/IKidStore.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
+import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
@@ -25,6 +28,9 @@ export type JobDeps = {
   topics: ITopicRepository;
   goals: IGoalRepository;
   materials: Pick<IMaterialRepository, 'list'>;
+  material: Pick<IMaterialStore, 'addOriginal' | 'originalBytes' | 'original'>;
+  library: IRepresentationLibrary;
+  images: Pick<IFigureImages, 'crop'>;
   profiles: Pick<IProfileRepository, 'read'>;
   sessions: Pick<ISessionRepository, 'recent'>;
   mode: IAppMode;

@@ -1,4 +1,5 @@
 import { Entity } from '../Entity.ts';
+import type { RepresentationApproved, RepresentationMismatchReported } from '../representations/events.ts';
 import type {
   ExercisesRequested,
   JobNews,
@@ -113,6 +114,28 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
       type: 'ExercisesRequested',
       ...(this.#props.topicId ? { topicId: this.#props.topicId } : {}),
       jobId: this.#props.id,
+    };
+    this.raise(event);
+  }
+
+  mismatchReported(taskId: string, by: RepresentationMismatchReported['by'], photo: boolean): void {
+    const event: RepresentationMismatchReported = {
+      type: 'RepresentationMismatchReported',
+      taskId,
+      jobId: this.#props.id,
+      by,
+      photo,
+    };
+    this.raise(event);
+  }
+
+  templatesApproved(templates: { id: string; version: number }[], upgraded: number): void {
+    if (!templates.length) return;
+    const event: RepresentationApproved = {
+      type: 'RepresentationApproved',
+      jobId: this.#props.id,
+      templates,
+      upgraded,
     };
     this.raise(event);
   }
@@ -257,7 +280,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   approve(by: MaterialApproved['by']): void {
     const p = this.#props;
     p.status = 'approved';
-    if (!p.result) return;
+    if (!p.result || this.kind === 'representation') return;
     const event: MaterialApproved = {
       type: 'MaterialApproved',
       title: p.title,

@@ -1,7 +1,23 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { z } from 'zod';
 
-export type ToolSession = { kind: 'talk' | 'practice'; kidId: string; token: string };
+export type ToolSession = { kind: 'talk' | 'practice' | 'job'; kidId: string; token: string };
+
+type Pictures = { text: string; images: { data: string; mimeType: string }[] };
+
+const isPictures = (out: unknown): out is Pictures =>
+  !!out &&
+  typeof out === 'object' &&
+  Array.isArray((out as Pictures).images) &&
+  typeof (out as Pictures).text === 'string';
+
+const contentOf = (out: unknown) =>
+  isPictures(out)
+    ? [
+        { type: 'text', text: out.text },
+        ...out.images.map((i) => ({ type: 'image', data: i.data, mimeType: i.mimeType })),
+      ]
+    : [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }];
 
 export function toolMaker(server: McpServer) {
   return <S extends z.ZodRawShape>(
@@ -13,8 +29,7 @@ export function toolMaker(server: McpServer) {
     server.registerTool(name, { description, inputSchema: shape }, (async (args: z.infer<z.ZodObject<S>>) => {
       // Why: an error becomes a tool error that Claude can read and fix, never a crash.
       try {
-        const out = await run(args);
-        return { content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }] };
+        return { content: contentOf(await run(args)) };
       } catch (e) {
         return { isError: true, content: [{ type: 'text', text: (e as Error).message }] };
       }

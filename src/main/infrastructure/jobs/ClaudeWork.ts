@@ -7,6 +7,7 @@ import type {
   JobListener,
   MaterialAnswer,
   MaterialPrompt,
+  RevisionPrompt,
   SheetToDiagnose,
   SheetToRead,
 } from '../../application/abstractions/IClaudeWork.ts';
@@ -15,7 +16,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { jsonFromText } from '../claude/claude.ts';
-import { savedMaterial } from '../material/FileMaterialStore.ts';
+import { materialInFolder, originalInFolder, savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
 import { CHECK_TIME_MS, materialTime, NO_FILE_TIME_MS } from './pdfPages.ts';
@@ -24,12 +25,19 @@ import {
   chosenText,
   DIAGNOSIS_INSTRUCTIONS,
   exercisesInstructions,
+  LIBRARY_RULE,
   MATERIAL_INSTRUCTIONS,
+  REVISION_INSTRUCTIONS,
 } from './prompts.ts';
+
+export type JobToolAccess = { mcpConfig: object; tools: string[]; close: () => void };
+
+export type JobTools = { openJob(kidId: string, jobId: string): Promise<JobToolAccess> };
 
 export type ClaudeWorkDeps = {
   claude: IClaudeRunner;
   logger: ILogger;
+  tools?: JobTools;
 };
 
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
@@ -83,23 +91,40 @@ export class ClaudeWork implements IClaudeWork {
     this.#avatar?.abort();
   }
 
-  async readMaterial(
+  // Why the tools only during the call: the job token must not outlive the job's Claude process.
+  async #withTools<T>(kidId: string, job: Job, ask: (mcp: ClaudeTask['mcp']) => Promise<T>): Promise<T> {
+    const access = await this.deps.tools?.openJob(kidId, job.id);
+    try {
+      return await ask(access ? { config: access.mcpConfig, tools: access.tools } : undefined);
+    } finally {
+      access?.close();
+    }
+  }
+
+  readMaterial(kidId: string, job: Job, material: MaterialPrompt, listener: JobListener): Promise<MaterialAnswer> {
+    return this.#withTools(kidId, job, (mcp) => this.#readMaterial(kidId, job, material, listener, mcp));
+  }
+
+  async #readMaterial(
     kidId: string,
     job: Job,
     material: MaterialPrompt,
     listener: JobListener,
+    mcp: ClaudeTask['mcp'],
   ): Promise<MaterialAnswer> {
     const { claude } = this.deps;
+    const instructions = mcp ? MATERIAL_INSTRUCTIONS + ' ' + LIBRARY_RULE : MATERIAL_INSTRUCTIONS;
     const folder = kidFolder(kidId);
     const prompt = `${JSON.stringify(material.context)}${chosenText(job)}\n\n`;
     if (job.text) {
       const answer = await claude.ask({
         kind: 'material',
-        instructions: MATERIAL_INSTRUCTIONS,
+        instructions,
         prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
         folder,
         tools: ['Skill'],
         timeLimitMs: NO_FILE_TIME_MS,
+        ...(mcp ? { mcp } : {}),
         ...listen(listener),
       });
       return { answer: parsed(answer, UNREADABLE_RESULT), pages: 1 };
@@ -116,7 +141,7 @@ export class ClaudeWork implements IClaudeWork {
     const list = paths.join('\n');
     const answer = await claude.ask({
       kind: 'material',
-      instructions: MATERIAL_INSTRUCTIONS,
+      instructions,
       prompt:
         paths.length > 1
           ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}`
@@ -124,9 +149,32 @@ export class ClaudeWork implements IClaudeWork {
       folder,
       tools: ['Read', 'Skill'],
       timeLimitMs: materialTime(pages),
+      ...(mcp ? { mcp } : {}),
       ...listen(listener),
     });
     return { answer: parsed(answer, UNREADABLE_RESULT), pages };
+  }
+
+  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData> {
+    return this.#withTools(kidId, job, async (mcp) => {
+      const { original, photo, material, ...task } = revision;
+      const files = [
+        ...(original ? [`Original crop of the exercise: ${originalInFolder(original)}`] : []),
+        ...(photo ? [`Photo from the feedback: ${materialInFolder(photo)}`] : []),
+        ...(material.length ? [`Pages the task came from: ${material.map(materialInFolder).join(', ')}`] : []),
+      ];
+      const answer = await this.deps.claude.ask({
+        kind: 'representation',
+        instructions: REVISION_INSTRUCTIONS,
+        prompt: `${JSON.stringify(task)}\n\n${files.join('\n')}`,
+        folder: kidFolder(kidId),
+        tools: ['Read', 'Skill'],
+        timeLimitMs: CHECK_TIME_MS * 2,
+        ...(mcp ? { mcp } : {}),
+        ...listen(listener),
+      });
+      return parsed(answer, UNREADABLE_RESULT);
+    });
   }
 
   async makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData> {

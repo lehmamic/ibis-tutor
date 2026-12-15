@@ -40,6 +40,7 @@ export type Task = {
   hint: string | string[];
   graphic?: Graphic;
   representation?: Representation;
+  original?: string;
   wordId?: string;
   source?: string;
   jobId?: string;

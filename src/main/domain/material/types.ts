@@ -1,6 +1,7 @@
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 import type { Diagnosis } from '../practice/types.ts';
+import type { KidScene, ParamValues } from '../representations/types.ts';
 import type { JobActions } from './jobActions.ts';
 
 export type MaterialFile = {
@@ -53,15 +54,21 @@ export type MaterialResult = {
   files?: MaterialFileNote[];
   refused?: number;
   mistakes?: SheetMistake[];
+  templates?: NewTemplate[];
+  revised?: { values?: ParamValues };
 };
+
+export type NewTemplate = { id: string; version: number; name: string; original?: string };
+
+export type Revision = { taskId: string; templateId?: string; version?: number; photo?: string; files?: string[] };
 
 export type SheetMistake = Diagnosis & { question: string; given: string; file?: string };
 
 export type MaterialFileNote = { file: string; problem?: string };
 
-export type JobKind = 'material' | 'exercises' | 'worksheet-check';
+export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'representation';
 
-export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'writing' | 'checking';
+export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'drawing' | 'writing' | 'checking';
 
 export type FileState = 'waiting' | 'reading' | 'read' | 'problem';
 
@@ -98,7 +105,10 @@ export type InboxJob = Job & {
   progress?: JobProgressView;
   files?: BatchFileView[];
   unchecked?: number[];
+  templates?: TemplateView[];
 };
+
+export type TemplateView = { id: string; version: number; name: string; original?: string; replica?: KidScene };
 
 export type StepState = 'done' | 'running' | 'next';
 
@@ -139,6 +149,7 @@ export type Job = {
   chosen?: 'subject' | 'topic';
   kind?: JobKind;
   worksheetId?: string;
+  revision?: Revision;
   attempts?: number;
   file: string;
   subjectId: SubjectId;

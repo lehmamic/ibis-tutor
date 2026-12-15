@@ -15,6 +15,18 @@ export const MATERIAL_INSTRUCTIONS =
   'Answer with JSON only, in the format of the skill. ' +
   'Never copy names, addresses, e-mails or other private details of the kid or the family.';
 
+export const LIBRARY_SECTION = 'The library: search before you build';
+export const REVISION_SECTION = 'Revise after feedback';
+
+export const LIBRARY_RULE = `For every figure follow the skill «ibis:representations», section "${LIBRARY_SECTION}": search the library with find_representations first and use an approved template; build a new one only when none fits, check it with draw_representation against the exercise on the photo (at most three rounds) and give every task from a photo its «original». `;
+
+export const REVISION_INSTRUCTIONS =
+  `You improve a representation template of the learning app Ibis Tutor (Swiss primary school). Use the skill «ibis:representations», section "${REVISION_SECTION}". ` +
+  'The kid or the parents said the figure of a task looks different from school. Compare the template with the original crop and the photo, if there are any, ' +
+  'check your change with draw_representation (at most three rounds) and answer with JSON only: ' +
+  '{"template": {…}, "values": {…}, "description": "…", "keywords": ["…"], "summary": "one German sentence for the parents: what changed"}. ' +
+  'Never copy names, addresses or other private details of the kid or the family.';
+
 export const DIAGNOSIS_INSTRUCTIONS =
   'The app Ibis Tutor has checked a filled-in maths worksheet of a Swiss primary school kid. Use the skill «ibis:worksheet-check», ' +
   'section "Second step: diagnose", with «ibis:solve-math-rigorously» in the mode diagnostic. All tasks in the prompt are wrong: ' +

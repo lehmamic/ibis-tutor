@@ -4,13 +4,22 @@ import type { KidEvent } from '../../domain/kids/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
 import type { MethodEvent } from '../../domain/methods/events.ts';
 import type { PracticeEvent } from '../../domain/practice/events.ts';
+import type { RepresentationEvent } from '../../domain/representations/events.ts';
 import type { SubjectEvent } from '../../domain/subjects/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
 import type { TopicStatus } from '../../domain/topics/types.ts';
 import type { WorksheetEvent } from '../../domain/worksheets/events.ts';
 
 export type KnownEvent =
-  GoalEvent | TopicEvent | KidEvent | SubjectEvent | MaterialEvent | WorksheetEvent | PracticeEvent | MethodEvent;
+  | GoalEvent
+  | TopicEvent
+  | KidEvent
+  | SubjectEvent
+  | MaterialEvent
+  | WorksheetEvent
+  | PracticeEvent
+  | MethodEvent
+  | RepresentationEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(', ');
 const topicNow = (id: string, name: string, status: TopicStatus) =>
@@ -124,6 +133,10 @@ export function eventText(event: DomainEvent): string | undefined {
     case 'MaterialNotForGoal':
       // Why: action first, names cut short, because an event holds only 300 characters.
       return `Ask the kid whether goal ${e.goalId} should practise topic ${e.topicId} ("${e.topicName.slice(0, 40)}") too (update_goal topicIds): material "${e.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
+    case 'RepresentationMismatchReported':
+      return `${e.by === 'kid' ? 'Kid' : 'The parents'} said the figure of task ${e.taskId} looks different from school${e.photo ? ' and added a photo' : ''}. Claude revises the representation (job ${e.jobId}); the new version waits for approval.`;
+    case 'RepresentationApproved':
+      return `A new representation version was approved (job ${e.jobId}: ${e.templates.map((t) => `${t.id} v${t.version}`).join(', ')}); ${e.upgraded} task(s) now use it.`;
     case 'WorksheetMade':
       return `Kid made worksheet ${e.code} (${e.sheetId}) «${e.title}» by hand${e.stepId ? ' for step ' + e.stepId : ''}.`;
     default:

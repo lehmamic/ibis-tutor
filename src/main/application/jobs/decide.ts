@@ -1,5 +1,7 @@
 import { KidError } from '../../domain/KidError.ts';
+import type { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import { resultBlocks } from '../../domain/material/resultBlocks.ts';
+import type { Job } from '../../domain/material/types.ts';
 import { sameTopic } from '../../domain/topics/scope.ts';
 import { DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
 import { SUBJECT_PALETTE } from '../subjects/palette.ts';
@@ -18,9 +20,12 @@ export async function decideJob(
   if (!(await deps.kids.exists(kidId))) throw new KidError('Kind nicht gefunden');
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
+  const library = await deps.library.load(kidId);
+  if (job.kind === 'representation') return decideRevision(deps, kidId, job, approve);
   const book = await deps.topics.load(kidId);
   if (!approve) {
     job.reject();
+    library.decide(job.state.id, false);
     await deps.jobs.save(job);
     await leaveTopic(deps, book, () => deps.goals.load(kidId), job.state.topicId);
     return true;
@@ -48,12 +53,45 @@ export async function decideJob(
   if (job.state.result && !content.holdsJob(job.state))
     (await deps.subjects.load(kidId)).materialArrived(job.state.subjectId, resultBlocks(job.state.result));
   content.addFromJob(job.state, (prefix) => deps.ids.newId(prefix));
+  const approved = library.decide(job.state.id, true);
+  job.templatesApproved(
+    approved.map(({ id, version }) => ({ id, version })),
+    0,
+  );
   if (job.state.result) {
     const goal = job.state.goalId ? (await deps.goals.read(kidId)).goal(job.state.goalId) : undefined;
     const topic = book.canonical(job.state.topicId);
     const topics = book.list();
     if (goal?.isActive && goal.topicIds.length && topic && !goal.topicIds.some((id) => sameTopic(topics, id, topic.id)))
       job.notForGoal(goal.id, topic);
+  }
+  await deps.jobs.save(job);
+  return true;
+}
+
+// Why the reported task first: the kid saw that one, and its values may change with the new version.
+async function decideRevision(deps: JobDeps, kidId: string, job: MaterialJob<Job>, approve: boolean): Promise<boolean> {
+  const library = await deps.library.load(kidId);
+  const approved = library.decide(job.state.id, approve);
+  if (!approve) job.reject();
+  else {
+    job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
+    const content = await deps.content.load(kidId);
+    const reported = job.state.revision;
+    const values = job.state.result?.revised?.values;
+    const upgraded = approved.reduce(
+      (sum, version) =>
+        sum +
+        content.upgradeTemplate(
+          version,
+          reported ? { taskId: reported.taskId, ...(values ? { values } : {}) } : undefined,
+        ),
+      0,
+    );
+    job.templatesApproved(
+      approved.map(({ id, version }) => ({ id, version })),
+      upgraded,
+    );
   }
   await deps.jobs.save(job);
   return true;

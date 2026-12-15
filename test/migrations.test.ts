@@ -1147,6 +1147,21 @@ test('v11: tasks, sessions and practices stay as they are; the version only keep
   assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
 });
 
+test('v12: tasks and jobs stay as they are and the library starts empty; the version only keeps an older app out', async () => {
+  const home = await tempDir('v12');
+  const tasks = [{ id: 't1', subject: 'ma', question: ['3 · 4'], solutions: ['12'], hint: '' }];
+  await write(path.join(home, 'version.json'), { format: 11, app: '1.0.0-alpha.8', migrations: [] });
+  await write(path.join(home, 'kids/kim/tasks.json'), tasks);
+  const before = await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 12), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 12);
+  await MIGRATIONS[11].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
+  assert.equal(await exists(path.join(home, 'representations')), false);
+});
+
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
   const home = await tempDir('v9-to-v11');
   await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });

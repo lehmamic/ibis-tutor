@@ -18,6 +18,7 @@ const activity = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.enum(['read', 'readDone', 'readFailed']), file: fileName }),
   z.object({ type: z.literal('skill'), name: z.string().max(200) }),
+  z.object({ type: z.literal('drawing') }),
   z.object({ type: z.literal('answer') }),
 ]);
 

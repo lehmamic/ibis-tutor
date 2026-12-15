@@ -58,7 +58,7 @@ The exact rules and their tests are in [Architecture rules](#architecture-rules)
 | `src/main/domain` | Aggregates and their rules: `goals`, `topics`, `subjects`, `content`, `material`, `worksheets`, `practice`, `progress`, `records` (learning records), `workspace` (missions, glossary, source notes, notes), `representations` (figure templates), `kids/KidProfile`.<br>The saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets).<br>Domain events per area (`kids`, `subjects`, `material`, `worksheets` …).<br>`feedback/issueUrl.ts`: the prefilled GitHub issue URL and its limits.<br>`KidError`, `svg.ts` (`safeSvg`).<br>No IO. |
 | `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IClaudeWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
 | `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Claude work for jobs and avatars (`jobs/ClaudeWork.ts`, `prompts.ts`, `pdfPages.ts`), Claude (`claude/`).<br>Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`) and the transcript of a talk (`ibis/transcript.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventText.ts`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
-| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
+| `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `jobTools.ts` (the representation library for a material job), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; `startApp` (see [Startup](#startup)) and `stopApp`. |
 | `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows.<br>A view with the same shape as a domain type is written twice, because shared code may not import the main process. `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift.<br>Application and infrastructure use the domain types. |
 
 ## Mediator and behaviors
@@ -67,7 +67,7 @@ Everything the window and Ibis do runs through the mediator (ADR-002, ADR-003). 
 
 ### Senders
 
-- Every IPC channel (`presentation/ipc/*Channels.ts`, registered by `registerChannels` in the composition root) and every MCP tool (`presentation/mcp/talkTools.ts`, `practiceTools.ts`) only builds a command or query and sends it with `mediatorFor(actor)`.
+- Every IPC channel (`presentation/ipc/*Channels.ts`, registered by `registerChannels` in the composition root) and every MCP tool (`presentation/mcp/talkTools.ts`, `practiceTools.ts`, `jobTools.ts`) only builds a command or query and sends it with `mediatorFor(actor)`.
 - The window sends as the kid; the tools send as Ibis.
 - An MCP tool sends the kid and the secret token of its conversation along.
 - The Authorization behavior refuses every request from Ibis whose token belongs to no live talk or practice of that kid (`IIbisSessions.isLive`).
@@ -428,6 +428,34 @@ Progress, end notice and timings (all job kinds share one mechanism):
 
 - The window only ticks the clock; the main process computes steps, expectation and states.
 - Why the resumed run starts fresh: the shown progress stays honest, Claude reads the files again anyway.
+
+### Representation library
+
+Templates of figures live in one library for all children (ADR-021, ADR-015).
+
+```mermaid
+flowchart LR
+  M[Material job] -->|find_representations| L[(representations/library.json)]
+  M -->|draw_representation| F[FigureImages]
+  M --> R[RecordJobResult]
+  R -->|propose, crops| L
+  D[DecideJob / ApproveJob] -->|decide| L
+  K[Kid or parents: looks different] --> C[ReportRepresentationMismatch]
+  C --> J[Revision job, kind representation]
+  J --> R
+```
+
+| Part | Rule | Where |
+|---|---|---|
+| Library | `RepresentationLibrary` holds entries with numbered versions (`pending`, `approved`, `rejected`). One pending version per template at a time; a rejected job drops its versions. | `domain/representations/RepresentationLibrary.ts` |
+| Storage | `representations/library.json` and `representations/<id>/v<n>-original.png`. Shared by all kids: the repository re-reads the file on commit and replays only its own changes under the lock `representations`. It is the first unit of work participant, so a replay it refuses leaves no other file written. A broken file reads as an empty library. | `infrastructure/representations/JsonRepresentationLibrary.ts` |
+| Unit of work | The library is a participant after the material files, so its crops are on disk before a task refers to them. | `presentation/compositionRoot.ts` |
+| Linking | `RecordJobResult` cuts the crops (`IFigureImages.crop`), resolves `use: { id, version }` to the approved snapshot and proposes `new` templates once per name; a task keeps `representation.source` and `original`. | `domain/representations/linkTemplates.ts` |
+| Job tools | A material job's Claude call gets an MCP token (`IbisSessions.openJob`) that sees only `find_representations` and `draw_representation`; the token ends with the call. Drawing is limited to three rounds per template (`MAX_DRAW_ROUNDS`). | `presentation/mcp/jobTools.ts`, `infrastructure/ibis/JobEpisode.ts` |
+| Drawing | An offscreen sandboxed window without scripts renders the resolved scene; its next `paint` is the PNG. A hidden window paints nothing, so `capturePage` on it fails. Without the window the tool refuses. | `infrastructure/electron/FigureImages.ts` |
+| Approval | Approving a job approves its pending versions; a revision job raises `RepresentationApproved` and replaces the snapshot of the kid's tasks whose values still fit (`ContentBook.upgradeTemplate`). | `application/jobs/decide.ts` |
+| Feedback | `ReportRepresentationMismatch` queues a job of kind `representation` with the task, the template version and an optional photo; `GetRevisionPrompt` feeds it to `IClaudeWork.reviseRepresentation`. | `application/material/commands/ReportRepresentationMismatch.ts`, `application/jobs/revision.ts` |
+| Evaluation | `GetRepresentationStats` counts per template tasks, versions and reports, plus fallbacks to the crop and traced SVG. | `pages/parents/RepresentationStats.tsx` |
 
 ### Tests
 

@@ -29,6 +29,7 @@ import {
   KID_FILE_OWNERS,
   KID_LOG_OWNERS,
   KID_PATH_OWNERS,
+  participantOrder,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
@@ -416,6 +417,10 @@ test('the MCP shape check catches a zod import and a zod builder, and lets a typ
 
 test('every owner of kid data takes part in the unit of work', () => {
   assert.deepEqual(checkOwnersTakePart(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the shared representation library commits first, so its refusal leaves no other file written', () => {
+  assert.equal(participantOrder(path.join(ROOT, 'src', 'main'))[0], 'library');
 });
 
 test('the participant check catches an owner that is built but no participant', () => {
@@ -864,11 +869,17 @@ test('the MCP tool test check catches a tool that is only listed and lets a call
   put('src/presentation/mcp/practiceTools.ts', "tool('show_task', 'Show.', a, run);\n");
   put('test/talk.test.ts', "await call('say', { text: 'Hallo' });\nassert.ok(names.includes('note'));\n");
   put('test/practice.test.ts', "await call(\n  'show_task', { taskId: 't-1' });\n");
+  put(
+    'src/presentation/mcp/jobTools.ts',
+    "tool('find_representations', 'Find.', a, run);\ntool('draw_representation', 'Draw.', a, run);\n",
+  );
+  put('test/jobTools.test.ts', "await call('find_representations', { words: [] });\n");
   const found = checkMcpToolsTested(path.join(dir, 'src'), path.join(dir, 'test'));
   assert.deepEqual(short(found), [
+    'presentation/mcp/jobTools.ts: the MCP tool draw_representation is never called in test/jobTools.test.ts',
     'presentation/mcp/talkTools.ts: the MCP tool note is never called in test/talk.test.ts',
   ]);
-  assert.match(found[0], /Instead: call\('note', …\)/);
+  assert.ok(found.some((f) => /Instead: call\('note', …\)/.test(f)));
   done();
 });
 

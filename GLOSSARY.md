@@ -103,6 +103,19 @@ The description of a **Darstellung** with params, such as «Zahlenstrahl mit Ber
 **Baustein** (`block`):
 One element of the language a **Vorlage** is written in: a drawing block (line, ticks, text …), an answer block (input, point, pointer …) or a rule (param, computed value, expression).
 
+**Darstellungs-Bibliothek** (`RepresentationLibrary`):
+The shared store of every **Vorlage** of the installation, for all children, with numbered versions. Claude searches it before it builds a new **Vorlage**.
+_Avoid_: Katalog, Vorlagenliste
+
+**Version** (`TemplateVersion`):
+One state of a **Vorlage** in the **Darstellungs-Bibliothek**: waiting for approval, approved or rejected. A task keeps the version it was made with.
+
+**Original-Ausschnitt** (`original`):
+The crop of one exercise from the photo of the material, shown as «aus dem Heft» when no **Darstellung** fits and next to a new **Vorlage** for the parents' approval.
+
+**Rückmeldung zur Darstellung** (`RepresentationMismatchReported`):
+The child's or the parents' «Sieht anders aus als in der Schule» on a task. It starts a job that proposes a new **Version**.
+
 ## Plans
 
 **Ziel** (`goal`):

@@ -34,6 +34,7 @@ const DONE_TITLE: Record<JobEndNote['kind'], string> = {
   material: 'Material ist fertig gelesen',
   exercises: 'Neue Übungen sind fertig',
   'worksheet-check': 'Blatt ist geprüft',
+  representation: 'Darstellung ist überarbeitet',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';

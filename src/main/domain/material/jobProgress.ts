@@ -4,18 +4,27 @@ export type JobActivity =
   | { type: 'files'; files: string[]; pages: number }
   | { type: 'read' | 'readDone' | 'readFailed'; file: string }
   | { type: 'skill'; name: string }
+  | { type: 'drawing' }
   | { type: 'answer' };
 
 export const UNREADABLE = 'nicht lesbar';
 
 const MATH_SKILL = /solve-math-rigorously/;
 
-const STEP_ORDER: Record<JobStep, number> = { starting: 0, reading: 1, checkingMath: 2, checking: 2, writing: 3 };
+const STEP_ORDER: Record<JobStep, number> = {
+  starting: 0,
+  reading: 1,
+  checkingMath: 2,
+  checking: 2,
+  drawing: 3,
+  writing: 4,
+};
 
 const FINAL_STEP: Record<JobKind, JobStep> = {
   material: 'writing',
   exercises: 'writing',
   'worksheet-check': 'checking',
+  representation: 'writing',
 };
 
 export const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
@@ -102,6 +111,8 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
       if (kind === 'material') return moveTo(run, 'checkingMath', now);
       if (kind === 'worksheet-check') return moveTo(run, 'checking', now);
       return run;
+    case 'drawing':
+      return kind === 'material' || kind === 'representation' ? moveTo(run, 'drawing', now) : run;
     case 'answer':
       return answerCounts(kind, run) ? moveTo(run, FINAL_STEP[kind], now) : run;
   }
@@ -110,11 +121,13 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
 export function stepsOf(kind: JobKind, run: JobRun): JobStep[] {
   if (kind === 'exercises') return ['starting', 'writing'];
   if (kind === 'worksheet-check') return ['starting', 'reading', 'checking'];
+  if (kind === 'representation') return ['starting', 'drawing', 'writing'];
   const reached = (step: JobStep) => run.step === step || run.steps.some((s) => s.step === step);
   return [
     'starting',
     ...(run.files.length || reached('reading') ? (['reading'] as const) : []),
     ...(reached('checkingMath') ? (['checkingMath'] as const) : []),
+    ...(reached('drawing') ? (['drawing'] as const) : []),
     'writing',
   ];
 }
