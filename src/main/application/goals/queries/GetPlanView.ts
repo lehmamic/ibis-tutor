@@ -103,7 +103,6 @@ const goalView = (goal: Readonly<GoalProps>, plan: PlanStepProps[], today: strin
   ...goal,
   scope: { topicIds: [...goal.scope.topicIds], ...(goal.scope.limit ? { limit: { ...goal.scope.limit } } : {}) },
   limitOpen: !!goal.scope.limit && !isResolved(goal.scope.limit),
-  ...(goal.topicLevels ? { topicLevels: { ...goal.topicLevels } } : {}),
   progress: goalProgress(plan, goal.id),
   ...(goal.targetDate ? { inDays: daysBetween(today, goal.targetDate) } : {}),
 });

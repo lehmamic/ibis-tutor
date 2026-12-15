@@ -148,7 +148,7 @@ Contents of the data folder:
 | `settings.json` | settings |
 | `deleted/` | deleted profiles |
 | `claude-plugin/` | the copied skills |
-| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
+| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
 ## Parents profile and settings
 
@@ -480,6 +480,7 @@ Shipped migrations are never changed.
 | v9 | Goals keep their topics and the old free lines in a scope (`scope.topicIds`, `scope.limit.text`) | 1.0.0-alpha.7 |
 | v10 | Words and tasks share one learning state per item in `learning.json` (before: `flashcards.json` for words only); subjects have no level any more | 1.0.0-alpha.8 |
 | v11 | Maths tasks may carry a `check`, a `reading` and hints in steps, wrong answers a diagnosis; no data changes, the version keeps an older app out | 1.0.0-alpha.8 |
+| v12 | The self-rating of a topic moves from the goals (`topicLevels`) to the child (`ratings.json`, per topic with a date) | 1.0.0-alpha.9 |
 
 ## Structure
 

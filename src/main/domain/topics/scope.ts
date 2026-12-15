@@ -88,15 +88,6 @@ export const scopeItems = <T extends ScopeItem & { subject: string }>(
   kind: ItemKind,
 ): T[] => all.filter((x) => x.subject === subject && inScope(topics, scope, x, kind));
 
-export const goalLevels = <L>(
-  topics: readonly TopicLike[],
-  goal: { scope?: GoalScope; topicLevels?: Record<string, L> },
-): Record<string, L> => {
-  const keys = liveScope(topics, goal.scope?.topicIds ?? []);
-  const live = liveLevels(topics, goal.topicLevels);
-  return Object.fromEntries(keys.filter((k) => k in live).map((k) => [k, live[k]]));
-};
-
 // Why: a level given to the topic merged into wins over one kept under a merged id.
 export const liveLevels = <L>(
   topics: readonly TopicLike[],

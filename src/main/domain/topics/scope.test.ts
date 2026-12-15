@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  goalLevels,
   inLimit,
   inScope,
   inTopics,
@@ -112,15 +111,6 @@ test('levels follow merges: a level of a merged topic counts for the one it went
     'a free line of an older goal stays',
   );
   assert.deepEqual(liveLevels(topics, undefined), {});
-});
-
-test("a goal's levels: only for the topics it is about now", () => {
-  const levels = { 'tp-old': 'new', 'tp-b': 'known', 'tp-m': 'unsure' };
-  assert.deepEqual(
-    goalLevels(topics, { scope: { topicIds: ['tp-a'] }, topicLevels: levels }),
-    { 'tp-a': 'new' },
-    'tp-b and tp-m are no longer on the goal',
-  );
 });
 
 test('a thin way offers the whole subject only when the subject has enough', () => {

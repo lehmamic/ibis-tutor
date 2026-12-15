@@ -168,7 +168,7 @@ test('a sheet whose tasks (and their variants) all come from one topic is a shee
   );
   assert.equal(one.topicId, 'tp-n');
   assert.equal(one.tasks[0].topicId, 'tp-n', "a variant keeps its base's topic");
-  const mixed = await sheets.createWorksheet(KID, { subject: 'ma', title: 'x', count: 5 }, print);
+  const mixed = await sheets.createWorksheet(KID, { subject: 'ma', title: 'x', count: 5, wholeSubject: true }, print);
   assert.equal(mixed.topicId, undefined, 'a task without that topic makes the sheet mixed');
   await storage.writeKidFile(KID, 'tasks.json', before);
   await storage.writeKidFile(KID, 'topics.json', []);
@@ -879,11 +879,12 @@ test('a sheet holds the same items in the same order as next_round for the same 
       .send(GetNextRoundQuery, { kidId: KID_IN_MEMORY, subjectId: 'fr', limit: 5, ...ask });
     const made = await w.tool(CreateIbisWorksheetCommand, { subject: 'fr', count: 5, ...ask });
     return {
-      round: round.map((i) => ('taskId' in i ? i.taskId : i.wordId)),
+      round: round.items.map((i) => ('taskId' in i ? i.taskId : i.wordId)),
       sheet: w.worksheets.files.get(made.id)!.tasks.map((t) => t.id),
     };
   };
   for (const ask of [
+    {},
     { stepId: 's-1' },
     { goalId: 'g-1' },
     { topicId: 'tp-a' },

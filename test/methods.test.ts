@@ -43,7 +43,7 @@ test('Ibis proposes the sample method and gets its round in the talk and in the 
   await w.tool(ProposeMethodCommand, { topicId: 'tp-a', method: sampleMethod.id }, w.talk);
   const round = await w.as('ibis').send(GetNextRoundQuery, { kidId: KID, subjectId: 'fr', topicId: 'tp-a' });
   assert.deepEqual(
-    round.map((x) => ['wordId' in x ? x.wordId : x.taskId, x.method]),
+    round.items.map((x) => ['wordId' in x ? x.wordId : x.taskId, x.method]),
     [
       ['a2', sampleMethod.name],
       ['a1', sampleMethod.name],
@@ -54,7 +54,7 @@ test('Ibis proposes the sample method and gets its round in the talk and in the 
   assert.match(w.host.practices.at(-1)!.intro, /Letztes zuerst/);
   const own = await w.tool(GetPracticeRoundQuery, {});
   assert.deepEqual(
-    own.map((x) => ('wordId' in x ? x.wordId : x.taskId)),
+    own.items.map((x) => ('wordId' in x ? x.wordId : x.taskId)),
     ['a2', 'a1', 'w-a'],
   );
   await w.tool(ShowTaskCommand, { taskId: 'a2' });

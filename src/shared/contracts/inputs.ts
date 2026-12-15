@@ -1,5 +1,5 @@
-import type { TopicLevel } from '../views/goals.ts';
 import type { Profile, SubjectId } from '../views/kids.ts';
+import type { SelfRatingLevel } from '../views/topics.ts';
 
 export type MaterialContext = { subjectId?: string; topicId?: string };
 
@@ -14,7 +14,7 @@ export type MaterialChange = {
 
 export type IbisFormAnswer =
   | { kind: 'days'; days: Record<string, number> }
-  | { kind: 'topics'; goalId: string; levels: Record<string, TopicLevel> }
+  | { kind: 'topics'; levels: Record<string, SelfRatingLevel> }
   | { kind: 'mission'; choice: 'yes' | 'later' };
 
 export const MAX_GOAL_TOPICS = 10;

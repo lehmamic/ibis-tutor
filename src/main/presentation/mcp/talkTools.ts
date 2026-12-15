@@ -8,7 +8,7 @@ import { updateGoalArgs, UpdateGoalCommand } from '../../application/goals/comma
 import { UpdatePlanStepCommand, updateStepArgs } from '../../application/goals/commands/UpdatePlanStep.ts';
 import { resolveScopeArgs, ResolveScopeQuery } from '../../application/goals/queries/ResolveScope.ts';
 import { askDaysArgs, AskDaysCommand } from '../../application/ibis/commands/AskDays.ts';
-import { askTopicsArgs, AskTopicsCommand } from '../../application/ibis/commands/AskTopics.ts';
+import { askSelfRatingArgs, AskSelfRatingCommand } from '../../application/ibis/commands/AskSelfRating.ts';
 import {
   CreateIbisWorksheetCommand,
   createWorksheetArgs,
@@ -24,6 +24,7 @@ import { talkSayArgs, TalkSayCommand } from '../../application/ibis/commands/Tal
 import { writeNoteArgs, WriteNoteCommand } from '../../application/ibis/commands/WriteNote.ts';
 import { GetNextRoundQuery, nextRoundArgs } from '../../application/ibis/queries/GetNextRound.ts';
 import { getOverviewArgs, GetTalkOverviewQuery } from '../../application/ibis/queries/GetTalkOverview.ts';
+import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queries/GetTopicState.ts';
 import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
 import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
@@ -97,10 +98,10 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
   );
 
   tool(
-    'ask_topics',
-    'Planning together, step 2: show the topics of a goal with the buttons «kann ich», «unsicher», «neu». The answer is saved (topicLevels) and comes back as a [kid] (form) message.',
-    askTopicsArgs,
-    (args) => ibis.send(AskTopicsCommand, { ...own, args }),
+    'ask_self_rating',
+    "Ask the kid's self-rating: show topics (topicIds, or the topics of a goalId) with the buttons «kann ich», «unsicher», «neu». Only topics without answers are shown: once a topic has answers, they count, and the rating is only compared with them (get_topic_state). With no topic left, no form is shown and the result says so. The answer is saved per topic with today's date and comes back as a [kid] (form) message.",
+    askSelfRatingArgs,
+    (args) => ibis.send(AskSelfRatingCommand, { ...own, args }),
   );
 
   tool(
@@ -150,9 +151,16 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'next_round',
-    "What the kid should practise next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). stepId, goalId or topicId: only what that step or goal practises (inside the goal's limit), or that topic; topicId together with goalId: only that topic, still inside the goal's limit. wholeSubject true with a stepId or goalId: the whole subject instead, only if the kid wants that; the step's kind and focus still apply. Items that fit the step's focus come first. Use it to tell the kid what is next and before create_worksheet.",
+    "What the kid should practise next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). stepId, goalId or topicId: only what that step or goal practises (inside the goal's limit), or that topic; topicId together with goalId: only that topic, still inside the goal's limit. wholeSubject true with a stepId or goalId: the whole subject instead, only if the kid wants that; the step's kind and focus still apply. Items that fit the step's focus come first. Without stepId, goalId, topicId and wholeSubject the app chooses the area (chosenByApp): a plan step of today, else the next exam with parts never practised, else the current topic, else a topic the mission names, else the whole subject. for: what the round is for, practice (default: a practice with Ibis) or sheet (set it before create_worksheet and for the variants of a sheet, so the list matches the sheet: the area is chosen for a sheet and a topic in Halten is not mixed). Use it to tell the kid what is next and before create_worksheet. The result: phases (per topic its learning phase: overview = Überblick, not everything practised once, new items come first; consolidate = Festigen, what is due and the stumbling blocks; maintain = Halten, everything secure, only now and then, mixed with other topics) and items, each with its phase. Name the phase to the kid («Heute machen wir den Überblick»).",
     nextRoundArgs,
     (args) => ibis.send(GetNextRoundQuery, { ...args, ...own }),
+  );
+
+  tool(
+    'get_topic_state',
+    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), stumbling blocks, selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
+    topicStateArgs,
+    (args) => ibis.send(GetTopicStateQuery, { ...own, args }),
   );
 
   tool(
@@ -164,7 +172,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'create_worksheet',
-    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. The app fills it with the next round, the same words and tasks in the same order as next_round gives for the same stepId, goalId, topicId or wholeSubject: a step's sheet holds what the step practises, a goal's free sheet what the goal's scope holds (topics and limit); a goal without topics and limit, the whole subject. topicId: the topic a free sheet is about. count: 4–20 (default 10, a test 12). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. variants: tasks you made from a task of that round (same kind and topic); the first variant of a task takes its place, further ones are added. In maths (and whenever the base has a check) check is required: solve the variant, then check it. way: substitute (put the result back into the task), reverse (the reverse calculation) or secondWay (solve it again another way); result: the solution the check confirms, written like solutions[0] and without the calculation (45, not 45 + 18 = 63); script: true only when a script of the maths skill did it. hint may be a list of up to 4 steps, each helps a bit more: representation → next calculation → half the approach → method. test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
+    "Make a worksheet to print, for any plan step (stepId: practice, review, worksheet or practice test), or a free one for a goal (goalId, subject) or a subject. The app fills it with the next round, the same words and tasks in the same order as next_round with for sheet gives for the same stepId, goalId, topicId or wholeSubject: a step's sheet holds what the step practises, a goal's free sheet what the goal's scope holds (topics and limit); a goal without topics and limit, the whole subject. topicId: the topic a free sheet is about. count: 4–20 (default 10, a test 12). focus: short words printed on the sheet. A free sheet ticks off the next open step whose scope holds all its tasks, when it comes back checked. Too few tasks in the scope: make variants of its tasks, or tell the kid (new material, or new exercises on the topic page); only if the kid wants the whole subject instead, set wholeSubject true. variants: tasks you made from a task of that round (same kind and topic); the first variant of a task takes its place, further ones are added. In maths (and whenever the base has a check) check is required: solve the variant, then check it. way: substitute (put the result back into the task), reverse (the reverse calculation) or secondWay (solve it again another way); result: the solution the check confirms, written like solutions[0] and without the calculation (45, not 45 + 18 = 63); script: true only when a script of the maths skill did it. hint may be a list of up to 4 steps, each helps a bit more: representation → next calculation → half the approach → method. test: a practice test sheet (no hints, with a time goal). The PDF opens for the kid; the sheet has a code the kid gives back with a photo.",
     createWorksheetArgs,
     (args) => ibis.send(CreateIbisWorksheetCommand, { ...own, args }),
   );
@@ -216,7 +224,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'add_learning_record',
-    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
     addLearningRecordArgs,
     (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
   );

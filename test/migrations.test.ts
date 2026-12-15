@@ -13,6 +13,7 @@ import {
   type Migration,
   readVersion,
 } from '../src/main/infrastructure/persistence/migrations/runner.ts';
+import { today } from '../src/shared/contracts/dates.ts';
 import {
   checkMigrationLock,
   checkMigrationTests,
@@ -1145,6 +1146,65 @@ test('v11: tasks, sessions and practices stay as they are; the version only keep
   assert.equal(report.to, 11);
   await MIGRATIONS[10].run({ home, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(path.join(home, 'kids/kim/tasks.json'), 'utf8'), before);
+});
+
+test('v12: self-ratings move from the goals to ratings.json with the day of the migration; safe to run twice', async () => {
+  const home = await tempDir('v12');
+  const kim = (f: string) => path.join(home, 'kids/kim', f);
+  await write(path.join(home, 'version.json'), { format: 11, app: '1.0.0-alpha.8', migrations: [] });
+  await write(kim('topics.json'), [
+    { id: 'tp-a', subject: 'fr', name: 'Familie' },
+    { id: 'tp-b', subject: 'fr', name: 'Zahlen' },
+    { id: 'tp-old', subject: 'fr', name: 'Alt', mergedInto: 'tp-b' },
+    { id: 'tp-c', subject: 'fr', name: 'Farben' },
+  ]);
+  await write(kim('goals.json'), [
+    {
+      id: 'g-new',
+      subject: 'fr',
+      kind: 'exam',
+      scope: { topicIds: ['tp-a'] },
+      topicLevels: { 'tp-a': 'known', 'tp-c': 'super' },
+      created: '2026-12-10',
+    },
+    {
+      id: 'g-old',
+      subject: 'fr',
+      kind: 'exam',
+      scope: { topicIds: ['tp-a', 'tp-old'] },
+      topicLevels: { 'tp-a': 'new', 'tp-old': 'unsure', 'Freie Zeile': 'new' },
+      created: '2026-11-01',
+    },
+    { id: 'g-plain', subject: 'fr', kind: 'topic', scope: { topicIds: [] } },
+    'broken',
+  ]);
+  await write(kim('ratings.json'), { 'tp-c': { level: 'new', date: '2026-12-01' } });
+  await write(path.join(home, 'kids/lea/goals.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 12), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 12);
+  assert.ok(report.backup, 'a backup was made first');
+  const day = today();
+  const ratings = JSON.parse(await fs.readFile(kim('ratings.json'), 'utf8'));
+  assert.deepEqual(ratings, {
+    'tp-c': { level: 'new', date: '2026-12-01' },
+    'tp-a': { level: 'known', date: day },
+    'tp-b': { level: 'unsure', date: day },
+  });
+  const goals = JSON.parse(await fs.readFile(kim('goals.json'), 'utf8'));
+  assert.equal(
+    goals.filter((g: unknown) => typeof g === 'object').some((g: object) => 'topicLevels' in g),
+    false,
+  );
+  assert.equal(goals[3], 'broken');
+  const first = [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')];
+  await MIGRATIONS[11].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(
+    [await fs.readFile(kim('ratings.json'), 'utf8'), await fs.readFile(kim('goals.json'), 'utf8')],
+    first,
+    'a second run changes nothing',
+  );
 });
 
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {

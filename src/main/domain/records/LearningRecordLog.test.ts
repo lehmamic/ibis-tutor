@@ -50,3 +50,14 @@ test('the parents correct the texts, the number stays', () => {
   assert.deepEqual([fixed.number, fixed.text, fixed.evidence], [1, 'Kennt le, la und les.', undefined]);
   assert.throws(() => log.correct(1, { title: '' }), /title and a text/);
 });
+
+test('prior knowledge names its items, and only active records count', () => {
+  const log = LearningRecordLog.restore('kim', []);
+  const known = { subject: 'fr', kind: 'priorKnowledge' as const, title: 'Kann schon', text: 'Viele Wörter.' };
+  log.add({ ...known, itemIds: ['w-1', 'w-2', 'w-1'] }, 'ibis', 'd1');
+  log.add({ ...understood, itemIds: ['w-9'] }, 'ibis', 'd1');
+  assert.deepEqual(log.list()[0].itemIds, ['w-1', 'w-2']);
+  assert.deepEqual([...log.priorKnowledgeItems()], ['w-1', 'w-2']);
+  log.add({ ...known, itemIds: ['w-3'] }, 'ibis', 'd2', 1);
+  assert.deepEqual([...log.priorKnowledgeItems()], ['w-3']);
+});

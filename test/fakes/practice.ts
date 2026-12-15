@@ -50,6 +50,8 @@ import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
 import { Progress, type ProgressProps } from '../../src/main/domain/progress/Progress.ts';
+import { SelfRatings } from '../../src/main/domain/topics/SelfRatings.ts';
+import type { SelfRatingFile } from '../../src/main/domain/topics/types.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { Subject } from '../../src/shared/views/kids.ts';
@@ -62,6 +64,7 @@ import { InMemoryLearningStateRepository, InMemorySessionRepository } from './se
 import { InMemorySubjectRepository, subject } from './subjects.ts';
 import { topicDeps } from './topics.ts';
 import { topic } from './topics.ts';
+import { InMemoryOneFile, workspaceRepositories } from './workspace.ts';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -195,6 +198,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     today: world.deps.clock.today,
     now: () => new Date(clockStart + ticks++ * 1000).toISOString(),
   };
+  const workspace = workspaceRepositories();
+  const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
   const practiceDeps: PracticeDeps = {
     practices,
     record,
@@ -205,6 +210,11 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     goals: world.goals,
     topics: world.topics,
     subjects,
+    ratings,
+    records: workspace.records,
+    missions: workspace.missions,
+    materials: world.content.materials,
+    jobs: world.content.jobRepository,
     clock,
   };
   const jobs = world.content.jobRepository;
@@ -248,6 +258,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     progress,
     subjects,
     practiceDeps,
+    workspace,
+    ratings,
     jobs,
     kids,
     mode,
@@ -322,6 +334,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
         w.sessions,
         w.progress,
         w.learning,
+        w.ratings,
         w.content.repository,
         w.jobs,
         w.practices,
