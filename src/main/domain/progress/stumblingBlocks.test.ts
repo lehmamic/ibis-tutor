@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Session } from '../kids/types.ts';
 import type { JobStatus, MaterialResult } from '../material/types.ts';
-import { practiceBlocks, sheetBlocks, stumblingBlocks, topicBlocks } from './stumblingBlocks.ts';
+import { overcomeBlocks, practiceBlocks, sheetBlocks, stumblingBlocks, topicBlocks } from './stumblingBlocks.ts';
 
 const session = (subject: string, tags: [string, boolean][]): Session =>
   ({
@@ -98,4 +98,22 @@ test('the blocks of a topic list the sheets first, then the practice tags by cou
     limit: 3,
   });
   assert.deepEqual(blocks, ['s1', 's2', 'p2']);
+});
+
+test('a block is overcome when every item it was wrong on reached the third box; it needs two mistakes with an item', () => {
+  const sessions = [
+    withItems('fr', [answer('a', false, 't1'), answer('a', false, 't2'), answer('b', false, 't3')]),
+    withItems('fr', [answer('c', false, 't4'), answer('c', false, 't5'), answer('d', true, 't6')]),
+    withItems('fr', [answer('e', false, 't7')]),
+    { ...session('fr', [['e', false]]) },
+  ];
+  const boxes: Record<string, number> = { t1: 3, t2: 4, t3: 5, t4: 3, t5: 2, t7: 3 };
+  assert.deepEqual(
+    overcomeBlocks(sessions, (id) => boxes[id]),
+    ['a'],
+  );
+  assert.deepEqual(
+    overcomeBlocks(sessions, () => undefined),
+    [],
+  );
 });

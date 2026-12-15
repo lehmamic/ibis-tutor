@@ -236,20 +236,6 @@ export const SubjectCard = styled.button`
   }
 `;
 
-export const LevelBoxes = styled.span`
-  display: inline-flex;
-  gap: 3px;
-  i {
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    background: var(--line);
-  }
-  i[data-on='true'] {
-    background: var(--orange);
-  }
-`;
-
 export const DropZone = styled.label<{ $over?: boolean }>`
   border: 2px dashed ${({ $over }) => ($over ? 'var(--blue)' : 'var(--slate-300)')};
   background: ${({ $over }) => ($over ? 'var(--blue-soft)' : 'var(--sheet-raised)')};

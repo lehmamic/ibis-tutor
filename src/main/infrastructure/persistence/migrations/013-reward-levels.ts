@@ -1,0 +1,103 @@
+// Why never change this file: it has shipped; a fix is a new migration.
+// Why safe to run twice: the floor only rises and the known blocks are a set.
+// Why the rules are copied here: the domain rules may change later; this step must keep doing what it did when it shipped.
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { readJson, writeJson } from '../storage.ts';
+import type { Migration } from './runner.ts';
+
+type Item = Record<string, unknown>;
+const isItem = (x: unknown): x is Item => !!x && typeof x === 'object' && !Array.isArray(x);
+
+const OLD_STARS_PER_LEVEL = 400;
+const FIRST_LEVEL_STARS = 180;
+const LEVEL_STEP_STARS = 80;
+const MIN_BLOCK_MISSES = 2;
+const OVERCOME_BOX = 3;
+
+const whole = (n: unknown): number => Math.max(0, Math.floor(Number(n) || 0));
+
+const oldLevel = (stars: number): number => Math.floor(stars / OLD_STARS_PER_LEVEL) + 1;
+
+function newLevel(stars: number): number {
+  let level = 1;
+  let rest = stars;
+  while (rest >= FIRST_LEVEL_STARS + LEVEL_STEP_STARS * (level - 1)) {
+    rest -= FIRST_LEVEL_STARS + LEVEL_STEP_STARS * (level - 1);
+    level++;
+  }
+  return level;
+}
+
+async function sessionTasks(folder: string): Promise<Item[]> {
+  let names: string[] = [];
+  try {
+    names = (await fs.readdir(path.join(folder, 'sessions'))).filter((n) => n.endsWith('.json'));
+  } catch {
+    return [];
+  }
+  const tasks: Item[] = [];
+  for (const name of names) {
+    const session = await readJson<unknown>(path.join(folder, 'sessions', name), null);
+    if (isItem(session) && Array.isArray(session.tasks)) tasks.push(...session.tasks.filter(isItem));
+  }
+  return tasks;
+}
+
+async function overcomeBlocks(folder: string): Promise<string[]> {
+  const states = await readJson<unknown>(path.join(folder, 'learning.json'), null);
+  const boxOf = (id: string): number => {
+    const state = isItem(states) ? states[id] : undefined;
+    return isItem(state) ? whole(state.box) : 0;
+  };
+  const missed = new Map<string, { n: number; items: Set<string> }>();
+  for (const t of await sessionTasks(folder)) {
+    const itemId = typeof t.taskId === 'string' ? t.taskId : typeof t.wordId === 'string' ? t.wordId : undefined;
+    if (t.correct === true || typeof t.tag !== 'string' || !t.tag || !itemId) continue;
+    const block = missed.get(t.tag) ?? { n: 0, items: new Set<string>() };
+    block.n++;
+    block.items.add(itemId);
+    missed.set(t.tag, block);
+  }
+  return [...missed]
+    .filter(([, b]) => b.n >= MIN_BLOCK_MISSES && [...b.items].every((id) => boxOf(id) >= OVERCOME_BOX))
+    .map(([tag]) => tag);
+}
+
+async function migrateProfile(folder: string): Promise<string | null> {
+  const file = path.join(folder, 'profile.json');
+  const profile = await readJson<unknown>(file, null);
+  if (!isItem(profile)) return null;
+  const stars = whole(profile.stars);
+  const before = oldLevel(stars);
+  const floor = Math.max(whole(profile.levelFloor), before > newLevel(stars) ? before : 0);
+  const known = Array.isArray(profile.overcomeBlocks)
+    ? profile.overcomeBlocks.filter((b): b is string => typeof b === 'string')
+    : [];
+  const blocks = [...new Set([...known, ...(await overcomeBlocks(folder))])];
+  const changed = (floor > 0 && floor !== profile.levelFloor) || blocks.length !== known.length;
+  if (!changed) return null;
+  if (floor > 0) profile.levelFloor = floor;
+  profile.overcomeBlocks = blocks;
+  await writeJson(file, profile);
+  return `level ${before} before, ${Math.max(floor, newLevel(stars))} now, ${blocks.length} block(s) beaten before`;
+}
+
+export const rewardLevels: Migration = {
+  version: 13,
+  name: 'levels need more stars each; nobody sinks below the old level, blocks beaten before give no stars again',
+  async run({ home, log }) {
+    let kids: string[] = [];
+    try {
+      kids = (await fs.readdir(path.join(home, 'kids'))).filter((n) => /^[a-z0-9-]{1,40}$/.test(n));
+    } catch {
+      return;
+    }
+    for (const kid of kids) {
+      const done = await migrateProfile(path.join(home, 'kids', kid));
+      if (done) log(`a profile: ${done}`);
+    }
+  },
+};

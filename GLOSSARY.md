@@ -161,3 +161,18 @@ The most important things of a **Thema** on one page.
 
 **Baustein** (`block`):
 A ready part of the app that **Lektionen** and **Spickzettel** are built from.
+
+## Rewards
+
+**Stern** (`star`):
+What the child earns for learning: a little for a right answer, much more for progress in the **Lernstand**. Rules: `docs/rewards.md`.
+
+**Stufe** (`level`):
+The level of the child, reached with **Sterne**; each one needs more than the one before. The word means nothing else in the app.
+
+**Abzeichen** (`badge`):
+A sign the child gets once for something it learned, such as «10 Wörter sicher» or «Stolperstein besiegt».
+
+**Schwierigkeit** (`difficulty`):
+How hard one task is, 1 to 5, shown as dots.
+_Avoid_: Stufe

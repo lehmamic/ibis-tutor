@@ -1,7 +1,11 @@
 import { Entity } from '../Entity.ts';
 import type { TopicSecured } from './events.ts';
 import type { TopicItems } from './itemGroups.ts';
-import type { ItemStates } from './types.ts';
+import { FIRST_BOX } from './streakRule.ts';
+import type { ItemState, ItemStates, LearningProgress } from './types.ts';
+
+// Why the highest box: an item that falls back and climbs again was learned before; only a new height is progress.
+const topOf = (state: ItemState | undefined): number => Math.max(state?.box ?? FIRST_BOX, state?.top ?? FIRST_BOX);
 
 export type LearningStateFiles = { states: ItemStates };
 
@@ -30,21 +34,35 @@ export class LearningStates extends Entity {
     return { ...this.#states };
   }
 
-  record({ answers, topics, today, session }: AnswerRound): void {
+  record({ answers, topics, today, session }: AnswerRound): LearningProgress {
+    let boxMoves = 0;
+    let newlySecure = 0;
+    let securedTopics = 0;
     for (const group of topics) {
       const own = new Set(group.items.map((i) => i.id));
       const fresh = answers.filter((a) => own.has(a.itemId) && !this.#changedBy(a.itemId, session));
       if (!fresh.length) continue;
-      const before = this.#isSecure(group, today);
+      const before = this.#secureCount(group, today);
+      const earlier = { ...this.#states };
       const changed = { ...this.#states };
-      for (const { itemId, correct } of fresh)
-        changed[itemId] = {
-          ...group.method.afterAnswer(changed[itemId], { correct, today }),
-          ...(session ? { session } : {}),
-        };
+      for (const { itemId, correct } of fresh) {
+        const next = group.method.afterAnswer(changed[itemId], { correct, today });
+        const top = topOf(changed[itemId]);
+        changed[itemId] = { ...next, ...(top > next.box ? { top } : {}), ...(session ? { session } : {}) };
+      }
       this.#states = changed;
-      if (!before && this.#isSecure(group, today)) this.#tellSecured(group);
+      for (const item of group.items.filter((i) => fresh.some((a) => a.itemId === i.id))) {
+        const gain = Math.max(0, changed[item.id].box - topOf(earlier[item.id]));
+        boxMoves += gain;
+        if (gain && this.#secureCount({ ...group, items: [item] }, today)) newlySecure++;
+      }
+      const after = this.#secureCount(group, today);
+      if (before < group.items.length && after === group.items.length) {
+        if (group.topic) securedTopics++;
+        this.#tellSecured(group);
+      }
     }
+    return { boxMoves, newlySecure, securedTopics, secureWords: this.#secureWords(topics, today) };
   }
 
   // Why: a finish that was cut off runs again and must not count the same answers twice.
@@ -52,8 +70,21 @@ export class LearningStates extends Entity {
     return session !== undefined && this.#states[itemId]?.session === session;
   }
 
-  #isSecure({ method, items }: TopicItems, today: string): boolean {
-    return method.summary(items, this.#states, today).secure === items.length;
+  #secureCount({ method, items }: TopicItems, today: string): number {
+    return method.summary(items, this.#states, today).secure;
+  }
+
+  #secureWords(topics: readonly TopicItems[], today: string): number {
+    return topics.reduce(
+      (n, { method, items }) =>
+        n +
+        method.summary(
+          items.filter((i) => i.kind === 'word'),
+          this.#states,
+          today,
+        ).secure,
+      0,
+    );
   }
 
   #tellSecured({ topic, method, items }: TopicItems): void {

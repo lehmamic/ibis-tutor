@@ -169,6 +169,7 @@ import { PickFolderCommand, PickFolderCommandHandler } from '../application/sett
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
+import { SetRewardsCommand, SetRewardsCommandHandler } from '../application/settings/commands/SetRewards.ts';
 import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
@@ -748,6 +749,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
+      register(SetRewardsCommand, new SetRewardsCommandHandler(settingsDeps)),
       register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(settingsDeps)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(settingsDeps)),
       register(CheckForUpdatesCommand, new CheckForUpdatesCommandHandler(settingsDeps)),

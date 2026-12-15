@@ -44,7 +44,7 @@ test('the plan view gives the level from the stars and the minutes of the next s
     ],
   });
   const view = await handler.handle({ kidId: KID });
-  assert.deepEqual([view.level, view.rest, view.starsPerLevel], [3, 20, 400]);
+  assert.deepEqual([view.level, view.rest, view.levelStars], [4, 40, 420]);
   assert.deepEqual(
     view.week.map((d) => d.minutes),
     [25, 0, 0, 0, 0, 0, 0],

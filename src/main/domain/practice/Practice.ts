@@ -1,6 +1,7 @@
 import { shuffleChoices } from '../content/shuffleChoices.ts';
 import { Entity } from '../Entity.ts';
 import type { ItemAnswer } from '../methods/LearningStates.ts';
+import { answerStars, type Reward } from '../progress/rewards.ts';
 import { inLimit, sameTopic } from '../topics/scope.ts';
 import {
   type ItemKind,
@@ -32,15 +33,11 @@ export const MAX_TASKS = 40;
 
 export const triesFor = (mode: PracticeMode): number => (mode === 'test' ? 1 : mode === 'learn' ? 3 : 2);
 
-export const starsFor = (attempt: number): number => (attempt === 1 ? 15 : attempt === 2 ? 8 : 0);
-
 export const isOver = (run: Readonly<Run>, tries: number): boolean =>
   run.revealed || run.attempts.some((a) => a.ok) || run.attempts.length >= tries;
 export const rightFirstTry = (run: Readonly<Run>): boolean => run.attempts[0]?.ok === true;
-export const starsOf = (run: Readonly<Run>): number => {
-  const i = run.attempts.findIndex((a) => a.ok);
-  return i < 0 ? 0 : starsFor(i + 1);
-};
+export const rightAttempt = (run: Readonly<Run>): number => run.attempts.findIndex((a) => a.ok) + 1;
+export const starsOf = (run: Readonly<Run>): number => answerStars(rightAttempt(run));
 const diagnosisOf = (run: Readonly<Run>): Diagnosis | undefined => run.attempts.findLast((a) => a.diagnosis)?.diagnosis;
 export function mistakeTag(run: Readonly<Run>): string | undefined {
   if (rightFirstTry(run)) return run.attempts[0].tag;
@@ -269,6 +266,20 @@ export class Practice extends Entity {
 
   get recentItems(): string[] {
     return [...this.#finished, this.#current, this.#held].filter((run) => run !== null).map(itemOf);
+  }
+
+  get reward(): Reward | undefined {
+    const reward = this.#extra.reward as Reward | undefined;
+    return reward && typeof reward.total === 'number' && Array.isArray(reward.parts) ? reward : undefined;
+  }
+
+  rewarded(reward: Reward): void {
+    this.#extra.reward = { total: reward.total, parts: reward.parts.map((p) => ({ ...p })) };
+  }
+
+  get answerCounts(): { firstTry: number; secondTry: number } {
+    const attempts = this.answered.map(rightAttempt);
+    return { firstTry: attempts.filter((a) => a === 1).length, secondTry: attempts.filter((a) => a === 2).length };
   }
 
   get stars(): number {

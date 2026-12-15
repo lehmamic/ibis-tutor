@@ -3,7 +3,8 @@ import type { Profile } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { AdultNote, PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
-import { recordAnswers } from '../methods/recordAnswers.ts';
+import type { RewardPart } from '../../domain/progress/rewards.ts';
+import { learnAndReward } from '../methods/learnAndReward.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
 
@@ -17,6 +18,7 @@ export type PracticeResult = {
   right: number;
   total: number;
   stars: number;
+  reward: RewardPart[];
   profile?: Profile;
   info: PracticeInfo;
   extra: Record<string, unknown>;
@@ -39,7 +41,8 @@ export async function finishPractice(
   const result: PracticeResult = {
     right,
     total: runs.length,
-    stars: practice.stars,
+    stars: 0,
+    reward: [],
     info: { ...info },
     extra: { ...practice.extra },
   };
@@ -67,16 +70,30 @@ export async function finishPractice(
     topicId,
   });
   const { sessionId } = practice;
-  if (session) {
-    deps.sessions.add(kidId, session, sessionId);
-    const progress = await deps.progress.load(kidId);
-    progress.record(session, deps.clock.today(), sessionId);
-    result.profile = progress.state as Profile;
-    await recordAnswers(deps, kidId, content, session.tasks, sessionId);
-  }
+  const today = deps.clock.today();
+  const stepsDone = ticks && step?.isOpen ? 1 : 0;
   if (ticks && step) {
     step.update({ status: 'done', result: { right, total: runs.length } }, deps.clock.now());
     goals.finishIfDone(step.goalId);
+  }
+  if (session) {
+    const { reward, facts } = await learnAndReward(deps, kidId, content, {
+      tasks: session.tasks,
+      session: sessionId,
+      ...practice.answerCounts,
+      stepsDone,
+    });
+    const counted = { ...session, stars: reward.total };
+    deps.sessions.add(kidId, counted, sessionId);
+    const progress = await deps.progress.load(kidId);
+    progress.record(counted, today, sessionId, {
+      ...facts,
+      examPrepared: stepsDone > 0 && goals.isPrepared(step?.goalId, today),
+    });
+    result.stars = reward.total;
+    result.reward = reward.parts;
+    practice.rewarded(reward);
+    result.profile = progress.state as Profile;
   }
   const covers = scopeText(
     topics,

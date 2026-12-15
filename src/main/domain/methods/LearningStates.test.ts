@@ -31,7 +31,7 @@ test('three right answers in one session all count in the first compartment', ()
 test('answers count in their order: right after wrong starts a new streak', () => {
   const learning = LearningStates.restore('kim', { a: { box: 3, streak: 1, last: '2026-12-01' } });
   learning.record({ answers: [wrong('a'), right('a')], topics: topics('a'), today: TODAY });
-  assert.deepEqual(learning.states.a, { box: 1, streak: 1, last: TODAY, counted: TODAY });
+  assert.deepEqual(learning.states.a, { box: 1, streak: 1, last: TODAY, counted: TODAY, top: 3 });
 });
 
 test('the same session changes an item only once, another session changes it again', () => {
@@ -75,4 +75,36 @@ test('answers to items that are gone change nothing and a broken file gives empt
   const learning = LearningStates.restore('kim', null);
   learning.record({ answers: [right('gone')], topics: topics('a'), today: TODAY });
   assert.deepEqual(learning.toFiles(), { states: {} });
+});
+
+test('a round reports the boxes climbed, the items and topics that became secure, and the secure words', () => {
+  const learning = LearningStates.restore('kim', { a: { box: 5, streak: 0, last: '2026-12-01' }, b: almostSecure });
+  const progress = learning.record({
+    answers: [right('b'), right('c'), right('c'), right('c')],
+    topics: topics('a', 'b', 'c'),
+    today: TODAY,
+    session: 'run-1',
+  });
+  assert.deepEqual(progress, { boxMoves: 2, newlySecure: 1, securedTopics: 0, secureWords: 2 });
+});
+
+test('a topic that becomes secure counts once', () => {
+  const learning = LearningStates.restore('kim', { a: { box: 5, streak: 0, last: '2026-12-01' }, b: almostSecure });
+  const progress = learning.record({ answers: [right('b')], topics: topics('a', 'b'), today: TODAY });
+  assert.deepEqual(progress, { boxMoves: 1, newlySecure: 1, securedTopics: 1, secureWords: 2 });
+});
+
+test('climbing back to a box reached before is no progress, and a rerun of the session reports nothing', () => {
+  const fallen = { box: 1, streak: 2, last: '2026-12-10', top: 3 };
+  const learning = LearningStates.restore('kim', { a: fallen });
+  const run = { answers: [right('a')], topics: topics('a'), today: TODAY, session: 'run-1' };
+  assert.deepEqual(learning.record(run), { boxMoves: 0, newlySecure: 0, securedTopics: 0, secureWords: 0 });
+  assert.deepEqual([learning.states.a.box, learning.states.a.top], [2, 3]);
+  assert.equal(learning.record(run).boxMoves, 0);
+});
+
+test('a mistake is never negative progress', () => {
+  const learning = LearningStates.restore('kim', { a: almostSecure });
+  const progress = learning.record({ answers: [wrong('a')], topics: topics('a'), today: TODAY });
+  assert.deepEqual(progress, { boxMoves: 0, newlySecure: 0, securedTopics: 0, secureWords: 0 });
 });

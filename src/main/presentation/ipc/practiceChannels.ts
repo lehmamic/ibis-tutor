@@ -27,6 +27,6 @@ export function registerPracticeChannels(register: Register, mediator: Mediator)
   register('practice:next', (kidId) => mediator.send(NextTaskCommand, { kidId: id(kidId) }));
   register('practice:finish', async (kidId): Promise<PracticeEndView | null> => {
     const done = await mediator.send(FinishPracticeCommand, { kidId: id(kidId), kind: 'alone' });
-    return done && { right: done.right, total: done.total, stars: done.stars };
+    return done && { right: done.right, total: done.total, stars: done.stars, reward: done.reward };
   });
 }

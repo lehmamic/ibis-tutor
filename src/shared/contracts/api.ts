@@ -66,6 +66,7 @@ export type IbisApi = {
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
   setSourceSearch: (on: boolean) => Promise<Maybe<SettingsView>>;
+  setRewards: (on: boolean) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: 'copy' | 'use') => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;

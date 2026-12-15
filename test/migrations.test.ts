@@ -1161,6 +1161,36 @@ test('v12: jobs and source notes stay as they are; the version only keeps an old
   assert.equal(await fs.readFile(path.join(home, 'kids/kim/sources.json'), 'utf8'), before);
 });
 
+test('v13: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+  const home = await tempDir('v13');
+  const kid = (name: string, file: string) => path.join(home, 'kids', name, file);
+  const read = async (name: string) => JSON.parse(await fs.readFile(kid(name, 'profile.json'), 'utf8'));
+  await write(path.join(home, 'version.json'), { format: 12, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kid('kim', 'profile.json'), { id: 'kim', stars: 8000, badges: ['Alles richtig'] });
+  await write(kid('lea', 'profile.json'), { id: 'lea', stars: 820, badges: [] });
+  await write(kid('lea', 'learning.json'), { 't-1': { box: 3 }, 't-2': { box: 4 }, 't-3': { box: 1 } });
+  const wrong = (tag: string, taskId: string) => ({ tag, taskId, correct: false });
+  await write(kid('lea', 'sessions/2026-12-01.json'), { tasks: [wrong('Zehner', 't-1'), wrong('Zehner', 't-2')] });
+  await write(kid('lea', 'sessions/2026-12-02.json'), { tasks: [wrong('Brüche', 't-3'), wrong('Brüche', 't-3')] });
+  await write(kid('lea', 'sessions/broken.json'), '{ not json');
+  await write(kid('max', 'profile.json'), '{ not json');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 13), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 13);
+  const kim = await read('kim');
+  assert.deepEqual([kim.stars, kim.levelFloor, kim.badges], [8000, 21, ['Alles richtig']]);
+  const lea = await read('lea');
+  assert.deepEqual([lea.stars, lea.levelFloor, lea.overcomeBlocks], [820, undefined, ['Zehner']]);
+  assert.equal(await fs.readFile(kid('max', 'profile.json'), 'utf8'), '{ not json');
+
+  await write(kid('kim', 'profile.json'), { ...kim, levelFloor: 25 });
+  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[12].run({ home, legacyHome: null, log: quiet });
+  assert.equal((await read('kim')).levelFloor, 25, 'a second run never lowers the floor');
+  assert.deepEqual((await read('lea')).overcomeBlocks, ['Zehner']);
+});
+
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
   const home = await tempDir('v9-to-v11');
   await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });

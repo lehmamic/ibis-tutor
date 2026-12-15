@@ -25,6 +25,8 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
     theme: settings.theme(),
     weekStart: settings.weekStart(),
     sourceSearch: settings.sourceSearch(),
+    // Why only for adults: the switch is there for an adult who learns alone; a child always sees the rewards.
+    rewards: !settings.isAdults() || settings.rewards(),
     version: deps.app.version(),
     adultProfile,
   };

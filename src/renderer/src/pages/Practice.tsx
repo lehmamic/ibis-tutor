@@ -26,6 +26,7 @@ import { secureText } from '../components/LearningState.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
+import { Difficulty, RewardParts } from '../components/Rewards.tsx';
 import { scopeHref, ScopePath, useGoalTopics } from '../components/Topics.tsx';
 import {
   Bar,
@@ -41,9 +42,9 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
-import { goTo, ibis, ibisPageName, useKid } from '../store.tsx';
+import { goTo, ibis, ibisPageName, useKid, useRewards } from '../store.tsx';
 import { type TopicStats, useTopicStats } from '../topicStats.ts';
-import { LevelBoxes, PlanHead, SubjectCard } from './pages.styled.tsx';
+import { PlanHead, SubjectCard } from './pages.styled.tsx';
 import {
   ACCENTS,
   Accents,
@@ -417,6 +418,7 @@ function Round({
   onEnd: () => void;
 }) {
   const { profile, setProfile, reload } = useKid();
+  const rewards = useRewards();
   const [view, setView] = useState<PracticeView | null | undefined>(undefined);
   const [end, setEnd] = useState<PracticeEndView | null>(null);
   const [error, setError] = useState('');
@@ -492,7 +494,7 @@ function Round({
       setError(done.error);
       return;
     }
-    setEnd(done ?? { right: 0, total: 0, stars: 0 });
+    setEnd(done ?? { right: 0, total: 0, stars: 0, reward: [] });
     const p = await ibis.read(profile.id, 'profile.json', profile);
     setProfile(p);
     await reload();
@@ -530,9 +532,14 @@ function Round({
             </h2>
           </div>
         </Row>
-        <p style={{ color: 'var(--orange)', fontWeight: 700 }}>
-          <Icon of={Star} size={18} /> +{end.stars} Sterne
-        </p>
+        {rewards && (
+          <>
+            <p style={{ color: 'var(--orange)', fontWeight: 700 }}>
+              <Icon of={Star} size={18} /> +{end.stars} Sterne
+            </p>
+            <RewardParts parts={end.reward} />
+          </>
+        )}
         <Muted>Ibis merkt sich deine Fehler und bringt sie bald wieder. So bleiben sie hängen.</Muted>
         <Row>
           <Button onClick={() => goTo('overview')}>Zur Übersicht</Button>
@@ -563,13 +570,7 @@ function Round({
         <Eyebrow>
           Aufgabe {view!.index + 1} von {view!.total} · {task.topic}
         </Eyebrow>
-        {mode === 'mixed' && (
-          <LevelBoxes title={'Stufe ' + task.level}>
-            {[1, 2, 3, 4, 5].map((k) => (
-              <i key={k} data-on={k <= task.level} />
-            ))}
-          </LevelBoxes>
-        )}
+        {mode === 'mixed' && <Difficulty level={task.level} />}
       </Spread>
       <QuestionText>
         {task.question.map((part, i) =>
@@ -663,7 +664,7 @@ function Round({
       {state === 'ask' && note && <Muted>{note}</Muted>}
       {state === 'right' && (
         <Feedback $ok>
-          <strong>Richtig! +{task.stars ?? 0} Sterne</strong>
+          <strong>{rewards ? `Richtig! +${task.stars ?? 0} Sterne` : 'Richtig!'}</strong>
           {task.note && <span>{task.note}</span>}
           {task.diff && <FormDiff diff={task.diff} />}
           <span>{task.explain}</span>

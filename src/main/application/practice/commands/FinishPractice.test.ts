@@ -5,6 +5,7 @@ import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisTask } from '../../../../../test/fakes/ibis.ts';
 import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
+import { STARS } from '../../../domain/progress/rewards.ts';
 import { eventText } from '../../../infrastructure/events/eventText.ts';
 import { FinishPracticeCommand } from './FinishPractice.ts';
 import { NextTaskCommand } from './NextTask.ts';
@@ -20,12 +21,16 @@ test('the end counts only what the practice counted: stars sent by the window ha
   await w.send(NextTaskCommand, { kidId: KID });
   await w.answer(false);
   const end = await w.send(FinishPracticeCommand, { kidId: KID, stars: 500, correct: 2, total: 2 } as never);
-  assert.deepEqual([end?.right, end?.total, end?.stars], [1, 2, 15]);
+  assert.deepEqual([end?.right, end?.total, end?.stars], [1, 2, STARS.firstTry]);
+  assert.deepEqual(end?.reward, [{ kind: 'firstTry', count: 1, stars: STARS.firstTry }]);
   assert.deepEqual(
     [w.record.sessions[0].stars, w.record.sessions[0].correct, w.record.sessions[0].topicId],
-    [15, 1, 'tp-a'],
+    [STARS.firstTry, 1, 'tp-a'],
   );
-  assert.deepEqual([w.progress.profile.stars, w.progress.profile.streak, w.progress.profile.lastDay], [15, 1, TODAY]);
+  assert.deepEqual(
+    [w.progress.profile.stars, w.progress.profile.streak, w.progress.profile.lastDay],
+    [STARS.firstTry, 1, TODAY],
+  );
   assert.ok(!w.practices.memory.size && !w.practices.files.size);
   assert.deepEqual(w.raised().map(eventText), [
     'Kid practised alone: 1 of 2 right (mixed, Französisch, topics "tp-a").',
@@ -193,9 +198,12 @@ function failOnce(participant: { commit: (kidId: string) => Promise<void> }): vo
   };
 }
 
+const BOX_UP_STARS = STARS.firstTry + STARS.boxUp;
+const RERUN_STARS = { progress: BOX_UP_STARS, learning: BOX_UP_STARS, practices: STARS.firstTry };
+
 const countedOnce = (w: Awaited<ReturnType<typeof flashcardsAnsweredRight>>) => {
   assert.equal(w.record.sessions.length, 1);
-  assert.equal(w.progress.profile.stars, 15);
+  assert.equal(w.progress.profile.stars, BOX_UP_STARS);
   assert.equal(w.record.content.states.w1.box, 3);
 };
 
@@ -207,7 +215,7 @@ for (const part of ['progress', 'learning', 'practices'] as const)
     assert.equal(w.record.sessions.length, 1, 'the session was written before the failure');
     assert.equal(w.practices.files.size, 1, 'the practice is still open');
     const again = await w.send(FinishPracticeCommand, { kidId: KID });
-    assert.deepEqual([again?.right, again?.total, again?.stars], [1, 1, 15]);
+    assert.deepEqual([again?.right, again?.total, again?.stars], [1, 1, RERUN_STARS[part]]);
     countedOnce(w);
     assert.equal(w.practices.files.size, 0);
   });

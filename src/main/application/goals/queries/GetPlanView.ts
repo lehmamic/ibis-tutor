@@ -6,7 +6,7 @@ import type { NextExamView, PlanDayView, PlanStepView, PlanView } from '../../..
 import { daySummary } from '../../../domain/goals/daySummary.ts';
 import { goalProgress, isLate, nextExam, stepActions } from '../../../domain/goals/stepRules.ts';
 import type { AppointmentProps, GoalProps, PlanStepProps } from '../../../domain/goals/types.ts';
-import { levelFromStars, STARS_PER_LEVEL } from '../../../domain/progress/level.ts';
+import { type Level, levelFromStars } from '../../../domain/progress/level.ts';
 import { isResolved } from '../../../domain/topics/scope.ts';
 import type { IProfileRepository } from '../../abstractions/IProfileRepository.ts';
 import type { ISettings } from '../../abstractions/ISettings.ts';
@@ -72,11 +72,12 @@ export class GetPlanViewQueryHandler implements RequestHandler<Input, PlanView> 
       },
       week: days(datesFrom(today, WEEK_DAYS)),
       calendar: days(datesFrom(weekStartOf(today, this.deps.settings.weekStart()), CALENDAR_DAYS)),
-      ...levelFromStars(profile.state.stars),
-      starsPerLevel: STARS_PER_LEVEL,
+      ...levelOf(levelFromStars(profile.state.stars, profile.state.levelFloor)),
     };
   }
 }
+
+const levelOf = ({ level, rest, next }: Level) => ({ level, rest, levelStars: next });
 
 function nextExams(goals: Readonly<GoalProps>[], today: string): Record<string, NextExamView> {
   const exams: Record<string, NextExamView> = {};

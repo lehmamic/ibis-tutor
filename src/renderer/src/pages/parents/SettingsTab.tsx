@@ -65,6 +65,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       >
         <ThemeSetting theme={settings.theme} onChanged={onSettingsChanged} />
         <WeekStartSetting day={settings.weekStart} onChanged={onSettingsChanged} />
+        {mode === 'adults' && <RewardsSetting on={settings.rewards} onChanged={onSettingsChanged} />}
       </Group>
 
       <Group
@@ -688,6 +689,34 @@ function WeekStartSetting({ day, onChanged }: { day: WeekStart; onChanged: () =>
           }}
           options={WEEK_DAYS.map(([value, label]) => ({ value: String(value), label }))}
         />
+      )}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>}
+    />
+  );
+}
+
+function RewardsSetting({ on, onChanged }: { on: boolean; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState('');
+  return (
+    <Setting
+      name="Sterne und Stufen zeigen"
+      hint="Sterne, Stufen und Abzeichen erscheinen auf Heute und am Ende einer Übung. Ausgeblendet zählt Ibis im Hintergrund weiter."
+      control={(ids) => (
+        <Switch>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-labelledby={ids.name}
+            aria-describedby={ids.hint}
+            checked={on}
+            onChange={async (e) => {
+              const r = await ibis.setRewards(e.target.checked);
+              if (failed(r)) return setError(r.error);
+              setError('');
+              await onChanged();
+            }}
+          />
+        </Switch>
       )}
       detail={error && <ErrorText role="alert">{error}</ErrorText>}
     />

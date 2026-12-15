@@ -22,6 +22,10 @@ import {
 import { SetModeCommand, SetModeCommandHandler } from '../../src/main/application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../../src/main/application/settings/commands/SetModel.ts';
 import {
+  SetRewardsCommand,
+  SetRewardsCommandHandler,
+} from '../../src/main/application/settings/commands/SetRewards.ts';
+import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
 } from '../../src/main/application/settings/commands/SetSourceSearch.ts';
@@ -176,6 +180,7 @@ export function appMediator() {
       theme: () => 'system',
       weekStart: () => 1,
       sourceSearch: () => state.saved.sourceSearch !== false,
+      rewards: () => state.saved.rewards !== false,
       save: async (c: Record<string, unknown>) => {
         Object.assign(state.saved, c);
         return c;
@@ -270,6 +275,7 @@ export function appMediator() {
       register(SetModelCommand, new SetModelCommandHandler(s)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(s)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(s)),
+      register(SetRewardsCommand, new SetRewardsCommandHandler(s)),
       register(MoveFolderCommand, new MoveFolderCommandHandler(s)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(s)),
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),

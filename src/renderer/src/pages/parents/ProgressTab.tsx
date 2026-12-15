@@ -1,7 +1,7 @@
 import type { AdultNote, Session, SessionView } from '../../../../shared/views/kids.ts';
 import { Award, Flame, Icon, Star } from '../../components/Icon.tsx';
 import { Bar, Muted, Pill, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
-import { useKid } from '../../store.tsx';
+import { useKid, useRewards } from '../../store.tsx';
 import { ListRow, Stat, Stats } from '../pages.styled.tsx';
 
 const MODES: Record<Session['mode'], string> = {
@@ -25,7 +25,8 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function ProgressTab() {
-  const { profile, subjects, goals, sessions: last, recentRate, words, tasks } = useKid();
+  const { profile, subjects, goals, sessions: last, recentRate, words, tasks, planView } = useKid();
+  const rewards = useRewards();
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name ?? id;
   const active = goals.filter((g) => g.status === 'active');
 
@@ -33,12 +34,16 @@ export function ProgressTab() {
     <Stack>
       <h1>Fortschritt von {profile.nickname}</h1>
       <Stats>
-        <Stat>
-          <b>
-            <Icon of={Star} size={20} /> {profile.stars}
-          </b>
-          <span>Sterne</span>
-        </Stat>
+        {rewards && (
+          <Stat>
+            <b>
+              <Icon of={Star} size={20} /> Stufe {planView.level}
+            </b>
+            <span>
+              {profile.stars} Sterne · {planView.rest}/{planView.levelStars} zur nächsten Stufe
+            </span>
+          </Stat>
+        )}
         <Stat>
           <b>
             <Icon of={Flame} size={20} /> {profile.streak}
@@ -54,7 +59,7 @@ export function ProgressTab() {
           <span>Übungen · {words.length} Wörter</span>
         </Stat>
       </Stats>
-      {profile.badges.length > 0 && (
+      {rewards && profile.badges.length > 0 && (
         <Muted $small>
           <Icon of={Award} size={16} /> {profile.badges.join(' · ')}
         </Muted>

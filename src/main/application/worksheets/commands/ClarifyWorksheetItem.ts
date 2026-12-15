@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-import { starsFor } from '../../../domain/practice/Practice.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { recordAnswers } from '../../methods/recordAnswers.ts';
+import { learnAndReward } from '../../methods/learnAndReward.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
 
@@ -33,14 +32,22 @@ export class ClarifyWorksheetItemCommandHandler implements RequestHandler<Input,
     const task = sheet.clarify(n, correct);
     const file = sheet.state.sessionFile;
     const record = file ? await this.deps.sessions.load(kidId, file) : null;
-    record?.clarify(task, starsFor(1));
+    const content = await this.deps.content.read(kidId);
+    const { reward, facts } = await learnAndReward(this.deps, kidId, content, {
+      tasks: [task],
+      session: `${sheet.state.id}#${n}`,
+      firstTry: correct ? 1 : 0,
+      secondTry: 0,
+      stepsDone: 0,
+    });
+    record?.clarify(task, reward.total);
     if (record && correct)
       (await this.deps.progress.load(kidId)).record(
-        { stars: starsFor(1), total: 0, correct: 0 },
+        { stars: reward.total, total: 0, correct: 0 },
         this.deps.clock.today(),
+        undefined,
+        facts,
       );
-    const content = await this.deps.content.read(kidId);
-    await recordAnswers(this.deps, kidId, content, [task], `${sheet.state.id}#${n}`);
     return `Task ${n} counts as ${correct ? 'right' : 'wrong'} now.`;
   }
 }
