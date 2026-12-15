@@ -13,7 +13,7 @@ export class JsonSourceNotesRepository
   }
 
   protected readValue(kidId: string): Promise<SourceNotesFile> {
-    return readKidFile(kidId, 'sources.json', { purposes: {}, gaps: [], contacts: [] });
+    return readKidFile(kidId, 'sources.json', { purposes: {}, gaps: [], contacts: [], rejected: [] });
   }
 
   protected writeValue(kidId: string, value: SourceNotesFile): Promise<void> {

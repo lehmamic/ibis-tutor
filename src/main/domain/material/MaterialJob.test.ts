@@ -171,3 +171,28 @@ test('a removed file takes its mistakes and their labels along, what another fil
   only.dropFile('a.jpg');
   assert.equal('mistakes' in only.state.result!, false);
 });
+
+test('a search ends done with the number of finds and tells Ibis; only a running search does', () => {
+  const search = running({ kind: 'source-search', subjectId: 'ma', topicId: 'tp-b', search: { gap: 'Brüche' } });
+  assert.equal(search.found(2, false, NOW), true);
+  assert.deepEqual([search.state.status, search.state.found], ['approved', 2]);
+  assert.deepEqual(search.takeEvents(), [
+    { type: 'SourcesFound', jobId: 'job-1', subject: 'ma', topicId: 'tp-b', count: 2, byParents: false },
+  ]);
+  assert.equal(search.found(1, false, NOW), false);
+  assert.equal(running().found(1, false, NOW), false);
+});
+
+test('a decision on a find tells Ibis without the address; taking material back later says nothing', () => {
+  const props = { kind: 'source' as const, status: 'waiting' as const, materialId: 'm-1', result: undefined };
+  const yes = MaterialJob.restore(KID, waitingJob('job-1', props));
+  yes.approve('parents');
+  assert.deepEqual(yes.takeEvents(), [
+    { type: 'SourceApproved', materialId: 'm-1', title: 'Unité 2', subject: 'fr', by: 'parents' },
+  ]);
+  yes.reject();
+  assert.deepEqual(yes.takeEvents(), []);
+  const no = MaterialJob.restore(KID, waitingJob('job-2', props));
+  no.reject();
+  assert.deepEqual(no.takeEvents(), [{ type: 'SourceRejected', subject: 'fr' }]);
+});

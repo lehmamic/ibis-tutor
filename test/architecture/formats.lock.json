@@ -1,17 +1,17 @@
 {
-  "version": 11,
+  "version": 12,
   "files": {
     "src/main/domain/content/types.ts": "0f66828e2fa0b2b301f081eb9c0a08d9636ddf051fcbfcad0e7e98a89430aab1",
     "src/main/domain/feedback/types.ts": "d8da4c20b17cb2c011360e5aa5976d91af4e0753b18dce57d17240417f4e0462",
     "src/main/domain/goals/types.ts": "400739e63637f23282ada3d4ad2446cd4be799b466cd701c9dacc203e419f2bb",
     "src/main/domain/kids/types.ts": "bc8b60dc27fc62a2a2c2076963e69ffc9185e45cb05d817bd3669772342abe21",
-    "src/main/domain/material/types.ts": "e0786889fe7c2b064ef39afa4073b96eef7b543bdf870d0adc392ca9212304fc",
+    "src/main/domain/material/types.ts": "f8d3e1db28af92e44d18ab223d1775181ea5952097004dbba3e745d05917d410",
     "src/main/domain/methods/types.ts": "f9fd983b5b851ee3907b7c7b0e4cdfa43491ef43584b2ccaac04dfeb3e5c0e2f",
     "src/main/domain/practice/types.ts": "e071f7bb5546fd70739b60ab4ff63159410c61aa24a3c6227782211e70a22229",
     "src/main/domain/records/types.ts": "b8105b2f3d5137cfbd03d154ee0b2cef5ce18159d9fe1910ca08cf0790129231",
     "src/main/domain/representations/types.ts": "0e735fefd3f841202fe2c8287593d8c8e78c86261ae5f3106ffa04e97da60ab9",
     "src/main/domain/topics/types.ts": "469c73dabffd1dbfbdefae66daa742c751d02c0782975f568f978b74dceff180",
     "src/main/domain/worksheets/types.ts": "76624c6b8852afe9425feede68a2ff246eeb8830ee65598ea55333d9197bf81b",
-    "src/main/domain/workspace/types.ts": "f9eee85f888a99ffb437d9f20bfc710e7d0650d26bc34ce46914d7861c52e61b"
+    "src/main/domain/workspace/types.ts": "04f50d43743c462198166cd3d9cb3311fbdffae7f21fa82d08b256f2e902fa88"
   }
 }

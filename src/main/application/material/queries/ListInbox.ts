@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { jobForViewer } from '../../../domain/material/findView.ts';
 import { jobActions } from '../../../domain/material/jobActions.ts';
 import { batchFiles, progressView, uncheckedTasks } from '../../../domain/material/jobView.ts';
 import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
@@ -23,6 +24,7 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
 
   async handle(input: Input): Promise<InboxJob[]> {
     const adults = this.deps.mode.isAdults();
+    const viewer = { parents: this.deps.actor.parentsPresent() };
     const jobs = await this.deps.jobs.readAll(input.kidId);
     const timings = jobs.flatMap((job) => (job.timing ? [job.timing] : []));
     const filesOf = new Map((await this.deps.materials.list(input.kidId)).map((m) => [m.jobId, m.files]));
@@ -30,7 +32,7 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
       const unchecked = uncheckedTasks(job);
       const files = filesOf.get(job.id) ?? [];
       return {
-        ...job,
+        ...jobForViewer(job, viewer),
         ...(job.result ? { result: { ...job.result, stumblingBlocks: resultBlocks(job.result) } } : {}),
         newSubject: newSubjectName(job),
         actions: jobActions(job, adults),

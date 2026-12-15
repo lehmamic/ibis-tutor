@@ -9,6 +9,7 @@ import { PickFolderCommand } from '../../application/settings/commands/PickFolde
 import { RetryFolderCommand } from '../../application/settings/commands/RetryFolder.ts';
 import { SetModeCommand } from '../../application/settings/commands/SetMode.ts';
 import { SetModelCommand } from '../../application/settings/commands/SetModel.ts';
+import { SetSourceSearchCommand } from '../../application/settings/commands/SetSourceSearch.ts';
 import { SetThemeCommand } from '../../application/settings/commands/SetTheme.ts';
 import { SetWeekStartCommand } from '../../application/settings/commands/SetWeekStart.ts';
 import { UseDefaultFolderCommand } from '../../application/settings/commands/UseDefaultFolder.ts';
@@ -36,6 +37,7 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
   register('settings:setModel', (model) => mediator.send(SetModelCommand, { model }));
   register('settings:setTheme', (theme) => mediator.send(SetThemeCommand, { theme: theme as 'system' }));
   register('settings:setWeekStart', (day) => mediator.send(SetWeekStartCommand, { day }));
+  register('settings:setSourceSearch', (on) => mediator.send(SetSourceSearchCommand, { on: on === true }));
   register('settings:pickFolder', () => mediator.send(PickFolderCommand, {}));
   register('settings:retryFolder', () => mediator.send(RetryFolderCommand, {}));
   register('settings:defaultFolder', (password) => mediator.send(UseDefaultFolderCommand, { password }));

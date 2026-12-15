@@ -37,3 +37,14 @@ test('contacts are saved, changed and removed; general contacts belong to every 
   s.removeContact('c-2');
   assert.throws(() => s.removeContact('c-2'), /Unknown contact/);
 });
+
+test('a rejected address is kept once, compared without tracking and page part; an old file has none', () => {
+  const s = empty();
+  assert.deepEqual(s.rejected(), []);
+  s.reject('https://Example.ch/seite?utm_source=x#oben');
+  s.reject('https://example.ch/seite/');
+  s.reject('not an address');
+  assert.deepEqual(s.toFiles().sources.rejected, ['https://example.ch/seite']);
+  assert.equal(s.isRejected('https://example.ch/seite'), true);
+  assert.equal(s.isRejected('https://example.ch/andere'), false);
+});

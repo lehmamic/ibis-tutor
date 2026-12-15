@@ -54,6 +54,7 @@ export type SourceNotesFile = {
   purposes: Record<string, string>;
   gaps: ReportedGap[];
   contacts: Contact[];
+  rejected?: string[];
 };
 
 export type Note = {

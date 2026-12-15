@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
+import { sourceJob } from '../../../../../test/fakes/sources.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
 import type { Task, Word } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
@@ -106,4 +107,20 @@ test('a subject or topic that is gone fails with a message for the kid', async (
   const gone = (e: unknown, message: string) => e instanceof KidError && e.message === message;
   await assert.rejects(world({ subjectId: 'xx' }).ask(), (e) => gone(e, 'Das Fach gibt es nicht mehr.'));
   await assert.rejects(world({ topicId: 'tp-zz' }).ask(), (e) => gone(e, 'Das Thema gibt es nicht mehr.'));
+});
+
+test('approved finds of the topic go into the prompt as summaries; waiting and rejected ones never', async () => {
+  const w = world({ topicId: 'tp-a' });
+  w.profiles.files.set(KID, { id: KID, age: 10 } as Profile);
+  const place = { subjectId: 'fr', topicId: 'tp-old' };
+  w.jobs.files.set('job-2', sourceJob('job-2', { ...place, status: 'approved', title: 'Plural' }));
+  w.jobs.files.set('job-3', sourceJob('job-3', { ...place, status: 'waiting' }));
+  w.jobs.files.set('job-4', sourceJob('job-4', { ...place, status: 'rejected' }));
+  w.jobs.files.set('job-5', sourceJob('job-5', { subjectId: 'fr', topicId: 'tp-b', status: 'approved' }));
+  const prompt = await w.ask();
+  assert.deepEqual(prompt.sources, [{ title: 'Plural', summary: 'Erklärt Brüche mit Kreisen und Streifen.' }]);
+  assert.ok(!JSON.stringify(prompt).includes('https://'));
+  const whole = world({});
+  whole.profiles.files.set(KID, { id: KID } as Profile);
+  assert.deepEqual((await whole.ask()).sources, []);
 });

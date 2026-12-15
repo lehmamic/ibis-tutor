@@ -16,7 +16,11 @@ const FINAL_STEP: Record<JobKind, JobStep> = {
   material: 'writing',
   exercises: 'writing',
   'worksheet-check': 'checking',
+  'source-search': 'writing',
+  source: 'writing',
 };
+
+const READS_FILES = new Set<JobKind>(['material', 'worksheet-check']);
 
 export const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
 
@@ -87,7 +91,7 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
         files: activity.files.map((file) => ({ file, state: 'waiting' })),
       };
     case 'read': {
-      if (kind === 'exercises') return run;
+      if (!READS_FILES.has(kind)) return run;
       const reading = withFile(run, activity.file, (f) => (f.state === 'waiting' ? { ...f, state: 'reading' } : null));
       return moveTo(reading, 'reading', now);
     }
@@ -108,7 +112,7 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
 }
 
 export function stepsOf(kind: JobKind, run: JobRun): JobStep[] {
-  if (kind === 'exercises') return ['starting', 'writing'];
+  if (!READS_FILES.has(kind)) return ['starting', 'writing'];
   if (kind === 'worksheet-check') return ['starting', 'reading', 'checking'];
   const reached = (step: JobStep) => run.step === step || run.steps.some((s) => s.step === step);
   return [

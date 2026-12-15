@@ -1,5 +1,7 @@
 import { KidError } from '../../domain/KidError.ts';
+import type { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import { resultBlocks } from '../../domain/material/resultBlocks.ts';
+import type { Job } from '../../domain/material/types.ts';
 import { sameTopic } from '../../domain/topics/scope.ts';
 import { DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
 import { SUBJECT_PALETTE } from '../subjects/palette.ts';
@@ -8,17 +10,31 @@ import type { JobDeps } from './JobDeps.ts';
 
 export const NEEDS_SUBJECT = 'Dieses Material braucht ein Fach: Gib ihm einen Namen.';
 
+export type Decision = { newSubject?: { name: string; color: string }; kidMayOpen?: boolean };
+
+// Why the address goes on the list: the parents said no to this page, so no later search may bring it again.
+async function decideFind(deps: JobDeps, kidId: string, job: MaterialJob<Job>, approve: boolean, kidMayOpen: boolean) {
+  const find = job.state.find;
+  if (job.kind !== 'source' || !find) return;
+  const notes = await deps.sources.load(kidId);
+  if (!approve) return notes.reject(find.url);
+  job.allowKid(kidMayOpen);
+  if (job.state.materialId) notes.setPurpose(job.state.materialId, find.useFor);
+}
+
 export async function decideJob(
   deps: JobDeps,
   kidId: string,
   jobId: string,
   approve: boolean,
-  newSubject?: { name: string; color: string },
+  decision: Decision = {},
 ): Promise<boolean> {
+  const { newSubject } = decision;
   if (!(await deps.kids.exists(kidId))) throw new KidError('Kind nicht gefunden');
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
   const book = await deps.topics.load(kidId);
+  await decideFind(deps, kidId, job, approve, decision.kidMayOpen ?? false);
   if (!approve) {
     job.reject();
     await deps.jobs.save(job);

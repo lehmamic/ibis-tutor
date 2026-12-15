@@ -104,3 +104,22 @@ test('a broken run or timing in a job file reads as missing, the job itself stay
     [['job-7', undefined, undefined]],
   );
 });
+
+test('a broken find or search in a job file reads as missing, the job itself stays', async () => {
+  const kid = 'kim-broken-find';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const broken = {
+    ...job('job-8', {}),
+    find: { url: 'https://page.example.ch/', title: 'Seite', quotes: 'x', kidMayOpen: 'yes' },
+    search: { gap: 3 },
+  } as unknown as Job;
+  await saveJob(kid, broken);
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  jobs.begin(kid);
+  const loaded = await jobs.loadAll(kid);
+  jobs.end(kid);
+  assert.deepEqual(
+    loaded.map((j) => [j.state.id, j.state.find, j.state.search]),
+    [['job-8', undefined, undefined]],
+  );
+});

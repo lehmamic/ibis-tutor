@@ -12,6 +12,7 @@ export const jsonSettings: ISettings = {
   modelFixed: Boolean(process.env.IBIS_TUTOR_MODEL),
   theme: () => settings.theme(),
   weekStart: () => settings.weekStart(),
+  sourceSearch: () => settings.sourceSearch(),
   save: (change) => settings.saveSettings(change),
   modeIn: async (folder) =>
     settings.cleanSettings(await readJson(path.join(folder, 'settings.json'), null)).mode ?? null,

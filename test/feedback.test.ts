@@ -31,6 +31,7 @@ const shell: Shell = {
   osVersion: () => '15.2',
   copyImage: async () => {},
   copyText: async () => {},
+  openWebPage: async () => {},
   openIssue: async (url) => {
     opened.push(url);
   },
