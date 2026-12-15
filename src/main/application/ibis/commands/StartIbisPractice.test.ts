@@ -72,3 +72,14 @@ test('a start whose save fails gives the panel to no practice', async () => {
   await assert.rejects(w.start({ subjectId: 'fr' }), /disk full/);
   assert.equal(w.host.practice(), null);
 });
+
+test('a practice for a subject alone takes the area the app chooses and names the learning phase', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ subjectId: 'fr' });
+  const practice = (await w.practices.load(KID, 'ibis'))!;
+  assert.match(episode.intro, /the app took the plan step of today/);
+  assert.equal(practice.info.goalId, 'g-1');
+  assert.match(episode.intro, /Heute machen wir den Überblick/);
+  const chosen = await w.start({ subjectId: 'fr', wholeSubject: true });
+  assert.doesNotMatch(chosen.intro, /The kid chose nothing/, 'what the kid chose wins');
+});

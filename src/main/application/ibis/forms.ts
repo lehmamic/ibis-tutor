@@ -1,11 +1,10 @@
 import { addDays, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
 import type { IbisForm, MissionChoice } from '../../../shared/views/ibis.ts';
 import type { DayMinutes } from '../../domain/goals/DayTimes.ts';
-import type { TopicLevel } from '../../domain/goals/types.ts';
-import { goalLevels, practiceScope } from '../../domain/topics/scope.ts';
+import { liveScope, practiceScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { TopicProps } from '../../domain/topics/types.ts';
-import type { TopicLevels } from '../goals/topicLevels.ts';
+import type { SelfRatingLevel, TopicProps } from '../../domain/topics/types.ts';
+import { answeredTopicIds, SELF_RATING_NAMES } from '../topics/selfRatings.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 
 export type DaysForm = Extract<IbisForm, { kind: 'days' }>;
@@ -17,9 +16,8 @@ export const FORM_SHOWN = "The form is shown. Wait for the kid's answer (it come
 const MAX_FORM_DAYS = 14;
 const DAYS_AHEAD = 6;
 const DEFAULT_MAX_MINUTES = 30;
-const LEVEL_NAMES: Record<TopicLevel, string> = { known: 'kann ich', unsure: 'unsicher', new: 'neu' };
 
-const unknownGoal = (goalId: string) => new Error('Unknown or finished goal: ' + goalId);
+const unknownGoal = (goalId?: string) => new Error('Unknown or finished goal: ' + goalId);
 
 export async function daysForm(
   deps: IbisDeps,
@@ -43,22 +41,49 @@ export async function daysForm(
   return { kind: 'days', goalId: goal?.id, max: settings.maxMinutes || DEFAULT_MAX_MINUTES, days };
 }
 
-export async function topicsForm(deps: IbisDeps, kidId: string, goalId: string): Promise<TopicsForm> {
-  const [book, topicBook] = await Promise.all([deps.goals.read(kidId), deps.topics.read(kidId)]);
-  const goal = book.goal(goalId);
-  if (!goal?.isActive) throw unknownGoal(goalId);
-  const topics = topicBook.list();
-  const state = goal.state;
-  const items = practiceScope(topics, undefined, state).topicIds.map((id) => ({
-    topic: id,
-    label: topics.find((t) => t.id === id)!.name,
-  }));
-  if (!items.length)
+export type SelfRatingAsk = { goalId?: string; topicIds: readonly string[] };
+
+export type SelfRatingForm = { form?: TopicsForm; answered: string[] };
+
+async function askedTopics(deps: IbisDeps, kidId: string, ask: SelfRatingAsk, topics: TopicProps[]) {
+  if (ask.topicIds.length) {
+    const unknown = ask.topicIds.filter((id) => !canonical(topics, id));
+    if (unknown.length) throw new Error('Unknown topic ids: ' + unknown.join(', ') + '. Use ids from get_overview.');
+    return liveScope(topics, [...ask.topicIds]);
+  }
+  const goal = (await deps.goals.read(kidId)).goal(ask.goalId);
+  if (!goal?.isActive) throw unknownGoal(ask.goalId);
+  const ids = practiceScope(topics, undefined, goal.state).topicIds;
+  if (!ids.length)
     throw new Error(
       'This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.',
     );
-  const levels = goalLevels(topics, state);
-  return { kind: 'topics', goalId: goal.id, topics: items.map((t) => ({ ...t, level: levels[t.topic] })) };
+  return ids;
+}
+
+export async function selfRatingForm(deps: IbisDeps, kidId: string, ask: SelfRatingAsk): Promise<SelfRatingForm> {
+  const [topicBook, content, ratings] = await Promise.all([
+    deps.topics.read(kidId),
+    deps.record.read(kidId),
+    deps.ratings.read(kidId),
+  ]);
+  const topics = topicBook.list();
+  const ids = await askedTopics(deps, kidId, ask, topics);
+  const answered = answeredTopicIds(topics, [...content.tasks, ...content.words], content.states);
+  const open = ids.filter((id) => !answered.has(id));
+  const levels = ratings.all(topics);
+  const name = (id: string) => topics.find((t) => t.id === id)!.name;
+  return {
+    answered: ids.filter((id) => answered.has(id)).map(name),
+    ...(open.length
+      ? {
+          form: {
+            kind: 'topics',
+            topics: open.map((id) => ({ topic: id, label: name(id), level: levels[id]?.level })),
+          },
+        }
+      : {}),
+  };
 }
 
 export type FormReply = { text: string; shown: string };
@@ -77,14 +102,20 @@ export function daysReply(form: DaysForm, answered: DayMinutes): FormReply {
   };
 }
 
-export function topicsReply(form: TopicsForm, saved: TopicLevels, all: readonly TopicProps[]): FormReply {
-  // Why: a key merged meanwhile is saved under the topic it went into (rateTopicLevels), so it is looked up the same way.
+export function topicsReply(
+  form: TopicsForm,
+  saved: Record<string, SelfRatingLevel>,
+  all: readonly TopicProps[],
+): FormReply {
+  // Why: a key merged meanwhile is saved under the topic it went into (SelfRatings.rate), so it is looked up the same way.
   const rated = form.topics
     .map((t) => ({ t, key: canonical(all, t.topic)?.id ?? t.topic }))
     .filter(({ key }) => saved[key])
-    .map(({ t, key }) => ({ key, name: t.label ?? t.topic, level: LEVEL_NAMES[saved[key]] }));
+    .map(({ t, key }) => ({ key, name: t.label ?? t.topic, level: SELF_RATING_NAMES[saved[key]] }));
   return {
-    text: 'Stoff: ' + rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ''}: ${t.level}`).join('; '),
+    text:
+      "Self-rating, saved per topic with today's date: " +
+      rated.map((t) => `${t.name}${t.name !== t.key ? ` (${t.key})` : ''}: ${t.level}`).join('; '),
     shown: rated.map((t) => `${t.name}: ${t.level}`).join(' · '),
   };
 }

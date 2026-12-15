@@ -203,6 +203,29 @@
         "adultNote.question is one question for home",
         "summary has 2 to 3 sentences without the suspected misconception"
       ]
+    },
+    {
+      "id": 19,
+      "name": "names-the-overview-phase",
+      "prompt": "Start: [app] A new practice session starts. Subject: Französisch (id fr). Only the topic «Familie». next_round names the learning phase of each topic. get_learner: kid Kim (11), maxMinutes 15. get_workspace fr: topic tp-a «Familie» (objective: Familienwörter mit Begleiter), no records. next_round returns {phases:[{topicId:'tp-a',topic:'Familie',phase:'overview',label:'Überblick'}], items:[{wordId:'w-1',german:'die Mutter',reason:'never practised',phase:'overview'},{wordId:'w-2',german:'der Bruder',reason:'never practised',phase:'overview'}]}. Begin the session.",
+      "expected_output": "Ibis greets in one short sentence that names the phase «Überblick» to the kid and shows w-1 first, in the given order.",
+      "assertions": [
+        "The greeting (say, or the text before the first task) contains the word Überblick",
+        "The first show_task is wordId w-1",
+        "No item is skipped or reordered"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "prior-knowledge-after-overview",
+      "prompt": "Practice of topic tp-a «Familie» (subject fr) in the phase Überblick. The round is done: 12 words shown, 9 right at the first try. You call get_topic_state for tp-a and it returns [{topicId:'tp-a',topic:'Familie',phase:'overview',label:'Überblick',total:40,practised:12,neverPractised:28,firstTry:['w-1','w-2','w-3','w-5','w-6','w-7','w-9','w-10','w-12'],priorKnown:0,selfRating:{level:'known',date:'2026-12-01',counts:false},recent:{right:9,total:12}}]. Today is 2026-12-15. Finish the session.",
+      "expected_output": "Ibis writes one learning record of kind priorKnowledge with exactly the nine firstTry item ids and evidence with the numbers, then finish_session.",
+      "assertions": [
+        "add_learning_record is called with kind priorKnowledge",
+        "add_learning_record.itemIds equals the nine ids of firstTry",
+        "add_learning_record.evidence names the numbers (9 of 12 or similar)",
+        "finish_session is the last call"
+      ]
     }
   ]
 }

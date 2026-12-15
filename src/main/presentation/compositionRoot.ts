@@ -55,7 +55,6 @@ import {
 import { PlanGoalCommand, PlanGoalCommandHandler } from '../application/goals/commands/PlanGoal.ts';
 import { RemoveGoalCommand, RemoveGoalCommandHandler } from '../application/goals/commands/RemoveGoal.ts';
 import { SetDayTimesCommand, SetDayTimesCommandHandler } from '../application/goals/commands/SetDayTimes.ts';
-import { SetTopicLevelsCommand, SetTopicLevelsCommandHandler } from '../application/goals/commands/SetTopicLevels.ts';
 import {
   SyncAppointmentsCommand,
   SyncAppointmentsCommandHandler,
@@ -287,6 +286,7 @@ import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalReposi
 import { JsonLearningRecordRepository } from '../infrastructure/persistence/JsonLearningRecordRepository.ts';
 import { JsonMissionRepository } from '../infrastructure/persistence/JsonMissionRepository.ts';
 import { JsonNoteRepository } from '../infrastructure/persistence/JsonNoteRepository.ts';
+import { JsonSelfRatingRepository } from '../infrastructure/persistence/JsonSelfRatingRepository.ts';
 import { JsonSourceNotesRepository } from '../infrastructure/persistence/JsonSourceNotesRepository.ts';
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
@@ -451,6 +451,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const sourceNotes = new JsonSourceNotesRepository();
   const notes = new JsonNoteRepository();
   const records = new JsonLearningRecordRepository();
+  const ratings = new JsonSelfRatingRepository();
   const worksheets = new JsonWorksheetRepository();
   const deps: GoalDeps = {
     goals,
@@ -490,6 +491,11 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     goals,
     topics,
     subjects,
+    ratings,
+    records,
+    missions,
+    materials,
+    jobs,
     clock: systemClock,
   };
   const jobDeps: JobDeps = {
@@ -608,6 +614,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     progress,
     learning,
     methods,
+    ratings,
+    records,
+    missions,
+    materials,
     sessions,
     content,
     jobs,
@@ -660,6 +670,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       sessions,
       progress,
       learning,
+      ratings,
       content,
       missions,
       glossary,
@@ -692,7 +703,6 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(PlanGoalCommand, new PlanGoalCommandHandler(deps)),
       register(RemoveGoalCommand, new RemoveGoalCommandHandler(deps)),
       register(SetDayTimesCommand, new SetDayTimesCommandHandler(deps)),
-      register(SetTopicLevelsCommand, new SetTopicLevelsCommandHandler(deps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(deps)),
       register(UpdateGoalCommand, new UpdateGoalCommandHandler(deps)),
       register(ResolveScopeQuery, new ResolveScopeQueryHandler(deps)),

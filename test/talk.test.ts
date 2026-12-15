@@ -108,10 +108,11 @@ test('talk tools: goals, plan, steps', async () => {
   for (const n of [
     'add_goal',
     'ask_days',
-    'ask_topics',
+    'ask_self_rating',
     'update_goal',
     'drop_goal',
     'get_overview',
+    'get_topic_state',
     'list_tasks',
     'next_round',
     'note',
@@ -218,9 +219,14 @@ test('talk tools: goals, plan, steps', async () => {
     'a wrong topic id is an error, not an empty list',
   );
   assert.deepEqual(
-    (await call('next_round', { subjectId: 'fr' })).json().map((x: Record<string, string>) => x.wordId ?? x.taskId),
+    (await call('next_round', { subjectId: 'fr' }))
+      .json()
+      .items.map((x: Record<string, string>) => x.wordId ?? x.taskId),
     ['w-1', 't-1'],
   );
+  const [state] = (await call('get_topic_state', { topicId: topic.id })).json();
+  assert.deepEqual([state.topicId, state.phase, state.label], [topic.id, 'overview', 'Überblick']);
+  assert.equal((await call('get_topic_state', {})).error, true);
   assert.match((await call('propose_method', { topicId: topic.id, method: 'flashcards' })).text, /Karteikasten/);
   const workspace = (await call('get_workspace', { subjectId: 'fr' })).json();
   assert.deepEqual(workspace.methods, [{ id: 'flashcards', name: 'Karteikasten' }]);
@@ -238,7 +244,7 @@ test('talk tools: goals, plan, steps', async () => {
   assert.deepEqual(
     (await call('next_round', { subjectId: 'fr', stepId: topicStep.id }))
       .json()
-      .map((x: Record<string, string>) => x.wordId ?? x.taskId),
+      .items.map((x: Record<string, string>) => x.wordId ?? x.taskId),
     ['w-1', 't-1'],
   );
   assert.match(
@@ -359,6 +365,13 @@ test('talk tools: a free worksheet for a goal keeps its goal and focus', async (
   assert.equal(sheet.goalId, goalId);
   assert.deepEqual(sheet.focus, ['Familie']);
   assert.equal(sheet.stepId, undefined);
+  const round = await call('next_round', { subjectId: 'fr', goalId, for: 'sheet', limit: 4 });
+  assert.equal(round.error, false, round.text);
+  const base = round.json().items.find((x: { taskId?: string }) => x.taskId).taskId;
+  const variant = { baseTaskId: base, question: ['Wort 9'], solutions: ['mot 9'], explain: '', hint: '' };
+  const varied = await call('create_worksheet', { goalId, subject: 'fr', count: 4, variants: [variant] });
+  assert.equal(varied.error, false, varied.text);
+  assert.equal((await call('next_round', { subjectId: 'fr', goalId, for: 'quiz' })).error, true);
 });
 
 test('talk tools: a maths variant on a worksheet needs its check', async () => {
@@ -440,15 +453,19 @@ test('planning together: forms for time per day and for the topics', async () =>
   const sent = host as unknown as { talk: { lastSent?: string } };
   assert.ok(sent);
 
-  assert.equal((await call('ask_topics', { goalId: goal.id, text: 'Was kannst du schon?' })).error, false);
-  await ibis.answerForm(KID, {
-    kind: 'topics',
-    goalId: goal.id,
-    levels: { 'tp-fam': 'known', 'tp-mon': 'new' },
+  assert.equal((await call('ask_self_rating', { goalId: goal.id, text: 'Was kannst du schon?' })).error, false);
+  await ibis.answerForm(KID, { kind: 'topics', levels: { 'tp-fam': 'known', 'tp-mon': 'new' } });
+  const rated = await storage.readKidFile(KID, 'ratings.json', {});
+  assert.deepEqual(rated, {
+    'tp-fam': { level: 'known', date: today() },
+    'tp-mon': { level: 'new', date: today() },
   });
-  const saved = (await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === goal.id)!;
-  assert.deepEqual(saved.topicLevels, { 'tp-fam': 'known', 'tp-mon': 'new' });
-  assert.equal((await call('ask_topics', { goalId: 'nope', text: '?' })).error, true);
+  assert.equal(
+    (await storage.readKidFile(KID, 'goals.json', [])).some((g) => 'topicLevels' in g),
+    false,
+    'the goal keeps no rating',
+  );
+  assert.equal((await call('ask_self_rating', { goalId: 'nope', text: '?' })).error, true);
 
   const before = await storage.readKidFile(KID, 'topics.json', []);
   await storage.writeKidFile(KID, 'topics.json', [
@@ -459,16 +476,14 @@ test('planning together: forms for time per day and for the topics', async () =>
   const g2 = (
     await call('add_goal', { title: 'Test', subject: 'fr', kind: 'topic', scope: { topicIds: ['tp-x'] } })
   ).json().goal;
-  assert.equal((await call('ask_topics', { goalId: g2.id, text: 'Was kannst du schon?' })).error, false);
+  assert.equal((await call('ask_self_rating', { goalId: g2.id, text: 'Was kannst du schon?' })).error, false);
   await storage.writeKidFile(KID, 'topics.json', [
     ...before,
     { id: 'tp-x', subject: 'fr', name: 'Familie', status: 'active', created: '', mergedInto: 'tp-y' },
     { id: 'tp-y', subject: 'fr', name: 'Familie neu', status: 'active', created: '' },
   ]);
-  await ibis.answerForm(KID, { kind: 'topics', goalId: g2.id, levels: { 'tp-x': 'new' } });
-  assert.deepEqual((await storage.readKidFile(KID, 'goals.json', [])).find((g) => g.id === g2.id)!.topicLevels, {
-    'tp-y': 'new',
-  });
+  await ibis.answerForm(KID, { kind: 'topics', levels: { 'tp-x': 'new' } });
+  assert.deepEqual((await storage.readKidFile(KID, 'ratings.json', {}))['tp-y'], { level: 'new', date: today() });
   assert.match(
     host
       .view()
@@ -611,7 +626,9 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   assert.equal(added.error, false, added.text);
   const goal = added.json().goal;
   assert.deepEqual(
-    (await call('next_round', { subjectId: 'fr', goalId: goal.id })).json().map((x: { wordId: string }) => x.wordId),
+    (await call('next_round', { subjectId: 'fr', goalId: goal.id }))
+      .json()
+      .items.map((x: { wordId: string }) => x.wordId),
     ['w-72a', 'w-72b'],
   );
   assert.deepEqual((await call('list_tasks', { subjectId: 'fr', goalId: goal.id })).json().tasks, []);

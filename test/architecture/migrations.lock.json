@@ -10,5 +10,6 @@
   "009-goal-scope.ts": "f5edf0a6ff644074628143bf284d25a95a08d56e6bfa8e7e5fa51dbd275bc6dc",
   "010-learning-states.ts": "28805d8f7853360a9524bb4a30df78b409d061e65268f30f6a0dc4f03f81e7cc",
   "011-math-checks.ts": "e3fe17f8d90a97e9ad530e95591d84ce3ae814b66644bf31de8a83ec8edd00d9",
-  "012-web-sources.ts": "86e2dcd0c37a663e2f7429510802523e58f3a6ea3b9a7a37ceeefea9399febb3"
+  "012-web-sources.ts": "86e2dcd0c37a663e2f7429510802523e58f3a6ea3b9a7a37ceeefea9399febb3",
+  "013-self-ratings.ts": "ff7b1792fb00eab2b6acef00a3ad50eadb7ce609ca7b5424b0440e005cdd8a43"
 }

@@ -7,6 +7,7 @@ export const TITLE_LENGTH = 80;
 export const RECORD_TEXT_LENGTH = 400;
 export const EXTRA_LENGTH = 300;
 const MAX_TOPICS = 5;
+export const MAX_RECORD_ITEMS = 200;
 const NUMBER_DIGITS = 4;
 
 export type RecordFiles = { records: LearningRecord[] };
@@ -19,6 +20,7 @@ export type RecordInput = {
   text?: unknown;
   evidence?: unknown;
   implications?: unknown;
+  itemIds?: readonly string[];
 };
 
 export type RecordCorrection = { title?: unknown; text?: unknown; evidence?: unknown; implications?: unknown };
@@ -38,12 +40,23 @@ const optional = (key: 'evidence' | 'implications', value: unknown) => {
   return clean ? { [key]: clean } : {};
 };
 
+const copy = (r: LearningRecord): LearningRecord => ({
+  ...r,
+  topicIds: [...r.topicIds],
+  ...(r.itemIds ? { itemIds: [...r.itemIds] } : {}),
+});
+
+const itemsOf = (ids: readonly string[] | undefined) => {
+  const unique = [...new Set(ids ?? [])].slice(0, MAX_RECORD_ITEMS);
+  return unique.length ? { itemIds: unique } : {};
+};
+
 export class LearningRecordLog extends Entity {
   #records: LearningRecord[];
 
   private constructor(kidId: string, records: LearningRecord[]) {
     super(kidId);
-    this.#records = records.map((r) => ({ ...r, topicIds: [...r.topicIds] }));
+    this.#records = records.map(copy);
   }
 
   static restore(kidId: string, records: LearningRecord[]): LearningRecordLog {
@@ -58,7 +71,15 @@ export class LearningRecordLog extends Entity {
     return this.#records
       .filter((r) => !filter.subject || r.subject === filter.subject)
       .filter((r) => !filter.activeOnly || r.supersededBy === undefined)
-      .map((r) => ({ ...r, topicIds: [...r.topicIds] }));
+      .map(copy);
+  }
+
+  priorKnowledgeItems(): Set<string> {
+    return new Set(
+      this.#records
+        .filter((r) => r.kind === 'priorKnowledge' && r.supersededBy === undefined)
+        .flatMap((r) => r.itemIds ?? []),
+    );
   }
 
   add(input: RecordInput, by: RecordAuthor, now: string, supersedes?: number): LearningRecord {
@@ -86,12 +107,13 @@ export class LearningRecordLog extends Entity {
       text,
       ...optional('evidence', input.evidence),
       ...optional('implications', input.implications),
+      ...itemsOf(input.itemIds),
       created: now,
       by,
     };
     if (old) old.supersededBy = record.number;
     this.#records.push(record);
-    return { ...record };
+    return copy(record);
   }
 
   correct(n: number, change: RecordCorrection): LearningRecord {
@@ -112,7 +134,7 @@ export class LearningRecordLog extends Entity {
       if (clean) record[key] = clean;
       else delete record[key];
     }
-    return { ...record };
+    return copy(record);
   }
 
   #active(n: number, subject: string): LearningRecord {

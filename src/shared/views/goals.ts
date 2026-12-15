@@ -20,7 +20,6 @@ export type Goal = {
   targetDate?: string;
   aim?: string;
   scope: GoalScope;
-  topicLevels?: Record<string, TopicLevel>;
   status: 'active' | 'done' | 'dropped';
   created: string;
 };
@@ -32,8 +31,6 @@ export type ScopeLimit = { text: string; kinds?: LimitKind[]; materialIds?: stri
 export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
 
 export type GoalScopeInput = { topicIds?: string[]; limit?: { text: string } };
-
-export type TopicLevel = 'known' | 'unsure' | 'new';
 
 export type DayTimes = Record<string, number>;
 

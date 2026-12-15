@@ -5,7 +5,6 @@ export { LIMIT_KINDS } from '../topics/types.ts';
 
 export type GoalKind = 'exam' | 'topic';
 export type GoalStatus = 'active' | 'done' | 'dropped';
-export type TopicLevel = 'known' | 'unsure' | 'new';
 export const STEP_KINDS = ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review', 'homework'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type StepStatus = 'open' | 'done' | 'skipped';
@@ -21,7 +20,6 @@ export type GoalProps = {
   targetDate?: string;
   aim?: string;
   scope: GoalScope;
-  topicLevels?: Record<string, TopicLevel>;
   status: GoalStatus;
   created: string;
 };

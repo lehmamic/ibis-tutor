@@ -5,7 +5,6 @@ import { DeleteAppointmentCommand } from '../../src/main/application/goals/comma
 import { PlanGoalCommand } from '../../src/main/application/goals/commands/PlanGoal.ts';
 import { RemoveGoalCommand } from '../../src/main/application/goals/commands/RemoveGoal.ts';
 import { SetDayTimesCommand } from '../../src/main/application/goals/commands/SetDayTimes.ts';
-import { SetTopicLevelsCommand } from '../../src/main/application/goals/commands/SetTopicLevels.ts';
 import { SyncAppointmentsCommand } from '../../src/main/application/goals/commands/SyncAppointments.ts';
 import { UpdateGoalCommand } from '../../src/main/application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand } from '../../src/main/application/goals/commands/UpdatePlanStep.ts';
@@ -79,9 +78,6 @@ export const goalsOverview = (kidId: string): Promise<PlanOverview> => mediatorF
 
 export const setDayTimes = (kidId: string, days: Record<string, unknown>, by: Actor) =>
   mediatorFor(by).send(SetDayTimesCommand, { kidId, days });
-
-export const setTopicLevels = (kidId: string, goalId: string, levels: Record<string, unknown>, by: Actor) =>
-  mediatorFor(by).send(SetTopicLevelsCommand, { kidId, goalId, levels });
 
 export const syncAppointments = (kidId: string): Promise<number> =>
   mediatorFor('app').send(SyncAppointmentsCommand, { kidId });

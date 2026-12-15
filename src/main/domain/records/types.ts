@@ -13,6 +13,7 @@ export type LearningRecord = {
   text: string;
   evidence?: string;
   implications?: string;
+  itemIds?: string[];
   supersededBy?: number;
   created: string;
   by: RecordAuthor;

@@ -5,7 +5,8 @@ import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { addMaterial, topic, topicMediator } from '../../../../../test/fakes/topics.ts';
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { Session } from '../../../../shared/views/kids.ts';
-import { GetTopicStatsQuery, RECENT_DAYS } from './GetTopicStats.ts';
+import { RECENT_DAYS } from '../currentTopics.ts';
+import { GetTopicStatsQuery } from './GetTopicStats.ts';
 
 const KID = 'kim';
 

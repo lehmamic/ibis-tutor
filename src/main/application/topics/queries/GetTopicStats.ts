@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { addDays, daysBetween } from '../../../../shared/contracts/dates.ts';
+import { daysBetween } from '../../../../shared/contracts/dates.ts';
 import type { TopicPart, TopicStatsView } from '../../../../shared/views/topicStats.ts';
 import { nextExam } from '../../../domain/goals/stepRules.ts';
 import type { Session } from '../../../domain/kids/types.ts';
@@ -12,6 +12,7 @@ import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learningSummary } from '../../methods/learningSummary.ts';
 import { kidId } from '../../schemas.ts';
+import { topicLives } from '../currentTopics.ts';
 import { topicActivity } from '../topicActivity.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
 
@@ -19,10 +20,6 @@ type Deps = Pick<
   TopicDeps,
   'topics' | 'goals' | 'content' | 'clock' | 'sessions' | 'materials' | 'jobs' | 'subjects' | 'learning' | 'methods'
 >;
-
-// Why 21: a kid gets a new topic about every two weeks, so a topic nobody touched for three weeks is not
-// current any more.
-export const RECENT_DAYS = 21;
 
 type Tally = Map<string, { right: number; all: number }>;
 
@@ -107,14 +104,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
     const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
     const record = taskRecord(sessions);
     const tid = (id?: string) => canonical(all, id)?.id;
-    const topicOf = new Map([...tasks, ...words].filter((x) => x.topicId).map((x) => [x.id, tid(x.topicId)]));
-    const last = new Map<string, string>();
-    const touch = (id: string | undefined, day: string) => {
-      if (id && day > (last.get(id) ?? '')) last.set(id, day);
-    };
-    for (const m of material) touch(tid(m.topicId), m.created.slice(0, 10));
-    for (const s of sessions)
-      for (const x of s.tasks) touch(topicOf.get(x.taskId ?? x.wordId ?? ''), s.date.slice(0, 10));
+    const lives = topicLives({ topics: all, items: [...tasks, ...words], sessions, material, goals, today });
 
     const view: TopicStatsView = {};
     for (const t of liveTopics(all)) {
@@ -128,13 +118,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
       });
       const currentBlocks = new Set(subjects.find((s) => s.id === t.subject)?.stumblingBlocks ?? []);
       const fromSheets = sheetBlocks(inbox, { fits: (j) => tid(j.topicId) === t.id, current: currentBlocks });
-      const ownGoals = goals.filter(
-        (g) => g.status === 'active' && g.subject === t.subject && g.scope.topicIds.some((id) => tid(id) === t.id),
-      );
-      const lastActive = [last.get(t.id) ?? '', (t.created ?? '').slice(0, 10)].sort().at(-1)!;
-      const current =
-        t.status === 'active' &&
-        (lastActive >= addDays(today, -RECENT_DAYS) || ownGoals.some((g) => !!g.targetDate && g.targetDate >= today));
+      const { lastActive, current, goals: ownGoals } = lives.get(t.id)!;
       const parts = [...new Set(own.map((x) => x.topic))]
         .map((tag): TopicPart => {
           const ofTag = own.filter((x) => x.topic === tag).map((x) => x.id);
