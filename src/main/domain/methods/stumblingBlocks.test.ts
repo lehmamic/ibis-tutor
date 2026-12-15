@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { UNSPECIFIC_TAG } from '../practice/checkAnswer.ts';
 import { answerLabel, type BlockAnswer, CLEAR_STREAK, topicStumblingBlocks } from './stumblingBlocks.ts';
 
 const wrong = (itemId: string, date: string, label = 'Akzent'): BlockAnswer => ({
@@ -102,4 +103,11 @@ test('only a diagnosis gives a label in maths, form tags never give one', () => 
   assert.equal(answerLabel({ correct: false, tag: 'Form: œ' }, false), undefined);
   assert.equal(answerLabel({ correct: false, tag: 'Leerschlag' }, false), undefined);
   assert.equal(answerLabel({ correct: true, tag: 'Artikel' }, false), undefined);
+});
+
+test('the fallback tags of a wrong answer give no label: the unspecific tag and the name of the topic', () => {
+  assert.equal(answerLabel({ correct: false, tag: UNSPECIFIC_TAG }, false), undefined);
+  assert.equal(answerLabel({ correct: false, tag: 'Familie', topic: 'Familie' }, false), undefined);
+  assert.equal(answerLabel({ correct: false, tag: 'Familie' }, false, 'Familie'), undefined);
+  assert.equal(answerLabel({ correct: false, tag: 'Akzent', topic: 'Familie' }, false, 'Familie'), 'Akzent');
 });

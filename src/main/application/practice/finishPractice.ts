@@ -1,9 +1,10 @@
 import { practisedAlone } from '../../domain/goals/stepRules.ts';
-import type { Profile } from '../../domain/kids/types.ts';
+import type { Profile, Session } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { rightFirstTry } from '../../domain/practice/Practice.ts';
 import type { AdultNote, PracticeInfo, PracticeKind } from '../../domain/practice/types.ts';
-import { recordAnswers } from '../methods/recordAnswers.ts';
+import type { Reward, RewardPart } from '../../domain/progress/rewards.ts';
+import { learnAndReward } from '../methods/learnAndReward.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import type { PracticeDeps } from './PracticeDeps.ts';
 
@@ -17,10 +18,27 @@ export type PracticeResult = {
   right: number;
   total: number;
   stars: number;
+  reward: RewardPart[];
   profile?: Profile;
   info: PracticeInfo;
   extra: Record<string, unknown>;
 };
+
+const isRewardPart = (p: unknown): p is RewardPart =>
+  !!p &&
+  typeof p === 'object' &&
+  typeof (p as RewardPart).kind === 'string' &&
+  Number.isFinite((p as RewardPart).count) &&
+  Number.isFinite((p as RewardPart).stars);
+
+const strings = (list: unknown): string[] =>
+  Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+
+// Why: a finish that runs again keeps what the first run saved with the session; the learning it counted cannot pay twice.
+const keptReward = ({ stars, reward }: Session): Reward => ({
+  total: stars,
+  parts: Array.isArray(reward) ? reward.filter(isRewardPart) : [],
+});
 
 function filledNote(note: AdultNote | undefined): AdultNote | undefined {
   const filled = Object.entries(note ?? {}).filter(([, text]) => text);
@@ -39,7 +57,8 @@ export async function finishPractice(
   const result: PracticeResult = {
     right,
     total: runs.length,
-    stars: practice.stars,
+    stars: 0,
+    reward: [],
     info: { ...info },
     extra: { ...practice.extra },
   };
@@ -67,16 +86,38 @@ export async function finishPractice(
     topicId,
   });
   const { sessionId } = practice;
-  if (session) {
-    deps.sessions.add(kidId, session, sessionId);
-    const progress = await deps.progress.load(kidId);
-    progress.record(session, deps.clock.today(), sessionId);
-    result.profile = progress.state as Profile;
-    await recordAnswers(deps, kidId, content, session.tasks, sessionId);
-  }
+  const today = deps.clock.today();
+  const stepsDone = ticks && step?.isOpen ? 1 : 0;
   if (ticks && step) {
     step.update({ status: 'done', result: { right, total: runs.length } }, deps.clock.now());
     goals.finishIfDone(step.goalId);
+  }
+  if (session) {
+    const stored = sessionId === undefined ? null : await deps.sessions.ofPractice(kidId, sessionId);
+    const { reward: fresh, facts } = await learnAndReward(deps, kidId, content, {
+      tasks: session.tasks,
+      session: sessionId,
+      subject: session.subject,
+      date: session.date,
+      ...practice.answerCounts,
+      stepsDone,
+      stored: !!stored,
+    });
+    const counted: Session = stored
+      ? stored.toFile()
+      : { ...session, stars: fresh.total, reward: fresh.parts, securedTopicIds: [...(facts.securedTopics ?? [])] };
+    const reward = stored ? keptReward(counted) : fresh;
+    if (!stored) deps.sessions.add(kidId, counted, sessionId);
+    const progress = await deps.progress.load(kidId);
+    progress.record(counted, today, sessionId, {
+      ...facts,
+      securedTopics: [...new Set([...(facts.securedTopics ?? []), ...strings(counted.securedTopicIds)])],
+      examPrepared: stepsDone > 0 && goals.isPrepared(step?.goalId, today),
+    });
+    result.stars = reward.total;
+    result.reward = reward.parts;
+    practice.rewarded(reward);
+    result.profile = progress.state as Profile;
   }
   const covers = scopeText(
     topics,

@@ -1,16 +1,17 @@
 import { pretty, toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
-import { Award, Flame, Hand, Icon, Inbox } from '../components/Icon.tsx';
+import { Award, Flame, Hand, Icon, Inbox, Star } from '../components/Icon.tsx';
 import { Ibis } from '../components/Pictures.tsx';
 import { StepCard } from '../components/StepCard.tsx';
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
-import { goTo, useKid } from '../store.tsx';
+import { goTo, useKid, useRewards } from '../store.tsx';
 import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } from './pages.styled.tsx';
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
   const { profile, subjects, words, tasks, inbox, goals, worksheets, planView } = useKid();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
-  const { today, week, level, rest, starsPerLevel } = planView;
+  const { today, week, level, rest, levelStars } = planView;
+  const rewards = useRewards();
   const now = today.date;
   const { steps: todays, late, next, openMinutes: minutes } = today;
   const active = goals.filter((g) => g.status === 'active');
@@ -41,21 +42,27 @@ export function Today() {
               </b>
               <span>Tage am Stück</span>
             </Stat>
-            <Stat>
-              <b>Stufe {level}</b>
-              <span>
-                {rest}/{starsPerLevel} Sterne
-              </span>
-            </Stat>
-            <Stat>
-              <b>
-                <Icon of={Award} size={20} /> {profile.badges.length}
-              </b>
-              <span>Abzeichen</span>
-            </Stat>
+            {rewards && (
+              <>
+                <Stat>
+                  <b>
+                    <Icon of={Star} size={20} /> Stufe {level}
+                  </b>
+                  <span>
+                    {rest}/{levelStars} Sterne
+                  </span>
+                </Stat>
+                <Stat>
+                  <b>
+                    <Icon of={Award} size={20} /> {profile.badges.length}
+                  </b>
+                  <span>Abzeichen</span>
+                </Stat>
+              </>
+            )}
           </Stats>
         </Hello>
-        <Bar percent={(100 * rest) / starsPerLevel} color="var(--orange)" />
+        {rewards && <Bar percent={(100 * rest) / levelStars} color="var(--orange)" />}
       </Sheet>
 
       {isEmpty && (

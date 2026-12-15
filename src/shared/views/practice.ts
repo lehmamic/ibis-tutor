@@ -41,4 +41,7 @@ export type PracticeView = {
 
 export type PracticeAnswerView = { view: PracticeView; hint?: string };
 
-export type PracticeEndView = { right: number; total: number; stars: number };
+export type RewardKind = 'firstTry' | 'secondTry' | 'boxUp' | 'secure' | 'topic' | 'block' | 'step';
+export type RewardPartView = { kind: RewardKind; count: number; stars: number };
+
+export type PracticeEndView = { right: number; total: number; stars: number; reward: RewardPartView[] };

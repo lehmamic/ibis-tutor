@@ -73,7 +73,7 @@ async function migrateKid(folder: string): Promise<KidResult> {
 }
 
 export const topicStumblingBlocks: Migration = {
-  version: 16,
+  version: 17,
   name: 'stumbling blocks belong to the topic of their material: subjects lose stumblingBlocks, approved jobs get a topic',
   async run({ home, log }) {
     let kids: string[] = [];

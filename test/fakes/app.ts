@@ -27,6 +27,10 @@ import {
   SetPracticeAmountsCommandHandler,
 } from '../../src/main/application/settings/commands/SetPracticeAmounts.ts';
 import {
+  SetRewardsCommand,
+  SetRewardsCommandHandler,
+} from '../../src/main/application/settings/commands/SetRewards.ts';
+import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
 } from '../../src/main/application/settings/commands/SetSourceSearch.ts';
@@ -185,6 +189,7 @@ export function appMediator() {
       theme: () => 'system',
       weekStart: () => 1,
       sourceSearch: () => state.saved.sourceSearch !== false,
+      rewards: () => state.saved.rewards !== false,
       amounts: () => (state.saved.amounts ?? {}) as AmountChanges,
       save: async (c: SettingsChange) => {
         state.changes.push(c);
@@ -283,6 +288,7 @@ export function appMediator() {
       register(SetModelCommand, new SetModelCommandHandler(s)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(s)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(s)),
+      register(SetRewardsCommand, new SetRewardsCommandHandler(s)),
       register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(s)),
       register(MoveFolderCommand, new MoveFolderCommandHandler(s)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(s)),

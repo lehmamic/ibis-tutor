@@ -8,6 +8,7 @@ import type * as DomainKids from '../src/main/domain/kids/types.ts';
 import type * as DomainMaterial from '../src/main/domain/material/types.ts';
 import type * as DomainMethods from '../src/main/domain/methods/types.ts';
 import type * as DomainPractice from '../src/main/domain/practice/types.ts';
+import type * as DomainRewards from '../src/main/domain/progress/rewards.ts';
 import type * as DomainRecords from '../src/main/domain/records/types.ts';
 import type * as DomainRepresentations from '../src/main/domain/representations/types.ts';
 import type * as DomainTopics from '../src/main/domain/topics/types.ts';
@@ -37,6 +38,7 @@ export const fits: true[] = [
   true as Same<DomainRepresentations.Representation, ViewRepresentations.Representation>,
   true as Same<DomainRepresentations.KidScene, ViewRepresentations.KidScene>,
   true as Same<DomainPractice.TextDiff, ViewPractice.TextDiff>,
+  true as Same<DomainRewards.RewardPart, ViewPractice.RewardPartView>,
   true as Same<DomainMaterial.MaterialFile, ViewMaterial.MaterialFile>,
   true as Same<DomainMaterial.MaterialEntry, ViewMaterial.MaterialEntry>,
   true as Same<DomainMaterial.Job, ViewMaterial.Job>,

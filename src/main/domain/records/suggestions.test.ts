@@ -136,6 +136,36 @@ test('«understood» and «misconception corrected» replace the active «wobbli
   );
 });
 
+test('one active «wobbling» record is replaced by one suggestion only, «understood» first', () => {
+  const wobbling = record({ number: 5, kind: 'wobbling' });
+  const cleared = (label: string) => ({
+    label,
+    source: 'practice' as const,
+    since: '2026-12-03',
+    evidence: [right('2026-12-05')],
+  });
+  const both = change({
+    before: { phase: 'consolidate', blocks: { active: [block('Akzent'), block('Artikel')], cleared: [] } },
+    after: { phase: 'maintain', blocks: { active: [], cleared: [cleared('Akzent'), cleared('Artikel')] } },
+  });
+  assert.deepEqual(
+    recordSuggestions([both], [wobbling]).map((s) => [s.reason, s.label, s.supersedes]),
+    [
+      ['misconceptionCorrected', 'Akzent', undefined],
+      ['misconceptionCorrected', 'Artikel', undefined],
+      ['understood', undefined, 'LR-0005'],
+    ],
+  );
+  const twoBlocks = change({
+    before: both.before,
+    after: { phase: 'consolidate', blocks: both.after.blocks },
+  });
+  assert.deepEqual(
+    recordSuggestions([twoBlocks], [wobbling]).map((s) => s.supersedes),
+    ['LR-0005', undefined],
+  );
+});
+
 test('a sheet block without answers that carry its label suggests neither «misconception corrected» nor a lesson', () => {
   const seeds = [{ label: 'Übertrag', since: '2026-12-02' }];
   const wrongLater = (date: string) => ({ itemId: 't1', correct: false, date });

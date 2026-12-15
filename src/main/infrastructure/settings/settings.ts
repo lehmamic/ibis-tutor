@@ -34,6 +34,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (r.theme === 'system' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
   if (validWeekStart(r.weekStart)) out.weekStart = r.weekStart;
   if (typeof r.sourceSearch === 'boolean') out.sourceSearch = r.sourceSearch;
+  if (typeof r.rewards === 'boolean') out.rewards = r.rewards;
   if (typeof r.adultProfile === 'string' && /^[a-z0-9-]{1,40}$/.test(r.adultProfile)) out.adultProfile = r.adultProfile;
   if (r.amounts && typeof r.amounts === 'object') out.amounts = cleanAmounts(r.amounts);
   if (r.updates && typeof r.updates === 'object' && !Array.isArray(r.updates))
@@ -60,6 +61,7 @@ export const isAdults = (): boolean => current.mode === 'adults';
 export const theme = (): AppTheme => current.theme ?? 'system';
 export const weekStart = (): WeekStart => current.weekStart ?? DEFAULT_WEEK_START;
 export const sourceSearch = (): boolean => current.sourceSearch ?? true;
+export const rewards = (): boolean => current.rewards ?? true;
 export const amounts = (): AmountChanges => current.amounts ?? {};
 
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;

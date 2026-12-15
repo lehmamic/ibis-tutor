@@ -1,6 +1,7 @@
 import { byTopic, itemIdOf, type TopicItems } from '../../domain/methods/itemGroups.ts';
 import type { ItemAnswer } from '../../domain/methods/LearningStates.ts';
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
+import { type LearningProgress, NO_PROGRESS } from '../../domain/methods/types.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
@@ -28,14 +29,14 @@ export async function recordAnswers(
   content: LearningContent,
   answered: readonly Answered[],
   session: string | undefined,
-): Promise<void> {
+): Promise<LearningProgress> {
   const answers = answered.flatMap((a): ItemAnswer[] => {
     const itemId = itemIdOf(a);
     return itemId ? [{ itemId, correct: a.correct }] : [];
   });
-  if (!answers.length) return;
+  if (!answers.length) return NO_PROGRESS;
   const [book, learning] = await Promise.all([deps.topics.read(kidId), deps.learning.load(kidId)]);
-  learning.record({
+  return learning.record({
     answers,
     topics: answeredTopics(deps.methods, book.list(), content),
     today: deps.clock.today(),

@@ -1,4 +1,5 @@
 import type { SessionTask } from '../kids/types.ts';
+import { UNSPECIFIC_TAG } from '../practice/checkAnswer.ts';
 import { isFormTag } from '../practice/formKinds.ts';
 import { labelText } from '../practice/mathLabels.ts';
 
@@ -31,13 +32,18 @@ export const baseItemId = (id: string): string => id.replace(/~[vw]\d+$/, '');
 
 const dayOf = (date: string): string => date.slice(0, 10);
 
+const isFallbackTag = (tag: string, topicNames: readonly string[]): boolean =>
+  tag === UNSPECIFIC_TAG || topicNames.includes(tag);
+
 export function answerLabel(
-  task: Pick<SessionTask, 'correct' | 'tag' | 'diagnosis'>,
+  task: Pick<SessionTask, 'correct' | 'tag' | 'diagnosis'> & { topic?: string },
   math: boolean,
+  topicName?: string,
 ): string | undefined {
   if (task.correct) return undefined;
   if (math) return task.diagnosis ? labelText(task.diagnosis.label) : undefined;
-  return task.tag && !isFormTag(task.tag) ? task.tag : undefined;
+  const topicNames = [task.topic, topicName].filter((n): n is string => !!n);
+  return task.tag && !isFormTag(task.tag) && !isFallbackTag(task.tag, topicNames) ? task.tag : undefined;
 }
 
 type Event = { date: string; answer?: BlockAnswer; seed?: true };

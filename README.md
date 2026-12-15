@@ -487,7 +487,8 @@ Shipped migrations are never changed.
 | v13 | The self-rating of a topic moves from the goals (`topicLevels`) to the child (`ratings.json`, per topic with a date) | 1.0.0-alpha.9 |
 | v14 | The shared representation library `representations/library.json` (templates with versions and crops), tasks with `representation.source` and `original`, crops in `kids/<id>/originals/`, jobs of kind `representation`; no data changes, the library starts empty, the version keeps an older app out | next release |
 | v15 | A returned worksheet lists one photo per page (`scans`; before: one `scan`) | next release |
-| v16 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | next release |
+| v16 | Levels need more stars each (`levelFloor` and `levelFloorStars` keep the old level), the profile remembers overcome stumbling blocks (`overcomeBlocks`) and secured topics (`securedTopics`); all stars stay | next release |
+| v17 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | next release |
 
 ## Structure
 

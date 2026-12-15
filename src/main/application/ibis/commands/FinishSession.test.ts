@@ -104,4 +104,35 @@ test('a stumbling block overcome in this practice comes back as a record suggest
   );
   assert.match(suggestions[0].evidence, /5 right answers in a row/);
   assert.match(result, /suggests learning records.*misconceptionCorrected/);
+  assert.deepEqual(
+    w.progress.profile.overcomeBlocks,
+    ['tp-a:Akzent'],
+    'the block cleared by the topic rule is rewarded',
+  );
+});
+
+test('a tag missed twice is no stumbling block, so it earns no reward for an overcome block', async () => {
+  const w = ibisWorld();
+  const answer = (correct: boolean) => ({
+    topic: 'Familie',
+    level: 1,
+    correct,
+    attempts: 1,
+    taskId: 'a1',
+    ...(correct ? {} : { tag: 'Akzent' }),
+  });
+  w.record.sessions.push({
+    subject: 'fr',
+    mode: 'tutor',
+    date: '2026-12-01T08:00:00.000Z',
+    total: 6,
+    correct: 0,
+    stars: 0,
+    tasks: [answer(false), answer(false), answer(true), answer(true), answer(true), answer(true)],
+  } as Session);
+  await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  (await w.practices.load(KID, 'ibis'))!.answer('sol-a1');
+  await w.tool(FinishSessionCommand, { summary: 'Gut geübt.' });
+  assert.equal(w.progress.profile.overcomeBlocks, undefined);
 });

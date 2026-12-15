@@ -55,6 +55,7 @@ const learningStates = (v: Entry): KidFiles['learning.json'] =>
                 ...(typeof s.counted === 'string' ? { counted: s.counted } : {}),
                 ...(s.missed === true ? { missed: true as const } : {}),
                 ...(typeof s.session === 'string' ? { session: s.session } : {}),
+                ...(typeof s.top === 'number' ? { top: between(1, s.top, LAST_BOX) } : {}),
               },
             ],
           ]

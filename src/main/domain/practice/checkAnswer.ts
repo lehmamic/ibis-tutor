@@ -10,6 +10,8 @@ export const GERMAN = 'de';
 
 export type CheckRules = { subject?: string; strict?: readonly FormKind[] };
 
+export const UNSPECIFIC_TAG = 'Wort';
+
 export function checkAnswer(
   task: Pick<PracticeTask, 'kind' | 'solutions'> & Partial<Pick<PracticeTask, 'subject' | 'strict'>>,
   answer: string,
@@ -153,7 +155,7 @@ function mistakeIn(a: string, correct: string[]): CheckResult {
     };
   if (bestDistance <= 2 && restB.length > 3)
     return { ok: false, tag: 'Rechtschreibung', hint: 'Fast! Ein, zwei Buchstaben stimmen noch nicht.' };
-  return { ok: false, tag: 'Wort', hint: '' };
+  return { ok: false, tag: UNSPECIFIC_TAG, hint: '' };
 }
 
 export function checkNumber(answer: string, solution: string): CheckResult {

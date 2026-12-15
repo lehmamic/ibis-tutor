@@ -10,6 +10,7 @@ import { RetryFolderCommand } from '../../application/settings/commands/RetryFol
 import { SetModeCommand } from '../../application/settings/commands/SetMode.ts';
 import { SetModelCommand } from '../../application/settings/commands/SetModel.ts';
 import { SetPracticeAmountsCommand } from '../../application/settings/commands/SetPracticeAmounts.ts';
+import { SetRewardsCommand } from '../../application/settings/commands/SetRewards.ts';
 import { SetSourceSearchCommand } from '../../application/settings/commands/SetSourceSearch.ts';
 import { SetThemeCommand } from '../../application/settings/commands/SetTheme.ts';
 import { SetWeekStartCommand } from '../../application/settings/commands/SetWeekStart.ts';
@@ -39,6 +40,7 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
   register('settings:setTheme', (theme) => mediator.send(SetThemeCommand, { theme: theme as 'system' }));
   register('settings:setWeekStart', (day) => mediator.send(SetWeekStartCommand, { day }));
   register('settings:setSourceSearch', (on) => mediator.send(SetSourceSearchCommand, { on: on === true }));
+  register('settings:setRewards', (on) => mediator.send(SetRewardsCommand, { on: on === true }));
   register('settings:setAmounts', (amounts) => sendFromWindow(mediator, SetPracticeAmountsCommand, fields(amounts)));
   register('settings:pickFolder', () => mediator.send(PickFolderCommand, {}));
   register('settings:retryFolder', () => mediator.send(RetryFolderCommand, {}));

@@ -19,6 +19,7 @@ export const ibis = window.ibis;
 export const SettingsContext = createContext<SettingsView | null>(null);
 export const useSettings = () => useContext(SettingsContext);
 export const useAdults = () => useContext(SettingsContext)?.mode === 'adults';
+export const useRewards = () => useContext(SettingsContext)?.rewards !== false;
 export const useWeekStart = () => useContext(SettingsContext)?.weekStart ?? DEFAULT_WEEK_START;
 
 type KidData = {
@@ -63,7 +64,7 @@ const NO_PLAN: PlanView = {
   calendar: [],
   level: 1,
   rest: 0,
-  starsPerLevel: 1,
+  levelStars: 1,
 };
 
 const KidContext = createContext<KidStore | null>(null);

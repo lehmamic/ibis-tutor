@@ -26,9 +26,11 @@ export type BlockInput = {
   topics: readonly TopicProps[];
   content: { tasks: readonly Item[]; words: readonly Item[] };
   subjects: readonly { id: string; name: string }[];
-  sessions: readonly Session[];
+  sessions: readonly BlockSession[];
   jobs: readonly BlockJob[];
 };
+
+export type BlockSession = Pick<Session, 'date' | 'subject' | 'tasks'>;
 
 export type TopicBlocks = ReadonlyMap<string, BlockHistory>;
 
@@ -44,14 +46,16 @@ export function answersByTopic(input: Omit<BlockInput, 'jobs'>): Map<string, Blo
     if (topicId) topicOf.set(x.id, topicId);
   }
   const isMath = (subjectId: string) => isMathSubject(subjects.find((s) => s.id === subjectId) ?? { id: subjectId });
+  const nameOf = new Map(topics.map((t) => [t.id, t.name]));
   const answers = new Map<string, BlockAnswer[]>();
-  for (const s of [...input.sessions].sort((a, b) => a.date.localeCompare(b.date)))
-    for (const t of s.tasks) {
+  const readable = input.sessions.filter((s) => typeof s?.date === 'string');
+  for (const s of readable.sort((a, b) => a.date.localeCompare(b.date)))
+    for (const t of Array.isArray(s.tasks) ? s.tasks : []) {
       const id = t.wordId ?? t.taskId;
       const itemId = id && baseItemId(id);
       const topicId = itemId && topicOf.get(itemId);
       if (!itemId || !topicId) continue;
-      const label = answerLabel(t, isMath(s.subject));
+      const label = answerLabel(t, isMath(s.subject), nameOf.get(topicId));
       pushTo(answers, topicId, { itemId, correct: t.correct, date: s.date, ...(label ? { label } : {}) });
     }
   return answers;

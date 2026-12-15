@@ -3,7 +3,8 @@ import { test } from 'node:test';
 
 import { topic } from '../../../../test/fakes/topics.ts';
 import type { Session, SessionTask } from '../../domain/kids/types.ts';
-import { subjectBlocks, topicBlocks } from './topicBlocks.ts';
+import { UNSPECIFIC_TAG } from '../../domain/practice/checkAnswer.ts';
+import { answersByTopic, subjectBlocks, topicBlocks } from './topicBlocks.ts';
 
 const topics = [
   topic('tp-a', 'fr'),
@@ -87,4 +88,24 @@ test('the blocks of an approved worksheet photo belong to the topic of its job, 
   });
   assert.deepEqual([...blocks.keys()], ['tp-a']);
   assert.equal(blocks.get('tp-a')?.active[0].source, 'sheet');
+});
+
+test('three wrong answers with only a fallback tag on two days form no block', () => {
+  const days = ['2026-12-01', '2026-12-01', '2026-12-02'];
+  for (const tag of [UNSPECIFIC_TAG, 'Teil', 'tp-a']) {
+    const sessions = days.map((d) => session('fr', d, [wrong('t1', { tag })]));
+    assert.deepEqual(topicBlocks({ topics, content, subjects, sessions, jobs: [] }).get('tp-a')?.active, [], tag);
+  }
+});
+
+test('a broken session file without tasks or date is read as empty, the valid ones still count', () => {
+  const valid = session('fr', '2026-12-01', [wrong('t1', { tag: 'Akzent' })]);
+  const broken = [
+    { subject: 'fr', date: '2026-12-02' },
+    { subject: 'fr', tasks: valid.tasks },
+  ] as unknown as Session[];
+  const answers = answersByTopic({ topics, content, subjects, sessions: [...broken, valid] });
+  assert.deepEqual(answers.get('tp-a'), [
+    { itemId: 't1', correct: false, date: '2026-12-01T08:00:00.000Z', label: 'Akzent' },
+  ]);
 });
