@@ -25,7 +25,7 @@ export type WorksheetRecord = {
   tasks: Task[];
   created: string;
   status: 'created' | 'returned' | 'checked';
-  scan?: string;
+  scans?: string[];
   check?: WorksheetItemResult[];
   diagnosed?: true;
   sessionFile?: string;

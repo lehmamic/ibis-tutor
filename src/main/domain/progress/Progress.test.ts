@@ -150,5 +150,5 @@ test('stars won after the floor was set fill the bar from the floor', () => {
     rest: 100,
     next: 1780,
   });
-  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21 }).level, { level: 21, rest: 0, next: 1780 });
+  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21 }).level, { level: 21, rest: 100, next: 1780 });
 });

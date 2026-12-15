@@ -8,6 +8,7 @@ import { inTopics, isNarrowed, liveTopics, scopeEnough, scopeItems } from '../..
 import type { TopicProps } from '../../domain/topics/types.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
+import { type PlannedRound, plannedRound } from '../methods/nextRound.ts';
 import { defaultArea } from '../practice/defaultArea.ts';
 import { finishOpenPractice } from '../practice/finishPractice.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -49,6 +50,11 @@ const PHASE_INTRO =
 const MAINTAIN_MIX =
   ' A topic chosen alone that is in the phase Halten is mixed with other topics of the subject by next_round; that is the only time items of other topics come.';
 
+const plannedIntro = (planned: PlannedRound | null): string =>
+  planned
+    ? ` Planned: about ${planned.items} items in ${planned.minutes} minutes (the parents' setting; next_round names it in planned). Keep going until the kid has done about that many; if the subject has fewer, use variants or tell the kid that material is missing.`
+    : '';
+
 const areaIntro = (area: PracticeArea | undefined): string =>
   !area
     ? ''
@@ -65,6 +71,7 @@ function practiceIntro(
   covers: string,
   methodNames: string[],
   area: PracticeArea | undefined,
+  planned: PlannedRound | null,
 ): string {
   const { subject, goal } = c;
   const step = c.step?.state;
@@ -81,7 +88,7 @@ function practiceIntro(
         : '');
   const test =
     mode === 'test'
-      ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, about 8–12 tasks like in a real exam, then finish_session.'
+      ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, the planned number of tasks like in a real exam, then finish_session.'
       : '';
   return (
     (subject
@@ -89,6 +96,7 @@ function practiceIntro(
       : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
     about +
     areaIntro(area) +
+    plannedIntro(planned) +
     methodIntro(methodNames) +
     (methodNames.length ? PHASE_INTRO : '') +
     (c.topic && !c.step && !c.goal ? MAINTAIN_MIX : '') +
@@ -141,6 +149,14 @@ export async function startIbisPractice(
         .map((t) => deps.methods.ofTopic(t).name),
     ),
   ];
+  const plan = await deps.planSettings.read(kidId);
+  const planned = subject
+    ? plannedRound(
+        { topics, content },
+        { subjectId: subject.id, scope, step: step?.state },
+        { minutes: step?.state.minutes ?? plan.maxMinutes, amounts: plan.amounts },
+      )
+    : null;
   const begin = {
     startedAt: practice.info.startedAt,
     intro: practiceIntro(
@@ -150,6 +166,7 @@ export async function startIbisPractice(
       scopeText(topics, goals, { ...scope, limitOf: goalId }),
       methodNames,
       area,
+      planned,
     ),
     covers: input.wholeSubject ? 'the whole subject' : scopeText(topics, goals, { goalId, ...scope }),
     view: practiceView(practice, subject),

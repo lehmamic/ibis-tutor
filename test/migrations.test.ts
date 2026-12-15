@@ -1236,11 +1236,46 @@ test('v14: tasks and jobs stay as they are and the library starts empty; the ver
   assert.equal(await exists(path.join(home, 'representations')), false);
 });
 
-test('v15: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
+  const home = await tempDir('v9-to-v11');
+  await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });
+  await write(path.join(home, 'kids/kim/flashcards.json'), { 'w-1': { box: 1, last: '2026-12-01' } });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.8', migrations: MIGRATIONS.slice(0, 11), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 11);
+  const states = JSON.parse(await fs.readFile(path.join(home, 'kids/kim/learning.json'), 'utf8'));
+  assert.deepEqual(states, { 'w-1': { box: 2, streak: 0, last: '2026-12-01' } });
+});
+
+test('v15: the one photo of a returned worksheet becomes the first page of «scans»; safe to run twice', async () => {
   const home = await tempDir('v15');
+  const sheet = (f: string) => path.join(home, 'kids/kim/worksheets', f);
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(sheet('ws-1.json'), { id: 'ws-1', status: 'returned', scan: 'ws-1-scan.jpg', tasks: [] });
+  await write(sheet('ws-2.json'), { id: 'ws-2', status: 'created', tasks: [] });
+  await write(sheet('ws-3.json'), { id: 'ws-3', status: 'created', scan: 42, tasks: [] });
+  await write(sheet('ws-4.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 15);
+  assert.ok(report.backup, 'a backup was made first');
+  const read = async (f: string) => JSON.parse(await fs.readFile(sheet(f), 'utf8'));
+  assert.deepEqual(await read('ws-1.json'), { id: 'ws-1', status: 'returned', scans: ['ws-1-scan.jpg'], tasks: [] });
+  assert.deepEqual(await read('ws-2.json'), { id: 'ws-2', status: 'created', tasks: [] });
+  assert.deepEqual(await read('ws-3.json'), { id: 'ws-3', status: 'created', tasks: [] });
+  assert.equal(await fs.readFile(sheet('ws-4.json'), 'utf8'), 'broken');
+  const first = await fs.readFile(sheet('ws-1.json'), 'utf8');
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(sheet('ws-1.json'), 'utf8'), first, 'a second run changes nothing');
+});
+
+test('v16: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+  const home = await tempDir('v16');
   const kid = (name: string, file: string) => path.join(home, 'kids', name, file);
   const read = async (name: string) => JSON.parse(await fs.readFile(kid(name, 'profile.json'), 'utf8'));
-  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 15, app: '1.0.0-alpha.9', migrations: [] });
   await write(kid('kim', 'profile.json'), { id: 'kim', stars: 8000, badges: ['Alles richtig'] });
   await write(kid('lea', 'profile.json'), { id: 'lea', stars: 820, badges: [] });
   await write(kid('lea', 'learning.json'), { 't-1': { box: 3 }, 't-2': { box: 4 }, 't-3': { box: 1 } });
@@ -1250,9 +1285,9 @@ test('v15: stars stay, the level never sinks below the old one, blocks beaten be
   await write(kid('lea', 'sessions/broken.json'), '{ not json');
   await write(kid('max', 'profile.json'), '{ not json');
 
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 16), log: quiet });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 15);
+  assert.equal(report.to, 16);
   const kim = await read('kim');
   assert.deepEqual([kim.stars, kim.levelFloor, kim.levelFloorStars, kim.badges], [8000, 21, 8000, ['Alles richtig']]);
   const lea = await read('lea');
@@ -1263,18 +1298,18 @@ test('v15: stars stay, the level never sinks below the old one, blocks beaten be
   assert.equal(await fs.readFile(kid('max', 'profile.json'), 'utf8'), '{ not json');
 
   await write(kid('kim', 'profile.json'), { ...kim, stars: 8500, levelFloor: 25 });
-  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
-  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
   const again = await read('kim');
   assert.deepEqual([again.levelFloor, again.levelFloorStars], [25, 8000], 'a second run keeps the floor and its stars');
   assert.deepEqual((await read('lea')).overcomeBlocks, ['Zehner']);
 });
 
-test('v15: a card that fell back before the update keeps the highest box its right answers can have reached', async () => {
-  const home = await tempDir('v15-tops');
+test('v16: a card that fell back before the update keeps the highest box its right answers can have reached', async () => {
+  const home = await tempDir('v16-tops');
   const kid = (file: string) => path.join(home, 'kids', 'mia', file);
   const right = (wordId: string) => ({ wordId, correct: true });
-  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 15, app: '1.0.0-alpha.9', migrations: [] });
   await write(kid('profile.json'), { id: 'mia', stars: 0, badges: [] });
   await write(kid('learning.json'), {
     'w-1': { box: 1, streak: 0, last: '2026-12-02' },
@@ -1287,7 +1322,7 @@ test('v15: a card that fell back before the update keeps the highest box its rig
   });
   await write(kid('sessions/2026-12-02.json'), { tasks: [{ wordId: 'w-1', correct: false }] });
 
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 16), log: quiet });
   assert.equal(report.failed, undefined);
   const expected = {
     'w-1': { box: 1, streak: 0, last: '2026-12-02', top: 3 },
@@ -1297,18 +1332,6 @@ test('v15: a card that fell back before the update keeps the highest box its rig
   };
   const states = async () => JSON.parse(await fs.readFile(kid('learning.json'), 'utf8'));
   assert.deepEqual(await states(), expected);
-  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
   assert.deepEqual(await states(), expected, 'a second run changes nothing');
-});
-
-test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
-  const home = await tempDir('v9-to-v11');
-  await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });
-  await write(path.join(home, 'kids/kim/flashcards.json'), { 'w-1': { box: 1, last: '2026-12-01' } });
-
-  const report = await migrate({ home, appVersion: '1.0.0-alpha.8', migrations: MIGRATIONS.slice(0, 11), log: quiet });
-  assert.equal(report.failed, undefined);
-  assert.equal(report.to, 11);
-  const states = JSON.parse(await fs.readFile(path.join(home, 'kids/kim/learning.json'), 'utf8'));
-  assert.deepEqual(states, { 'w-1': { box: 2, streak: 0, last: '2026-12-01' } });
 });

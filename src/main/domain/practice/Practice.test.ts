@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { answerStars } from '../progress/rewards.ts';
+import { ROUND_ITEMS, SESSION_ITEMS_MAX } from './amounts.ts';
 import { WRITE_SOMETHING } from './checkAnswer.ts';
 import { mistakeTag, Practice } from './Practice.ts';
 import type { PracticeInfo, PracticeTask } from './types.ts';
@@ -339,4 +340,11 @@ test('there is nothing to diagnose without a wrong answer or for an unknown task
   p.answer('la mère');
   assert.throws(() => p.diagnose(placeValue), /no wrong answer/);
   assert.throws(() => p.diagnose(placeValue, 's9'), /Unknown shownId/);
+});
+
+test('with Ibis: a session shows the longest planned round and its variants, and stops only after that', () => {
+  const p = Practice.withIbis('kim', info('learn'));
+  for (let i = 0; i < ROUND_ITEMS.max; i++) p.put(task('t' + i));
+  for (let i = ROUND_ITEMS.max; i < SESSION_ITEMS_MAX; i++) p.put(task('v' + i), 't0');
+  assert.throws(() => p.put(task('late')), /long enough/);
 });

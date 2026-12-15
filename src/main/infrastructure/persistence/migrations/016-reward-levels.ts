@@ -1,7 +1,6 @@
 // Why never change this file: it has shipped; a fix is a new migration.
 // Why safe to run twice: the floor only rises, its stars are set only with it, and the known blocks are a set.
-// Why the highest box is guessed from right answers: a box needs three right answers more than the one below it, so
-// this guess is never lower than the real height and a card that fell back pays no box-up stars twice.
+// Why a box per three right answers: never lower than the real height, so a card that fell back pays no box-up twice.
 // Why the rules are copied here: the domain rules may change later; this step must keep doing what it did when it shipped.
 
 import fs from 'node:fs/promises';
@@ -122,7 +121,7 @@ async function migrateProfile(folder: string): Promise<string | null> {
 }
 
 export const rewardLevels: Migration = {
-  version: 15,
+  version: 16,
   name: 'levels need more stars each; nobody sinks below the old level, blocks beaten and boxes reached before give no stars again',
   async run({ home, log }) {
     let kids: string[] = [];

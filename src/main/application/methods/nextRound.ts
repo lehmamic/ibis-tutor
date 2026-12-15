@@ -6,14 +6,14 @@ import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import { type LearningPhase, PHASE_LABELS } from '../../domain/methods/phase.ts';
 import { buildRound, type RoundEntry, topicPhases } from '../../domain/methods/round.ts';
 import type { ItemStates, LearningItem } from '../../domain/methods/types.ts';
+import { type PracticeAmounts, ROUND_ITEMS, type RoundKind, roundSize } from '../../domain/practice/amounts.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import type { ItemKind, PracticeScope, SelfRating, TopicProps } from '../../domain/topics/types.ts';
 import { type LearningContent, taskItem, wordItem } from './learningItems.ts';
 import { answeredTopics } from './recordAnswers.ts';
 
-export const DEFAULT_ROUND = 10;
-export const MAX_ROUND = 30;
+export const MAX_ROUND = ROUND_ITEMS.max;
 
 export type RoundSource = {
   methods: MethodToolbox;
@@ -91,6 +91,22 @@ type PoolRequest = Omit<RoundRequest, 'count' | 'recent' | 'topicAlone'>;
 export function roundHolds(source: PoolSource, request: PoolRequest): number {
   const { tasks, words } = roundPool(source, request);
   return tasks.length + words.length;
+}
+
+export type PlannedRound = { minutes: number; items: number };
+
+export function plannedRound(
+  source: PoolSource,
+  request: PoolRequest,
+  plan: { minutes: number; amounts: PracticeAmounts },
+): PlannedRound {
+  return { minutes: plan.minutes, items: roundSize(plan.amounts, plan.minutes, roundKind(source, request)) };
+}
+
+function roundKind(source: PoolSource, request: PoolRequest): RoundKind {
+  const { tasks, words } = roundPool(source, request);
+  if (words.length && tasks.length) return 'mixed';
+  return words.length ? 'word' : 'task';
 }
 
 function roundPool({ topics, content }: PoolSource, request: PoolRequest): LearningContent {

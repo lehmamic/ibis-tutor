@@ -12,6 +12,7 @@ import {
   type ScopeItem,
   type TopicProps,
 } from '../topics/types.ts';
+import { SESSION_ITEMS_MAX } from './amounts.ts';
 import { checkTaskAnswer, unansweredHint } from './checkTaskAnswer.ts';
 import type { PracticeFinished, PracticeInterrupted } from './events.ts';
 import { labelText } from './mathLabels.ts';
@@ -29,7 +30,7 @@ import type {
   SessionTask,
 } from './types.ts';
 
-export const MAX_TASKS = 40;
+export const MAX_TASKS = SESSION_ITEMS_MAX;
 
 export const triesFor = (mode: PracticeMode): number => (mode === 'test' ? 1 : mode === 'learn' ? 3 : 2);
 

@@ -15,7 +15,7 @@ async function returnedSheet() {
   await world.mediator.send(ReturnWorksheetCommand, {
     kidId: KID,
     sheetId: sheet.id,
-    file: { name: 'Foto.jpg', bytes: new ArrayBuffer(4) },
+    files: [{ name: 'Foto.jpg', bytes: new ArrayBuffer(4) }],
   });
   const [job] = [...world.w.jobs.files.values()].filter((j) => j.kind === 'worksheet-check');
   const ask = () => world.mediator.send(GetWorksheetCheckPromptQuery, { kidId: KID, jobId: job.id });
@@ -27,7 +27,7 @@ test("the check prompt gives the job's sheet with its code, photo and numbered p
   const prompt = await ask();
   assert.equal(prompt.checked, false);
   if (prompt.checked) return;
-  assert.deepEqual([prompt.sheetId, prompt.code, prompt.scan], [sheet.id, sheet.code, sheet.id + '-scan.jpg']);
+  assert.deepEqual([prompt.sheetId, prompt.code, prompt.scans], [sheet.id, sheet.code, [sheet.id + '-scan.jpg']]);
   assert.deepEqual(prompt.tasks[0], { n: 1, question: String(sheet.tasks[0].question[0]), kind: 'word' });
   assert.ok(sheet.tasks.every((task) => !JSON.stringify(prompt).includes(task.solutions[0])));
 });
@@ -44,7 +44,7 @@ test('a sheet checked before a crash says so, and a sheet that is gone or has no
     ),
   });
   assert.deepEqual(await ask(), { checked: true });
-  ws.worksheets.files.set(sheet.id, { ...sheet, status: 'returned', scan: undefined });
+  ws.worksheets.files.set(sheet.id, { ...sheet, status: 'returned', scans: undefined });
   await assert.rejects(ask(), { message: NO_SCAN });
   ws.worksheets.files.delete(sheet.id);
   await assert.rejects(ask(), { message: SHEET_GONE });

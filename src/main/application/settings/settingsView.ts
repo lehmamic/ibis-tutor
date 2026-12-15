@@ -1,4 +1,11 @@
-import type { SettingsView } from '../../../shared/views/settings.ts';
+import type { AmountsView, SettingsView } from '../../../shared/views/settings.ts';
+import {
+  AMOUNT_BOUNDS,
+  type AmountChanges,
+  type AmountName,
+  SUGGESTED_AMOUNTS,
+  withSuggestions,
+} from '../../domain/practice/amounts.ts';
 import type { SettingsDeps } from './SettingsDeps.ts';
 
 export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
@@ -27,7 +34,19 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
     sourceSearch: settings.sourceSearch(),
     // Why only for adults: the switch is there for an adult who learns alone; a child always sees the rewards.
     rewards: !settings.isAdults() || settings.rewards(),
+    amounts: amountsView(settings.amounts()),
     version: deps.app.version(),
     adultProfile,
   };
+}
+
+function amountsView(changes: AmountChanges): AmountsView {
+  const values = withSuggestions(changes);
+  const view = (name: AmountName) => ({
+    value: values[name],
+    suggested: SUGGESTED_AMOUNTS[name],
+    ...AMOUNT_BOUNDS[name],
+    changed: values[name] !== SUGGESTED_AMOUNTS[name],
+  });
+  return { tasksPer10: view('tasksPer10'), wordsPer10: view('wordsPer10'), pagesPerSheet: view('pagesPerSheet') };
 }

@@ -34,6 +34,7 @@ const api = {
   setWeekStart: ask('settings:setWeekStart'),
   setSourceSearch: ask('settings:setSourceSearch'),
   setRewards: ask('settings:setRewards'),
+  setPracticeAmounts: ask('settings:setAmounts'),
   pickDataFolder: ask('settings:pickFolder'),
   moveDataFolder: ask('settings:moveFolder'),
   retryDataFolder: ask('settings:retryFolder'),

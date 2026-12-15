@@ -11,9 +11,19 @@ import {
   type UpdateChannel,
   type WeekStart,
 } from '../../../../shared/contracts/settings.ts';
-import { type UpdateView } from '../../../../shared/views/settings.ts';
+import { type AmountsView, type AmountView, type UpdateView } from '../../../../shared/views/settings.ts';
 import { ClaudeSetup } from '../../components/ClaudeSetup.tsx';
-import { Download, FolderOpen, Icon, Monitor, Moon, RefreshCw, Sun, TriangleAlert } from '../../components/Icon.tsx';
+import {
+  Download,
+  FolderOpen,
+  Icon,
+  Monitor,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  Sun,
+  TriangleAlert,
+} from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from '../../components/ui.styled.tsx';
 import { useUpdates } from '../../lib/useUpdates.ts';
@@ -57,6 +67,13 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
           afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />}
         />
         <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
+      </Group>
+
+      <Group
+        title="Übungsmenge"
+        about="Wie viel in eine Übung und auf ein Arbeitsblatt kommt. Die App rechnet es aus der geplanten Zeit; Ibis hält sich daran."
+      >
+        <AmountSettings amounts={settings.amounts} onChanged={onSettingsChanged} />
       </Group>
 
       <Group
@@ -717,6 +734,81 @@ function RewardsSetting({ on, onChanged }: { on: boolean; onChanged: () => Promi
             }}
           />
         </Switch>
+      )}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>}
+    />
+  );
+}
+
+const AMOUNT_ROWS: { name: keyof AmountsView; label: string; hint: string; unit: string }[] = [
+  {
+    name: 'tasksPer10',
+    label: 'Aufgaben pro Übung',
+    hint: 'Pro 10 Minuten geplante Zeit. Eine Übung von 30 Minuten hat dreimal so viele.',
+    unit: 'Aufgaben',
+  },
+  {
+    name: 'wordsPer10',
+    label: 'Voci pro Übung',
+    hint: 'Pro 10 Minuten geplante Zeit, im Karteikasten.',
+    unit: 'Wörter',
+  },
+  {
+    name: 'pagesPerSheet',
+    label: 'Seiten pro Arbeitsblatt',
+    hint: 'Etwa 15 Aufgaben pro Seite. Die Lösungen stehen auf einem eigenen Blatt.',
+    unit: 'Seiten',
+  },
+];
+
+function AmountSettings({ amounts, onChanged }: { amounts: AmountsView; onChanged: () => Promise<void> }) {
+  return (
+    <>
+      {AMOUNT_ROWS.map((row) => (
+        <AmountSetting key={row.name} {...row} amount={amounts[row.name]} onChanged={onChanged} />
+      ))}
+    </>
+  );
+}
+
+function AmountSetting({
+  name,
+  label,
+  hint,
+  unit,
+  amount,
+  onChanged,
+}: (typeof AMOUNT_ROWS)[number] & { amount: AmountView; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState('');
+  async function save(value: number | null) {
+    const r = await ibis.setPracticeAmounts({ [name]: value });
+    if (failed(r)) return setError(r.error);
+    setError('');
+    await onChanged();
+  }
+  const options = Array.from({ length: amount.max - amount.min + 1 }, (_, i) => amount.min + i).map((n) => ({
+    value: String(n),
+    label: `${n} ${unit}${n === amount.suggested ? ' (Vorschlag)' : ''}`,
+  }));
+  return (
+    <Setting
+      name={label}
+      hint={hint}
+      control={() => (
+        <>
+          <Select
+            aria-label={label}
+            value={String(amount.value)}
+            auto
+            onChange={(v) => save(Number(v))}
+            options={options}
+          />
+          {amount.changed && (
+            <Button $variant="ghost" data-end onClick={() => save(null)}>
+              <Icon of={RotateCcw} size={18} /> Zurück auf Vorschlag ({amount.suggested})
+            </Button>
+          )}
+        </>
       )}
       detail={error && <ErrorText role="alert">{error}</ErrorText>}
     />

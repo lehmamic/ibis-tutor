@@ -124,7 +124,7 @@ The shared helpers in `application/schemas.ts` come in two kinds:
 - `domain/topics/` holds `Topic` and `TopicBook`.
 - `domain/subjects/SubjectList.ts` holds the kid's subjects: a name only once, the colour, the material count and stumbling blocks.
 - `domain/material/MaterialEntry.ts` holds one material with its job (who may correct it when; subject and topic by id or by name) and `MaterialJob` (queued, retried, approved, rejected).
-- `domain/worksheets/Worksheet.ts` holds one sheet: 4 to 20 words and tasks, given back once, read, checked, an unsure item clarified.
+- `domain/worksheets/Worksheet.ts` holds one sheet: 4 to `SHEET_TASKS.max` (60) words and tasks, given back once, read, checked, an unsure item clarified.
 - The aggregates raise the domain events (`events.ts`). `infrastructure/events/eventText.ts` turns each into the one English sentence Ibis reads.
 
 Rules without an aggregate of their own live in the domain too, each once:
@@ -824,7 +824,7 @@ Mock test: the child chooses «Auf Papier» (on paper: a sheet in exam style) or
 
 Handing a sheet back:
 
-1. The sheet comes back as a photo.
+1. The sheet comes back as one photo per page.
 2. Claude only reads off what the child wrote (skill `ibis:worksheet-check`). What Claude gets to see (code, photo, numbered tasks without solutions) comes from the query `GetWorksheetCheckPrompt`.
 3. The job worker sends Claude's raw reading to the command `RecordWorksheetCheck`. It judges it with `Worksheet.read` on the sheet of its unit of work and trusts no verdict sent along.
 4. The result counts exactly like an exercise (same session, stumbling blocks, stars) and ticks off the step.

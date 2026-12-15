@@ -50,10 +50,13 @@ This document states how the child earns **Sterne** (stars), reaches a **Stufe**
 - `levelFromStars(stars, floor)` returns the level, the stars in the current level (`rest`) and the stars the current level needs (`next`).
 - `levelFloor` on the profile holds the level a child had under the old rule (every 400 stars) when it is higher; the shown level never sinks below it.
 - `levelFloorStars` holds the stars at the moment the floor was set; stars won after it fill the bar of the floor level and lift the child from there (`levelOfProfile`).
+- With a floor, the shown level is the higher (level, then rest) of the plain level and the level climbed from the floor, so neither the level nor its bar ever goes back.
+- A missing or broken `levelFloorStars` reads as the fewest stars that gave the floor level under the old rule (`400 × (levelFloor − 1)`).
 - The level is computed in closed form, so a huge or broken star count returns at once.
 - A topic pays its «secure» stars once (`securedTopics` on the profile), like a stumbling block (`overcomeBlocks`).
-- A finish that runs again after a crash keeps the session and the stars it saved the first time.
-- Migration 15 (`015-reward-levels.ts`) sets the floor and the stumbling blocks that were already overcome; all stars stay.
+- A finish that runs again after a crash keeps the session, its stars, its reward parts (`reward`) and the topics it secured (`securedTopicIds`) as saved the first time.
+- Migration 16 (`016-reward-levels.ts`) sets the floor and the stumbling blocks that were already overcome; all stars stay.
+- Migration 16 also sets `top` on a card that fell back before the update: the highest box its right answers can have reached (three per box). Why: climbing back is no new progress, and the guess is never lower than the real height.
 
 ## Badges
 

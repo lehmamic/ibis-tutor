@@ -19,7 +19,7 @@ test('giving a sheet back saves the photo and a running job; Claude starts only 
     await mediator.send(ReturnWorksheetCommand, {
       kidId: KID,
       sheetId: sheet.id,
-      file: { name: 'Foto.JPG', bytes: new ArrayBuffer(4) },
+      files: [{ name: 'Foto.JPG', bytes: new ArrayBuffer(4) }],
     }),
     true,
   );
@@ -33,7 +33,7 @@ test('giving a sheet back saves the photo and a running job; Claude starts only 
     mediator.send(ReturnWorksheetCommand, {
       kidId: KID,
       sheetId: sheet.id,
-      file: { name: 'a.jpg', bytes: new ArrayBuffer(4) },
+      files: [{ name: 'a.jpg', bytes: new ArrayBuffer(4) }],
     }),
     { message: 'Ibis prüft dieses Blatt gerade.' },
   );
@@ -48,7 +48,7 @@ test('a photo that is no picture or PDF is refused for the kid before anything i
     mediator.send(ReturnWorksheetCommand, {
       kidId: KID,
       sheetId: sheet.id,
-      file: { name: 'brief.docx', bytes: new ArrayBuffer(4) },
+      files: [{ name: 'brief.docx', bytes: new ArrayBuffer(4) }],
     }),
     (e) => e instanceof KidError && e.message === 'Nur Fotos (JPG, PNG, HEIC) oder PDF.',
   );
@@ -61,7 +61,7 @@ test('a returned sheet needs a sheet id and a photo that is not too big', async 
     w.mediator.send(ReturnWorksheetCommand, {
       kidId: 'kim',
       sheetId: '../x',
-      file: { name: 'a.jpg', bytes: new ArrayBuffer(1) },
+      files: [{ name: 'a.jpg', bytes: new ArrayBuffer(1) }],
     }),
     /Invalid input/,
   );
@@ -69,25 +69,44 @@ test('a returned sheet needs a sheet id and a photo that is not too big', async 
     w.mediator.send(ReturnWorksheetCommand, {
       kidId: 'kim',
       sheetId: 'ws-1',
-      file: { name: 'a.jpg', bytes: new ArrayBuffer(26_000_000) },
+      files: [{ name: 'a.jpg', bytes: new ArrayBuffer(26_000_000) }],
     }),
     { message: 'Das Foto ist zu gross.' },
   );
-  const withoutBytes = { kidId: 'kim', sheetId: 'ws-1', file: { name: 'a.jpg' } } as unknown as z.input<
+  const withoutBytes = { kidId: 'kim', sheetId: 'ws-1', files: [{ name: 'a.jpg' }] } as unknown as z.input<
     typeof ReturnWorksheetCommand.schema
   >;
   await assert.rejects(
     w.mediator.send(ReturnWorksheetCommand, withoutBytes),
     (e) =>
       !(e instanceof KidError) &&
-      /^Invalid input for ReturnWorksheet: file: a photo has its bytes/.test((e as Error).message),
+      /^Invalid input for ReturnWorksheet: files\.0: a photo has its bytes/.test((e as Error).message),
   );
   assert.equal(
     await w.mediator.send(ReturnWorksheetCommand, {
       kidId: 'kim',
       sheetId: 'ws-1',
-      file: { name: 'a.jpg', bytes: new ArrayBuffer(10) },
+      files: [{ name: 'a.jpg', bytes: new ArrayBuffer(10) }],
     }),
     true,
   );
+});
+
+test('a sheet of several pages comes back with one photo per page, and the check reads them all', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' });
+  const page = (name: string) => ({ name, bytes: new ArrayBuffer(4) });
+  await assert.rejects(
+    mediator.send(ReturnWorksheetCommand, {
+      kidId: KID,
+      sheetId: sheet.id,
+      files: ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'].map(page),
+    }),
+    (e) => e instanceof KidError && e.message === 'Höchstens 4 Fotos, eins pro Seite.',
+  );
+  await mediator.send(ReturnWorksheetCommand, { kidId: KID, sheetId: sheet.id, files: [page('1.jpg'), page('2.png')] });
+  assert.deepEqual(ws.files.scans, [sheet.id + '-scan.jpg', sheet.id + '-scan-2.png']);
+  assert.deepEqual(ws.worksheets.files.get(sheet.id)?.scans, ws.files.scans);
+  const [job] = [...w.jobs.files.values()].filter((j) => j.kind === 'worksheet-check');
+  assert.equal(job.file, sheet.id + '-scan.jpg');
 });

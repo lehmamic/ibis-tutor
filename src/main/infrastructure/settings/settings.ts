@@ -7,7 +7,12 @@ import {
   DEFAULT_WEEK_START,
   type WeekStart,
 } from '../../../shared/contracts/settings.ts';
-import { type AppSettings, type UpdateSettings } from '../../application/abstractions/ISettings.ts';
+import {
+  type AppSettings,
+  type SettingsChange,
+  type UpdateSettings,
+} from '../../application/abstractions/ISettings.ts';
+import { type AmountChanges, cleanAmounts, withEdits } from '../../domain/practice/amounts.ts';
 import { HOME, readJson, writeJson } from '../persistence/storage.ts';
 
 const FILE = () => path.join(HOME, 'settings.json');
@@ -31,6 +36,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (typeof r.sourceSearch === 'boolean') out.sourceSearch = r.sourceSearch;
   if (typeof r.rewards === 'boolean') out.rewards = r.rewards;
   if (typeof r.adultProfile === 'string' && /^[a-z0-9-]{1,40}$/.test(r.adultProfile)) out.adultProfile = r.adultProfile;
+  if (r.amounts && typeof r.amounts === 'object') out.amounts = cleanAmounts(r.amounts);
   if (r.updates && typeof r.updates === 'object' && !Array.isArray(r.updates))
     out.updates = cleanUpdates(r.updates as Record<string, unknown>);
   return out;
@@ -56,22 +62,26 @@ export const theme = (): AppTheme => current.theme ?? 'system';
 export const weekStart = (): WeekStart => current.weekStart ?? DEFAULT_WEEK_START;
 export const sourceSearch = (): boolean => current.sourceSearch ?? true;
 export const rewards = (): boolean => current.rewards ?? true;
+export const amounts = (): AmountChanges => current.amounts ?? {};
 
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;
 
 // Why a queue: two saves at once (e.g. the update check and a theme change) would both read the old file,
 // and the second write would drop the first change.
 let queue: Promise<unknown> = Promise.resolve();
-export function saveSettings(change: AppSettings): Promise<AppSettings> {
+export function saveSettings(change: SettingsChange): Promise<AppSettings> {
   const run = queue.then(async () => {
     // Why read the file again: it may hold fields a newer version wrote, and those must stay.
     const raw = await readJson<Record<string, unknown>>(FILE(), {});
     const old: Record<string, unknown> = raw && typeof raw === 'object' ? raw : {};
-    const clean = cleanSettings(change);
+    const { amounts: amountEdits, ...rest } = change;
+    const clean = cleanSettings(rest);
     const next: Record<string, unknown> = { ...old, ...clean };
     // Why one level deeper: the fields a newer version wrote into «updates» must stay too.
     if (clean.updates && old.updates && typeof old.updates === 'object' && !Array.isArray(old.updates))
       next.updates = { ...old.updates, ...clean.updates };
+    // Why the edits are merged here: two quick saves of different amounts must both stay.
+    if (amountEdits) next.amounts = withEdits(old.amounts, amountEdits);
     await writeJson(FILE(), next);
     current = cleanSettings(next);
     return current;

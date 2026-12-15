@@ -10,8 +10,12 @@ export function registerWorksheetChannels(register: Register, mediator: Mediator
     mediator.send(CreateWorksheetCommand, { ...fields(input), kidId: id(kidId) }),
   );
   register('worksheets:list', (kidId) => mediator.send(ListWorksheetsQuery, { kidId: id(kidId) }));
-  register('worksheets:return', (kidId, sheetId, file) =>
-    mediator.send(ReturnWorksheetCommand, { kidId: id(kidId), sheetId: String(sheetId), file }),
+  register('worksheets:return', (kidId, sheetId, files) =>
+    mediator.send(ReturnWorksheetCommand, {
+      kidId: id(kidId),
+      sheetId: String(sheetId),
+      files: (Array.isArray(files) ? files : [files]) as never,
+    }),
   );
   register('worksheets:open', (kidId, sheetId) =>
     mediator.send(OpenWorksheetCommand, { kidId: id(kidId), sheetId: String(sheetId) }),

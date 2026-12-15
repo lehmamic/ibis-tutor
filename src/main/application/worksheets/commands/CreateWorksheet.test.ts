@@ -56,3 +56,11 @@ test('a sheet by the rule without an area takes the practice test planned today,
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' });
   assert.deepEqual([sheet.stepId, sheet.title, sheet.test], ['s-1', 'Probe', true]);
 });
+
+test('a sheet has two pages of tasks, or as many pages as the parents set', async () => {
+  const { w, mediator } = worksheetMediator();
+  w.content.repository.tasks = Array.from({ length: 70 }, (_, i) => sheetTask(i + 1));
+  assert.equal((await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' })).tasks.length, 30);
+  w.settings.amounts = { ...w.settings.amounts, pagesPerSheet: 3 };
+  assert.equal((await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' })).tasks.length, 45);
+});

@@ -7,7 +7,7 @@ import { KidError } from '../KidError.ts';
 import { cleanTemplate } from '../representations/template.ts';
 import type { WorksheetDiagnosed } from './events.ts';
 import type { WorksheetRecord } from './types.ts';
-import { freeCode, Worksheet } from './Worksheet.ts';
+import { freeCode, scansOf, Worksheet } from './Worksheet.ts';
 
 const KID = 'kim';
 
@@ -22,11 +22,11 @@ const record = (over: Partial<WorksheetRecord> = {}): Omit<WorksheetRecord, 'sta
   ...over,
 });
 
-test('a sheet has 4 to 20 tasks and tells Ibis it was made', () => {
-  assert.throws(() => Worksheet.create(KID, record({ tasks: [sheetTask(1)] })), /4 to 20 tasks \(now 1\)/);
+test('a sheet has 4 to 60 tasks and tells Ibis it was made', () => {
+  assert.throws(() => Worksheet.create(KID, record({ tasks: [sheetTask(1)] })), /4 to 60 tasks \(now 1\)/);
   assert.throws(
-    () => Worksheet.create(KID, record({ tasks: Array.from({ length: 21 }, (_, i) => sheetTask(i)) })),
-    /4 to 20/,
+    () => Worksheet.create(KID, record({ tasks: Array.from({ length: 61 }, (_, i) => sheetTask(i)) })),
+    /4 to 60/,
   );
   const sheet = Worksheet.create(KID, record({ stepId: 's-1' }));
   assert.equal(sheet.state.status, 'created');
@@ -75,21 +75,22 @@ test('a code no other sheet has, without letters that look alike', () => {
 
 test('a sheet is given back once; a checked one or one in the check is an error the kid sees', () => {
   const sheet = Worksheet.restore(KID, { ...record(), status: 'created' });
-  sheet.giveBack('ws-1-scan.jpg');
+  sheet.giveBack(['ws-1-scan.jpg', 'ws-1-scan-2.jpg']);
   assert.equal(sheet.state.status, 'returned');
+  assert.deepEqual(scansOf(sheet.state), ['ws-1-scan.jpg', 'ws-1-scan-2.jpg']);
   assert.throws(
-    () => sheet.giveBack('x.jpg'),
+    () => sheet.giveBack(['x.jpg']),
     (e: unknown) => e instanceof KidError && e.message === 'Ibis prüft dieses Blatt gerade.',
   );
   const checked = Worksheet.restore(KID, { ...record(), status: 'checked' });
-  assert.throws(() => checked.giveBack('x.jpg'), { message: 'Dieses Blatt ist schon geprüft.' });
+  assert.throws(() => checked.giveBack(['x.jpg']), { message: 'Dieses Blatt ist schon geprüft.' });
 });
 
 test('a failed check lets the kid give the sheet back again; a checked sheet stays checked', () => {
-  const sheet = Worksheet.restore(KID, { ...record(), status: 'returned', scan: 'ws-1-scan.jpg' });
+  const sheet = Worksheet.restore(KID, { ...record(), status: 'returned', scans: ['ws-1-scan.jpg'] });
   sheet.checkFailed('Das Foto ist unscharf.');
   assert.equal(sheet.state.status, 'created');
-  assert.equal(sheet.state.scan, undefined);
+  assert.deepEqual(scansOf(sheet.state), []);
   const [event] = sheet.takeEvents();
   assert.equal(event.type, 'WorksheetCheckFailed');
   assert.ok(eventText(event));

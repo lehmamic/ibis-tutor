@@ -46,3 +46,10 @@ test('a miss in the running practice brings the item back after three others, an
   assert.ok(next.indexOf('a1') >= 3, next.join());
   assert.deepEqual(w.record.content.states, {});
 });
+
+test('a running practice names its planned amount, from the step or the given minutes', async () => {
+  const w = ibisWorld();
+  await w.start({ stepId: 's-1' });
+  assert.deepEqual((await w.tool(GetPracticeRoundQuery, {})).planned?.minutes, 15);
+  assert.deepEqual((await w.tool(GetPracticeRoundQuery, { minutes: 30 })).planned?.minutes, 30);
+});

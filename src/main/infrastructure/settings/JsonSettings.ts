@@ -14,6 +14,7 @@ export const jsonSettings: ISettings = {
   weekStart: () => settings.weekStart(),
   sourceSearch: () => settings.sourceSearch(),
   rewards: () => settings.rewards(),
+  amounts: () => settings.amounts(),
   save: (change) => settings.saveSettings(change),
   modeIn: async (folder) =>
     settings.cleanSettings(await readJson(path.join(folder, 'settings.json'), null)).mode ?? null,

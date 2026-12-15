@@ -6,8 +6,8 @@ import {
   LEVEL_STEP_STARS,
   levelFromStars,
   levelOfProfile,
-  oldLevelFromStars,
   OLD_STARS_PER_LEVEL,
+  oldLevelFromStars,
   starsForLevel,
 } from './level.ts';
 
