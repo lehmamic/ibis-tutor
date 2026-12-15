@@ -39,11 +39,12 @@ For every Markdown document an agent writes or changes here.
 
 ## Claude integration
 
-- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:representations`, `ibis:teach`, `ibis:teach-in-ibis`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
+- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:representations`, `ibis:source-search`, `ibis:teach`, `ibis:teach-in-ibis`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
 - Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update only by the steps in [`claude-plugin/VENDORED.md`](claude-plugin/VENDORED.md#update)) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
-- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, and new ones such as `lesson`, `source-search`) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
+- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, and new ones such as `lesson`) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
+- Only the source-search job has internet: `WebSearch`, `WebFetch` and `Skill`, no `Read`, no `Bash`, no Ibis tools, an empty working folder (ADR 021; `commonArgs` in `src/main/infrastructure/claude/claude.ts`). The child never searches and sees no find before the parents approved it.
 - `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder in the temp folder, reads only what is listed; `src/main/infrastructure/claude/mathShell.ts`). Never allow `Bash` without these rules.
 - Claude decides the flow. The main process checks the answers (`src/main/domain/practice/checkAnswer.ts`), shows solutions only after the task, and accepts only approved tasks or checked variants of them (`cleanTask`).
 - A new MCP tool goes into `src/main/presentation/mcp/talkTools.ts` (talk, also the subject workspace tools) or `practiceTools.ts` (practice) or `jobTools.ts` (a material job's Claude call), which `ibisTools.ts` registers per conversation; it takes the `*Args` shape of its request and only sends the request (`application/ibis/…`, `application/workspace/…`, `application/records/…`). The request's handler is registered in `compositionRoot.ts` or in its lists in `presentation/handlers/` (`ibisHandlers.ts`, `workspaceHandlers.ts`). The request's test sits next to its handler; the tool's wiring is checked in `test/talk.test.ts`, `test/practice.test.ts` or `test/jobTools.test.ts`.
@@ -80,7 +81,7 @@ For every Markdown document an agent writes or changes here.
 ## Content
 
 - No pre-filled content and no teaching material in code: no words, tasks, book names or characters.
-- Content comes only through material upload → Claude → approval by the parents.
+- Content comes only through material upload → Claude → approval by the parents, or as a web find from the source-search job → approval by the parents (ADR 021).
 
 ## Security
 

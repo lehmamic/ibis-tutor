@@ -48,6 +48,7 @@ export type SourceNotesFile = {
   purposes: Record<string, string>;
   gaps: ReportedGap[];
   contacts: Contact[];
+  rejected?: string[];
 };
 
 export type Note = {
@@ -70,12 +71,20 @@ export type LearningRecord = {
   text: string;
   evidence?: string;
   implications?: string;
+  itemIds?: string[];
   supersededBy?: number;
   created: string;
   by: 'ibis' | 'parents' | 'app';
 };
 
-export type WorkspaceSource = { materialId: string; title: string; purpose?: string };
+export type WorkspaceSource = {
+  materialId: string;
+  title: string;
+  purpose?: string;
+  web?: { summary: string; sender: string; url?: string };
+};
+
+export type WorkspaceFind = { title: string; topicId?: string; status: 'searching' | 'waiting' };
 
 export type WorkspaceTopic = {
   id: string;
@@ -98,6 +107,7 @@ export type SubjectWorkspace = {
   topics: WorkspaceTopic[];
   sourcesWithoutTopic: WorkspaceSource[];
   gaps: WorkspaceGap[];
+  finds: WorkspaceFind[];
   closedGaps: ReportedGap[];
   contacts: Contact[];
   records: LearningRecord[];

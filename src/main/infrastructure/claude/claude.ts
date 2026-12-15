@@ -28,6 +28,22 @@ export function whenPathReady(): Promise<void> {
   return pathReady;
 }
 
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
+const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'LS', 'Bash'];
+
+export const WEB_WITH_FILES = 'A call with web tools must not reach files or a shell.';
+
+const toolName = (rule: string) => rule.replace(/\(.*$/, '');
+
+// Why a throw and not a quiet fix: a page can tell Claude anything, so a call that reads the web must never be able
+// to read the kid's files or run a script, also not after a later change.
+function guardWeb(tools: string[], allowed: string[]): boolean {
+  const web = tools.some((t) => WEB_TOOLS.includes(t));
+  if (web && [...tools, ...allowed].some((t) => FILE_TOOLS.includes(toolName(t)) || t.startsWith('mcp__')))
+    throw new Error(WEB_WITH_FILES);
+  return web;
+}
+
 export function commonArgs(
   tools: string[],
   allowed: string[],
@@ -36,7 +52,8 @@ export function commonArgs(
   python: MathPython | null = mathPython,
 ): string[] {
   const plugin = pluginDir();
-  let shell = tools.includes('Skill') ? mathShell(python, scriptSkills(), plugin, folder) : null;
+  const web = guardWeb(tools, allowed);
+  let shell = tools.includes('Skill') && !web ? mathShell(python, scriptSkills(), plugin, folder) : null;
   // Why: without a scratch folder (disk full …) the job runs without the scripts instead of failing.
   if (shell)
     try {

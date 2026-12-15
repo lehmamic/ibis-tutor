@@ -66,6 +66,7 @@ export type IbisApi = {
   setModel: (model: string) => Promise<Maybe<SettingsView>>;
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
+  setSourceSearch: (on: boolean) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: 'copy' | 'use') => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;
@@ -118,6 +119,8 @@ export type IbisApi = {
     context?: MaterialContext,
   ) => Promise<Maybe<true>>;
   addMaterialText: (id: string, text: string, context?: MaterialContext) => Promise<Maybe<true>>;
+  addMaterialLink: (id: string, url: string, context: MaterialContext) => Promise<Maybe<true>>;
+  openFind: (id: string, jobId: string) => Promise<Maybe<true>>;
   correctMaterial: (id: string, materialId: string, change: MaterialChange) => Promise<Maybe<MaterialEntry>>;
   materialList: (id: string) => Promise<MaterialEntry[]>;
   materialOverview: (id: string) => Promise<Maybe<MaterialTree>>;
@@ -128,6 +131,7 @@ export type IbisApi = {
     jobId: string,
     approve: boolean,
     newSubject?: { name: string; color: string },
+    kidMayOpen?: boolean,
   ) => Promise<Maybe<true>>;
   retryJob: (id: string, jobId: string) => Promise<Maybe<true>>;
   cancelJob: (id: string, jobId: string) => Promise<Maybe<boolean>>;

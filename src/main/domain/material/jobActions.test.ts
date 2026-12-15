@@ -39,3 +39,10 @@ test('running material and exercise jobs can be cancelled, a sheet check cannot;
   assert.equal(jobActions({ status: 'approved', materialId: 'm-1' }, false).fixFiles, false);
   assert.equal(jobActions({ kind: 'exercises', status: 'waiting' }, false).fixFiles, false);
 });
+
+test('a find has no files to fix; the parents decide it like material', () => {
+  const find = jobActions({ kind: 'source', status: 'waiting', materialId: 'm-1' }, false);
+  assert.deepEqual([find.fixFiles, find.decide, find.waitsForParents], [false, 'approve', true]);
+  const search = jobActions({ kind: 'source-search', status: 'running' }, false);
+  assert.deepEqual([search.cancel, search.decide, search.fixFiles], [true, null, false]);
+});

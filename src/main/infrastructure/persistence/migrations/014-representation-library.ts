@@ -5,7 +5,7 @@
 import type { Migration } from './runner.ts';
 
 export const representationLibrary: Migration = {
-  version: 12,
+  version: 14,
   name: 'a shared library of representation templates; tasks may carry their crop and a template reference',
   run: () => Promise.resolve(),
 };

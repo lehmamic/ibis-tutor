@@ -4,6 +4,7 @@ import { SHEET_FOCUS, SHEET_TASKS, SHEET_TITLE_LENGTH } from '../../domain/works
 import { variantArgs } from '../content/taskArgs.ts';
 import { filledList, optionalText } from '../schemas.ts';
 import { makeWorksheet } from './makeWorksheet.ts';
+import { withSheetArea } from './sheetArea.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 
 export const composedSheetArgs = {
@@ -27,7 +28,8 @@ export type ComposedSheet = z.output<z.ZodObject<typeof composedSheetArgs>>;
 
 export type Composed = { id: string; code: string; tasks: number; test: boolean; opened: true };
 
-export async function composeWorksheet(deps: WorksheetDeps, kidId: string, input: ComposedSheet): Promise<Composed> {
+export async function composeWorksheet(deps: WorksheetDeps, kidId: string, asked: ComposedSheet): Promise<Composed> {
+  const input = await withSheetArea(deps, kidId, asked.stepId ? undefined : asked.subject, asked);
   const step = input.stepId ? (await deps.goals.read(kidId)).step(input.stepId)?.state : undefined;
   if (input.stepId && !step) throw new Error('Unknown step: ' + input.stepId);
   const subject = step?.subject ?? input.subject;

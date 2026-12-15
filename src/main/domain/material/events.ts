@@ -48,5 +48,36 @@ export interface JobQueued extends DomainEvent {
 
 export type JobNews = 'inbox' | 'plan' | 'worksheets';
 
+export interface SourcesFound extends DomainEvent {
+  type: 'SourcesFound';
+  jobId: string;
+  subject: string;
+  topicId?: string;
+  count: number;
+  byParents: boolean;
+}
+
+export interface SourceApproved extends DomainEvent {
+  type: 'SourceApproved';
+  materialId: string;
+  title: string;
+  subject: string;
+  topicId?: string;
+  by: 'parents' | 'learner';
+}
+
+export interface SourceRejected extends DomainEvent {
+  type: 'SourceRejected';
+  subject: string;
+  topicId?: string;
+}
+
 export type MaterialEvent =
-  MaterialCorrected | ExercisesRequested | MaterialApproved | MaterialNotForGoal | MaterialRead;
+  | MaterialCorrected
+  | ExercisesRequested
+  | MaterialApproved
+  | MaterialNotForGoal
+  | MaterialRead
+  | SourcesFound
+  | SourceApproved
+  | SourceRejected;

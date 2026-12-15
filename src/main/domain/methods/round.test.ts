@@ -5,7 +5,7 @@ import { sampleMethod } from '../../../../test/fakes/methods.ts';
 import { topic } from '../../../../test/fakes/topics.ts';
 import { daysBetween } from '../../../shared/contracts/dates.ts';
 import { FlashcardBox } from './FlashcardBox.ts';
-import { byMethod } from './itemGroups.ts';
+import { byTopic } from './itemGroups.ts';
 import { MethodToolbox } from './MethodToolbox.ts';
 import { buildRound } from './round.ts';
 import type { ItemStates, LearningItem } from './types.ts';
@@ -20,7 +20,16 @@ const round = (
   states: ItemStates = {},
   recent: string[] = [],
   focused: string[] = [],
-) => buildRound(byMethod(items, topics, toolbox), states, { today: TODAY, count, recent, focused: new Set(focused) });
+  more: { known?: string[]; ratedKnown?: string[] } = {},
+) =>
+  buildRound(byTopic(items, topics, toolbox), states, {
+    today: TODAY,
+    count,
+    recent,
+    focused: new Set(focused),
+    known: new Set(more.known ?? []),
+    ratedKnown: new Set(more.ratedKnown ?? []),
+  });
 const ids = (...args: Parameters<typeof round>) => round(...args).map((e) => e.id);
 
 test('a scope with two methods takes turns and every entry names its method', () => {
@@ -33,8 +42,17 @@ test('a scope with two methods takes turns and every entry names its method', ()
   assert.equal(new Set(entries.map((e) => e.id)).size, 4);
 });
 
+const PRACTISED = { box: 1, streak: 0, last: '2026-12-01' };
+const allPractised = (missed: ItemStates): ItemStates => ({
+  b: PRACTISED,
+  c: PRACTISED,
+  d: PRACTISED,
+  e: PRACTISED,
+  ...missed,
+});
+
 test('an item that was just shown comes back after three others', () => {
-  const missed: ItemStates = { a: { box: 1, streak: 0, last: TODAY, missed: true } };
+  const missed = allPractised({ a: { box: 1, streak: 0, last: TODAY, missed: true } });
   const items = ['a', 'b', 'c', 'd', 'e'].map((id) => item(id));
   assert.deepEqual(ids(items, 5, missed, ['a']), ['b', 'c', 'd', 'a', 'e']);
   assert.deepEqual(ids(items, 5, missed, ['a', 'x']), ['b', 'c', 'a', 'd', 'e']);
@@ -70,7 +88,7 @@ test('filled-up items stay last even in the focus, and go first among themselves
 });
 
 test('the gap after a missed item holds with a focus', () => {
-  const missed: ItemStates = { a: { box: 1, streak: 0, last: TODAY, missed: true } };
+  const missed = allPractised({ a: { box: 1, streak: 0, last: TODAY, missed: true } });
   const items = ['a', 'b', 'c', 'd', 'e'].map((id) => item(id));
   assert.deepEqual(ids(items, 5, missed, ['a'], ['a']), ['b', 'c', 'd', 'a', 'e']);
 });
@@ -80,4 +98,87 @@ test('with two methods, what one wants comes before what the other fills up with
   const items = [item('a1'), item('a2'), item('b1', 'tp-b'), item('b2', 'tp-b')];
   assert.deepEqual(ids(items, 4, states), ['b2', 'b1', 'a1', 'a2']);
   assert.deepEqual(ids(items, 4, states, [], ['b1', 'a2']), ['b1', 'b2', 'a2', 'a1']);
+});
+
+const MISSED = { box: 1, streak: 0, last: TODAY, missed: true as const };
+
+test('in the overview, items never practised come first and a missed one only after every third', () => {
+  const items = ['m1', 'm2', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'].map((id) => item(id));
+  const states: ItemStates = { m1: MISSED, m2: MISSED };
+  const entries = round(items, 20, states);
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ['n1', 'n2', 'n3', 'm1', 'n4', 'n5', 'n6', 'm2', 'n7'],
+  );
+  assert.ok(entries.every((e) => e.phase === 'overview' && e.topicId === 'tp-a'));
+});
+
+test('in the overview, due items come after every item never practised', () => {
+  const states: ItemStates = { d1: { box: 1, streak: 1, last: '2026-12-01' } };
+  assert.deepEqual(
+    ids(
+      ['d1', 'n1', 'n2'].map((id) => item(id)),
+      5,
+      states,
+    ),
+    ['n1', 'n2', 'd1'],
+  );
+});
+
+test('what a round did not reach is still never practised and comes first next time', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => item(id));
+  const first = ids(items, 2);
+  const states: ItemStates = Object.fromEntries(first.map((id) => [id, { box: 1, streak: 1, last: TODAY }]));
+  assert.deepEqual(first, ['a', 'b']);
+  assert.deepEqual(ids(items, 2, states), ['c', 'd']);
+});
+
+test('once everything was practised the topic consolidates in the order of its method', () => {
+  const states = allPractised({ a: MISSED });
+  const entries = round(
+    ['a', 'b', 'c', 'd', 'e'].map((id) => item(id)),
+    5,
+    states,
+  );
+  assert.deepEqual(
+    entries.map((e) => [e.id, e.reason]),
+    [
+      ['a', 'again after a mistake'],
+      ['b', 'due'],
+      ['c', 'due'],
+      ['d', 'due'],
+      ['e', 'due'],
+    ],
+  );
+  assert.ok(entries.every((e) => e.phase === 'consolidate'));
+});
+
+const SECURE_DUE = { box: 5, streak: 0, last: '2026-11-01', counted: '2026-11-01' };
+const SECURE_RESTING = { box: 5, streak: 0, last: TODAY, counted: TODAY };
+
+test('a secure topic is maintained: only what is due, the rest fills up at the end of the whole round', () => {
+  const states: ItemStates = { a1: SECURE_RESTING, a2: SECURE_DUE };
+  const items = [item('a1'), item('a2'), item('b1', 'tp-b')];
+  const entries = round(items, 5, states);
+  assert.deepEqual(
+    entries.map((e) => [e.id, e.phase, e.reason]),
+    [
+      ['a2', 'maintain', 'due'],
+      ['b1', 'overview', 'never practised'],
+      ['a1', 'maintain', 'filled up'],
+    ],
+  );
+});
+
+test('prior knowledge comes after the others of the same reason, but still comes', () => {
+  const items = ['k', 'a', 'b'].map((id) => item(id));
+  assert.deepEqual(ids(items, 3, {}, [], [], { known: ['k'] }), ['a', 'b', 'k']);
+  assert.deepEqual(ids([item('k')], 3, {}, [], [], { known: ['k'] }), ['k']);
+});
+
+test('a topic rated «kann ich» without answers waits behind the others, the rating stops counting with answers', () => {
+  const items = [item('a1'), item('a2'), item('b1', 'tp-b'), item('b2', 'tp-b')];
+  assert.deepEqual(ids(items, 4, {}, [], [], { ratedKnown: ['tp-a'] }), ['b2', 'b1', 'a1', 'a2']);
+  const answered: ItemStates = { a2: { box: 1, streak: 1, last: '2026-12-01' } };
+  assert.deepEqual(ids(items, 4, answered, [], [], { ratedKnown: ['tp-a'] }), ['a1', 'b2', 'a2', 'b1']);
 });

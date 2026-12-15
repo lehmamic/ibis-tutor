@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
 import { materialWorld } from '../../../../../test/fakes/materials.ts';
 import { practiceWorld, waitingJob } from '../../../../../test/fakes/practice.ts';
+import { find, sourceJob } from '../../../../../test/fakes/sources.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import { ListInboxQuery, ListInboxQueryHandler } from './ListInbox.ts';
@@ -145,4 +146,24 @@ test('the inbox shows the labels of the mistakes among the stumbling blocks', as
   const [job] = await mediator.send(ListInboxQuery, { kidId: KID });
   assert.deepEqual(job.result?.stumblingBlocks, ['Übertrag', 'Minus']);
   assert.deepEqual(w.jobs.files.get('job-1')?.result?.stumblingBlocks, ['Minus']);
+});
+
+test('the kid sees a waiting find without address or content; the parents see all of it', async () => {
+  const { w, mediator } = setup();
+  w.jobs.files.set('job-1', sourceJob('job-1'));
+  const forKid = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.equal(forKid[0].find, undefined);
+  assert.ok(!JSON.stringify(forKid).includes('example.ch'));
+  w.actor.parentsOpen = true;
+  const forParents = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.equal(forParents[0].find?.url, 'https://example.ch/job-1');
+  assert.equal(forParents[0].actions.decide, 'approve');
+});
+
+test('before approval the kid sees no text of the page, not even its title', async () => {
+  const { w, mediator } = setup();
+  w.jobs.files.set('job-1', sourceJob('job-1', { find: find('https://example.ch/x', { title: 'Seitentitel' }) }));
+  const forKid = await mediator.send(ListInboxQuery, { kidId: KID });
+  assert.equal(forKid[0].title, 'Quelle zu Brüche');
+  assert.ok(!JSON.stringify(forKid).includes('Seitentitel'));
 });

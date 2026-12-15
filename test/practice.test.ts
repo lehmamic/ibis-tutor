@@ -127,6 +127,7 @@ test('Claude leads a session through the ibis tools', async () => {
     'choose_subject',
     'finish_session',
     'get_learner',
+    'get_topic_state',
     'get_workspace',
     'list_glossary',
     'list_learning_records',
@@ -141,6 +142,7 @@ test('Claude leads a session through the ibis tools', async () => {
     'show_task',
     'show_variant',
   ]);
+  assert.ok(!names.includes('request_source_search'), 'the web search never runs from practice');
 
   const learner = JSON.parse((await call('get_learner')).text);
   assert.equal(learner.kid.nickname, 'Kim');
@@ -170,7 +172,7 @@ test('Claude leads a session through the ibis tools', async () => {
   const sources = JSON.parse((await call('list_sources', { subjectId: 'fr' })).text);
   assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
   assert.deepEqual(learner.subjects[0].learning, { total: 3, practised: 0, due: 0, secure: 0 });
-  const round = async () => JSON.parse((await call('next_round')).text);
+  const round = async () => JSON.parse((await call('next_round')).text).items;
 
   const noSubject = await call('choose_subject', { subjectId: 'xx' });
   assert.equal(noSubject.error, true);
@@ -451,7 +453,7 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
     ['t-1'],
   );
   assert.deepEqual(
-    JSON.parse((await call('next_round')).text).map((x: Record<string, string>) => x.wordId ?? x.taskId),
+    JSON.parse((await call('next_round')).text).items.map((x: Record<string, string>) => x.wordId ?? x.taskId),
     ['w-1', 't-1'],
   );
   assert.equal((await call('show_task', { taskId: 't-2' })).error, true);
@@ -460,6 +462,13 @@ test("a practice on one topic only lists and shows that topic's tasks and words"
   assert.match((await call('get_learner')).text, /"onlyTopics":\["Unité 2"\]/);
   const fr = JSON.parse((await call('get_learner')).text).subjects.find((x: { id: string }) => x.id === 'fr');
   assert.deepEqual([fr.tasks, fr.words, fr.learning.total], [1, 1, 2]);
+  const [state] = JSON.parse((await call('get_topic_state', { topicId: 'tp-a' })).text);
+  assert.deepEqual(
+    [state.phase, state.total, state.neverPractised],
+    ['overview', 2, 1],
+    't-1 was answered in an earlier practice of this kid, w-1 never',
+  );
+  assert.equal((await call('get_topic_state', { topicId: 'nope' })).error, true);
 
   await client.close();
   host.close();

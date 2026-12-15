@@ -2,8 +2,8 @@ import { styled } from 'next-yak';
 import { useState } from 'react';
 
 import { toDate, WEEKDAYS } from '../../../shared/contracts/dates.ts';
-import type { TopicLevel } from '../../../shared/views/goals.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
+import type { SelfRatingLevel } from '../../../shared/views/topics.ts';
 import { ibis, useKid } from '../store.tsx';
 import { Check, Icon } from './Icon.tsx';
 import { Select } from './Select.tsx';
@@ -74,7 +74,7 @@ const MissionPart = styled.div`
   }
 `;
 
-const LEVEL: Record<TopicLevel, string> = { known: 'kann ich', unsure: 'unsicher', new: 'neu' };
+const LEVEL: Record<SelfRatingLevel, string> = { known: 'kann ich', unsure: 'unsicher', new: 'neu' };
 const dayLabel = (date: string) =>
   `${WEEKDAYS[toDate(date).getDay()]} ${toDate(date).getDate()}.${toDate(date).getMonth() + 1}.`;
 
@@ -139,7 +139,7 @@ function DaysForm({ form, active }: { form: Extract<IbisForm, { kind: 'days' }>;
 
 function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: 'topics' }>; active: boolean }) {
   const { profile } = useKid();
-  const [levels, setLevels] = useState<Record<string, TopicLevel>>(() =>
+  const [levels, setLevels] = useState<Record<string, SelfRatingLevel>>(() =>
     Object.fromEntries(
       form.topics
         .filter((t) => form.answered?.[t.topic] ?? t.level)
@@ -154,7 +154,7 @@ function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: 'topics'
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        await ibis.ibisForm(profile.id, { kind: 'topics', goalId: form.goalId, levels });
+        await ibis.ibisForm(profile.id, { kind: 'topics', levels });
         setBusy(false);
       }}
     >
@@ -162,7 +162,7 @@ function TopicsForm({ form, active }: { form: Extract<IbisForm, { kind: 'topics'
         <TopicRow key={t.topic}>
           <span>{t.label ?? t.topic}</span>
           <Choice role="radiogroup" aria-label={t.label ?? t.topic}>
-            {(Object.keys(LEVEL) as TopicLevel[]).map((l) => (
+            {(Object.keys(LEVEL) as SelfRatingLevel[]).map((l) => (
               <Button
                 key={l}
                 type="button"

@@ -33,7 +33,7 @@ import { errorsInto } from './MemoryLogger.ts';
 import { practiceWorld } from './practice.ts';
 import { topic } from './topics.ts';
 import { worksheetWorld } from './worksheets.ts';
-import { workspaceDeps, workspaceParticipants, workspaceRepositories } from './workspace.ts';
+import { workspaceDeps, workspaceParticipants } from './workspace.ts';
 
 export const KID = 'kim';
 
@@ -386,7 +386,7 @@ export function ibisWorld() {
   const profiles = new InMemoryProfileRepository(new Map([[KID, profile()]]));
   let seconds = 0;
   const commits = new FailingCommit();
-  const workspace = workspaceRepositories();
+  const workspace = w.workspace;
   const deps: IbisDeps = {
     ...w.practiceDeps,
     afterCommit,
@@ -433,6 +433,7 @@ export function ibisWorld() {
         w.sessions,
         w.progress,
         w.learning,
+        w.ratings,
         w.content.repository,
         ...workspaceParticipants(workspace),
         w.jobs,

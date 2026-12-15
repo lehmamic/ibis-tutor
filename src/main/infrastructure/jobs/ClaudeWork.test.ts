@@ -243,3 +243,31 @@ test('a revision sends the template, the crop and the photo, with the library to
   assert.match(asked[0].prompt, /1~heft\.jpg/);
   assert.deepEqual(opened, ['open kim-rev job-1', 'close']);
 });
+
+test('the source search runs with only web tools and skills, in an empty folder of its own, and knows no kid', async () => {
+  const seen: { folder: string; files: string[] }[] = [];
+  const { work, asked } = claudeWork(async (task) => {
+    const fs = await import('node:fs/promises');
+    seen.push({ folder: task.folder, files: await fs.readdir(task.folder) });
+    return { ok: true, text: '{"finds":[]}' };
+  });
+  const prompt = { subject: 'Mathe', topic: 'Brüche', grade: '5', gap: 'Brüche kürzen', avoid: [] };
+  assert.deepEqual(await work.searchSources(prompt, listening().listener), { finds: [] });
+  const [call] = asked;
+  assert.equal(call.kind, 'sourceSearch');
+  assert.deepEqual(call.tools, ['WebSearch', 'WebFetch', 'Skill']);
+  assert.deepEqual(JSON.parse(call.prompt), prompt);
+  assert.deepEqual(seen[0].files, []);
+  assert.ok(!call.folder.startsWith(storage.HOME), 'not in the data folder');
+  assert.ok(path.basename(call.folder).startsWith('ibis-tutor-search-'));
+  const fs = await import('node:fs/promises');
+  await assert.rejects(fs.access(call.folder), 'the folder is gone afterwards');
+});
+
+test('a failed source search is a message for the parents, and its folder is gone too', async () => {
+  const { work, asked } = claudeWork(async () => ({ ok: false, reason: 'failed', error: 'Claude hat aufgehört.' }));
+  const prompt = { subject: 'Mathe', gap: 'Brüche', avoid: [] };
+  await assert.rejects(work.searchSources(prompt, listening().listener), (e) => e instanceof KidError);
+  const fs = await import('node:fs/promises');
+  await assert.rejects(fs.access(asked[0].folder));
+});

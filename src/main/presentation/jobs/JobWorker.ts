@@ -13,6 +13,8 @@ import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExerc
 import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
 import { GetRevisionPromptQuery } from '../../application/jobs/queries/GetRevisionPrompt.ts';
 import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
+import { RecordSourceFindsCommand } from '../../application/sources/commands/RecordSourceFinds.ts';
+import { GetSourceSearchPromptQuery } from '../../application/sources/queries/GetSourceSearchPrompt.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
 import { RecordSheetDiagnosisCommand } from '../../application/worksheets/commands/RecordSheetDiagnosis.ts';
 import { RecordWorksheetCheckCommand } from '../../application/worksheets/commands/RecordWorksheetCheck.ts';
@@ -27,13 +29,13 @@ export type JobWorkerDeps = {
   mediator: Mediator;
   work: Pick<
     IClaudeWork,
-    'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation'
+    'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation' | 'searchSources'
   >;
   kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
 };
 
-type Outcome = { answer: ClaudeData; pages: number } | { error: string } | { checked: boolean };
+type Outcome = { answer: ClaudeData; pages: number } | { error: string } | { checked: boolean } | { finds: ClaudeData };
 
 type Ending = JobEnd['outcome'] | null;
 
@@ -184,6 +186,10 @@ export class JobWorker implements IJobs {
     const ids = { kidId, jobId: job.id };
     try {
       if (job.kind === 'worksheet-check') return { checked: await this.#check(kidId, job, running) };
+      if (job.kind === 'source-search') {
+        const prompt = await mediator.send(GetSourceSearchPromptQuery, ids);
+        return { finds: await work.searchSources(prompt, running.listener) };
+      }
       if (job.kind === 'material') {
         const material = await mediator.send(GetMaterialPromptQuery, ids);
         return await work.readMaterial(kidId, job, material, running.listener);
@@ -210,6 +216,7 @@ export class JobWorker implements IJobs {
     const fail = async (error: string): Promise<Ending> =>
       (await mediator.send(FailJobCommand, { ...ids, error })) ? 'failed' : null;
     if ('error' in outcome) return fail(outcome.error);
+    if ('finds' in outcome) return this.#recordFinds(kidId, job, outcome.finds, fail);
     let recorded: boolean;
     try {
       recorded = await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
@@ -220,6 +227,26 @@ export class JobWorker implements IJobs {
     }
     if (!recorded) return null;
     await this.#approve(kidId, job.id);
+    return 'done';
+  }
+
+  // Why each find on its own: the adults' profile takes over every find like other material, one by one.
+  async #recordFinds(
+    kidId: string,
+    job: Job,
+    answer: ClaudeData,
+    fail: (error: string) => Promise<Ending>,
+  ): Promise<Ending> {
+    let found: string[] | null;
+    try {
+      found = await this.deps.mediator.send(RecordSourceFindsCommand, { kidId, jobId: job.id, answer });
+    } catch (e) {
+      if (!(e instanceof KidError))
+        this.deps.logger.error('jobs', 'job.result.notSaved', { kid: kidId, correlationId: job.id }, e);
+      return fail(messageFor(e));
+    }
+    if (!found) return null;
+    for (const id of found) await this.#approve(kidId, id);
     return 'done';
   }
 

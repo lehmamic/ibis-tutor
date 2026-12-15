@@ -1,3 +1,7 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeReply, ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type {
@@ -10,12 +14,13 @@ import type {
   RevisionPrompt,
   SheetToDiagnose,
   SheetToRead,
+  SourceSearchPrompt,
 } from '../../application/abstractions/IClaudeWork.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
-import { jsonFromText } from '../claude/claude.ts';
+import { jsonFromText, WEB_TOOLS } from '../claude/claude.ts';
 import { materialInFolder, originalInFolder, savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
@@ -28,6 +33,7 @@ import {
   LIBRARY_RULE,
   MATERIAL_INSTRUCTIONS,
   REVISION_INSTRUCTIONS,
+  SOURCE_SEARCH_INSTRUCTIONS,
 } from './prompts.ts';
 
 export type JobToolAccess = { mcpConfig: object; tools: string[]; close: () => void };
@@ -38,7 +44,11 @@ export type ClaudeWorkDeps = {
   claude: IClaudeRunner;
   logger: ILogger;
   tools?: JobTools;
+  searchRoot?: string;
 };
+
+export const SEARCH_TOOLS = [...WEB_TOOLS, 'Skill'];
+export const SEARCH_TIME_MS = 5 * 60_000;
 
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
@@ -193,6 +203,28 @@ export class ClaudeWork implements IClaudeWork {
 
   async readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData> {
     return parsed(await readScan(kidId, sheet, this.deps.claude, listen(listener)), UNREADABLE_PHOTO);
+  }
+
+  // Why an empty folder of its own: the search reads the internet, so its working folder holds nothing of the kid.
+  async searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData> {
+    const root = this.deps.searchRoot ?? os.tmpdir();
+    const folder = await fs.mkdtemp(path.join(root, 'ibis-tutor-search-'));
+    try {
+      const answer = await this.deps.claude.ask({
+        kind: 'sourceSearch',
+        instructions: SOURCE_SEARCH_INSTRUCTIONS,
+        prompt: JSON.stringify(prompt),
+        folder,
+        tools: SEARCH_TOOLS,
+        timeLimitMs: SEARCH_TIME_MS,
+        ...listen(listener),
+      });
+      return parsed(answer, UNREADABLE_RESULT);
+    } finally {
+      await fs
+        .rm(folder, { recursive: true, force: true })
+        .catch((e: unknown) => this.deps.logger.warn('claude', 'search.folderNotRemoved', {}, e));
+    }
   }
 
   async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData> {

@@ -195,7 +195,7 @@ Why this order:
 - A command that fails before its save leaves no file. One that fails after them can leave a file nothing points to; there is no rollback.
 - Opening the new PDF and telling the window about a composed sheet run through the `AfterCommitQueue`. Why: nothing opens a file that is not written.
 
-**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) and learning states (`JsonLearningStateRepository`, `learning.json`) are participants like the others.
+**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) learning states (`JsonLearningStateRepository`, `learning.json`) and self-ratings (`JsonSelfRatingRepository`, `ratings.json`) are participants like the others.
 
 - A practice or a checked sheet adds its session with `ISessionRepository.add`, which gives the file name at once and writes it at commit.
 - A clarified worksheet item is counted by the session itself (`SessionRecord.clarify`).
@@ -331,11 +331,20 @@ What comes next, what an answer changes and what counts as progress is decided b
 | The round of a scope, the only way to choose items | `application/methods/nextRound.ts` with `domain/methods/round.ts` |
 | Answers into learning states, the only way to change them | `application/methods/recordAnswers.ts` |
 | Counts (total, practised, due, secure) | `application/methods/learningSummary.ts` |
+| The learning phase of a topic, computed and never stored (ADR-022) | `domain/methods/phase.ts`, applied in `domain/methods/round.ts` |
+| Prior knowledge and self-ratings in a round | `application/methods/learnerFacts.ts` (`records.json`, `ratings.json`) |
+| The area when the child chooses nothing | `domain/practice/practiceArea.ts`, `application/practice/defaultArea.ts` |
+| The state of a topic for Ibis (`get_topic_state`) | `application/methods/topicState.ts` |
 
 Who uses them:
 
 - Practice alone (`StartPractice`), `next_round` (`GetNextRound` in a talk, `GetPracticeRound` in a practice) and worksheets (`makeWorksheet`) take their items from `nextRound`.
 - In a running practice, `GetPracticeRound` counts the answers given so far, so a missed item comes back after a few others.
+- The round takes the topics in turns. Each topic orders its items by its phase: Überblick brings never-practised items first and a missed one only after every third; Festigen keeps the method's order; Halten brings only due items.
+- Only a topic the child chose alone is mixed with the other topics of its subject in Halten, never a step, a goal or a worksheet. The caller says so with `RoundRequest.topicAlone`. Why: a goal with one topic, a replaced step and a free sheet have the same scope as a topic chosen alone.
+- Items in an active `priorKnowledge` record (`itemIds`) come after the others of the same reason. A topic rated «kann ich» without answers comes after the other topics' wanted items.
+- Without a step, goal, topic or `wholeSubject`, the area rule chooses: a plan step of today whose kind fits, else the next exam with items never practised, else the current topic (`application/topics/currentTopics.ts`, shared with `GetTopicStats`), else a topic the mission's success lines name, else the whole subject.
+- `next_round` in a talk takes `for` (`practice`, the default, or `sheet`). The area use (`ibis` or `sheet`) and the Halten mix follow from it. Why: the list must match the round that is really built, so a sheet's variants have a base from the sheet's round. A worksheet chooses its area once, before it derives title, focus, minutes and `test` from the chosen step (`application/worksheets/sheetArea.ts`).
 - `FinishPractice`, `RecordWorksheetCheck` and `ClarifyWorksheetItem` pass their answers to `recordAnswers`. The answer to a variant counts for its base task.
 - When every item of a topic is secure, `TopicSecured` tells Ibis, as evidence for a learning record.
 
@@ -380,6 +389,7 @@ Approval:
 
 - `DecideJob` (the parents, `inbox:decide`) and `ApproveJob` (adults approve their own material, actor app) share `application/jobs/decide.ts`.
 - It handles the subject, the topic through the `TopicBook`, the words and tasks into practising (`ContentBook.addFromJob`, only what is missing after a half saved approval) and the events `MaterialApproved` and `MaterialNotForGoal`.
+- For a web find (kind `source`, ADR-021) a yes writes its «use for» line as the source's purpose, stores whether the child may open the page and raises `SourceApproved`; a no puts the address on the rejected list in `sources.json` and raises `SourceRejected`.
 
 Queueing:
 
@@ -409,6 +419,7 @@ The steps of a job:
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `RecordSheetDiagnosis` | Stores the first wrong step of each wrong maths task in the sheet and its session and raises `WorksheetDiagnosed`. Once per sheet. |
 | `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
+| `RecordSourceFinds` | Cleans the answer of a source search (`cleanFinds`), turns each find into a waiting `source` job with a `web` material entry in the search's place, and ends the search with `SourcesFound`. The worker then offers each find to `ApproveJob` (adults mode only). |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
 
@@ -431,7 +442,7 @@ Progress, end notice and timings (all job kinds share one mechanism):
 
 ### Representation library
 
-Templates of figures live in one library for all children (ADR-021, ADR-015).
+Templates of figures live in one library for all children (ADR-023, ADR-015).
 
 ```mermaid
 flowchart LR
@@ -625,6 +636,8 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The window reaches the main process only through `window.ibis`; input is checked | [Security](#security) | Architecture test (`renderer-contracts-only`), Review (new input) | `REVIEW.md` |
 | Parent actions need the password | [Parents' lock](#parents-lock) | Other test, Review (new actions) | `application/behaviors/AuthorizationBehavior.test.ts`, `REVIEW.md` |
 | Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`; `Bash` only in the sandbox | `AGENTS.md` "Claude integration" | Other test (sandbox), Review (new calls) | `infrastructure/claude/mathShell.test.ts`, `REVIEW.md` |
+| Only the source-search job has web tools, never with file tools, a shell, an MCP tool or the child's folder; its prompt holds no child data | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test | `infrastructure/claude/mathShell.test.ts` (`commonArgs`), `infrastructure/jobs/ClaudeWork.test.ts`, `application/sources/queries/GetSourceSearchPrompt.test.ts` |
+| A find shows the child neither address nor content before the approval, and the address after it only when the parents allowed it | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test, Review (new views of jobs) | `domain/material/findView.test.ts`, `application/material/queries/ListInbox.test.ts`, `REVIEW.md` |
 | The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
 | Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |
@@ -784,7 +797,7 @@ Planning together:
 
 - Ibis asks with two small forms in the column:
   - how much time the child has on each day until the exam (`days.json`, 0 = no time);
-  - how well the child already knows each topic: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`topicLevels` on the goal).
+  - how well the child already knows each topic without answers: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`ask_self_rating`, saved per topic with a date in `ratings.json`; topics with answers are not asked).
 - Then Ibis spreads the material over the days: new things first, unsure things more often, and at the end mixed with a mock test.
 - The limit set by the parents stays the upper bound.
 
@@ -987,7 +1000,7 @@ Application and infrastructure call these rules. The window never computes them;
 | Item | Its topic | Rule |
 |---|---|---|
 | Word, task, material | its `topicId` (the material through its job) | |
-| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Ratings «kann ich / unsicher / neu» (I can do it / unsure / new) only count for the current topics of the goal (`goalLevels`). |
+| Goal (an exam or a Vorhaben) | its scope `Goal.scope`: `topicIds` (without them the whole subject) and an optional `limit` (see [Goal scope and limit](#goal-scope-and-limit)) | Self-ratings «kann ich / unsicher / neu» (I can do it / unsure / new) belong to the child and the topic, with a date, in `ratings.json`; they count only while the topic has no answers (see [Learning methods](#learning-methods)). |
 | Plan step | its `topicId`, always one of the topics of its goal | `stepTopicOf` |
 | What is practised | the learning area `practiceScope` (`PracticeScope { topicIds, limit? }`): the topic of the step, otherwise the topics of its goal, otherwise the whole subject, always with the goal's resolved limit | If the topic of the step no longer exists, the topics of the goal apply, never silently the whole subject. |
 | Sheet | `sheetTopic`: the one topic its tasks come from now (read from `tasks.json`, `sheetTaskTopics`); if they are all deleted, the topic from the print | |

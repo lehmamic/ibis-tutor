@@ -11,6 +11,7 @@ import { showTaskArgs, ShowTaskCommand } from '../../application/ibis/commands/S
 import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/commands/ShowVariant.ts';
 import { getLearnerArgs, GetLearnerQuery } from '../../application/ibis/queries/GetLearner.ts';
 import { GetPracticeRoundQuery, practiceRoundArgs } from '../../application/ibis/queries/GetPracticeRound.ts';
+import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queries/GetTopicState.ts';
 import { listPracticeTasksArgs, ListPracticeTasksQuery } from '../../application/ibis/queries/ListPracticeTasks.ts';
 import {
   addLearningRecordArgs,
@@ -55,9 +56,16 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'next_round',
-    'What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. Show the items in this order with show_task, or a task as a variant with show_variant.',
+    'What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. Show the items in this order with show_task, or a task as a variant with show_variant. The result: phases (per topic its learning phase: overview = Überblick, not everything practised once, new items come first; consolidate = Festigen, what is due and the stumbling blocks; maintain = Halten, everything secure, only now and then, mixed with other topics) and items, each with its phase. Name the phase to the kid («Heute machen wir den Überblick»).',
     practiceRoundArgs,
     (args) => ibis.send(GetPracticeRoundQuery, { ...own, args }),
+  );
+
+  tool(
+    'get_topic_state',
+    'The learning state of topics: topicId, or all topics of a goalId or stepId. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, due, secure), stumbling blocks, selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).',
+    topicStateArgs,
+    (args) => ibis.send(GetTopicStateQuery, { ...own, args }),
   );
 
   tool(
@@ -125,7 +133,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'add_learning_record',
-    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
+    'Write a learning record when the kid showed an insight you can back with evidence: kind understood (got it now), priorKnowledge (knew it before), misconceptionCorrected (a wrong idea was set right). title: a few words; text: 1 to 3 sentences; evidence: what the kid did or said; implications: what follows for teaching. itemIds: for priorKnowledge after an overview, the wordIds and taskIds the kid got right at the first try (firstTry from get_topic_state); they come less often in later rounds, never not at all. supersedes: the id of an active record this one replaces (LR-0003); nothing is deleted. The app gives the number.',
     addLearningRecordArgs,
     (a) => ibis.send(AddLearningRecordCommand, { ...a, ...own }),
   );

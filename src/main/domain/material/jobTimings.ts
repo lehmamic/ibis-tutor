@@ -15,6 +15,8 @@ const DEFAULT_RANGE: Record<JobKind, { base: DurationRange; perPage: DurationRan
   material: { base: { lowMs: 2 * MINUTE, highMs: 4 * MINUTE }, perPage: { lowMs: 45 * SECOND, highMs: 90 * SECOND } },
   exercises: { base: { lowMs: MINUTE, highMs: 3 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   'worksheet-check': { base: { lowMs: MINUTE, highMs: 2 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
+  'source-search': { base: { lowMs: MINUTE, highMs: 4 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
+  source: { base: { lowMs: 0, highMs: MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   representation: { base: { lowMs: 2 * MINUTE, highMs: 5 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
 };
 

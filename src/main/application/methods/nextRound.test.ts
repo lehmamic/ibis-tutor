@@ -28,17 +28,17 @@ const source = (states: ItemStates = {}) => ({
 });
 
 const ids = (request: Partial<RoundRequest> = {}, states: ItemStates = {}) =>
-  nextRound(source(states), { subjectId: 'fr', count: 10, ...request }).map((item) => item.id);
+  nextRound(source(states), { subjectId: 'fr', count: 10, ...request }).items.map((item) => item.id);
 
-test('a round mixes words and tasks of the subject, easy first', () => {
-  assert.deepEqual(ids(), ['w-1', 'w-2', 't-easy', 'w-b', 't-other', 't-hard']);
-  assert.deepEqual(ids({ count: 2 }), ['w-1', 'w-2']);
+test('a round mixes words and tasks of the subject, takes the topics in turns, easy first in each', () => {
+  assert.deepEqual(ids(), ['w-1', 'w-b', 'w-2', 't-other', 't-easy', 't-hard']);
+  assert.deepEqual(ids({ count: 2 }), ['w-1', 'w-b']);
 });
 
 test('the scope, the kind and a step with flashcards narrow the round', () => {
   assert.deepEqual(ids({ scope: { topicIds: ['tp-b'] } }), ['w-b', 't-other']);
   assert.deepEqual(ids({ only: 'task', scope: { topicIds: ['tp-a'] } }), ['t-easy', 't-hard']);
-  assert.deepEqual(ids({ step: { kind: 'flashcards', focus: [] } }), ['w-1', 'w-2', 'w-b']);
+  assert.deepEqual(ids({ step: { kind: 'flashcards', focus: [] } }), ['w-1', 'w-b', 'w-2']);
 });
 
 test('the focus of a step brings its tasks first and never shortens the round', () => {
@@ -48,7 +48,8 @@ test('the focus of a step brings its tasks first and never shortens the round', 
     const verbs = Array.from({ length: n }, (_, i) => task(`v-${i + 1}`, { topic: 'Verben auf -er' }));
     return { ...s, content: { ...s.content, tasks: [...s.content.tasks, ...verbs] } };
   };
-  const first = (n: number, count: number) => nextRound(withVerbs(n), { ...request, count }).map((item) => item.id);
+  const first = (n: number, count: number) =>
+    nextRound(withVerbs(n), { ...request, count }).items.map((item) => item.id);
   assert.equal(roundHolds(withVerbs(4), request), 10);
   assert.equal(first(4, 8).length, 8);
   assert.deepEqual(first(4, 8).slice(0, 5), ['v-1', 'v-2', 'v-3', 'v-4', 'w-1']);
@@ -67,7 +68,7 @@ test('a missed item comes first, due ones next, and a full round is filled up wi
     't-easy': { box: 1, streak: 0, last: TODAY, missed: true },
     't-hard': { box: 2, streak: 1, last: TODAY },
   };
-  const round = nextRound(source(states), { subjectId: 'fr', scope: { topicIds: ['tp-a'] }, count: 10 });
+  const round = nextRound(source(states), { subjectId: 'fr', scope: { topicIds: ['tp-a'] }, count: 10 }).items;
   assert.deepEqual(
     round.map((item) => [item.id, item.reason, item.method.name]),
     [
@@ -82,11 +83,68 @@ test('a missed item comes first, due ones next, and a full round is filled up wi
 test('each topic brings the items its own method picks', () => {
   const s = source();
   const topics = [topic('tp-a', 'fr', { method: sampleMethod.id }), topic('tp-b')];
-  const round = nextRound({ ...s, topics }, { subjectId: 'fr', count: 4 });
+  const round = nextRound({ ...s, topics }, { subjectId: 'fr', count: 4 }).items;
   assert.deepEqual(new Set(round.map((item) => item.method.name)), new Set(['Letztes zuerst', 'Karteikasten']));
 });
 
 test('a word turns into a task to show and keeps its word id and topic', () => {
-  const [first] = nextRound(source(), { subjectId: 'fr', count: 1 });
+  const [first] = nextRound(source(), { subjectId: 'fr', count: 1 }).items;
   assert.deepEqual([first.kind, first.task.wordId, first.task.topicId], ['word', 'w-1', 'tp-a']);
+});
+
+const SECURE = { box: 5, streak: 0, last: TODAY, counted: TODAY };
+
+test('a round names the learning phase of each topic and of each item', () => {
+  const states: ItemStates = { 'w-b': SECURE, 't-other': SECURE };
+  const round = nextRound(source(states), { subjectId: 'fr', count: 10 });
+  assert.deepEqual(round.phases, [
+    { topicId: 'tp-a', topic: 'tp-a', phase: 'overview', label: 'Überblick' },
+    { topicId: 'tp-b', topic: 'tp-b', phase: 'maintain', label: 'Halten' },
+  ]);
+  assert.equal(round.items.find((i) => i.id === 'w-b')?.phase, 'maintain');
+});
+
+test('a topic chosen alone in the phase Halten is mixed with the other topics of its subject, a goal or step never', () => {
+  const states: ItemStates = { 'w-b': SECURE, 't-other': SECURE };
+  const oneTopic = { topicIds: ['tp-b'] };
+  const alone = nextRound(source(states), { subjectId: 'fr', scope: oneTopic, count: 10, topicAlone: true });
+  assert.deepEqual(
+    new Set(alone.items.map((i) => i.id)),
+    new Set(['w-1', 'w-2', 't-easy', 't-hard', 'w-b', 't-other']),
+  );
+  assert.deepEqual(
+    alone.items.slice(-2).map((i) => i.reason),
+    ['filled up', 'filled up'],
+  );
+  assert.deepEqual(
+    nextRound(source(states), { subjectId: 'fr', scope: oneTopic, count: 10 })
+      .items.map((i) => i.id)
+      .sort(),
+    ['t-other', 'w-b'],
+  );
+  const limited = { topicIds: ['tp-b'], limit: { kinds: ['words' as const] } };
+  assert.deepEqual(
+    nextRound(source(states), { subjectId: 'fr', scope: limited, count: 10, topicAlone: true }).items.map((i) => i.id),
+    ['w-b'],
+  );
+  const stepped = nextRound(source(states), {
+    subjectId: 'fr',
+    scope: oneTopic,
+    step: { kind: 'practice', focus: [] },
+    count: 10,
+    topicAlone: true,
+  });
+  assert.deepEqual(stepped.items.map((i) => i.id).sort(), ['t-other', 'w-b']);
+});
+
+test('prior knowledge and a «kann ich» without answers come later, but still come', () => {
+  const s = source();
+  const round = nextRound(
+    { ...s, known: new Set(['w-1']), ratings: { 'tp-b': { level: 'known', date: TODAY } } },
+    { subjectId: 'fr', count: 10 },
+  );
+  const ids = round.items.map((i) => i.id);
+  assert.ok(ids.indexOf('w-1') > ids.indexOf('w-2'), ids.join());
+  assert.ok(ids.indexOf('w-b') > ids.indexOf('t-hard'), ids.join());
+  assert.equal(ids.length, 6);
 });

@@ -1,4 +1,4 @@
-# ADR-021: Representation templates live in one shared library with versions, and Claude reuses, checks and revises them
+# ADR-023: Representation templates live in one shared library with versions, and Claude reuses, checks and revises them
 
 ## Status
 

@@ -2,7 +2,14 @@ import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
 export type ClaudeCallKind =
-  'avatar' | 'material' | 'exercises' | 'worksheetCheck' | 'sheetDiagnosis' | 'representation' | 'test';
+  | 'avatar'
+  | 'material'
+  | 'exercises'
+  | 'worksheetCheck'
+  | 'sheetDiagnosis'
+  | 'sourceSearch'
+  | 'representation'
+  | 'test';
 
 export type ClaudeEffort = 'low' | 'medium' | 'high';
 

@@ -1,9 +1,10 @@
 import type { PracticeStart } from '../contracts/inputs.ts';
 import type { Graphic, QuestionPart, Task } from './content.ts';
-import type { DayTimes, TopicLevel } from './goals.ts';
+import type { DayTimes } from './goals.ts';
 import type { SubjectId } from './kids.ts';
 import type { TextDiff } from './practice.ts';
 import type { KidScene } from './representations.ts';
+import type { SelfRatingLevel } from './topics.ts';
 import type { MissionParts } from './workspace.ts';
 
 export type TutorStatus = 'starting' | 'thinking' | 'waiting' | 'done' | 'failed';
@@ -63,9 +64,8 @@ export type IbisForm =
     }
   | {
       kind: 'topics';
-      goalId: string;
-      topics: { topic: string; label?: string; level?: TopicLevel }[];
-      answered?: Record<string, TopicLevel>;
+      topics: { topic: string; label?: string; level?: SelfRatingLevel }[];
+      answered?: Record<string, SelfRatingLevel>;
     }
   | {
       kind: 'mission';

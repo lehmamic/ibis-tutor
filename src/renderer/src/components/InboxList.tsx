@@ -11,6 +11,7 @@ import { ListRow } from '../pages/pages.styled.tsx';
 import { ibis, useAdults, useKid } from '../store.tsx';
 import { BatchFiles } from './BatchFiles.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
+import { FindDetails } from './FindDetails.tsx';
 import { Icon, Images, Lock, TriangleAlert } from './Icon.tsx';
 import { JobProgress } from './JobProgress.tsx';
 import { TemplatePair } from './representation/FigureFeedback.tsx';
@@ -59,6 +60,7 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
   const [error, setError] = useState('');
   const [needPassword, setNeedPassword] = useState<null | { retry: () => Promise<void> }>(null);
   const [reviewedJob, setReviewedJob] = useState('');
+  const [kidMayOpen, setKidMayOpen] = useState<Record<string, boolean>>({});
 
   async function act(run: () => Promise<Maybe<unknown>>): Promise<void> {
     const r = await run();
@@ -74,6 +76,7 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
       job.id,
       approve,
       approve && !job.subjectId && name ? { name, color: adults ? '' : SUBJECT_COLORS.teal } : undefined,
+      job.kind === 'source' ? (kidMayOpen[job.id] ?? false) : undefined,
     );
     if (failed(r))
       return /Passwort/.test(r.error) ? setNeedPassword({ retry: () => decide(job, approve) }) : setError(r.error);
@@ -84,9 +87,15 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
 
   // Why the password even when the parents are logged in: the review shows the solutions, and the child may sit here.
   function approve(job: InboxJob): void {
-    if (review || job.id === reviewedJob || !needsReview(job)) return void decide(job, true);
+    const findHidden = job.kind === 'source' && !job.find;
+    if (!findHidden && (review || job.id === reviewedJob || !needsReview(job))) return void decide(job, true);
     setError('');
-    setNeedPassword({ retry: async () => setReviewedJob(job.id) });
+    setNeedPassword({
+      retry: async () => {
+        if (findHidden) await reload();
+        setReviewedJob(job.id);
+      },
+    });
   }
 
   async function withdraw(materialId: string) {
@@ -109,7 +118,7 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
       {jobs.map((job) => (
         <ListRow key={job.id} $columns="1fr auto">
           <Stack $gap="var(--space-1)">
-            <h3>{job.title}</h3>
+            <h3>{job.find?.title ?? job.title}</h3>
             <Muted $small>
               {job.subject || (job.status === 'running' ? 'Fach wird erkannt …' : 'Fach unklar')}
               {topicLabel(job)}
@@ -141,6 +150,14 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
                   onChange={({ id, name }: ComboChoice) => correct(job, id ? { topicId: id } : { topicName: name })}
                 />
               </Row>
+            )}
+            {job.kind === 'source' && (
+              <FindDetails
+                job={job}
+                kidMayOpen={kidMayOpen[job.id] ?? false}
+                onKidMayOpen={(on) => setKidMayOpen({ ...kidMayOpen, [job.id]: on })}
+                onError={setError}
+              />
             )}
             {job.files?.length ? <BatchFiles job={job} files={job.files} act={(run) => void act(run)} /> : null}
             {!job.files?.length && filesOf(job).length > 1 && (

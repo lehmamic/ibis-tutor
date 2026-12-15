@@ -8,7 +8,7 @@ export type MaterialTree = {
     topic: string;
     entries: {
       id: string;
-      source: 'file' | 'text';
+      source: MaterialSource;
       title: string;
       created: string;
       status: JobStatus;
@@ -24,7 +24,7 @@ export type MaterialTree = {
 // Why so few fields: subject, topic, goal, tags and status live in the job (inbox/<job>.json), one place per fact.
 export type MaterialFile = {
   id: string;
-  source: 'file' | 'text';
+  source: MaterialSource;
   files: string[];
   text?: string;
   jobId: string;
@@ -65,7 +65,24 @@ export type SheetMistake = Diagnosis & { question: string; given: string; file?:
 
 export type MaterialFileNote = { file: string; problem?: string };
 
-export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'representation';
+export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation';
+
+export type MaterialSource = 'file' | 'text' | 'web';
+
+export type WebFind = {
+  url: string;
+  title: string;
+  sender: string;
+  reason: string;
+  useFor: string;
+  summary: string;
+  quotes: string[];
+  kidMayOpen: boolean;
+};
+
+export type SourceSearch = { gap: string; url?: string };
+
+export type FindView = Omit<WebFind, 'url'> & { url?: string };
 
 export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'drawing' | 'writing' | 'checking';
 
@@ -109,7 +126,8 @@ export type JobActionsView = {
   openForParents: boolean;
 };
 
-export type InboxJob = Job & {
+export type InboxJob = Omit<Job, 'find'> & {
+  find?: FindView;
   newSubject: string;
   actions: JobActionsView;
   progress?: JobProgressView;
@@ -173,6 +191,9 @@ export type Job = {
   error?: string;
   run?: JobRun;
   timing?: JobTiming;
+  find?: WebFind;
+  search?: SourceSearch;
+  found?: number;
 };
 
 export type JobEndNoteView = { kidId: string; jobId: string; kind: JobKind; outcome: 'done' | 'failed' };

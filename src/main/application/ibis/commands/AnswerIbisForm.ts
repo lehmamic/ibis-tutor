@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 import type { IbisFormAnswer } from '../../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../../shared/views/ibis.ts';
+import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { saveDayTimes } from '../../goals/dayTimes.ts';
-import { rateTopicLevels } from '../../goals/topicLevels.ts';
 import { kidId } from '../../schemas.ts';
 import { saveMission } from '../../workspace/saveMission.ts';
 import { daysReply, type FormReply, missionReply, topicsReply } from '../forms.ts';
@@ -44,8 +44,10 @@ export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true>
       return { answered, ...daysReply(form, answered) };
     }
     if (answer.kind === 'topics' && form.kind === 'topics') {
-      const saved = await rateTopicLevels(this.deps, kidId, answer.goalId, answer.levels);
       const all = (await this.deps.topics.read(kidId)).list();
+      const asked = form.topics.map((t) => canonical(all, t.topic)?.id ?? t.topic);
+      const ratings = await this.deps.ratings.load(kidId);
+      const saved = ratings.rate(answer.levels, this.deps.clock.today(), all, asked);
       return { answered: saved, ...topicsReply(form, saved, all) };
     }
     if (answer.kind === 'mission' && form.kind === 'mission') {

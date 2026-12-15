@@ -29,6 +29,7 @@ export type ExercisesPrompt = {
   stumblingBlocks: string[];
   words: [string, string][];
   earlierTasks: QuestionPart[][];
+  sources: { title: string; summary: string }[];
 };
 
 export type SheetToRead = {
@@ -55,6 +56,16 @@ export type RevisionPrompt = {
   material: string[];
 };
 
+export type SourceSearchPrompt = {
+  subject: string;
+  topic?: string;
+  grade?: string;
+  book?: string;
+  gap: string;
+  url?: string;
+  avoid: string[];
+};
+
 export type JobListener = {
   signal: AbortSignal;
   record(activity: JobActivity): Promise<void>;
@@ -70,6 +81,7 @@ export interface IClaudeWork {
   readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData>;
   diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData>;
   reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData>;
+  searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
   drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;
 }

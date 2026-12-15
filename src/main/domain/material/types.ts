@@ -6,7 +6,7 @@ import type { JobActions } from './jobActions.ts';
 
 export type MaterialFile = {
   id: string;
-  source: 'file' | 'text';
+  source: MaterialSource;
   files: string[];
   text?: string;
   jobId: string;
@@ -29,7 +29,7 @@ export type MaterialTree = {
     topic: string;
     entries: {
       id: string;
-      source: 'file' | 'text';
+      source: MaterialSource;
       title: string;
       created: string;
       status: JobStatus;
@@ -66,7 +66,24 @@ export type SheetMistake = Diagnosis & { question: string; given: string; file?:
 
 export type MaterialFileNote = { file: string; problem?: string };
 
-export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'representation';
+export type JobKind = 'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation';
+
+export type MaterialSource = 'file' | 'text' | 'web';
+
+export type WebFind = {
+  url: string;
+  title: string;
+  sender: string;
+  reason: string;
+  useFor: string;
+  summary: string;
+  quotes: string[];
+  kidMayOpen: boolean;
+};
+
+export type SourceSearch = { gap: string; url?: string };
+
+export type FindView = Omit<WebFind, 'url'> & { url?: string };
 
 export type JobStep = 'starting' | 'reading' | 'checkingMath' | 'drawing' | 'writing' | 'checking';
 
@@ -99,7 +116,8 @@ export type JobTiming = {
   finishedAt: string;
 };
 
-export type InboxJob = Job & {
+export type InboxJob = Omit<Job, 'find'> & {
+  find?: FindView;
   newSubject: string;
   actions: JobActions;
   progress?: JobProgressView;
@@ -161,4 +179,7 @@ export type Job = {
   error?: string;
   run?: JobRun;
   timing?: JobTiming;
+  find?: WebFind;
+  search?: SourceSearch;
+  found?: number;
 };

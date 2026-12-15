@@ -13,6 +13,7 @@ import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
 import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
+import type { ISourceNotesRepository } from '../abstractions/ISourceNotesRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
 import type { IWorksheetRepository } from '../abstractions/IWorksheetRepository.ts';
@@ -33,6 +34,7 @@ export type JobDeps = {
   images: Pick<IFigureImages, 'crop'>;
   profiles: Pick<IProfileRepository, 'read'>;
   sessions: Pick<ISessionRepository, 'recent'>;
+  sources: ISourceNotesRepository;
   mode: IAppMode;
   clock: IClock;
   ids: IIdGenerator;

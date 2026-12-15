@@ -61,6 +61,7 @@ export {
   Layers,
   Library,
   Lightbulb,
+  Link,
   LoaderCircle,
   Lock,
   Merge,

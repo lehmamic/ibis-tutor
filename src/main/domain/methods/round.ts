@@ -1,29 +1,87 @@
-import type { MethodItems } from './itemGroups.ts';
-import type { ItemStates, RoundPick } from './types.ts';
+import type { TopicItems } from './itemGroups.ts';
+import { type LearningPhase, topicPhase } from './phase.ts';
+import type { ItemStates, MethodSummary, RoundPick } from './types.ts';
 
-export type RoundEntry = RoundPick & { method: { id: string; name: string } };
+export type RoundEntry = RoundPick & { method: { id: string; name: string }; phase: LearningPhase; topicId?: string };
 
 export type RoundAsk = {
   today: string;
   count: number;
   recent?: readonly string[];
   focused?: ReadonlySet<string>;
+  known?: ReadonlySet<string>;
+  ratedKnown?: ReadonlySet<string>;
 };
 
-export const REPEAT_GAP = 3;
+export type TopicPhase = { group: TopicItems; phase: LearningPhase; summary: MethodSummary };
 
-export function buildRound(groups: readonly MethodItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
-  const picks = groups.map(({ method, items }) =>
-    method
-      .next(items, states, { today: ask.today, count: items.length })
-      .map((pick): RoundEntry => ({ ...pick, method: { id: method.id, name: method.name } })),
-  );
-  return withGap(wantedFirst(inTurns(picks), ask.focused), ask.recent ?? []).slice(0, ask.count);
+export const REPEAT_GAP = 3;
+export const OVERVIEW_MISTAKE_EVERY = 3;
+
+export const topicPhases = (groups: readonly TopicItems[], states: ItemStates, today: string): TopicPhase[] =>
+  groups.map((group) => {
+    const summary = group.method.summary(group.items, states, today);
+    return { group, phase: topicPhase(summary), summary };
+  });
+
+export function buildRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
+  const known = ask.known ?? new Set<string>();
+  const later = new Set<string>();
+  const turns = topicPhases(groups, states, ask.today).map(({ group, phase, summary }) => {
+    const { method, items, topic } = group;
+    const picks = knownLater(method.next(items, states, { today: ask.today, count: items.length }), known);
+    const entries = (phase === 'overview' ? overviewOrder(picks) : picks).map((pick): RoundEntry => ({
+      ...pick,
+      method: { id: method.id, name: method.name },
+      phase,
+      ...(topic ? { topicId: topic.id } : {}),
+    }));
+    if (topic && !summary.practised && ask.ratedKnown?.has(topic.id)) entries.forEach((e) => later.add(e.id));
+    return entries;
+  });
+  return withGap(wantedFirst(inTurns(turns), ask.focused, later), ask.recent ?? []).slice(0, ask.count);
+}
+
+// Why a missed item only now and then: the overview comes first, so the whole topic is seen once soon.
+function overviewOrder(picks: readonly RoundPick[]): RoundPick[] {
+  const fresh = picks.filter((p) => p.reason === 'never practised');
+  const missed = picks.filter((p) => p.reason === 'again after a mistake');
+  const rest = picks.filter((p) => p.reason !== 'never practised' && p.reason !== 'again after a mistake');
+  const order: RoundPick[] = [];
+  let next = 0;
+  fresh.forEach((pick, i) => {
+    order.push(pick);
+    if ((i + 1) % OVERVIEW_MISTAKE_EVERY === 0 && next < missed.length) order.push(missed[next++]);
+  });
+  return [...order, ...missed.slice(next), ...rest];
+}
+
+// Why after the others of the same reason and never dropped: prior knowledge comes less often, but not never.
+function knownLater(picks: readonly RoundPick[], known: ReadonlySet<string>): RoundPick[] {
+  const lastOther = new Map<string, number>();
+  picks.forEach((p, i) => {
+    if (!known.has(p.id)) lastOther.set(p.reason, i);
+  });
+  const waiting = new Map<string, RoundPick[]>();
+  const order: RoundPick[] = [];
+  picks.forEach((p, i) => {
+    const holdUntil = lastOther.get(p.reason) ?? -1;
+    if (known.has(p.id) && holdUntil > i) waiting.set(p.reason, [...(waiting.get(p.reason) ?? []), p]);
+    else order.push(p);
+    if (!known.has(p.id) && holdUntil === i) order.push(...(waiting.get(p.reason) ?? []));
+  });
+  return order;
 }
 
 // Why filled-up items stay last even in the focus: else the same few focused items would come first in every round.
-function wantedFirst(entries: readonly RoundEntry[], focused: ReadonlySet<string> = new Set()): RoundEntry[] {
-  const turn = (e: RoundEntry) => (e.reason === 'filled up' ? 2 : 0) + (focused.has(e.id) ? 0 : 1);
+// Why a topic rated «kann ich» without answers waits: the self-rating counts until the first answers show more.
+function wantedFirst(
+  entries: readonly RoundEntry[],
+  focused: ReadonlySet<string> = new Set(),
+  later: ReadonlySet<string> = new Set(),
+): RoundEntry[] {
+  const turn = (e: RoundEntry) =>
+    (e.reason === 'filled up' ? 4 : later.has(e.id) ? 2 : 0) + (focused.has(e.id) ? 0 : 1);
   return [...entries].sort((a, b) => turn(a) - turn(b));
 }
 

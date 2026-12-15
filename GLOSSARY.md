@@ -36,8 +36,8 @@ The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**.
 **Sicher** (`secure`):
 Known right at the first try, again and again over several days. In the **Karteikasten** it is the fifth compartment.
 
-**Selbsteinschätzung** (`topic level`):
-What the child says about a **Thema**: «kann ich», «unsicher» or «neu». It stands next to the **Lernstand** and does not replace it.
+**Selbsteinschätzung** (`self-rating`):
+What the child says about a **Thema**: «kann ich», «unsicher» or «neu», with a date (`ratings.json`). It counts only while the **Thema** has no answers; afterwards it stands next to the **Lernstand** for comparison and does not replace it.
 
 **Fehler-Etikett** (`mistake tag`):
 The name of a kind of mistake on one answer. In maths it comes from a fixed list, such as «Übertrag» or «Stellenwert».
@@ -85,7 +85,10 @@ _Avoid_: Prüfung alone (that is an exam)
 Approved **Material** with one line that says what it is good for.
 
 **Fund** (`find`):
-A page from the internet that waits for the **Freigabe**.
+A page from the internet that the source-search job found or the parents added; it waits for the **Freigabe** and is then a **Quelle**.
+
+**Quellensuche** (`source-search`):
+The background job that searches the internet for at most three **Funde** for one **Lücke** (ADR-021).
 
 **Lücke** (`gap`):
 Something to learn that has no **Quelle** yet.
@@ -155,10 +158,17 @@ One of the five compartments, with a rest of 0, 1, 3, 7 and 14 days. Three times
 _Avoid_: **Fach** alone, when the school subject could be meant
 
 **Lernphase** (`phase`):
-Where a **Lernplan** stands: **Überblick**, Festigen or Halten.
+Where a **Thema** stands, computed from the **Lernstand** and never stored: **Überblick**, **Festigen** or **Halten**.
 
 **Überblick** (`overview`):
-Every **Lerninhalt** once; it also shows where the child stands.
+Every **Lerninhalt** once; it also shows where the child stands. A **Thema** is in it while one **Lerninhalt** was never practised.
+
+**Festigen** (`consolidate`):
+Every **Lerninhalt** was practised once; now what is due and the stumbling blocks come.
+
+**Halten** (`maintain`):
+Every **Lerninhalt** is **Sicher**; it comes only now and then, mixed with other **Themen** of the **Fach**.
+
 
 **Schlussdurchgang** (`final round`):
 The whole **Umfang** once more, shortly before the **Prüfung**.

@@ -130,6 +130,14 @@ export function eventText(event: DomainEvent): string | undefined {
       return `Kid asked for new exercises for topic ${e.topicId} (job ${e.jobId}).`;
     case 'MaterialApproved':
       return `${e.by === 'learner' ? 'The learner approved' : 'The parents approved'} material "${e.title}" (${e.subject}): ${e.tasks} tasks and ${e.words} words can be practised now.`;
+    case 'SourcesFound':
+      return e.count
+        ? `The ${e.byParents ? 'page the parents suggested' : `web search for subject ${e.subject}${e.topicId ? ', topic ' + e.topicId : ''}`} found ${e.count} source(s). They wait for the parents' approval; do not use them before.`
+        : `The ${e.byParents ? 'page the parents suggested gave no usable source' : `web search for subject ${e.subject}${e.topicId ? ', topic ' + e.topicId : ''} found no good source`}. Tell the kid the parents can bring material.`;
+    case 'SourceApproved':
+      return `${e.by === 'learner' ? 'The learner took over' : 'The parents approved'} the web source "${e.title.slice(0, 60)}" (${e.materialId}, subject ${e.subject}${e.topicId ? ', topic ' + e.topicId : ''}). Its summary is in list_sources; explain and make exercises from it in your own words.`;
+    case 'SourceRejected':
+      return `The parents said no to a web source for subject ${e.subject}${e.topicId ? ', topic ' + e.topicId : ''}. Do not use it.`;
     case 'MaterialNotForGoal':
       // Why: action first, names cut short, because an event holds only 300 characters.
       return `Ask the kid whether goal ${e.goalId} should practise topic ${e.topicId} ("${e.topicName.slice(0, 40)}") too (update_goal topicIds): material "${e.title.slice(0, 40)}" is for the goal, but its topic is not one of the goal's topics.`;
