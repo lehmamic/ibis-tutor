@@ -9,6 +9,7 @@ export type AppSettings = {
   updates?: UpdateSettings;
   adultProfile?: string;
   sourceSearch?: boolean;
+  rewards?: boolean;
   amounts?: AmountChanges;
 };
 
@@ -25,6 +26,7 @@ export interface ISettings {
   theme(): AppTheme;
   weekStart(): WeekStart;
   sourceSearch(): boolean;
+  rewards(): boolean;
   amounts(): AmountChanges;
   save(change: SettingsChange): Promise<AppSettings>;
   modeIn(folder: string): Promise<AppMode | null>;

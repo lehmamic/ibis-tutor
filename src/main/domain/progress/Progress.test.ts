@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  ALL_RIGHT_BADGE,
-  dayBefore,
-  Progress,
-  type ProgressProps,
-  REMEMBERED_SESSIONS,
-  WEEK_BADGE,
-} from './Progress.ts';
+import { ALL_RIGHT_BADGE, BLOCK_BADGE, EXAM_BADGE, TOPIC_BADGE, WEEK_BADGE, WORDS_BADGE } from './badges.ts';
+import { dayBefore, Progress, type ProgressProps, REMEMBERED_SESSIONS } from './Progress.ts';
+import { MAX_SESSION_STARS } from './rewards.ts';
 
 const fresh = (over = {}) =>
   Progress.restore<ProgressProps>('kim', {
@@ -39,7 +34,7 @@ test('the streak: the same day keeps it, the next day adds one, a gap starts aga
   assert.equal(p.state.streak, 1);
 });
 
-test('a session brings 0 to 500 stars', () => {
+test('a session brings 0 stars at least and the cap at most', () => {
   const p = fresh({ stars: 100 });
   p.record(session(-50), '2026-12-07');
   assert.equal(p.state.stars, 100);
@@ -48,9 +43,9 @@ test('a session brings 0 to 500 stars', () => {
   p.record(session('lots'), '2026-12-07');
   assert.equal(p.state.stars, 100);
   p.record(session(9999), '2026-12-07');
-  assert.equal(p.state.stars, 600);
+  assert.equal(p.state.stars, 100 + MAX_SESSION_STARS);
   p.record(session(23), '2026-12-07');
-  assert.equal(p.state.stars, 623);
+  assert.equal(p.state.stars, 123 + MAX_SESSION_STARS);
 });
 
 test('the week badge comes once, after 7 days in a row', () => {
@@ -106,4 +101,54 @@ test('a profile without counted sessions (an older file) starts the list', () =>
   assert.ok(!p.hasCounted('run-1'));
   p.record(session(15), '2026-12-07', 'run-1');
   assert.deepEqual(p.state.countedSessions, ['run-1']);
+});
+
+test('learning badges come once each: secure words, a secured topic, a block beaten, an exam prepared', () => {
+  const p = fresh();
+  p.record(session(1), '2026-12-07', undefined, { secureWords: 9, securedTopics: [], overcomeBlocks: [] });
+  assert.deepEqual(p.state.badges, []);
+  p.record(session(1), '2026-12-07', undefined, {
+    secureWords: 10,
+    securedTopics: ['tp-a'],
+    overcomeBlocks: ['Zehnerübergang'],
+    examPrepared: true,
+  });
+  p.record(session(1), '2026-12-07', undefined, {
+    secureWords: 12,
+    securedTopics: ['tp-a'],
+    overcomeBlocks: ['Brüche'],
+    examPrepared: true,
+  });
+  assert.deepEqual(p.state.badges, [WORDS_BADGE, TOPIC_BADGE, BLOCK_BADGE, EXAM_BADGE]);
+  assert.deepEqual(p.state.overcomeBlocks, ['Zehnerübergang', 'Brüche']);
+  assert.deepEqual(p.state.securedTopics, ['tp-a']);
+});
+
+test('a topic secured before pays no more, and an older profile without secured topics starts the list', () => {
+  const p = fresh({ securedTopics: 'broken' as unknown as string[] });
+  assert.deepEqual(p.firstSecured(['tp-a', 'tp-a', 'tp-b']), ['tp-a', 'tp-b']);
+  p.record(session(1), '2026-12-07', undefined, { securedTopics: ['tp-a'] });
+  assert.deepEqual(p.firstSecured(['tp-a', 'tp-b']), ['tp-b']);
+  assert.deepEqual(p.state.securedTopics, ['tp-a']);
+});
+
+test('a block beaten before counts no more, and an older profile without blocks starts the list', () => {
+  const p = fresh({ overcomeBlocks: 'broken' as unknown as string[] });
+  assert.deepEqual(p.overcome(['a', 'a', 'b']), ['a', 'b']);
+  p.record(session(1), '2026-12-07', undefined, { overcomeBlocks: ['a'] });
+  assert.deepEqual(p.overcome(['a', 'b']), ['b']);
+});
+
+test('the level comes from the stars and never sinks below the floor', () => {
+  assert.deepEqual(fresh({ stars: 820 }).level, { level: 4, rest: 40, next: 420 });
+  assert.equal(fresh({ stars: 820, levelFloor: 6 }).level.level, 6);
+});
+
+test('stars won after the floor was set fill the bar from the floor', () => {
+  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21, levelFloorStars: 8000 }).level, {
+    level: 21,
+    rest: 100,
+    next: 1780,
+  });
+  assert.deepEqual(fresh({ stars: 8100, levelFloor: 21 }).level, { level: 21, rest: 100, next: 1780 });
 });

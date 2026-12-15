@@ -147,6 +147,13 @@ export class GoalBook extends Entity {
     );
   }
 
+  isPrepared(goalId: string | undefined, today: string): boolean {
+    const goal = this.goal(goalId);
+    if (!goal?.isActive || goal.kind !== 'exam' || !goal.targetDate || today > goal.targetDate) return false;
+    const steps = this.#steps.filter((s) => s.goalId === goalId);
+    return steps.length > 0 && steps.every((s) => s.status === 'done');
+  }
+
   finishIfDone(goalId: string | undefined): void {
     const goal = this.goal(goalId);
     if (!goal || !goal.isActive || goal.kind !== 'topic') return;

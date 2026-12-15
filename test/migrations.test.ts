@@ -1270,3 +1270,68 @@ test('v15: the one photo of a returned worksheet becomes the first page of «sca
   await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(sheet('ws-1.json'), 'utf8'), first, 'a second run changes nothing');
 });
+
+test('v16: stars stay, the level never sinks below the old one, blocks beaten before are known', async () => {
+  const home = await tempDir('v16');
+  const kid = (name: string, file: string) => path.join(home, 'kids', name, file);
+  const read = async (name: string) => JSON.parse(await fs.readFile(kid(name, 'profile.json'), 'utf8'));
+  await write(path.join(home, 'version.json'), { format: 15, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kid('kim', 'profile.json'), { id: 'kim', stars: 8000, badges: ['Alles richtig'] });
+  await write(kid('lea', 'profile.json'), { id: 'lea', stars: 820, badges: [] });
+  await write(kid('lea', 'learning.json'), { 't-1': { box: 3 }, 't-2': { box: 4 }, 't-3': { box: 1 } });
+  const wrong = (tag: string, taskId: string) => ({ tag, taskId, correct: false });
+  await write(kid('lea', 'sessions/2026-12-01.json'), { tasks: [wrong('Zehner', 't-1'), wrong('Zehner', 't-2')] });
+  await write(kid('lea', 'sessions/2026-12-02.json'), { tasks: [wrong('Brüche', 't-3'), wrong('Brüche', 't-3')] });
+  await write(kid('lea', 'sessions/broken.json'), '{ not json');
+  await write(kid('max', 'profile.json'), '{ not json');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 16), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 16);
+  const kim = await read('kim');
+  assert.deepEqual([kim.stars, kim.levelFloor, kim.levelFloorStars, kim.badges], [8000, 21, 8000, ['Alles richtig']]);
+  const lea = await read('lea');
+  assert.deepEqual(
+    [lea.stars, lea.levelFloor, lea.levelFloorStars, lea.overcomeBlocks],
+    [820, undefined, undefined, ['Zehner']],
+  );
+  assert.equal(await fs.readFile(kid('max', 'profile.json'), 'utf8'), '{ not json');
+
+  await write(kid('kim', 'profile.json'), { ...kim, stars: 8500, levelFloor: 25 });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
+  const again = await read('kim');
+  assert.deepEqual([again.levelFloor, again.levelFloorStars], [25, 8000], 'a second run keeps the floor and its stars');
+  assert.deepEqual((await read('lea')).overcomeBlocks, ['Zehner']);
+});
+
+test('v16: a card that fell back before the update keeps the highest box its right answers can have reached', async () => {
+  const home = await tempDir('v16-tops');
+  const kid = (file: string) => path.join(home, 'kids', 'mia', file);
+  const right = (wordId: string) => ({ wordId, correct: true });
+  await write(path.join(home, 'version.json'), { format: 15, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kid('profile.json'), { id: 'mia', stars: 0, badges: [] });
+  await write(kid('learning.json'), {
+    'w-1': { box: 1, streak: 0, last: '2026-12-02' },
+    'w-2': { box: 2, streak: 0, last: '2026-12-02' },
+    'w-3': { box: 1, streak: 0, last: '2026-12-02', top: 4 },
+    'w-4': 'broken',
+  });
+  await write(kid('sessions/2026-12-01.json'), {
+    tasks: [...Array.from({ length: 7 }, () => right('w-1')), right('w-2'), right('w-2'), right('w-2'), right('w-3')],
+  });
+  await write(kid('sessions/2026-12-02.json'), { tasks: [{ wordId: 'w-1', correct: false }] });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 16), log: quiet });
+  assert.equal(report.failed, undefined);
+  const expected = {
+    'w-1': { box: 1, streak: 0, last: '2026-12-02', top: 3 },
+    'w-2': { box: 2, streak: 0, last: '2026-12-02' },
+    'w-3': { box: 1, streak: 0, last: '2026-12-02', top: 4 },
+    'w-4': 'broken',
+  };
+  const states = async () => JSON.parse(await fs.readFile(kid('learning.json'), 'utf8'));
+  assert.deepEqual(await states(), expected);
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(await states(), expected, 'a second run changes nothing');
+});

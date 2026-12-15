@@ -8,10 +8,10 @@ import { ArrowRight, Check, Icon, Lightbulb, Send, Star, Timer, X } from '../com
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
+import { Difficulty, RewardParts } from '../components/Rewards.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
-import { goTo, ibis, useIbisView, useKid } from '../store.tsx';
-import { LevelBoxes } from './pages.styled.tsx';
+import { goTo, ibis, useIbisView, useKid, useRewards } from '../store.tsx';
 import {
   ACCENTS,
   Accents,
@@ -83,6 +83,7 @@ function NoSession() {
 
 function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void }) {
   const { profile } = useKid();
+  const rewards = useRewards();
   const [retryError, setRetryError] = useState('');
   const busy = view.status === 'starting' || view.status === 'thinking';
   return (
@@ -96,7 +97,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         </h1>
         <Row>
           {view.mode === 'test' && view.status !== 'done' && view.startedAt && <Clock since={view.startedAt} />}
-          {view.mode !== 'test' && (
+          {view.mode !== 'test' && rewards && (
             <strong style={{ color: 'var(--orange)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
               <Icon of={Star} size={18} /> {view.stars}
             </strong>
@@ -235,13 +236,7 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
     <Sheet>
       <Spread>
         <Eyebrow>{task.topic}</Eyebrow>
-        {task.level > 0 && (
-          <LevelBoxes title={'Stufe ' + task.level}>
-            {[1, 2, 3, 4, 5].map((k) => (
-              <i key={k} data-on={k <= task.level} />
-            ))}
-          </LevelBoxes>
-        )}
+        {task.level > 0 && <Difficulty level={task.level} />}
       </Spread>
       <QuestionText>
         {task.question.map((part, i) =>
@@ -391,6 +386,7 @@ function choiceMark(task: TutorTaskView, choice: string): 'right' | 'wrong' | un
 }
 
 function End({ view }: { view: TutorView }) {
+  const rewards = useRewards();
   const right = view.results.filter(Boolean).length;
   return (
     <Sheet>
@@ -403,9 +399,14 @@ function End({ view }: { view: TutorView }) {
           </h2>
         </div>
       </Row>
-      <p style={{ color: 'var(--orange)', fontWeight: 700 }}>
-        <Icon of={Star} size={18} /> +{view.stars} Sterne
-      </p>
+      {rewards && (
+        <>
+          <p style={{ color: 'var(--orange)', fontWeight: 700 }}>
+            <Icon of={Star} size={18} /> +{view.stars} Sterne
+          </p>
+          {view.reward && <RewardParts parts={view.reward} />}
+        </>
+      )}
       {view.summary && <Muted>{view.summary}</Muted>}
       {view.review && (
         <Stack $gap="6px">

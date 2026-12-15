@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { photoAnswer, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { STARS } from '../../../domain/progress/rewards.ts';
 import { ClarifyWorksheetItemCommand } from './ClarifyWorksheetItem.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 import { RecordWorksheetCheckCommand } from './RecordWorksheetCheck.ts';
@@ -50,6 +51,6 @@ test('a clarified item is counted by the session, and a failed clarify leaves th
   const [session] = w.record.sessions;
   assert.deepEqual(
     [session.total, session.correct, session.stars],
-    [count!.total + 2, count!.right + 1, before.stars + 15],
+    [count!.total + 2, count!.right + 1, before.stars + STARS.firstTry],
   );
 });

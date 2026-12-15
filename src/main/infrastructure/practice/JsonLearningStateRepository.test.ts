@@ -23,5 +23,5 @@ test('learning states change only inside a unit of work and are saved on commit'
   assert.equal((await storage.readKidFile(KID, 'learning.json', {})).a.streak, 0, 'nothing written before commit');
   await repo.commit(KID);
   repo.end(KID);
-  assert.deepEqual((await repo.read(KID)).states, { a: { box: 1, streak: 1, last: '2026-12-07' } });
+  assert.deepEqual((await repo.read(KID)).states, { a: { box: 1, streak: 1, last: '2026-12-07', top: 2 } });
 });

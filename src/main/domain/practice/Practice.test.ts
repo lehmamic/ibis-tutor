@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { answerStars } from '../progress/rewards.ts';
 import { ROUND_ITEMS, SESSION_ITEMS_MAX } from './amounts.ts';
 import { WRITE_SOMETHING } from './checkAnswer.ts';
-import { mistakeTag, Practice, starsFor } from './Practice.ts';
+import { mistakeTag, Practice } from './Practice.ts';
 import type { PracticeInfo, PracticeTask } from './types.ts';
 
 const task = (id: string, over: Partial<PracticeTask> = {}): PracticeTask => ({
@@ -36,8 +37,7 @@ test('tries per way: alone 2, with Ibis 3, in a practice test 1', () => {
   assert.equal(Practice.withIbis('kim', info('test')).tries, 1);
 });
 
-test('stars: 15 on the first try, 8 on the second, none after', () => {
-  assert.deepEqual([1, 2, 3].map(starsFor), [15, 8, 0]);
+test('stars come from the try that was right, none after the last try', () => {
   const p = alone([task('a'), task('b'), task('c')]);
   p.answer('la mère');
   p.next();
@@ -46,7 +46,8 @@ test('stars: 15 on the first try, 8 on the second, none after', () => {
   p.next();
   p.answer('x');
   p.answer('y');
-  assert.equal(p.stars, 23);
+  assert.equal(p.stars, answerStars(1) + answerStars(2));
+  assert.deepEqual(p.answerCounts, { firstTry: 1, secondTry: 1 });
   assert.deepEqual(
     p.over.map((r) => r.attempts.length),
     [1, 2, 2],
@@ -101,7 +102,7 @@ test('a small form slip on the first try is right: full stars, the form tag stay
   p.answer('la mère');
   assert.ok(!p.next());
   const s = p.toSession('2026-12-07')!;
-  assert.equal(s.stars, 30);
+  assert.equal(s.stars, 2 * answerStars(1));
   assert.deepEqual(
     s.tasks.map((t) => [t.correct, t.tag]),
     [

@@ -44,5 +44,5 @@ export type PlanView = {
   calendar: PlanDayView[];
   level: number;
   rest: number;
-  starsPerLevel: number;
+  levelStars: number;
 };

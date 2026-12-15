@@ -607,6 +607,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | One learning state per child and item; a second finish or check counts nothing twice | ADR-017 | Other test | `domain/methods/LearningStates.test.ts`, `application/practice/commands/FinishPractice.test.ts` |
 | A new learning method passes through practice, `next_round` and worksheets without changing them | ADR-018 | Other test | `test/methods.test.ts` |
 | Items are chosen only by `nextRound`, states changed only by `recordAnswers` | ADR-017, ADR-018 | Review | `REVIEW.md` |
+| Star, level and badge rules live only in `domain/progress` and meet the simulated targets | [Rewards](rewards.md) | Other test (simulation), Review (rules elsewhere) | `domain/progress/rewardSimulation.test.ts`, `REVIEW.md` |
 | One mission per subject; the frame is not stored twice | ADR-012 | Other test | `application/workspace/commands/SetMission.test.ts` and its neighbours |
 | Figures are templates of safe blocks; no free SVG from Claude | ADR-015 | Other test | `domain/representations/*.test.ts`, `test/representationExamples.test.ts` |
 | A maths task or variant from Claude without a valid `check` is refused | ADR-019 | Other test | `domain/content/mathContent.test.ts`, `domain/content/variant.test.ts`, `domain/material/cleanResult.test.ts` |

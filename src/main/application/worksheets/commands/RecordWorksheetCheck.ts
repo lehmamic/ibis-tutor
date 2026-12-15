@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { CheckCount } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { recordAnswers } from '../../methods/recordAnswers.ts';
+import { learnAndReward } from '../../methods/learnAndReward.ts';
 import { kidId } from '../../schemas.ts';
 import { SHEET_ID } from '../sheetSchemas.ts';
 import { stepForSheet } from '../stepForSheet.ts';
@@ -50,11 +50,18 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
     }
     const topic = sheetTopic(topics, sheet.state, tasks);
     const session = sheet.session(items, this.deps.clock.now(), topic?.id);
-    const file = this.deps.sessions.add(kidId, session);
-    (await this.deps.progress.load(kidId)).record(session, this.deps.clock.today());
-    await recordAnswers(this.deps, kidId, content, session.tasks, sheetId);
-    const count = sheet.recordCheck(items, file, matched);
+    const today = this.deps.clock.today();
     const step = sheet.state.stepId ? goals.step(sheet.state.stepId) : undefined;
+    const { reward, facts } = await learnAndReward(this.deps, kidId, content, {
+      tasks: session.tasks,
+      session: sheetId,
+      firstTry: session.correct,
+      secondTry: 0,
+      stepsDone: step?.isOpen ? 1 : 0,
+    });
+    const counted = { ...session, stars: reward.total };
+    const file = this.deps.sessions.add(kidId, counted);
+    const count = sheet.recordCheck(items, file, matched);
     if (step) {
       step.update(
         { status: 'done', result: { right: count.right, total: count.total, worksheetId: sheetId } },
@@ -62,6 +69,10 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
       );
       goals.finishIfDone(step.goalId);
     }
+    (await this.deps.progress.load(kidId)).record(counted, today, undefined, {
+      ...facts,
+      examPrepared: !!step && goals.isPrepared(step.goalId, today),
+    });
     return count;
   }
 }

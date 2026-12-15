@@ -37,6 +37,7 @@ export type SettingsView = {
   theme: AppTheme;
   weekStart: WeekStart;
   sourceSearch: boolean;
+  rewards: boolean;
   amounts: AmountsView;
   version: string;
   adultProfile: string | null;

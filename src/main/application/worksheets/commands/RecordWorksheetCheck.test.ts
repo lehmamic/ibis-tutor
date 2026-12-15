@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { photoAnswer, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { STARS } from '../../../domain/progress/rewards.ts';
 import { ClarifyWorksheetItemCommand } from './ClarifyWorksheetItem.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 import { RecordWorksheetCheckCommand } from './RecordWorksheetCheck.ts';
@@ -24,7 +25,7 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
   const step = (await w.goals.read(KID)).step('s-1')!.state;
   assert.equal(step.status, 'done');
   assert.deepEqual(step.result, { right: count!.right, total: count!.total, worksheetId: sheet.id });
-  assert.equal(w.progress.profile.stars, count!.right * 15);
+  assert.equal(w.progress.profile.stars, count!.right * STARS.firstTry + STARS.step);
   assert.ok(raised().includes('WorksheetChecked'));
   assert.equal(
     await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer }),
@@ -37,7 +38,7 @@ test('a checked free sheet ticks off its step, counts the stars, and a clarified
     await mediator.send(ClarifyWorksheetItemCommand, { kidId: KID, worksheetId: sheet.id, n: 1, correct: true }),
     'Task 1 counts as right now.',
   );
-  assert.equal(w.progress.profile.stars, (count!.right + 1) * 15);
+  assert.equal(w.progress.profile.stars, (count!.right + 1) * STARS.firstTry + STARS.step);
   const [session] = w.record.sessions;
   assert.deepEqual([session.total, session.correct], [count!.total + 1, count!.right + 1]);
   await assert.rejects(
@@ -88,7 +89,7 @@ test('the sheet judges what Claude read and trusts no verdict sent along', async
   const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
   assert.equal(count?.right, 0);
   assert.ok(ws.worksheets.files.get(sheet.id)!.check!.every((item) => item.correct === false && item.tag !== 'gut'));
-  assert.equal(w.progress.profile.stars ?? 0, 0);
+  assert.equal(w.progress.profile.stars, STARS.step, 'no star for a wrong answer, but the step is done');
 });
 
 test('a photo of another sheet fails with a message for the kid and saves nothing', async () => {

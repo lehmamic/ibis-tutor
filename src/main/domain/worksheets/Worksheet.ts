@@ -7,8 +7,8 @@ import type { Session, SessionTask } from '../kids/types.ts';
 import { checkNumber, type CheckResult, checkWord, simplify } from '../practice/checkAnswer.ts';
 import { ANSWER_LENGTH, checkTaskAnswer } from '../practice/checkTaskAnswer.ts';
 import { cleanDiagnosis, labelText } from '../practice/mathLabels.ts';
-import { starsFor } from '../practice/Practice.ts';
 import type { Diagnosis } from '../practice/types.ts';
+import { answerStars } from '../progress/rewards.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetDiagnosed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
@@ -205,7 +205,7 @@ export class Worksheet extends Entity {
       date,
       total: tasks.length,
       correct: right,
-      stars: right * starsFor(1),
+      stars: right * answerStars(1),
       tasks,
       worksheetId: s.id,
       ...(topicId ? { topicId } : {}),

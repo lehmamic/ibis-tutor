@@ -13,5 +13,6 @@
   "012-web-sources.ts": "86e2dcd0c37a663e2f7429510802523e58f3a6ea3b9a7a37ceeefea9399febb3",
   "013-self-ratings.ts": "ff7b1792fb00eab2b6acef00a3ad50eadb7ce609ca7b5424b0440e005cdd8a43",
   "014-representation-library.ts": "579bef023abfc1aa1b9b6bd7c24e3e0cbb2250963f9dca3706f4348947420fb4",
-  "015-sheet-pages.ts": "a51ab645bd9e6313e738ce41703c44119913d2b5791451d77cd797dfa6bd6e02"
+  "015-sheet-pages.ts": "a51ab645bd9e6313e738ce41703c44119913d2b5791451d77cd797dfa6bd6e02",
+  "016-reward-levels.ts": "5f5484efdb0d1b2d606044085c43bc9ddf964b009f31533c8e0d25831efcd389"
 }

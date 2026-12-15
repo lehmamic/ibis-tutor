@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import { answerStars } from '../src/main/domain/progress/rewards.ts';
 import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
 import type { Task } from '../src/shared/views/content.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
@@ -209,7 +210,7 @@ test('Claude leads a session through the ibis tools', async () => {
   view = last();
   assert.equal(view.task?.state, 'right');
   assert.equal(view.task?.solution, 'le frère');
-  assert.equal(view.stars, 8);
+  assert.equal(view.stars, answerStars(2));
   assert.deepEqual(
     (await round()).map((x: Record<string, string>) => [x.wordId ?? x.taskId, x.reason]),
     [
@@ -266,7 +267,7 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.equal(saved.tasks[1].taskId, 't-2');
   const states = await storage.readKidFile(KID, 'learning.json', {});
   assert.deepEqual([states['t-1'].missed, states['t-2'].streak], [true, 1], 'a variant counts for its base task');
-  assert.equal((await storage.readKidFile(KID, 'profile.json', null as never)).stars, 23);
+  assert.equal((await storage.readKidFile(KID, 'profile.json', null as never)).stars, answerStars(1) + answerStars(2));
 
   await client.close();
   host.close();
@@ -570,7 +571,7 @@ test('a small form slip counts as right with Ibis and alone, and shows the note'
   const view = answer?.view;
   assert.deepEqual(
     [view?.task?.state, view?.task?.stars, view?.task?.note],
-    ['right', 15, 'Achte noch auf das œ (o und e zusammen).'],
+    ['right', answerStars(1), 'Achte noch auf das œ (o und e zusammen).'],
   );
   assert.equal(view?.hasNext, false);
   const end = await kid.send(FinishPracticeCommand, { kidId: KID });

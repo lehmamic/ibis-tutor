@@ -51,3 +51,25 @@ export function topicBlocks<J extends SheetJob>(input: {
   const fromPractice = practiceBlocks(input.sessions, { counts: input.countsItem }).map((b) => b.tag);
   return [...new Set([...fromSheets, ...fromPractice])].slice(0, input.limit);
 }
+
+export const MIN_BLOCK_MISSES = 2;
+export const OVERCOME_BOX = 3;
+
+export function overcomeBlocks(
+  sessions: readonly Pick<Session, 'tasks'>[],
+  boxOf: (itemId: string) => number | undefined,
+): string[] {
+  const missed = new Map<string, { n: number; items: Set<string> }>();
+  for (const s of sessions)
+    for (const t of s.tasks || []) {
+      const itemId = t.taskId ?? t.wordId;
+      if (t.correct || !t.tag || !itemId) continue;
+      const block = missed.get(t.tag) ?? { n: 0, items: new Set<string>() };
+      block.n++;
+      block.items.add(itemId);
+      missed.set(t.tag, block);
+    }
+  return [...missed]
+    .filter(([, b]) => b.n >= MIN_BLOCK_MISSES && [...b.items].every((id) => (boxOf(id) ?? 0) >= OVERCOME_BOX))
+    .map(([tag]) => tag);
+}

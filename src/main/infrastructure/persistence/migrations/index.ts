@@ -13,6 +13,7 @@ import { webSources } from './012-web-sources.ts';
 import { selfRatings } from './013-self-ratings.ts';
 import { representationLibrary } from './014-representation-library.ts';
 import { sheetPages } from './015-sheet-pages.ts';
+import { rewardLevels } from './016-reward-levels.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -31,6 +32,7 @@ export const MIGRATIONS: Migration[] = [
   selfRatings,
   representationLibrary,
   sheetPages,
+  rewardLevels,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

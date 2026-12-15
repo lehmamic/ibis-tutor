@@ -15,6 +15,10 @@ export type Profile = {
   badges: string[];
   created: string;
   countedSessions?: string[];
+  levelFloor?: number;
+  levelFloorStars?: number;
+  overcomeBlocks?: string[];
+  securedTopics?: string[];
 };
 
 export type Subject = {

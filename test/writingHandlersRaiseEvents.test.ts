@@ -396,6 +396,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'settings/SetTheme': 'app and parents',
   'settings/SetWeekStart': 'app and parents',
   'settings/SetSourceSearch': 'app and parents',
+  'settings/SetRewards': 'app and parents',
   'settings/SetPracticeAmounts': 'app and parents',
   'sources/AddMaterialLink': 'handed to a job',
   'sources/RequestSourceSearch': "Ibis' own action",

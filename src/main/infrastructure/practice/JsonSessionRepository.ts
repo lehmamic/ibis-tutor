@@ -66,6 +66,10 @@ export class JsonSessionRepository implements ISessionRepository {
     return record;
   }
 
+  ofPractice(kidId: string, id: string): Promise<SessionRecord | null> {
+    return this.load(kidId, fixedName(id));
+  }
+
   recent(kidId: string, count: number): Promise<Session[]> {
     return recentSessions(kidId, count);
   }

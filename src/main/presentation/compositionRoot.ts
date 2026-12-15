@@ -198,6 +198,7 @@ import {
   SetPracticeAmountsCommand,
   SetPracticeAmountsCommandHandler,
 } from '../application/settings/commands/SetPracticeAmounts.ts';
+import { SetRewardsCommand, SetRewardsCommandHandler } from '../application/settings/commands/SetRewards.ts';
 import {
   SetSourceSearchCommand,
   SetSourceSearchCommandHandler,
@@ -822,6 +823,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
+      register(SetRewardsCommand, new SetRewardsCommandHandler(settingsDeps)),
       register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(settingsDeps)),
       register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(settingsDeps)),
       register(GetSettingsQuery, new GetSettingsQueryHandler(settingsDeps)),
