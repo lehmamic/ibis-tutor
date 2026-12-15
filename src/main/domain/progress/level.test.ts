@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FIRST_LEVEL_STARS, LEVEL_STEP_STARS, levelFromStars, oldLevelFromStars, starsForLevel } from './level.ts';
+import {
+  FIRST_LEVEL_STARS,
+  LEVEL_STEP_STARS,
+  levelFromStars,
+  levelOfProfile,
+  oldLevelFromStars,
+  OLD_STARS_PER_LEVEL,
+  starsForLevel,
+} from './level.ts';
 
 test('each level needs more stars than the one before', () => {
   assert.deepEqual([1, 2, 3].map(starsForLevel), [
@@ -28,7 +36,7 @@ test('the level never sinks below the floor; stars after the floor fill its bar 
   assert.deepEqual(levelFromStars(200, floor), { level: 5, rest: 0, next: 500 });
   assert.deepEqual(levelFromStars(260, floor), { level: 5, rest: 60, next: 500 });
   assert.deepEqual(levelFromStars(200 + 500 + 30, floor), { level: 6, rest: 30, next: 580 });
-  assert.deepEqual(levelFromStars(820, { level: 2, stars: 0 }), { level: 4, rest: 40, next: 420 });
+  assert.deepEqual(levelFromStars(820, { level: 2, stars: 0 }), { level: 4, rest: 220, next: 420 });
   assert.deepEqual(levelFromStars(820, { level: Number.NaN, stars: 0 }), { level: 4, rest: 40, next: 420 });
 });
 
@@ -54,4 +62,31 @@ test('huge or broken stars return at once', () => {
 
 test('the old rule gave a level every 400 stars', () => {
   assert.deepEqual([0, 399, 400, 820].map(oldLevelFromStars), [1, 1, 2, 3]);
+});
+
+for (const migrated of [2800, 3200, 3600, 4000, 6000])
+  test(`with a floor from ${migrated} stars, the level and its bar never go back while stars come in`, () => {
+    const floor = { level: oldLevelFromStars(migrated), stars: migrated };
+    let before = levelFromStars(migrated, floor);
+    assert.ok(before.level >= floor.level);
+    for (let stars = migrated + 1; stars <= migrated + 20_000; stars++) {
+      const now = levelFromStars(stars, floor);
+      assert.ok(
+        now.level > before.level || (now.level === before.level && now.rest >= before.rest),
+        `${stars} stars: ${JSON.stringify(before)} -> ${JSON.stringify(now)}`,
+      );
+      before = now;
+    }
+  });
+
+test('a profile whose floor stars are missing fills the bar from the fewest stars that gave the old floor', () => {
+  const floorStars = OLD_STARS_PER_LEVEL * 10;
+  for (const broken of [undefined, Number.NaN])
+    assert.deepEqual(
+      levelOfProfile({ stars: floorStars + 100, levelFloor: 11, levelFloorStars: broken }),
+      levelFromStars(floorStars + 100, { level: 11, stars: floorStars }),
+    );
+  const start = levelOfProfile({ stars: 4400, levelFloor: 11 });
+  const later = levelOfProfile({ stars: 4500, levelFloor: 11 });
+  assert.equal(later.rest - start.rest, 100);
 });

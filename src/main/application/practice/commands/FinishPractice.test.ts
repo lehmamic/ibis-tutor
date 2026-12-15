@@ -216,9 +216,27 @@ for (const part of ['progress', 'learning', 'practices'] as const)
     assert.equal(w.practices.files.size, 1, 'the practice is still open');
     const again = await w.send(FinishPracticeCommand, { kidId: KID });
     assert.deepEqual([again?.right, again?.total, again?.stars], [1, 1, BOX_UP_STARS]);
+    assert.deepEqual(again?.reward, [
+      { kind: 'firstTry', count: 1, stars: STARS.firstTry },
+      { kind: 'boxUp', count: 1, stars: STARS.boxUp },
+    ]);
     countedOnce(w);
     assert.equal(w.practices.files.size, 0);
   });
+
+test('a finish that runs again after the progress failed still remembers the topic it secured', async () => {
+  const w = practiceWithPlan();
+  w.record.content.words = [{ id: 'w1', subject: 'fr', question: 'die Mutter', answer: 'la mère', topicId: 'tp-a' }];
+  w.record.content.tasks = [];
+  w.record.content.states = { w1: { box: 4, streak: 2, last: '2026-11-01' } };
+  await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
+  await w.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
+  failOnce(w.progress);
+  await assert.rejects(w.send(FinishPracticeCommand, { kidId: KID }), /disk full/);
+  const again = await w.send(FinishPracticeCommand, { kidId: KID });
+  assert.ok(again?.reward.some((p) => p.kind === 'topic'));
+  assert.deepEqual(w.progress.profile.securedTopics, ['tp-a']);
+});
 
 test('a failed finish that a new practice finishes before it starts counts the session once', async () => {
   const w = await flashcardsAnsweredRight();

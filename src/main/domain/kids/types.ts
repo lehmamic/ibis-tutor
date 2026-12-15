@@ -1,4 +1,5 @@
 import type { AdultNote, Diagnosis } from '../practice/types.ts';
+import type { RewardPart } from '../progress/rewards.ts';
 
 export type SubjectId = string;
 
@@ -59,4 +60,6 @@ export type Session = {
   stepId?: string;
   worksheetId?: string;
   topicId?: string;
+  reward?: RewardPart[];
+  securedTopicIds?: string[];
 };

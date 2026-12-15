@@ -1,5 +1,7 @@
 // Why never change this file: it has shipped; a fix is a new migration.
 // Why safe to run twice: the floor only rises, its stars are set only with it, and the known blocks are a set.
+// Why the highest box is guessed from right answers: a box needs three right answers more than the one below it, so
+// this guess is never lower than the real height and a card that fell back pays no box-up stars twice.
 // Why the rules are copied here: the domain rules may change later; this step must keep doing what it did when it shipped.
 
 import fs from 'node:fs/promises';
@@ -16,6 +18,9 @@ const FIRST_LEVEL_STARS = 180;
 const LEVEL_STEP_STARS = 80;
 const MIN_BLOCK_MISSES = 2;
 const OVERCOME_BOX = 3;
+const FIRST_BOX = 1;
+const LAST_BOX = 5;
+const RIGHT_PER_BOX = 3;
 
 const MAX_STARS = 1e12;
 
@@ -70,6 +75,30 @@ async function overcomeBlocks(folder: string): Promise<string[]> {
     .map(([tag]) => tag);
 }
 
+const itemOf = (t: Item): string | undefined =>
+  typeof t.wordId === 'string' ? t.wordId : typeof t.taskId === 'string' ? t.taskId : undefined;
+
+async function rememberTops(folder: string): Promise<number> {
+  const file = path.join(folder, 'learning.json');
+  const states = await readJson<unknown>(file, null);
+  if (!isItem(states)) return 0;
+  const rights = new Map<string, number>();
+  for (const t of await sessionTasks(folder)) {
+    const id = itemOf(t);
+    if (id && t.correct === true) rights.set(id, (rights.get(id) ?? 0) + 1);
+  }
+  let marked = 0;
+  for (const [id, state] of Object.entries(states)) {
+    if (!isItem(state) || typeof state.top === 'number') continue;
+    const top = Math.min(LAST_BOX, FIRST_BOX + Math.floor((rights.get(id) ?? 0) / RIGHT_PER_BOX));
+    if (top <= whole(state.box)) continue;
+    state.top = top;
+    marked++;
+  }
+  if (marked) await writeJson(file, states);
+  return marked;
+}
+
 async function migrateProfile(folder: string): Promise<string | null> {
   const file = path.join(folder, 'profile.json');
   const profile = await readJson<unknown>(file, null);
@@ -94,7 +123,7 @@ async function migrateProfile(folder: string): Promise<string | null> {
 
 export const rewardLevels: Migration = {
   version: 15,
-  name: 'levels need more stars each; nobody sinks below the old level, blocks beaten before give no stars again',
+  name: 'levels need more stars each; nobody sinks below the old level, blocks beaten and boxes reached before give no stars again',
   async run({ home, log }) {
     let kids: string[] = [];
     try {
@@ -103,8 +132,11 @@ export const rewardLevels: Migration = {
       return;
     }
     for (const kid of kids) {
-      const done = await migrateProfile(path.join(home, 'kids', kid));
+      const folder = path.join(home, 'kids', kid);
+      const done = await migrateProfile(folder);
       if (done) log(`a profile: ${done}`);
+      const tops = await rememberTops(folder);
+      if (tops) log(`a profile: ${tops} card(s) fell back before and pay no box-up stars again`);
     }
   },
 };

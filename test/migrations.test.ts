@@ -1270,6 +1270,37 @@ test('v15: stars stay, the level never sinks below the old one, blocks beaten be
   assert.deepEqual((await read('lea')).overcomeBlocks, ['Zehner']);
 });
 
+test('v15: a card that fell back before the update keeps the highest box its right answers can have reached', async () => {
+  const home = await tempDir('v15-tops');
+  const kid = (file: string) => path.join(home, 'kids', 'mia', file);
+  const right = (wordId: string) => ({ wordId, correct: true });
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(kid('profile.json'), { id: 'mia', stars: 0, badges: [] });
+  await write(kid('learning.json'), {
+    'w-1': { box: 1, streak: 0, last: '2026-12-02' },
+    'w-2': { box: 2, streak: 0, last: '2026-12-02' },
+    'w-3': { box: 1, streak: 0, last: '2026-12-02', top: 4 },
+    'w-4': 'broken',
+  });
+  await write(kid('sessions/2026-12-01.json'), {
+    tasks: [...Array.from({ length: 7 }, () => right('w-1')), right('w-2'), right('w-2'), right('w-2'), right('w-3')],
+  });
+  await write(kid('sessions/2026-12-02.json'), { tasks: [{ wordId: 'w-1', correct: false }] });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
+  assert.equal(report.failed, undefined);
+  const expected = {
+    'w-1': { box: 1, streak: 0, last: '2026-12-02', top: 3 },
+    'w-2': { box: 2, streak: 0, last: '2026-12-02' },
+    'w-3': { box: 1, streak: 0, last: '2026-12-02', top: 4 },
+    'w-4': 'broken',
+  };
+  const states = async () => JSON.parse(await fs.readFile(kid('learning.json'), 'utf8'));
+  assert.deepEqual(await states(), expected);
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(await states(), expected, 'a second run changes nothing');
+});
+
 test('a folder at v9 gets the learning states and the maths checks in one start', async () => {
   const home = await tempDir('v9-to-v11');
   await write(path.join(home, 'version.json'), { format: 9, app: '1.0.0-alpha.7', migrations: [] });

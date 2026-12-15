@@ -28,20 +28,24 @@ function climb(from: number, stars: number): Level {
   return { level, rest: stars - starsForLevels(from, count), next: starsForLevel(level) };
 }
 
+const higher = (a: Level, b: Level): Level => (a.level > b.level || (a.level === b.level && a.rest >= b.rest) ? a : b);
+
 export function levelFromStars(stars: number, floor?: LevelFloor): Level {
   const all = whole(stars);
   const plain = climb(1, all);
   const lowest = Math.floor(Number(floor?.level) || 0);
-  if (!floor || lowest <= plain.level) return plain;
+  if (!floor || lowest <= 1) return plain;
   const fromFloor = climb(lowest, Math.max(0, all - Math.min(all, whole(floor.stars))));
-  return fromFloor.level > plain.level ? fromFloor : plain;
+  return higher(fromFloor, plain);
 }
 
 export type LevelFields = { stars: number; levelFloor?: number; levelFloorStars?: number };
 
 export function levelOfProfile({ stars, levelFloor, levelFloorStars }: LevelFields): Level {
   if (levelFloor === undefined) return levelFromStars(stars);
-  const floorStars = Number.isFinite(levelFloorStars) ? Number(levelFloorStars) : stars;
+  const floorStars = Number.isFinite(levelFloorStars)
+    ? Number(levelFloorStars)
+    : OLD_STARS_PER_LEVEL * (Math.floor(Number(levelFloor) || 1) - 1);
   return levelFromStars(stars, { level: levelFloor, stars: floorStars });
 }
 
