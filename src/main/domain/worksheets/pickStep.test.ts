@@ -50,3 +50,19 @@ test('a free sheet does the open step with the narrowest scope that holds all it
     undefined,
   );
 });
+
+test('a returned sheet never ticks a final pass, which runs over the whole scope with Ibis', () => {
+  const finalPass: PlanStepProps = {
+    id: 'fp',
+    goalId: 'g-1',
+    subject: 'fr',
+    date: '2026-12-10',
+    minutes: 30,
+    kind: 'finalPass',
+    title: 'Schlussdurchgang',
+    focus: [],
+    status: 'open',
+  };
+  const candidate = { step: finalPass, scope: [], holdsAll: true, oneTopicSheet: true };
+  assert.equal(pickStep({ id: 'ws-1', subject: 'fr', goalId: 'g-1', test: false }, [candidate], new Set()), undefined);
+});

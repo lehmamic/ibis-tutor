@@ -35,11 +35,14 @@ import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
 import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
 import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
+import { LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
+import type { ItemStates } from '../../src/main/domain/methods/types.ts';
 import { withSuggestions } from '../../src/main/domain/practice/amounts.ts';
 import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
 import { TopicBookSessions } from '../../src/main/infrastructure/persistence/TopicBookSessions.ts';
+import { testMethods } from './methods.ts';
 import { InMemoryDayTimesRepository } from './sessions.ts';
 
 // Why: a Monday, the first day of the week by default.
@@ -157,12 +160,15 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
     },
   });
   const content = { words: [] as Word[], tasks: [] as Task[] };
+  const learning = { states: {} as ItemStates };
   const materials = { files: [] as MaterialFile[], jobs: [] as Job[] };
   const deps: GoalDeps = {
     goals,
     topics,
     subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
     content: { read: async (kidId) => ContentBook.restore(kidId, copy(content)) },
+    learning: { read: async (kidId) => LearningStates.restore(kidId, copy(learning.states)) },
+    methods: testMethods,
     materials: { list: async () => copy(materials.files) },
     jobs: { readAll: async () => copy(materials.jobs) },
     planSettings: { read: async () => copy(settings) },
@@ -171,7 +177,7 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
     ids: { newId: (prefix) => (prefix === 'tp' ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
-  return { deps, goals, topics, days, actor, settings, content, materials };
+  return { deps, goals, topics, days, actor, settings, content, learning, materials };
 }
 
 const KID = 'kim';

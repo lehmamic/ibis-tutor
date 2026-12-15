@@ -100,7 +100,7 @@ test('enough, thin and widen per way: a sheet needs 4 items, flashcards a word, 
 
 test('an area says how much is practised and secure, and which methods it uses', async () => {
   const view = await scopes();
-  assert.deepEqual(view.subjects.fr.learning, { total: 8, practised: 2, due: 1, secure: 1 });
-  assert.deepEqual(view.topics['tp-a'].learning, { total: 2, practised: 1, due: 1, secure: 0 });
+  assert.deepEqual(view.subjects.fr.learning, { total: 8, practised: 2, due: 1, secure: 1, dueSecure: 0 });
+  assert.deepEqual(view.topics['tp-a'].learning, { total: 2, practised: 1, due: 1, secure: 0, dueSecure: 0 });
   assert.deepEqual(view.subjects.fr.methods, ['Karteikasten']);
 });

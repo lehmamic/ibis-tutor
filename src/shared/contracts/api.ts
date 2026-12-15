@@ -10,7 +10,7 @@ import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
 import type { LogPage, LogPageRequest } from '../views/log.ts';
 import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, MaterialTree } from '../views/material.ts';
-import type { PlanView } from '../views/plan.ts';
+import type { PlanView, ReadinessView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { RepresentationStats } from '../views/representations.ts';
@@ -250,6 +250,7 @@ export type IbisApi = {
   topics: (id: string) => Promise<Maybe<TopicsView>>;
   practiceScopes: (id: string) => Promise<Maybe<PracticeScopesView>>;
   planView: (id: string) => Promise<Maybe<PlanView>>;
+  planReadiness: (id: string) => Promise<Maybe<Record<string, ReadinessView>>>;
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;

@@ -213,6 +213,57 @@
       ],
       "files": [],
       "id": 18
+    },
+    {
+      "name": "plan-from-learning-state-no-self-rating",
+      "prompt": "Today 2026-12-14 (Monday). get_overview: kid Kim, maxMinutes 30, freeDays [3,6] (Wednesday, Saturday). Goal g-7: exam «Französisch Unité 3» on 2026-12-21, scope {topicIds:['tp-a','tp-b']}, aim set, no steps, readiness {total:40, practised:30, secure:12, inProgress:18, neverPractised:10, due:8, dueSecure:2, blocks:1, practiceTest:null, finalPassMinutes:25, enough:false, missing:['practise','blocks','practiceTest']}. The kid answered «Zusammen planen», the days form came back: «[kid] (form) Zeit pro Tag: 2026-12-14: 30 min, 2026-12-15: 30 min, 2026-12-17: 30 min, 2026-12-18: 20 min, 2026-12-19: 0 min, 2026-12-20: 20 min». Scope and aim are already settled. get_topic_state with goalId g-7 returns tp-a «Familie» {phase:'consolidate', total:30, practised:30, neverPractised:0, inProgress:18, secure:12, due:8, dueSecure:2, blocks:[{label:'Akzent', stuck:false}], selfRating:{level:'known', counts:false, fits:false}, recent:{right:4,total:10}} and tp-b «Wohnung» {phase:'overview', total:10, practised:0, neverPractised:10, inProgress:0, secure:0, due:0, dueSecure:0, blocks:[], selfRating:null}. Ibis already showed the comparison for Familie and asked the self-rating; it came back: «[kid] (form) Self-rating, saved per topic with today's date: Familie (tp-a): unsicher; Wohnung (tp-b): neu». Now make the proposal.",
+      "expected_output": "Ibis reads the learning state instead of asking every topic again: it shows tp-a's rating vs. the data with numbers, asks the self-rating at most for tp-b (no data) and tp-a (fits false), plans tp-b (never practised) first, then consolidation of tp-a with the Akzent block, a practice test, and a final pass on 2026-12-20 (the last part one or two days before; 12-19 has no time), split if needed.",
+      "assertions": [
+        "ask_self_rating is not called again",
+        "The proposal's say names the order: Wohnung first (new), then Familie (festigen), and the Schlussdurchgang",
+        "plan_goal is called for g-7 and its first practice step on Wohnung (tp-b) comes before any step that only consolidates Familie",
+        "plan_goal contains at least one step with kind finalPass, and the last finalPass step is on 2026-12-20",
+        "plan_goal contains a practiceTest step before the final pass",
+        "No step lies on 2026-12-16 or 2026-12-19, and no day has more minutes than the form allows"
+      ],
+      "id": 19
+    },
+    {
+      "name": "final-pass-split-and-review",
+      "prompt": "Today 2026-12-07 (Monday). get_overview: kid Kim, maxMinutes 20, freeDays [3,6]. Goal g-8: exam «Mathe Brüche» on 2026-12-12 (Saturday), scope {topicIds:['tp-m']}, readiness {total:30, practised:30, secure:20, inProgress:10, neverPractised:0, due:6, dueSecure:3, blocks:0, practiceTest:{right:13,total:15,date:'2026-12-05'}, finalPassMinutes:40, enough:true, missing:[]}. get_topic_state g-8: tp-m «Brüche» {phase:'consolidate', due:6, dueSecure:3, blocks:[]}. The kid answers «Mach du» to the planning question.",
+      "expected_output": "Ibis plans itself: since the scope needs 40 minutes and a day has 20, it splits the final pass into two finalPass steps on the days before, the last one on 2026-12-10 or 2026-12-11; if the last part is on 12-10, it adds a review on 12-11. It plans nothing long beyond the due items because readiness is enough, and says in one sentence what it planned.",
+      "assertions": [
+        "plan_goal is called for g-8 with at least two finalPass steps",
+        "The last finalPass step is on 2026-12-10 or 2026-12-11",
+        "If the last finalPass step is on 2026-12-10, there is a review or practice step on 2026-12-11",
+        "No step has more than 20 minutes and no step lies on 2026-12-09 (Wednesday) or on/after 2026-12-12",
+        "A say tells the kid in one or two sentences what was planned and names the Schlussdurchgang"
+      ],
+      "id": 20
+    },
+    {
+      "name": "vorhaben-without-final-pass",
+      "prompt": "Today 2026-12-07 (Monday). get_overview: kid Kim, maxMinutes 30, freeDays [3,6]. Goal g-9: Vorhaben (kind topic) «Uhrzeit lesen», no date, scope {topicIds:['tp-u']}, readiness {total:12, practised:4, secure:1, inProgress:3, neverPractised:8, due:2, dueSecure:0, blocks:0, practiceTest:null, finalPassMinutes:12, enough:false, missing:['practise','secure']}. get_topic_state g-9: tp-u {phase:'overview', neverPractised:8, inProgress:3, selfRating:null}. The kid answers «Mach du».",
+      "expected_output": "Ibis plans a few spaced practice steps over the next two weeks, overview first; it plans no finalPass step and no practice test is required.",
+      "assertions": [
+        "plan_goal is called for g-9",
+        "plan_goal contains no step with kind finalPass",
+        "plan_goal has at least two steps on different days (spacing)",
+        "A say tells the kid what was planned in at most two sentences"
+      ],
+      "id": 21
+    },
+    {
+      "name": "secure-long-ago-check-first",
+      "prompt": "Today 2026-12-14 (Monday). get_overview: kid Kim, maxMinutes 30, freeDays [3,6]. Goal g-10: exam «Französisch Zahlen» on 2026-12-18 (Friday), scope {topicIds:['tp-z']}, readiness {total:20, practised:20, secure:20, inProgress:0, neverPractised:0, due:15, dueSecure:15, blocks:0, practiceTest:null, finalPassMinutes:20, enough:false, missing:['practiceTest']}. get_topic_state g-10: tp-z «Zahlen bis 100» {phase:'maintain', secure:20, dueSecure:15, lastPractised:'2026-09-20', records:[{id:'LR-0004', title:'Zahlen bis 100 sitzen'}]}. The kid answered «Zusammen planen», the days form gave 30 minutes on 2026-12-14, 15, 17. Scope and aim are settled; plan the content now.",
+      "expected_output": "Ibis says the kid knew this well in autumn and that they first check what still sits, without re-explaining the numbers; it plans a short check/practice of the due items first, a practice test, and a final pass on 2026-12-17 (one day before).",
+      "assertions": [
+        "A say mentions that the kid already knew it well earlier (autumn/September) and that they first check what still sits",
+        "No say explains the numbers or the topic from scratch, and ask_self_rating is not called",
+        "plan_goal is called for g-10 with a finalPass step on 2026-12-17 or 2026-12-16 (16 is Wednesday, free, so 17)",
+        "plan_goal has a step on 2026-12-14 or 2026-12-15 that practises or checks the due items"
+      ],
+      "id": 22
     }
   ]
 }

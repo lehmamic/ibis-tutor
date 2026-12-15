@@ -7,7 +7,13 @@ import { type LearningPhase, PHASE_LABELS } from '../../domain/methods/phase.ts'
 import { buildRound, type RoundEntry, topicPhases } from '../../domain/methods/round.ts';
 import type { StumblingBlock } from '../../domain/methods/stumblingBlocks.ts';
 import type { ItemStates, LearningItem } from '../../domain/methods/types.ts';
-import { type PracticeAmounts, ROUND_ITEMS, type RoundKind, roundSize } from '../../domain/practice/amounts.ts';
+import {
+  type PracticeAmounts,
+  ROUND_ITEMS,
+  type RoundKind,
+  roundKindOf,
+  roundSize,
+} from '../../domain/practice/amounts.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import type { ItemKind, PracticeScope, SelfRating, TopicProps } from '../../domain/topics/types.ts';
@@ -64,6 +70,7 @@ export function nextRound(source: RoundSource, request: RoundRequest): Round {
     known: source.known,
     ratedKnown: new Set(Object.keys(ratings).filter((id) => ratings[id].level === 'known')),
     blocked: blockedItems(source.blocks),
+    finalPass: request.step?.kind === 'finalPass',
   }).map((entry) => ({ ...entry, ...byId.get(entry.id)! }));
   return { phases: pool.phases, items };
 }
@@ -111,8 +118,7 @@ export function plannedRound(
 
 function roundKind(source: PoolSource, request: PoolRequest): RoundKind {
   const { tasks, words } = roundPool(source, request);
-  if (words.length && tasks.length) return 'mixed';
-  return words.length ? 'word' : 'task';
+  return roundKindOf({ tasks: tasks.length, words: words.length });
 }
 
 function roundPool({ topics, content }: PoolSource, request: PoolRequest): LearningContent {

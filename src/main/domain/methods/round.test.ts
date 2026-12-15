@@ -201,3 +201,20 @@ test('items of a stumbling block come first only while the topic is in the conso
     'a held topic stays as it is',
   );
 });
+
+test('a final pass takes the least recently practised items first, in turns over the topics', () => {
+  const items = [item('a1'), item('a2'), item('a3'), item('b1', 'tp-b'), item('b2', 'tp-b')];
+  const states: ItemStates = {
+    a1: { box: 5, streak: 0, last: '2026-12-10' },
+    a2: { box: 2, streak: 0, last: '2026-11-20' },
+    b1: { box: 1, streak: 1, last: '2026-12-01' },
+    b2: { box: 1, streak: 0, last: '2026-12-12' },
+  };
+  const pass = (count: number, s: ItemStates) =>
+    buildRound(byTopic(items, topics, toolbox), s, { today: TODAY, count, finalPass: true }).map((e) => e.id);
+  assert.deepEqual(pass(5, states), ['a3', 'b1', 'a2', 'b2', 'a1'], 'secure and rated items come too');
+  const first = pass(3, states);
+  const later = Object.fromEntries(first.map((id) => [id, { box: 1, streak: 0, last: TODAY }]));
+  const second = pass(2, { ...states, ...later });
+  assert.deepEqual([...first, ...second].sort(), ['a1', 'a2', 'a3', 'b1', 'b2'], 'two parts cover the whole scope');
+});

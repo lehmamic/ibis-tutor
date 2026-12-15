@@ -61,16 +61,71 @@ test("Ibis' plan follows the rules and the goal's topics, and keeps done steps",
     plan([{ date: '2026-12-10', minutes: 20, kind: 'practice', title: 'Üben', focus: 'a, b' as unknown as string[] }]),
     /Invalid input for PlanGoal: steps\.0\.focus/,
   );
+  await assert.rejects(
+    plan([{ date: '2026-12-10', minutes: 20, kind: 'practice', title: 'Üben' }]),
+    /needs a final pass \(kind finalPass\) over the whole scope on 2026-12-15/,
+  );
   assert.deepEqual(w.files().plan, before, 'a refused plan saves nothing');
+  const finalPass = { date: '2026-12-15', minutes: 15, kind: 'finalPass' as const, title: 'Schlussdurchgang' };
   const fresh = await plan([
     { date: '2026-12-10', minutes: 20, kind: 'flashcards', title: 'Wörter', focus: ['Familie'], topicId: 'tp-1' },
+    finalPass,
   ]);
   assert.deepEqual([fresh[0].kind, fresh[0].title, fresh[0].topicId], ['flashcards', 'Wörter', 'tp-1']);
   const blanks = await plan([
     { date: '2026-12-10', minutes: 20, kind: 'practice', title: 'Üben', focus: ['', ' ', 'a', 'b', 'c', 'd', 'e'] },
+    finalPass,
   ]);
   assert.deepEqual(blanks[0].focus, ['a', 'b', 'c', 'd', 'e'], 'blanks are dropped before the count');
   const mine = w.files().plan.filter((s) => s.goalId === goal.id);
-  assert.equal(mine.length, 2);
+  assert.equal(mine.length, 3);
   assert.ok(mine.some((s) => s.status === 'done' && s.result?.right === 4 && s.doneAt));
+});
+
+test('a final pass already done stays enough, and a project gets no final pass', async () => {
+  const w = goalMediator();
+  w.topics.topics.push(topic('tp-1'));
+  const { goal } = await w.as('ibis').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'P',
+    subject: 'fr',
+    kind: 'exam',
+    date: '2026-12-17',
+    scope: { topicIds: ['tp-1'] },
+  });
+  const [pass] = await w.as('ibis').send(PlanGoalCommand, {
+    kidId: KID,
+    goalId: goal.id,
+    steps: [{ date: '2026-12-15', minutes: 15, kind: 'finalPass', title: 'Schlussdurchgang' }],
+  });
+  await assert.rejects(
+    w.as('ibis').send(PlanGoalCommand, { kidId: KID, goalId: goal.id, steps: [] }),
+    /needs a final pass/,
+    'an open final pass is replaced by the new plan',
+  );
+  await w.as('app').send(UpdatePlanStepCommand, { kidId: KID, stepId: pass.id, status: 'done' });
+  assert.deepEqual(await w.as('ibis').send(PlanGoalCommand, { kidId: KID, goalId: goal.id, steps: [] }), []);
+
+  const project = await w.as('ibis').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'Dezimalzahlen',
+    subject: 'fr',
+    kind: 'topic',
+    scope: { topicIds: ['tp-1'] },
+  });
+  const step = { date: '2026-12-10', minutes: 15, title: 'Üben' };
+  await assert.rejects(
+    w.as('ibis').send(PlanGoalCommand, {
+      kidId: KID,
+      goalId: project.goal.id,
+      steps: [{ ...step, kind: 'finalPass' }],
+    }),
+    /only for exams/,
+  );
+  const plan = await w.as('ibis').send(PlanGoalCommand, {
+    kidId: KID,
+    goalId: project.goal.id,
+    steps: [{ ...step, kind: 'practice' }],
+  });
+  assert.equal(plan.length, 1);
 });

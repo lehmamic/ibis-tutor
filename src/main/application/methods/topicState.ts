@@ -5,10 +5,16 @@ import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import { type LearningPhase, PHASE_LABELS, topicPhase } from '../../domain/methods/phase.ts';
 import { baseItemId, type StumblingBlock } from '../../domain/methods/stumblingBlocks.ts';
 import type { ItemStates } from '../../domain/methods/types.ts';
-import { MAX_RECORD_ITEMS } from '../../domain/records/LearningRecordLog.ts';
+import { formatNumber, MAX_RECORD_ITEMS } from '../../domain/records/LearningRecordLog.ts';
+import type { LearningRecord } from '../../domain/records/types.ts';
+import { inLimit } from '../../domain/topics/scope.ts';
+import { selfRatingFits } from '../../domain/topics/selfRatingFit.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { SelfRating, TopicProps } from '../../domain/topics/types.ts';
+import type { ResolvedLimit, SelfRating, TopicProps } from '../../domain/topics/types.ts';
 import { learningItems } from './learningItems.ts';
+
+// Why 200: the first answer to an item can lie far back; 200 sessions are months of practice.
+export const STATE_SESSIONS = 200;
 
 // Why a week: «letzte Woche» is what the kid can compare its own rating with.
 export const RECENT_RESULT_DAYS = 7;
@@ -24,8 +30,12 @@ export type TopicState = {
   neverPractised: number;
   due: number;
   secure: number;
+  inProgress: number;
+  dueSecure: number;
+  lastPractised: string | null;
   blocks: Omit<StumblingBlock, 'itemIds'>[];
-  selfRating: (SelfRating & { counts: boolean }) | null;
+  records: { id: string; title: string }[];
+  selfRating: (SelfRating & { counts: boolean; fits?: boolean }) | null;
   recent: { right: number; total: number };
   firstTry: string[];
   priorKnown: number;
@@ -40,6 +50,7 @@ export type TopicStateSource = {
   ratings: Readonly<Record<string, SelfRating>>;
   known: ReadonlySet<string>;
   blocks: ReadonlyMap<string, { active: readonly StumblingBlock[] }>;
+  records?: readonly Pick<LearningRecord, 'number' | 'title' | 'topicIds' | 'supersededBy'>[];
   today: string;
 };
 
@@ -56,11 +67,12 @@ function answersInOrder(sessions: readonly Session[]): Answer[] {
     );
 }
 
-export function topicState(source: TopicStateSource, topic: TopicProps): TopicState {
+// Why a limit: an exam over «nur Wörter S. 10–11» counts only those items, wherever and whenever they were practised.
+export function topicState(source: TopicStateSource, topic: TopicProps, limit?: ResolvedLimit): TopicState {
   const { methods, topics, content, states, ratings, known, today } = source;
-  const own = <T extends { topicId?: string }>(list: readonly T[]) =>
-    list.filter((x) => canonical(topics, x.topicId)?.id === topic.id);
-  const items = learningItems({ tasks: own(content.tasks), words: own(content.words) });
+  const own = <T extends { topicId?: string }>(list: readonly T[], kind: 'task' | 'word') =>
+    list.filter((x) => canonical(topics, x.topicId)?.id === topic.id && inLimit(limit, x, kind));
+  const items = learningItems({ tasks: own(content.tasks, 'task'), words: own(content.words, 'word') });
   const ids = new Set(items.map((i) => i.id));
   const method = methods.ofTopic(topic);
   const summary = method.summary(items, states, today);
@@ -70,7 +82,25 @@ export function topicState(source: TopicStateSource, topic: TopicProps): TopicSt
   for (const a of answers) if (!first.has(a.id)) first.set(a.id, a.correct);
   const since = addDays(today, -RECENT_RESULT_DAYS);
   const lastWeek = answers.filter((a) => a.date > since);
+  const recent = { right: lastWeek.filter((a) => a.correct).length, total: lastWeek.length };
   const rating = ratings[topic.id];
+  const sinceRating = rating ? lastWeek.filter((a) => a.date > rating.date) : [];
+  const fits =
+    rating && summary.practised
+      ? selfRatingFits(rating.level, {
+          right: sinceRating.filter((a) => a.correct).length,
+          total: sinceRating.length,
+        })
+      : undefined;
+  const blocks = (source.blocks.get(topic.id)?.active ?? []).filter(
+    (b) => !limit || b.itemIds.length === 0 || b.itemIds.some((id) => ids.has(id)),
+  );
+  const lastPractised =
+    [...ids]
+      .map((id) => states[id]?.last)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? null;
   return {
     topicId: topic.id,
     topic: topic.name,
@@ -82,9 +112,15 @@ export function topicState(source: TopicStateSource, topic: TopicProps): TopicSt
     neverPractised: summary.total - summary.practised,
     due: summary.due,
     secure: summary.secure,
-    blocks: (source.blocks.get(topic.id)?.active ?? []).map(({ itemIds: _, ...block }) => block),
-    selfRating: rating ? { ...rating, counts: summary.practised === 0 } : null,
-    recent: { right: lastWeek.filter((a) => a.correct).length, total: lastWeek.length },
+    inProgress: summary.practised - summary.secure,
+    dueSecure: summary.dueSecure,
+    lastPractised,
+    blocks: blocks.map(({ itemIds: _, ...block }) => block),
+    records: (source.records ?? [])
+      .filter((r) => r.supersededBy === undefined && r.topicIds.includes(topic.id))
+      .map((r) => ({ id: formatNumber(r.number), title: r.title })),
+    selfRating: rating ? { ...rating, counts: summary.practised === 0, ...(fits === undefined ? {} : { fits }) } : null,
+    recent,
     firstTry: [...first]
       .filter(([id, right]) => right && !known.has(id))
       .map(([id]) => id)

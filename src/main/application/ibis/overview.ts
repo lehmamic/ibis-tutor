@@ -4,6 +4,7 @@ import { sheetContent, sheetTopic } from '../../domain/worksheets/sheetTopic.ts'
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
+import { readinessBrief, readinessOf } from '../goals/readiness.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
 import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -46,7 +47,15 @@ export async function talkOverview(
       missionBriefs(deps.workspace, kidId),
     ]);
   const topics = book.list();
-  const blocks = await loadTopicBlocks(deps, kidId, { topics, content, subjects: subjects.list() });
+  const [blocks, readiness] = await Promise.all([
+    loadTopicBlocks(deps, kidId, { topics, content, subjects: subjects.list() }),
+    readinessOf(
+      deps,
+      kidId,
+      goalBook.goals.filter((g) => g.isActive).map((g) => g.state),
+      goalBook.steps.map((s) => s.state),
+    ),
+  ]);
   const printed = sheetContent(content);
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
@@ -75,6 +84,10 @@ export async function talkOverview(
         .map((t) => ({ id: t.id, name: t.name, status: t.status })),
     })),
     ...plan,
+    goals: plan.goals.map((g) => {
+      const ready = readiness.get(g.id);
+      return ready ? { ...g, readiness: readinessBrief(ready) } : g;
+    }),
     openWorksheets: sheets.filter((w) => w.status !== 'checked').map((w) => sheetBrief(topics, printed, w)),
     lastSessions: sessions.map((s) => ({
       date: s.date.slice(0, 10),

@@ -25,6 +25,7 @@ test('get_workspace: mission, frame from profile and subject, active records wit
     frame: { maxMinutes: number };
     records: { id: string }[];
     notes: unknown[];
+    goals: { id: string; readiness: { total: number; missing: string[] }; next: { stepId: string } | null }[];
   };
   assert.equal(ws.mission.why, 'Paris.');
   assert.equal(ws.frame.maxMinutes, 40);
@@ -33,5 +34,10 @@ test('get_workspace: mission, frame from profile and subject, active records wit
     ['LR-0002'],
   );
   assert.equal(ws.notes.length, 1);
+  assert.deepEqual(
+    ws.goals.map((g) => [g.id, g.readiness.total, g.readiness.missing, g.next?.stepId]),
+    [['g-1', 3, ['practise', 'practiceTest'], 's-1']],
+    'the active goals of the subject with readiness and the next step',
+  );
   await assert.rejects(w.flat(GetWorkspaceQuery, { subjectId: 'xx' }), /Unknown subject/);
 });

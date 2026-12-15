@@ -34,7 +34,7 @@ export type GoalScopeInput = { topicIds?: string[]; limit?: { text: string } };
 
 export type DayTimes = Record<string, number>;
 
-export type StepKind = 'practice' | 'flashcards' | 'worksheet' | 'practiceTest' | 'review' | 'homework';
+export type StepKind = 'practice' | 'flashcards' | 'worksheet' | 'practiceTest' | 'review' | 'finalPass' | 'homework';
 
 export type PlanStep = {
   id: string;

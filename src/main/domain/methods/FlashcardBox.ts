@@ -68,6 +68,7 @@ export class FlashcardBox implements LearningMethod {
       practised: practised.length,
       due: practised.filter((c) => c.due).length,
       secure: practised.filter((c) => c.box === SECURE_BOX).length,
+      dueSecure: practised.filter((c) => c.box === SECURE_BOX && c.due).length,
     };
   }
 

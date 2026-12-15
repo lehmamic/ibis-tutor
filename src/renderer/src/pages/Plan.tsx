@@ -12,7 +12,7 @@ import {
   weekOrder,
 } from '../../../shared/contracts/dates.ts';
 import { type Appointment, type Goal } from '../../../shared/views/goals.ts';
-import type { PlanGoalView, PlanStepView } from '../../../shared/views/plan.ts';
+import type { PlanGoalView, PlanStepView, ReadinessView } from '../../../shared/views/plan.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import {
   CalendarOff,
@@ -33,6 +33,7 @@ import {
   X,
 } from '../components/Icon.tsx';
 import { Modal } from '../components/Modal.tsx';
+import { Readiness, useReadiness } from '../components/Readiness.tsx';
 import { ReturnButton } from '../components/ReturnButton.tsx';
 import { Select } from '../components/Select.tsx';
 import { STEP, StepCard } from '../components/StepCard.tsx';
@@ -85,6 +86,7 @@ export function Plan() {
     .sort((a, b) => (a.targetDate || '9').localeCompare(b.targetDate || '9'));
   const finished = goals.filter((g) => g.status !== 'active');
   const { homework, freeSteps: homeworkSteps } = planView;
+  const readiness = useReadiness();
   const close = () => setDialog('');
 
   return (
@@ -114,7 +116,7 @@ export function Plan() {
       )}
       <GoalGrid>
         {active.map((g) => (
-          <GoalCard key={g.id} goal={g} withSteps focus={focus} />
+          <GoalCard key={g.id} goal={g} withSteps focus={focus} readiness={readiness[g.id]} />
         ))}
         {(homeworkSteps.length > 0 || homework.length > 0) && (
           <Sheet>
@@ -161,10 +163,12 @@ export function GoalCard({
   goal,
   withSteps = false,
   focus,
+  readiness,
 }: {
   goal: PlanGoalView;
   withSteps?: boolean;
   focus?: string;
+  readiness?: ReadinessView;
 }) {
   const { subjects, plan, worksheets } = useKid();
   const [showDone, setShowDone] = useState(false);
@@ -231,6 +235,9 @@ export function GoalCard({
         </Muted>
       )}
       <Bar percent={total ? (100 * done) / total : 0} color={subject?.color} />
+      {readiness && goal.status === 'active' && (
+        <Readiness readiness={readiness} kind={goal.kind} color={subject?.color} />
+      )}
       <TopicChips goal={goal} color={subject?.color || 'var(--blue)'} />
       <GoalScopeLines goal={goal} />
       {withSteps && (

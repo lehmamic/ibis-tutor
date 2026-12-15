@@ -17,7 +17,7 @@ export const sampleMethod: LearningMethod = {
   summary: (items, states) => {
     const practised = items.filter((i) => states[i.id]);
     const secure = practised.filter((i) => states[i.id].streak).length;
-    return { total: items.length, practised: practised.length, due: practised.length - secure, secure };
+    return { total: items.length, practised: practised.length, due: practised.length - secure, secure, dueSecure: 0 };
   },
 };
 

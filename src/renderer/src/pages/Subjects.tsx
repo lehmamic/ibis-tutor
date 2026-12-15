@@ -34,6 +34,7 @@ import {
 import { LearningState, secureText } from '../components/LearningState.tsx';
 import { Menu } from '../components/Menu.tsx';
 import { Modal } from '../components/Modal.tsx';
+import { useReadiness } from '../components/Readiness.tsx';
 import { Select } from '../components/Select.tsx';
 import { Meta } from '../components/StepCard.styled.tsx';
 import {
@@ -503,6 +504,7 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const { profile, topics, worksheets, inbox, scopes, reload } = useKid();
+  const readiness = useReadiness();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<'' | 'rename' | 'merge'>('');
   const [note, setNote] = useState('');
@@ -743,7 +745,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
             ))}
           </Sheet>
           {goals.map((g) => (
-            <GoalCard key={g.id} goal={g} />
+            <GoalCard key={g.id} goal={g} readiness={readiness[g.id]} />
           ))}
           <Sheet>
             <h2>Arbeitsblätter</h2>

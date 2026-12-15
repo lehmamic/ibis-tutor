@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   cleanAmounts,
+  minutesFor,
   ROUND_ITEMS,
   roundSize,
   SESSION_ITEMS_MAX,
@@ -40,4 +41,30 @@ test('the parents change the pace, a broken value is the suggestion', () => {
 
 test('a session holds more than the longest round, for variants and items that come back', () => {
   assert.ok(SESSION_ITEMS_MAX > ROUND_ITEMS.max);
+});
+
+test('the minutes for a scope follow the amounts, the inverse of a round', () => {
+  const amounts = withSuggestions({});
+  assert.equal(minutesFor(amounts, { tasks: 8, words: 0 }), 16);
+  assert.equal(minutesFor(amounts, { tasks: 0, words: 15 }), 15);
+  assert.equal(minutesFor(amounts, { tasks: 3, words: 5 }), 11);
+  assert.equal(minutesFor(withSuggestions({ tasksPer10: 3 }), { tasks: 1, words: 0 }), 4);
+  assert.equal(minutesFor(amounts, { tasks: 0, words: 0 }), 0);
+  assert.equal(roundSize(amounts, minutesFor(amounts, { tasks: 8, words: 0 }), 'task'), 8);
+});
+
+test('the minutes for a mixed scope buy a mixed round that holds all its items', () => {
+  const amounts = withSuggestions({});
+  for (const items of [
+    { tasks: 10, words: 30 },
+    { tasks: 3, words: 5 },
+    { tasks: 1, words: 40 },
+  ])
+    assert.ok(roundSize(amounts, minutesFor(amounts, items), 'mixed') >= items.tasks + items.words);
+});
+
+test('the minutes for a scope never ask a step for more items than a round holds', () => {
+  const fast = withSuggestions({ tasksPer10: 15, wordsPer10: 30 });
+  assert.equal(minutesFor(fast, { tasks: 0, words: 120 }), 120);
+  assert.equal(roundSize(fast, 60, 'word'), ROUND_ITEMS.max);
 });

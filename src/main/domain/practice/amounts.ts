@@ -1,3 +1,5 @@
+import { STEP_MINUTES } from '../goals/stepMinutes.ts';
+
 export type PracticeAmounts = { tasksPer10: number; wordsPer10: number; pagesPerSheet: number };
 export type AmountName = keyof PracticeAmounts;
 export type AmountChanges = Partial<PracticeAmounts>;
@@ -65,4 +67,18 @@ function per10(amounts: PracticeAmounts, kind: RoundKind): number {
 export function roundSize(amounts: PracticeAmounts, minutes: number, kind: RoundKind): number {
   const planned = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
   return clamp(Math.round((planned * per10(amounts, kind)) / PLANNED_PER), ROUND_ITEMS);
+}
+
+export function roundKindOf(items: { tasks: number; words: number }): RoundKind {
+  if (items.tasks && items.words) return 'mixed';
+  return items.words ? 'word' : 'task';
+}
+
+// Why a cap: a step lasts at most STEP_MINUTES.max, and its round holds at most ROUND_ITEMS.max items.
+const MOST_PER10 = (ROUND_ITEMS.max * PLANNED_PER) / STEP_MINUTES.max;
+
+// Why the inverse of roundSize: a final pass over a whole scope needs the minutes its items take by the parents' amounts.
+export function minutesFor(amounts: PracticeAmounts, items: { tasks: number; words: number }): number {
+  const rate = Math.min(per10(amounts, roundKindOf(items)), MOST_PER10);
+  return Math.ceil(((items.tasks + items.words) * PLANNED_PER) / rate);
 }

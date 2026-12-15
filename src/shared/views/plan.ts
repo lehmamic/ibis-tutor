@@ -6,6 +6,7 @@ export type StepActionsView = {
   onPaper: boolean;
   canPrint: boolean;
   withIbisOrAlone: boolean;
+  onlyWithIbis: boolean;
   ways: ScopeUse[];
 };
 
@@ -45,4 +46,33 @@ export type PlanView = {
   level: number;
   rest: number;
   levelStars: number;
+};
+
+export type ReadinessTopicView = {
+  topicId: string;
+  topic: string;
+  total: number;
+  practised: number;
+  secure: number;
+  due: number;
+  dueSecure: number;
+  blocks: number;
+  recent: { right: number; total: number };
+  selfRating: { level: 'known' | 'unsure' | 'new'; fits?: boolean } | null;
+};
+
+export type ReadinessView = {
+  total: number;
+  practised: number;
+  secure: number;
+  inProgress: number;
+  neverPractised: number;
+  due: number;
+  dueSecure: number;
+  blocks: number;
+  practiceTest: { right: number; total: number; date: string } | null;
+  finalPassMinutes: number;
+  enough: boolean;
+  missing: ('practise' | 'blocks' | 'practiceTest' | 'secure')[];
+  topics: ReadinessTopicView[];
 };

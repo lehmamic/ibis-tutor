@@ -63,6 +63,7 @@ import {
 import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from '../application/goals/commands/UpdatePlanStep.ts';
 import type { GoalDeps } from '../application/goals/GoalDeps.ts';
+import { GetGoalReadinessQuery, GetGoalReadinessQueryHandler } from '../application/goals/queries/GetGoalReadiness.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetPlanViewQuery, GetPlanViewQueryHandler } from '../application/goals/queries/GetPlanView.ts';
 import { GetTodayQuery, GetTodayQueryHandler } from '../application/goals/queries/GetToday.ts';
@@ -501,6 +502,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     subjects,
     content,
+    learning,
+    methods,
     materials,
     jobs,
     planSettings: new JsonPlanSettings(days, progress, jsonSettings),
@@ -775,6 +778,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(ResolveScopeQuery, new ResolveScopeQueryHandler(deps)),
       register(UpdatePlanStepCommand, new UpdatePlanStepCommandHandler(deps)),
       register(GetPlanQuery, new GetPlanQueryHandler(deps)),
+      register(GetGoalReadinessQuery, new GetGoalReadinessQueryHandler(practiceDeps)),
       register(GetTodayQuery, new GetTodayQueryHandler(deps)),
       register(GetPlanViewQuery, new GetPlanViewQueryHandler({ ...deps, profiles: progress, settings: jsonSettings })),
       register(AddTopicCommand, new AddTopicCommandHandler(topicDeps)),
@@ -882,7 +886,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
       register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(worksheetDeps)),
       ...ibisHandlers(ibisDeps),
-      ...workspaceHandlers(workspaceDeps),
+      ...workspaceHandlers(workspaceDeps, practiceDeps),
       ...sourceHandlers(sourceDeps),
     ],
     behaviors,

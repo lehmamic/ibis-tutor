@@ -5,6 +5,7 @@ import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.
 import { kidId } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
 import { fallbackSteps, homeworkStep } from '../planRules.ts';
+import { scopeNeeds } from '../scopeNeeds.ts';
 
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
@@ -37,12 +38,16 @@ export class SyncAppointmentsCommandHandler implements RequestHandler<Input, num
           status: 'active',
           created: this.deps.clock.now(),
         });
-        const settings = await this.deps.planSettings.read(kidId);
+        const [settings, needs] = await Promise.all([
+          this.deps.planSettings.read(kidId),
+          scopeNeeds(this.deps, kidId, goal.state),
+        ]);
         const steps = fallbackSteps({
           today,
           ...settings,
           goal: goal.state,
           otherSteps: book.steps.map((s) => s.state),
+          needs,
         }).map((s) => ({ ...s, id: this.deps.ids.newId('s') }));
         book.planExam(goal, steps, a);
         made++;

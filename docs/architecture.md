@@ -642,6 +642,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | A find shows the child neither address nor content before the approval, and the address after it only when the parents allowed it | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test, Review (new views of jobs) | `domain/material/findView.test.ts`, `application/material/queries/ListInbox.test.ts`, `REVIEW.md` |
 | The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
+| An exam plan has a final pass | `docs/architecture.md` "Ibis" | Other test | `application/goals/finalPass.test.ts`, `application/goals/commands/PlanGoal.test.ts` |
 | Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |
 | What our skills and prompts name in a third-party skill exists there; everything in it is used or left out with a reason | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts`, lists in `test/helpers/vendoredSkills.ts` |
 | Every update of a third-party skill has a row in the update log | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts` |
@@ -799,17 +800,22 @@ Planning together:
 
 - Ibis asks with two small forms in the column:
   - how much time the child has on each day until the exam (`days.json`, 0 = no time);
-  - how well the child already knows each topic without answers: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`ask_self_rating`, saved per topic with a date in `ratings.json`; topics with answers are not asked).
-- Then Ibis spreads the material over the days: new things first, unsure things more often, and at the end mixed with a mock test.
+  - how well the child already knows each topic without answers, or whose rating differs from the answers of the last week: «kann ich» (I can do it), «unsicher» (unsure), «neu» (new) (`ask_self_rating`, saved per topic with a date in `ratings.json`).
+- Ibis reads the learning state of the goal's scope first: `get_topic_state` with the goal and the readiness (`application/goals/readiness.ts`) in `get_overview` and `get_workspace`. Both are computed from the items' states, so practice without a goal and earlier exams count, and nothing is stored on the goal.
+- Then Ibis spreads the material over the days: never practised things first, then what is in progress, secure things only when due; a mock test, and for an exam the final pass (`finalPass`) one or two days before.
 - The limit set by the parents stays the upper bound.
 
 Ibis plans, the app checks:
 
 - `plan_goal` is checked with fixed rules (`application/goals/planRules.ts`): no date in the past or after the exam, free days stay free, at most as many minutes per day as the parents allow.
+- An exam plan needs a final pass (`application/goals/finalPass.ts`): its last part one or two days before the exam (any earlier day only when both are free or without time), and when it is two days before, a review or practice step the day before. A plan without a date of its own (Vorhaben) may not have one.
+- A final pass runs only on screen with Ibis: no «Allein», no paper, and a returned sheet never ticks it (`domain/goals/stepRules.ts`, `domain/worksheets/pickStep.ts`, `application/practice/defaultArea.ts`).
+  - Why: only a round with Ibis over tasks and words (`finalPassRound` in `domain/methods/round.ts`) covers the whole scope; an alone round has only tasks, a sheet only its own tasks.
 - The fixed plan is used without Ibis and for the first plan of a new goal. It spreads the work:
-  - short practice steps on the school days before an exam;
-  - a practice test two days before;
-  - a review the day before;
+  - short practice steps on the school days before an exam, the topics with the most never practised items first;
+  - a practice test four days before;
+  - the final pass two days before, sized by the scope and the parents' practice amounts, split over up to three days;
+  - a review the day before for the mistakes of the final pass;
   - homework becomes a step the day before it is due.
 
 Mock test: the child chooses «Auf Papier» (on paper: a sheet in exam style) or «Am Bildschirm» (on the screen: an exercise in test mode with one try, no tips, solution at the end).

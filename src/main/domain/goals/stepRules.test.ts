@@ -15,6 +15,7 @@ test('a step offers the ways that fit its kind and medium', () => {
     onPaper: false,
     canPrint: true,
     withIbisOrAlone: true,
+    onlyWithIbis: false,
     ways: ['screen', 'sheet'],
   });
   assert.deepEqual(stepActions({ kind: 'practice', status: 'open', medium: 'paper' }).ways, ['sheet']);
@@ -24,6 +25,15 @@ test('a step offers the ways that fit its kind and medium', () => {
   assert.deepEqual(stepActions({ kind: 'practiceTest', status: 'open', medium: 'screen' }).ways, ['screen']);
   assert.deepEqual(stepActions({ kind: 'homework', status: 'open' }).ways, []);
   assert.deepEqual(stepActions({ kind: 'review', status: 'done' }).canPrint, false);
+});
+
+test('a final pass runs only on screen with Ibis, never alone or on paper', () => {
+  const actions = { open: true, onPaper: false, canPrint: false, withIbisOrAlone: false, onlyWithIbis: true };
+  assert.deepEqual(stepActions({ kind: 'finalPass', status: 'open' }), { ...actions, ways: ['screen'] });
+  assert.deepEqual(stepActions({ kind: 'finalPass', status: 'open', medium: 'paper' }), {
+    ...actions,
+    ways: ['screen'],
+  });
 });
 
 test('the progress of a goal counts its done steps and leaves skipped ones out', () => {

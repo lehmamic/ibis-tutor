@@ -18,7 +18,7 @@ export type RoundReason = 'never practised' | 'due' | 'again after a mistake' | 
 
 export type RoundPick = { id: string; reason: RoundReason };
 
-export type MethodSummary = { total: number; practised: number; due: number; secure: number };
+export type MethodSummary = { total: number; practised: number; due: number; secure: number; dueSecure: number };
 
 export type DaysBetween = (from: string, to: string) => number;
 

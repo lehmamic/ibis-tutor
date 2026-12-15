@@ -13,7 +13,7 @@ import type { PracticeDeps } from './PracticeDeps.ts';
 export type AreaUse = 'ibis' | 'alone' | 'flashcards' | 'sheet';
 
 const FITTING_STEPS: Record<AreaUse, readonly StepKind[]> = {
-  ibis: ['practice', 'review'],
+  ibis: ['practice', 'review', 'finalPass'],
   alone: ['practice', 'review'],
   flashcards: ['flashcards'],
   sheet: ['practice', 'flashcards', 'worksheet', 'practiceTest', 'review'],

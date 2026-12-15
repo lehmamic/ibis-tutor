@@ -17,7 +17,7 @@ const EMPTY: TopicStat = {
   rate: null,
   band: null,
   parts: [],
-  state: { method: '', total: 0, practised: 0, due: 0, secure: 0 },
+  state: { method: '', total: 0, practised: 0, due: 0, secure: 0, dueSecure: 0 },
   makingExercises: false,
   tile: false,
 };
