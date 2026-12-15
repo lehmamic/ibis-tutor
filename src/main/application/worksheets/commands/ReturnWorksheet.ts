@@ -4,6 +4,7 @@ import { MATERIAL_FILE } from '../../../../shared/contracts/material.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { MaterialJob } from '../../../domain/material/MaterialJob.ts';
 import type { Job } from '../../../domain/material/types.ts';
+import { SHEET_PHOTOS } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { forKid, kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
@@ -28,7 +29,10 @@ const photo = z
 const schema = z.object({
   kidId,
   sheetId: z.string().regex(/^ws-[a-z0-9-]+$/, 'a worksheet id looks like ws-…'),
-  file: photo,
+  files: z
+    .array(photo)
+    .min(1)
+    .refine((list) => list.length <= SHEET_PHOTOS, forKid(`Höchstens ${SHEET_PHOTOS} Fotos, eins pro Seite.`)),
 });
 type Input = z.output<typeof schema>;
 
@@ -41,17 +45,17 @@ export class ReturnWorksheetCommandHandler implements RequestHandler<Input, true
     this.deps = deps;
   }
 
-  async handle({ kidId, sheetId, file }: Input): Promise<true> {
+  async handle({ kidId, sheetId, files }: Input): Promise<true> {
     const sheet = await this.deps.worksheets.load(kidId, sheetId);
     if (!sheet) throw new KidError('Dieses Arbeitsblatt gibt es nicht.');
-    const scan = this.deps.files.addScan(kidId, sheetId, file.name, file.bytes);
-    sheet.giveBack(scan);
+    const scans = files.map((file, i) => this.deps.files.addScan(kidId, sheetId, i + 1, file));
+    sheet.giveBack(scans);
     const s = sheet.state;
     const job: Job = {
       id: this.deps.jobs.nextId(),
       kind: 'worksheet-check',
       worksheetId: s.id,
-      file: scan,
+      file: scans[0],
       subjectId: s.subject,
       subject: s.subject,
       title: 'Blatt ' + s.code,

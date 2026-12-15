@@ -119,6 +119,7 @@ test('a new flashcard practice does not offer again the words the open one just 
     answer: `sol-q${i + 1}`,
   }));
   w.record.content = { ...w.record.content, words };
+  w.settings.maxMinutes = 10;
   await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' });
   const first = (await w.practices.load(KID, 'alone'))!.current!.task.wordId!;
   await w.send(SubmitAnswerCommand, { kidId: KID, text: `sol-q${first.slice(1)}` });
@@ -128,6 +129,44 @@ test('a new flashcard practice does not offer again the words the open one just 
   assert.equal(offered.length, 10);
   assert.ok(!offered.includes(first), `${first} was answered right a moment ago`);
   assert.deepEqual([w.record.content.states[first]?.box, w.record.content.states[first]?.streak], [1, 1]);
+});
+
+const manyTasks = (w: ReturnType<typeof practiceWithPlan>, n: number) => {
+  const [model] = w.record.content.tasks;
+  w.record.content.tasks = Array.from({ length: n }, (_, i) => ({
+    ...model,
+    id: `m${i + 1}`,
+    question: [`m${i + 1}`],
+  }));
+};
+
+test("a practice alone holds as many tasks as fit into the kid's daily time, at the parents' pace", async () => {
+  const w = practiceWithPlan();
+  manyTasks(w, 40);
+  const start = () => w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', wholeSubject: true });
+  assert.equal((await start())?.total, 20, '40 minutes, a task every 2 minutes');
+  w.settings.amounts = { ...w.settings.amounts, tasksPer10: 2 };
+  assert.equal((await start())?.total, 8);
+});
+
+test('a step of today sets the time of the practice, and too little material makes the round shorter', async () => {
+  const w = practiceWithPlan();
+  manyTasks(w, 40);
+  w.goals.of(KID).plan[0].date = TODAY;
+  w.goals.of(KID).plan[0].minutes = 30;
+  assert.equal((await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' }))?.total, 15);
+  manyTasks(w, 5);
+  assert.equal((await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' }))?.total, 5);
+});
+
+test('a flashcard practice takes a word a minute', async () => {
+  const w = practiceWithPlan();
+  w.record.content = {
+    ...w.record.content,
+    words: Array.from({ length: 50 }, (_, i) => ({ id: `w${i}`, subject: 'fr', question: `q${i}`, answer: `a${i}` })),
+  };
+  w.settings.maxMinutes = 25;
+  assert.equal((await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'flashcards' }))?.total, 25);
 });
 
 const startAlone = async (w: ReturnType<typeof practiceWithPlan>, ask: Record<string, unknown> = {}) => {

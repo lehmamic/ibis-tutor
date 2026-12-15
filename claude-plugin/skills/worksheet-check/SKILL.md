@@ -1,6 +1,6 @@
 ---
 name: worksheet-check
-description: Reads a photo or scan of a filled-in Ibis Tutor worksheet and writes down, per task number, exactly what the kid wrote and how the kid worked it out. Does not judge; the app compares with the solutions. In a second step it finds the first wrong step of each maths task the app marked wrong. Returns JSON. Use it for every worksheet photo and every worksheet diagnosis of the app.
+description: Reads the photos or scan (one per page) of a filled-in Ibis Tutor worksheet and writes down, per task number, exactly what the kid wrote and how the kid worked it out. Does not judge; the app compares with the solutions. In a second step it finds the first wrong step of each maths task the app marked wrong. Returns JSON. Use it for every worksheet photo and every worksheet diagnosis of the app.
 ---
 
 # Reading a filled-in worksheet
@@ -9,9 +9,9 @@ The app calls you once to read the sheet, and for maths a second time to diagnos
 
 ## First step: read
 
-You get the list of tasks on the sheet (number, question, kind, choices), the sheet code and the file of the photo. Read the photo with `Read` and transcribe the kid's answers. **The app checks right or wrong itself** with the saved solutions, so never judge, never correct and never guess what the kid meant.
+You get the list of tasks on the sheet (number, question, kind, choices), the sheet code and `files`: the photos of the sheet, one per page, in the order the kid gave them back. Read every photo with `Read` and transcribe the kid's answers into one answer for the whole sheet. The task numbers go on across the pages (page 2 starts where page 1 ended), so take each number from the sheet, not from the position on the photo; a task that is on no photo stays out of `items`. **The app checks right or wrong itself** with the saved solutions, so never judge, never correct and never guess what the kid meant.
 
-1. Find the sheet code (three letters/digits in a box at the top right, e.g. `A7K`). Write it into `code` exactly as printed. If you cannot find it, leave `code` out.
+1. Find the sheet code (three letters/digits in a box at the top right of the first page, e.g. `A7K`). Write it into `code` exactly as printed. If you cannot find it, leave `code` out.
 2. For each task number, write in `read` exactly what the kid wrote on the line (or which choice is ticked or circled, written as the choice text). Keep the kid's spelling, accents, comma or point, and capital and small letters exactly as written: in German a noun written small is a real mistake, so never fix a small letter to a capital or the other way round.
 3. Crossed out and written again: take the last answer. Corrections in another colour (with the solution sheet) do **not** count: take what was written first, if you can tell.
 4. Empty: `"read": ""`.

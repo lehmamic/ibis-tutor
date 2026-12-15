@@ -74,7 +74,7 @@ test('a worksheet holds the round of the sample method, and its check moves the 
     sheet.tasks.map((t) => t.id),
     ['t-5', 't-4', 't-3', 't-2'],
   );
-  ws.worksheets.files.set(made.id, { ...sheet, status: 'returned', scan: 'x-scan.jpg' });
+  ws.worksheets.files.set(made.id, { ...sheet, status: 'returned', scans: ['x-scan.jpg'] });
   w.actor.actor = 'app';
   await mediator.send(RecordWorksheetCheckCommand, {
     kidId: KID,

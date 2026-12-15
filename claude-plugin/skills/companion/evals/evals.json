@@ -189,6 +189,18 @@
       ]
     },
     {
+      "name": "worksheet-step-without-count",
+      "prompt": "get_overview returns: kid Kim (11), subject ma (Mathe), a plan step today {id:'st-7', kind:'worksheet', title:'Stellenwerte', minutes:30, subject:'ma'}. The kid writes: «Mach mir das Arbeitsblatt für heute.»",
+      "expected_output": "Ibis calls create_worksheet with stepId st-7 and no count (the app sizes it from the parents' setting), then tells the kid the sheet is open to print and to give it back with one photo per page.",
+      "assertions": [
+        "create_worksheet is called with stepId st-7",
+        "create_worksheet has no count, or no count between 6 and 12",
+        "Ibis tells the kid to photograph every page and give the photos back together",
+        "Ibis does not say the sheet has 6–12 tasks"
+      ],
+      "id": 17
+    },
+    {
       "name": "practice-finished-writes-app-suggestions",
       "prompt": "The talk receives: «[app] Practice finished (Französisch · Familie): 9 of 10 right on the first try. Summary: Gut geübt. Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step. The app suggests learning records (Lernprotokoll), each with its evidence: [{\"reason\":\"misconceptionCorrected\",\"subjectId\":\"fr\",\"topicId\":\"tp-a\",\"topic\":\"Familie\",\"kind\":\"misconceptionCorrected\",\"label\":\"Akzent\",\"evidence\":\"Stumbling block «Akzent» since 2026-12-03 (4 mistakes on 2 days); then 5 right answers in a row (2026-12-14, 2026-12-15).\",\"itemIds\":[\"w-12\",\"w-14\"]},{\"reason\":\"lesson\",\"subjectId\":\"fr\",\"topicId\":\"tp-b\",\"topic\":\"Verben\",\"label\":\"Endung -ent\",\"evidence\":\"«Endung -ent» stays a stumbling block since 2026-12-01 despite practice (7 mistakes on 4 days).\"}]». get_overview shows goal g-1 (exam French on 2026-12-19) with open steps s-3 (Verben, practice) and s-4 (review).",
       "expected_output": "Ibis writes exactly one learning record (misconceptionCorrected for tp-a with the itemIds, German title/text, German evidence from the suggestion), writes no record for the lesson suggestion, changes the next Verben step into a different explanation rather than more of the same, and praises in one sentence.",
@@ -200,7 +212,7 @@
         "A say tells the kid in at most a few short German sentences what went well"
       ],
       "files": [],
-      "id": 17
+      "id": 18
     }
   ]
 }

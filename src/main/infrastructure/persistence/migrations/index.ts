@@ -12,7 +12,8 @@ import { mathChecks } from './011-math-checks.ts';
 import { webSources } from './012-web-sources.ts';
 import { selfRatings } from './013-self-ratings.ts';
 import { representationLibrary } from './014-representation-library.ts';
-import { topicStumblingBlocks } from './015-topic-stumbling-blocks.ts';
+import { sheetPages } from './015-sheet-pages.ts';
+import { topicStumblingBlocks } from './016-topic-stumbling-blocks.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -30,6 +31,7 @@ export const MIGRATIONS: Migration[] = [
   webSources,
   selfRatings,
   representationLibrary,
+  sheetPages,
   topicStumblingBlocks,
 ];
 

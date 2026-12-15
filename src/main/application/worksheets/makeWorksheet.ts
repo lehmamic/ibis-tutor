@@ -5,15 +5,13 @@ import { GOAL_GONE } from '../../domain/goals/Goal.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
+import { sheetAsked, sheetSize } from '../../domain/worksheets/sheetSize.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
 import { withSheetArea } from './sheetArea.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
-
-export const SHEET_ROUND = 10;
-export const TEST_ROUND = 12;
 
 type SheetVariant = VariantInput & { baseTaskId: string };
 
@@ -40,12 +38,13 @@ export type SheetByRule = {
 };
 
 export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: NewWorksheet): Promise<Worksheet> {
-  const [subjects, book, goals, content, learning] = await Promise.all([
+  const [subjects, book, goals, content, learning, plan] = await Promise.all([
     deps.subjects.read(kidId),
     deps.topics.read(kidId),
     deps.goals.read(kidId),
     deps.content.read(kidId),
     deps.learning.read(kidId),
+    deps.planSettings.read(kidId),
   ]);
   const subject = subjects.byId(input.subject);
   if (!subject) throw new Error('Unknown subject: ' + input.subject);
@@ -62,9 +61,10 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
       today: deps.clock.today(),
       ...(await learnerFacts(deps, kidId, topics, { content, subjects: subjects.list() })),
     },
-    { subjectId: subject.id, scope, step, count: input.count ?? (input.test ? TEST_ROUND : SHEET_ROUND) },
+    { subjectId: subject.id, scope, step, count: input.count ?? sheetSize(plan.amounts, input) },
   ).items.map((item) => item.task);
-  const tasks = withVariants(round, input.variants ?? [], subject);
+  const variants = input.variants ?? [];
+  const tasks = withVariants(fitted(round, variants), variants, subject);
   // Why the scope's one topic first: so a sheet and its step never disagree.
   const topic =
     scope.topicIds.length === 1
@@ -94,6 +94,18 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
 }
 
 const tagsOf = (tasks: readonly Task[]): string[] => [...new Set(tasks.filter((t) => !t.wordId).map((t) => t.topic))];
+
+function fitted(round: readonly Task[], variants: readonly SheetVariant[]): Task[] {
+  const bases = new Set(variants.map((v) => v.baseTaskId));
+  let over = round.length + variants.length - bases.size - SHEET_TASKS.max;
+  const kept = [...round];
+  for (let i = kept.length - 1; i >= 0 && over > 0; i--) {
+    if (bases.has(kept[i].id)) continue;
+    kept.splice(i, 1);
+    over--;
+  }
+  return kept;
+}
 
 function withVariants(round: readonly Task[], variants: readonly SheetVariant[], subject: SubjectRef): Task[] {
   const made = variants.map((v, i) => {
@@ -151,8 +163,7 @@ export async function sheetByRule(deps: WorksheetDeps, kidId: string, asked: She
     goalId: goal?.id,
     focus: step?.focus,
     wholeSubject: input.wholeSubject,
-    test: step?.kind === 'practiceTest',
-    minutes: step?.minutes,
+    ...sheetAsked(step, {}),
   });
 }
 

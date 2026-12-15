@@ -12,13 +12,17 @@ import type { Diagnosis } from '../practice/types.ts';
 import type { WorksheetChecked, WorksheetCheckFailed, WorksheetDiagnosed, WorksheetMade } from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
-export const SHEET_TASKS = { min: 4, max: 20 } as const;
+export const SHEET_TASKS = { min: 4, max: 60 } as const;
 export const SHEET_TITLE_LENGTH = 80;
 export const READ_LENGTH = 120;
 export const WORK_LENGTH = 300;
 // Why a cut: an event holds only 300 characters.
 export const TOLD_MISTAKES = 5;
 export const SHEET_FOCUS = { items: 10, length: 60 } as const;
+export const SHEET_PHOTOS = 4;
+
+export const scansOf = (sheet: Pick<WorksheetRecord, 'scans'>): string[] =>
+  Array.isArray(sheet.scans) ? sheet.scans.filter((s) => typeof s === 'string' && s) : [];
 
 // Why no I, O, 0, 1: they look alike in handwriting.
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -132,13 +136,15 @@ export class Worksheet extends Entity {
     return this.#sheet.status === 'checked';
   }
 
-  giveBack(scan: string): void {
+  giveBack(scans: readonly string[]): void {
     const s = this.#sheet;
     if (s.status !== 'created')
       throw new KidError(
         s.status === 'checked' ? 'Dieses Blatt ist schon geprüft.' : 'Ibis prüft dieses Blatt gerade.',
       );
-    s.scan = scan;
+    if (!scans.length || scans.length > SHEET_PHOTOS)
+      throw new Error(`A returned sheet has 1 to ${SHEET_PHOTOS} photos (now ${scans.length}).`);
+    s.scans = [...scans];
     s.status = 'returned';
   }
 
@@ -179,7 +185,7 @@ export class Worksheet extends Entity {
     const s = this.#sheet;
     if (s.status === 'checked') return;
     s.status = 'created';
-    delete s.scan;
+    delete s.scans;
     const event: WorksheetCheckFailed = { type: 'WorksheetCheckFailed', sheetId: s.id, code: s.code, error };
     this.raise(event);
   }

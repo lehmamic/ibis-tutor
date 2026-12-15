@@ -8,15 +8,12 @@ import { resolvePracticeStart, SUBJECT_GONE } from '../../../domain/practice/pra
 import type { PracticeContent } from '../../abstractions/IPracticeRecord.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnerFacts } from '../../methods/learnerFacts.ts';
-import { nextRound } from '../../methods/nextRound.ts';
+import { nextRound, plannedRound } from '../../methods/nextRound.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import { defaultArea } from '../defaultArea.ts';
 import { finishOpenPractice } from '../finishPractice.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
 import { practiceView } from '../view.ts';
-
-export const ROUND = 8;
-export const FLASHCARDS = 10;
 
 const schema = z.object({
   kidId,
@@ -59,6 +56,13 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
     const fresh = finished ? await this.afterFinish(kidId, content) : content;
     const { subject } = start;
     const topics = book.list();
+    const only = mode === 'flashcards' ? 'word' : 'task';
+    const { maxMinutes, amounts } = await this.deps.planSettings.read(kidId);
+    const planned = plannedRound(
+      { topics, content: fresh },
+      { subjectId: subject.id, scope, step: step?.state, only },
+      { minutes: step?.state.minutes ?? maxMinutes, amounts },
+    );
     const { items: round } = nextRound(
       {
         methods: this.deps.methods,
@@ -72,8 +76,8 @@ export class StartPracticeCommandHandler implements RequestHandler<Input, Practi
         subjectId: subject.id,
         scope,
         step: step?.state,
-        only: mode === 'flashcards' ? 'word' : 'task',
-        count: mode === 'flashcards' ? FLASHCARDS : ROUND,
+        only,
+        count: planned.items,
         topicAlone: !!start.topic && !step && !start.goalId && !input.wholeSubject,
       },
     );

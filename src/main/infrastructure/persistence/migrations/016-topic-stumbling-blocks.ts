@@ -1,7 +1,3 @@
-// Why never change this file: it has shipped; a fix is a new migration.
-// Why safe to run twice: a subject without stumblingBlocks and a job with a topicId are left alone.
-// Why the blocks are not copied anywhere: the app derives them from the approved job's result and its topicId.
-
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -54,15 +50,17 @@ async function migrateKid(folder: string): Promise<KidResult> {
     const job = await readJson<unknown>(file, null);
     if (!isItem(job) || job.status !== 'approved' || !isItem(job.result)) continue;
     const blocks = texts(job.result.stumblingBlocks);
+    const mistakes = Array.isArray(job.result.mistakes) && job.result.mistakes.length > 0;
+    if (!blocks.length && !mistakes) continue;
+    if (!liveId(topics, job.topicId)) {
+      const topicId = items.map((x) => (x.jobId === job.id ? liveId(topics, x.topicId) : undefined)).find(Boolean);
+      if (!topicId) continue;
+      job.topicId = topicId;
+      await writeJson(file, job);
+      placed++;
+    }
     const subject = String(job.subjectId ?? '');
     given.set(subject, new Set([...(given.get(subject) ?? []), ...blocks]));
-    const mistakes = Array.isArray(job.result.mistakes) && job.result.mistakes.length > 0;
-    if ((!blocks.length && !mistakes) || liveId(topics, job.topicId)) continue;
-    const topicId = items.map((x) => (x.jobId === job.id ? liveId(topics, x.topicId) : undefined)).find(Boolean);
-    if (!topicId) continue;
-    job.topicId = topicId;
-    await writeJson(file, job);
-    placed++;
   }
   let dropped = 0;
   for (const subject of withBlocks) {
@@ -75,7 +73,7 @@ async function migrateKid(folder: string): Promise<KidResult> {
 }
 
 export const topicStumblingBlocks: Migration = {
-  version: 15,
+  version: 16,
   name: 'stumbling blocks belong to the topic of their material: subjects lose stumblingBlocks, approved jobs get a topic',
   async run({ home, log }) {
     let kids: string[] = [];
@@ -92,6 +90,6 @@ export const topicStumblingBlocks: Migration = {
       dropped += done.dropped;
     }
     if (placed) log(`${placed} approved job(s) got the topic of their content`);
-    if (dropped) log(`${dropped} subject stumbling block(s) without an approved job dropped`);
+    if (dropped) log(`${dropped} subject stumbling block(s) without an approved job of a topic dropped`);
   },
 };

@@ -124,8 +124,9 @@ export class InMemoryWorksheetFiles implements IWorksheetFiles, IUnitOfWorkParti
     return sheetId + '.pdf';
   }
 
-  addScan(kidId: string, sheetId: string): string {
-    const name = sheetId + '-scan.jpg';
+  addScan(kidId: string, sheetId: string, page: number, upload: { name: string }): string {
+    const name =
+      sheetId + '-scan' + (page > 1 ? '-' + page : '') + '.' + (upload.name.split('.').pop() ?? '').toLowerCase();
     this.#pending(kidId).scans.push(name);
     return name;
   }
@@ -192,6 +193,7 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>, afterCommit:
     sessions: w.sessions,
     content: w.content.repository,
     jobs: w.jobs,
+    planSettings: w.deps.planSettings,
     clock: w.deps.clock,
     ids: w.deps.ids,
     actor: w.actor,
@@ -318,7 +320,7 @@ export const wrongMathSheet = (over: Partial<WorksheetRecord> = {}): WorksheetRe
   ),
   created: TODAY,
   status: 'returned',
-  scan: 'ws-m-scan.jpg',
+  scans: ['ws-m-scan.jpg'],
   ...over,
 });
 

@@ -20,6 +20,12 @@ export type UpdateView = {
   status: UpdateStatus;
 };
 
+export type AmountView = { value: number; suggested: number; min: number; max: number; changed: boolean };
+
+export type AmountsView = { tasksPer10: AmountView; wordsPer10: AmountView; pagesPerSheet: AmountView };
+
+export type PracticeAmountsChange = Partial<Record<keyof AmountsView, number | null>>;
+
 export type SettingsView = {
   mode: AppMode | null;
   model: string;
@@ -31,6 +37,7 @@ export type SettingsView = {
   theme: AppTheme;
   weekStart: WeekStart;
   sourceSearch: boolean;
+  amounts: AmountsView;
   version: string;
   adultProfile: string | null;
 };

@@ -1236,11 +1236,11 @@ test('v14: tasks and jobs stay as they are and the library starts empty; the ver
   assert.equal(await exists(path.join(home, 'representations')), false);
 });
 
-test('v15: subject stumbling blocks leave subjects.json and approved jobs get the topic of their content; safe to run twice', async () => {
-  const home = await tempDir('v15');
+test('v16: subject stumbling blocks leave subjects.json and approved jobs get the topic of their content; safe to run twice', async () => {
+  const home = await tempDir('v16');
   const kim = (f: string) => path.join(home, 'kids/kim', f);
   const logged: string[] = [];
-  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 15, app: '1.0.0-alpha.9', migrations: [] });
   await write(kim('subjects.json'), [
     { id: 'ma', name: 'Mathe', stumblingBlocks: ['Übertrag', 'Lost'], material: 2 },
     { id: 'fr', name: 'Französisch', material: 0 },
@@ -1265,15 +1265,16 @@ test('v15: subject stumbling blocks leave subjects.json and approved jobs get th
   await write(kim('inbox/job-2.json'), job('job-2', { topicId: 'tp-b' }));
   await write(kim('inbox/job-3.json'), job('job-3', { status: 'waiting' }));
   await write(kim('inbox/job-4.json'), 'broken');
+  await write(kim('inbox/job-5.json'), job('job-5', { result: { stumblingBlocks: ['Lost'] } }));
 
   const report = await migrate({
     home,
     appVersion: '1.0.0-alpha.9',
-    migrations: MIGRATIONS.slice(0, 15),
+    migrations: MIGRATIONS.slice(0, 16),
     log: (m) => logged.push(m),
   });
   assert.equal(report.failed, undefined);
-  assert.equal(report.to, 15);
+  assert.equal(report.to, 16);
   assert.ok(report.backup, 'a backup was made first');
   const read = async (f: string) => JSON.parse(await fs.readFile(kim(f), 'utf8'));
   assert.deepEqual(await read('subjects.json'), [
@@ -1283,6 +1284,7 @@ test('v15: subject stumbling blocks leave subjects.json and approved jobs get th
   assert.equal((await read('inbox/job-1.json')).topicId, 'tp-a', 'the live topic of its tasks');
   assert.equal((await read('inbox/job-2.json')).topicId, 'tp-b', 'a job with a topic keeps it');
   assert.equal((await read('inbox/job-3.json')).topicId, undefined, 'a job not approved stays as it is');
+  assert.equal((await read('inbox/job-5.json')).topicId, undefined, 'a job without content of a topic stays without');
   assert.ok(logged.some((m) => /1 approved job/.test(m)));
   assert.ok(
     logged.some((m) => /1 subject stumbling block/.test(m)),
@@ -1291,7 +1293,7 @@ test('v15: subject stumbling blocks leave subjects.json and approved jobs get th
   assert.ok(!logged.some((m) => m.includes('Lost')));
 
   const before = await Promise.all(['subjects.json', 'inbox/job-1.json'].map((f) => fs.readFile(kim(f), 'utf8')));
-  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[15].run({ home, legacyHome: null, log: quiet });
   const after = await Promise.all(['subjects.json', 'inbox/job-1.json'].map((f) => fs.readFile(kim(f), 'utf8')));
   assert.deepEqual(after, before);
 });
@@ -1306,4 +1308,27 @@ test('a folder at v9 gets the learning states and the maths checks in one start'
   assert.equal(report.to, 11);
   const states = JSON.parse(await fs.readFile(path.join(home, 'kids/kim/learning.json'), 'utf8'));
   assert.deepEqual(states, { 'w-1': { box: 2, streak: 0, last: '2026-12-01' } });
+});
+
+test('v15: the one photo of a returned worksheet becomes the first page of «scans»; safe to run twice', async () => {
+  const home = await tempDir('v15');
+  const sheet = (f: string) => path.join(home, 'kids/kim/worksheets', f);
+  await write(path.join(home, 'version.json'), { format: 14, app: '1.0.0-alpha.9', migrations: [] });
+  await write(sheet('ws-1.json'), { id: 'ws-1', status: 'returned', scan: 'ws-1-scan.jpg', tasks: [] });
+  await write(sheet('ws-2.json'), { id: 'ws-2', status: 'created', tasks: [] });
+  await write(sheet('ws-3.json'), { id: 'ws-3', status: 'created', scan: 42, tasks: [] });
+  await write(sheet('ws-4.json'), 'broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.9', migrations: MIGRATIONS.slice(0, 15), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 15);
+  assert.ok(report.backup, 'a backup was made first');
+  const read = async (f: string) => JSON.parse(await fs.readFile(sheet(f), 'utf8'));
+  assert.deepEqual(await read('ws-1.json'), { id: 'ws-1', status: 'returned', scans: ['ws-1-scan.jpg'], tasks: [] });
+  assert.deepEqual(await read('ws-2.json'), { id: 'ws-2', status: 'created', tasks: [] });
+  assert.deepEqual(await read('ws-3.json'), { id: 'ws-3', status: 'created', tasks: [] });
+  assert.equal(await fs.readFile(sheet('ws-4.json'), 'utf8'), 'broken');
+  const first = await fs.readFile(sheet('ws-1.json'), 'utf8');
+  await MIGRATIONS[14].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(sheet('ws-1.json'), 'utf8'), first, 'a second run changes nothing');
 });

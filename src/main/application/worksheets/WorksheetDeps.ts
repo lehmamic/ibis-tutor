@@ -11,6 +11,7 @@ import type { ILearningRecordRepository } from '../abstractions/ILearningRecordR
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { ISelfRatingRepository } from '../abstractions/ISelfRatingRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -39,6 +40,7 @@ export type WorksheetDeps = {
   sessions: ISessionRepository;
   content: IContentRepository;
   jobs: IJobRepository;
+  planSettings: IPlanSettings;
   clock: IClock;
   ids: IIdGenerator;
   actor: ICurrentActor;

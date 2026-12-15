@@ -110,7 +110,8 @@ export function Today() {
             <Sheet>
               <h2>Offene Arbeitsblätter</h2>
               <Muted $small>
-                Fertig ausgefüllt? Gib das Blatt mit einem Foto zurück. Ibis prüft es, und es zählt wie eine Übung.
+                Fertig ausgefüllt? Fotografiere jede Seite und gib alle Fotos zusammen zurück. Ibis prüft sie, und das
+                Blatt zählt wie eine Übung.
               </Muted>
               {openSheets.map((w) => (
                 <WorksheetRow key={w.id} id={w.id} />

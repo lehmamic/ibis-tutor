@@ -122,3 +122,25 @@ test('a topic in Halten for a sheet lists only that topic, as the sheet holds it
   const sheet = ids(await ask(w, { subjectId: 'fr', topicId: 'tp-a', for: 'sheet' }));
   assert.ok(sheet.length && sheet.every((id) => ['a1', 'a2', 'w-a'].includes(id)), sheet.join());
 });
+
+test('the round follows the planned minutes and names how many items fit into them', async () => {
+  const w = ibisWorld();
+  w.record.content.tasks = Array.from({ length: 40 }, (_, i) => ({ ...w.record.content.tasks[0], id: `m${i}` }));
+  w.record.content.words = [];
+  const whole = await ask(w, { subjectId: 'fr', wholeSubject: true });
+  assert.deepEqual(whole.planned, { minutes: 40, items: 20 }, 'the daily time, a task every 2 minutes');
+  assert.equal(whole.items.length, 20);
+  const short = await ask(w, { subjectId: 'fr', wholeSubject: true, minutes: 10 });
+  assert.deepEqual([short.planned, short.items.length], [{ minutes: 10, items: 5 }, 5]);
+  assert.deepEqual((await ask(w, { subjectId: 'fr', stepId: 's-1' })).planned?.minutes, 15, "the step's minutes");
+  assert.equal((await ask(w, { subjectId: 'fr', wholeSubject: true, limit: 3 })).items.length, 3);
+  assert.deepEqual((await ask(w, { subjectId: 'fr', wholeSubject: true, for: 'sheet' })).planned?.items, 30);
+  const test = await ask(w, { subjectId: 'fr', wholeSubject: true, for: 'sheet', test: true, minutes: 20 });
+  assert.deepEqual(test.planned, { minutes: 20, items: 10 }, 'a free test sheet by its minutes, as create_worksheet');
+});
+
+test('too little material: the round is shorter than planned', async () => {
+  const w = ibisWorld();
+  const round = await ask(w, { subjectId: 'fr', topicId: 'tp-b', minutes: 60 });
+  assert.ok(round.items.length < (round.planned?.items ?? 0), JSON.stringify(round.planned));
+});

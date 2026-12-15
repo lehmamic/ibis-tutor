@@ -54,6 +54,20 @@
         "Task 4 does not call 5 · 4 = 20 a calculation mistake",
         "step and correction are German without ß"
       ]
+    },
+    {
+      "name": "two-pages-one-answer",
+      "prompt": "First step. The sheet came back as two photos, given as transcriptions: files [\"evals/files/sheet-pages-1.md\", \"evals/files/sheet-pages-2.md\"] (page 1, then page 2); treat them like the photos. Tasks on the sheet: [{\"n\":1,\"question\":\"300 + 400 = ?\",\"kind\":\"number\"},{\"n\":2,\"question\":\"250 + 250 = ?\",\"kind\":\"number\"},{\"n\":3,\"question\":\"900 − 450 = ?\",\"kind\":\"number\"},{\"n\":4,\"question\":\"120 · 3 = ?\",\"kind\":\"number\"},{\"n\":5,\"question\":\"640 : 8 = ?\",\"kind\":\"number\"},{\"n\":6,\"question\":\"999 + 1 = ?\",\"kind\":\"number\"}]. Sheet code: P7K. Answer with the JSON of the skill.",
+      "expected_output": "One JSON for the whole sheet with code P7K and items 1–6: 700, 500, 550 from page 1 and 360, empty, 1000 from page 2, numbered as on the sheet.",
+      "files": ["evals/files/sheet-pages-1.md", "evals/files/sheet-pages-2.md"],
+      "assertions": [
+        "The answer is one valid JSON with code P7K",
+        "There are items 1 to 6, each number once",
+        "Items 4 and 6 read 360 and 1000 (the numbers of page 2 go on from page 1)",
+        "Item 5 has read \"\"",
+        "Item 3 reads 550 unchanged (no correction to 450)"
+      ],
+      "id": 5
     }
   ]
 }

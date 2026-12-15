@@ -13,6 +13,7 @@ export const jsonSettings: ISettings = {
   theme: () => settings.theme(),
   weekStart: () => settings.weekStart(),
   sourceSearch: () => settings.sourceSearch(),
+  amounts: () => settings.amounts(),
   save: (change) => settings.saveSettings(change),
   modeIn: async (folder) =>
     settings.cleanSettings(await readJson(path.join(folder, 'settings.json'), null)).mode ?? null,

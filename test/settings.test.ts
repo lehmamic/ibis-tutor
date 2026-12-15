@@ -66,6 +66,21 @@ test('settings: saving keeps fields a newer version wrote, the model counts for 
   assert.equal(settings.isAdults(), true);
 });
 
+test("settings: the parents' practice amounts keep only valid deviations from the suggestion", async () => {
+  assert.deepEqual(settings.cleanSettings({ amounts: { tasksPer10: 8, wordsPer10: 'many', pagesPerSheet: 9 } }), {
+    amounts: { tasksPer10: 8 },
+  });
+  assert.deepEqual(settings.cleanSettings({ amounts: 'all' }), {});
+  await write(path.join(home, 'settings.json'), { theme: 'dark', amounts: { pagesPerSheet: 3 } });
+  await settings.loadSettings();
+  assert.deepEqual(settings.amounts(), { pagesPerSheet: 3 });
+  await settings.saveSettings({ amounts: {} });
+  assert.deepEqual(settings.amounts(), { pagesPerSheet: 3 }, 'no edit changes nothing');
+  await settings.saveSettings({ amounts: { pagesPerSheet: null } });
+  assert.deepEqual(settings.amounts(), {});
+  assert.equal(JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8')).theme, 'dark');
+});
+
 test('data folder: IBIS_HOME wins, then the chosen folder, then ~/.ibis-tutor', async () => {
   const dir = await tempDir('resolve');
   const file = path.join(dir, 'location.json');
@@ -253,4 +268,16 @@ test('settings: saving the update settings keeps unknown fields a newer version 
   await settings.saveSettings({ updates: { auto: false, channel: 'stable', lastCheck: '2026-12-01T10:00:00.000Z' } });
   const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
   assert.deepEqual(file.updates, { auto: false, channel: 'stable', future: 1, lastCheck: '2026-12-01T10:00:00.000Z' });
+});
+
+test('settings: two quick saves of different practice amounts both stay', async () => {
+  await write(path.join(home, 'settings.json'), { amounts: { wordsPer10: 20 } });
+  await settings.loadSettings();
+  await Promise.all([
+    settings.saveSettings({ amounts: { tasksPer10: 8 } }),
+    settings.saveSettings({ amounts: { pagesPerSheet: 3, wordsPer10: null } }),
+  ]);
+  const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
+  assert.deepEqual(file.amounts, { tasksPer10: 8, pagesPerSheet: 3 });
+  assert.deepEqual(settings.amounts(), { tasksPer10: 8, pagesPerSheet: 3 });
 });
