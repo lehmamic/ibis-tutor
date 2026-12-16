@@ -36,7 +36,12 @@ export class SendFeedbackCommandHandler implements RequestHandler<Input, SentFee
     const source = await loadSource(this.deps, input);
     const attachments = chosenAttachments(source.attachments, input.choices);
     const details = source.details.filter((d) => input.choices.details.includes(d.key));
-    const issue = issueUrl({ text: input.text, details, log: attachments.log });
+    const issue = issueUrl({
+      text: input.text,
+      details,
+      log: attachments.log,
+      screenshot: !!attachments.screenshot,
+    });
     const clipboard = await this.#fillClipboard(
       issue.overflow === 'textTooLong' ? issue.fullText : null,
       attachments.screenshot,

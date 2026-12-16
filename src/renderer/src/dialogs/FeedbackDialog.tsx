@@ -180,7 +180,7 @@ export function FeedbackDialog({ start, direct, onClose }: Props) {
                     }}
                   />
                   Bildschirmfoto
-                  <small>kommt über die Zwischenablage dazu</small>
+                  <small>kommt über die Zwischenablage dazu{direct && ' (auf GitHub mit ⌘V einfügen)'}</small>
                 </Check>
                 <Shot src={preview.screenshot} alt="Bildschirmfoto der App" $off={!screenshot} />
               </Stack>
@@ -242,6 +242,11 @@ export function FeedbackDialog({ start, direct, onClose }: Props) {
             <Muted $small>
               GitHub öffnet sich im Browser mit dem ganzen Text. Du prüfst ihn dort und schickst ihn selbst ab. Dafür
               braucht es ein GitHub-Konto.
+            </Muted>
+          )}
+          {direct && screenshot && preview.screenshot && (
+            <Muted $small>
+              Das Bildschirmfoto kommt in die Zwischenablage. Füge es auf GitHub im Feld «Screenshot» mit ⌘V ein.
             </Muted>
           )}
         </Stack>

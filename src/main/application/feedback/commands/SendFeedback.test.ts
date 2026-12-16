@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ALL_CHOSEN, BUG, feedbackWorld } from '../../../../../test/fakes/feedback.ts';
-import { ISSUE_PAGE } from '../../../domain/feedback/issueUrl.ts';
+import { ISSUE_PAGE, SCREENSHOT_IN_CLIPBOARD } from '../../../domain/feedback/issueUrl.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
 import { CAPTURE_GONE } from '../sources.ts';
 import { SendFeedbackCommand, SENT_KEPT } from './SendFeedback.ts';
@@ -30,6 +30,7 @@ test('sending opens the prefilled GitHub issue, saves the files and puts the scr
   assert.equal(url.searchParams.get('template'), 'feedback-bug.yml');
   assert.match(url.searchParams.get('details')!, /Claude Code: 2\.1\.0/);
   assert.match(url.searchParams.get('log')!, /slow/);
+  assert.equal(url.searchParams.get('screenshot'), SCREENSHOT_IN_CLIPBOARD);
   assert.equal(w.desk.clipboard.image?.toString(), 'png');
   const stored = w.store.entries.get('fb-1')!;
   assert.equal(stored.record.status, 'sent');
@@ -49,6 +50,7 @@ test('deselected attachments and details stay out of the issue and the files', a
   assert.equal(sent.clipboard, 'none');
   const url = new URL(w.desk.opened[0]);
   assert.equal(url.searchParams.get('log'), null);
+  assert.equal(url.searchParams.get('screenshot'), null);
   assert.equal(url.searchParams.get('details'), '- App version: 1.0.0-alpha.5');
   assert.deepEqual(w.store.entries.get('fb-1')!.attachments, { screenshot: null, log: '' });
 });

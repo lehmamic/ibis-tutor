@@ -89,7 +89,9 @@ test('an unchanged file is not parsed again, a grown one is', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('the excerpt of chosen entries holds exactly them, and without a choice the latest problems', async () => {
+const LATER = new Date('2026-12-10T11:00:00.000Z');
+
+test('the excerpt of chosen entries holds them and the usual excerpt, and without a choice only the usual one', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-log-chosen-'));
   fs.writeFileSync(
     path.join(dir, 'main.log'),
@@ -102,9 +104,13 @@ test('the excerpt of chosen entries holds exactly them, and without a choice the
   );
   const files = new FileLogFiles(dir);
   assert.equal(
-    await files.excerptOf(['2026-12-10T10:00:02.000Z#0', '2026-12-10T10:00:00.000Z#0', 'unknown#0']),
-    '2026-12-10T10:00:00.000Z INFO [jobs] a jobId=j1\n2026-12-10T10:00:02.000Z INFO [jobs] c',
+    await files.excerptOf(['2026-12-10T10:00:02.000Z#0', '2026-12-10T10:00:00.000Z#0', 'unknown#0'], LATER),
+    [
+      '2026-12-10T10:00:00.000Z INFO [jobs] a jobId=j1',
+      '2026-12-10T10:00:01.000Z WARN [jobs] b',
+      '2026-12-10T10:00:02.000Z INFO [jobs] c',
+    ].join('\n'),
   );
-  assert.equal(await files.excerptOf([]), '2026-12-10T10:00:01.000Z WARN [jobs] b');
+  assert.equal(await files.excerptOf([], LATER), '2026-12-10T10:00:01.000Z WARN [jobs] b');
   fs.rmSync(dir, { recursive: true, force: true });
 });

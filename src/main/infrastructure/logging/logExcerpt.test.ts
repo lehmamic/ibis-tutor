@@ -64,16 +64,38 @@ test('every chosen entry goes into the excerpt, oldest first, even beyond the li
   const lines = Array.from({ length: MAX_EXCERPT_LINES + 50 }, (_, i) => line(300 - i, 'info', `c${i}`));
   const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
   const keys = records.map((r) => r.key).reverse();
-  const excerpt = excerptOfKeys(records, keys).split('\n');
+  const excerpt = excerptOfKeys(records, keys, NOW).split('\n');
   assert.equal(excerpt.length, MAX_EXCERPT_LINES + 50);
   assert.match(excerpt[0], /c0$/);
   assert.match(excerpt.at(-1)!, /c249$/);
 });
 
-test('without chosen entries the excerpt keeps only the newest problems', () => {
-  const lines = Array.from({ length: PROBLEMS_KEPT + 5 }, (_, i) => line(100 - i, 'error', `e${i}`));
+test('chosen entries come with the usual excerpt, in log order and without duplicates', () => {
+  const records = withKeys(
+    [
+      line(90, 'info', 'old.chosen'),
+      line(80, 'info', 'old.other'),
+      line(50, 'warn', 'old.warn'),
+      line(5, 'debug', 'recent.debug'),
+      line(3, 'info', 'recent.info'),
+      line(1, 'error', 'recent.error'),
+    ]
+      .map(parsedRecord)
+      .filter((r) => r !== null),
+  );
+  const keys = [records[0].key, records[5].key];
+  const excerpt = excerptOfKeys(records, keys, NOW).split('\n');
+  assert.deepEqual(
+    excerpt.map((l) => l.split(' ').at(-1)),
+    ['old.chosen', 'old.warn', 'recent.info', 'recent.error'],
+  );
+});
+
+test('without chosen entries the excerpt is the usual one', () => {
+  const lines = [
+    ...Array.from({ length: PROBLEMS_KEPT + 5 }, (_, i) => line(100 - i, 'error', `e${i}`)),
+    line(2, 'info', 'recent.info'),
+  ];
   const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
-  const excerpt = excerptOfKeys(records, []).split('\n');
-  assert.equal(excerpt.length, PROBLEMS_KEPT);
-  assert.match(excerpt[0], /e5$/);
+  assert.equal(excerptOfKeys(records, [], NOW), logExcerpt(lines, NOW));
 });
