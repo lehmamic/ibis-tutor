@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { LessonAdvice } from '../../../domain/lessons/lessonAdvice.ts';
 import { liveTopics, practiceScope } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { ResolvedLimit, TopicProps } from '../../../domain/topics/types.ts';
@@ -8,6 +9,7 @@ import { learnerFacts } from '../../methods/learnerFacts.ts';
 import { STATE_SESSIONS, type TopicState, topicState } from '../../methods/topicState.ts';
 import { filledText, kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { topicLesson } from '../topicLesson.ts';
 
 const MAX_TOPICS = 10;
 
@@ -22,21 +24,24 @@ const schema = z.object({
 });
 type Input = z.output<typeof schema>;
 
-export const GetTopicStateQuery = defineQuery<TopicState[]>()('GetTopicState', schema);
+export type TopicStateWithLesson = TopicState & { lesson: LessonAdvice | null };
 
-export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicState[]> {
+export const GetTopicStateQuery = defineQuery<TopicStateWithLesson[]>()('GetTopicState', schema);
+
+export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicStateWithLesson[]> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
     this.deps = deps;
   }
 
-  async handle({ kidId, args }: Input): Promise<TopicState[]> {
-    const [book, goals, content, sessions] = await Promise.all([
+  async handle({ kidId, args }: Input): Promise<TopicStateWithLesson[]> {
+    const [book, goals, content, sessions, lessons] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.record.read(kidId),
       this.deps.sessions.recent(kidId, STATE_SESSIONS),
+      this.deps.lessons.read(kidId),
     ]);
     const topics = book.list();
     const { asked, limit } = askedTopics(topics, goals, args);
@@ -50,7 +55,10 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
       today: this.deps.clock.today(),
       ...facts,
     };
-    return asked.slice(0, MAX_TOPICS).map((t) => topicState(source, t, limit));
+    return asked.slice(0, MAX_TOPICS).map((t) => {
+      const state = topicState(source, t, limit);
+      return { ...state, lesson: topicLesson(lessons, topics, { id: t.id, practised: state.practised }, state.blocks) };
+    });
   }
 }
 

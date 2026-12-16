@@ -82,3 +82,17 @@ test('a session with an id gets a fixed file, so adding it again overwrites it',
   assert.throws(() => repo.add(KID, session('ma'), '../profile'), /Invalid session id/);
   repo.end(KID);
 });
+
+test('a session added in the open unit of work is readable as added until the commit', async () => {
+  const repo = new JsonSessionRepository();
+  assert.deepEqual(repo.added(KID), []);
+  repo.begin(KID);
+  repo.add(KID, session('it'));
+  assert.deepEqual(
+    repo.added(KID).map((s) => s.subject),
+    ['it'],
+  );
+  await repo.commit(KID);
+  assert.deepEqual(repo.added(KID), []);
+  repo.end(KID);
+});

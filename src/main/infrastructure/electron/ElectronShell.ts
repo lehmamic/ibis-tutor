@@ -38,6 +38,7 @@ const DONE_TITLE: Record<JobEndNote['kind'], string> = {
   'source-search': 'Die Suche nach Quellen ist fertig',
   source: 'Eine Quelle wartet auf die Eltern',
   representation: 'Darstellung ist überarbeitet',
+  lesson: 'Eine neue Lektion ist geschrieben',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';

@@ -9,6 +9,7 @@ export type ClaudeCallKind =
   | 'sheetDiagnosis'
   | 'sourceSearch'
   | 'representation'
+  | 'lesson'
   | 'test';
 
 export type ClaudeEffort = 'low' | 'medium' | 'high';

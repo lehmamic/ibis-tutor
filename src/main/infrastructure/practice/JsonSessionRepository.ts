@@ -74,6 +74,12 @@ export class JsonSessionRepository implements ISessionRepository {
     return recentSessions(kidId, count);
   }
 
+  added(kidId: string): Session[] {
+    const open = this.#open.get(kidId);
+    if (!open) return [];
+    return [...open.added].flatMap((file) => open.records.get(file)?.toFile() ?? []);
+  }
+
   async subjectsWithSessions(kidId: string): Promise<Set<string>> {
     return new Set((await recentSessions(kidId, ALL_SESSIONS)).map((s) => s.subject));
   }

@@ -14,6 +14,7 @@ import {
 import { type AmountsView, type AmountView, type UpdateView } from '../../../../shared/views/settings.ts';
 import { ClaudeSetup } from '../../components/ClaudeSetup.tsx';
 import {
+  CircleCheck,
   Download,
   FolderOpen,
   Icon,
@@ -21,6 +22,7 @@ import {
   Moon,
   RefreshCw,
   RotateCcw,
+  Send,
   Sun,
   TriangleAlert,
 } from '../../components/Icon.tsx';
@@ -57,6 +59,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
       <Group title="Zugang" about="Wer Ibis Tutor benutzt und wer etwas ändern darf.">
         <ModeSetting mode={mode} hasPassword={settings.hasPassword} onChanged={onSettingsChanged} />
         {(mode === 'kids' || settings.hasPassword) && <PasswordSetting onChanged={onSettingsChanged} />}
+        {mode === 'kids' && <LessonApprovalSetting approval={settings.lessonApproval} onChanged={onSettingsChanged} />}
       </Group>
 
       <Group
@@ -651,6 +654,41 @@ const THEMES: { value: AppTheme; label: string; icon: LucideIcon }[] = [
   { value: 'light', label: 'Hell', icon: Sun },
   { value: 'dark', label: 'Dunkel', icon: Moon },
 ];
+
+const LESSON_APPROVALS: { value: 'review' | 'direct'; label: string; icon: LucideIcon }[] = [
+  { value: 'review', label: 'Zuerst anschauen', icon: CircleCheck },
+  { value: 'direct', label: 'Direkt zeigen', icon: Send },
+];
+
+function LessonApprovalSetting({
+  approval,
+  onChanged,
+}: {
+  approval: 'review' | 'direct';
+  onChanged: () => Promise<void>;
+}) {
+  const [error, setError] = useState('');
+  return (
+    <Setting
+      name="Neue Lektionen"
+      hint="Ibis schreibt Lektionen nur aus freigegebenem Material, mit festen Bausteinen und geprüften Fragen. «Direkt zeigen»: Das Kind sieht sie sofort, sie erscheinen trotzdem im Eingang und Sie können jede zurückziehen. Material und Funde aus dem Internet warten immer auf Sie."
+      control={(ids) => (
+        <Choices
+          ids={ids}
+          value={approval}
+          options={LESSON_APPROVALS}
+          onChange={async (v) => {
+            const r = await ibis.setLessonApproval(v);
+            if (failed(r)) return setError(r.error);
+            setError('');
+            await onChanged();
+          }}
+        />
+      )}
+      detail={error && <ErrorText role="alert">{error}</ErrorText>}
+    />
+  );
+}
 
 function ThemeSetting({ theme, onChanged }: { theme: AppTheme; onChanged: () => Promise<void> }) {
   const [error, setError] = useState('');

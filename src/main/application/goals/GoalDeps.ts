@@ -7,6 +7,7 @@ import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
+import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { ISubjectCatalog } from '../abstractions/ISubjectCatalog.ts';
@@ -21,6 +22,7 @@ export type GoalDeps = {
   methods: MethodToolbox;
   materials: Pick<IMaterialRepository, 'list'>;
   jobs: Pick<IJobRepository, 'readAll'>;
+  lessons: Pick<ILessonRepository, 'read'>;
   planSettings: IPlanSettings;
   days: IDayTimesRepository;
   clock: IClock;

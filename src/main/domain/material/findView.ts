@@ -14,6 +14,13 @@ export function findFor(job: Pick<Job, 'status' | 'find'>, viewer: Viewer): Find
   return withoutAddress;
 }
 
+// Why without the draft: it holds the solutions, and the kid answers the questions in the lesson itself.
+function lessonFor(job: Pick<Job, 'lesson'>, viewer: Viewer): Job['lesson'] {
+  if (!job.lesson || viewer.parents) return job.lesson;
+  const { draft: _solutions, ...withoutDraft } = job.lesson;
+  return withoutDraft;
+}
+
 export function jobForViewer<J extends Job>(
   job: J,
   viewer: Viewer,
@@ -21,5 +28,11 @@ export function jobForViewer<J extends Job>(
   const { find: _find, search, ...rest } = job;
   const find = findFor(job, viewer);
   const shownSearch = search && !viewer.parents ? { gap: search.gap } : search;
-  return { ...rest, ...(shownSearch ? { search: shownSearch } : {}), ...(find ? { find } : {}) };
+  const lesson = lessonFor(job, viewer);
+  return {
+    ...rest,
+    ...(lesson ? { lesson } : {}),
+    ...(shownSearch ? { search: shownSearch } : {}),
+    ...(find ? { find } : {}),
+  };
 }

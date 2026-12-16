@@ -15,7 +15,6 @@ export const MATHS_LEFT_OUT: { modes: LeftOut; playbooks: LeftOut; scripts: Left
   modes: {
     'worked-solution': 'a whole solution is shown by the app after the task',
     worksheet: CONTENT_FROM_THE_APP,
-    lesson: 'Ibis has no lessons yet',
     'parent-teacher': 'Ibis talks to the child, not to the parents or the teacher',
   },
   playbooks: {
@@ -28,7 +27,7 @@ export const MATHS_LEFT_OUT: { modes: LeftOut; playbooks: LeftOut; scripts: Left
     'diagnostic-playbook.md': LOADED_BY_THE_SKILL,
     'proof-playbook.md': MODE_NOT_USED,
     'practice-playbook.md': MODE_NOT_USED,
-    'lesson-playbook.md': MODE_NOT_USED,
+    'lesson-playbook.md': LOADED_BY_THE_SKILL,
     'mastery-playbook.md': MODE_NOT_USED,
     'visualization-playbook.md': MODE_NOT_USED,
   },
@@ -49,7 +48,7 @@ export const TEACH_FILES: Record<string, string[]> = {
   'RESOURCES.md': ['`RESOURCES.md`', '`list_sources`'],
   'NOTES.md': ['`NOTES.md`', '`add_note`'],
   'learning-records/*.md': ['`list_learning_records`'],
-  'lessons/*.html': ['write lessons'],
+  'lessons/*.html': ['`request_lesson`', '`show_lesson`'],
   'reference/*.html': ['reference sheets'],
   'assets/*': ['`./assets/`'],
   'MISSION-FORMAT.md': ['`propose_mission`'],

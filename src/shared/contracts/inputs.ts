@@ -32,6 +32,8 @@ export const IBIS_PAGES = [
 
 export type IbisPage = (typeof IBIS_PAGES)[number];
 
+export type IbisTarget = IbisPage | 'lesson';
+
 export const GLOSSARY_FOCUS = 'glossary';
 
 export type IbisPageTarget = { subjectId: string; topicId?: string };

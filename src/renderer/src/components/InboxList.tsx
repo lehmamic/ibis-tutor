@@ -14,6 +14,7 @@ import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { FindDetails } from './FindDetails.tsx';
 import { Icon, Images, Lock, TriangleAlert } from './Icon.tsx';
 import { JobProgress } from './JobProgress.tsx';
+import { LessonPreview } from './LessonPreview.tsx';
 import { TemplatePair } from './representation/FigureFeedback.tsx';
 import { TaskReview } from './TaskReview.tsx';
 import { Button, ErrorText, Field, Grid, Muted, Notice, Pill, Row, Stack } from './ui.styled.tsx';
@@ -216,6 +217,7 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
                 )}
               </>
             )}
+            {job.lesson?.draft && (review || job.id === reviewedJob) && <LessonPreview draft={job.lesson.draft} />}
             {job.error && (
               <Muted $small>
                 <Icon of={TriangleAlert} size={14} /> {job.error}
@@ -245,6 +247,24 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
                 <Button $small $variant="quiet" onClick={() => decide(job, false)}>
                   Verwerfen
                 </Button>
+              </Row>
+            )}
+            {(job.actions.notice || job.actions.withdraw) && (
+              <Row>
+                {job.actions.notice && (
+                  <Button $small $variant="ghost" onClick={() => act(() => ibis.noticeLesson(profile.id, job.id))}>
+                    Gesehen
+                  </Button>
+                )}
+                {job.actions.withdraw && job.lesson?.lessonId && (
+                  <Button
+                    $small
+                    $variant="quiet"
+                    onClick={() => act(() => ibis.withdrawLesson(profile.id, job.lesson!.lessonId!))}
+                  >
+                    Zurückziehen
+                  </Button>
+                )}
               </Row>
             )}
             {job.actions.retry && (

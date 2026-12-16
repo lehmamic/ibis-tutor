@@ -37,6 +37,7 @@ import { useReadiness } from '../components/Readiness.tsx';
 import { Select } from '../components/Select.tsx';
 import { Meta } from '../components/StepCard.styled.tsx';
 import { TopicDetails } from '../components/TopicDetails.tsx';
+import { TopicLessons } from '../components/TopicLessons.tsx';
 import { StateBar, topicLine, TopicState } from '../components/TopicState.tsx';
 import {
   Bar,
@@ -603,6 +604,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
               </BulletList>
             </Sheet>
           )}
+          <TopicLessons topicId={topic.id} />
           <Sheet>
             <Spread>
               <h2>Was drin ist</h2>

@@ -9,6 +9,7 @@ import type {
 import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
+import type { LessonApproval, LessonFeedback, LessonListItem, LessonView } from '../views/lessons.ts';
 import type { LogPage, LogPageRequest } from '../views/log.ts';
 import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, MaterialTree } from '../views/material.ts';
 import type { PlanView, ReadinessView } from '../views/plan.ts';
@@ -69,6 +70,7 @@ export type IbisApi = {
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
   setSourceSearch: (on: boolean) => Promise<Maybe<SettingsView>>;
+  setLessonApproval: (approval: LessonApproval) => Promise<Maybe<SettingsView>>;
   setRewards: (on: boolean) => Promise<Maybe<SettingsView>>;
   setPracticeAmounts: (amounts: PracticeAmountsChange) => Promise<Maybe<SettingsView>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
@@ -164,6 +166,12 @@ export type IbisApi = {
   ) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetListItem[]>;
   openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
+  listLessons: (id: string, topicId: string) => Promise<Maybe<LessonListItem[]>>;
+  getLesson: (id: string, lessonId: string) => Promise<Maybe<LessonView>>;
+  answerLesson: (id: string, lessonId: string, block: number, answer: string) => Promise<Maybe<LessonFeedback>>;
+  finishLesson: (id: string, lessonId: string) => Promise<Maybe<boolean>>;
+  withdrawLesson: (id: string, lessonId: string) => Promise<Maybe<boolean>>;
+  noticeLesson: (id: string, jobId: string) => Promise<Maybe<boolean>>;
   returnWorksheet: (id: string, sheetId: string, files: { name: string; bytes: ArrayBuffer }[]) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (

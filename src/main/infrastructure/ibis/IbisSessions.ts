@@ -1,4 +1,4 @@
-import type { IbisPage, IbisPageTarget } from '../../../shared/contracts/inputs.ts';
+import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
@@ -15,7 +15,7 @@ import type { TalkEpisode } from './TalkEpisode.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
-  openPage: (kidId: string, page: IbisPage, focus?: string, target?: IbisPageTarget) => void;
+  openPage: (kidId: string, page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   recheckClaude: () => void;
 };
 

@@ -34,6 +34,8 @@ import type { Task, Word } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { GoalEvent } from '../../src/main/domain/goals/events.ts';
 import type { GoalFiles } from '../../src/main/domain/goals/GoalBook.ts';
+import { LessonBook } from '../../src/main/domain/lessons/LessonBook.ts';
+import type { LessonsFile } from '../../src/main/domain/lessons/types.ts';
 import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts';
 import { LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
 import type { ItemStates } from '../../src/main/domain/methods/types.ts';
@@ -162,6 +164,7 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
   const content = { words: [] as Word[], tasks: [] as Task[] };
   const learning = { states: {} as ItemStates };
   const materials = { files: [] as MaterialFile[], jobs: [] as Job[] };
+  const lessons: LessonsFile = [];
   const deps: GoalDeps = {
     goals,
     topics,
@@ -171,13 +174,14 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
     methods: testMethods,
     materials: { list: async () => copy(materials.files) },
     jobs: { readAll: async () => copy(materials.jobs) },
+    lessons: { read: async (kidId) => LessonBook.restore(kidId, copy(lessons)) },
     planSettings: { read: async () => copy(settings) },
     days,
     clock: { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` },
     ids: { newId: (prefix) => (prefix === 'tp' ? `tp-new-${++made}` : `${prefix}-${++id}`) },
     actor,
   };
-  return { deps, goals, topics, days, actor, settings, content, learning, materials };
+  return { deps, goals, topics, days, actor, settings, content, learning, materials, lessons };
 }
 
 const KID = 'kim';

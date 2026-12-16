@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { goalMediator, TODAY } from '../../../../../test/fakes/goals.ts';
+import { newLesson } from '../../../../../test/fakes/lessons.ts';
 import type { StepKind } from '../../../domain/goals/types.ts';
 import { AddGoalCommand } from './AddGoal.ts';
 import { PlanGoalCommand } from './PlanGoal.ts';
@@ -128,4 +129,39 @@ test('a final pass already done stays enough, and a project gets no final pass',
     steps: [{ ...step, kind: 'practice' }],
   });
   assert.equal(plan.length, 1);
+});
+
+test('a lesson step keeps only a ready lesson of its own topic', async () => {
+  const w = goalMediator();
+  w.topics.topics.push(topic('tp-1'), topic('tp-2'));
+  const ready = (id: string, topicId: string, status: 'ready' | 'withdrawn' = 'ready') => ({
+    ...newLesson(id, { topicId }),
+    status,
+    progress: { solved: [] },
+  });
+  w.lessons.push(ready('l-1', 'tp-1'), ready('l-2', 'tp-2'), ready('l-3', 'tp-1', 'withdrawn'));
+  const { goal } = await w.as('ibis').send(AddGoalCommand, {
+    kidId: KID,
+    title: 'P',
+    subject: 'fr',
+    kind: 'topic',
+    scope: { topicIds: ['tp-1'] },
+  });
+  const step = (lessonId: string, date: string) => ({
+    date,
+    minutes: 15,
+    kind: 'lesson' as StepKind,
+    title: 'Lektion',
+    topicId: 'tp-1',
+    lessonId,
+  });
+  const planned = await w.as('ibis').send(PlanGoalCommand, {
+    kidId: KID,
+    goalId: goal.id,
+    steps: [step('l-1', '2026-12-10'), step('l-2', '2026-12-11'), step('l-3', '2026-12-14'), step('l-9', '2026-12-15')],
+  });
+  assert.deepEqual(
+    planned.map((s) => s.lessonId),
+    ['l-1', undefined, undefined, undefined],
+  );
 });

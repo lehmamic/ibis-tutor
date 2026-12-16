@@ -20,6 +20,10 @@ import {
   MoveFolderCommand,
   MoveFolderCommandHandler,
 } from '../../src/main/application/settings/commands/MoveFolder.ts';
+import {
+  SetLessonApprovalCommand,
+  SetLessonApprovalCommandHandler,
+} from '../../src/main/application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../../src/main/application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../../src/main/application/settings/commands/SetModel.ts';
 import {
@@ -189,6 +193,7 @@ export function appMediator() {
       theme: () => 'system',
       weekStart: () => 1,
       sourceSearch: () => state.saved.sourceSearch !== false,
+      lessonApproval: () => state.saved.lessonApproval ?? 'review',
       rewards: () => state.saved.rewards !== false,
       amounts: () => (state.saved.amounts ?? {}) as AmountChanges,
       save: async (c: SettingsChange) => {
@@ -290,6 +295,7 @@ export function appMediator() {
       register(SetModelCommand, new SetModelCommandHandler(s)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(s)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(s)),
+      register(SetLessonApprovalCommand, new SetLessonApprovalCommandHandler(s)),
       register(SetRewardsCommand, new SetRewardsCommandHandler(s)),
       register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(s)),
       register(MoveFolderCommand, new MoveFolderCommandHandler(s)),

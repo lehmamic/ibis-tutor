@@ -1,4 +1,5 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import { QUESTION_KINDS } from '../../domain/lessons/cleanLesson.ts';
 import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts';
 import { FIRST_BOX } from '../../domain/methods/streakRule.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
@@ -35,6 +36,51 @@ const goalScope = (g: Entry) => {
   const topicIds = isObject(g.scope) ? textList(scope.topicIds) : textList(g.topicIds);
   const limit = limitOf(scope.limit, isObject(g.scope) ? [] : textList(g.topics).filter(Boolean));
   return { topicIds, ...(limit ? { limit } : {}) };
+};
+
+const hasSource = (b: Entry) => isObject(b.source) && typeof b.source.materialId === 'string';
+const isPart = (p: unknown) => typeof p === 'string' || (isObject(p) && typeof p.big === 'string');
+const checkPart = (c: unknown) => (isObject(c) && strings(c, 'way', 'result') ? { check: c } : {});
+
+const LESSON_BLOCKS: Record<string, (b: Entry) => boolean> = {
+  text: (b) => hasSource(b) && strings(b, 'text'),
+  rule: (b) => hasSource(b) && strings(b, 'text'),
+  example: (b) => hasSource(b) && strings(b, 'problem', 'result') && Array.isArray(b.steps),
+  picture: (b) => hasSource(b) && strings(b, 'caption') && isObject(b.template) && isObject(b.values),
+  question: (b) =>
+    hasSource(b) &&
+    strings(b, 'kind', 'explain') &&
+    (QUESTION_KINDS as readonly unknown[]).includes(b.kind) &&
+    Array.isArray(b.question) &&
+    b.question.every(isPart) &&
+    textList(b.solutions).length > 0,
+  glossary: (b) => strings(b, 'term', 'text'),
+  lesson: (b) => strings(b, 'lessonId', 'text'),
+};
+
+const isLessonBlock = (b: unknown) => isObject(b) && typeof b.type === 'string' && !!LESSON_BLOCKS[b.type]?.(b);
+
+// Why each block by its type: the lesson page and the answer check read every field of a block.
+// Why all or nothing: progress.solved holds block indexes, so dropping one block would shift the others.
+export const validLessonBlocks = (blocks: unknown): boolean => Array.isArray(blocks) && blocks.every(isLessonBlock);
+
+const lessonBlocks = (blocks: unknown) =>
+  list(
+    blocks,
+    () => true,
+    ({ check, ...b }) => ({
+      ...b,
+      ...(Array.isArray(b.steps) ? { steps: textList(b.steps) } : {}),
+      ...(Array.isArray(b.solutions) ? { solutions: textList(b.solutions) } : {}),
+      ...(Array.isArray(b.choices) ? { choices: textList(b.choices) } : {}),
+      ...checkPart(check),
+    }),
+  ) ?? [];
+
+const lessonProgress = (p: unknown) => {
+  if (!isObject(p)) return { solved: [] };
+  const solved = Array.isArray(p.solved) ? p.solved.filter((i): i is number => Number.isInteger(i)) : [];
+  return { solved, ...(typeof p.finished === 'string' ? { finished: p.finished } : {}) };
 };
 
 const between = (min: number, x: unknown, max: number) =>
@@ -234,6 +280,29 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
         }) as unknown as KidFiles['records.json'][number],
     ),
   'ratings.json': (v) => (isObject(v) ? selfRatings(v) : null),
+  'lessons.json': (v) =>
+    list(
+      v,
+      (l) =>
+        strings(l, 'id', 'subject', 'topicId', 'title', 'objective', 'jobId') &&
+        validLessonBlocks(l.blocks) &&
+        isObject(l.mainSource) &&
+        strings(l.mainSource, 'materialId', 'label'),
+      ({ focus, ...l }) =>
+        ({
+          purpose: '',
+          afterwards: '',
+          created: '',
+          by: 'parents',
+          status: 'ready',
+          missing: [],
+          dropped: 0,
+          ...l,
+          ...(typeof focus === 'string' ? { focus } : {}),
+          blocks: lessonBlocks(l.blocks),
+          progress: lessonProgress(l.progress),
+        }) as unknown as KidFiles['lessons.json'][number],
+    ),
 };
 
 export function normalizeKidFile<N extends KidFileName>(name: N, value: unknown, fallback: KidFiles[N]): KidFiles[N] {

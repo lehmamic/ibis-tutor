@@ -6,7 +6,8 @@ type StepState = Pick<PlanStepProps, 'kind' | 'medium' | 'status'>;
 // Why not a test, worksheet, final pass or homework: a practice test needs Ibis or paper, a worksheet paper, a final pass
 // Ibis with tasks and words of the whole scope, homework is ticked.
 const ALONE_KINDS: ReadonlySet<PlanStepProps['kind']> = new Set(['practice', 'review', 'flashcards']);
-const NEVER_ON_PAPER: ReadonlySet<PlanStepProps['kind']> = new Set(['flashcards', 'homework', 'finalPass']);
+const NEVER_ON_PAPER: ReadonlySet<PlanStepProps['kind']> = new Set(['flashcards', 'homework', 'finalPass', 'lesson']);
+const WITHOUT_TASKS: ReadonlySet<PlanStepProps['kind']> = new Set(['homework', 'lesson']);
 
 export type StepActions = {
   open: boolean;
@@ -28,16 +29,15 @@ export function stepActions(step: StepState): StepActions {
   const canPrint = open && !onPaper && (step.kind === 'practice' || step.kind === 'review');
   const onScreen: ScopeUse = step.kind === 'flashcards' ? 'flashcards' : 'screen';
   // Why every way the card offers: none may fail on a thin scope without the card saying so.
-  const ways: ScopeUse[] =
-    step.kind === 'homework'
-      ? []
-      : onPaper
-        ? ['sheet']
-        : step.kind === 'practiceTest'
-          ? step.medium === 'screen'
-            ? ['screen']
-            : ['sheet', 'screen']
-          : [onScreen, ...(canPrint ? ['sheet' as const] : [])];
+  const ways: ScopeUse[] = WITHOUT_TASKS.has(step.kind)
+    ? []
+    : onPaper
+      ? ['sheet']
+      : step.kind === 'practiceTest'
+        ? step.medium === 'screen'
+          ? ['screen']
+          : ['sheet', 'screen']
+        : [onScreen, ...(canPrint ? ['sheet' as const] : [])];
   return {
     open,
     onPaper,

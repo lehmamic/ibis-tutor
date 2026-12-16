@@ -181,6 +181,7 @@ const TO_IBIS: Record<string, string> = {
   tutor: 'practice',
   material: 'material',
   subjects: 'subjects',
+  lesson: 'subjects',
 };
 const FROM_IBIS: Record<string, string> = {
   today: 'overview',
@@ -225,6 +226,7 @@ export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): Ib
     });
     const offPage = ibis.onIbisPage((kid, p, focus, target) => {
       if (kid !== kidId) return;
+      if (p === 'lesson' && focus) return goTo(`lesson/${focus}`);
       const route = routeFromIbis(p, target);
       goTo(route);
       if (focus) scrollToFocus(route, focus);

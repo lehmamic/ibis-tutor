@@ -196,3 +196,42 @@ test('a decision on a find tells Ibis without the address; taking material back 
   no.reject();
   assert.deepEqual(no.takeEvents(), [{ type: 'SourceRejected', subject: 'fr' }]);
 });
+
+test('a lesson job waits with its draft, then keeps its lesson and whether the parents saw it', () => {
+  const draft = {
+    title: 'Brüche',
+    objective: 'Brüche addieren',
+    purpose: 'Prüfung',
+    afterwards: 'Brüche addieren',
+    mainSource: { materialId: 'm1', label: 'Buch' },
+    blocks: [],
+    missing: [],
+    dropped: 0,
+  };
+  const job = MaterialJob.queue<Job>(
+    'k1',
+    {
+      id: 'j1',
+      kind: 'lesson',
+      file: '',
+      subjectId: 'ma',
+      subject: 'Mathe',
+      topicId: 'tp-1',
+      title: 'Lektion',
+      status: 'running',
+      created: '2026-12-16',
+      lesson: { request: { objective: 'Brüche addieren', reason: 'neu' } },
+    },
+    'inbox',
+  );
+  job.startRun('2026-12-16T08:00:00Z');
+  assert.ok(job.lessonDrafted(draft, '2026-12-16T08:05:00Z'));
+  assert.equal(job.state.status, 'waiting');
+  assert.equal(job.state.title, 'Brüche');
+  assert.equal(job.state.timing?.kind, 'lesson');
+  job.approve('parents');
+  job.lessonApproved('l1', false);
+  assert.ok(job.notice());
+  assert.ok(!job.notice());
+  assert.deepEqual(job.state.lesson?.lessonId, 'l1');
+});

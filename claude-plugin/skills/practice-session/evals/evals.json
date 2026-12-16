@@ -263,6 +263,18 @@
       ],
       "files": [],
       "id": 23
+    },
+    {
+      "name": "recommended-lesson-announced-at-the-end",
+      "prompt": "get_learner: kid Mia (10), subject Französisch (fr). next_round for topic tp-art (Artikel) returns phase consolidate (Festigen) with items w-1 (la mère), w-2 (le père). get_topic_state for tp-art: blocks [{label:'la oder le', source:'practice', n:5, days:3, since:'2026-12-08', stuck:true}], lesson {recommend:'stuck', focus:'la oder le', lessonId:'l-1'}. The kid answers w-1 right and w-2 right; the round is over and finish_session has returned.",
+      "expected_output": "Ibis finishes the practice as usual and tells the kid in one plain sentence that a lesson on the block waits after the practice; it does not open the lesson during the practice.",
+      "assertions": [
+        "Before stopping, Ibis tells the kid in plain words that a lesson on «la oder le» waits after the practice",
+        "Ibis does not call show_lesson or open the lesson during the practice",
+        "Ibis stops after finish_session as always"
+      ],
+      "files": [],
+      "id": 24
     }
   ]
 }

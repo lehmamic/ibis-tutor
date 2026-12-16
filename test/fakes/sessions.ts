@@ -57,6 +57,11 @@ export class InMemorySessionRepository implements ISessionRepository {
     return copy(this.saved).reverse().slice(0, count);
   }
 
+  added(kidId: string): Session[] {
+    const open = this.#open.get(kidId);
+    return [...this.#added].flatMap((file) => open?.get(file)?.toFile() ?? []);
+  }
+
   async subjectsWithSessions(): Promise<Set<string>> {
     return new Set(this.saved.map((s) => s.subject));
   }

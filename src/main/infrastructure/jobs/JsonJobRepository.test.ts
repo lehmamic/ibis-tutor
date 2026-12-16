@@ -123,3 +123,38 @@ test('a broken find or search in a job file reads as missing, the job itself sta
     [['job-8', undefined, undefined]],
   );
 });
+
+test('a broken lesson request drops the lesson, a broken draft only the draft', async () => {
+  const kid = 'kim-broken-lesson';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const request = { objective: 'Ziel', reason: 'neu' };
+  await saveJob(kid, { ...job('job-9', {}), lesson: { request: { objective: 3 } } } as unknown as Job);
+  const source = { materialId: 'm-1' };
+  const draft = {
+    title: 'T',
+    objective: 'Ziel',
+    missing: [],
+    mainSource: { materialId: 'm-1', label: 'Buch' },
+    blocks: [{ type: 'text', text: 'gut', source }],
+  };
+  const { missing: _missing, ...withoutMissing } = draft;
+  const drafts = {
+    'job-10': { title: 'T', blocks: 'x' },
+    'job-11': withoutMissing,
+    'job-12': { ...draft, blocks: [...draft.blocks, { type: 'text', text: 'ohne Quelle' }] },
+    'job-13': { ...draft, mainSource: { label: 'Buch' } },
+    'job-14': draft,
+  };
+  for (const [id, d] of Object.entries(drafts))
+    await saveJob(kid, { ...job(id, {}), lesson: { request, draft: d } } as unknown as Job);
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  const loaded = await jobs.readAll(kid);
+  assert.deepEqual(loaded.map((j) => [j.id, j.lesson]).sort(), [
+    ['job-10', { request }],
+    ['job-11', { request }],
+    ['job-12', { request }],
+    ['job-13', { request }],
+    ['job-14', { request, draft }],
+    ['job-9', undefined],
+  ]);
+});

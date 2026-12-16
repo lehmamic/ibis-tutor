@@ -1,4 +1,5 @@
 import type { AppMode, AppTheme, UpdateChannel, WeekStart } from '../../../shared/contracts/settings.ts';
+import type { LessonApproval } from '../../domain/lessons/approval.ts';
 import type { AmountChanges, AmountEdits } from '../../domain/practice/amounts.ts';
 
 export type AppSettings = {
@@ -9,6 +10,7 @@ export type AppSettings = {
   updates?: UpdateSettings;
   adultProfile?: string;
   sourceSearch?: boolean;
+  lessonApproval?: LessonApproval;
   rewards?: boolean;
   amounts?: AmountChanges;
 };
@@ -26,6 +28,7 @@ export interface ISettings {
   theme(): AppTheme;
   weekStart(): WeekStart;
   sourceSearch(): boolean;
+  lessonApproval(): LessonApproval;
   rewards(): boolean;
   amounts(): AmountChanges;
   save(change: SettingsChange): Promise<AppSettings>;

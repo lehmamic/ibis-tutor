@@ -22,7 +22,10 @@ export class ApproveJobCommandHandler implements RequestHandler<Input, boolean> 
 
   async handle({ kidId, jobId }: Input): Promise<boolean> {
     const job = await this.deps.jobs.load(kidId, jobId);
-    if (!job?.isWaiting || !autoApproves(this.deps.mode, kidId, job.kind)) return false;
-    return decideJob(this.deps, kidId, jobId, true, { newSubject: { name: newSubjectName(job.state), color: '' } });
+    if (!job?.isWaiting || !autoApproves(this.deps.mode, kidId, job.kind, this.deps.settings)) return false;
+    return decideJob(this.deps, kidId, jobId, true, {
+      newSubject: { name: newSubjectName(job.state), color: '' },
+      auto: true,
+    });
   }
 }

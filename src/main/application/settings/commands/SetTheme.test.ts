@@ -27,6 +27,7 @@ function setup() {
       theme: () => 'dark',
       weekStart: () => 1,
       sourceSearch: () => true,
+      lessonApproval: () => 'review',
       amounts: () => ({}),
     },
     password: { hasPassword: async () => true },

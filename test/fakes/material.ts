@@ -41,6 +41,7 @@ import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/Jso
 import { FileMaterialStore } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
+import { JsonLessonRepository } from '../../src/main/infrastructure/persistence/JsonLessonRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { readKidFile, writeKidFile } from '../../src/main/infrastructure/persistence/storage.ts';
@@ -69,6 +70,7 @@ function readDeps(): MaterialDeps {
     subjects,
     topics: new JsonTopicRepository(),
     content: new JsonContentRepository(),
+    lessons: new JsonLessonRepository(),
     worksheets: new JsonWorksheetRepository(),
     practices: runningPractices,
     goals: new JsonGoalRepository(),
@@ -109,6 +111,7 @@ function mediator(
   const content = new JsonContentRepository();
   const sessions = new JsonSessionRepository();
   const worksheets = new JsonWorksheetRepository();
+  const lessons = new JsonLessonRepository();
   const materialFiles = new FileMaterialStore();
   const library = new JsonRepresentationLibrary();
   const deps: MaterialDeps = {
@@ -120,6 +123,7 @@ function mediator(
     subjects,
     topics,
     content,
+    lessons,
     worksheets,
     practices: runningPractices,
     goals,
@@ -148,7 +152,7 @@ function mediator(
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [library, subjects, topics, goals, materialFiles, materials, content, jobs, worksheets],
+      participants: [library, subjects, topics, goals, materialFiles, materials, content, lessons, jobs, worksheets],
       events: eventLog,
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),

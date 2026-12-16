@@ -1,4 +1,5 @@
 import { liveTopics } from '../../domain/topics/scope.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
 import { sheetContent, sheetTopic } from '../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
@@ -10,6 +11,7 @@ import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
 import { missionBriefs } from '../workspace/workspace.ts';
 import type { IbisDeps } from './IbisDeps.ts';
+import { topicLesson } from './topicLesson.ts';
 
 const LAST_SESSIONS = 5;
 const JOURNAL_LINES = 10;
@@ -32,7 +34,7 @@ export async function talkOverview(
   kidId: string,
   page: string,
 ): Promise<{ overview: object; events: IbisEvent[] }> {
-  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan, briefs] =
+  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan, briefs, lessons] =
     await Promise.all([
       deps.profiles.read(kidId),
       deps.subjects.read(kidId),
@@ -45,6 +47,7 @@ export async function talkOverview(
       deps.record.read(kidId),
       planOverview(deps, kidId),
       missionBriefs(deps.workspace, kidId),
+      deps.lessons.read(kidId),
     ]);
   const topics = book.list();
   const [blocks, readiness] = await Promise.all([
@@ -60,6 +63,13 @@ export async function talkOverview(
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
   const source = { methods: deps.methods, topics, states: content.states, today: deps.clock.today() };
+  const own = <T extends { topicId?: string }>(list: readonly T[], topicId: string) =>
+    list.filter((x) => canonical(topics, x.topicId)?.id === topicId);
+  const lessonOf = (t: TopicProps) => {
+    const { practised } = learningSummary(source, { tasks: own(content.tasks, t.id), words: own(content.words, t.id) });
+    const lesson = topicLesson(lessons, topics, { id: t.id, practised }, blocks.get(t.id)?.active ?? []);
+    return lesson ? { lesson } : {};
+  };
   const overview = {
     page,
     kid: {
@@ -81,7 +91,7 @@ export async function talkOverview(
       ...briefs[s.id],
       topics: liveTopics(topics)
         .filter((t) => t.subject === s.id)
-        .map((t) => ({ id: t.id, name: t.name, status: t.status })),
+        .map((t) => ({ id: t.id, name: t.name, status: t.status, ...lessonOf(t) })),
     })),
     ...plan,
     goals: plan.goals.map((g) => {

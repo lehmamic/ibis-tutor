@@ -110,6 +110,7 @@ import type { KidDeps } from '../application/kids/KidDeps.ts';
 import { ListKidsQuery, ListKidsQueryHandler } from '../application/kids/queries/ListKids.ts';
 import { ListSessionsQuery, ListSessionsQueryHandler } from '../application/kids/queries/ListSessions.ts';
 import { ReadKidFileQuery, ReadKidFileQueryHandler } from '../application/kids/queries/ReadKidFile.ts';
+import type { LessonDeps } from '../application/lessons/LessonDeps.ts';
 import { MarkStartupCommand, MarkStartupCommandHandler } from '../application/logging/commands/MarkStartup.ts';
 import { OpenLogCommand, OpenLogCommandHandler } from '../application/logging/commands/OpenLog.ts';
 import { OpenLogViewerCommand, OpenLogViewerCommandHandler } from '../application/logging/commands/OpenLogViewer.ts';
@@ -193,6 +194,10 @@ import type { RepresentationDeps } from '../application/representations/Represen
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
 import { PickFolderCommand, PickFolderCommandHandler } from '../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
+import {
+  SetLessonApprovalCommand,
+  SetLessonApprovalCommandHandler,
+} from '../application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
 import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
 import {
@@ -318,6 +323,7 @@ import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
 import { JsonGlossaryRepository } from '../infrastructure/persistence/JsonGlossaryRepository.ts';
 import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonLearningRecordRepository } from '../infrastructure/persistence/JsonLearningRecordRepository.ts';
+import { JsonLessonRepository } from '../infrastructure/persistence/JsonLessonRepository.ts';
 import { JsonMissionRepository } from '../infrastructure/persistence/JsonMissionRepository.ts';
 import { JsonNoteRepository } from '../infrastructure/persistence/JsonNoteRepository.ts';
 import { JsonSelfRatingRepository } from '../infrastructure/persistence/JsonSelfRatingRepository.ts';
@@ -345,6 +351,7 @@ import { createUpdater, type UpdateEngine, type Updater } from '../infrastructur
 import { FileWorksheets } from '../infrastructure/worksheets/FileWorksheets.ts';
 import { JsonWorksheetRepository } from '../infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { ibisHandlers } from './handlers/ibisHandlers.ts';
+import { lessonEventHandlers, lessonHandlers } from './handlers/lessonHandlers.ts';
 import { sourceHandlers } from './handlers/sourceHandlers.ts';
 import { workspaceHandlers } from './handlers/workspaceHandlers.ts';
 import { type Register, viaMediator } from './ipc/channels.ts';
@@ -353,6 +360,7 @@ import { registerGoalChannels } from './ipc/goalChannels.ts';
 import { registerIbisChannels } from './ipc/ibisChannels.ts';
 import { registerJobChannels } from './ipc/jobChannels.ts';
 import { registerKidChannels } from './ipc/kidChannels.ts';
+import { registerLessonChannels } from './ipc/lessonChannels.ts';
 import { registerLogChannels } from './ipc/logChannels.ts';
 import { registerMaterialChannels } from './ipc/materialChannels.ts';
 import { registerPracticeChannels } from './ipc/practiceChannels.ts';
@@ -499,6 +507,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const records = new JsonLearningRecordRepository();
   const ratings = new JsonSelfRatingRepository();
   const worksheets = new JsonWorksheetRepository();
+  const lessons = new JsonLessonRepository();
   const deps: GoalDeps = {
     goals,
     topics,
@@ -508,6 +517,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     methods,
     materials,
     jobs,
+    lessons,
     planSettings: new PlanSettingsReader(days, progress, jsonSettings),
     days,
     clock: systemClock,
@@ -570,6 +580,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     learning,
     methods,
     sources: sourceNotes,
+    lessons,
+    settings: jsonSettings,
     mode: appMode,
     clock: systemClock,
     ids: idGenerator,
@@ -639,6 +651,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     topics,
     content,
+    lessons,
     worksheets,
     practices: runningPractices,
     goals,
@@ -725,6 +738,25 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     sheets: worksheetDeps,
     logger: appLogger,
     workspace: workspaceDeps,
+    lessons,
+  };
+  const lessonDeps: LessonDeps = {
+    lessons,
+    jobs,
+    topics,
+    subjects,
+    materials,
+    sources: sourceNotes,
+    glossary,
+    missions,
+    goals,
+    profiles: progress,
+    content,
+    sessions,
+    ibis,
+    logger: appLogger,
+    clock: systemClock,
+    ids: idGenerator,
   };
   const behaviors = standardBehaviors({
     logger: appLogger,
@@ -751,6 +783,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       sourceNotes,
       notes,
       records,
+      lessons,
       materialFiles,
       worksheetFiles,
       materials,
@@ -765,6 +798,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       new ContentFollowsTopicMerge(content, jobs),
       new GoalsFollowTopicMerge(goals),
       new StartQueuedJob(worker, screen),
+      ...lessonEventHandlers(lessonDeps),
       new RecordFollowsMissionChange(records),
     ],
     access,
@@ -836,6 +870,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
+      register(SetLessonApprovalCommand, new SetLessonApprovalCommandHandler(settingsDeps)),
       register(SetRewardsCommand, new SetRewardsCommandHandler(settingsDeps)),
       register(SetPracticeAmountsCommand, new SetPracticeAmountsCommandHandler(settingsDeps)),
       register(UseDefaultFolderCommand, new UseDefaultFolderCommandHandler(settingsDeps)),
@@ -895,6 +930,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       ...ibisHandlers(ibisDeps),
       ...workspaceHandlers(workspaceDeps, practiceDeps),
       ...sourceHandlers(sourceDeps),
+      ...lessonHandlers(lessonDeps),
     ],
     behaviors,
   );
@@ -933,6 +969,7 @@ export function registerChannels(handle: Parameters<typeof viaMediator>[0]): voi
   registerPracticeChannels(register, kid);
   registerJobChannels(register, kid, () => screen.news('inbox'));
   registerWorkspaceChannels(register, kid);
+  registerLessonChannels(register, kid, () => screen.news('inbox'));
 }
 
 // Why: Python (about 110 MB) belongs to this computer, so backups or a move of the data folder must not copy it.

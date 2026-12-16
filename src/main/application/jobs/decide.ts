@@ -9,7 +9,7 @@ import type { JobDeps } from './JobDeps.ts';
 
 export const NEEDS_SUBJECT = 'Dieses Material braucht ein Fach: Gib ihm einen Namen.';
 
-export type Decision = { newSubject?: { name: string; color: string }; kidMayOpen?: boolean };
+export type Decision = { newSubject?: { name: string; color: string }; kidMayOpen?: boolean; auto?: boolean };
 
 // Why the address goes on the list: the parents said no to this page, so no later search may bring it again.
 async function decideFind(deps: JobDeps, kidId: string, job: MaterialJob<Job>, approve: boolean, kidMayOpen: boolean) {
@@ -32,6 +32,7 @@ export async function decideJob(
   if (!(await deps.kids.exists(kidId))) throw new KidError('Kind nicht gefunden');
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
+  if (job.kind === 'lesson') return decideLesson(deps, kidId, job, approve, decision.auto ?? false);
   const library = await deps.library.load(kidId);
   if (job.kind === 'representation') return decideRevision(deps, kidId, job, approve);
   const book = await deps.topics.load(kidId);
@@ -106,6 +107,39 @@ async function decideRevision(deps: JobDeps, kidId: string, job: MaterialJob<Job
       upgraded,
     );
   }
+  await deps.jobs.save(job);
+  return true;
+}
+
+// Why «app» in the kids mode: the parents chose «Direkt zeigen», so the lesson waits in their inbox «zur Kenntnis».
+async function decideLesson(
+  deps: JobDeps,
+  kidId: string,
+  job: MaterialJob<Job>,
+  approve: boolean,
+  auto: boolean,
+): Promise<boolean> {
+  const lesson = job.state.lesson;
+  if (!approve || !lesson?.draft) {
+    job.reject();
+    await deps.jobs.save(job);
+    return true;
+  }
+  const topicId = (await deps.topics.read(kidId)).canonical(job.state.topicId)?.id ?? job.state.topicId ?? '';
+  const by = !auto ? 'parents' : deps.mode.isAdults() ? 'learner' : 'app';
+  const made = (await deps.lessons.load(kidId)).add({
+    ...lesson.draft,
+    id: deps.ids.newId('ls'),
+    subject: job.state.subjectId,
+    topicId,
+    objective: lesson.request.objective,
+    ...(lesson.request.focus ? { focus: lesson.request.focus } : {}),
+    jobId: job.state.id,
+    created: deps.clock.now(),
+    by,
+  });
+  job.approve(by === 'parents' ? 'parents' : 'learner');
+  job.lessonApproved(made.id, by !== 'app');
   await deps.jobs.save(job);
   return true;
 }
