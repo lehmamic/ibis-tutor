@@ -25,6 +25,7 @@ export const CLAUDE_ABOUT =
   'Ibis arbeitet mit Claude Code, einem Programm von Anthropic. Es braucht das Programm auf diesem Computer und ein Claude-Konto mit Abo.';
 export const PYTHON_ABOUT =
   'Damit Ibis Mathe mit einem Rechenprogramm nachprüfen und Graphen zeichnen kann. Ohne Python geht Ibis auch, rechnet dann aber ohne diese Kontrolle.';
+export const PYTHON_STILL_INSTALLING = 'Die Rechen-Werkzeuge werden noch installiert. Warte, bis es fertig ist.';
 export const WITHOUT_CLAUDE =
   'Ohne Claude Code geht die App trotzdem, aber Ibis fehlt: kein Chat mit Ibis, kein Lernplan von Ibis, kein Üben mit Ibis, und neues Material wird nicht gelesen.';
 

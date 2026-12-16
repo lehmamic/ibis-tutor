@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { pythonInstalling } from '../lib/toolsJob.ts';
 import { uploadFiles } from '../lib/uploadMaterial.ts';
 import { useTools } from '../lib/useTools.ts';
 import { SettingsCard } from '../pages/parents/parents.styled.tsx';
 import { goTo, ibis, ibisPageName, useIbisView, useKid } from '../store.tsx';
-import { CLAUDE_ABOUT, claudeProblem, ClaudeSetup, WITHOUT_CLAUDE } from './ClaudeSetup.tsx';
+import { CLAUDE_ABOUT, claudeProblem, ClaudeSetup, PYTHON_STILL_INSTALLING, WITHOUT_CLAUDE } from './ClaudeSetup.tsx';
 import {
   Bubble,
   Composer,
@@ -20,7 +21,7 @@ import { Icon, PencilLine, Send, TriangleAlert, Wrench, X } from './Icon.tsx';
 import { Modal } from './Modal.tsx';
 import { Ibis } from './Pictures.tsx';
 import { PlanForm } from './PlanForms.tsx';
-import { Button, Muted, Notice, Stack } from './ui.styled.tsx';
+import { Button, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
 const STATUS: Record<string, string> = {
   off: 'kann gerade nicht antworten',
@@ -43,6 +44,7 @@ export function IbisPanel({ page }: { page: string }) {
     void ibis.parentLogout();
   };
   const problem = claudeProblem(tools);
+  const installing = pythonInstalling(tools);
   // Why: Ibis greets on open; when Claude Code becomes ready later, the panel is already open, so it greets now.
   const claudeOk = tools?.claude.state === 'ready';
   const wasOk = useRef<boolean | null>(null);
@@ -178,11 +180,16 @@ export function IbisPanel({ page }: { page: string }) {
             <ClaudeSetup />
           </SettingsCard>
           {!problem && (
-            <div>
-              <Button type="button" onClick={closeSetup}>
+            <Row>
+              <Button type="button" onClick={closeSetup} disabled={installing}>
                 Fertig
               </Button>
-            </div>
+              {installing && (
+                <Muted $small role="status">
+                  {PYTHON_STILL_INSTALLING}
+                </Muted>
+              )}
+            </Row>
           )}
         </Modal>
       )}
