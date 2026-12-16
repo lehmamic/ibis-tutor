@@ -19,6 +19,7 @@ import { Welcome } from './dialogs/Welcome.tsx';
 import { markStartupOnce } from './lib/startupMarks.ts';
 import { pythonInstalling } from './lib/toolsJob.ts';
 import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
+import { Glossary } from './pages/Glossary.tsx';
 import { Lesson } from './pages/Lesson.tsx';
 import { Material } from './pages/Material.tsx';
 import { SettingsCard } from './pages/parents/parents.styled.tsx';
@@ -26,6 +27,7 @@ import { ParentsProfile } from './pages/parents/ParentsProfile.tsx';
 import { SettingsTab } from './pages/parents/SettingsTab.tsx';
 import { Plan } from './pages/Plan.tsx';
 import { Practice } from './pages/Practice.tsx';
+import { Reference } from './pages/Reference.tsx';
 import { Subjects } from './pages/Subjects.tsx';
 import { Today } from './pages/Today.tsx';
 import { Tutor } from './pages/Tutor.tsx';
@@ -60,6 +62,8 @@ const Main = styled.main`
   width: 100%;
   min-width: 0;
 `;
+
+const READING_PAGES = new Set(['lesson', 'reference', 'glossary']);
 
 const LAST_KID = 'ibis-last-kid';
 const SETUP_SEEN = 'ibis-setup-seen';
@@ -353,6 +357,8 @@ function Shell({
     appointments: <Plan />,
     subjects: <Subjects subjectId={detail} topicId={extra} />,
     lesson: <Lesson lessonId={detail} />,
+    reference: <Reference topicId={detail} />,
+    glossary: <Glossary subjectId={detail} />,
     practice: <Practice subjectId={detail} focus={extra} />,
     tutor: <Tutor />,
     material: <Material subjectId={detail} topicId={extra} />, // from a subject or topic page: the upload goes there
@@ -364,7 +370,7 @@ function Shell({
     <IbisContext.Provider value={ibisView}>
       <Layout $panel={panel}>
         <Sidebar
-          page={page === 'tutor' ? 'practice' : page === 'lesson' ? 'subjects' : page}
+          page={page === 'tutor' ? 'practice' : READING_PAGES.has(page) ? 'subjects' : page}
           kids={kids}
           onSwitchKid={onSwitchKid}
           onEditProfile={onEditProfile}

@@ -65,3 +65,14 @@ test('a lesson the app showed directly waits in the inbox until the parents saw 
   const waiting = jobActions({ kind: 'lesson', status: 'waiting', lesson: { request: lessonRequest } }, false);
   assert.deepEqual([waiting.decide, waiting.fixFiles, waiting.correct], ['approve', false, false]);
 });
+
+test('a sheet version the app showed directly waits in the inbox until the parents saw it', () => {
+  const reference = { request: { reason: 'neu' }, lessonIds: [] };
+  const shown = jobActions(
+    { kind: 'reference', status: 'approved', reference: { ...reference, noticed: false } },
+    false,
+  );
+  assert.deepEqual([shown.notice, shown.withdraw, shown.openForParents], [true, true, true]);
+  const seen = jobActions({ kind: 'reference', status: 'approved', reference: { ...reference, noticed: true } }, false);
+  assert.deepEqual([seen.notice, seen.withdraw, seen.openForParents], [false, false, false]);
+});

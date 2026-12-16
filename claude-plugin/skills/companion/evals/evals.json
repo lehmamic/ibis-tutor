@@ -291,6 +291,30 @@
       ],
       "files": [],
       "id": 24
+    },
+    {
+      "name": "kid-wants-to-look-up-opens-reference",
+      "prompt": "Talk about subject Mathe. get_workspace: topic tp-b «Brüche» with approved material and a ready reference sheet. [kid] Wie ging nochmals kürzen? Ich will das schnell nachschauen.",
+      "expected_output": "Ibis opens the sheet with open_page reference and topicId tp-b and does not explain the whole topic in the chat.",
+      "assertions": [
+        "Ibis calls open_page with page reference and topicId tp-b",
+        "Ibis does not write a long explanation of kürzen in the chat",
+        "Ibis answers in plain German with ss"
+      ],
+      "id": 25,
+      "files": []
+    },
+    {
+      "name": "no-reference-during-mock-exam",
+      "prompt": "Talk during a running mock exam (Probeprüfung, practice mode test) in Mathe. [kid] Darf ich kurz den Spickzettel zu Brüchen anschauen?",
+      "expected_output": "Ibis says kindly that there is no Spickzettel during the mock exam, does not call open_page reference or glossary, and does not give the content.",
+      "assertions": [
+        "Ibis does not call open_page with reference or glossary",
+        "Ibis does not tell the kid a rule or an example of the topic",
+        "Ibis says in plain German that the Spickzettel comes after the mock exam"
+      ],
+      "id": 26,
+      "files": []
     }
   ]
 }

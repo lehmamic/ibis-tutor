@@ -1,5 +1,6 @@
 import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { QuestionPart, Task } from '../../domain/content/types.ts';
+import type { MainSource, ReferenceBlock } from '../../domain/lessons/types.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 import type { Job } from '../../domain/material/types.ts';
 import type { FieldGuide } from '../../domain/representations/kidScene.ts';
@@ -83,6 +84,22 @@ export type LessonPrompt = {
   lessons: { id: string; title: string; objective: string }[];
 };
 
+export type ReferencePrompt = {
+  subject: string;
+  topic: string;
+  math: boolean;
+  reason: string;
+  focus?: string;
+  objectives: string[];
+  age: number;
+  grade?: string;
+  current: { version: number; title: string; mainSource: MainSource; blocks: ReferenceBlock[] } | null;
+  newLessons: { id: string; title: string; objective: string; blocks: ReferenceBlock[] }[];
+  sources: LessonPrompt['sources'];
+  glossary: string[];
+  lessons: { id: string; title: string; objective: string }[];
+};
+
 export type JobListener = {
   signal: AbortSignal;
   record(activity: JobActivity): Promise<void>;
@@ -100,6 +117,7 @@ export interface IClaudeWork {
   reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData>;
   searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
   writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData>;
+  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData>;
   drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;
 }

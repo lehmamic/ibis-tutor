@@ -9,7 +9,15 @@ import type {
 import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
-import type { LessonApproval, LessonFeedback, LessonListItem, LessonView } from '../views/lessons.ts';
+import type {
+  GlossaryPageView,
+  LessonApproval,
+  LessonFeedback,
+  LessonListItem,
+  LessonView,
+  ReferenceList,
+  ReferenceView,
+} from '../views/lessons.ts';
 import type { LogPage, LogPageRequest } from '../views/log.ts';
 import type { InboxJob, JobEndNoteView, JobTimingReport, MaterialEntry, MaterialTree } from '../views/material.ts';
 import type { PlanView, ReadinessView } from '../views/plan.ts';
@@ -172,6 +180,12 @@ export type IbisApi = {
   finishLesson: (id: string, lessonId: string) => Promise<Maybe<boolean>>;
   withdrawLesson: (id: string, lessonId: string) => Promise<Maybe<boolean>>;
   noticeLesson: (id: string, jobId: string) => Promise<Maybe<boolean>>;
+  listReferences: (id: string, subjectId: string) => Promise<Maybe<ReferenceList>>;
+  getReference: (id: string, topicId: string, version?: number) => Promise<Maybe<ReferenceView>>;
+  printReference: (id: string, topicId: string) => Promise<Maybe<true>>;
+  withdrawReference: (id: string, referenceId: string) => Promise<Maybe<boolean>>;
+  getGlossaryPage: (id: string, subjectId: string) => Promise<Maybe<GlossaryPageView>>;
+  printGlossary: (id: string, subjectId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, files: { name: string; bytes: ArrayBuffer }[]) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (

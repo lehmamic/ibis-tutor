@@ -69,7 +69,7 @@ function cleanSource(x: unknown, ctx: LessonContext): LessonSource | null {
   return { materialId, ...(page ? { page } : {}) };
 }
 
-function cleanMainSource(x: unknown, ctx: LessonContext): MainSource | null {
+export function cleanMainSource(x: unknown, ctx: LessonContext): MainSource | null {
   const source = cleanSource(x, ctx);
   if (!source) return null;
   const known = ctx.sources.find((s) => s.materialId === source.materialId)!;

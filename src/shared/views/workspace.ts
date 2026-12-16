@@ -122,4 +122,5 @@ export type SubjectPageView = Pick<SubjectWorkspace, 'mission' | 'missionPostpon
   records: Pick<LearningRecord, 'number' | 'kind' | 'title' | 'text' | 'topicIds'>[];
   contacts: Pick<Contact, 'id' | 'role' | 'name'>[];
   notes: Pick<Note, 'id' | 'text'>[];
+  mockExam: boolean;
 };

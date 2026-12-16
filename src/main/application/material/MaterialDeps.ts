@@ -8,6 +8,7 @@ import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
+import type { IReferenceRepository } from '../abstractions/IReferenceRepository.ts';
 import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -25,6 +26,7 @@ export type MaterialDeps = {
   topics: ITopicRepository;
   content: IContentRepository;
   lessons: Pick<ILessonRepository, 'load'>;
+  references: Pick<IReferenceRepository, 'load'>;
   worksheets: Pick<IWorksheetRepository, 'listOpen'>;
   practices: Pick<IRunningPractices, 'peek'>;
   goals: IGoalRepository;

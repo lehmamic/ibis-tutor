@@ -33,6 +33,8 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 export const fits: true[] = [
   true as Same<DomainLessons.LessonProps, ViewLessons.Lesson>,
   true as Same<DomainLessons.LessonDraft, ViewLessons.LessonDraft>,
+  true as Same<DomainLessons.ReferenceProps, ViewLessons.Reference>,
+  true as Same<DomainLessons.ReferenceDraft, ViewLessons.ReferenceDraft>,
   true as Same<DomainKids.Profile, ViewKids.Profile>,
   true as Same<DomainKids.Subject, ViewKids.Subject>,
   true as Same<DomainKids.Session, ViewKids.Session>,

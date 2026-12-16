@@ -30,7 +30,9 @@ In Ibis the teaching workspace of `teach` is one **subject** (Fach) of the kid, 
 | Find resources on the web | `request_source_search` (subject, topic, gap). A background job searches; you never search yourself. | talk |
 | Write a lesson | `request_lesson` (topic, objective, focus, reason). A background job writes it from the approved sources out of the app's blocks; you never write a lesson or HTML yourself. | talk |
 | Find and show a lesson | `list_lessons`, `show_lesson`; the advice per topic is `lesson` in `get_topic_state` | talk |
-| Reference sheets, `./assets/` | not in Ibis yet. If the kid needs one, `note_gap` and tell the kid. | – |
+| Reference sheets (Spickzettel) | `request_reference` (topic, reason, focus). A background job writes or extends the one sheet of the topic from its lessons and sources; you never write it yourself. Show it with `open_page` (`reference`). | talk |
+| Show the glossary | `open_page` (`glossary`, subject, `focus` = term) | talk |
+| `./assets/` | not in Ibis yet. If the kid needs one, `note_gap` and tell the kid. | – |
 
 ## Start
 
@@ -136,7 +138,8 @@ Say it once, short, when it fits: «Wir holen es zuerst aus dem Kopf, dann schau
 
 ## What does not apply in Ibis
 
-- No files: no `MISSION.md`, `RESOURCES.md`, `NOTES.md`, lesson files, reference sheets or `./assets/`. Use the tools above; a lesson is a page of the app's blocks that a background job writes (`request_lesson`).
+- No files: no `MISSION.md`, `RESOURCES.md`, `NOTES.md`, lesson files, files for reference sheets or `./assets/`. Use the tools above; a lesson and a reference sheet are pages of the app's blocks that a background job writes (`request_lesson`, `request_reference`).
+- No reference sheet and no glossary during a mock exam (Probeprüfung): the kid shows there what it knows without help.
 - No commands to open files, no own HTML.
 - No own web search (only `request_source_search`, in a talk) and no online communities.
 - No own order of answer options: the app shuffles the choices.

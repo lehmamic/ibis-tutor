@@ -8,6 +8,7 @@ import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
 import type { LessonDeps } from '../LessonDeps.ts';
 import { lessonPlace } from '../lessonPlace.ts';
+import { promptSources } from '../promptSources.ts';
 
 const schema = z.object({ kidId, jobId: JOB_ID });
 type Input = z.output<typeof schema>;
@@ -27,9 +28,8 @@ export class GetLessonPromptQueryHandler implements RequestHandler<Input, Lesson
     const job = await this.deps.jobs.read(kidId, jobId);
     if (job?.kind !== 'lesson' || !job.lesson) throw new KidError(NO_LESSON_JOB);
     const place = await lessonPlace(this.deps, kidId, job.topicId);
-    const [files, notes, glossary, book, missions, goals, profile] = await Promise.all([
-      this.deps.materials.list(kidId),
-      this.deps.sources.read(kidId),
+    const [sources, glossary, book, missions, goals, profile] = await Promise.all([
+      promptSources(this.deps, kidId, place),
       this.deps.glossary.read(kidId),
       this.deps.lessons.read(kidId),
       this.deps.missions.read(kidId),
@@ -55,18 +55,7 @@ export class GetLessonPromptQueryHandler implements RequestHandler<Input, Lesson
       ...(exam ? { nextExam: { title: exam.title, date: exam.date } } : {}),
       age,
       ...(grade ? { grade } : {}),
-      sources: place.sources.map((s) => {
-        const file = files.find((f) => f.id === s.materialId);
-        const useFor = notes.purpose(s.materialId);
-        return {
-          materialId: s.materialId,
-          title: s.title,
-          ...(useFor ? { useFor } : {}),
-          files: file?.files ?? [],
-          ...(file?.text ? { text: file.text } : {}),
-          ...(s.find ? { web: s.find.summary } : {}),
-        };
-      }),
+      sources,
       glossary: glossary.list(place.subject.id).map((t) => t.term),
       lessons: book
         .list()

@@ -19,6 +19,7 @@ const DEFAULT_RANGE: Record<JobKind, { base: DurationRange; perPage: DurationRan
   source: { base: { lowMs: 0, highMs: MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   representation: { base: { lowMs: 2 * MINUTE, highMs: 5 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   lesson: { base: { lowMs: 3 * MINUTE, highMs: 8 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
+  reference: { base: { lowMs: 2 * MINUTE, highMs: 6 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
 };
 
 const SUCCESS = new Set<JobTiming['outcome']>(['read', 'checked']);

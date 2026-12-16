@@ -4,12 +4,12 @@ import { sceneOf } from '../../domain/representations/resolve.ts';
 import { sceneSvg } from './sceneSvg.ts';
 
 // Why: texts come from material and Claude, so they must never become HTML markup.
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const questionText = (t: Task) =>
   t.question.map((p) => (typeof p === 'string' ? esc(p) : `<b>${esc(p.big)}</b>`)).join('');
 
-const CSS = `
+export const SHEET_CSS = `
 @page { size: A4; margin: 14mm 15mm; }
 * { box-sizing: border-box; }
 body { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; color: #1b2747; font-size: 11.5pt; line-height: 1.4; margin: 0; }
@@ -89,7 +89,7 @@ export function worksheetHtml({
     : `<li>Kontrolliere erst jetzt mit dem Lösungsblatt. Korrigiere Fehler mit Farbe.</li>
     <li>Schau dir bei jedem Fehler an: Was habe ich falsch gedacht?</li>
     <li>Fotografiere jede Seite und gib alle Fotos zusammen in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}). Dann weiss Ibis, was du noch üben musst.</li>`;
-  return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>
+  return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${SHEET_CSS}</style></head><body>
 <section class="page">
   <header><div><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1></div>
   <div class="meta"><span>Name ____________</span><span>Datum ________</span><span>${time}</span><span class="code">${esc(code)}</span></div></header>

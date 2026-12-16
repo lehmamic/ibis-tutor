@@ -1,6 +1,6 @@
 import type { Task } from './content.ts';
 import type { Diagnosis, SubjectId } from './kids.ts';
-import type { LessonDraft } from './lessons.ts';
+import type { LessonDraft, ReferenceDraft } from './lessons.ts';
 import type { KidScene, ParamValues } from './representations.ts';
 
 export type MaterialTree = {
@@ -67,7 +67,7 @@ export type SheetMistake = Diagnosis & { question: string; given: string; file?:
 export type MaterialFileNote = { file: string; problem?: string };
 
 export type JobKind =
-  'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation' | 'lesson';
+  'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation' | 'lesson' | 'reference';
 
 export type MaterialSource = 'file' | 'text' | 'web';
 
@@ -199,6 +199,15 @@ export type Job = {
   search?: SourceSearch;
   found?: number;
   lesson?: JobLesson;
+  reference?: JobReference;
+};
+
+export type JobReference = {
+  request: { reason: string; focus?: string };
+  lessonIds: string[];
+  draft?: ReferenceDraft;
+  referenceId?: string;
+  noticed?: boolean;
 };
 
 export type JobLesson = {

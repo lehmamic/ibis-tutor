@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { SubjectPageView, WorkspaceTopic } from '../../../../shared/views/workspace.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { mockExamRunning } from '../../lessons/mockExam.ts';
 import { kidId, requiredText } from '../../schemas.ts';
 import { subjectWorkspace } from '../workspace.ts';
 import type { WorkspaceDeps } from '../WorkspaceDeps.ts';
@@ -13,6 +14,7 @@ export const GetSubjectPageQuery = defineQuery<SubjectPageView>()('GetSubjectPag
 
 const topicView = ({ id, name, objectives, sources }: WorkspaceTopic) => ({ id, name, objectives, sources });
 
+// Why no glossary during a mock exam: the kid works without help, so the definitions stay in the main process.
 export class GetSubjectPageQueryHandler implements RequestHandler<Input, SubjectPageView> {
   private readonly deps: WorkspaceDeps;
 
@@ -21,7 +23,10 @@ export class GetSubjectPageQueryHandler implements RequestHandler<Input, Subject
   }
 
   async handle({ kidId, subjectId }: Input): Promise<SubjectPageView> {
-    const ws = await subjectWorkspace(this.deps, kidId, subjectId, 'active');
+    const [ws, mockExam] = await Promise.all([
+      subjectWorkspace(this.deps, kidId, subjectId, 'active'),
+      mockExamRunning(this.deps, kidId),
+    ]);
     return {
       mission: ws.mission,
       missionPostponed: ws.missionPostponed,
@@ -29,10 +34,11 @@ export class GetSubjectPageQueryHandler implements RequestHandler<Input, Subject
       finds: ws.finds,
       topics: ws.topics.map(topicView),
       sourcesWithoutTopic: ws.sourcesWithoutTopic,
-      glossary: ws.glossary.map(({ id, term, definition }) => ({ id, term, definition })),
+      glossary: mockExam ? [] : ws.glossary.map(({ id, term, definition }) => ({ id, term, definition })),
       records: ws.records.map(({ number, kind, title, text, topicIds }) => ({ number, kind, title, text, topicIds })),
       contacts: ws.contacts.map(({ id, role, name }) => ({ id, role, name })),
       notes: ws.notes.filter((n) => n.by === 'ibis' && n.subject === subjectId).map(({ id, text }) => ({ id, text })),
+      mockExam,
     };
   }
 }

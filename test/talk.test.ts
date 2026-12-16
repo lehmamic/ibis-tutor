@@ -330,6 +330,7 @@ test('the talk tools show Claude the limits that the schemas check', async () =>
     'subject',
     'topic',
     'glossary',
+    'reference',
   ]);
   assert.equal(props('open_page').focus.maxLength, 60);
   assert.equal(props('open_page').subjectId.maxLength, 20);
@@ -758,6 +759,24 @@ test('talk tools: lessons are listed, shown on their page and requested only wit
   assert.match(requested.text, /no approved source/);
 
   await storage.writeKidFile(KID, 'lessons.json', []);
+  await storage.writeKidFile(KID, 'topics.json', before);
+});
+
+test('talk tools: a reference sheet is requested only with approved material and opened on its page', async () => {
+  const names = (await client.listTools()).tools.map((t) => t.name);
+  assert.ok(names.includes('request_reference'));
+  const before = await storage.readKidFile(KID, 'topics.json', []);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...before,
+    { id: 'tp-r', subject: 'fr', name: 'Familie', status: 'active', created: '2026-12-01' },
+  ]);
+  const requested = await call('request_reference', { topicId: 'tp-r', reason: 'Das Thema ist neu.' });
+  assert.equal(requested.error, true);
+  assert.match(requested.text, /no approved source/);
+  assert.equal((await call('request_reference', { topicId: 'tp-r' })).error, true);
+  const opened = await call('open_page', { page: 'reference', topicId: 'tp-r' });
+  assert.equal(opened.error, false, opened.text);
+  assert.equal(pages.at(-1), 'reference>fr/tp-r');
   await storage.writeKidFile(KID, 'topics.json', before);
 });
 

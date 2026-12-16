@@ -28,7 +28,10 @@ const FINAL_STEP: Record<JobKind, JobStep> = {
   source: 'writing',
   representation: 'writing',
   lesson: 'writing',
+  reference: 'writing',
 };
+
+const WRITES = new Set<JobKind>(['lesson', 'reference']);
 
 const READS_FILES = new Set<JobKind>(['material', 'worksheet-check']);
 
@@ -113,11 +116,11 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
       );
     case 'skill':
       if (!MATH_SKILL.test(activity.name)) return run;
-      if (kind === 'material' || kind === 'lesson') return moveTo(run, 'checkingMath', now);
+      if (kind === 'material' || WRITES.has(kind)) return moveTo(run, 'checkingMath', now);
       if (kind === 'worksheet-check') return moveTo(run, 'checking', now);
       return run;
     case 'drawing':
-      return kind === 'material' || kind === 'representation' || kind === 'lesson' ? moveTo(run, 'drawing', now) : run;
+      return kind === 'material' || kind === 'representation' || WRITES.has(kind) ? moveTo(run, 'drawing', now) : run;
     case 'answer':
       return answerCounts(kind, run) ? moveTo(run, FINAL_STEP[kind], now) : run;
   }
@@ -126,7 +129,7 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
 export function stepsOf(kind: JobKind, run: JobRun): JobStep[] {
   if (kind === 'representation') return ['starting', 'drawing', 'writing'];
   const reached = (step: JobStep) => run.step === step || run.steps.some((s) => s.step === step);
-  if (kind === 'lesson')
+  if (WRITES.has(kind))
     return [
       'starting',
       ...(reached('checkingMath') ? (['checkingMath'] as const) : []),

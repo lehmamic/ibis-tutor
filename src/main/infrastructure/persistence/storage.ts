@@ -34,6 +34,7 @@ const ALLOWED_FILES: KidFileName[] = [
   'records.json',
   'ratings.json',
   'lessons.json',
+  'references.json',
 ];
 
 // Why: two changes at once would read the same old file, and one of them would be lost.

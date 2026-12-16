@@ -28,6 +28,7 @@ import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queri
 import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
 import { requestLessonArgs, RequestLessonCommand } from '../../application/lessons/commands/RequestLesson.ts';
+import { requestReferenceArgs, RequestReferenceCommand } from '../../application/lessons/commands/RequestReference.ts';
 import { showLessonArgs, ShowLessonCommand } from '../../application/lessons/commands/ShowLesson.ts';
 import { listLessonsArgs, ListLessonsQuery } from '../../application/lessons/queries/ListLessons.ts';
 import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
@@ -85,7 +86,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'open_page',
-    'Open a page of the app for the kid. focus: the id of a plan step or worksheet to highlight. subject: the subject page (mission, topics, glossary, sources, learning records), needs subjectId. topic: the topic state (what is practised, secure, never practised, stumbling blocks), needs topicId. glossary: the glossary of a subject, needs subjectId or topicId. Ids from get_overview.',
+    'Open a page of the app for the kid. focus: the id of a plan step or worksheet to highlight. subject: the subject page (mission, topics, glossary, sources, learning records), needs subjectId. topic: the topic state (what is practised, secure, never practised, stumbling blocks), needs topicId. glossary: the glossary page of a subject (terms sorted, printable; focus: a term to scroll to), needs subjectId or topicId. reference: the reference sheet (Spickzettel) of a topic, needs topicId. Reference sheet and glossary stay closed during a mock exam (practice in mode test). Ids from get_overview.',
     openPageArgs,
     (args) => ibis.send(OpenPageCommand, { ...own, args }),
   );
@@ -272,6 +273,16 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
     'The lessons (Lektionen) of a topic: ready ones with their objective, whether the kid finished them and the blocks the app could not offer (missing), and those still written by a job or waiting for the parents. Use the lesson advice of get_topic_state to pick one.',
     listLessonsArgs,
     (a) => ibis.send(ListLessonsQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'request_reference',
+    "Ask the app to write or extend the reference sheet (Spickzettel) of a topic: the main points on one printable A4 page, built from the app's blocks and the approved material only. It grows with every lesson: the app extends it on its own when a lesson gets ready, so call this only when the kid needs the sheet now or when a focus (a stumbling block) belongs on it. topicId; reason: why now, in one sentence; focus: optional. A background job writes it; the parents' setting for lessons decides whether it waits for them. You hear when it is ready; then open it with open_page reference. Refused when the topic has no approved material.",
+    requestReferenceArgs,
+    async (a) => {
+      const queued = await ibis.send(RequestReferenceCommand, { ...a, ...own });
+      return `The reference sheet is ${queued.status === 'waiting' ? "waiting for the parents' approval" : 'being written'} (job ${queued.jobId}). You will hear when it is ready.`;
+    },
   );
 
   tool(

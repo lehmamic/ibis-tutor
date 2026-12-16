@@ -91,3 +91,55 @@ test('lessons.json drops a lesson with a broken block, without a job or without 
   );
   assert.ok(!('check' in read[0].blocks[1]));
 });
+
+test('references.json drops broken versions and sheets without a version, and numbers the versions anew', () => {
+  const source = { materialId: 'm-1' };
+  const version = (over: object) => ({
+    title: 'Familie',
+    jobId: 'job-1',
+    mainSource: { materialId: 'm-1', label: 'Buch' },
+    blocks: [{ type: 'rule', text: 'Merke', source }],
+    ...over,
+  });
+  const read = normalizeKidFile(
+    'references.json',
+    [
+      {
+        id: 'rf-1',
+        subject: 'fr',
+        topicId: 'tp-a',
+        status: 'odd',
+        versions: [
+          version({ version: 7, lessonIds: ['l-1', 3] }),
+          version({
+            blocks: [{ type: 'question', kind: 'word', question: ['q'], solutions: ['a'], explain: '', source }],
+          }),
+          version({ mainSource: { label: 'Buch' } }),
+          version({ title: 'Zwei', created: 5, by: 'nobody', missing: [{ block: 'Bild' }, 'x'], dropped: 'viel' }),
+        ],
+      },
+      { id: 'rf-2', subject: 'fr', topicId: 'tp-b', versions: [version({ blocks: 'x' })] },
+      'kaputt',
+    ],
+    [],
+  );
+  assert.deepEqual(
+    read.map((r) => r.id),
+    ['rf-1'],
+  );
+  assert.equal(read[0].status, 'ready');
+  assert.deepEqual(
+    read[0].versions.map((v) => [v.version, v.title, v.lessonIds]),
+    [
+      [1, 'Familie', ['l-1']],
+      [2, 'Zwei', []],
+    ],
+  );
+  assert.deepEqual(
+    read[0].versions.map((v) => [v.created, v.by, v.missing, v.dropped]),
+    [
+      ['', 'parents', [], 0],
+      ['', 'parents', [], 0],
+    ],
+  );
+});

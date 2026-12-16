@@ -12,6 +12,7 @@ import type {
   LessonPrompt,
   MaterialAnswer,
   MaterialPrompt,
+  ReferencePrompt,
   RevisionPrompt,
   SheetToDiagnose,
   SheetToRead,
@@ -34,6 +35,7 @@ import {
   LESSON_INSTRUCTIONS,
   LIBRARY_RULE,
   MATERIAL_INSTRUCTIONS,
+  REFERENCE_INSTRUCTIONS,
   REVISION_INSTRUCTIONS,
   SOURCE_SEARCH_INSTRUCTIONS,
 } from './prompts.ts';
@@ -191,13 +193,28 @@ export class ClaudeWork implements IClaudeWork {
     });
   }
 
-  // Why high effort: lessons written with medium effort get thin (teach); the job runs in the background anyway.
   writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData> {
+    return this.#writeBlocks(kidId, job, 'lesson', LESSON_INSTRUCTIONS, prompt, listener);
+  }
+
+  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData> {
+    return this.#writeBlocks(kidId, job, 'reference', REFERENCE_INSTRUCTIONS, prompt, listener);
+  }
+
+  // Why high effort: lessons written with medium effort get thin (teach); the job runs in the background anyway.
+  #writeBlocks(
+    kidId: string,
+    job: Job,
+    kind: 'lesson' | 'reference',
+    instructions: string,
+    prompt: LessonPrompt | ReferencePrompt,
+    listener: JobListener,
+  ): Promise<ClaudeData> {
     return this.#withTools(kidId, job, async (mcp) => {
       const sources = prompt.sources.map(({ files, ...source }) => ({ ...source, files: files.map(materialInFolder) }));
       const answer = await this.deps.claude.ask({
-        kind: 'lesson',
-        instructions: LESSON_INSTRUCTIONS,
+        kind,
+        instructions,
         prompt: JSON.stringify({ ...prompt, sources }),
         folder: kidFolder(kidId),
         tools: LESSON_TOOLS,

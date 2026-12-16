@@ -77,6 +77,35 @@ const lessonBlocks = (blocks: unknown) =>
     }),
   ) ?? [];
 
+const isReferenceVersion = (v: Entry) =>
+  strings(v, 'title', 'jobId') &&
+  validLessonBlocks(v.blocks) &&
+  (v.blocks as Entry[]).every((b) => b.type !== 'question') &&
+  isObject(v.mainSource) &&
+  strings(v.mainSource, 'materialId', 'label');
+
+const APPROVERS = new Set<unknown>(['parents', 'learner', 'app']);
+
+const missingBlocks = (x: unknown) =>
+  list<Entry>(
+    x,
+    (m) => strings(m, 'block', 'why'),
+    ({ block, why }) => ({ block, why }),
+  ) ?? [];
+
+// Why the number from the position: versions only grow, so the list order is the version order.
+const referenceVersions = (versions: unknown) =>
+  (list<Entry>(versions, isReferenceVersion) ?? []).map((v, i) => ({
+    ...v,
+    created: typeof v.created === 'string' ? v.created : '',
+    by: APPROVERS.has(v.by) ? v.by : 'parents',
+    missing: missingBlocks(v.missing),
+    dropped: typeof v.dropped === 'number' && Number.isFinite(v.dropped) ? v.dropped : 0,
+    version: i + 1,
+    blocks: lessonBlocks(v.blocks),
+    lessonIds: textList(v.lessonIds),
+  }));
+
 const lessonProgress = (p: unknown) => {
   if (!isObject(p)) return { solved: [] };
   const solved = Array.isArray(p.solved) ? p.solved.filter((i): i is number => Number.isInteger(i)) : [];
@@ -302,6 +331,17 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
           blocks: lessonBlocks(l.blocks),
           progress: lessonProgress(l.progress),
         }) as unknown as KidFiles['lessons.json'][number],
+    ),
+  'references.json': (v) =>
+    list(
+      v,
+      (r) => strings(r, 'id', 'subject', 'topicId') && referenceVersions(r.versions).length > 0,
+      (r) =>
+        ({
+          ...r,
+          status: r.status === 'withdrawn' ? 'withdrawn' : 'ready',
+          versions: referenceVersions(r.versions),
+        }) as unknown as KidFiles['references.json'][number],
     ),
 };
 

@@ -1440,3 +1440,23 @@ test('v19: jobs and plans stay as they are; the version only keeps an older app 
     'a second run changes nothing',
   );
 });
+
+test('v20: jobs and lessons stay as they are; the version only keeps an older app away from reference sheets', async () => {
+  const home = await tempDir('v20');
+  const lessons = [{ id: 'l-1', subject: 'ma', topicId: 'tp-a', jobId: 'j-1', title: 'Brüche', blocks: [] }];
+  await write(path.join(home, 'version.json'), { format: 19, app: '1.0.0-alpha.10', migrations: [] });
+  await write(path.join(home, 'kids/kim/lessons.json'), lessons);
+  const before = await fs.readFile(path.join(home, 'kids/kim/lessons.json'), 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.11', migrations: MIGRATIONS.slice(0, 20), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [19, 20]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.equal(await fs.readFile(path.join(home, 'kids/kim/lessons.json'), 'utf8'), before);
+  await MIGRATIONS[19].run({ home, legacyHome: null, log: quiet });
+  assert.equal(
+    await fs.readFile(path.join(home, 'kids/kim/lessons.json'), 'utf8'),
+    before,
+    'a second run changes nothing',
+  );
+});

@@ -1,12 +1,18 @@
 import type { LessonBlockView, LessonView } from '../../../shared/views/lessons.ts';
 import { questionIndexes } from '../../domain/lessons/LessonBook.ts';
 import { shuffled } from '../../domain/lessons/shuffle.ts';
-import type { LessonBlock, LessonProps, LessonSource, PictureBlock } from '../../domain/lessons/types.ts';
+import type {
+  LessonBlock,
+  LessonProps,
+  LessonSource,
+  PictureBlock,
+  ReferenceBlock,
+} from '../../domain/lessons/types.ts';
 import { modelScene } from '../../domain/representations/modelScene.ts';
 import type { LessonDeps } from './LessonDeps.ts';
-import { lessonPlace } from './lessonPlace.ts';
+import { type LessonPlace, lessonPlace } from './lessonPlace.ts';
 
-type ViewContext = {
+export type ViewContext = {
   sourceTitle: (materialId: string) => string;
   definition: (term: string) => string;
   lessonTitle: (lessonId: string) => string | undefined;
@@ -18,7 +24,7 @@ const SOURCE_FALLBACK = 'Material';
 const sourceText = (ctx: ViewContext, source: LessonSource) =>
   source.page ? `${ctx.sourceTitle(source.materialId)}, ${source.page}` : ctx.sourceTitle(source.materialId);
 
-function mainSourceText({ label, page }: LessonProps['mainSource']): string {
+export function mainSourceText({ label, page }: LessonProps['mainSource']): string {
   return page && !label.includes(page) ? `${label}, ${page}` : label;
 }
 
@@ -37,7 +43,7 @@ function pictureView(block: PictureBlock, ctx: ViewContext): LessonBlockView | n
   }
 }
 
-function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: ViewContext): LessonBlockView | null {
+export function contentBlockView(block: ReferenceBlock, ctx: ViewContext): LessonBlockView | null {
   switch (block.type) {
     case 'text':
     case 'rule':
@@ -52,16 +58,6 @@ function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: 
       };
     case 'picture':
       return pictureView(block, ctx);
-    case 'question':
-      return {
-        type: 'question',
-        block: index,
-        kind: block.kind,
-        question: block.question,
-        ...(block.choices ? { choices: shuffled(block.choices, `${lesson.id}/${index}`) } : {}),
-        solved: lesson.progress.solved.includes(index),
-        source: sourceText(ctx, block.source),
-      };
     case 'glossary':
       return { type: 'glossary', term: block.term, definition: ctx.definition(block.term), text: block.text };
     case 'lesson': {
@@ -69,6 +65,19 @@ function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: 
       return title ? { type: 'lesson', lessonId: block.lessonId, title, text: block.text } : null;
     }
   }
+}
+
+function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: ViewContext): LessonBlockView | null {
+  if (block.type !== 'question') return contentBlockView(block, ctx);
+  return {
+    type: 'question',
+    block: index,
+    kind: block.kind,
+    question: block.question,
+    ...(block.choices ? { choices: shuffled(block.choices, `${lesson.id}/${index}`) } : {}),
+    solved: lesson.progress.solved.includes(index),
+    source: sourceText(ctx, block.source),
+  };
 }
 
 // Why only up to the open question: the next part unlocks after a right answer, so nothing can be skipped.
@@ -95,25 +104,37 @@ export function lessonView(lesson: LessonProps, topic: string, ctx: ViewContext)
   };
 }
 
-export async function loadLessonView(deps: LessonDeps, kidId: string, lesson: LessonProps): Promise<LessonView> {
+export type LoadedContext = { ctx: ViewContext; place: LessonPlace; unreadable: () => number };
+
+export async function loadViewContext(
+  deps: LessonDeps,
+  kidId: string,
+  subject: string,
+  topicId: string,
+): Promise<LoadedContext> {
   const [place, glossary, book] = await Promise.all([
-    lessonPlace(deps, kidId, lesson.topicId),
+    lessonPlace(deps, kidId, topicId),
     deps.glossary.read(kidId),
     deps.lessons.read(kidId),
   ]);
-  const terms = glossary.list(lesson.subject);
+  const terms = glossary.list(subject);
   let unreadable = 0;
-  const view = lessonView(lesson, place.topic.name, {
+  const ctx: ViewContext = {
     sourceTitle: (id) => place.sources.find((s) => s.materialId === id)?.title ?? SOURCE_FALLBACK,
     definition: (term) => terms.find((t) => t.term === term)?.definition ?? '',
     lessonTitle: (id) => book.list().find((l) => l.id === id && l.status === 'ready')?.title,
     unreadablePicture: () => unreadable++,
-  });
-  if (unreadable)
-    deps.logger.warn('storage', 'lesson.pictureUnreadable', {
-      kid: kidId,
-      correlationId: lesson.id,
-      count: unreadable,
-    });
+  };
+  return { ctx, place, unreadable: () => unreadable };
+}
+
+export function logUnreadable(deps: LessonDeps, kidId: string, id: string, count: number): void {
+  if (count) deps.logger.warn('storage', 'lesson.pictureUnreadable', { kid: kidId, correlationId: id, count });
+}
+
+export async function loadLessonView(deps: LessonDeps, kidId: string, lesson: LessonProps): Promise<LessonView> {
+  const { ctx, place, unreadable } = await loadViewContext(deps, kidId, lesson.subject, lesson.topicId);
+  const view = lessonView(lesson, place.topic.name, ctx);
+  logUnreadable(deps, kidId, lesson.id, unreadable());
   return view;
 }

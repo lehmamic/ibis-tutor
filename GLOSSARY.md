@@ -70,7 +70,7 @@ _Avoid_: Journal
 Ibis' own notes about its conversations with the child.
 
 **Glossar** (`glossary`):
-The subject words the child uses correctly, with a short explanation. Vocabulary of a language is not in it.
+The subject words the child uses correctly, with a short explanation. Vocabulary of a language is not in it. The child reads it sorted on its own page per **Fach** and can print it.
 
 **Notiz** (`note`):
 A preference about how the child learns, from Ibis or the parents.
@@ -159,6 +159,9 @@ A step of an exam plan in which the whole **Umfang** comes once, the items pract
 **Bereit-Anzeige** (`readiness`):
 What the app computes per **Ziel** from its **Umfang** and the learning state: practised, secure, never practised, open stumbling blocks and the last practice test. It is never stored. `enough` says the child practised enough: for a **Prüfung** everything practised, no open stumbling block and a practice test with at least 4 of 5 right; for a **Vorhaben** everything secure.
 
+**Probeprüfung** (practice mode `test`):
+A practice like the **Prüfung**: one try per task, no help. **Spickzettel** and **Glossar** are closed while it runs.
+
 **Übungsmenge** (`amounts`):
 How much goes into a practice or onto a worksheet: tasks and words per 10 planned minutes, pages per worksheet. The app computes a round from the planned minutes of the step (else the daily time of the profile); the parents change the pace in the settings.
 
@@ -205,8 +208,12 @@ The whole **Umfang** once more, shortly before the **Prüfung**.
 **Lektion** (`lesson`):
 A short unit that explains and then practises at once, with a **Quelle**.
 
-**Spickzettel** (`cheat sheet`):
-The most important things of a **Thema** on one page.
+**Spickzettel** (`reference`):
+The main points of one **Thema** on one printable A4 page, built from **Bausteine** without questions and only from approved material. Each new **Lektion** extends it; every extension is a new **Fassung**, and the parents see the older ones. Closed during a **Probeprüfung**.
+_Avoid_: cheat sheet, Merkblatt
+
+**Fassung** (`version`):
+One state of a **Spickzettel**. A new one is added, the older ones stay.
 
 **Baustein** (`block`):
 A ready part of the app that **Lektionen** and **Spickzettel** are built from.

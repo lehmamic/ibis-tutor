@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import type { QuestionPart } from '../../../shared/views/content.ts';
 import type { LessonBlockView, LessonFeedback, LessonView } from '../../../shared/views/lessons.ts';
-import { BookOpen, CircleCheck, Icon, Lightbulb, Lock } from '../components/Icon.tsx';
+import { BookA, BookOpen, CircleCheck, Icon, Lightbulb, Lock } from '../components/Icon.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { Button, Eyebrow, Muted, Row, Sheet } from '../components/ui.styled.tsx';
+import { scrollToFocus } from '../scrollToFocus.ts';
 import { goTo, ibis, useKid } from '../store.tsx';
 import { Block, Course, Example, Goal, Head, Locked, QuestionBox, RuleBox, Source } from './lesson.styled.tsx';
 import { Choices, Feedback, QuestionText } from './practice.styled.tsx';
@@ -115,7 +116,13 @@ function QuestionBlock({
   );
 }
 
-function ContentBlock({ block }: { block: Exclude<LessonBlockView, Question> }) {
+export const openGlossary = (subjectId: string, term?: string) => {
+  const route = `glossary/${subjectId}`;
+  goTo(route);
+  if (term) scrollToFocus(route, term);
+};
+
+export function ContentBlock({ block, subjectId }: { block: Exclude<LessonBlockView, Question>; subjectId: string }) {
   switch (block.type) {
     case 'text':
       return (
@@ -163,6 +170,16 @@ function ContentBlock({ block }: { block: Exclude<LessonBlockView, Question> }) 
             <strong>{block.term}:</strong> {block.definition}
           </p>
           {block.text && <Muted>{block.text}</Muted>}
+          <Row>
+            <Button
+              $small
+              $variant="quiet"
+              aria-label={`«${block.term}» im Glossar zeigen`}
+              onClick={() => openGlossary(subjectId, block.term)}
+            >
+              <Icon of={BookA} size={16} /> Im Glossar
+            </Button>
+          </Row>
         </Block>
       );
     case 'lesson':
@@ -262,7 +279,7 @@ export function Lesson({ lessonId }: { lessonId?: string }) {
                 onAnswer={answer(block.block)}
               />
             ) : (
-              <ContentBlock block={block} />
+              <ContentBlock block={block} subjectId={lesson.subject} />
             )}
           </div>
         ))}

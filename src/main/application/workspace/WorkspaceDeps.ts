@@ -9,6 +9,7 @@ import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
 import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISourceNotesRepository } from '../abstractions/ISourceNotesRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
@@ -26,6 +27,7 @@ export type WorkspaceDeps = {
   materials: Pick<IMaterialRepository, 'list'>;
   jobs: Pick<IJobRepository, 'readAll'>;
   content: Pick<IContentRepository, 'read'>;
+  practices: Pick<IRunningPractices, 'peek'>;
   clock: IClock;
   ids: IIdGenerator;
 };

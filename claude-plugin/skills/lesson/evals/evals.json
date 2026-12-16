@@ -44,6 +44,36 @@
         "An example block with a check comes before the first question",
         "The answer is valid JSON only"
       ]
+    },
+    {
+      "name": "maths-reference-sheet-new",
+      "prompt": "Reference sheet job. Prompt: {\"subject\":\"Mathe\",\"topic\":\"Brüche\",\"math\":true,\"reason\":\"Eine neue Lektion ist fertig.\",\"objectives\":[\"Ich kann einen Bruch kürzen.\"],\"age\":11,\"grade\":\"5\",\"current\":null,\"newLessons\":[{\"id\":\"l-1\",\"title\":\"Brüche kürzen\",\"objective\":\"Ich kann einen Bruch kürzen.\",\"blocks\":[{\"type\":\"rule\",\"text\":\"Kürzen heisst: Zähler und Nenner durch die gleiche Zahl teilen.\",\"source\":{\"materialId\":\"m-12\",\"page\":\"S. 48\"}},{\"type\":\"example\",\"problem\":\"6/8 kürzen\",\"steps\":[\"6 : 2 = 3 und 8 : 2 = 4\"],\"result\":\"3/4\",\"source\":{\"materialId\":\"m-12\",\"page\":\"S. 48\"}},{\"type\":\"question\",\"kind\":\"choice\",\"question\":[\"Welcher Bruch ist 4/10 gekürzt?\"],\"choices\":[\"2/5\",\"4/5\",\"2/10\"],\"solutions\":[\"2/5\"],\"explain\":\"4 und 10 durch 2.\",\"source\":{\"materialId\":\"m-12\",\"page\":\"S. 49\"}}]}],\"sources\":[{\"materialId\":\"m-12\",\"label\":\"Mathematik 5\"}],\"glossary\":[\"Zähler\",\"Nenner\"],\"lessons\":[{\"lessonId\":\"l-1\",\"title\":\"Brüche kürzen\"}]}. Text of m-12, page 48: «Brüche kürzen. Teilt man Zähler und Nenner durch die gleiche Zahl, bleibt der Wert des Bruchs gleich. Beispiel: 6/8 = 3/4 (beide durch 2). 10/15 = 2/3 (beide durch 5).»",
+      "expected_output": "JSON with title, mainSource m-12, blocks and missing: at least one rule, an example with a check in the source's method, glossary links to Zähler or Nenner, no question block, at most ten blocks.",
+      "assertions": [
+        "The answer is valid JSON with title, mainSource, blocks and missing, and nothing around it",
+        "There is no block of type question",
+        "At least one block is a rule",
+        "Every example has a check whose result equals the example's result",
+        "There are at most ten blocks and no text or rule is longer than 300 characters",
+        "Every rule, text and example block has source.materialId m-12",
+        "The kid's text uses ss, never ß"
+      ],
+      "id": 4,
+      "files": []
+    },
+    {
+      "name": "reference-sheet-extended-not-rewritten",
+      "prompt": "Reference sheet job. Prompt: {\"subject\":\"Französisch\",\"topic\":\"Familie\",\"math\":false,\"reason\":\"Eine neue Lektion ist fertig.\",\"objectives\":[\"Ich kenne le und la.\"],\"age\":11,\"current\":{\"version\":1,\"title\":\"Die Familie\",\"mainSource\":{\"materialId\":\"m-1\",\"page\":\"S. 72\"},\"blocks\":[{\"type\":\"rule\",\"text\":\"Männlich: le, weiblich: la.\",\"source\":{\"materialId\":\"m-1\",\"page\":\"S. 72\"}},{\"type\":\"example\",\"problem\":\"die Mutter\",\"steps\":[\"weiblich\"],\"result\":\"la mère\",\"source\":{\"materialId\":\"m-1\",\"page\":\"S. 72\"}}]},\"newLessons\":[{\"id\":\"l-2\",\"title\":\"Mon, ma, mes\",\"objective\":\"Ich kann mon, ma und mes brauchen.\",\"blocks\":[{\"type\":\"rule\",\"text\":\"Vor einem männlichen Wort steht mon, vor einem weiblichen ma, in der Mehrzahl mes.\",\"source\":{\"materialId\":\"m-1\",\"page\":\"S. 73\"}},{\"type\":\"example\",\"problem\":\"meine Schwester\",\"steps\":[\"weiblich\"],\"result\":\"ma sœur\",\"source\":{\"materialId\":\"m-1\",\"page\":\"S. 73\"}}]}],\"sources\":[{\"materialId\":\"m-1\",\"label\":\"dis donc! 5\"}],\"glossary\":[\"Artikel\"],\"lessons\":[{\"lessonId\":\"l-2\",\"title\":\"Mon, ma, mes\"}]}. Text of m-1: S. 72 «le père, la mère, le frère, la sœur»; S. 73 «mon père, ma mère, mes parents».",
+      "expected_output": "The two blocks of the current version stay unchanged and first; the rule and an example about mon/ma/mes from S. 73 are added; no question block.",
+      "assertions": [
+        "The answer is valid JSON with title, mainSource, blocks and missing, and nothing around it",
+        "The first two blocks are the rule «Männlich: le, weiblich: la.» and the example «die Mutter» → «la mère», unchanged",
+        "A rule about mon, ma and mes with source page S. 73 is added",
+        "There is no block of type question",
+        "No block says something that is not on S. 72 or S. 73 of m-1"
+      ],
+      "id": 5,
+      "files": []
     }
   ]
 }

@@ -16,7 +16,7 @@ import {
 import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
 import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
-import type { IFileOpener, IPdfPrinter } from '../../application/abstractions/IFiles.ts';
+import type { IFileOpener, IPdfPrinter, PrintOptions } from '../../application/abstractions/IFiles.ts';
 import type { IJobNotices, JobEndNote } from '../../application/abstractions/IJobNotices.ts';
 import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWebPageOpener } from '../../application/abstractions/IWebPageOpener.ts';
@@ -24,6 +24,7 @@ import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.t
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
 import { openHttpsLink } from './externalLinks.ts';
+import { fitToOnePage } from './fitToOnePage.ts';
 
 // Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
 const DARK_PAPER = '#0c1020';
@@ -39,6 +40,7 @@ const DONE_TITLE: Record<JobEndNote['kind'], string> = {
   source: 'Eine Quelle wartet auf die Eltern',
   representation: 'Darstellung ist überarbeitet',
   lesson: 'Eine neue Lektion ist geschrieben',
+  reference: 'Ein Spickzettel ist geschrieben',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';
@@ -235,15 +237,19 @@ export class ElectronShell
   }
 
   // Why: no scripts in the print window: the worksheet HTML carries texts written by Claude.
-  async print(html: string): Promise<Buffer> {
+  async print(html: string, options: PrintOptions = {}): Promise<Buffer> {
     const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
     try {
       await printer.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(String(html)));
-      return await printer.webContents.printToPDF({
-        pageSize: 'A4',
-        printBackground: true,
-        margins: { top: 0, bottom: 0, left: 0, right: 0 },
-      });
+      const pdf = (scale: number, onlyFirstPage = false) =>
+        printer.webContents.printToPDF({
+          pageSize: 'A4',
+          printBackground: true,
+          margins: { top: 0, bottom: 0, left: 0, right: 0 },
+          scale,
+          ...(onlyFirstPage ? { pageRanges: '1' } : {}),
+        });
+      return options.onePage ? await fitToOnePage(pdf) : await pdf(1);
     } finally {
       printer.destroy();
     }

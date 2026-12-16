@@ -17,6 +17,7 @@ import { Check, Icon, Pencil, Plus, Trash2 } from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
 import { TopicDetails } from '../../components/TopicDetails.tsx';
 import { ParentsTopicLessons } from '../../components/TopicLessons.tsx';
+import { ParentsTopicReference } from '../../components/TopicReference.tsx';
 import { Button, ErrorText, Field, Muted, Pill, Row, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
 import { ibis, useKid } from '../../store.tsx';
 import { Parts } from '../subjects.styled.tsx';
@@ -343,15 +344,17 @@ function MethodsSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
 function LessonsSection({ ws }: { ws: SubjectWorkspace }) {
   if (!ws.topics.length) return null;
   return (
-    <Section title="Lektionen">
+    <Section title="Lektionen und Spickzettel">
       <Muted $small>
-        Lektionen, die Ibis aus dem freigegebenen Material geschrieben hat. Du kannst jede zurückziehen.
+        Lektionen und Spickzettel, die Ibis aus dem freigegebenen Material geschrieben hat. Du kannst jede zurückziehen;
+        ältere Fassungen eines Spickzettels bleiben hier sichtbar.
       </Muted>
       <div>
         {ws.topics.map((t) => (
           <TopicBlock key={t.id}>
             <h3>{t.name}</h3>
             <ParentsTopicLessons topicId={t.id} />
+            <ParentsTopicReference subjectId={ws.subject.id} topicId={t.id} />
           </TopicBlock>
         ))}
       </div>

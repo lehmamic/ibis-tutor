@@ -14,6 +14,7 @@ export type LessonPlace = {
   topics: TopicProps[];
   sources: Source[];
   jobs: Job[];
+  references: Job[];
   math: boolean;
   onTopic: (topicId: string | undefined) => boolean;
 };
@@ -49,6 +50,7 @@ export async function lessonPlace(
     topics,
     sources: approvedSources(files, jobs, topics).filter((s) => s.subject === subject.id && onTopic(s.topicId)),
     jobs: jobs.filter((j) => j.kind === 'lesson' && onTopic(j.topicId)),
+    references: jobs.filter((j) => j.kind === 'reference' && onTopic(j.topicId)),
     math: isMathSubject(subject),
     onTopic,
   };
