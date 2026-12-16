@@ -7,5 +7,5 @@ export interface ILogFiles {
   exportTo(file: string): Promise<void>;
   excerpt(now: Date): Promise<string>;
   records(): Promise<StoredLogEntry[]>;
-  excerptOf(keys: string[]): Promise<string>;
+  excerptOf(keys: string[], now: Date): Promise<string>;
 }

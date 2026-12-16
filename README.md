@@ -190,7 +190,7 @@ Anyone using the app can report a bug, a wish or a question as an issue in the p
 | Menu bar | **Hilfe → «Fehler melden …»** (report a bug) | bug, screenshot and log excerpt chosen |
 | Menu bar | **Hilfe → «Feedback geben …»** (give feedback) | wish or question, nothing attached until chosen |
 | App | «Feedback geben» in the sidebar (adults) or in the profile menu (kids) | |
-| Log viewer | «Fehler melden» (see [Log viewer](#log-viewer)) | the chosen entries |
+| Log viewer | «Fehler melden» (see [Log viewer](#log-viewer)) | the chosen entries and the usual log excerpt |
 
 ### What is attached
 
@@ -207,7 +207,9 @@ Anyone using the app can report a bug, a wish or a question as an issue in the p
 
 Limits of the URL:
 
-- A picture cannot travel in a URL. The screenshot goes to the clipboard («in GitHub mit ⌘V einfügen», paste it in GitHub with ⌘V).
+- A picture cannot travel in a URL. The screenshot goes to the clipboard.
+- The form says before sending that the screenshot is pasted on GitHub with ⌘V.
+- The issue has a field «Screenshot» whose prefilled text asks to paste the picture there with ⌘V. This field is never cut.
 - A URL is kept under 8000 characters. The log is cut from its oldest lines first, then the technical details are dropped.
 - Title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
 
@@ -221,7 +223,7 @@ Limits of the URL:
 
 «Fehler melden» in the log viewer takes:
 
-- the chosen entries (or a group, or else the latest warnings and errors) as the log excerpt,
+- the chosen entries (or a group) together with the usual log excerpt (recent errors and warnings and the last 10 minutes), in log order,
 - the title from the worst of them,
 - a screenshot of the main window.
 

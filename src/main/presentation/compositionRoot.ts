@@ -957,7 +957,7 @@ const logs = {
   exportTo: (file: string) => logPlug.files.exportTo(file),
   excerpt: (now: Date) => logPlug.files.excerpt(now),
   records: () => logPlug.files.records(),
-  excerptOf: (keys: string[]) => logPlug.files.excerptOf(keys),
+  excerptOf: (keys: string[], now: Date) => logPlug.files.excerptOf(keys, now),
   rememberKids: (ids: string[]) => logPlug.rememberKids(ids),
 };
 
