@@ -117,14 +117,28 @@ test('within the same age easy tasks come first and equal ones keep their order'
   ]);
 });
 
-test('the summary counts what was practised, is due and is secure', () => {
+test('the summary counts what was practised, is due, is secure and sits in which box; never practised is in no box', () => {
   const items = ['a', 'b', 'c', 'd'].map((id) => item(id));
   const states = { a: state(5), b: state(2), c: state(2, { last: TODAY }) };
-  assert.deepEqual(box.summary(items, states, TODAY), { total: 4, practised: 3, due: 1, secure: 1, dueSecure: 0 });
+  assert.deepEqual(box.summary(items, states, TODAY), {
+    total: 4,
+    practised: 3,
+    due: 1,
+    secure: 1,
+    dueSecure: 0,
+    boxes: [0, 2, 0, 0, 1],
+  });
 });
 
 test('the summary counts secure items whose rest is over as due and secure', () => {
   const items = ['a', 'b'].map((id) => item(id));
   const states = { a: state(5, { last: addDays(TODAY, -20) }), b: state(5) };
-  assert.deepEqual(box.summary(items, states, TODAY), { total: 2, practised: 2, due: 1, secure: 2, dueSecure: 1 });
+  assert.deepEqual(box.summary(items, states, TODAY), {
+    total: 2,
+    practised: 2,
+    due: 1,
+    secure: 2,
+    dueSecure: 1,
+    boxes: [0, 0, 0, 0, 2],
+  });
 });

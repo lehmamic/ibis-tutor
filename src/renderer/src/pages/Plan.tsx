@@ -61,6 +61,7 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
+import { scrollToFocus } from '../scrollToFocus.ts';
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from '../store.tsx';
 import {
   DateBadge,
@@ -602,14 +603,9 @@ function Calendar() {
   const now = todayView.date;
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
   const open = (id: string) => {
-    goTo('plan/' + id);
-    setTimeout(
-      () =>
-        document
-          .querySelector(`[data-focus="${CSS.escape(id)}"]`)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-      50,
-    );
+    const route = 'plan/' + id;
+    goTo(route);
+    scrollToFocus(route, id);
   };
   return (
     <Sheet aria-label="Kalender">

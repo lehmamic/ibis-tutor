@@ -232,6 +232,7 @@ import {
   GetPracticeScopesQuery,
   GetPracticeScopesQueryHandler,
 } from '../application/topics/queries/GetPracticeScopes.ts';
+import { GetTopicDetailsQuery, GetTopicDetailsQueryHandler } from '../application/topics/queries/GetTopicDetails.ts';
 import { GetTopicsQuery, GetTopicsQueryHandler } from '../application/topics/queries/GetTopics.ts';
 import { GetTopicStatsQuery, GetTopicStatsQueryHandler } from '../application/topics/queries/GetTopicStats.ts';
 import type { TopicDeps } from '../application/topics/TopicDeps.ts';
@@ -459,7 +460,7 @@ const ibis = new IbisSessions(
   ibisTools,
   {
     push: (kidId, view) => screen.send('ibis', kidId, view),
-    openPage: (kidId, page, focus) => screen.send('ibis-page', kidId, page, focus),
+    openPage: (kidId, page, focus, target) => screen.send('ibis-page', kidId, page, focus, target),
     recheckClaude: () => {
       tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
     },
@@ -521,6 +522,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     worksheets,
     practices: runningPractices,
     sessions,
+    ratings,
+    records,
     materials,
     jobs,
     subjects,
@@ -789,6 +792,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetTopicMethodCommand, new SetTopicMethodCommandHandler(topicDeps)),
       register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(topicDeps)),
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(topicDeps)),
+      register(GetTopicDetailsQuery, new GetTopicDetailsQueryHandler(topicDeps)),
       register(GetTopicsQuery, new GetTopicsQueryHandler(topicDeps)),
       register(GetPracticeScopesQuery, new GetPracticeScopesQueryHandler(topicDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(practiceDeps)),

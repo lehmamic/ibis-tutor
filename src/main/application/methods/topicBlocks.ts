@@ -36,6 +36,9 @@ export type TopicBlocks = ReadonlyMap<string, BlockHistory>;
 
 export type BlockDeps = { sessions: Pick<ISessionRepository, 'recent'>; jobs: Pick<IJobRepository, 'readAll'> };
 
+export const readableSessions = <T extends Pick<Session, 'date' | 'tasks'>>(sessions: readonly T[]): T[] =>
+  sessions.filter((s) => typeof s?.date === 'string' && Array.isArray(s.tasks));
+
 const pushTo = <T>(map: Map<string, T[]>, key: string, value: T) => map.set(key, [...(map.get(key) ?? []), value]);
 
 export function answersByTopic(input: Omit<BlockInput, 'jobs'>): Map<string, BlockAnswer[]> {
@@ -48,9 +51,8 @@ export function answersByTopic(input: Omit<BlockInput, 'jobs'>): Map<string, Blo
   const isMath = (subjectId: string) => isMathSubject(subjects.find((s) => s.id === subjectId) ?? { id: subjectId });
   const nameOf = new Map(topics.map((t) => [t.id, t.name]));
   const answers = new Map<string, BlockAnswer[]>();
-  const readable = input.sessions.filter((s) => typeof s?.date === 'string');
-  for (const s of readable.sort((a, b) => a.date.localeCompare(b.date)))
-    for (const t of Array.isArray(s.tasks) ? s.tasks : []) {
+  for (const s of readableSessions(input.sessions).sort((a, b) => a.date.localeCompare(b.date)))
+    for (const t of s.tasks) {
       const id = t.wordId ?? t.taskId;
       const itemId = id && baseItemId(id);
       const topicId = itemId && topicOf.get(itemId);

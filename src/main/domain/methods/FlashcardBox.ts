@@ -1,18 +1,11 @@
-import type { LearningMethod } from './LearningMethod.ts';
+import type { BoxSummary, LearningMethod } from './LearningMethod.ts';
 import { countsForStreak, FIRST_BOX } from './streakRule.ts';
-import type {
-  DaysBetween,
-  ItemState,
-  ItemStates,
-  LearningItem,
-  MethodSummary,
-  RoundPick,
-  RoundReason,
-} from './types.ts';
+import type { DaysBetween, ItemState, ItemStates, LearningItem, RoundPick, RoundReason } from './types.ts';
 
 export const REST_DAYS: Readonly<Record<number, number>> = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 export const SECURE_BOX = 5;
 export const RIGHT_IN_A_ROW = 3;
+const BOXES = Array.from({ length: SECURE_BOX }, (_, i) => FIRST_BOX + i);
 
 type Card = { item: LearningItem; state: ItemState | undefined; box: number; due: boolean };
 
@@ -61,7 +54,7 @@ export class FlashcardBox implements LearningMethod {
       : { box, streak: right, last: today, counted: today };
   }
 
-  summary(items: readonly LearningItem[], states: ItemStates, today: string): MethodSummary {
+  summary(items: readonly LearningItem[], states: ItemStates, today: string): BoxSummary {
     const practised = items.map((item) => this.#card(item, states, today)).filter((c) => c.state);
     return {
       total: items.length,
@@ -69,6 +62,7 @@ export class FlashcardBox implements LearningMethod {
       due: practised.filter((c) => c.due).length,
       secure: practised.filter((c) => c.box === SECURE_BOX).length,
       dueSecure: practised.filter((c) => c.box === SECURE_BOX && c.due).length,
+      boxes: BOXES.map((box) => practised.filter((c) => c.box === box).length),
     };
   }
 

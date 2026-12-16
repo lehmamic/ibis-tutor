@@ -27,11 +27,14 @@ import { Practice } from './pages/Practice.tsx';
 import { Subjects } from './pages/Subjects.tsx';
 import { Today } from './pages/Today.tsx';
 import { Tutor } from './pages/Tutor.tsx';
+import { routeMark } from './scrollToFocus.ts';
 import {
   goTo,
   ibis,
   IbisContext,
   KidProvider,
+  onParentsRequest,
+  type ParentsTarget,
   SettingsContext,
   useAdults,
   useHashRoute,
@@ -131,7 +134,19 @@ export function App() {
     void loadKids();
     setParentsOpen(true);
   }, [loadKids]);
-  const openParents = () => setDialog('parents-login');
+  const [parentsTarget, setParentsTarget] = useState<ParentsTarget | null>(null);
+  const openParents = () => {
+    setParentsTarget(null);
+    setDialog('parents-login');
+  };
+  useEffect(
+    () =>
+      onParentsRequest((target) => {
+        setParentsTarget(target);
+        setDialog('parents-login');
+      }),
+    [],
+  );
 
   const mode = settings?.mode;
   // Why parents stay where they are: their approvals already list every kid's finished jobs.
@@ -202,6 +217,7 @@ export function App() {
       <ParentsProfile
         kids={kids}
         kidId={kidId}
+        start={parentsTarget}
         onLearnAs={learnAs}
         onLocked={closeParents}
         onKidsChanged={loadKids}
@@ -342,7 +358,7 @@ function Shell({
           onEditProfile={onEditProfile}
           onParents={onParents}
         />
-        <Main>{pages[page] ?? pages.overview}</Main>
+        <Main {...routeMark([route, detail, extra].filter(Boolean).join('/'))}>{pages[page] ?? pages.overview}</Main>
         {panel && <IbisPanel page={page} />}
         {dialog === 'profile' && (
           <ProfileDialog

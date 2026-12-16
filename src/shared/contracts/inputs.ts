@@ -19,9 +19,22 @@ export type IbisFormAnswer =
 
 export const MAX_GOAL_TOPICS = 10;
 
-export const IBIS_PAGES = ['today', 'plan', 'practice', 'material', 'subjects'] as const;
+export const IBIS_PAGES = [
+  'today',
+  'plan',
+  'practice',
+  'material',
+  'subjects',
+  'subject',
+  'topic',
+  'glossary',
+] as const;
 
 export type IbisPage = (typeof IBIS_PAGES)[number];
+
+export const GLOSSARY_FOCUS = 'glossary';
+
+export type IbisPageTarget = { subjectId: string; topicId?: string };
 
 export type PracticeStart = {
   subjectId?: string;

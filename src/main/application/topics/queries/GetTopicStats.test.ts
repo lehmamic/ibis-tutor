@@ -80,7 +80,19 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
     { tag: 'Other', count: 1, rate: null, band: null },
   ]);
   assert.equal(a.band, 'weak');
-  assert.deepEqual(a.state, { method: 'Karteikasten', total: 3, practised: 2, due: 1, secure: 1, dueSecure: 0 });
+  assert.deepEqual(a.state, {
+    method: 'Karteikasten',
+    phase: 'overview',
+    phaseLabel: 'Überblick',
+    total: 3,
+    practised: 2,
+    neverPractised: 1,
+    inProgress: 1,
+    secure: 1,
+    due: 1,
+    dueSecure: 0,
+    boxes: [1, 0, 0, 0, 1],
+  });
   assert.equal(a.makingExercises, false);
   assert.deepEqual(
     a.blocks.map((b) => [b.label, b.source]),
@@ -101,4 +113,59 @@ test('GetTopicStats: tasks, words, material, goals, rates, blocks, last activity
   assert.deepEqual(stats['tp-exam'].goalIds, ['g-e']);
   assert.deepEqual(stats['tp-exam'].nextExam, { goalId: 'g-e', title: 'E', date: addDays(TODAY, 5), inDays: 5 });
   assert.equal(stats['tp-a'].nextExam, undefined);
+});
+
+test('GetTopicStats: the topic state has the phase, the three states, the boxes and the self-rating beside the answers', async () => {
+  const w = topicMediator();
+  w.topics.topics.push(topic('tp-a', 'fr'), topic('tp-b', 'fr', { method: 'last-first' }));
+  for (const id of ['w-1', 'w-2', 'w-3', 'w-4'])
+    w.content.words.push({ id, subject: 'fr', question: 'q', answer: 'a', topicId: 'tp-a' });
+  w.content.words.push({ id: 'w-b', subject: 'fr', question: 'q', answer: 'a', topicId: 'tp-b' });
+  w.states['w-1'] = { box: 5, streak: 0, last: TODAY };
+  w.states['w-2'] = { box: 5, streak: 0, last: TODAY };
+  w.states['w-3'] = { box: 3, streak: 0, last: TODAY };
+  w.states['w-4'] = { box: 2, streak: 0, last: TODAY };
+  const answers = [true, false, false, false, true, false].map((correct) => ({
+    topic: 'w',
+    level: 1,
+    correct,
+    attempts: 1,
+    wordId: 'w-3',
+  }));
+  w.content.sessions.push({
+    date: `${TODAY}T09:00:00.000Z`,
+    subject: 'fr',
+    mode: 'mixed',
+    tasks: answers,
+  } as unknown as Session);
+  w.ratings.files.set(KID, { 'tp-a': { level: 'known', date: addDays(TODAY, -2) } });
+
+  const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
+
+  const a = stats['tp-a'].state;
+  assert.deepEqual([a.phase, a.phaseLabel], ['consolidate', 'Festigen'], 'all practised, not all secure');
+  assert.deepEqual([a.neverPractised, a.inProgress, a.secure], [0, 2, 2]);
+  assert.deepEqual(a.boxes, [0, 1, 1, 0, 2]);
+  assert.deepEqual(
+    a.selfRating,
+    { level: 'known', date: addDays(TODAY, -2), fits: false },
+    '2 of 6 right is no «kann ich»',
+  );
+  const b = stats['tp-b'].state;
+  assert.equal(b.boxes, undefined, 'a method without boxes sends none');
+  assert.deepEqual([b.phase, b.neverPractised, b.selfRating], ['overview', 1, undefined]);
+});
+
+test('GetTopicStats: a broken session file is skipped, the topic state still comes', async () => {
+  const w = topicMediator();
+  w.topics.topics.push(topic('tp-a', 'fr'));
+  w.content.words.push({ id: 'w-1', subject: 'fr', question: 'q', answer: 'a', topicId: 'tp-a' });
+  w.content.sessions.push(
+    { subject: 'fr', mode: 'mixed', tasks: [] } as unknown as Session,
+    { date: `${TODAY}T09:00:00.000Z`, subject: 'fr', mode: 'mixed', tasks: 'broken' } as unknown as Session,
+  );
+
+  const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
+
+  assert.deepEqual([stats['tp-a'].state.practised, stats['tp-a'].state.neverPractised], [0, 1]);
 });
