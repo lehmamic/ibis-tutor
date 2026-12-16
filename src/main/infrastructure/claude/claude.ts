@@ -32,14 +32,25 @@ export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'LS', 'Bash'];
 
 export const WEB_WITH_FILES = 'A call with web tools must not reach files or a shell.';
+export const FILE_TOOLS_ALLOWED =
+  'File tools are never pre-allowed; a call reads only its folder and its --add-dir folders.';
 
 const toolName = (rule: string) => rule.replace(/\(.*$/, '');
+const isFileTool = (rule: string) => FILE_TOOLS.includes(toolName(rule));
+
+const preAllowed = (tools: string[]): string[] => tools.filter((t) => !isFileTool(t));
+
+// Why: headless Claude Code reads any path with a pre-allowed Read; a Read only in --tools is limited to the working
+// folder and the --add-dir folders, so a prepared material file cannot make a job read other folders.
+function guardFiles(allowed: string[]): void {
+  if (allowed.some(isFileTool)) throw new Error(FILE_TOOLS_ALLOWED);
+}
 
 // Why a throw and not a quiet fix: a page can tell Claude anything, so a call that reads the web must never be able
 // to read the kid's files or run a script, also not after a later change.
 function guardWeb(tools: string[], allowed: string[]): boolean {
   const web = tools.some((t) => WEB_TOOLS.includes(t));
-  if (web && [...tools, ...allowed].some((t) => FILE_TOOLS.includes(toolName(t)) || t.startsWith('mcp__')))
+  if (web && [...tools, ...allowed].some((t) => isFileTool(t) || t.startsWith('mcp__')))
     throw new Error(WEB_WITH_FILES);
   return web;
 }
@@ -53,6 +64,7 @@ export function commonArgs(
 ): string[] {
   const plugin = pluginDir();
   const web = guardWeb(tools, allowed);
+  guardFiles(allowed);
   let shell = tools.includes('Skill') && !web ? mathShell(python, scriptSkills(), plugin, folder) : null;
   // Why: without a scratch folder (disk full …) the job runs without the scripts instead of failing.
   if (shell)
@@ -181,7 +193,7 @@ export async function askClaude({
       'stream-json',
       '--verbose',
       ...(onActivity ? ['--include-partial-messages'] : []),
-      ...commonArgs(tools, [...tools, ...(mcp?.tools ?? [])], folder, instructions),
+      ...commonArgs(tools, [...preAllowed(tools), ...(mcp?.tools ?? [])], folder, instructions),
       ...(mcp ? ['--mcp-config', JSON.stringify(mcp.config)] : []),
     ];
     if (model) args.push('--model', model);
