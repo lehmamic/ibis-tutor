@@ -54,6 +54,7 @@ The releases are signed with an Apple certificate and notarized by Apple. macOS 
 1. If Claude Code is missing or not logged in, the app first shows «Ibis einrichten» (set up Ibis).
    - Install Claude Code there and log in with the Claude account; the app does both (details in [Setting up Claude Code](#setting-up-claude-code)).
    - On the very first start, this screen also shows when only Python is missing; «Weiter» (continue) goes on without it.
+   - While the Python packages install, «Weiter» and «Später» are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, both stay enabled because Python is optional.
    - «Später» (later) goes on without Ibis until the next start.
    - Everything on this screen is also available later in the settings under «Werkzeuge» (tools), see [Parents profile and settings](#parents-profile-and-settings).
 2. The app asks whether children or adults learn with it.
@@ -301,6 +302,7 @@ The skill `solve-math-rigorously` checks calculations with Python scripts (sympy
 
 - In the settings under «Werkzeuge» there is the line «Python (optional)».
 - On the first start on a computer, the app shows «Ibis einrichten» even if only Python is missing; «Weiter» (continue) goes on without Python.
+- While the Python packages install, «Weiter» and «Später» on that screen and «Fertig» (done) in the setup dialog of the Ibis panel are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, they stay enabled because Python is optional.
 - The app looks for Python 3.9 or newer, in this order: Homebrew, python.org, then the Python from Apple.
 - It asks `/usr/bin/python3` only if Apple's developer tools are there (`xcode-select -p`). Why: otherwise macOS opens Apple's installation window.
 - If Python is missing: «Werkzeuge von Apple installieren …» (install Apple's tools) opens `xcode-select --install` after a question, or «python.org öffnen» (open python.org).

@@ -5,7 +5,7 @@ import { failed } from '../../shared/contracts/api.ts';
 import { type Profile } from '../../shared/views/kids.ts';
 import type { JobEndNoteView } from '../../shared/views/material.ts';
 import { type SettingsView } from '../../shared/views/settings.ts';
-import { CLAUDE_ABOUT, ClaudeSetup, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
+import { CLAUDE_ABOUT, ClaudeSetup, PYTHON_STILL_INSTALLING, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
 import { FeedbackHost } from './components/FeedbackHost.tsx';
 import { IbisPanel } from './components/IbisPanel.tsx';
 import { JobEndNotice } from './components/JobEndNotice.tsx';
@@ -17,6 +17,7 @@ import { ParentsLogin } from './dialogs/ParentsLogin.tsx';
 import { ProfileDialog } from './dialogs/ProfileDialog.tsx';
 import { Welcome } from './dialogs/Welcome.tsx';
 import { markStartupOnce } from './lib/startupMarks.ts';
+import { pythonInstalling } from './lib/toolsJob.ts';
 import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
 import { Material } from './pages/Material.tsx';
 import { SettingsCard } from './pages/parents/parents.styled.tsx';
@@ -203,6 +204,7 @@ export function App() {
     return withFeedback(
       <SetupScreen
         ready={!claudeNotReady(tools)}
+        installing={pythonInstalling(tools)}
         onDone={() => {
           setSetup('done');
           void ibis.parentLogout();
@@ -260,7 +262,7 @@ export function App() {
   );
 }
 
-function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+function SetupScreen({ ready, installing, onDone }: { ready: boolean; installing: boolean; onDone: () => void }) {
   return (
     <Center $wide>
       <Stack>
@@ -274,13 +276,21 @@ function SetupScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) 
         </SettingsCard>
         <Row>
           {ready ? (
-            <Button onClick={onDone}>Weiter</Button>
+            <Button onClick={onDone} disabled={installing}>
+              Weiter
+            </Button>
           ) : (
-            <Button $variant="ghost" onClick={onDone}>
+            <Button $variant="ghost" onClick={onDone} disabled={installing}>
               Später
             </Button>
           )}
-          {!ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>}
+          {installing ? (
+            <Muted $small role="status">
+              {PYTHON_STILL_INSTALLING}
+            </Muted>
+          ) : (
+            !ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>
+          )}
         </Row>
       </Stack>
     </Center>
