@@ -6,7 +6,7 @@ export interface IUpdater {
   checkNow(): Promise<UpdateView>;
   setAuto(on: boolean): Promise<UpdateView>;
   setChannel(channel: UpdateChannel): Promise<UpdateView>;
-  install(): Promise<void>;
+  install(blocker: () => string | null): Promise<void>;
 }
 
 export interface IUpdates {

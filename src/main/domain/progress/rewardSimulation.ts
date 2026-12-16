@@ -1,3 +1,4 @@
+import { SECURE_BOX } from '../methods/FlashcardBox.ts';
 import type { TopicItems } from '../methods/itemGroups.ts';
 import type { LearningMethod } from '../methods/LearningMethod.ts';
 import { LearningStates } from '../methods/LearningStates.ts';
@@ -35,7 +36,6 @@ const OLD_MAX_SESSION_STARS = 500;
 const DAYS_PER_WEEK = 7;
 const START = Date.UTC(2027, 0, 4);
 const DAY_MS = 86_400_000;
-const SECURE_BOX = 5;
 
 export const OLD_RULES: RewardRules = {
   name: 'old',

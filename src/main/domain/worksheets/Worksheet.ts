@@ -73,6 +73,11 @@ function judge(t: Task, read: string): CheckResult {
 
 export type CheckCount = { right: number; total: number; unsure: number[] };
 
+export type SheetCheck = CheckCount & { title: string };
+
+export const checkTitle = (code: string, { right, total, unsure }: CheckCount): string =>
+  `Blatt ${code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`;
+
 export function checkCount(items: Pick<WorksheetItemResult, 'n' | 'correct'>[]): CheckCount {
   const counted = items.filter((i) => i.correct !== null);
   return {
@@ -214,7 +219,7 @@ export class Worksheet extends Entity {
     };
   }
 
-  recordCheck(items: WorksheetItemResult[], sessionFile: string, step?: { id: string; title: string }): CheckCount {
+  recordCheck(items: WorksheetItemResult[], sessionFile: string, step?: { id: string; title: string }): SheetCheck {
     const s = this.#sheet;
     const { right, total, unsure } = checkCount(items);
     const formNotes = items.flatMap((i) => (i.correct && i.note ? [{ n: i.n, note: i.note }] : []));
@@ -230,7 +235,7 @@ export class Worksheet extends Entity {
       ...(step ? { step } : {}),
     };
     this.raise(event);
-    return { right, total, unsure };
+    return { right, total, unsure, title: checkTitle(s.code, { right, total, unsure }) };
   }
 
   diagnose(answer: unknown, subject: SubjectRef): SheetMistakeFound[] {

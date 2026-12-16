@@ -4,8 +4,7 @@ import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts
 import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
-import { DEFAULT_TASKS, findSubject, listTasks, MAX_TASKS, type TaskList } from '../library.ts';
-import { SESSIONS_FOR_RECORD } from './ListPracticeTasks.ts';
+import { DEFAULT_TASKS, findSubject, listTasks, MAX_TASKS, SESSIONS_FOR_RECORD, type TaskList } from '../library.ts';
 
 export const listTasksArgs = {
   subjectId: z.string(),

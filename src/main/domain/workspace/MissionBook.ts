@@ -1,5 +1,6 @@
 import { Entity } from '../Entity.ts';
 import { RuleError } from '../RuleError.ts';
+import type { MissionConfirmed } from './events.ts';
 import { cleanLines, cleanText } from './text.ts';
 import type { ConfirmedBy, Mission, MissionEntry, MissionFile, MissionParts } from './types.ts';
 
@@ -25,6 +26,10 @@ export function cleanMission(parts: Partial<Record<keyof MissionParts, unknown>>
     );
   return mission;
 }
+
+const partsOf = ({ why, success, notNow, frame }: MissionParts): MissionParts => ({ why, success, notNow, frame });
+
+export type ConfirmedAt = { today: string; now: string };
 
 export class MissionBook extends Entity {
   #missions: MissionFile;
@@ -52,10 +57,20 @@ export class MissionBook extends Entity {
     return entry && !isMission(entry) ? entry.postponed : undefined;
   }
 
-  confirm(subject: string, parts: MissionParts, by: ConfirmedBy, today: string): Mission | undefined {
+  confirm(subject: string, parts: MissionParts, by: ConfirmedBy, { today, now }: ConfirmedAt): Mission {
     const before = this.forSubject(subject);
-    this.#missions[subject] = { ...cleanMission(parts), confirmedBy: by, updated: today };
-    return before;
+    const after = cleanMission(parts);
+    this.#missions[subject] = { ...after, confirmedBy: by, updated: today };
+    const event: MissionConfirmed = {
+      type: 'MissionConfirmed',
+      subject,
+      ...(before ? { before: partsOf(before) } : {}),
+      after,
+      by,
+      at: now,
+    };
+    this.raise(event);
+    return this.forSubject(subject)!;
   }
 
   postpone(subject: string, today: string): void {

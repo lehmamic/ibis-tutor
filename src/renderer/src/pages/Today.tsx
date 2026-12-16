@@ -11,7 +11,7 @@ import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns, Top
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
-  const { profile, subjects, topics, words, tasks, inbox, goals, worksheets, planView } = useKid();
+  const { profile, subjects, topics, counts, inbox, goals, worksheets, planView } = useKid();
   const stats = useTopicStats();
   const current = topics.filter((t) => stats.isCurrent(t) && stats.state(t).total > 0);
   const readiness = useReadiness();
@@ -23,7 +23,7 @@ export function Today() {
   const active = goals.filter((g) => g.status === 'active');
   const openSheets = worksheets.filter((w) => w.open);
   const waiting = inbox.filter((j) => j.actions.waitsForParents).length;
-  const isEmpty = !words.length && !tasks.length;
+  const isEmpty = !counts.words && !counts.tasks;
 
   return (
     <Stack>

@@ -1,4 +1,6 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts';
+import { FIRST_BOX } from '../../domain/methods/streakRule.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
 
 type Entry = Record<string, unknown>;
@@ -35,9 +37,6 @@ const goalScope = (g: Entry) => {
   return { topicIds, ...(limit ? { limit } : {}) };
 };
 
-const LAST_BOX = 5;
-const LONGEST_STREAK = 3;
-
 const between = (min: number, x: unknown, max: number) =>
   Math.min(max, Math.max(min, Math.round(typeof x === 'number' && Number.isFinite(x) ? x : min)));
 
@@ -49,13 +48,13 @@ const learningStates = (v: Entry): KidFiles['learning.json'] =>
             [
               id,
               {
-                box: between(1, s.box, LAST_BOX),
-                streak: between(0, s.streak, LONGEST_STREAK),
+                box: between(FIRST_BOX, s.box, SECURE_BOX),
+                streak: between(0, s.streak, RIGHT_IN_A_ROW),
                 last: typeof s.last === 'string' ? s.last : null,
                 ...(typeof s.counted === 'string' ? { counted: s.counted } : {}),
                 ...(s.missed === true ? { missed: true as const } : {}),
                 ...(typeof s.session === 'string' ? { session: s.session } : {}),
-                ...(typeof s.top === 'number' ? { top: between(1, s.top, LAST_BOX) } : {}),
+                ...(typeof s.top === 'number' ? { top: between(FIRST_BOX, s.top, SECURE_BOX) } : {}),
               },
             ],
           ]

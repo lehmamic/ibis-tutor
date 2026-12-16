@@ -559,6 +559,28 @@ export function checkNoConsole(mainDir: string): string[] {
     );
 }
 
+const OUTER_LAYER = /^(?:infrastructure|presentation)\//;
+const DEFAULT_CONST = /\bconst\s+(DEFAULT_\w+)\s*=/g;
+export const OUTER_DEFAULTS: Record<string, string> = {
+  'infrastructure/persistence/location.ts': 'DEFAULT_HOME is a path on the computer, no domain rule',
+};
+
+// Why: a default is a domain rule; it lives once in domain or application, so a second copy cannot drift.
+export function checkDefaultsInCore(mainDir: string, allowed = OUTER_DEFAULTS): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => OUTER_LAYER.test(file) && !allowed[file])
+    .flatMap((file) =>
+      maskCode(fs.readFileSync(path.join(mainDir, file), 'utf8'))
+        .split('\n')
+        .flatMap((line, i) =>
+          [...line.matchAll(DEFAULT_CONST)].map(
+            ([, name]) =>
+              `${file}:${i + 1}: defines ${name}; a default is a domain rule and lives in domain or application. Instead: import it from there`,
+          ),
+        ),
+    );
+}
+
 const SILENT_CATCH = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|0|null|false|undefined|\[\]|''|"")\s*\)|\bcatch\s*\{\s*\}/;
 const WHY_LINE = /^\s*(?:\/\/|\/\*+)\s*Why\b/;
 const LINES_TO_WHY = 4;
@@ -632,9 +654,10 @@ export function checkEventHandlerDeps(mainDir: string): string[] {
 const QUERY_FILE = /^application\/[^/]+\/queries\//;
 const COMMAND_IMPORT = /(?:^|\/)commands\//;
 const WRITE_CALL =
-  /\.\s*(save|add|remove|delete|write\w*|append\w*|clear|drop|rename|move|start|cancel|tell|record|commit)\s*\(/g;
+  /\.\s*(save|add|remove|delete|write\w*|append\w*|clear|drop|rename|move|start|cancel|tell|record|commit|load|mark\w*)\s*\(/g;
+const LOADING_HELPER = /\b(runningPractice|ownPractice)\s*\(/g;
 const QUERY_WHY =
-  'a query only reads (CQRS, ADR-002, docs/architecture.md "Rule → check"): queries skip the unit of work, so a write here is unsaved, half saved or raises no event. Instead: make it a command';
+  'a query only reads (CQRS, ADR-002, docs/architecture.md "Rule → check"): queries skip the unit of work, so a write here is unsaved, half saved or raises no event, and a load joins the unit of work of a command running at the same time. Instead: read with read() or peek(), or make it a command';
 
 export function checkQueriesRead(mainDir: string): string[] {
   return tsFiles(mainDir)
@@ -651,6 +674,8 @@ export function checkQueriesRead(mainDir: string): string[] {
       lines.forEach((line, i) => {
         for (const [, verb] of line.matchAll(WRITE_CALL))
           found.push(`${file}:${i + 1}: calls .${verb}(), a write; ${QUERY_WHY}.`);
+        for (const [, helper] of line.matchAll(LOADING_HELPER))
+          found.push(`${file}:${i + 1}: calls ${helper}(), which loads for a change; ${QUERY_WHY}.`);
       });
       return found;
     });

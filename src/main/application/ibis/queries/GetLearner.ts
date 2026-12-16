@@ -4,7 +4,7 @@ import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { learner } from '../learner.ts';
-import { runningPractice } from '../runningPractice.ts';
+import { peekRunningPractice } from '../runningPractice.ts';
 
 export const getLearnerArgs = {};
 
@@ -21,7 +21,7 @@ export class GetLearnerQueryHandler implements RequestHandler<Input, object> {
   }
 
   async handle({ kidId, token }: Input): Promise<object> {
-    const { practice } = await runningPractice(this.deps, token, kidId);
+    const { practice } = await peekRunningPractice(this.deps, token, kidId);
     return learner(this.deps, kidId, practice);
   }
 }

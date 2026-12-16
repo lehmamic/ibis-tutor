@@ -271,9 +271,7 @@ export class JobWorker implements IJobs {
     // Why also without a new check: after a crash the sheet may be checked, but not diagnosed yet.
     await this.#diagnose(kidId, job, running);
     if (!checked) return finish();
-    const { code, counted } = checked;
-    const { right, total, unsure } = counted;
-    return finish(`Blatt ${code}: ${right} von ${total} richtig${unsure.length ? `, ${unsure.length} unklar` : ''}`);
+    return finish(checked.title);
   }
 
   // Why no throw: the check is saved already and stays, whatever happens to the second call.
@@ -300,7 +298,6 @@ export class JobWorker implements IJobs {
     const answer = await this.deps.work.readWorksheet(kidId, sheet, running.listener);
     if (await gone()) throw new KidError(PROFILE_GONE);
     // Why only the id and the raw answer: the command reads the sheet again and judges what Claude read.
-    const counted = await mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.sheetId, answer });
-    return counted ? { code: sheet.code, counted } : null;
+    return mediator.send(RecordWorksheetCheckCommand, { kidId, sheetId: sheet.sheetId, answer });
   }
 }

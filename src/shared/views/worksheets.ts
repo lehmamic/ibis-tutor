@@ -34,4 +34,9 @@ export type WorksheetRecord = {
 // Why apart from topicId: topicId is the topic the sheet was printed for; currentTopicId follows moved material.
 export type WorksheetScore = { right: number; total: number; unsure: number };
 
-export type WorksheetListItem = WorksheetRecord & { currentTopicId?: string; open: boolean; score?: WorksheetScore };
+export type WorksheetListItem = WorksheetRecord & {
+  currentTopicId?: string;
+  free: boolean;
+  open: boolean;
+  score?: WorksheetScore;
+};

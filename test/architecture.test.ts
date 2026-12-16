@@ -9,6 +9,7 @@ import {
   checkClassFiles,
   checkComments,
   checkConventions,
+  checkDefaultsInCore,
   checkEventHandlerDeps,
   checkEventHandlers,
   checkEventWriters,
@@ -700,6 +701,25 @@ test('src/main writes to the console only through the console logger', () => {
   assert.deepEqual(checkNoConsole(path.join(ROOT, 'src', 'main')), []);
 });
 
+test('defaults live only in domain and application', () => {
+  assert.deepEqual(checkDefaultsInCore(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the default check catches a default in infrastructure and presentation, and lets the core and listed files pass', () => {
+  const { dir, put, done } = tempTree('ibis-defaults-');
+  put('infrastructure/catalogs/JsonPlanSettings.ts', 'const DEFAULT_MAX_MINUTES = 30;\n');
+  put('presentation/compositionRoot.ts', "const x = 1;\nexport const DEFAULT_TEXT = 'x';\n");
+  put('infrastructure/persistence/location.ts', "export const DEFAULT_HOME = '/home';\n");
+  put('domain/kids/KidProfile.ts', 'export const DEFAULT_MINUTES = 30;\n');
+  put('infrastructure/kids/adult.ts', "const note = 'const DEFAULT_AGE = 30';\n");
+  const found = checkDefaultsInCore(dir);
+  assert.deepEqual(found.map((p) => p.replace(/; a default is.*$/, '')).sort(), [
+    'infrastructure/catalogs/JsonPlanSettings.ts:1: defines DEFAULT_MAX_MINUTES',
+    'presentation/compositionRoot.ts:2: defines DEFAULT_TEXT',
+  ]);
+  done();
+});
+
 test('the console check catches a console call and skips comments, strings and the console logger', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-console-'));
   const put = (file: string, text: string) => {
@@ -797,26 +817,33 @@ test('queries only read: no command import, no event log, no write call', () => 
   assert.deepEqual(checkQueriesRead(path.join(ROOT, 'src', 'main')), []);
 });
 
-test('the query check catches a write, a command import and the event log, and lets reads pass', () => {
+test('the query check catches a write, a load, a mark, a loading helper, a command import and the event log, and lets reads pass', () => {
   const { dir, put, done } = tempTree('ibis-queries-');
   put(
     'application/talk/queries/GetTalkOverview.ts',
-    "const talk = await this.deps.talks.load(kidId);\nawait this.deps.talks.remove(kidId, old);\nconst note = 'save(x)'; // .save(\n",
+    "const talk = await this.deps.talks.read(kidId);\nawait this.deps.talks.remove(kidId, old);\nconst note = 'save(x)'; // .save(\n",
+  );
+  put(
+    'application/ibis/queries/ListRound.ts',
+    "const practice = await this.deps.practices.load(kidId, 'ibis');\npractice.markListed(ids);\nconst own = await runningPractice(this.deps, token, kidId);\nconst seen = await peekRunningPractice(this.deps, token, kidId);\n",
   );
   put('application/jobs/queries/GetPrompt.ts', "import { JOB_ID } from '../commands/ApproveJob.ts';\n");
   put('application/goals/queries/GetPlan.ts', "import type { IEventLog } from '../../abstractions/IEventLog.ts';\n");
   put(
     'application/topics/queries/GetTopicStats.ts',
-    "import { JOB_ID } from '../../jobs/jobSchemas.ts';\nconst seen = new Map();\nseen.set(a, b);\nconst all = await this.deps.topics.load(kidId);\n",
+    "import { JOB_ID } from '../../jobs/jobSchemas.ts';\nconst seen = new Map();\nseen.set(a, b);\nconst all = await this.deps.topics.read(kidId);\n",
   );
   put('application/topics/commands/AddTopic.ts', 'await this.deps.topics.save(kidId, book);\n');
   const found = checkQueriesRead(dir);
   assert.deepEqual(found.map((p) => p.replace(/; a query only reads.*$/, '')).sort(), [
     'application/goals/queries/GetPlan.ts: imports IEventLog',
+    'application/ibis/queries/ListRound.ts:1: calls .load(), a write',
+    'application/ibis/queries/ListRound.ts:2: calls .markListed(), a write',
+    'application/ibis/queries/ListRound.ts:3: calls runningPractice(), which loads for a change',
     'application/jobs/queries/GetPrompt.ts: imports a command (../commands/ApproveJob.ts)',
     'application/talk/queries/GetTalkOverview.ts:2: calls .remove(), a write',
   ]);
-  assert.ok(found.every((p) => / Instead: make it a command\.$/.test(p)));
+  assert.ok(found.every((p) => / Instead: read with read\(\) or peek\(\), or make it a command\.$/.test(p)));
   done();
 });
 

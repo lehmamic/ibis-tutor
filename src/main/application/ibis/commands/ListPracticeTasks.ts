@@ -1,12 +1,10 @@
 import { z } from 'zod';
 
-import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
-import { DEFAULT_TASKS, listTasks, MAX_TASKS, type TaskList } from '../library.ts';
+import { DEFAULT_TASKS, listTasks, MAX_TASKS, SESSIONS_FOR_RECORD, type TaskList } from '../library.ts';
 import { practiceSubject, runningPractice } from '../runningPractice.ts';
-
-export const SESSIONS_FOR_RECORD = 30;
 
 export const listPracticeTasksArgs = {
   topic: z.string().optional(),
@@ -17,9 +15,9 @@ export const listPracticeTasksArgs = {
 const schema = z.object({ kidId, token, args: z.object(listPracticeTasksArgs) });
 type Input = z.output<typeof schema>;
 
-export const ListPracticeTasksQuery = defineQuery<TaskList>()('ListPracticeTasks', schema);
+export const ListPracticeTasksCommand = defineCommand<TaskList>()('ListPracticeTasks', schema);
 
-export class ListPracticeTasksQueryHandler implements RequestHandler<Input, TaskList> {
+export class ListPracticeTasksCommandHandler implements RequestHandler<Input, TaskList> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
@@ -35,8 +33,6 @@ export class ListPracticeTasksQueryHandler implements RequestHandler<Input, Task
       this.deps.topics.read(kidId),
     ]);
     const list = listTasks(content, sessions, book.list(), subject, args, practice.scope);
-    // Why in a query: the listed ids only widen what show_task accepts; the running practice keeps them in memory and
-    // its next change saves them along.
     practice.markListed(list.tasks.map((t) => t.id));
     return list;
   }

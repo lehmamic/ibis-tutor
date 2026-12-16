@@ -3,6 +3,9 @@ import { type PracticeAmounts, roundSize } from '../practice/amounts.ts';
 import { SHEET_TASKS } from './Worksheet.ts';
 
 export const TASKS_PER_PAGE = 15;
+export const TEST_MINUTES = 20;
+
+export const testMinutes = (minutes: number | undefined): number => minutes || TEST_MINUTES;
 
 export type SheetAsked = { test?: boolean; minutes?: number };
 

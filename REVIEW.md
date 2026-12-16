@@ -31,6 +31,9 @@ Use cases and events:
 - An input check (length, clipping, empty, count, format, range, default) in a helper module that a handler calls, or on a destructured input, instead of in the schema (`docs/architecture.md`, "Input validation"). ESLint sees only `input.…` and `args.…` inside a `…Handler` class.
 - A new entry in `QUIET` in `test/writingHandlersRaiseEvents.test.ts` whose reason does not fit the ADR that `QUIET_BECAUSE` names for it (ADR-003).
 - A write that goes around the unit of work (`src/main/application/behaviors/UnitOfWorkBehavior.ts`).
+- A unit-of-work participant whose `commit` swallows a write error, so the command succeeds without its files (`src/main/infrastructure/practice/FileRunningPractices.ts` shows the pattern: log in the chain, reject in `commit`).
+- A query that starts a process (a Claude call, a tool check) or changes memory; it is a command (ADR-002).
+- A domain rule, default or user text decided in presentation, infrastructure or the renderer instead of domain or application, or written twice.
 - A background job or a running practice that would not survive a crash: no job file before the start, or state missing from `tutor/current.json`.
 
 Rules that guard the rules:

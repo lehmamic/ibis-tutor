@@ -44,7 +44,7 @@ import {
   RunSetupStepCommand,
   RunSetupStepCommandHandler,
 } from '../../src/main/application/setup/commands/RunSetupStep.ts';
-import { TestClaudeQuery, TestClaudeQueryHandler } from '../../src/main/application/setup/queries/TestClaude.ts';
+import { TestClaudeCommand, TestClaudeCommandHandler } from '../../src/main/application/setup/commands/TestClaude.ts';
 import {
   InstallUpdateCommand,
   InstallUpdateCommandHandler,
@@ -233,7 +233,9 @@ export function appMediator() {
         checkNow: async () => ({}),
         setAuto: async () => ({}),
         setChannel: async () => ({}),
-        install: async () => {
+        install: async (blocker: () => string | null) => {
+          const reason = blocker();
+          if (reason) throw new Error(reason);
           state.setupSteps.push('installed');
         },
       }),
@@ -295,7 +297,7 @@ export function appMediator() {
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),
       register(InstallUpdateCommand, new InstallUpdateCommandHandler(s)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
-      register(TestClaudeQuery, new TestClaudeQueryHandler(s)),
+      register(TestClaudeCommand, new TestClaudeCommandHandler(s)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
     ],
     standardBehaviors({

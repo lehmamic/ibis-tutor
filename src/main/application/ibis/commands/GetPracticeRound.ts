@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
-import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnerFacts } from '../../methods/learnerFacts.ts';
 import { MAX_ROUND, nextRound, plannedRound, statesDuring } from '../../methods/nextRound.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { PLANNED_MINUTES } from '../queries/GetNextRound.ts';
 import { germanOf, type ListedRound, roundListing } from '../roundListing.ts';
 import { practiceSubject, runningPractice } from '../runningPractice.ts';
-import { PLANNED_MINUTES } from './GetNextRound.ts';
 
 const LOOKAHEAD = 10;
 
@@ -19,9 +19,9 @@ export const practiceRoundArgs = {
 const schema = z.object({ kidId, token, args: z.object(practiceRoundArgs) });
 type Input = z.output<typeof schema>;
 
-export const GetPracticeRoundQuery = defineQuery<ListedRound>()('GetPracticeRound', schema);
+export const GetPracticeRoundCommand = defineCommand<ListedRound>()('GetPracticeRound', schema);
 
-export class GetPracticeRoundQueryHandler implements RequestHandler<Input, ListedRound> {
+export class GetPracticeRoundCommandHandler implements RequestHandler<Input, ListedRound> {
   private readonly deps: IbisDeps;
 
   constructor(deps: IbisDeps) {
@@ -64,7 +64,6 @@ export class GetPracticeRoundQueryHandler implements RequestHandler<Input, Liste
         topicAlone: topicIds.length === 1 && !stepId && !goalId,
       },
     );
-    // Why in a query: see ListPracticeTasks.
     practice.markListed(round.items.map((item) => item.id));
     return { ...roundListing(round, germanOf(content.words)), planned };
   }
