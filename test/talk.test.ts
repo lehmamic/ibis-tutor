@@ -580,14 +580,16 @@ test('talk tools: the subject workspace (mission, records, glossary, sources, ga
 });
 
 test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists stay inside it', async () => {
-  const [words, tasks, topics, goals, plan] = await Promise.all([
+  const [words, tasks, topics, goals, plan, days] = await Promise.all([
     storage.readKidFile(KID, 'words.json', []),
     storage.readKidFile(KID, 'tasks.json', []),
     storage.readKidFile(KID, 'topics.json', []),
     storage.readKidFile(KID, 'goals.json', []),
     storage.readKidFile(KID, 'plan.json', []),
+    storage.readKidFile(KID, 'days.json', {}),
   ]);
   await storage.writeKidFile(KID, 'plan.json', []);
+  await storage.writeKidFile(KID, 'days.json', {});
   await storage.writeKidFile(KID, 'topics.json', [
     ...topics,
     { id: 'tp-voc', subject: 'fr', name: 'Unité 5', status: 'active', created: '' },
@@ -671,6 +673,7 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   await storage.writeKidFile(KID, 'topics.json', topics);
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'plan.json', plan);
+  await storage.writeKidFile(KID, 'days.json', days);
 });
 
 test('talk tools: material text goes to a job, an unsure worksheet item needs a checked sheet', async () => {

@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { commonArgs, WEB_WITH_FILES } from './claude.ts';
+import { commonArgs, FILE_TOOLS_ALLOWED, WEB_WITH_FILES } from './claude.ts';
 import { mathShell, SYSTEM_READ } from './mathShell.ts';
+import { installPlugin } from './plugin.ts';
+
+const repo = path.resolve(import.meta.dirname, '../../../..');
 
 const python = { venv: '/cfg/python', readable: ['/cfg/python', '/base'] };
 
@@ -85,3 +90,28 @@ test('mathShell: the sandbox of the maths scripts opens no network', () => {
   assert.ok(!('network' in shell.sandbox));
   assert.ok(!JSON.stringify(shell.sandbox).includes('allowedDomains'));
 });
+
+test('commonArgs: a file tool in the pre-allowed list is refused, as a name or as a rule', () => {
+  for (const rule of ['Read', 'Read(/Users/x/.ssh/*)', 'Glob', 'Grep', 'Write', 'Bash', 'Bash(python3 *)'])
+    assert.throws(() => commonArgs(['Read', 'Skill'], ['Skill', rule], '/k', 'x', python), {
+      message: FILE_TOOLS_ALLOWED,
+    });
+});
+
+test(
+  'commonArgs: with the maths shell only its script rules are pre-allowed, Read stays a tool',
+  { skip: process.platform !== 'darwin' },
+  async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
+    await installPlugin(repo, home, path.join(home, 'python'));
+    const args = commonArgs(['Read', 'Skill'], ['Skill'], path.join(home, 'kids', 'kim'), 'x', python);
+    assert.equal(args[args.indexOf('--tools') + 1], 'Read,Skill,Bash');
+    const allowed = args[args.indexOf('--allowedTools') + 1].split(',');
+    assert.equal(allowed[0], 'Skill');
+    assert.ok(allowed.slice(1).length > 0);
+    assert.ok(
+      allowed.slice(1).every((rule) => rule.startsWith('Bash("') && rule.includes('/scripts/')),
+      allowed.join(),
+    );
+  },
+);

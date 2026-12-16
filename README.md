@@ -116,6 +116,7 @@ npm run lint       # ESLint checks the code (lint:fix also sorts the imports)
 npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
+node scripts/live-file-access.ts  # checks with the real Claude Code that a job reads its own folder, material and scans, and nothing outside (macOS, needs Microsoft Edge)
 node scripts/live-representations.ts sample <folder>  # writes a synthetic maths sheet (no private data) as a PNG into <folder>
 node scripts/live-representations.ts run <folder>     # one real material job per photo: library searches, drawings, images back to Claude, new templates, crops (needs rsvg-convert)
 node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
