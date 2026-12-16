@@ -29,20 +29,28 @@ import {
   GetPracticeScopeQueryHandler,
 } from '../../src/main/application/topics/queries/GetPracticeScope.ts';
 import {
+  GetTopicDetailsQuery,
+  GetTopicDetailsQueryHandler,
+} from '../../src/main/application/topics/queries/GetTopicDetails.ts';
+import {
   GetTopicStatsQuery,
   GetTopicStatsQueryHandler,
 } from '../../src/main/application/topics/queries/GetTopicStats.ts';
 import type { TopicDeps } from '../../src/main/application/topics/TopicDeps.ts';
 import { LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
 import type { ItemStates } from '../../src/main/domain/methods/types.ts';
+import { LearningRecordLog } from '../../src/main/domain/records/LearningRecordLog.ts';
+import type { LearningRecord } from '../../src/main/domain/records/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
-import type { TopicProps } from '../../src/main/domain/topics/types.ts';
+import { SelfRatings } from '../../src/main/domain/topics/SelfRatings.ts';
+import type { SelfRatingFile, TopicProps } from '../../src/main/domain/topics/types.ts';
 import type { Task } from '../../src/shared/views/content.ts';
 import type { Job } from '../../src/shared/views/material.ts';
 import { InMemoryContent } from './content.ts';
 import { goalDeps, LIVE_CONVERSATIONS, TODAY } from './goals.ts';
 import { FakeLocks, RecordingEventLog } from './goals.ts';
 import { testMethods } from './methods.ts';
+import { InMemoryOneFile } from './workspace.ts';
 
 export const topic = (id: string, subject = 'fr', extra: Partial<TopicProps> = {}): TopicProps => ({
   id,
@@ -94,6 +102,8 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const world = goalDeps(options);
   const content = new InMemoryContent();
   const states: ItemStates = {};
+  const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
+  const records = new InMemoryOneFile('records', LearningRecordLog.restore, (): LearningRecord[] => []);
   const deps: TopicDeps = {
     topics: world.topics,
     goals: world.goals,
@@ -103,6 +113,8 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     worksheets: content.worksheets,
     practices: content.practices,
     sessions: content.sessionRepository,
+    ratings,
+    records,
     materials: content.materials,
     jobs: content.jobRepository,
     subjects: { exists: world.deps.subjects.exists, read: content.subjectList.read },
@@ -113,7 +125,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     new ContentFollowsTopicMerge(content.repository, content.jobRepository),
     new GoalsFollowTopicMerge(world.goals),
   ];
-  return { ...world, content, states, topicDeps: deps, eventHandlers };
+  return { ...world, content, states, ratings, records, topicDeps: deps, eventHandlers };
 }
 
 export function topicMediator() {
@@ -131,6 +143,7 @@ export function topicMediator() {
       register(MoveMaterialCommand, new MoveMaterialCommandHandler(deps)),
       register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(deps)),
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(deps)),
+      register(GetTopicDetailsQuery, new GetTopicDetailsQueryHandler(deps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,

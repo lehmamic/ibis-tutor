@@ -642,6 +642,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | A lesson holds only app blocks from approved sources of its topic, every block with its source; maths blocks need a fitting check | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/cleanLesson.test.ts`, `application/lessons/queries/GetLessonPrompt.test.ts` |
 | A lesson question unlocks the next part only after a right answer, checked in the main process | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/LessonBook.test.ts`, `application/lessons/queries/GetLesson.test.ts` |
 | A lesson waits for the parents unless their setting or the adults' mode takes it over | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `application/jobs/autoApproval.test.ts`, `application/lessons/commands/RecordLessonDraft.test.ts` |
+| File tools (`Read`, `Glob`, `Grep`, `Bash` …) go only into `--tools`, never into `--allowedTools`; a call reads only its working folder and its `--add-dir` folders (exception: the maths shell's `Bash("<venv>/python3" "<skill>/scripts/…*)` rules, which run in the sandbox) | `AGENTS.md` "Claude integration" | Other test | `infrastructure/claude/mathShell.test.ts` (`commonArgs`), `infrastructure/claude/claude.test.ts` (`askClaude`) |
 | A find shows the child neither address nor content before the approval, and the address after it only when the parents allowed it | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test, Review (new views of jobs) | `domain/material/findView.test.ts`, `application/material/queries/ListInbox.test.ts`, `REVIEW.md` |
 | The main process checks answers, shows solutions only after the task, accepts only approved tasks or checked variants | `AGENTS.md` "Claude integration" | Other test, Review (new paths) | `domain/practice/checkAnswer.test.ts`, `domain/content/variant.test.ts`, `REVIEW.md` |
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
@@ -1130,6 +1131,10 @@ A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
 - A goal practises its topics mixed (`PracticeStart.goalId`); without topics, the whole subject.
 - If the goal or topic no longer exists, the page says so; if it now lies in another subject, the page follows it.
 - The numbers per topic come from the query `GetTopicStats` (view model `shared/views/topicStats.ts`). The window only looks them up (`renderer/src/topicStats.ts`), the same for «Üben» and «Fächer».
+- The topic state (`TopicStat.state`) is built by `topicState` (`application/methods/topicState.ts`), the same function as `get_topic_state` and the readiness. Why: one rule for «sicher», so the window, Ibis and the readiness never disagree.
+- The child sees three states (nie geübt, in Arbeit, sicher), the phase and, on request, the boxes of the Karteikasten (`components/TopicState.tsx`).
+- The parents see each answer per item and the replaced learning records through `GetTopicDetails` (`access: 'parents'`); in mode «Erwachsene» the topic page shows them inline.
+- The subject page reads the workspace through `GetSubjectPage`: only active learning records, contacts without how to reach them, only Ibis' notes on this subject. Why: the parents' notes may be personal; they stay in the parents area.
 
 Repeating an exercise:
 

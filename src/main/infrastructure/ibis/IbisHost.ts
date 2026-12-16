@@ -1,4 +1,4 @@
-import type { IbisTarget } from '../../../shared/contracts/inputs.ts';
+import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisHost, PracticeBegin, PracticeEnd } from '../../application/abstractions/IIbisSessions.ts';
@@ -32,7 +32,7 @@ export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpC
 export type HostDeps = {
   start: (job: ConversationJob) => Conversation;
   push: (view: IbisView) => void;
-  openPage: (page: IbisTarget, focus?: string) => void;
+  openPage: (page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   server: ServerLike;
   model?: string;
   recheckClaude?: () => void;
@@ -102,10 +102,10 @@ export class IbisHost implements IIbisHost {
         this.remember(ep, 'ibis', text);
         return true;
       },
-      onOpenPage: (page, focus) => {
+      onOpenPage: (page, focus, target) => {
         if (ep !== this.talk || this.owner === 'practice') return false;
         this.page = page;
-        this.deps.openPage(page, focus);
+        this.deps.openPage(page, focus, target);
         return true;
       },
       page: () => this.page,

@@ -171,6 +171,12 @@
   --bar-h: 10px;
   --bar-light: 0.3;
   --accent-bar: 4px;
+  --state-new: var(--line-strong);
+  --state-progress: var(--orange);
+  --state-secure: var(--good);
+  --state-swatch: 12px;
+  --box-col-h: 56px;
+  --box-col-min: 44px;
   --choice-min: 120px;
   --stat-min: 96px;
   --coach-min: 64px;

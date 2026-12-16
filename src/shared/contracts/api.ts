@@ -18,7 +18,7 @@ import type { RepresentationStats } from '../views/representations.ts';
 import type { PracticeAmountsChange, SettingsView, UpdateView } from '../views/settings.ts';
 import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
-import type { TopicStatsView } from '../views/topicStats.ts';
+import type { TopicDetailsView, TopicStatsView } from '../views/topicStats.ts';
 import type { WorksheetListItem, WorksheetRecord } from '../views/worksheets.ts';
 import type {
   Contact,
@@ -29,11 +29,12 @@ import type {
   MissionParts,
   Note,
   ReportedGap,
-  SubjectMissionView,
+  SubjectPageView,
   SubjectWorkspace,
 } from '../views/workspace.ts';
 import type {
   IbisFormAnswer,
+  IbisPageTarget,
   KidChanges,
   MaterialChange,
   MaterialContext,
@@ -228,7 +229,7 @@ export type IbisApi = {
   aloneFinish: (id: string) => Promise<Maybe<PracticeEndView | null>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   workspace: (id: string, subjectId: string) => Promise<Maybe<SubjectWorkspace>>;
-  subjectMission: (id: string, subjectId: string) => Promise<Maybe<SubjectMissionView>>;
+  subjectPage: (id: string, subjectId: string) => Promise<Maybe<SubjectPageView>>;
   setMission: (id: string, subjectId: string, mission: MissionParts) => Promise<Maybe<Mission>>;
   correctTerm: (
     id: string,
@@ -255,6 +256,7 @@ export type IbisApi = {
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;
+  topicDetails: (id: string, topicId: string) => Promise<Maybe<TopicDetailsView>>;
   topics: (id: string) => Promise<Maybe<TopicsView>>;
   practiceScopes: (id: string) => Promise<Maybe<PracticeScopesView>>;
   planView: (id: string) => Promise<Maybe<PlanView>>;
@@ -262,5 +264,5 @@ export type IbisApi = {
   practiceAct: (id: string, action: TutorAction) => Promise<Maybe<true>>;
   ibisForm: (id: string, answer: IbisFormAnswer) => Promise<Maybe<true>>;
   onIbis: (listener: (kidId: string, view: IbisView) => void) => () => void;
-  onIbisPage: (listener: (kidId: string, page: string, focus?: string) => void) => () => void;
+  onIbisPage: (listener: (kidId: string, page: string, focus?: string, target?: IbisPageTarget) => void) => () => void;
 };

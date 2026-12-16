@@ -12,6 +12,7 @@ import { selfRatingFits } from '../../domain/topics/selfRatingFit.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ResolvedLimit, SelfRating, TopicProps } from '../../domain/topics/types.ts';
 import { learningItems } from './learningItems.ts';
+import { readableSessions } from './topicBlocks.ts';
 
 // Why 200: the first answer to an item can lie far back; 200 sessions are months of practice.
 export const STATE_SESSIONS = 200;
@@ -32,6 +33,7 @@ export type TopicState = {
   secure: number;
   inProgress: number;
   dueSecure: number;
+  boxes?: number[];
   lastPractised: string | null;
   blocks: Omit<StumblingBlock, 'itemIds'>[];
   records: { id: string; title: string }[];
@@ -57,7 +59,7 @@ export type TopicStateSource = {
 type Answer = { id: string; correct: boolean; date: string };
 
 function answersInOrder(sessions: readonly Session[]): Answer[] {
-  return [...sessions]
+  return readableSessions(sessions)
     .sort((a, b) => a.date.localeCompare(b.date))
     .flatMap((s) =>
       s.tasks.flatMap((t) => {
@@ -114,6 +116,7 @@ export function topicState(source: TopicStateSource, topic: TopicProps, limit?: 
     secure: summary.secure,
     inProgress: summary.practised - summary.secure,
     dueSecure: summary.dueSecure,
+    ...(summary.boxes ? { boxes: summary.boxes } : {}),
     lastPractised,
     blocks: blocks.map(({ itemIds: _, ...block }) => block),
     records: (source.records ?? [])

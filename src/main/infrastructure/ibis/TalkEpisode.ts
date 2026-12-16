@@ -1,4 +1,4 @@
-import type { IbisTarget } from '../../../shared/contracts/inputs.ts';
+import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { ITalkEpisode } from '../../application/abstractions/IIbisSessions.ts';
@@ -9,7 +9,7 @@ import { forget } from './transcript.ts';
 export type TalkHooks = {
   onChange: () => void;
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean;
-  onOpenPage: (page: IbisTarget, focus?: string) => boolean;
+  onOpenPage: (page: IbisTarget, focus?: string, target?: IbisPageTarget) => boolean;
   page: () => string;
   isCurrent: () => boolean;
 };
@@ -47,8 +47,8 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
     return this.hooks.onSay(text, undefined, form);
   }
 
-  openPage(page: IbisTarget, focus?: string): boolean {
-    return this.hooks.onOpenPage(page, focus);
+  openPage(page: IbisTarget, focus?: string, target?: IbisPageTarget): boolean {
+    return this.hooks.onOpenPage(page, focus, target);
   }
 
   // Why replace: a second overview in the same turn shows all events of the first one again.

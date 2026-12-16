@@ -1,4 +1,4 @@
-import type { IbisTarget } from '../../../shared/contracts/inputs.ts';
+import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
@@ -15,7 +15,7 @@ import type { TalkEpisode } from './TalkEpisode.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
-  openPage: (kidId: string, page: IbisTarget, focus?: string) => void;
+  openPage: (kidId: string, page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   recheckClaude: () => void;
 };
 
@@ -59,7 +59,7 @@ export class IbisSessions implements IIbisSessions {
     return new IbisHost(kidId, {
       start: startConversation,
       push: (view) => screen.push(kidId, view),
-      openPage: (page, focus) => screen.openPage(kidId, page, focus),
+      openPage: (page, focus, target) => screen.openPage(kidId, page, focus, target),
       recheckClaude: () => screen.recheckClaude(),
       handOver: (events) => this.#handOver(kidId, events),
       server: this.#server,

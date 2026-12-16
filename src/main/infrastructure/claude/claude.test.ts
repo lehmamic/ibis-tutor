@@ -55,6 +55,8 @@ async function ask(
     folder?: string;
     onActivity?: (activity: ClaudeActivity) => void;
     effort?: ClaudeEffort;
+    tools?: string[];
+    mcp?: { config: object; tools: string[] };
   } = {},
 ) {
   process.env.FAKE_CLAUDE_MODE = mode;
@@ -115,6 +117,20 @@ test('the effort of a task reaches Claude, and without one Claude decides', unix
   assert.match(unset.answer.ok ? unset.answer.text : '', / --model sonnet /);
   assert.doesNotMatch(unset.answer.ok ? unset.answer.text : '', /--effort/);
 });
+
+test(
+  'a job with Read gets it only as a tool, never pre-allowed, so it reads only its own folders',
+  unixOnly,
+  async () => {
+    const { answer } = await ask('arguments', {
+      tools: ['Read', 'Skill'],
+      mcp: { config: { mcpServers: {} }, tools: ['mcp__ibis__save_words'] },
+    });
+    const text = answer.ok ? answer.text : '';
+    assert.match(text, / --tools Read,Skill /);
+    assert.match(text, / --allowedTools Skill,mcp__ibis__save_words /);
+  },
+);
 
 test('an error result is a failure with its text', unixOnly, async () => {
   const { answer } = await ask('error');

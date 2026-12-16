@@ -78,7 +78,10 @@ const host = new IbisHost(KID, {
     };
   },
   push() {},
-  openPage: (p, f) => pages.push(p + (f ? ':' + f : '')),
+  openPage: (p, f, target) =>
+    pages.push(
+      p + (f ? ':' + f : '') + (target ? '>' + [target.subjectId, target.topicId].filter(Boolean).join('/') : ''),
+    ),
   server,
   handOver: (events) => (handedOver = mediatorFor('app').send(HandOverIbisEventsCommand, { kidId: KID, events })),
 });
@@ -318,8 +321,19 @@ test('the talk tools show Claude the limits that the schemas check', async () =>
   assert.equal(props('say').options.maxItems, 4);
   assert.deepEqual(tools.say.required, ['text']);
   assert.equal(props('note').text.maxLength, 500);
-  assert.deepEqual(props('open_page').page.enum, ['today', 'plan', 'practice', 'material', 'subjects']);
+  assert.deepEqual(props('open_page').page.enum, [
+    'today',
+    'plan',
+    'practice',
+    'material',
+    'subjects',
+    'subject',
+    'topic',
+    'glossary',
+  ]);
   assert.equal(props('open_page').focus.maxLength, 60);
+  assert.equal(props('open_page').subjectId.maxLength, 20);
+  assert.equal(props('open_page').topicId.maxLength, 60);
   assert.equal(props('ask_days').to.format, 'date');
   const step = (props('plan_goal').steps.items as { properties: Record<string, Record<string, unknown>> }).properties;
   assert.equal(step.minutes.minimum, 5);
@@ -444,7 +458,9 @@ test('talk tools: say, note and pages are checked', async () => {
   assert.equal((await call('say', { text: 'x', options: '["Ja","Nein"]' })).error, true, 'options must be a list');
   assert.equal((await call('open_page', { page: 'secret' })).error, true);
   assert.equal((await call('open_page', { page: 'plan', focus: 's-1' })).error, false);
-  assert.deepEqual(pages, ['plan:s-1']);
+  assert.equal((await call('open_page', { page: 'glossary', subjectId: 'fr' })).error, false);
+  assert.equal((await call('open_page', { page: 'topic', subjectId: 'fr' })).error, true, 'a topic page needs its id');
+  assert.deepEqual(pages, ['plan:s-1', 'glossary:glossary>fr']);
   assert.equal((await call('note', { text: 'Prüfung geplant, Kim will Wörter zuerst.' })).error, false);
   const journal = await fs.readFile(path.join(storage.kidFolder(KID), 'journal.jsonl'), 'utf8');
   assert.match(journal, /Wörter zuerst/);
@@ -586,14 +602,16 @@ test('talk tools: the subject workspace (mission, records, glossary, sources, ga
 });
 
 test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists stay inside it', async () => {
-  const [words, tasks, topics, goals, plan] = await Promise.all([
+  const [words, tasks, topics, goals, plan, days] = await Promise.all([
     storage.readKidFile(KID, 'words.json', []),
     storage.readKidFile(KID, 'tasks.json', []),
     storage.readKidFile(KID, 'topics.json', []),
     storage.readKidFile(KID, 'goals.json', []),
     storage.readKidFile(KID, 'plan.json', []),
+    storage.readKidFile(KID, 'days.json', {}),
   ]);
   await storage.writeKidFile(KID, 'plan.json', []);
+  await storage.writeKidFile(KID, 'days.json', {});
   await storage.writeKidFile(KID, 'topics.json', [
     ...topics,
     { id: 'tp-voc', subject: 'fr', name: 'Unité 5', status: 'active', created: '' },
@@ -677,6 +695,7 @@ test('an exam with a limit: resolve_scope shows it, add_goal saves it, lists sta
   await storage.writeKidFile(KID, 'topics.json', topics);
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'plan.json', plan);
+  await storage.writeKidFile(KID, 'days.json', days);
 });
 
 test('talk tools: material text goes to a job, an unsure worksheet item needs a checked sheet', async () => {

@@ -20,7 +20,7 @@ import { Muted, Stack } from '../../components/ui.styled.tsx';
 import { UpdateNotice } from '../../components/UpdateNotice.tsx';
 import { MaterialOverview } from '../../dialogs/MaterialOverview.tsx';
 import { useDropdown } from '../../lib/useDropdown.ts';
-import { ibis, KidProvider } from '../../store.tsx';
+import { ibis, KidProvider, type ParentsTarget } from '../../store.tsx';
 import { ApprovalsTab } from './ApprovalsTab.tsx';
 import { useFeedbackDrafts } from './FeedbackDrafts.tsx';
 import { KidsTab } from './KidsTab.tsx';
@@ -38,10 +38,11 @@ type Props = {
   onLocked: () => void;
   onKidsChanged: () => Promise<void>;
   onSettingsChanged: () => Promise<void>;
+  start?: ParentsTarget | null;
 };
 
-export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged, onSettingsChanged }: Props) {
-  const [tab, setTab] = useState<Tab>('kids');
+export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged, onSettingsChanged, start }: Props) {
+  const [tab, setTab] = useState<Tab>(start?.tab ?? 'kids');
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : (kids[0]?.id ?? null));
   const menu = useDropdown();
   const [waitingJobs, setWaitingJobs] = useState(0);
@@ -160,7 +161,7 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
       <AdminMain>
         {tab === 'kids' && <KidsTab kids={kids} onLearnAs={onLearnAs} onKidsChanged={onKidsChanged} />}
         {tab === 'approvals' && <ApprovalsTab kids={kids} />}
-        {tab === 'subjects' && perKid(<SubjectsTab />)}
+        {tab === 'subjects' && perKid(<SubjectsTab subjectId={start?.subjectId} />)}
         {tab === 'material' &&
           perKid(
             <>

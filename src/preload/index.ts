@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { IbisApi } from '../shared/contracts/api.ts';
+import type { IbisPageTarget } from '../shared/contracts/inputs.ts';
 
 const ask =
   (channel: string) =>
@@ -15,7 +16,7 @@ const api = {
   read: ask('data:read'),
   addSubject: ask('subjects:add'),
   workspace: ask('workspace:get'),
-  subjectMission: ask('workspace:mission'),
+  subjectPage: ask('workspace:page'),
   setMission: ask('workspace:setMission'),
   correctTerm: ask('workspace:correctTerm'),
   setSourcePurpose: ask('workspace:setPurpose'),
@@ -126,6 +127,7 @@ const api = {
   mergeTopic: ask('topics:merge'),
   moveMaterial: ask('topics:moveMaterial'),
   topicStats: ask('topics:stats'),
+  topicDetails: ask('topics:details'),
   topics: ask('topics:list'),
   practiceScopes: ask('topics:scopes'),
   planView: ask('plan:view'),
@@ -164,8 +166,9 @@ const api = {
       ipcRenderer.removeListener('ibis', listener);
     };
   },
-  onIbisPage: (fn: (kidId: string, page: string, focus?: string) => void) => {
-    const listener = (_e: unknown, kidId: string, page: string, focus?: string) => fn(kidId, page, focus);
+  onIbisPage: (fn: (kidId: string, page: string, focus?: string, target?: IbisPageTarget) => void) => {
+    const listener = (_e: unknown, kidId: string, page: string, focus?: string, target?: IbisPageTarget) =>
+      fn(kidId, page, focus, target);
     ipcRenderer.on('ibis-page', listener);
     return () => {
       ipcRenderer.removeListener('ibis-page', listener);

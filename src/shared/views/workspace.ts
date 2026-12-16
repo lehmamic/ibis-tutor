@@ -115,4 +115,11 @@ export type SubjectWorkspace = {
   notes: Note[];
 };
 
-export type SubjectMissionView = Pick<SubjectWorkspace, 'mission' | 'missionPostponed' | 'gaps'>;
+export type SubjectPageView = Pick<SubjectWorkspace, 'mission' | 'missionPostponed' | 'gaps' | 'finds'> & {
+  topics: Pick<WorkspaceTopic, 'id' | 'name' | 'objectives' | 'sources'>[];
+  sourcesWithoutTopic: WorkspaceSource[];
+  glossary: Pick<GlossaryTerm, 'id' | 'term' | 'definition'>[];
+  records: Pick<LearningRecord, 'number' | 'kind' | 'title' | 'text' | 'topicIds'>[];
+  contacts: Pick<Contact, 'id' | 'role' | 'name'>[];
+  notes: Pick<Note, 'id' | 'text'>[];
+};

@@ -44,6 +44,8 @@ For every Markdown document an agent writes or changes here.
 - Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, `lesson`, and new ones) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
+- File tools (`Read`, `Glob`, `Grep`, `Bash` …) go only into `--tools`, never into `--allowedTools`: a call reads only its working folder and the folders opened with `--add-dir` (plugin, scratch). Exception: the maths shell's `Bash("<venv>/python3" "<skill>/scripts/…*)` rules, which run in the sandbox (`commonArgs` in `src/main/infrastructure/claude/claude.ts`).
+  - Why: headless Claude Code reads any path with a pre-allowed `Read`, so a prepared material file could make a job read other folders.
 - Only the source-search job has internet: `WebSearch`, `WebFetch` and `Skill`, no `Read`, no `Bash`, no Ibis tools, an empty working folder (ADR 021; `commonArgs` in `src/main/infrastructure/claude/claude.ts`). The child never searches and sees no find before the parents approved it.
 - `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder in the temp folder, reads only what is listed; `src/main/infrastructure/claude/mathShell.ts`). Never allow `Bash` without these rules.
 - Claude decides the flow. The main process checks the answers (`src/main/domain/practice/checkAnswer.ts`), shows solutions only after the task, and accepts only approved tasks or checked variants of them (`cleanTask`).
@@ -51,7 +53,7 @@ For every Markdown document an agent writes or changes here.
 - What the child does by hand raises a domain event so that Ibis learns about it (ADR 003; exceptions: [`docs/architecture.md`](docs/architecture.md#tests), `SILENT` and `QUIET` in `test/writingHandlersRaiseEvents.test.ts`).
 - `src/main/application/goals/planRules.ts` checks Ibis' plans.
 - Background jobs and running exercises survive a crash (job file before the start, `tutor/current.json`).
-- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
+- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
 
 ## Data folder
 

@@ -3,13 +3,17 @@ import { Award, Flame, Hand, Icon, Inbox, Star } from '../components/Icon.tsx';
 import { Ibis } from '../components/Pictures.tsx';
 import { useReadiness } from '../components/Readiness.tsx';
 import { StepCard } from '../components/StepCard.tsx';
+import { topicLine } from '../components/TopicState.tsx';
 import { Bar, Button, Eyebrow, Grid, Muted, Notice, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { goTo, useKid, useRewards } from '../store.tsx';
-import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } from './pages.styled.tsx';
+import { useTopicStats } from '../topicStats.ts';
+import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns, TopicLines } from './pages.styled.tsx';
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
-  const { profile, subjects, words, tasks, inbox, goals, worksheets, planView } = useKid();
+  const { profile, subjects, topics, words, tasks, inbox, goals, worksheets, planView } = useKid();
+  const stats = useTopicStats();
+  const current = topics.filter((t) => stats.isCurrent(t) && stats.state(t).total > 0);
   const readiness = useReadiness();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
   const { today, week, level, rest, levelStars } = planView;
@@ -139,6 +143,21 @@ export function Today() {
                 ))}
               </Grid>
             </Stack>
+          )}
+
+          {current.length > 0 && (
+            <Sheet>
+              <h2>Meine Themen</h2>
+              <TopicLines>
+                {current.map((t) => (
+                  <li key={t.id}>
+                    <a href={`#subjects/${t.subject}/${t.id}`}>
+                      <b>{t.name}</b>: {topicLine(stats.state(t))}
+                    </a>
+                  </li>
+                ))}
+              </TopicLines>
+            </Sheet>
           )}
 
           <Sheet>

@@ -85,7 +85,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'open_page',
-    'Open a page of the app for the kid. focus: the id of a plan step or worksheet to highlight.',
+    'Open a page of the app for the kid. focus: the id of a plan step or worksheet to highlight. subject: the subject page (mission, topics, glossary, sources, learning records), needs subjectId. topic: the topic state (what is practised, secure, never practised, stumbling blocks), needs topicId. glossary: the glossary of a subject, needs subjectId or topicId. Ids from get_overview.',
     openPageArgs,
     (args) => ibis.send(OpenPageCommand, { ...own, args }),
   );
