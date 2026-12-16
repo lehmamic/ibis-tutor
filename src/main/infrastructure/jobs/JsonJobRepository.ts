@@ -8,6 +8,7 @@ import { PROFILE_GONE } from '../../domain/kids/messages.ts';
 import { withKnownSubject } from '../../domain/material/jobSubject.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
+import { validLessonBlocks } from '../persistence/normalize.ts';
 import { kidFolder, readJson, writeFileAtomic } from '../persistence/storage.ts';
 
 const jobFile = (kidId: string, jobId: string) => path.join(kidFolder(kidId), 'inbox', jobId + '.json');
@@ -66,7 +67,29 @@ const isFind = (find: unknown) =>
 const isSearch = (search: unknown) =>
   isFields(search) && typeof search.gap === 'string' && (search.url === undefined || typeof search.url === 'string');
 
-// Why drop instead of fail: a broken run, timing, find or search only loses that part, never the job.
+const isLessonRequest = (request: unknown) =>
+  isFields(request) &&
+  typeof request.objective === 'string' &&
+  typeof request.reason === 'string' &&
+  (request.focus === undefined || typeof request.focus === 'string');
+
+const isLessonDraft = (draft: unknown) =>
+  isFields(draft) &&
+  typeof draft.title === 'string' &&
+  typeof draft.objective === 'string' &&
+  Array.isArray(draft.missing) &&
+  validLessonBlocks(draft.blocks) &&
+  isFields(draft.mainSource) &&
+  typeof draft.mainSource.materialId === 'string' &&
+  typeof draft.mainSource.label === 'string';
+
+function normalizeLesson(j: Job): void {
+  if (j.lesson === undefined) return;
+  if (!isFields(j.lesson) || !isLessonRequest(j.lesson.request)) return void delete j.lesson;
+  if (j.lesson.draft !== undefined && !isLessonDraft(j.lesson.draft)) delete j.lesson.draft;
+}
+
+// Why drop instead of fail: a broken run, timing, find, search or lesson only loses that part, never the job.
 function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
   if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.created !== 'string') return null;
@@ -76,6 +99,7 @@ function normalizeJob(job: unknown): Job | null {
   if (j.timing !== undefined && !isTiming(j.timing)) delete j.timing;
   if (j.find !== undefined && !isFind(j.find)) delete j.find;
   if (j.search !== undefined && !isSearch(j.search)) delete j.search;
+  normalizeLesson(j);
   return j;
 }
 

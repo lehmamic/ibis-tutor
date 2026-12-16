@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import { newLesson } from '../../../../../test/fakes/lessons.ts';
 import { GetTalkOverviewQuery } from './GetTalkOverview.ts';
 import { ListIbisWorksheetsQuery } from './ListIbisWorksheets.ts';
 
@@ -57,4 +58,15 @@ test('each subject in the overview has its mission in one sentence, «Später» 
       ['ma', null, '2026-12-01', 1],
     ],
   );
+});
+
+test('the overview recommends a lesson only for the topics where one is advised', async () => {
+  const w = ibisWorld();
+  w.lessons.files.set(KID, [{ ...newLesson('ls-1', { topicId: 'tp-a' }), status: 'ready', progress: { solved: [] } }]);
+  const overview = (await w.tool(GetTalkOverviewQuery, {})) as {
+    subjects: { id: string; topics: { id: string; lesson?: object }[] }[];
+  };
+  const topics = overview.subjects.find((s) => s.id === 'fr')?.topics ?? [];
+  assert.deepEqual(topics.find((t) => t.id === 'tp-a')?.lesson, { recommend: 'new', lessonId: 'ls-1' });
+  assert.ok(!('lesson' in (topics.find((t) => t.id === 'tp-b') ?? {})));
 });

@@ -15,6 +15,7 @@ import type {
 } from '../../../../shared/views/workspace.ts';
 import { Check, Icon, Pencil, Plus, Trash2 } from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
+import { ParentsTopicLessons } from '../../components/TopicLessons.tsx';
 import { Button, ErrorText, Field, Muted, Pill, Row, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
 import { ibis, useKid } from '../../store.tsx';
 import { Parts } from '../subjects.styled.tsx';
@@ -109,6 +110,7 @@ function Workspace({ subject }: { subject: Subject }) {
       {error && <ErrorText role="alert">{error}</ErrorText>}
       <MissionSection ws={ws} run={run} />
       <MethodsSection ws={ws} run={run} />
+      <LessonsSection ws={ws} />
       <RecordsSection records={ws.records} run={run} />
       <GlossarySection terms={ws.glossary} run={run} />
       <SourcesSection ws={ws} run={run} />
@@ -302,7 +304,7 @@ function MissionSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
 function MethodsSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
   const { profile } = useKid();
   if (!ws.topics.length) return null;
-  const options = ws.methods.map((m) => ({ value: m.id, label: m.name }));
+  const options = ws.methods.filter((m) => m.kind === 'rounds').map((m) => ({ value: m.id, label: m.name }));
   return (
     <Section title="Lernmethoden">
       <Muted $small>
@@ -330,6 +332,25 @@ function MethodsSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
               />
             </Field>
           </Entry>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function LessonsSection({ ws }: { ws: SubjectWorkspace }) {
+  if (!ws.topics.length) return null;
+  return (
+    <Section title="Lektionen">
+      <Muted $small>
+        Lektionen, die Ibis aus dem freigegebenen Material geschrieben hat. Du kannst jede zurückziehen.
+      </Muted>
+      <div>
+        {ws.topics.map((t) => (
+          <TopicBlock key={t.id}>
+            <h3>{t.name}</h3>
+            <ParentsTopicLessons topicId={t.id} />
+          </TopicBlock>
         ))}
       </div>
     </Section>

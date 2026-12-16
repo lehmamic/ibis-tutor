@@ -73,3 +73,35 @@ test('questions are answered in order and the lesson ends after all are right', 
     ['LessonAnswered', 'LessonAnswered', 'LessonAnswered', 'LessonFinished'],
   );
 });
+
+test('withdrawing material withdraws every ready lesson that cites it, by its main source or a block', () => {
+  const other = { materialId: 'm2' };
+  const book = LessonBook.restore('k1', []);
+  book.add(fresh('l1'));
+  book.add(
+    fresh('l2', {
+      mainSource: { ...other, label: 'Heft' },
+      blocks: [
+        { type: 'text', text: 'Erklärung', source },
+        { type: 'question', kind: 'number', question: ['1+1'], solutions: ['2'], explain: '', source: other },
+      ],
+    }),
+  );
+  book.add(
+    fresh('l3', {
+      mainSource: { ...other, label: 'Heft' },
+      blocks: [{ type: 'question', kind: 'number', question: ['1+1'], solutions: ['2'], explain: '', source: other }],
+    }),
+  );
+  book.takeEvents();
+  assert.deepEqual(book.withdrawCiting('m1'), ['l1', 'l2']);
+  assert.deepEqual(book.withdrawCiting('m1'), []);
+  assert.deepEqual(
+    book.list().map((l) => l.status),
+    ['withdrawn', 'withdrawn', 'ready'],
+  );
+  assert.deepEqual(
+    book.takeEvents().map((e) => e.type),
+    ['LessonWithdrawn', 'LessonWithdrawn'],
+  );
+});

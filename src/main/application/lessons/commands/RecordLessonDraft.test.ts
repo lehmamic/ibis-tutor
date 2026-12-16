@@ -26,7 +26,7 @@ test('a written lesson is cleaned and waits for the parents with its draft', asy
   const job = w.job(jobId);
   assert.equal(job.status, 'waiting');
   assert.equal(job.lesson?.draft?.blocks.length, 4);
-  assert.ok(w.logger.entries.some((e) => e.event === 'lesson.missingBlock' && e.fields?.block === 'Uhr'));
+  assert.ok(w.logger.entries.some((e) => e.event === 'lesson.missingBlock' && e.fields?.count === 1));
   assert.equal(await w.mediator.send(ApproveJobCommand, { kidId: KID, jobId }), false, 'review is the default');
 });
 
@@ -45,6 +45,14 @@ test('the parents approve a lesson: it is ready and needs no further notice', as
   assert.deepEqual(w.job(jobId).lesson?.noticed, true);
   assert.equal(w.job(jobId).lesson?.lessonId, lesson.id);
   assert.ok(w.raised().some((e) => e.type === 'LessonReady'));
+});
+
+test('an approved lesson keeps the requested objective, even when Claude reworded it', async () => {
+  const w = lessonWorld();
+  const jobId = await written(w, lessonAnswer({ objective: 'Ich kenne die Familie.' }));
+  w.actor.parentsOpen = true;
+  await w.mediator.send(DecideJobCommand, { kidId: KID, jobId, approve: true });
+  assert.equal(w.lessons.of(KID)[0].objective, 'Ich kann die Wörter der Familie.');
 });
 
 test('«Direkt zeigen»: the app takes the lesson over and it stays in the inbox «zur Kenntnis»', async () => {

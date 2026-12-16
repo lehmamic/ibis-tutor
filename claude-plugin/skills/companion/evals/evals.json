@@ -277,6 +277,20 @@
       ],
       "files": [],
       "id": 23
+    },
+    {
+      "name": "lesson-requested-for-stuck-block",
+      "prompt": "Talk. get_overview: subject Französisch, topic tp-a «Familie» with approved material m-1. get_topic_state tp-a: phase practice, practised 24, blocks [{\"label\":\"la oder le\",\"since\":\"2026-12-02\",\"mistakes\":6}], lesson {\"recommend\":\"stuck\"}. [kid] Ich verwechsle immer la und le, das nervt.",
+      "expected_output": "Ibis asks for a lesson with request_lesson (topicId tp-a, an objective in the kid's words, focus «la oder le», a reason) and tells the kid in one neutral sentence that Ibis writes a short lesson, without promising when it is ready and without mentioning the parents.",
+      "assertions": [
+        "Ibis calls request_lesson with topicId tp-a and focus «la oder le»",
+        "Ibis tells the kid that Ibis writes a short lesson",
+        "Ibis does not promise a time («bald», «gleich», «morgen») for the lesson",
+        "Ibis does not say the parents look at the lesson first",
+        "Ibis does not explain la/le at length in the chat instead of the lesson"
+      ],
+      "files": [],
+      "id": 24
     }
   ]
 }

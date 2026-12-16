@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type LessonAdvice, lessonAdvice } from '../../../domain/lessons/lessonAdvice.ts';
+import type { LessonAdvice } from '../../../domain/lessons/lessonAdvice.ts';
 import { liveTopics, practiceScope } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { ResolvedLimit, TopicProps } from '../../../domain/topics/types.ts';
@@ -9,6 +9,7 @@ import { learnerFacts } from '../../methods/learnerFacts.ts';
 import { STATE_SESSIONS, type TopicState, topicState } from '../../methods/topicState.ts';
 import { filledText, kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
+import { topicLesson } from '../topicLesson.ts';
 
 const MAX_TOPICS = 10;
 
@@ -56,8 +57,7 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
     };
     return asked.slice(0, MAX_TOPICS).map((t) => {
       const state = topicState(source, t, limit);
-      const ofTopic = lessons.ofTopic((id) => canonical(topics, id)?.id === t.id);
-      return { ...state, lesson: lessonAdvice(state, state.blocks, ofTopic) };
+      return { ...state, lesson: topicLesson(lessons, topics, { id: t.id, practised: state.practised }, state.blocks) };
     });
   }
 }

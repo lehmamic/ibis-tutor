@@ -45,3 +45,49 @@ test('a task keeps its hint steps, its reading and its check', () => {
   };
   assert.deepEqual(normalizeKidFile('tasks.json', [task], []), [task]);
 });
+
+test('lessons.json drops a lesson with a broken block, without a job or without a readable main source', () => {
+  const source = { materialId: 'm-1' };
+  const good = [
+    { type: 'text', text: 'gut', source },
+    { type: 'question', kind: 'word', question: ['q'], solutions: ['a'], explain: '', check: 1, source },
+  ];
+  const lesson = (over: object) => ({
+    id: 'l-1',
+    subject: 'fr',
+    topicId: 'tp-a',
+    jobId: 'job-1',
+    title: 'Familie',
+    objective: 'Ziel',
+    mainSource: { materialId: 'm-1', label: 'Buch' },
+    blocks: good,
+    ...over,
+  });
+  const broken = [
+    { type: 'text', text: 'ohne Quelle' },
+    { type: 'question', kind: 'word', question: ['q'], solutions: 'a', explain: '', source },
+    { type: 'html', html: '<b>' },
+    'kaputt',
+  ];
+  const read = normalizeKidFile(
+    'lessons.json',
+    [
+      lesson({ focus: 7, progress: { solved: [1, 'x'] } }),
+      ...broken.map((b, i) => lesson({ id: `l-b${i}`, blocks: [...good, b] })),
+      lesson({ id: 'l-2', mainSource: { materialId: 'm-1' } }),
+      lesson({ id: 'l-3', jobId: undefined }),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    read.map((l) => l.id),
+    ['l-1'],
+  );
+  assert.equal(read[0].focus, undefined);
+  assert.deepEqual(read[0].progress, { solved: [1] });
+  assert.deepEqual(
+    read[0].blocks.map((b) => b.type),
+    ['text', 'question'],
+  );
+  assert.ok(!('check' in read[0].blocks[1]));
+});

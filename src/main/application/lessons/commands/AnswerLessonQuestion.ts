@@ -37,6 +37,7 @@ export class AnswerLessonQuestionCommandHandler implements RequestHandler<Input,
       answer,
     ).ok;
     book.answer(lessonId, block, correct);
-    return { correct, explain: question.explain, open: book.openQuestion(book.ready(lessonId)) ?? null };
+    const open = book.openQuestion(book.ready(lessonId)) ?? null;
+    return correct ? { correct, explain: question.explain, open } : { correct, open };
   }
 }

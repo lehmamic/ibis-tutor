@@ -217,7 +217,7 @@ export function InboxList({ jobs, empty, review }: { jobs: InboxJob[]; empty: st
                 )}
               </>
             )}
-            {job.lesson?.draft && <LessonPreview draft={job.lesson.draft} />}
+            {job.lesson?.draft && (review || job.id === reviewedJob) && <LessonPreview draft={job.lesson.draft} />}
             {job.error && (
               <Muted $small>
                 <Icon of={TriangleAlert} size={14} /> {job.error}

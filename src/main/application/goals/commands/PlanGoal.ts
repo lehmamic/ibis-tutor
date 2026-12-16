@@ -4,6 +4,7 @@ import { GOAL_GONE } from '../../../domain/goals/Goal.ts';
 import { STEP_MINUTES } from '../../../domain/goals/stepMinutes.ts';
 import { type PlanStepProps, STEP_KINDS } from '../../../domain/goals/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { sameTopic } from '../../../domain/topics/scope.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { boundedList, filledText, kidId, requiredText, strictOneOf, token } from '../../schemas.ts';
 import type { GoalDeps } from '../GoalDeps.ts';
@@ -58,8 +59,13 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         );
       return topicId;
     };
+    const lessons = (await this.deps.lessons.read(kidId)).list();
+    // Why dropped and not refused: the step stays useful, the kid opens the lessons of the topic instead.
+    const lessonOf = (lessonId: string | undefined, topicId: string | undefined) =>
+      lessons.find((l) => l.id === lessonId && l.status === 'ready' && sameTopic(topics, l.topicId, topicId))?.id;
     const fresh: PlanStepProps[] = input.steps.map((s) => {
       const topicId = topicOf(s.topicId);
+      const lessonId = s.kind === 'lesson' && topicId ? lessonOf(s.lessonId, topicId) : undefined;
       return {
         id: this.deps.ids.newId('s'),
         goalId,
@@ -70,7 +76,7 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         title: s.title,
         focus: focusWords(s.focus),
         ...(topicId ? { topicId } : {}),
-        ...(s.kind === 'lesson' && s.lessonId ? { lessonId: s.lessonId } : {}),
+        ...(lessonId ? { lessonId } : {}),
         status: 'open',
       };
     });

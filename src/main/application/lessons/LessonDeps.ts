@@ -27,7 +27,7 @@ export type LessonDeps = {
   goals: Pick<IGoalRepository, 'read'>;
   profiles: Pick<IProfileRepository, 'read'>;
   content: Pick<IContentRepository, 'read'>;
-  sessions: Pick<ISessionRepository, 'recent'>;
+  sessions: Pick<ISessionRepository, 'recent' | 'added'>;
   ibis: Pick<IIbisSessions, 'talk'>;
   logger: ILogger;
   clock: IClock;

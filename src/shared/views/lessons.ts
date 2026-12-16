@@ -97,6 +97,6 @@ export type LessonListItem = {
   missing: MissingBlock[];
 };
 
-export type LessonFeedback = { correct: boolean; explain: string; open: number | null };
+export type LessonFeedback = { correct: boolean; explain?: string; open: number | null };
 
 export type LessonApproval = 'review' | 'direct';

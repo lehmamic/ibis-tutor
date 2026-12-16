@@ -35,3 +35,15 @@ test('the page the parents suggested stays hidden from the kid in the search job
   assert.deepEqual(jobForViewer(search, KID).search, { gap: 'Seite der Eltern' });
   assert.deepEqual(jobForViewer(search, PARENTS).search, search.search);
 });
+
+test('the kid never gets the draft of a lesson job, the parents do', () => {
+  const draft = { title: 'Die Familie', blocks: [], missing: [], dropped: 0 } as never;
+  const job = sourceJob('job-5', {
+    kind: 'lesson',
+    status: 'approved',
+    find: undefined,
+    lesson: { request: { objective: 'Ziel', reason: 'neu' }, draft, lessonId: 'l-1' },
+  });
+  assert.deepEqual(jobForViewer(job, KID).lesson, { request: { objective: 'Ziel', reason: 'neu' }, lessonId: 'l-1' });
+  assert.equal(jobForViewer(job, PARENTS).lesson?.draft, draft);
+});

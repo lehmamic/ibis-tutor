@@ -27,8 +27,12 @@ export class RecordLessonDraftCommandHandler implements RequestHandler<Input, bo
     if (!job?.isRunning || job.kind !== 'lesson') return false;
     const place = await lessonPlace(this.deps, kidId, job.state.topicId, true);
     const draft = cleanLesson(answer, await lessonContext(this.deps, kidId, place));
-    for (const missing of draft.missing)
-      this.deps.logger.info('jobs', 'lesson.missingBlock', { kid: kidId, correlationId: jobId, block: missing.block });
+    if (draft.missing.length)
+      this.deps.logger.info('jobs', 'lesson.missingBlock', {
+        kid: kidId,
+        correlationId: jobId,
+        count: draft.missing.length,
+      });
     if (draft.dropped)
       this.deps.logger.info('jobs', 'lesson.blocksDropped', { kid: kidId, correlationId: jobId, count: draft.dropped });
     job.lessonDrafted(draft, this.deps.clock.now());

@@ -10,7 +10,7 @@ const answer = (w: ReturnType<typeof lessonWorld>, block: number, text: string) 
 test('the app checks an answer at once and unlocks the next question only after a right one', async () => {
   const w = lessonWorld();
   w.lessons.files.set(KID, [{ ...newLesson('ls-1'), status: 'ready', progress: { solved: [] } }]);
-  assert.deepEqual(await answer(w, 1, 'le père'), { correct: false, explain: 'Mutter heisst la mère.', open: 1 });
+  assert.deepEqual(await answer(w, 1, 'le père'), { correct: false, open: 1 });
   await assert.rejects(answer(w, 3, 'le père'), /offene Frage/);
   assert.deepEqual(await answer(w, 1, 'la mère'), { correct: true, explain: 'Mutter heisst la mère.', open: 3 });
   assert.deepEqual(await answer(w, 3, 'le père'), { correct: true, explain: 'Vater heisst le père.', open: null });

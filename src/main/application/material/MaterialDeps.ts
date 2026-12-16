@@ -5,6 +5,7 @@ import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
 import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
 import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
@@ -23,6 +24,7 @@ export type MaterialDeps = {
   subjects: ISubjectRepository;
   topics: ITopicRepository;
   content: IContentRepository;
+  lessons: Pick<ILessonRepository, 'load'>;
   worksheets: Pick<IWorksheetRepository, 'listOpen'>;
   practices: Pick<IRunningPractices, 'peek'>;
   goals: IGoalRepository;

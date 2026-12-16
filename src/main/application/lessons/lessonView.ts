@@ -1,7 +1,7 @@
 import type { LessonBlockView, LessonView } from '../../../shared/views/lessons.ts';
 import { questionIndexes } from '../../domain/lessons/LessonBook.ts';
 import { shuffled } from '../../domain/lessons/shuffle.ts';
-import type { LessonBlock, LessonProps, LessonSource } from '../../domain/lessons/types.ts';
+import type { LessonBlock, LessonProps, LessonSource, PictureBlock } from '../../domain/lessons/types.ts';
 import { modelScene } from '../../domain/representations/modelScene.ts';
 import type { LessonDeps } from './LessonDeps.ts';
 import { lessonPlace } from './lessonPlace.ts';
@@ -10,6 +10,7 @@ type ViewContext = {
   sourceTitle: (materialId: string) => string;
   definition: (term: string) => string;
   lessonTitle: (lessonId: string) => string | undefined;
+  unreadablePicture: () => void;
 };
 
 const SOURCE_FALLBACK = 'Material';
@@ -19,6 +20,21 @@ const sourceText = (ctx: ViewContext, source: LessonSource) =>
 
 function mainSourceText({ label, page }: LessonProps['mainSource']): string {
   return page && !label.includes(page) ? `${label}, ${page}` : label;
+}
+
+// Why null and not an error: one picture that cannot be drawn must not keep the child out of the whole lesson.
+function pictureView(block: PictureBlock, ctx: ViewContext): LessonBlockView | null {
+  try {
+    return {
+      type: 'picture',
+      scene: modelScene(block.template, block.values),
+      caption: block.caption,
+      source: sourceText(ctx, block.source),
+    };
+  } catch {
+    ctx.unreadablePicture();
+    return null;
+  }
 }
 
 function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: ViewContext): LessonBlockView | null {
@@ -35,12 +51,7 @@ function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: 
         source: sourceText(ctx, block.source),
       };
     case 'picture':
-      return {
-        type: 'picture',
-        scene: modelScene(block.template, block.values),
-        caption: block.caption,
-        source: sourceText(ctx, block.source),
-      };
+      return pictureView(block, ctx);
     case 'question':
       return {
         type: 'question',
@@ -91,9 +102,18 @@ export async function loadLessonView(deps: LessonDeps, kidId: string, lesson: Le
     deps.lessons.read(kidId),
   ]);
   const terms = glossary.list(lesson.subject);
-  return lessonView(lesson, place.topic.name, {
+  let unreadable = 0;
+  const view = lessonView(lesson, place.topic.name, {
     sourceTitle: (id) => place.sources.find((s) => s.materialId === id)?.title ?? SOURCE_FALLBACK,
     definition: (term) => terms.find((t) => t.term === term)?.definition ?? '',
     lessonTitle: (id) => book.list().find((l) => l.id === id && l.status === 'ready')?.title,
+    unreadablePicture: () => unreadable++,
   });
+  if (unreadable)
+    deps.logger.warn('storage', 'lesson.pictureUnreadable', {
+      kid: kidId,
+      correlationId: lesson.id,
+      count: unreadable,
+    });
+  return view;
 }

@@ -132,6 +132,7 @@ async function decideLesson(
     id: deps.ids.newId('ls'),
     subject: job.state.subjectId,
     topicId,
+    objective: lesson.request.objective,
     ...(lesson.request.focus ? { focus: lesson.request.focus } : {}),
     jobId: job.state.id,
     created: deps.clock.now(),

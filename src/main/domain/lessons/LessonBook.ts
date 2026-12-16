@@ -89,6 +89,16 @@ export class LessonBook extends Entity {
     return true;
   }
 
+  withdrawCiting(materialId: string): string[] {
+    const cites = (l: LessonProps) =>
+      l.mainSource.materialId === materialId ||
+      l.blocks.some((b) => 'source' in b && b.source.materialId === materialId);
+    return this.#lessons
+      .filter((l) => l.status === 'ready' && cites(l))
+      .map((l) => l.id)
+      .filter((id) => this.withdraw(id));
+  }
+
   // Why the open question only: the next part unlocks after a right answer, so no question can be skipped.
   answer(lessonId: string, block: number, correct: boolean): void {
     const lesson = this.#lessons.find((l) => l.id === lessonId && l.status === 'ready');
