@@ -31,4 +31,21 @@ export interface LessonFinished extends DomainEvent {
   title: string;
 }
 
-export type LessonEvent = LessonReady | LessonWithdrawn | LessonAnswered | LessonFinished;
+export interface ReferenceUpdated extends DomainEvent {
+  type: 'ReferenceUpdated';
+  referenceId: string;
+  topicId: string;
+  title: string;
+  version: number;
+  by: LessonApprover;
+}
+
+export interface ReferenceWithdrawn extends DomainEvent {
+  type: 'ReferenceWithdrawn';
+  referenceId: string;
+  topicId: string;
+  title: string;
+}
+
+export type LessonEvent =
+  LessonReady | LessonWithdrawn | LessonAnswered | LessonFinished | ReferenceUpdated | ReferenceWithdrawn;

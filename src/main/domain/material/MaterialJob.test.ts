@@ -235,3 +235,39 @@ test('a lesson job waits with its draft, then keeps its lesson and whether the p
   assert.ok(!job.notice());
   assert.deepEqual(job.state.lesson?.lessonId, 'l1');
 });
+
+test('a reference job waits with its draft, then keeps its sheet and whether the parents saw it', () => {
+  const draft = {
+    title: 'Brüche',
+    mainSource: { materialId: 'm1', label: 'Buch' },
+    blocks: [],
+    missing: [],
+    dropped: 0,
+  };
+  const job = MaterialJob.queue<Job>(
+    'k1',
+    {
+      id: 'j2',
+      kind: 'reference',
+      file: '',
+      subjectId: 'ma',
+      subject: 'Mathe',
+      topicId: 'tp-1',
+      title: 'Spickzettel',
+      status: 'running',
+      created: '2026-12-16',
+      reference: { request: { reason: 'neu' }, lessonIds: ['l1'] },
+    },
+    'inbox',
+  );
+  job.startRun('2026-12-16T08:00:00Z');
+  assert.ok(!job.lessonDrafted({ ...draft, objective: '', purpose: '', afterwards: '' }, '2026-12-16T08:01:00Z'));
+  assert.ok(job.referenceDrafted(draft, '2026-12-16T08:05:00Z'));
+  assert.equal(job.state.status, 'waiting');
+  assert.equal(job.state.timing?.kind, 'reference');
+  job.approve('parents');
+  job.referenceApproved('rf-1', false);
+  assert.ok(job.notice());
+  assert.ok(!job.notice());
+  assert.equal(job.state.reference?.referenceId, 'rf-1');
+});

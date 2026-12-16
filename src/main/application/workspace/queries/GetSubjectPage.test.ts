@@ -61,3 +61,22 @@ test("the kid gets the workspace of a subject without the password: no replaced 
   assert.deepEqual(view.finds, []);
   await assert.rejects(w.as('kid').send(GetSubjectPageQuery, { kidId: KID, subjectId: 'xx' }), /Fach gibt es nicht/);
 });
+
+test('during a mock exam the subject page holds no glossary and says why', async () => {
+  const w = ibisWorld();
+  w.workspace.glossary.files.set(KID, [
+    {
+      id: 'gl-1',
+      subject: 'fr',
+      term: 'Term A',
+      definition: 'Definition A',
+      avoid: [],
+      evidence: 'Source A',
+      created: TODAY,
+      updated: TODAY,
+    },
+  ]);
+  w.practices.memory.set(`${KID}/alone`, { isDone: false, info: { mode: 'test' } } as never);
+  const view = await w.as('kid').send(GetSubjectPageQuery, { kidId: KID, subjectId: 'fr' });
+  assert.deepEqual([view.mockExam, view.glossary], [true, []]);
+});

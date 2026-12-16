@@ -10,6 +10,7 @@ export type ClaudeCallKind =
   | 'sourceSearch'
   | 'representation'
   | 'lesson'
+  | 'reference'
   | 'test';
 
 export type ClaudeEffort = 'low' | 'medium' | 'high';

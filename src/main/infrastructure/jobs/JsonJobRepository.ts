@@ -89,7 +89,30 @@ function normalizeLesson(j: Job): void {
   if (j.lesson.draft !== undefined && !isLessonDraft(j.lesson.draft)) delete j.lesson.draft;
 }
 
-// Why drop instead of fail: a broken run, timing, find, search or lesson only loses that part, never the job.
+const isReferenceDraft = (draft: unknown) =>
+  isFields(draft) &&
+  typeof draft.title === 'string' &&
+  Array.isArray(draft.missing) &&
+  validLessonBlocks(draft.blocks) &&
+  isFields(draft.mainSource) &&
+  typeof draft.mainSource.materialId === 'string' &&
+  typeof draft.mainSource.label === 'string';
+
+const isReferenceRequest = (request: unknown) =>
+  isFields(request) &&
+  typeof request.reason === 'string' &&
+  (request.focus === undefined || typeof request.focus === 'string');
+
+function normalizeReference(j: Job): void {
+  if (j.reference === undefined) return;
+  if (!isFields(j.reference) || !isReferenceRequest(j.reference.request)) return void delete j.reference;
+  const lessonIds: unknown = j.reference.lessonIds;
+  j.reference.lessonIds = Array.isArray(lessonIds) ? lessonIds.filter((id) => typeof id === 'string') : [];
+  if (j.reference.draft !== undefined && !isReferenceDraft(j.reference.draft)) delete j.reference.draft;
+  if (j.reference.restart !== undefined && j.reference.restart !== true) delete j.reference.restart;
+}
+
+// Why drop instead of fail: a broken run, timing, find, search, lesson or sheet only loses that part, never the job.
 function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
   if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.created !== 'string') return null;
@@ -100,6 +123,7 @@ function normalizeJob(job: unknown): Job | null {
   if (j.find !== undefined && !isFind(j.find)) delete j.find;
   if (j.search !== undefined && !isSearch(j.search)) delete j.search;
   normalizeLesson(j);
+  normalizeReference(j);
   return j;
 }
 

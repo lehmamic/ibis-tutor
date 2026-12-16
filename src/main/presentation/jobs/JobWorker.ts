@@ -14,7 +14,9 @@ import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMateri
 import { GetRevisionPromptQuery } from '../../application/jobs/queries/GetRevisionPrompt.ts';
 import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
 import { RecordLessonDraftCommand } from '../../application/lessons/commands/RecordLessonDraft.ts';
+import { RecordReferenceDraftCommand } from '../../application/lessons/commands/RecordReferenceDraft.ts';
 import { GetLessonPromptQuery } from '../../application/lessons/queries/GetLessonPrompt.ts';
+import { GetReferencePromptQuery } from '../../application/lessons/queries/GetReferencePrompt.ts';
 import { RecordSourceFindsCommand } from '../../application/sources/commands/RecordSourceFinds.ts';
 import { GetSourceSearchPromptQuery } from '../../application/sources/queries/GetSourceSearchPrompt.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
@@ -38,6 +40,7 @@ export type JobWorkerDeps = {
     | 'reviseRepresentation'
     | 'searchSources'
     | 'writeLesson'
+    | 'writeReference'
   >;
   kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
@@ -48,7 +51,8 @@ type Outcome =
   | { error: string }
   | { checked: boolean }
   | { finds: ClaudeData }
-  | { lesson: ClaudeData };
+  | { lesson: ClaudeData }
+  | { reference: ClaudeData };
 
 type Ending = JobEnd['outcome'] | null;
 
@@ -207,6 +211,10 @@ export class JobWorker implements IJobs {
         const prompt = await mediator.send(GetLessonPromptQuery, ids);
         return { lesson: await work.writeLesson(kidId, job, prompt, running.listener) };
       }
+      if (job.kind === 'reference') {
+        const prompt = await mediator.send(GetReferencePromptQuery, ids);
+        return { reference: await work.writeReference(kidId, job, prompt, running.listener) };
+      }
       if (job.kind === 'material') {
         const material = await mediator.send(GetMaterialPromptQuery, ids);
         return await work.readMaterial(kidId, job, material, running.listener);
@@ -239,7 +247,9 @@ export class JobWorker implements IJobs {
       recorded =
         'lesson' in outcome
           ? await mediator.send(RecordLessonDraftCommand, { ...ids, answer: outcome.lesson })
-          : await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
+          : 'reference' in outcome
+            ? await mediator.send(RecordReferenceDraftCommand, { ...ids, answer: outcome.reference })
+            : await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
     } catch (e) {
       if (!(e instanceof KidError))
         this.deps.logger.error('jobs', 'job.result.notSaved', { kid: kidId, correlationId: job.id }, e);

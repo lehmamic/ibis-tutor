@@ -47,3 +47,11 @@ test('the kid never gets the draft of a lesson job, the parents do', () => {
   assert.deepEqual(jobForViewer(job, KID).lesson, { request: { objective: 'Ziel', reason: 'neu' }, lessonId: 'l-1' });
   assert.equal(jobForViewer(job, PARENTS).lesson?.draft, draft);
 });
+
+test('the kid never gets the draft of a sheet job, the parents do', () => {
+  const draft = { title: 'Die Familie', blocks: [], missing: [], dropped: 0 } as never;
+  const reference = { request: { reason: 'neu' }, lessonIds: [], draft };
+  const job = sourceJob('job-6', { kind: 'reference', status: 'waiting', find: undefined, reference });
+  assert.deepEqual(jobForViewer(job, KID).reference, { request: { reason: 'neu' }, lessonIds: [] });
+  assert.equal(jobForViewer(job, PARENTS).reference?.draft, draft);
+});

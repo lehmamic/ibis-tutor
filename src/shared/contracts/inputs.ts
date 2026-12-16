@@ -28,6 +28,7 @@ export const IBIS_PAGES = [
   'subject',
   'topic',
   'glossary',
+  'reference',
 ] as const;
 
 export type IbisPage = (typeof IBIS_PAGES)[number];

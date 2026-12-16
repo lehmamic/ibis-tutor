@@ -182,6 +182,8 @@ const TO_IBIS: Record<string, string> = {
   material: 'material',
   subjects: 'subjects',
   lesson: 'subjects',
+  reference: 'subjects',
+  glossary: 'subjects',
 };
 const FROM_IBIS: Record<string, string> = {
   today: 'overview',
@@ -190,10 +192,12 @@ const FROM_IBIS: Record<string, string> = {
   material: 'material',
   subjects: 'subjects',
 };
-const routeFromIbis = (page: string, target?: IbisPageTarget) =>
-  target
-    ? ['subjects', target.subjectId, ...(page === 'topic' && target.topicId ? [target.topicId] : [])].join('/')
-    : FROM_IBIS[page] || 'overview';
+function routeFromIbis(page: string, target?: IbisPageTarget): string {
+  if (!target) return FROM_IBIS[page] || 'overview';
+  if (page === 'reference' && target.topicId) return `reference/${target.topicId}`;
+  if (page === 'glossary') return `glossary/${target.subjectId}`;
+  return ['subjects', target.subjectId, ...(page === 'topic' && target.topicId ? [target.topicId] : [])].join('/');
+}
 export const ibisPageName = (page: string) => TO_IBIS[page] || 'today';
 
 export const IbisContext = createContext<IbisView | null>(null);

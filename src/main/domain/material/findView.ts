@@ -21,6 +21,13 @@ function lessonFor(job: Pick<Job, 'lesson'>, viewer: Viewer): Job['lesson'] {
   return withoutDraft;
 }
 
+// Why without the draft: the kid sees a sheet only once it is approved, on the reference page.
+function referenceFor(job: Pick<Job, 'reference'>, viewer: Viewer): Job['reference'] {
+  if (!job.reference || viewer.parents) return job.reference;
+  const { draft: _beforeApproval, ...withoutDraft } = job.reference;
+  return withoutDraft;
+}
+
 export function jobForViewer<J extends Job>(
   job: J,
   viewer: Viewer,
@@ -29,9 +36,11 @@ export function jobForViewer<J extends Job>(
   const find = findFor(job, viewer);
   const shownSearch = search && !viewer.parents ? { gap: search.gap } : search;
   const lesson = lessonFor(job, viewer);
+  const reference = referenceFor(job, viewer);
   return {
     ...rest,
     ...(lesson ? { lesson } : {}),
+    ...(reference ? { reference } : {}),
     ...(shownSearch ? { search: shownSearch } : {}),
     ...(find ? { find } : {}),
   };

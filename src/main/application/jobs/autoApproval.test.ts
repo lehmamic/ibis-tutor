@@ -13,12 +13,16 @@ const modeOf = (adults: boolean): IAppMode => ({
   knownAdultProfile: async () => (adults ? 'me' : null),
 });
 const setting = (approval: 'review' | 'direct') => ({ lessonApproval: () => approval });
-const KINDS: JobKind[] = ['material', 'source', 'representation', 'exercises', 'lesson'];
+const KINDS: JobKind[] = ['material', 'source', 'representation', 'exercises', 'lesson', 'reference'];
 
-test('in the kids mode only lessons can skip the parents, and only when they chose «Direkt zeigen»', () => {
+test('in the kids mode only lessons and sheets can skip the parents, and only when they chose «Direkt zeigen»', () => {
   for (const kind of KINDS) assert.equal(autoApproves(modeOf(false), 'kim', kind, setting('review')), false, kind);
   for (const kind of KINDS)
-    assert.equal(autoApproves(modeOf(false), 'kim', kind, setting('direct')), kind === 'lesson', kind);
+    assert.equal(
+      autoApproves(modeOf(false), 'kim', kind, setting('direct')),
+      kind === 'lesson' || kind === 'reference',
+      kind,
+    );
 });
 
 test("in the adults mode the adult's own material, finds and lessons are taken over", () => {

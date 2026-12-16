@@ -13,14 +13,15 @@ export type JobActions = {
   withdraw: boolean;
 };
 
-type JobState = Pick<Job, 'kind' | 'status' | 'materialId' | 'lesson'>;
+type JobState = Pick<Job, 'kind' | 'status' | 'materialId' | 'lesson' | 'reference'>;
 
 // Why adults differ: they approve nothing by hand; what Claude makes is taken over, so they only see what failed.
 export function jobActions(job: JobState, adults: boolean): JobActions {
   const ownSheet = job.kind === 'worksheet-check';
   const waiting = job.status === 'waiting';
-  // Why: a lesson the app showed directly stays in the parents' inbox until they saw it, and they can withdraw it.
-  const unseen = job.kind === 'lesson' && job.status === 'approved' && job.lesson?.noticed === false;
+  // Why: a lesson or sheet the app showed directly stays in the parents' inbox until they saw or withdrew it.
+  const shown = job.kind === 'lesson' ? job.lesson : job.kind === 'reference' ? job.reference : undefined;
+  const unseen = job.status === 'approved' && shown?.noticed === false;
   return {
     correct: !!job.materialId && (adults ? job.status === 'approved' : waiting),
     // Why not a sheet check: the returned sheet waits for the check and has no way back from a cancelled one.

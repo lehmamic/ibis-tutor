@@ -439,6 +439,7 @@ export function ibisWorld() {
         w.content.repository,
         ...workspaceParticipants(workspace),
         w.lessons,
+        w.references,
         w.jobs,
         ws.files,
         ws.worksheets,

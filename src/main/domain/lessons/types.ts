@@ -85,3 +85,44 @@ export type LessonProps = LessonDraft & {
 export type LessonsFile = LessonProps[];
 
 export type JobLesson = { request: LessonRequest; draft?: LessonDraft; lessonId?: string; noticed?: boolean };
+
+export type ReferenceBlock = Exclude<LessonBlock, QuestionBlock>;
+
+export type ReferenceRequest = { reason: string; focus?: string };
+
+export type ReferenceDraft = {
+  title: string;
+  mainSource: MainSource;
+  blocks: ReferenceBlock[];
+  missing: MissingBlock[];
+  dropped: number;
+};
+
+export type ReferenceVersion = ReferenceDraft & {
+  version: number;
+  jobId: string;
+  created: string;
+  by: LessonApprover;
+  lessonIds: string[];
+};
+
+export type ReferenceStatus = 'ready' | 'withdrawn';
+
+export type ReferenceProps = {
+  id: string;
+  subject: string;
+  topicId: string;
+  status: ReferenceStatus;
+  versions: ReferenceVersion[];
+};
+
+export type ReferencesFile = ReferenceProps[];
+
+export type JobReference = {
+  request: ReferenceRequest;
+  lessonIds: string[];
+  draft?: ReferenceDraft;
+  referenceId?: string;
+  noticed?: boolean;
+  restart?: true;
+};

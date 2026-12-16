@@ -5,6 +5,7 @@ import type { MaterialDeps } from './MaterialDeps.ts';
 export async function withdrawEntry(deps: MaterialDeps, kidId: string, entry: MaterialEntry): Promise<void> {
   (await deps.content.load(kidId)).removeMaterial(entry.file.id);
   (await deps.lessons.load(kidId)).withdrawCiting(entry.file.id);
+  (await deps.references.load(kidId)).withdrawCiting(entry.file.id);
   entry.withdraw();
   if (entry.job) {
     (await deps.library.load(kidId)).decide(entry.job.state.id, false);

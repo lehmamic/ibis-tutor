@@ -2,7 +2,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { sameTopic } from '../../domain/topics/scope.ts';
-import { DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
+import { canonical, DEFAULT_TOPIC } from '../../domain/topics/Topic.ts';
 import { SUBJECT_PALETTE } from '../subjects/palette.ts';
 import { leaveTopic } from '../topics/leaveTopic.ts';
 import type { JobDeps } from './JobDeps.ts';
@@ -33,6 +33,7 @@ export async function decideJob(
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
   if (job.kind === 'lesson') return decideLesson(deps, kidId, job, approve, decision.auto ?? false);
+  if (job.kind === 'reference') return decideReference(deps, kidId, job, approve, decision.auto ?? false);
   const library = await deps.library.load(kidId);
   if (job.kind === 'representation') return decideRevision(deps, kidId, job, approve);
   const book = await deps.topics.load(kidId);
@@ -111,6 +112,8 @@ async function decideRevision(deps: JobDeps, kidId: string, job: MaterialJob<Job
   return true;
 }
 
+const approverOf = (deps: JobDeps, auto: boolean) => (!auto ? 'parents' : deps.mode.isAdults() ? 'learner' : 'app');
+
 // Why «app» in the kids mode: the parents chose «Direkt zeigen», so the lesson waits in their inbox «zur Kenntnis».
 async function decideLesson(
   deps: JobDeps,
@@ -126,7 +129,7 @@ async function decideLesson(
     return true;
   }
   const topicId = (await deps.topics.read(kidId)).canonical(job.state.topicId)?.id ?? job.state.topicId ?? '';
-  const by = !auto ? 'parents' : deps.mode.isAdults() ? 'learner' : 'app';
+  const by = approverOf(deps, auto);
   const made = (await deps.lessons.load(kidId)).add({
     ...lesson.draft,
     id: deps.ids.newId('ls'),
@@ -140,6 +143,48 @@ async function decideLesson(
   });
   job.approve(by === 'parents' ? 'parents' : 'learner');
   job.lessonApproved(made.id, by !== 'app');
+  await deps.jobs.save(job);
+  return true;
+}
+
+// Why the same approval as a lesson: a sheet is built the same way, only from approved sources and app blocks.
+async function decideReference(
+  deps: JobDeps,
+  kidId: string,
+  job: MaterialJob<Job>,
+  approve: boolean,
+  auto: boolean,
+): Promise<boolean> {
+  const reference = job.state.reference;
+  if (!approve || !reference?.draft) {
+    job.reject();
+    await deps.jobs.save(job);
+    return true;
+  }
+  const topics = (await deps.topics.read(kidId)).list();
+  const topicId = canonical(topics, job.state.topicId)?.id ?? job.state.topicId ?? '';
+  const by = approverOf(deps, auto);
+  const made = (await deps.references.load(kidId)).addVersion(
+    {
+      id: deps.ids.newId('rf'),
+      subject: job.state.subjectId,
+      topicId,
+      draft: reference.draft,
+      jobId: job.state.id,
+      created: deps.clock.now(),
+      by,
+      lessonIds: reference.lessonIds,
+      restart: reference.restart ?? false,
+    },
+    (id) => sameTopic(topics, id, topicId),
+  );
+  if (!made) {
+    job.reject();
+    await deps.jobs.save(job);
+    return true;
+  }
+  job.approve(by === 'parents' ? 'parents' : 'learner');
+  job.referenceApproved(made.id, by !== 'app');
   await deps.jobs.save(job);
   return true;
 }

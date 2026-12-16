@@ -100,3 +100,65 @@ export type LessonListItem = {
 export type LessonFeedback = { correct: boolean; explain?: string; open: number | null };
 
 export type LessonApproval = 'review' | 'direct';
+
+export type ReferenceBlock = Exclude<LessonBlock, { type: 'question' }>;
+
+export type ReferenceDraft = {
+  title: string;
+  mainSource: MainSource;
+  blocks: ReferenceBlock[];
+  missing: MissingBlock[];
+  dropped: number;
+};
+
+export type ReferenceVersion = ReferenceDraft & {
+  version: number;
+  jobId: string;
+  created: string;
+  by: 'parents' | 'learner' | 'app';
+  lessonIds: string[];
+};
+
+export type Reference = {
+  id: string;
+  subject: string;
+  topicId: string;
+  status: 'ready' | 'withdrawn';
+  versions: ReferenceVersion[];
+};
+
+export type ReferenceBlockView = Exclude<LessonBlockView, { type: 'question' }>;
+
+export type ReferenceVersionItem = { version: number; title: string; created: string; by: ReferenceVersion['by'] };
+
+export type ReferenceView = {
+  id: string;
+  subjectId: string;
+  subject: string;
+  topicId: string;
+  topic: string;
+  title: string;
+  mainSource: string;
+  version: number;
+  latest: number;
+  created: string;
+  blocks: ReferenceBlockView[];
+};
+
+export type ReferenceListItem = {
+  id?: string;
+  topicId: string;
+  topic: string;
+  status: Reference['status'] | null;
+  pending: Exclude<LessonStatusView, 'ready'> | null;
+  title: string;
+  version?: number;
+  versions: ReferenceVersionItem[];
+  missing: MissingBlock[];
+};
+
+export type ReferenceList = { mockExam: boolean; items: ReferenceListItem[] };
+
+export type GlossaryEntryView = { term: string; definition: string };
+
+export type GlossaryPageView = { subjectId: string; subject: string; terms: GlossaryEntryView[] };

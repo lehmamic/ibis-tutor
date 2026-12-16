@@ -13,6 +13,7 @@ import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { IReferenceRepository } from '../abstractions/IReferenceRepository.ts';
 import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -42,6 +43,7 @@ export type JobDeps = {
   methods: MethodToolbox;
   sources: ISourceNotesRepository;
   lessons: ILessonRepository;
+  references: IReferenceRepository;
   settings: Pick<ISettings, 'lessonApproval'>;
   mode: IAppMode;
   clock: IClock;

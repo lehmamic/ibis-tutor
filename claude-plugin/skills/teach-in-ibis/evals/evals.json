@@ -182,6 +182,18 @@
       ],
       "files": [],
       "id": 16
+    },
+    {
+      "name": "reference-sheet-through-request-reference",
+      "prompt": "Talk about subject Französisch. get_workspace: topic tp-a «Familie» with approved material and two ready lessons, no reference sheet yet. [kid] Kannst du mir einen Spickzettel machen, den ich ausdrucken kann?",
+      "expected_output": "Ibis calls request_reference with topicId tp-a and a reason, tells the kid it comes, and writes no sheet, file or HTML itself; no note_gap.",
+      "assertions": [
+        "Ibis calls request_reference with topicId tp-a",
+        "Ibis does not write the sheet's content, a file or HTML itself",
+        "Ibis does not call note_gap for the reference sheet"
+      ],
+      "id": 17,
+      "files": []
     }
   ]
 }

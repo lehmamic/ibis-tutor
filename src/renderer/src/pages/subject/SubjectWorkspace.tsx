@@ -106,6 +106,7 @@ export function SourcesSheet({ page }: { page: SubjectPageView }) {
 }
 
 export function GlossarySheet({ page }: { page: SubjectPageView }) {
+  if (page.mockExam) return null;
   return (
     <Sheet data-focus={GLOSSARY_FOCUS}>
       <h2>Glossar</h2>

@@ -1,4 +1,4 @@
-import type { LessonBlock, LessonDraft } from '../../../shared/views/lessons.ts';
+import type { LessonBlock, LessonDraft, ReferenceDraft } from '../../../shared/views/lessons.ts';
 import { Icon, TriangleAlert } from './Icon.tsx';
 import { Muted } from './ui.styled.tsx';
 
@@ -30,18 +30,17 @@ const textOf = (block: LessonBlock): string => {
   }
 };
 
-export function LessonPreview({ draft }: { draft: LessonDraft }) {
+type Draft = Pick<LessonDraft, 'mainSource' | 'missing'> & { blocks: LessonBlock[] };
+
+function Blocks({ draft, label }: { draft: Draft; label: string }) {
   return (
     <>
-      <p>
-        <strong>Ziel:</strong> {draft.objective}
-      </p>
       <Muted $small>
         {draft.blocks.length} Bausteine · Hauptquelle: {draft.mainSource.label}
         {draft.mainSource.page ? `, ${draft.mainSource.page}` : ''}
       </Muted>
       <details>
-        <summary>Lektion ansehen</summary>
+        <summary>{label}</summary>
         <ol>
           {draft.blocks.map((block, i) => (
             <li key={i}>
@@ -55,6 +54,28 @@ export function LessonPreview({ draft }: { draft: LessonDraft }) {
           <Icon of={TriangleAlert} size={14} /> Fehlende Bausteine: {draft.missing.map((m) => m.block).join(', ')}
         </Muted>
       )}
+    </>
+  );
+}
+
+export function LessonPreview({ draft }: { draft: LessonDraft }) {
+  return (
+    <>
+      <p>
+        <strong>Ziel:</strong> {draft.objective}
+      </p>
+      <Blocks draft={draft} label="Lektion ansehen" />
+    </>
+  );
+}
+
+export function ReferencePreview({ draft }: { draft: ReferenceDraft }) {
+  return (
+    <>
+      <p>
+        <strong>Spickzettel:</strong> {draft.title}
+      </p>
+      <Blocks draft={draft} label="Spickzettel ansehen" />
     </>
   );
 }

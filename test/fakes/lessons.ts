@@ -5,10 +5,12 @@ import { ApproveJobCommand, ApproveJobCommandHandler } from '../../src/main/appl
 import { DecideJobCommand, DecideJobCommandHandler } from '../../src/main/application/jobs/commands/DecideJob.ts';
 import type { LessonDeps } from '../../src/main/application/lessons/LessonDeps.ts';
 import type { NewLesson } from '../../src/main/domain/lessons/LessonBook.ts';
+import type { ReferenceProps } from '../../src/main/domain/lessons/types.ts';
 import type { Job } from '../../src/main/domain/material/types.ts';
 import { lessonEventHandlers, lessonHandlers } from '../../src/main/presentation/handlers/lessonHandlers.ts';
 import type { IbisTarget } from '../../src/shared/contracts/inputs.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
+import type { GlossaryPageView, ReferenceView } from '../../src/shared/views/lessons.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { MemoryLogger } from './MemoryLogger.ts';
 import { practiceWorld } from './practice.ts';
@@ -73,13 +75,34 @@ export class FakeTalk {
   }
 }
 
+export class FakeSheetPrinter {
+  readonly printed: (ReferenceView | GlossaryPageView)[] = [];
+
+  async printReference(_kidId: string, sheet: ReferenceView): Promise<string> {
+    this.printed.push(sheet);
+    return `/prints/spickzettel-${sheet.topicId}.pdf`;
+  }
+
+  async printGlossary(_kidId: string, glossary: GlossaryPageView): Promise<string> {
+    this.printed.push(glossary);
+    return `/prints/glossar-${glossary.subjectId}.pdf`;
+  }
+}
+
 export function lessonDeps(
   w: ReturnType<typeof practiceWorld>,
   talk = new FakeTalk(),
   logger = new MemoryLogger(),
+  printer = new FakeSheetPrinter(),
+  opened: string[] = [],
 ): LessonDeps {
   return {
     lessons: w.lessons,
+    references: w.references,
+    practices: w.practices,
+    printer,
+    opener: { open: (file) => opened.push(file) },
+    afterCommit: { run: async (_kidId, step) => void (await step()) },
     jobs: w.jobs,
     topics: w.topics,
     subjects: w.subjects,
@@ -92,6 +115,7 @@ export function lessonDeps(
     content: w.content.repository,
     sessions: w.sessions,
     ibis: { talk: () => talk as never },
+    actor: w.actor,
     logger,
     clock: w.deps.clock,
     ids: w.deps.ids,
@@ -119,7 +143,9 @@ export function lessonWorld() {
   } as Profile);
   const talk = new FakeTalk();
   const logger = new MemoryLogger();
-  const deps = lessonDeps(w, talk, logger);
+  const printer = new FakeSheetPrinter();
+  const opened: string[] = [];
+  const deps = lessonDeps(w, talk, logger, printer, opened);
   const events = new RecordingEventLog();
   const mediator: Mediator = createMediator(
     [
@@ -139,6 +165,7 @@ export function lessonWorld() {
         w.content.repository,
         ...workspaceParticipants(w.workspace),
         w.lessons,
+        w.references,
         w.jobs,
       ],
       events,
@@ -148,5 +175,39 @@ export function lessonWorld() {
   const raised = () => events.written.flatMap((e) => e.events);
   const job = (id: string) => w.jobs.files.get(id) as Job;
   const lessonJobs = () => [...w.jobs.files.values()].filter((j) => j.kind === 'lesson');
-  return { ...w, deps, talk, logger, mediator, events, raised, job, lessonJobs };
+  const referenceJobs = () => [...w.jobs.files.values()].filter((j) => j.kind === 'reference');
+  return { ...w, deps, talk, logger, mediator, events, raised, job, lessonJobs, referenceJobs, printer, opened };
 }
+
+export const referenceAnswer = (over: Record<string, unknown> = {}) => ({
+  title: 'Die Familie',
+  mainSource: { materialId: 'm-1', page: 'S. 72' },
+  blocks: [
+    { type: 'rule', text: 'Merke: la für weiblich, le für männlich.', source: LESSON_SOURCE },
+    { type: 'text', text: 'La mère ist die Mutter.', source: LESSON_SOURCE },
+  ],
+  ...over,
+});
+
+export const readySheet = (over: Partial<ReferenceProps> = {}, versions = 1): ReferenceProps => ({
+  id: 'rf-1',
+  subject: 'fr',
+  topicId: 'tp-a',
+  status: 'ready',
+  versions: Array.from({ length: versions }, (_, i) => ({
+    title: i ? `Die Familie ${i + 1}` : 'Die Familie',
+    mainSource: { ...LESSON_SOURCE, label: 'dis donc!' },
+    blocks: [{ type: 'rule', text: `Merksatz ${i + 1}`, source: LESSON_SOURCE }],
+    missing: [],
+    dropped: 0,
+    version: i + 1,
+    jobId: `job-r${i + 1}`,
+    created: `${TODAY}T0${i + 1}:00:00.000Z`,
+    by: 'parents',
+    lessonIds: [],
+  })),
+  ...over,
+});
+
+export const mockExam = (w: ReturnType<typeof lessonWorld>) =>
+  w.practices.memory.set(`${KID}/ibis`, { isDone: false, info: { mode: 'test' } } as never);

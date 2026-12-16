@@ -204,3 +204,15 @@ test('Ibis hears when a lesson is ready, withdrawn, answered and finished', () =
   assert.equal(texts[3], 'Kid answered question 2 of lesson ls-1 wrong.');
   assert.match(texts[4]!, /finished lesson.*Practise the topic next/);
 });
+
+test('Ibis hears when a reference sheet gets a new version or is withdrawn', () => {
+  const sheet = { referenceId: 'rf-1', topicId: 'tp-a', title: 'Die Familie' };
+  const texts = [
+    eventText({ type: 'ReferenceUpdated', ...sheet, version: 2, by: 'app' } as LessonEvent),
+    eventText({ type: 'ReferenceUpdated', ...sheet, version: 1, by: 'parents' } as LessonEvent),
+    eventText({ type: 'ReferenceWithdrawn', ...sheet } as LessonEvent),
+  ];
+  assert.match(texts[0]!, /Version 2 .*«Die Familie».*shown directly.*open_page reference/);
+  assert.doesNotMatch(texts[1]!, /shown directly/);
+  assert.match(texts[2]!, /withdrawn/);
+});

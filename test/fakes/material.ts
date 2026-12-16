@@ -42,6 +42,7 @@ import { FileMaterialStore } from '../../src/main/infrastructure/material/FileMa
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonLessonRepository } from '../../src/main/infrastructure/persistence/JsonLessonRepository.ts';
+import { JsonReferenceRepository } from '../../src/main/infrastructure/persistence/JsonReferenceRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
 import { readKidFile, writeKidFile } from '../../src/main/infrastructure/persistence/storage.ts';
@@ -71,6 +72,7 @@ function readDeps(): MaterialDeps {
     topics: new JsonTopicRepository(),
     content: new JsonContentRepository(),
     lessons: new JsonLessonRepository(),
+    references: new JsonReferenceRepository(),
     worksheets: new JsonWorksheetRepository(),
     practices: runningPractices,
     goals: new JsonGoalRepository(),
@@ -112,6 +114,7 @@ function mediator(
   const sessions = new JsonSessionRepository();
   const worksheets = new JsonWorksheetRepository();
   const lessons = new JsonLessonRepository();
+  const references = new JsonReferenceRepository();
   const materialFiles = new FileMaterialStore();
   const library = new JsonRepresentationLibrary();
   const deps: MaterialDeps = {
@@ -124,6 +127,7 @@ function mediator(
     topics,
     content,
     lessons,
+    references,
     worksheets,
     practices: runningPractices,
     goals,
@@ -152,7 +156,19 @@ function mediator(
       actor,
       folder: { missing: false, moving: false },
       locks: new StorageLockManager(),
-      participants: [library, subjects, topics, goals, materialFiles, materials, content, lessons, jobs, worksheets],
+      participants: [
+        library,
+        subjects,
+        topics,
+        goals,
+        materialFiles,
+        materials,
+        content,
+        lessons,
+        references,
+        jobs,
+        worksheets,
+      ],
       events: eventLog,
       eventHandlers: [
         new ContentFollowsTopicMerge(content, jobs),

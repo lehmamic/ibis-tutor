@@ -1,5 +1,5 @@
 import { Entity } from '../Entity.ts';
-import type { JobLesson, LessonDraft } from '../lessons/types.ts';
+import type { JobLesson, JobReference, LessonDraft, ReferenceDraft } from '../lessons/types.ts';
 import type { RepresentationApproved, RepresentationMismatchReported } from '../representations/events.ts';
 import type {
   ExercisesRequested,
@@ -60,6 +60,7 @@ export type JobProps = {
   find?: WebFind;
   found?: number;
   lesson?: JobLesson;
+  reference?: JobReference;
 };
 
 type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[]; mistakes?: unknown[] };
@@ -288,10 +289,29 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     lesson.noticed = noticed;
   }
 
+  referenceDrafted(draft: ReferenceDraft, now: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running' || this.kind !== 'reference' || !p.reference) return false;
+    this.#close('read', now);
+    p.status = 'waiting';
+    p.title = draft.title;
+    p.reference.draft = draft;
+    return true;
+  }
+
+  // Why noticed false: a sheet version the app showed directly stays in the parents' inbox «zur Kenntnis».
+  referenceApproved(referenceId: string, noticed: boolean): void {
+    const reference = this.#props.reference;
+    if (!reference) return;
+    reference.referenceId = referenceId;
+    reference.noticed = noticed;
+  }
+
   notice(): boolean {
-    const lesson = this.#props.lesson;
-    if (this.kind !== 'lesson' || !lesson || lesson.noticed !== false) return false;
-    lesson.noticed = true;
+    const shown =
+      this.kind === 'lesson' ? this.#props.lesson : this.kind === 'reference' ? this.#props.reference : null;
+    if (!shown || shown.noticed !== false) return false;
+    shown.noticed = true;
     return true;
   }
 

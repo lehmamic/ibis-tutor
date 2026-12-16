@@ -316,6 +316,7 @@ import { ClaudeWork } from '../infrastructure/jobs/ClaudeWork.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
+import { FileSheetPrinter } from '../infrastructure/lessons/FileSheetPrinter.ts';
 import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { FileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
@@ -326,6 +327,7 @@ import { JsonLearningRecordRepository } from '../infrastructure/persistence/Json
 import { JsonLessonRepository } from '../infrastructure/persistence/JsonLessonRepository.ts';
 import { JsonMissionRepository } from '../infrastructure/persistence/JsonMissionRepository.ts';
 import { JsonNoteRepository } from '../infrastructure/persistence/JsonNoteRepository.ts';
+import { JsonReferenceRepository } from '../infrastructure/persistence/JsonReferenceRepository.ts';
 import { JsonSelfRatingRepository } from '../infrastructure/persistence/JsonSelfRatingRepository.ts';
 import { JsonSourceNotesRepository } from '../infrastructure/persistence/JsonSourceNotesRepository.ts';
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
@@ -430,7 +432,7 @@ const screen: Shell = {
   pickFolder: () => shell.pickFolder(),
   saveFileAs: (name) => shell.saveFileAs(name),
   open: (file) => shell.open(file),
-  print: (html) => shell.print(html),
+  print: (html, options) => shell.print(html, options),
   captureWindow: () => shell.captureWindow(),
   osVersion: () => shell.osVersion(),
   copyImage: (png) => shell.copyImage(png),
@@ -508,6 +510,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const ratings = new JsonSelfRatingRepository();
   const worksheets = new JsonWorksheetRepository();
   const lessons = new JsonLessonRepository();
+  const references = new JsonReferenceRepository();
   const deps: GoalDeps = {
     goals,
     topics,
@@ -581,6 +584,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     methods,
     sources: sourceNotes,
     lessons,
+    references,
     settings: jsonSettings,
     mode: appMode,
     clock: systemClock,
@@ -652,6 +656,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     topics,
     content,
     lessons,
+    references,
     worksheets,
     practices: runningPractices,
     goals,
@@ -723,6 +728,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     materials,
     jobs,
     content,
+    practices: runningPractices,
     clock: systemClock,
     ids: idGenerator,
   };
@@ -740,8 +746,14 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     workspace: workspaceDeps,
     lessons,
   };
+  const sheetPrinter = new FileSheetPrinter(screen);
   const lessonDeps: LessonDeps = {
     lessons,
+    references,
+    practices: runningPractices,
+    printer: sheetPrinter,
+    opener: screen,
+    afterCommit,
     jobs,
     topics,
     subjects,
@@ -754,6 +766,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     content,
     sessions,
     ibis,
+    actor: actors,
     logger: appLogger,
     clock: systemClock,
     ids: idGenerator,
@@ -784,8 +797,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       notes,
       records,
       lessons,
+      references,
       materialFiles,
       worksheetFiles,
+      sheetPrinter,
       materials,
       jobs,
       worksheets,

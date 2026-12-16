@@ -1,5 +1,8 @@
+import type { IAfterCommit } from '../abstractions/IAfterCommit.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IContentRepository } from '../abstractions/IContentRepository.ts';
+import type { ICurrentActor } from '../abstractions/ICurrentActor.ts';
+import type { IFileOpener } from '../abstractions/IFiles.ts';
 import type { IGlossaryRepository } from '../abstractions/IGlossaryRepository.ts';
 import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
@@ -10,13 +13,21 @@ import type { ILogger } from '../abstractions/ILogger.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { IReferenceRepository } from '../abstractions/IReferenceRepository.ts';
+import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
+import type { ISheetPrinter } from '../abstractions/ISheetPrinter.ts';
 import type { ISourceNotesRepository } from '../abstractions/ISourceNotesRepository.ts';
 import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
 
 export type LessonDeps = {
   lessons: ILessonRepository;
+  references: IReferenceRepository;
+  practices: Pick<IRunningPractices, 'peek'>;
+  printer: ISheetPrinter;
+  opener: IFileOpener;
+  afterCommit: IAfterCommit;
   jobs: IJobRepository;
   topics: Pick<ITopicRepository, 'read' | 'current'>;
   subjects: Pick<ISubjectRepository, 'read' | 'current'>;
@@ -29,6 +40,7 @@ export type LessonDeps = {
   content: Pick<IContentRepository, 'read'>;
   sessions: Pick<ISessionRepository, 'recent' | 'added'>;
   ibis: Pick<IIbisSessions, 'talk'>;
+  actor: Pick<ICurrentActor, 'parentsPresent'>;
   logger: ILogger;
   clock: IClock;
   ids: IIdGenerator;

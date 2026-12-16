@@ -191,6 +191,7 @@ function world() {
         ws.worksheets,
         w.practices,
         w.lessons,
+        w.references,
         profiles,
       ],
       events,
@@ -309,6 +310,31 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
     readyLesson([])(made);
     made.w.actor.parentsOpen = true;
   },
+  'lessons/WithdrawReference': ({ w }) => {
+    w.references.files.set(KID, [
+      {
+        id: 'rf-1',
+        subject: 'fr',
+        topicId: 'tp-a',
+        status: 'ready',
+        versions: [
+          {
+            title: 'Die Familie',
+            mainSource: { materialId: 'm-1', label: 'dis donc!' },
+            blocks: [{ type: 'rule', text: 'Merke: la für weiblich.', source: { materialId: 'm-1' } }],
+            missing: [],
+            dropped: 0,
+            version: 1,
+            jobId: 'job-r',
+            created: '2026-12-16',
+            by: 'parents',
+            lessonIds: [],
+          },
+        ],
+      },
+    ]);
+    w.actor.parentsOpen = true;
+  },
   'practice/FinishPractice': async ({ mediator }: { mediator: Mediator }) => {
     await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
     await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
@@ -425,6 +451,10 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'lessons/RequestLesson': "Ibis' own action",
   'lessons/ShowLesson': "Ibis' own action",
   'lessons/RecordLessonDraft': 'step of a running job',
+  'lessons/RequestReference': "Ibis' own action",
+  'lessons/RecordReferenceDraft': 'step of a running job',
+  'lessons/PrintReference': 'no change',
+  'lessons/PrintGlossary': 'no change',
   'sources/AddMaterialLink': 'handed to a job',
   'sources/RequestSourceSearch': "Ibis' own action",
   'sources/RecordSourceFinds': 'step of a running job',
@@ -548,6 +578,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'lessons/AnswerLessonQuestion': { lessonId: 'ls-1', block: 1, answer: 'la mère' },
   'lessons/FinishLesson': { lessonId: 'ls-1' },
   'lessons/WithdrawLesson': { lessonId: 'ls-1' },
+  'lessons/WithdrawReference': { referenceId: 'rf-1' },
 };
 
 const commands = findUseCases(APPLICATION).filter((u) => u.kind === 'command');

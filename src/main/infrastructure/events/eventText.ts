@@ -157,6 +157,10 @@ export function eventText(event: DomainEvent): string | undefined {
       return `Kid answered question ${e.block} of lesson ${e.lessonId} ${e.correct ? 'right' : 'wrong'}.`;
     case 'LessonFinished':
       return `Kid finished lesson «${short(e.title)}» (${e.lessonId}, topic ${e.topicId}). Practise the topic next so it sticks.`;
+    case 'ReferenceUpdated':
+      return `Version ${e.version} of the reference sheet «${short(e.title)}» for topic ${e.topicId} is ready${e.by === 'app' ? ", shown directly by the parents' setting" : ''}. Offer it with open_page reference when the kid wants to look something up or print it.`;
+    case 'ReferenceWithdrawn':
+      return `The reference sheet «${short(e.title)}» of topic ${e.topicId} was withdrawn. Do not offer it until a new version is ready.`;
     default:
       return undefined;
   }

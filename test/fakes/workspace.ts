@@ -66,6 +66,7 @@ export function workspaceDeps(
     materials: w.content.materials,
     jobs: w.jobs,
     content: w.content.repository,
+    practices: w.practices,
     clock,
     ids: w.deps.ids,
   };

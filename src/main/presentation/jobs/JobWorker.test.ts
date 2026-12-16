@@ -37,6 +37,7 @@ type Work = Pick<
   | 'reviseRepresentation'
   | 'searchSources'
   | 'writeLesson'
+  | 'writeReference'
 >;
 const noWork: Work = {
   readMaterial: () => Promise.reject(new Error('no call expected')),
@@ -46,6 +47,7 @@ const noWork: Work = {
   reviseRepresentation: () => Promise.reject(new Error('no call expected')),
   searchSources: () => Promise.reject(new Error('no call expected')),
   writeLesson: () => Promise.reject(new Error('no call expected')),
+  writeReference: () => Promise.reject(new Error('no call expected')),
 };
 const kidsThere = { exists: async () => true };
 
@@ -445,4 +447,32 @@ test('a lesson the app cannot keep ends as a failed job', async () => {
   const refused = await lessonWorker(async () => ({}), new KidError('Die Lektion hat keine Frage.'));
   assert.deepEqual(refused.sent.at(-1), 'FailJob:job-l');
   assert.deepEqual(refused.ends.at(-1), { kind: 'lesson', outcome: 'failed' });
+});
+
+test('a reference job writes the sheet, records its draft and offers it for approval', async () => {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { RecordReferenceDraftCommand } = await import('../../application/lessons/commands/RecordReferenceDraft.ts');
+  const { GetReferencePromptQuery } = await import('../../application/lessons/queries/GetReferencePrompt.ts');
+  const sent: string[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { jobId?: string }) => {
+      sent.push(type.name + (type.name === 'ApproveJob' ? ':' + (input.jobId ?? '') : ''));
+      if (type === StartJobRunCommand)
+        return job('job-r', { kind: 'reference', reference: { request: { reason: 'neu' }, lessonIds: [] } });
+      if (type === GetReferencePromptQuery) return { subject: 'Mathe', topic: 'Brüche', math: true, sources: [] };
+      if (type === RecordReferenceDraftCommand) return true;
+      return false;
+    },
+  } as unknown as Mediator;
+  const work: Work = { ...noWork, writeReference: async () => ({ title: 'Brüche' }) };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger: new MemoryLogger() });
+  const ends: unknown[] = [];
+  await new Promise<void>((resolve) =>
+    worker.start('kim-reference', 'job-r', (end) => {
+      ends.push(end);
+      if (end) resolve();
+    }),
+  );
+  assert.deepEqual(sent, ['StartJobRun', 'GetReferencePrompt', 'RecordReferenceDraft', 'ApproveJob:job-r']);
+  assert.deepEqual(ends.at(-1), { kind: 'reference', outcome: 'done' });
 });

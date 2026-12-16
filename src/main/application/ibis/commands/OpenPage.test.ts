@@ -57,3 +57,11 @@ test('the input check refuses a subject page without its id before anything is r
   );
   assert.deepEqual(w.talk.pages, []);
 });
+
+test('Ibis opens the reference sheet of a topic, which needs a topicId', async () => {
+  const w = ibisWorld();
+  w.topics.topics.push(topic('tp-a', 'fr'), topic('tp-old', 'fr', { mergedInto: 'tp-a' }));
+  await w.tool(OpenPageCommand, { page: 'reference', topicId: 'tp-old' });
+  assert.deepEqual(w.talk.pages, [{ page: 'reference', target: { subjectId: 'fr', topicId: 'tp-a' } }]);
+  await assert.rejects(w.tool(OpenPageCommand, { page: 'reference', subjectId: 'fr' }), /reference needs a topicId/);
+});

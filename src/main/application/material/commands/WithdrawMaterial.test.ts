@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
-import { newLesson } from '../../../../../test/fakes/lessons.ts';
+import { newLesson, readySheet } from '../../../../../test/fakes/lessons.ts';
 import { materialMediator } from '../../../../../test/fakes/materials.ts';
 import { waitingJob } from '../../../../../test/fakes/practice.ts';
 import { WithdrawMaterialCommand } from './WithdrawMaterial.ts';
@@ -65,4 +65,21 @@ test('withdrawn material withdraws the lessons that cite it, and Ibis hears it',
     ],
   );
   assert.equal(raised().filter((t) => t === 'LessonWithdrawn').length, 1);
+});
+
+test('withdrawn material withdraws the sheets that cite it', async () => {
+  const { w, mw, mediator, raised } = materialMediator();
+  w.jobs.files.set('job-1', { ...waitingJob('job-1'), status: 'approved', topicId: 'tp-a' });
+  mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
+  w.references.files.set(KID, [readySheet({ id: 'rf-1' }), readySheet({ id: 'rf-2', topicId: 'tp-b', versions: [] })]);
+  w.actor.parentsOpen = true;
+  await mediator.send(WithdrawMaterialCommand, { kidId: KID, materialId: 'm-1' });
+  assert.deepEqual(
+    w.references.of(KID).map((r) => [r.id, r.status]),
+    [
+      ['rf-1', 'withdrawn'],
+      ['rf-2', 'ready'],
+    ],
+  );
+  assert.equal(raised().filter((t) => t === 'ReferenceWithdrawn').length, 1);
 });

@@ -38,6 +38,7 @@ import { Select } from '../components/Select.tsx';
 import { Meta } from '../components/StepCard.styled.tsx';
 import { TopicDetails } from '../components/TopicDetails.tsx';
 import { TopicLessons } from '../components/TopicLessons.tsx';
+import { SubjectReferences, TopicReference } from '../components/TopicReference.tsx';
 import { StateBar, topicLine, TopicState } from '../components/TopicState.tsx';
 import {
   Bar,
@@ -321,6 +322,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
 
       {page && (
         <Grid>
+          <SubjectReferences subjectId={subject.id} />
           <GlossarySheet page={page} />
           <SourcesSheet page={page} />
           <RecordsSheet page={page} />
@@ -605,6 +607,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
             </Sheet>
           )}
           <TopicLessons topicId={topic.id} />
+          <TopicReference subjectId={topic.subject} topicId={topic.id} />
           <Sheet>
             <Spread>
               <h2>Was drin ist</h2>

@@ -158,3 +158,27 @@ test('a broken lesson request drops the lesson, a broken draft only the draft', 
     ['job-9', undefined],
   ]);
 });
+
+test('a broken sheet request drops the sheet part, a broken draft only the draft', async () => {
+  const kid = 'kim-broken-reference';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const draft = {
+    title: 'T',
+    missing: [],
+    mainSource: { materialId: 'm-1', label: 'Buch' },
+    blocks: [{ type: 'rule', text: 'gut', source: { materialId: 'm-1' } }],
+  };
+  const parts = {
+    'job-20': { request: { reason: 3 } },
+    'job-21': { request: { reason: 'neu' }, lessonIds: 'x', draft: { title: 'T', blocks: 'x' } },
+    'job-22': { request: { reason: 'neu' }, lessonIds: ['l-1', 4], draft },
+  };
+  for (const [id, reference] of Object.entries(parts))
+    await saveJob(kid, { ...job(id, {}), kind: 'reference', reference } as unknown as Job);
+  const loaded = await new JsonJobRepository(new JsonSubjectRepository()).readAll(kid);
+  assert.deepEqual(loaded.map((j) => [j.id, j.reference]).sort(), [
+    ['job-20', undefined],
+    ['job-21', { request: { reason: 'neu' }, lessonIds: [] }],
+    ['job-22', { request: { reason: 'neu' }, lessonIds: ['l-1'], draft }],
+  ]);
+});
