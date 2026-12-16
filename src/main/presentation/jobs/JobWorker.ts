@@ -13,6 +13,8 @@ import { GetExercisesPromptQuery } from '../../application/jobs/queries/GetExerc
 import { GetMaterialPromptQuery } from '../../application/jobs/queries/GetMaterialPrompt.ts';
 import { GetRevisionPromptQuery } from '../../application/jobs/queries/GetRevisionPrompt.ts';
 import { ListOpenJobsQuery } from '../../application/jobs/queries/ListOpenJobs.ts';
+import { RecordLessonDraftCommand } from '../../application/lessons/commands/RecordLessonDraft.ts';
+import { GetLessonPromptQuery } from '../../application/lessons/queries/GetLessonPrompt.ts';
 import { RecordSourceFindsCommand } from '../../application/sources/commands/RecordSourceFinds.ts';
 import { GetSourceSearchPromptQuery } from '../../application/sources/queries/GetSourceSearchPrompt.ts';
 import { FailWorksheetCheckCommand } from '../../application/worksheets/commands/FailWorksheetCheck.ts';
@@ -29,13 +31,24 @@ export type JobWorkerDeps = {
   mediator: Mediator;
   work: Pick<
     IClaudeWork,
-    'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation' | 'searchSources'
+    | 'readMaterial'
+    | 'makeExercises'
+    | 'readWorksheet'
+    | 'diagnoseSheet'
+    | 'reviseRepresentation'
+    | 'searchSources'
+    | 'writeLesson'
   >;
   kids: Pick<IKidStore, 'exists'>;
   logger: ILogger;
 };
 
-type Outcome = { answer: ClaudeData; pages: number } | { error: string } | { checked: boolean } | { finds: ClaudeData };
+type Outcome =
+  | { answer: ClaudeData; pages: number }
+  | { error: string }
+  | { checked: boolean }
+  | { finds: ClaudeData }
+  | { lesson: ClaudeData };
 
 type Ending = JobEnd['outcome'] | null;
 
@@ -190,6 +203,10 @@ export class JobWorker implements IJobs {
         const prompt = await mediator.send(GetSourceSearchPromptQuery, ids);
         return { finds: await work.searchSources(prompt, running.listener) };
       }
+      if (job.kind === 'lesson') {
+        const prompt = await mediator.send(GetLessonPromptQuery, ids);
+        return { lesson: await work.writeLesson(kidId, job, prompt, running.listener) };
+      }
       if (job.kind === 'material') {
         const material = await mediator.send(GetMaterialPromptQuery, ids);
         return await work.readMaterial(kidId, job, material, running.listener);
@@ -219,7 +236,10 @@ export class JobWorker implements IJobs {
     if ('finds' in outcome) return this.#recordFinds(kidId, job, outcome.finds, fail);
     let recorded: boolean;
     try {
-      recorded = await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
+      recorded =
+        'lesson' in outcome
+          ? await mediator.send(RecordLessonDraftCommand, { ...ids, answer: outcome.lesson })
+          : await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
     } catch (e) {
       if (!(e instanceof KidError))
         this.deps.logger.error('jobs', 'job.result.notSaved', { kid: kidId, correlationId: job.id }, e);

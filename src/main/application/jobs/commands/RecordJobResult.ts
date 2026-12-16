@@ -38,7 +38,7 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
     const { jobs, mode } = this.deps;
     const job = await jobs.load(kidId, jobId);
     if (!job?.isRunning) return false;
-    const auto = autoApproves(mode, kidId, job.kind);
+    const auto = autoApproves(mode, kidId, job.kind, this.deps.settings);
     const announce = auto ? null : { adults: mode.isAdults() };
     if (job.kind === 'representation') {
       const result = await revisedResult(this.deps, kidId, job.state, answer);

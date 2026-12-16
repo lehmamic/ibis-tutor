@@ -22,6 +22,7 @@ const { AnswerIbisFormCommand } = await import('../src/main/application/ibis/com
 const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
 const { addTopic } = await import('./fakes/kidTopics.ts');
 const ibis = await import('./helpers/ibis.ts');
+const { newLesson } = await import('./fakes/lessons.ts');
 
 const KID = 'kim-talk';
 await storage.writeKidFile(KID, 'profile.json', {
@@ -240,7 +241,10 @@ test('talk tools: goals, plan, steps', async () => {
   assert.equal((await call('get_topic_state', {})).error, true);
   assert.match((await call('propose_method', { topicId: topic.id, method: 'flashcards' })).text, /Karteikasten/);
   const workspace = (await call('get_workspace', { subjectId: 'fr' })).json();
-  assert.deepEqual(workspace.methods, [{ id: 'flashcards', name: 'Karteikasten' }]);
+  assert.deepEqual(workspace.methods, [
+    { id: 'flashcards', name: 'Karteikasten', kind: 'rounds' },
+    { id: 'lesson', name: 'Lektion', kind: 'teaching' },
+  ]);
   assert.equal(workspace.topics.find((t: { id: string }) => t.id === topic.id).method, 'flashcards');
   assert.deepEqual(
     (await call('list_tasks', { subjectId: 'fr', topicId: topic.id })).json().tasks,
@@ -295,6 +299,7 @@ test('the talk tools show the types of the command shapes to Claude', async () =
     'review',
     'finalPass',
     'homework',
+    'lesson',
   ]);
   assert.equal(props('plan_goal').steps.maxItems, 30);
   assert.equal(props('resolve_unsure').n.type, 'integer');
@@ -699,6 +704,42 @@ test('talk tools: a search for sources goes to a background job; an unknown subj
   const unknown = await call('request_source_search', { subjectId: 'xx', gap: 'Brüche' });
   assert.equal(unknown.error, true);
   assert.match(unknown.text, /Unknown subject/);
+});
+
+test('talk tools: lessons are listed, shown on their page and requested only with approved material', async () => {
+  const names = (await client.listTools()).tools.map((t) => t.name);
+  for (const n of ['list_lessons', 'request_lesson', 'show_lesson']) assert.ok(names.includes(n), n);
+  const before = await storage.readKidFile(KID, 'topics.json', []);
+  await storage.writeKidFile(KID, 'topics.json', [
+    ...before,
+    { id: 'tp-l', subject: 'fr', name: 'Familie', status: 'active', created: '2026-12-01' },
+  ]);
+  await storage.writeKidFile(KID, 'lessons.json', [
+    { ...newLesson('ls-1', { topicId: 'tp-l' }), status: 'ready', progress: { solved: [] } },
+  ]);
+
+  const listed = await call('list_lessons', { topicId: 'tp-l' });
+  assert.equal(listed.error, false, listed.text);
+  assert.deepEqual(
+    listed.json().map((l: { id: string; status: string }) => [l.id, l.status]),
+    [['ls-1', 'ready']],
+  );
+  const shown = await call('show_lesson', { lessonId: 'ls-1' });
+  assert.equal(shown.error, false, shown.text);
+  assert.equal(pages.at(-1), 'lesson:ls-1');
+  assert.match(shown.text, /never skip/);
+  assert.equal((await call('show_lesson', { lessonId: 'ls-9' })).error, true);
+
+  const requested = await call('request_lesson', {
+    topicId: 'tp-l',
+    objective: 'Ich kann die Familie benennen.',
+    reason: 'Das Thema ist neu.',
+  });
+  assert.equal(requested.error, true);
+  assert.match(requested.text, /no approved source/);
+
+  await storage.writeKidFile(KID, 'lessons.json', []);
+  await storage.writeKidFile(KID, 'topics.json', before);
 });
 
 test('start_practice hands the panel to the practice, also for one topic', async () => {

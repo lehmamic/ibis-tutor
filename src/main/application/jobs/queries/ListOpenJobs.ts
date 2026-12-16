@@ -12,7 +12,7 @@ type Input = z.output<typeof schema>;
 
 export const ListOpenJobsQuery = defineQuery<OpenJobs>()('ListOpenJobs', schema);
 
-type Deps = Pick<JobDeps, 'kids' | 'jobs' | 'mode'>;
+type Deps = Pick<JobDeps, 'kids' | 'jobs' | 'mode' | 'settings'>;
 
 export class ListOpenJobsQueryHandler implements RequestHandler<Input, OpenJobs> {
   private readonly deps: Deps;
@@ -22,13 +22,16 @@ export class ListOpenJobsQueryHandler implements RequestHandler<Input, OpenJobs>
   }
 
   async handle(_input: Input): Promise<OpenJobs> {
-    const { kids, jobs, mode } = this.deps;
+    const { kids, jobs, mode, settings } = this.deps;
     const open: OpenJobs = [];
     for (const kid of await kids.list()) {
       const inbox = await jobs.readAll(kid.id);
       const resume = inbox.filter((job) => job.status === 'running').map((job) => job.id);
       const approve = inbox
-        .filter((job) => job.status === 'waiting' && autoApproves(mode, kid.id, MaterialJob.restore(kid.id, job).kind))
+        .filter(
+          (job) =>
+            job.status === 'waiting' && autoApproves(mode, kid.id, MaterialJob.restore(kid.id, job).kind, settings),
+        )
         .map((job) => job.id);
       if (resume.length || approve.length) open.push({ kidId: kid.id, resume, approve });
     }

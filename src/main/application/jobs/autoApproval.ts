@@ -1,7 +1,15 @@
 import type { JobKind } from '../../domain/material/MaterialJob.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';
+import type { ISettings } from '../abstractions/ISettings.ts';
 
-export function autoApproves(mode: IAppMode, kidId: string, kind: JobKind): boolean {
-  // Why only the adult profile: a kid's material must still wait for the parents.
-  return kind !== 'worksheet-check' && kind !== 'source-search' && mode.isAdults() && mode.isAdultProfile(kidId);
+export type ApprovalSettings = Pick<ISettings, 'lessonApproval'>;
+
+const NEVER_AUTO = new Set<JobKind>(['worksheet-check', 'source-search']);
+
+// Why only the adult profile for material and finds: they bring knowledge from outside, so a kid's always waits.
+// Why the setting for lessons: a lesson is built only from approved sources, with app blocks and checked questions.
+export function autoApproves(mode: IAppMode, kidId: string, kind: JobKind, settings: ApprovalSettings): boolean {
+  if (NEVER_AUTO.has(kind)) return false;
+  if (mode.isAdults()) return mode.isAdultProfile(kidId);
+  return kind === 'lesson' && settings.lessonApproval() === 'direct';
 }

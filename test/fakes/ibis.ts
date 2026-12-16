@@ -414,6 +414,7 @@ export function ibisWorld() {
     sheets: ws.worksheetDeps,
     logger: errorsInto(errors),
     workspace: workspaceDeps(w, workspace, profiles, { today: () => TODAY, now: () => `${TODAY}T10:00:00.000Z` }),
+    lessons: w.lessons,
   };
   const events = new RecordingEventLog();
   const locks = new FakeLocks();
@@ -436,6 +437,7 @@ export function ibisWorld() {
         w.ratings,
         w.content.repository,
         ...workspaceParticipants(workspace),
+        w.lessons,
         w.jobs,
         ws.files,
         ws.worksheets,

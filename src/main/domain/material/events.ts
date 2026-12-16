@@ -18,6 +18,7 @@ export interface MaterialApproved extends DomainEvent {
   type: 'MaterialApproved';
   title: string;
   subject: string;
+  topicId?: string;
   tasks: number;
   words: number;
   by: 'parents' | 'learner';

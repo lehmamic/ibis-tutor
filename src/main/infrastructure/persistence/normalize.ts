@@ -235,6 +235,27 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
         }) as unknown as KidFiles['records.json'][number],
     ),
   'ratings.json': (v) => (isObject(v) ? selfRatings(v) : null),
+  'lessons.json': (v) =>
+    list(
+      v,
+      (l) =>
+        strings(l, 'id', 'subject', 'topicId', 'title', 'objective') &&
+        Array.isArray(l.blocks) &&
+        isObject(l.mainSource),
+      (l) =>
+        ({
+          purpose: '',
+          afterwards: '',
+          jobId: '',
+          created: '',
+          by: 'parents',
+          status: 'ready',
+          missing: [],
+          dropped: 0,
+          ...l,
+          progress: isObject(l.progress) && Array.isArray(l.progress.solved) ? l.progress : { solved: [] },
+        }) as unknown as KidFiles['lessons.json'][number],
+    ),
 };
 
 export function normalizeKidFile<N extends KidFileName>(name: N, value: unknown, fallback: KidFiles[N]): KidFiles[N] {

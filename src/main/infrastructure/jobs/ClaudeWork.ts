@@ -9,6 +9,7 @@ import type {
   ExercisesPrompt,
   IClaudeWork,
   JobListener,
+  LessonPrompt,
   MaterialAnswer,
   MaterialPrompt,
   RevisionPrompt,
@@ -30,6 +31,7 @@ import {
   chosenText,
   DIAGNOSIS_INSTRUCTIONS,
   exercisesInstructions,
+  LESSON_INSTRUCTIONS,
   LIBRARY_RULE,
   MATERIAL_INSTRUCTIONS,
   REVISION_INSTRUCTIONS,
@@ -49,6 +51,8 @@ export type ClaudeWorkDeps = {
 
 export const SEARCH_TOOLS = [...WEB_TOOLS, 'Skill'];
 export const SEARCH_TIME_MS = 5 * 60_000;
+export const LESSON_TIME_MS = 10 * 60_000;
+export const LESSON_TOOLS = ['Read', 'Skill'];
 
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
@@ -180,6 +184,25 @@ export class ClaudeWork implements IClaudeWork {
         folder: kidFolder(kidId),
         tools: ['Read', 'Skill'],
         timeLimitMs: CHECK_TIME_MS * 2,
+        ...(mcp ? { mcp } : {}),
+        ...listen(listener),
+      });
+      return parsed(answer, UNREADABLE_RESULT);
+    });
+  }
+
+  // Why high effort: lessons written with medium effort get thin (teach); the job runs in the background anyway.
+  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData> {
+    return this.#withTools(kidId, job, async (mcp) => {
+      const sources = prompt.sources.map(({ files, ...source }) => ({ ...source, files: files.map(materialInFolder) }));
+      const answer = await this.deps.claude.ask({
+        kind: 'lesson',
+        instructions: LESSON_INSTRUCTIONS,
+        prompt: JSON.stringify({ ...prompt, sources }),
+        folder: kidFolder(kidId),
+        tools: LESSON_TOOLS,
+        effort: 'high',
+        timeLimitMs: LESSON_TIME_MS,
         ...(mcp ? { mcp } : {}),
         ...listen(listener),
       });

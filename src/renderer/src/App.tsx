@@ -18,6 +18,7 @@ import { ProfileDialog } from './dialogs/ProfileDialog.tsx';
 import { Welcome } from './dialogs/Welcome.tsx';
 import { markStartupOnce } from './lib/startupMarks.ts';
 import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
+import { Lesson } from './pages/Lesson.tsx';
 import { Material } from './pages/Material.tsx';
 import { SettingsCard } from './pages/parents/parents.styled.tsx';
 import { ParentsProfile } from './pages/parents/ParentsProfile.tsx';
@@ -325,6 +326,7 @@ function Shell({
     // Why: older links still point here; appointments are part of the plan now
     appointments: <Plan />,
     subjects: <Subjects subjectId={detail} topicId={extra} />,
+    lesson: <Lesson lessonId={detail} />,
     practice: <Practice subjectId={detail} focus={extra} />,
     tutor: <Tutor />,
     material: <Material subjectId={detail} topicId={extra} />, // from a subject or topic page: the upload goes there
@@ -336,7 +338,7 @@ function Shell({
     <IbisContext.Provider value={ibisView}>
       <Layout $panel={panel}>
         <Sidebar
-          page={page === 'tutor' ? 'practice' : page}
+          page={page === 'tutor' ? 'practice' : page === 'lesson' ? 'subjects' : page}
           kids={kids}
           onSwitchKid={onSwitchKid}
           onEditProfile={onEditProfile}

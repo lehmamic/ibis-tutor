@@ -66,6 +66,23 @@ export type SourceSearchPrompt = {
   avoid: string[];
 };
 
+export type LessonPrompt = {
+  subject: string;
+  topic: string;
+  math: boolean;
+  objective: string;
+  focus?: string;
+  reason: string;
+  objectives: string[];
+  mission?: string;
+  nextExam?: { title: string; date: string };
+  age: number;
+  grade?: string;
+  sources: { materialId: string; title: string; useFor?: string; files: string[]; text?: string; web?: string }[];
+  glossary: string[];
+  lessons: { id: string; title: string; objective: string }[];
+};
+
 export type JobListener = {
   signal: AbortSignal;
   record(activity: JobActivity): Promise<void>;
@@ -82,6 +99,7 @@ export interface IClaudeWork {
   diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData>;
   reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData>;
   searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
+  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData>;
   drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;
 }

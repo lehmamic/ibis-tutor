@@ -1,0 +1,35 @@
+import type { IClock } from '../abstractions/IClock.ts';
+import type { IContentRepository } from '../abstractions/IContentRepository.ts';
+import type { IGlossaryRepository } from '../abstractions/IGlossaryRepository.ts';
+import type { IGoalRepository } from '../abstractions/IGoalRepository.ts';
+import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
+import type { IIdGenerator } from '../abstractions/IIdGenerator.ts';
+import type { IJobRepository } from '../abstractions/IJobRepository.ts';
+import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
+import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
+import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
+import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
+import type { ISourceNotesRepository } from '../abstractions/ISourceNotesRepository.ts';
+import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
+import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
+
+export type LessonDeps = {
+  lessons: ILessonRepository;
+  jobs: IJobRepository;
+  topics: Pick<ITopicRepository, 'read' | 'current'>;
+  subjects: Pick<ISubjectRepository, 'read' | 'current'>;
+  materials: Pick<IMaterialRepository, 'list'>;
+  sources: Pick<ISourceNotesRepository, 'read'>;
+  glossary: Pick<IGlossaryRepository, 'read'>;
+  missions: Pick<IMissionRepository, 'read'>;
+  goals: Pick<IGoalRepository, 'read'>;
+  profiles: Pick<IProfileRepository, 'read'>;
+  content: Pick<IContentRepository, 'read'>;
+  sessions: Pick<ISessionRepository, 'recent'>;
+  ibis: Pick<IIbisSessions, 'talk'>;
+  logger: ILogger;
+  clock: IClock;
+  ids: IIdGenerator;
+};

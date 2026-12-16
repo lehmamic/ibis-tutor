@@ -1,4 +1,4 @@
-import type { IbisPage } from '../../../shared/contracts/inputs.ts';
+import type { IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TaskModel, TutorView } from '../../../shared/views/ibis.ts';
 import type { RecordSuggestion } from '../../domain/records/suggestions.ts';
 import type { IbisEvent } from './IIbisEvents.ts';
@@ -32,7 +32,7 @@ export interface ITalkEpisode {
   page(): string;
   say(text: string, options?: string[]): boolean;
   showForm(text: string, form: IbisForm): boolean;
-  openPage(page: IbisPage, focus?: string): boolean;
+  openPage(page: IbisTarget, focus?: string): boolean;
   noted(): Promise<void>;
   eventsShown(events: IbisEvent[]): void;
 }

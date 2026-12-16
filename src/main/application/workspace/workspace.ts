@@ -5,6 +5,8 @@ import { RuleError } from '../../domain/RuleError.ts';
 import { approvedSources, computedGaps, pendingFinds, type Source } from '../../domain/workspace/sources.ts';
 import type { WorkspaceDeps } from './WorkspaceDeps.ts';
 
+const LESSON_METHOD = { id: 'lesson', name: 'Lektion', kind: 'teaching' } as const;
+
 export type MissionBrief = { mission: string | null; missionPostponed: string | null; openGaps: number };
 
 const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/;
@@ -123,7 +125,7 @@ export async function subjectWorkspace(
   const kid = profile.state;
   return {
     subject: { id: subject.id, name: subject.name },
-    methods: deps.methods.list(),
+    methods: [...deps.methods.list().map((m) => ({ ...m, kind: 'rounds' as const })), LESSON_METHOD],
     mission: missions.forSubject(subject.id) ?? null,
     missionPostponed: missions.postponedOn(subject.id) ?? null,
     frame: { maxMinutes: kid.maxMinutes, freeDays: [...kid.freeDays], book: subject.book },

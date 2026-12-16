@@ -1,6 +1,7 @@
 import type { Task, Word } from '../views/content.ts';
 import type { Appointment, DayTimes, Goal, PlanStep } from '../views/goals.ts';
 import type { ItemStates, Profile, Subject } from '../views/kids.ts';
+import type { Lesson } from '../views/lessons.ts';
 import type { MaterialFile } from '../views/material.ts';
 import type { SelfRating, Topic } from '../views/topics.ts';
 import type { GlossaryTerm, LearningRecord, MissionEntry, Note, SourceNotesFile } from '../views/workspace.ts';
@@ -23,6 +24,7 @@ export type KidFiles = {
   'notes.json': Note[];
   'records.json': LearningRecord[];
   'ratings.json': Record<string, SelfRating>;
+  'lessons.json': Lesson[];
 };
 
 export type KidFileName = keyof KidFiles;

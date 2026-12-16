@@ -13,6 +13,7 @@ export const jsonSettings: ISettings = {
   theme: () => settings.theme(),
   weekStart: () => settings.weekStart(),
   sourceSearch: () => settings.sourceSearch(),
+  lessonApproval: () => settings.lessonApproval(),
   rewards: () => settings.rewards(),
   amounts: () => settings.amounts(),
   save: (change) => settings.saveSettings(change),

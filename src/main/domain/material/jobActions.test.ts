@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { jobActions } from './jobActions.ts';
 
+const lessonRequest = { objective: 'Brüche addieren', reason: 'neu' };
+
 test('a waiting job is approved by the parents, or tried again in the adults mode', () => {
   const waiting = { kind: 'material' as const, status: 'waiting' as const, materialId: 'm-1' };
   assert.deepEqual(jobActions(waiting, false), {
@@ -14,6 +16,8 @@ test('a waiting job is approved by the parents, or tried again in the adults mod
     withdrawFailed: false,
     waitsForParents: true,
     openForParents: true,
+    notice: false,
+    withdraw: false,
   });
   assert.equal(jobActions(waiting, true).decide, 'retry');
   assert.equal(jobActions(waiting, true).correct, false);
@@ -45,4 +49,19 @@ test('a find has no files to fix; the parents decide it like material', () => {
   assert.deepEqual([find.fixFiles, find.decide, find.waitsForParents], [false, 'approve', true]);
   const search = jobActions({ kind: 'source-search', status: 'running' }, false);
   assert.deepEqual([search.cancel, search.decide, search.fixFiles], [true, null, false]);
+});
+
+test('a lesson the app showed directly waits in the inbox until the parents saw or withdrew it', () => {
+  const shown = jobActions(
+    { kind: 'lesson', status: 'approved', lesson: { request: lessonRequest, noticed: false } },
+    false,
+  );
+  assert.deepEqual([shown.notice, shown.withdraw, shown.openForParents], [true, true, true]);
+  const seen = jobActions(
+    { kind: 'lesson', status: 'approved', lesson: { request: lessonRequest, noticed: true } },
+    false,
+  );
+  assert.deepEqual([seen.notice, seen.withdraw, seen.openForParents], [false, false, false]);
+  const waiting = jobActions({ kind: 'lesson', status: 'waiting', lesson: { request: lessonRequest } }, false);
+  assert.deepEqual([waiting.decide, waiting.fixFiles, waiting.correct], ['approve', false, false]);
 });

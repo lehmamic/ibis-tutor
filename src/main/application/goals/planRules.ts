@@ -41,6 +41,8 @@ export function validatePlan(input: PlanCheck): string[] {
   if (steps.length > MAX_STEPS) errors.push(`A goal has at most ${MAX_STEPS} steps.`);
   if (input.kind === 'topic' && steps.some((s) => s.kind === 'finalPass'))
     errors.push('A final pass (finalPass) is only for exams; plan practice or review steps for this goal.');
+  for (const s of steps.filter((step) => step.kind === 'lesson' && !step.topicId))
+    errors.push(`"${s.title}": a lesson step needs the topicId of its lesson.`);
   if (input.kind === 'exam' && deadline)
     errors.push(
       ...finalPassErrors({

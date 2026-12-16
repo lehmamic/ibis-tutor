@@ -151,7 +151,7 @@ Contents of the data folder:
 | `deleted/` | deleted profiles |
 | `representations/` | the shared representation library: `library.json` and the crop each version was made from as `<id>/v<n>-original.png` (ADR-023) |
 | `claude-plugin/` | the copied skills |
-| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
+| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `lessons.json` (the lessons of the child with their progress), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
 ## Parents profile and settings
 
@@ -490,6 +490,7 @@ Shipped migrations are never changed.
 | v16 | Levels need more stars each (`levelFloor` and `levelFloorStars` keep the old level), the profile remembers overcome stumbling blocks (`overcomeBlocks`) and secured topics (`securedTopics`); all stars stay | next release |
 | v17 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | next release |
 | v18 | Plan steps get the kind `finalPass` (the final pass over the whole scope before an exam); no data changes, old plans stay valid, the version keeps an older app out | next release |
+| v19 | Lessons: `kids/<id>/lessons.json` (lessons of app blocks with their progress), jobs of kind `lesson`, plan steps of kind `lesson` with `lessonId`, the setting `lessonApproval`; no data changes, the file starts empty, the version keeps an older app out | next release |
 
 ## Structure
 

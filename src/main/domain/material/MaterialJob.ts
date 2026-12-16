@@ -1,4 +1,5 @@
 import { Entity } from '../Entity.ts';
+import type { JobLesson, LessonDraft } from '../lessons/types.ts';
 import type { RepresentationApproved, RepresentationMismatchReported } from '../representations/events.ts';
 import type {
   ExercisesRequested,
@@ -58,6 +59,7 @@ export type JobProps = {
   materialId?: string;
   find?: WebFind;
   found?: number;
+  lesson?: JobLesson;
 };
 
 type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[]; mistakes?: unknown[] };
@@ -268,6 +270,31 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     return true;
   }
 
+  lessonDrafted(draft: LessonDraft, now: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running' || this.kind !== 'lesson' || !p.lesson) return false;
+    this.#close('read', now);
+    p.status = 'waiting';
+    p.title = draft.title;
+    p.lesson.draft = draft;
+    return true;
+  }
+
+  // Why noticed false: a lesson the app showed directly stays in the parents' inbox «zur Kenntnis».
+  lessonApproved(lessonId: string, noticed: boolean): void {
+    const lesson = this.#props.lesson;
+    if (!lesson) return;
+    lesson.lessonId = lessonId;
+    lesson.noticed = noticed;
+  }
+
+  notice(): boolean {
+    const lesson = this.#props.lesson;
+    if (this.kind !== 'lesson' || !lesson || lesson.noticed !== false) return false;
+    lesson.noticed = true;
+    return true;
+  }
+
   allowKid(mayOpen: boolean): void {
     const find = this.#props.find;
     if (find) find.kidMayOpen = mayOpen;
@@ -316,6 +343,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
       type: 'MaterialApproved',
       title: p.title,
       subject: p.subject,
+      ...(p.topicId ? { topicId: p.topicId } : {}),
       tasks: p.result.tasks.length,
       words: p.result.words.length,
       by,

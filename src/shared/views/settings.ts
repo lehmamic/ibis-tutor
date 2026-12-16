@@ -37,6 +37,7 @@ export type SettingsView = {
   theme: AppTheme;
   weekStart: WeekStart;
   sourceSearch: boolean;
+  lessonApproval: 'review' | 'direct';
   rewards: boolean;
   amounts: AmountsView;
   version: string;

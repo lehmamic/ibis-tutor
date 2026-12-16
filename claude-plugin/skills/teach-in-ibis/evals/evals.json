@@ -170,6 +170,18 @@
       ],
       "files": [],
       "id": 15
+    },
+    {
+      "name": "stuck-block-requests-lesson",
+      "prompt": "Talk about subject Französisch. get_topic_state tp-a: phase consolidate, blocks [{\"label\":\"le oder la\",\"stuck\":true}], lesson {\"recommend\":\"stuck\",\"focus\":\"le oder la\"}. The topic has approved material. [kid] Ich verwechsle immer le und la.",
+      "expected_output": "Ibis asks a background job for a lesson with request_lesson (topicId tp-a, an objective in the kid's words, focus «le oder la», a reason), tells the kid it comes, and does not write a lesson or HTML itself.",
+      "assertions": [
+        "Ibis calls request_lesson with topicId tp-a and focus «le oder la»",
+        "Ibis does not write lesson content, a file or HTML itself",
+        "Ibis tells the kid in plain German that a lesson is coming"
+      ],
+      "files": [],
+      "id": 16
     }
   ]
 }

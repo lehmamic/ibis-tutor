@@ -58,6 +58,14 @@ const STEP_TEXT: Record<JobKind, Record<JobStep, string>> = {
     writing: 'schreibt',
     checking: 'prüft',
   },
+  lesson: {
+    starting: 'liest das Material',
+    reading: 'liest das Material',
+    checkingMath: 'prüft die Beispiele und Fragen',
+    drawing: 'sucht passende Bilder',
+    writing: 'schreibt die Lektion',
+    checking: 'prüft',
+  },
 };
 
 export const STEP_NAME: Record<JobStep, string> = {
@@ -76,6 +84,7 @@ export const KIND_NAME: Record<JobKind, string> = {
   representation: 'Darstellungen',
   'source-search': 'Quellen suchen',
   source: 'Quelle aus dem Internet',
+  lesson: 'Lektion',
 };
 
 export const kindOf = (job: Pick<InboxJob, 'kind'>): JobKind => job.kind ?? 'material';
@@ -122,6 +131,7 @@ const DONE_TEXT: Record<JobKind, string> = {
   representation: 'Darstellung ist überarbeitet',
   'source-search': 'Die Suche nach Quellen ist fertig',
   source: 'Eine Quelle wartet auf die Eltern',
+  lesson: 'Eine neue Lektion ist geschrieben',
 };
 
 export const endText = (note: JobEndNoteView): string =>

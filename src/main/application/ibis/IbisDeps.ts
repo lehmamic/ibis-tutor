@@ -3,6 +3,7 @@ import type { IDayTimesRepository } from '../abstractions/IDayTimesRepository.ts
 import type { IIbisEvents } from '../abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
 import type { IJournal } from '../abstractions/IJournal.ts';
+import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
@@ -21,4 +22,5 @@ export type IbisDeps = PracticeDeps & {
   sheets: WorksheetDeps;
   logger: ILogger;
   workspace: WorkspaceDeps;
+  lessons: Pick<ILessonRepository, 'read'>;
 };

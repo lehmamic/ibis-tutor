@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
+import { newLesson } from '../../../../../test/fakes/lessons.ts';
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { Session } from '../../../domain/kids/types.ts';
 import { GetTopicStateQuery } from './GetTopicState.ts';
@@ -136,4 +137,14 @@ test('a goal with a limit counts only its items, with answers from any time, and
   assert.deepEqual(state.selfRating, { level: 'new', date: addDays(TODAY, -3), counts: false, fits: false });
   const [whole] = await w.tool(GetTopicStateQuery, { topicId: 'tp-a' });
   assert.deepEqual([whole.total, whole.inProgress], [3, 1]);
+});
+
+test('a new topic with a ready lesson gets the advice to start with it', async () => {
+  const w = ibisWorld();
+  w.lessons.files.set('kim', [
+    { ...newLesson('ls-1', { topicId: 'tp-a' }), status: 'ready', progress: { solved: [] } },
+  ]);
+  const [state] = await w.tool(GetTopicStateQuery, { topicId: 'tp-a' });
+  assert.equal(state.practised, 0);
+  assert.deepEqual(state.lesson, { recommend: 'new', lessonId: 'ls-1' });
 });

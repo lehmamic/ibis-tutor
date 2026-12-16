@@ -12,6 +12,7 @@ import { DatePicker } from './DatePicker.tsx';
 import { Fold } from './Fold.tsx';
 import {
   AlarmClock,
+  BookOpen,
   CalendarClock,
   CalendarDays,
   Check,
@@ -45,6 +46,7 @@ export const STEP: Record<StepKind, { icon: LucideIcon; label: string }> = {
   practiceTest: { icon: ClipboardCheck, label: 'Probeprüfung' },
   finalPass: { icon: ListChecks, label: 'Schlussdurchgang' },
   homework: { icon: Paperclip, label: 'Hausaufgabe' },
+  lesson: { icon: BookOpen, label: 'Lektion' },
 };
 
 // Why: steps and topics often come from a pasted list («- Schritte», «• Runden»); the card draws its own bullets.
@@ -170,6 +172,15 @@ export function StepCard({
           ) : (
             <Pill>{sheet.status === 'returned' ? 'Ibis prüft dein Blatt …' : 'geprüft'}</Pill>
           ))}
+        {step.kind === 'lesson' && (
+          <Button
+            onClick={() =>
+              goTo(step.lessonId ? `lesson/${step.lessonId}` : `subjects/${step.subject}/${step.topicId ?? ''}`)
+            }
+          >
+            <Icon of={BookOpen} size={18} /> {step.lessonId ? 'Lektion öffnen' : 'Lektionen ansehen'}
+          </Button>
+        )}
         {step.kind === 'practiceTest' && !step.medium && (
           <>
             <Button disabled={busy} onClick={toPaper}>

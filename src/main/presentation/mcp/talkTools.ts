@@ -27,6 +27,9 @@ import { getOverviewArgs, GetTalkOverviewQuery } from '../../application/ibis/qu
 import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queries/GetTopicState.ts';
 import { ListIbisWorksheetsQuery, listWorksheetsArgs } from '../../application/ibis/queries/ListIbisWorksheets.ts';
 import { listTasksArgs, ListTasksQuery } from '../../application/ibis/queries/ListTasks.ts';
+import { requestLessonArgs, RequestLessonCommand } from '../../application/lessons/commands/RequestLesson.ts';
+import { showLessonArgs, ShowLessonCommand } from '../../application/lessons/commands/ShowLesson.ts';
+import { listLessonsArgs, ListLessonsQuery } from '../../application/lessons/queries/ListLessons.ts';
 import { addMaterialTextArgs, AddMaterialTextCommand } from '../../application/material/commands/AddMaterialText.ts';
 import {
   addLearningRecordArgs,
@@ -134,7 +137,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'plan_goal',
-    "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, finalPass (Schlussdurchgang: the whole scope once), homework. An exam plan needs a final pass: the last finalPass step one or two days before the exam (any earlier day only when both are free); when it is two days before, add a review step the day before for its mistakes; split it into several finalPass steps on the days before when the scope (finalPassMinutes in get_overview) does not fit one day. A Vorhaben gets no final pass. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none). Every step stays inside its goal's limit.",
+    "Write the plan of one goal from today on: it replaces the goal's open steps (done steps stay). The app checks the rules: no past dates, nothing on free days or on/after the exam, at most maxMinutes per day over all goals, 5–60 minutes per step. kind: practice (with Ibis), flashcards, worksheet (on paper), practiceTest, review, finalPass (Schlussdurchgang: the whole scope once), homework, lesson (the kid reads a lesson of the topic: needs topicId, and lessonId of a ready lesson from list_lessons when there is one). An exam plan needs a final pass: the last finalPass step one or two days before the exam (any earlier day only when both are free); when it is two days before, add a review step the day before for its mistakes; split it into several finalPass steps on the days before when the scope (finalPassMinutes in get_overview) does not fit one day. A Vorhaben gets no final pass. topicId: the topic a step practises, one of the goal's topicIds (add a topic to the goal with update_goal first); practice and sheets of the step use only its tasks and words. Leave it out for a step mixed over all the goal's topics (the whole subject when the goal has none). Every step stays inside its goal's limit.",
     planGoalArgs,
     (a) => ibis.send(PlanGoalCommand, { ...a, ...own }),
   );
@@ -162,7 +165,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_topic_state',
-    "The learning state of topics: topicId, or all topics of a goalId or stepId. With a goalId or stepId only the items inside the goal's scope count (its topics and limit); answers from any time count, also from practice without a goal and from earlier exams. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, inProgress = practised but not secure, due, secure, dueSecure = secure items due again after a long rest: check them first and do not explain them again), lastPractised (date), records (active learning records of the topic: id, title), blocks (stumbling blocks of the topic: label, source practice or sheet, n mistakes on days, since, stuck: true when the block stays despite practice, then explain it another way instead of more of the same; a block forms when the same label comes 3 times on 2 days and goes after 5 right answers in a row; only in the phase consolidate the rounds start with its items), selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent; fits: false when the rating and the answers of the last week differ, show the kid both), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) and priorKnown (items already recorded as prior knowledge).",
+    "The learning state of topics: topicId, or all topics of a goalId or stepId. With a goalId or stepId only the items inside the goal's scope count (its topics and limit); answers from any time count, also from practice without a goal and from earlier exams. Per topic: method, phase (overview, consolidate, maintain) with its German label (Überblick, Festigen, Halten) to tell the kid, counts (total, practised, neverPractised, inProgress = practised but not secure, due, secure, dueSecure = secure items due again after a long rest: check them first and do not explain them again), lastPractised (date), records (active learning records of the topic: id, title), blocks (stumbling blocks of the topic: label, source practice or sheet, n mistakes on days, since, stuck: true when the block stays despite practice, then explain it another way instead of more of the same; a block forms when the same label comes 3 times on 2 days and goes after 5 right answers in a row; only in the phase consolidate the rounds start with its items), selfRating (level, date, counts: true only while the topic has no answers; afterwards compare it with recent; fits: false when the rating and the answers of the last week differ, show the kid both), recent (right and total of the last 7 days), firstTry (items right at the first answer and not yet in a priorKnowledge record: write them with add_learning_record kind priorKnowledge, itemIds and the evidence) priorKnown (items already recorded as prior knowledge) and lesson (the app's advice for a lesson, or null: recommend new when the topic is new and a lesson is ready, stuck when a stumbling block stays; with lessonId open it with show_lesson, without it ask for one with request_lesson and the focus).",
     topicStateArgs,
     (args) => ibis.send(GetTopicStateQuery, { ...own, args }),
   );
@@ -214,7 +217,7 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
 
   tool(
     'get_workspace',
-    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line; web sources with a summary as data), gaps (topics without a source and gaps you reported), finds (web searches still running and finds waiting for the parents: title and status only, never use them), contacts, active learning records (LR-0001 …), glossary, notes, and the active goals of the subject with their readiness (as in get_overview) and next open step. Call it when a talk or practice turns to a subject.',
+    'Everything about one subject (Fach), the workspace of the teach skill: the mission (why the kid learns it, what success looks like, frame, not now; null when there is none, missionPostponed when the kid said «Später»), the frame from profile and subject, the learning methods there are (methods: kind rounds picks practice items and can be the method of a topic; kind teaching is the lesson, recommended per topic by get_topic_state), each topic with its method, objectives (Lernziele) and sources (approved material with its «use for» line; web sources with a summary as data), gaps (topics without a source and gaps you reported), finds (web searches still running and finds waiting for the parents: title and status only, never use them), contacts, active learning records (LR-0001 …), glossary, notes, and the active goals of the subject with their readiness (as in get_overview) and next open step. Call it when a talk or practice turns to a subject.',
     getWorkspaceArgs,
     (a) => ibis.send(GetWorkspaceQuery, { ...a, ...own }),
   );
@@ -262,6 +265,32 @@ export function registerTalkTools(server: McpServer, session: ToolSession, ibis:
       await ibis.send(RequestSourceSearchCommand, { ...a, ...own });
       return 'Search started. You will hear when finds wait for the parents and when they decide.';
     },
+  );
+
+  tool(
+    'list_lessons',
+    'The lessons (Lektionen) of a topic: ready ones with their objective, whether the kid finished them and the blocks the app could not offer (missing), and those still written by a job or waiting for the parents. Use the lesson advice of get_topic_state to pick one.',
+    listLessonsArgs,
+    (a) => ibis.send(ListLessonsQuery, { ...a, ...own }),
+  );
+
+  tool(
+    'request_lesson',
+    "Ask the app to write a lesson (Lektion) for a topic: a short page of the app's own blocks that explains one thing from the approved material only. topicId; objective: the one thing the kid can do afterwards, in the kid's words; focus: a stumbling block it should clear, if any; reason: why now, in one sentence. A background job writes it; the parents' setting decides whether it waits for them. You hear when it is ready. Refused when the topic has no approved material, a lesson for the topic is being written, or too many still wait.",
+    requestLessonArgs,
+    async (a) => {
+      const queued = await ibis.send(RequestLessonCommand, { ...a, ...own });
+      if (queued.status === 'ready')
+        return `This lesson is ready already (${queued.lessonId}): open it with show_lesson.`;
+      return `The lesson is ${queued.status === 'waiting' ? "waiting for the parents' approval" : 'being written'} (job ${queued.jobId}). You will hear when it is ready.`;
+    },
+  );
+
+  tool(
+    'show_lesson',
+    'Open a ready lesson (lessonId from list_lessons) for the kid on the lesson page. The kid works through it alone: the app checks each question and unlocks the next part. Not during a practice.',
+    showLessonArgs,
+    (a) => ibis.send(ShowLessonCommand, { ...a, ...own }),
   );
 
   tool(

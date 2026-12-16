@@ -169,6 +169,14 @@ _Avoid_: Lernkartei, Flashcards
 One of the five compartments, with a rest of 0, 1, 3, 7 and 14 days. Three times in a row right moves a **Lerninhalt** one on, wrong moves it back to the first.
 _Avoid_: **Fach** alone, when the school subject could be meant
 
+**Lektion** (`lesson`):
+A short page in the app that explains one thing of a **Thema** before the child practises it, built from **Bausteine** and only from approved material. Its questions unlock the next part. It is the teaching method next to the **Karteikasten**.
+_Avoid_: Lerneinheit, Kurs
+
+**Baustein** (`block`):
+One part of a **Lektion** that the app can show: text, example, rule (Merksatz), picture, question, glossary link or lesson link. Every content block names its source.
+_Avoid_: Asset, Modul
+
 **Lernphase** (`phase`):
 Where a **Thema** stands, computed from the **Lernstand** and never stored: **Überblick**, **Festigen** or **Halten**.
 

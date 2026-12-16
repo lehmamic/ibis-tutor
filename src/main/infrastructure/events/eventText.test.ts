@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { GoalEvent } from '../../domain/goals/events.ts';
+import type { LessonEvent } from '../../domain/lessons/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
 import type { RepresentationEvent } from '../../domain/representations/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
@@ -186,4 +187,20 @@ test('Ibis hears of finds and of the parents decision, never the address', () =>
   assert.match(texts[0]!, /2 source\(s\).*wait for the parents/);
   assert.match(texts[2]!, /parents approved.*m-1/);
   assert.match(texts[3]!, /said no/);
+});
+
+test('Ibis hears when a lesson is ready, withdrawn, answered and finished', () => {
+  const lesson = { lessonId: 'ls-1', topicId: 'tp-a', title: 'Die Familie' };
+  const texts = [
+    eventText({ type: 'LessonReady', ...lesson, by: 'app' } as LessonEvent),
+    eventText({ type: 'LessonReady', ...lesson, by: 'parents' } as LessonEvent),
+    eventText({ type: 'LessonWithdrawn', ...lesson } as LessonEvent),
+    eventText({ type: 'LessonAnswered', lessonId: 'ls-1', topicId: 'tp-a', block: 2, correct: false } as LessonEvent),
+    eventText({ type: 'LessonFinished', ...lesson } as LessonEvent),
+  ];
+  assert.match(texts[0]!, /«Die Familie» \(ls-1\).*ready, shown directly.*show_lesson/);
+  assert.doesNotMatch(texts[1]!, /shown directly/);
+  assert.match(texts[2]!, /withdrew.*Do not offer it again/);
+  assert.equal(texts[3], 'Kid answered question 2 of lesson ls-1 wrong.');
+  assert.match(texts[4]!, /finished lesson.*Practise the topic next/);
 });

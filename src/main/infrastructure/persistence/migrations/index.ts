@@ -16,6 +16,7 @@ import { sheetPages } from './015-sheet-pages.ts';
 import { rewardLevels } from './016-reward-levels.ts';
 import { topicStumblingBlocks } from './017-topic-stumbling-blocks.ts';
 import { finalPassSteps } from './018-final-pass-steps.ts';
+import { lessons } from './019-lessons.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -37,6 +38,7 @@ export const MIGRATIONS: Migration[] = [
   rewardLevels,
   topicStumblingBlocks,
   finalPassSteps,
+  lessons,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

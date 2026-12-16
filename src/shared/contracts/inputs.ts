@@ -23,6 +23,8 @@ export const IBIS_PAGES = ['today', 'plan', 'practice', 'material', 'subjects'] 
 
 export type IbisPage = (typeof IBIS_PAGES)[number];
 
+export type IbisTarget = IbisPage | 'lesson';
+
 export type PracticeStart = {
   subjectId?: string;
   stepId?: string;

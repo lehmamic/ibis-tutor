@@ -1,4 +1,4 @@
-import type { IbisPage } from '../../../shared/contracts/inputs.ts';
+import type { IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { ITalkEpisode } from '../../application/abstractions/IIbisSessions.ts';
@@ -9,7 +9,7 @@ import { forget } from './transcript.ts';
 export type TalkHooks = {
   onChange: () => void;
   onSay: (text: string, options?: string[], form?: IbisForm) => boolean;
-  onOpenPage: (page: IbisPage, focus?: string) => boolean;
+  onOpenPage: (page: IbisTarget, focus?: string) => boolean;
   page: () => string;
   isCurrent: () => boolean;
 };
@@ -47,7 +47,7 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
     return this.hooks.onSay(text, undefined, form);
   }
 
-  openPage(page: IbisPage, focus?: string): boolean {
+  openPage(page: IbisTarget, focus?: string): boolean {
     return this.hooks.onOpenPage(page, focus);
   }
 

@@ -12,6 +12,7 @@ import {
   type SettingsChange,
   type UpdateSettings,
 } from '../../application/abstractions/ISettings.ts';
+import type { LessonApproval } from '../../domain/lessons/approval.ts';
 import { type AmountChanges, cleanAmounts, withEdits } from '../../domain/practice/amounts.ts';
 import { HOME, readJson, writeJson } from '../persistence/storage.ts';
 
@@ -34,6 +35,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (r.theme === 'system' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
   if (validWeekStart(r.weekStart)) out.weekStart = r.weekStart;
   if (typeof r.sourceSearch === 'boolean') out.sourceSearch = r.sourceSearch;
+  if (r.lessonApproval === 'review' || r.lessonApproval === 'direct') out.lessonApproval = r.lessonApproval;
   if (typeof r.rewards === 'boolean') out.rewards = r.rewards;
   if (typeof r.adultProfile === 'string' && /^[a-z0-9-]{1,40}$/.test(r.adultProfile)) out.adultProfile = r.adultProfile;
   if (r.amounts && typeof r.amounts === 'object') out.amounts = cleanAmounts(r.amounts);
@@ -61,6 +63,7 @@ export const isAdults = (): boolean => current.mode === 'adults';
 export const theme = (): AppTheme => current.theme ?? 'system';
 export const weekStart = (): WeekStart => current.weekStart ?? DEFAULT_WEEK_START;
 export const sourceSearch = (): boolean => current.sourceSearch ?? true;
+export const lessonApproval = (): LessonApproval => current.lessonApproval ?? 'review';
 export const rewards = (): boolean => current.rewards ?? true;
 export const amounts = (): AmountChanges => current.amounts ?? {};
 

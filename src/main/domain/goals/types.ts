@@ -13,6 +13,7 @@ export const STEP_KINDS = [
   'review',
   'finalPass',
   'homework',
+  'lesson',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type StepStatus = 'open' | 'done' | 'skipped';
@@ -42,6 +43,7 @@ export type PlanStepProps = {
   title: string;
   focus: string[];
   topicId?: string;
+  lessonId?: string;
   status: StepStatus;
   medium?: StepMedium;
   result?: StepResult;

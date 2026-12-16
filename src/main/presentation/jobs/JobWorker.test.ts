@@ -30,7 +30,13 @@ const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === 
 
 type Work = Pick<
   IClaudeWork,
-  'readMaterial' | 'makeExercises' | 'readWorksheet' | 'diagnoseSheet' | 'reviseRepresentation' | 'searchSources'
+  | 'readMaterial'
+  | 'makeExercises'
+  | 'readWorksheet'
+  | 'diagnoseSheet'
+  | 'reviseRepresentation'
+  | 'searchSources'
+  | 'writeLesson'
 >;
 const noWork: Work = {
   readMaterial: () => Promise.reject(new Error('no call expected')),
@@ -39,6 +45,7 @@ const noWork: Work = {
   diagnoseSheet: () => Promise.reject(new Error('no call expected')),
   reviseRepresentation: () => Promise.reject(new Error('no call expected')),
   searchSources: () => Promise.reject(new Error('no call expected')),
+  writeLesson: () => Promise.reject(new Error('no call expected')),
 };
 const kidsThere = { exists: async () => true };
 
@@ -393,4 +400,48 @@ test('a failed source search or an answer the app cannot keep ends as a failed j
   const refused = await searchWorker(async () => ({}), new KidError('Das Fach gibt es nicht mehr.'));
   assert.deepEqual(refused.sent.at(-1), 'FailJob:job-6');
   assert.deepEqual(refused.ends.at(-1), { kind: 'source-search', outcome: 'failed' });
+});
+
+async function lessonWorker(write: () => Promise<Record<string, unknown>>, recorded: boolean | Error) {
+  const { StartJobRunCommand } = await import('../../application/jobs/commands/StartJobRun.ts');
+  const { FailJobCommand } = await import('../../application/jobs/commands/FailJob.ts');
+  const { RecordLessonDraftCommand } = await import('../../application/lessons/commands/RecordLessonDraft.ts');
+  const { GetLessonPromptQuery } = await import('../../application/lessons/queries/GetLessonPrompt.ts');
+  const sent: string[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { jobId?: string }) => {
+      sent.push(type.name + (type.name === 'ApproveJob' || type.name === 'FailJob' ? ':' + (input.jobId ?? '') : ''));
+      const request = { objective: 'Brüche addieren', reason: 'neu' };
+      if (type === StartJobRunCommand) return job('job-l', { kind: 'lesson', lesson: { request } });
+      if (type === GetLessonPromptQuery) return { subject: 'Mathe', topic: 'Brüche', math: true, sources: [] };
+      if (type === RecordLessonDraftCommand) {
+        if (recorded instanceof Error) throw recorded;
+        return recorded;
+      }
+      if (type === FailJobCommand) return true;
+      return false;
+    },
+  } as unknown as Mediator;
+  const work: Work = { ...noWork, writeLesson: write };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger: new MemoryLogger() });
+  const ends: unknown[] = [];
+  await new Promise<void>((resolve) =>
+    worker.start('kim-lesson', 'job-l', (end) => {
+      ends.push(end);
+      if (end) resolve();
+    }),
+  );
+  return { sent, ends };
+}
+
+test('a lesson job writes the lesson, records its draft and offers it for approval', async () => {
+  const w = await lessonWorker(async () => ({ title: 'Brüche' }), true);
+  assert.deepEqual(w.sent, ['StartJobRun', 'GetLessonPrompt', 'RecordLessonDraft', 'ApproveJob:job-l']);
+  assert.deepEqual(w.ends.at(-1), { kind: 'lesson', outcome: 'done' });
+});
+
+test('a lesson the app cannot keep ends as a failed job', async () => {
+  const refused = await lessonWorker(async () => ({}), new KidError('Die Lektion hat keine Frage.'));
+  assert.deepEqual(refused.sent.at(-1), 'FailJob:job-l');
+  assert.deepEqual(refused.ends.at(-1), { kind: 'lesson', outcome: 'failed' });
 });

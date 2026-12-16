@@ -1,6 +1,7 @@
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { GoalEvent, LimitFacts, NamedTopic } from '../../domain/goals/events.ts';
 import type { KidEvent } from '../../domain/kids/events.ts';
+import type { LessonEvent } from '../../domain/lessons/events.ts';
 import type { MaterialEvent } from '../../domain/material/events.ts';
 import type { MethodEvent } from '../../domain/methods/events.ts';
 import type { PracticeEvent } from '../../domain/practice/events.ts';
@@ -19,7 +20,8 @@ export type KnownEvent =
   | WorksheetEvent
   | PracticeEvent
   | MethodEvent
-  | RepresentationEvent;
+  | RepresentationEvent
+  | LessonEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(', ');
 const topicNow = (id: string, name: string, status: TopicStatus) =>
@@ -147,6 +149,14 @@ export function eventText(event: DomainEvent): string | undefined {
       return `A new representation version was approved (job ${e.jobId}: ${e.templates.map((t) => `${t.id} v${t.version}`).join(', ')}); ${e.upgraded} task(s) now use it.`;
     case 'WorksheetMade':
       return `Kid made worksheet ${e.code} (${e.sheetId}) «${e.title}» by hand${e.stepId ? ' for step ' + e.stepId : ''}.`;
+    case 'LessonReady':
+      return `Lesson «${short(e.title)}» (${e.lessonId}) for topic ${e.topicId} is ready${e.by === 'app' ? ", shown directly by the parents' setting" : ''}. Offer it with show_lesson when the topic is new or a stumbling block stays.`;
+    case 'LessonWithdrawn':
+      return `The parents withdrew lesson «${short(e.title)}» (${e.lessonId}, topic ${e.topicId}). Do not offer it again.`;
+    case 'LessonAnswered':
+      return `Kid answered question ${e.block} of lesson ${e.lessonId} ${e.correct ? 'right' : 'wrong'}.`;
+    case 'LessonFinished':
+      return `Kid finished lesson «${short(e.title)}» (${e.lessonId}, topic ${e.topicId}). Practise the topic next so it sticks.`;
     default:
       return undefined;
   }

@@ -108,12 +108,14 @@ import {
 } from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
 import { eventText } from '../src/main/infrastructure/events/eventText.ts';
 import { APP_ONLY_EVENTS } from '../src/main/infrastructure/events/JsonlEventLog.ts';
+import { lessonHandlers } from '../src/main/presentation/handlers/lessonHandlers.ts';
 import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
 import { findUseCases } from './architecture/conventions.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './fakes/goals.ts';
 import { ibisWorld } from './fakes/ibis.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
+import { lessonDeps, newLesson } from './fakes/lessons.ts';
 import { materialWorld } from './fakes/materials.ts';
 import { practiceWorld, waitingJob } from './fakes/practice.ts';
 import { subject } from './fakes/subjects.ts';
@@ -161,6 +163,7 @@ function world() {
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
       register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(ws.worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      ...lessonHandlers(lessonDeps(w)),
       ...outsideGoals(w, events, profiles),
     ],
     standardBehaviors({
@@ -185,6 +188,7 @@ function world() {
         ws.files,
         ws.worksheets,
         w.practices,
+        w.lessons,
         profiles,
       ],
       events,
@@ -290,7 +294,19 @@ function outsideGoals(
 
 type World = ReturnType<typeof world>;
 
+const readyLesson =
+  (solved: number[]) =>
+  ({ w }: World) => {
+    w.lessons.files.set(KID, [{ ...newLesson('ls-1'), status: 'ready', progress: { solved } }]);
+  };
+
 const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
+  'lessons/AnswerLessonQuestion': readyLesson([]),
+  'lessons/FinishLesson': readyLesson([1, 3]),
+  'lessons/WithdrawLesson': (made) => {
+    readyLesson([])(made);
+    made.w.actor.parentsOpen = true;
+  },
   'practice/FinishPractice': async ({ mediator }: { mediator: Mediator }) => {
     await mediator.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
     await mediator.send(SubmitAnswerCommand, { kidId: KID, text: 'la mère' });
@@ -398,6 +414,11 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'settings/SetSourceSearch': 'app and parents',
   'settings/SetRewards': 'app and parents',
   'settings/SetPracticeAmounts': 'app and parents',
+  'settings/SetLessonApproval': 'app and parents',
+  'lessons/NoticeLesson': 'app and parents',
+  'lessons/RequestLesson': "Ibis' own action",
+  'lessons/ShowLesson': "Ibis' own action",
+  'lessons/RecordLessonDraft': 'step of a running job',
   'sources/AddMaterialLink': 'handed to a job',
   'sources/RequestSourceSearch': "Ibis' own action",
   'sources/RecordSourceFinds': 'step of a running job',
@@ -518,6 +539,9 @@ const CASES: Record<string, Record<string, unknown>> = {
     answer: { items: [{ n: 1, label: 'regrouping', step: '40 − 10 statt 30 − 10' }] },
   },
   'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
+  'lessons/AnswerLessonQuestion': { lessonId: 'ls-1', block: 1, answer: 'la mère' },
+  'lessons/FinishLesson': { lessonId: 'ls-1' },
+  'lessons/WithdrawLesson': { lessonId: 'ls-1' },
 };
 
 const commands = findUseCases(APPLICATION).filter((u) => u.kind === 'command');

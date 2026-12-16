@@ -46,6 +46,8 @@ import {
 import type { PracticeDeps } from '../../src/main/application/practice/PracticeDeps.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import type { Profile, Session } from '../../src/main/domain/kids/types.ts';
+import { LessonBook } from '../../src/main/domain/lessons/LessonBook.ts';
+import type { LessonsFile } from '../../src/main/domain/lessons/types.ts';
 import { Practice } from '../../src/main/domain/practice/Practice.ts';
 import type { PracticeKind, PracticeState } from '../../src/main/domain/practice/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
@@ -202,6 +204,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   };
   const workspace = workspaceRepositories();
   const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
+  const lessons = new InMemoryOneFile('lessons', LessonBook.restore, (): LessonsFile => []);
   const practiceDeps: PracticeDeps = {
     practices,
     record,
@@ -223,7 +226,11 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
   const jobs = world.content.jobRepository;
   const profiles = new InMemoryProfileRepository();
   const kids = new Set(['kim']);
-  const mode = { adults: false, adultProfile: '' };
+  const mode: { adults: boolean; adultProfile: string; lessonApproval: 'review' | 'direct' } = {
+    adults: false,
+    adultProfile: '',
+    lessonApproval: 'review',
+  };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
     isAdultProfile: (kidId) => mode.adults && kidId === mode.adultProfile,
@@ -258,6 +265,8 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     learning,
     methods: practiceDeps.methods,
     sources: sourceNotes,
+    lessons,
+    settings: { lessonApproval: () => mode.lessonApproval },
     mode: appMode,
     clock: world.deps.clock,
     ids: world.deps.ids,
@@ -277,6 +286,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     kids,
     mode,
     jobDeps,
+    lessons,
     cancelled,
     profiles,
     library,
@@ -355,6 +365,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
         w.content.repository,
         w.material,
         w.library,
+        w.lessons,
         w.jobs,
         w.practices,
       ],

@@ -23,6 +23,7 @@ export const planGoalArgs = {
         title: requiredText(80),
         focus: boundedList(FOCUS_WORDS, FOCUS_LENGTH),
         topicId: filledText(60),
+        lessonId: filledText(40),
       }),
     )
     .max(MAX_STEPS),
@@ -69,6 +70,7 @@ export class PlanGoalCommandHandler implements RequestHandler<Input, PlanStepPro
         title: s.title,
         focus: focusWords(s.focus),
         ...(topicId ? { topicId } : {}),
+        ...(s.kind === 'lesson' && s.lessonId ? { lessonId: s.lessonId } : {}),
         status: 'open',
       };
     });
