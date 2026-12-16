@@ -513,6 +513,7 @@ test('planning together: forms for time per day and for the topics', async () =>
     /Familie: neu/,
   );
   await storage.writeKidFile(KID, 'topics.json', before);
+  await storage.writeKidFile(KID, 'days.json', {});
 });
 
 test('talk tools: the subject workspace (mission, records, glossary, sources, gaps, notes)', async () => {
