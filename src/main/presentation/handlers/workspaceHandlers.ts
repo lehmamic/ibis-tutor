@@ -35,10 +35,7 @@ import {
 } from '../../application/workspace/commands/SetSourcePurpose.ts';
 import { UpdateNoteCommand, UpdateNoteCommandHandler } from '../../application/workspace/commands/UpdateNote.ts';
 import { UpdateTermCommand, UpdateTermCommandHandler } from '../../application/workspace/commands/UpdateTerm.ts';
-import {
-  GetSubjectMissionQuery,
-  GetSubjectMissionQueryHandler,
-} from '../../application/workspace/queries/GetSubjectMission.ts';
+import { GetSubjectPageQuery, GetSubjectPageQueryHandler } from '../../application/workspace/queries/GetSubjectPage.ts';
 import {
   GetSubjectWorkspaceQuery,
   GetSubjectWorkspaceQueryHandler,
@@ -65,7 +62,7 @@ export function workspaceHandlers(deps: WorkspaceDeps, plans: ReadinessDeps): Re
     register(RemoveNoteCommand, new RemoveNoteCommandHandler(deps)),
     register(SetMissionCommand, new SetMissionCommandHandler(deps)),
     register(GetWorkspaceQuery, new GetWorkspaceQueryHandler(deps, plans)),
-    register(GetSubjectMissionQuery, new GetSubjectMissionQueryHandler(deps)),
+    register(GetSubjectPageQuery, new GetSubjectPageQueryHandler(deps)),
     register(GetSubjectWorkspaceQuery, new GetSubjectWorkspaceQueryHandler(deps)),
     register(ListGlossaryQuery, new ListGlossaryQueryHandler(deps)),
     register(ListSourcesQuery, new ListSourcesQueryHandler(deps)),

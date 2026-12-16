@@ -31,7 +31,16 @@ What the child can do, kept for the child and each **Lerninhalt**.
 _Avoid_: Stufe
 
 **Themenstand** (`topic state`):
-The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**.
+The **Lernstand** of a whole **Thema**, computed from its **Lerninhalte**: how many are **nie geübt**, **in Arbeit** or **Sicher**, how many sit in which **Fach im Karteikasten**, and the **Lernphase**.
+
+**Nie geübt** (`never practised`):
+A **Lerninhalt** without any answer yet.
+
+**In Arbeit** (`in progress`):
+A **Lerninhalt** practised at least once but not yet **Sicher**.
+
+**Fach-Seite** (`subject page`):
+The page of one **Fach** for the child: a read view of its workspace (mission, **Themen**, glossary, sources with gaps and finds, active learning records, contact persons, notes). The parents correct it in the parents area.
 
 **Sicher** (`secure`):
 Known right at the first try, again and again over several days. In the **Karteikasten** it is the fifth compartment.

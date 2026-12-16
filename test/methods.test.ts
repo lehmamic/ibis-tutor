@@ -96,8 +96,12 @@ test('the progress of a topic is what its method says', async () => {
   const stats = await w.as('kid').send(GetTopicStatsQuery, { kidId: KID });
   assert.deepEqual(stats['tp-a'].state, {
     method: sampleMethod.name,
+    phase: 'maintain',
+    phaseLabel: 'Halten',
     total: 1,
     practised: 1,
+    neverPractised: 0,
+    inProgress: 0,
     due: 0,
     secure: 1,
     dueSecure: 0,

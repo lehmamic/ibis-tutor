@@ -25,7 +25,7 @@ import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
 import { ibisHandlers } from '../../src/main/presentation/handlers/ibisHandlers.ts';
 import { workspaceHandlers } from '../../src/main/presentation/handlers/workspaceHandlers.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
-import type { IbisPage } from '../../src/shared/contracts/inputs.ts';
+import type { IbisPage, IbisPageTarget } from '../../src/shared/contracts/inputs.ts';
 import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TaskModel } from '../../src/shared/views/ibis.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
@@ -116,7 +116,7 @@ export class FakeTalkEpisode implements ITalkEpisode {
   readonly kidId: string;
   readonly said: { text: string; options?: string[] }[] = [];
   readonly forms: { text: string; form: IbisForm }[] = [];
-  readonly pages: { page: IbisPage; focus?: string }[] = [];
+  readonly pages: { page: IbisPage; focus?: string; target?: IbisPageTarget }[] = [];
   current = true;
   practising = false;
   shownPage = 'today';
@@ -148,9 +148,9 @@ export class FakeTalkEpisode implements ITalkEpisode {
     return true;
   }
 
-  openPage(page: IbisPage, focus?: string): boolean {
+  openPage(page: IbisPage, focus?: string, target?: IbisPageTarget): boolean {
     if (this.practising) return false;
-    this.pages.push({ page, ...(focus ? { focus } : {}) });
+    this.pages.push({ page, ...(focus ? { focus } : {}), ...(target ? { target } : {}) });
     return true;
   }
 

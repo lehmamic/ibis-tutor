@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { failed } from '../../shared/contracts/api.ts';
+import type { IbisPageTarget } from '../../shared/contracts/inputs.ts';
 import { DEFAULT_WEEK_START } from '../../shared/contracts/settings.ts';
 import type { Task, Word } from '../../shared/views/content.ts';
 import type { ContentCount, ContentCountsView } from '../../shared/views/contentCounts.ts';
@@ -14,6 +15,7 @@ import type { SettingsView } from '../../shared/views/settings.ts';
 import type { Topic, TopicsView } from '../../shared/views/topics.ts';
 import type { TopicStatsView } from '../../shared/views/topicStats.ts';
 import type { WorksheetListItem } from '../../shared/views/worksheets.ts';
+import { scrollToFocus } from './scrollToFocus.ts';
 
 export const ibis = window.ibis;
 
@@ -187,6 +189,10 @@ const FROM_IBIS: Record<string, string> = {
   material: 'material',
   subjects: 'subjects',
 };
+const routeFromIbis = (page: string, target?: IbisPageTarget) =>
+  target
+    ? ['subjects', target.subjectId, ...(page === 'topic' && target.topicId ? [target.topicId] : [])].join('/')
+    : FROM_IBIS[page] || 'overview';
 export const ibisPageName = (page: string) => TO_IBIS[page] || 'today';
 
 export const IbisContext = createContext<IbisView | null>(null);
@@ -217,17 +223,11 @@ export function useIbis(kidId: string, page: string, onTurnEnd?: () => void): Ib
       busy = nowBusy;
       setView(v);
     });
-    const offPage = ibis.onIbisPage((kid, p, focus) => {
+    const offPage = ibis.onIbisPage((kid, p, focus, target) => {
       if (kid !== kidId) return;
-      goTo(FROM_IBIS[p] || 'overview');
-      if (focus)
-        setTimeout(
-          () =>
-            document
-              .querySelector(`[data-focus="${CSS.escape(focus)}"]`)
-              ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-          300,
-        );
+      const route = routeFromIbis(p, target);
+      goTo(route);
+      if (focus) scrollToFocus(route, focus);
     });
     return () => {
       offView();
@@ -254,3 +254,16 @@ export function useHashRoute(): [string, string | undefined, string | undefined]
 export const goTo = (page: string) => {
   location.hash = page;
 };
+
+export type ParentsTarget = { tab: 'subjects'; subjectId: string };
+
+const PARENTS_REQUEST = 'ibis-parents-request';
+
+export const askParents = (target: ParentsTarget) =>
+  window.dispatchEvent(new CustomEvent<ParentsTarget>(PARENTS_REQUEST, { detail: target }));
+
+export function onParentsRequest(listener: (target: ParentsTarget) => void): () => void {
+  const handle = (e: Event) => listener((e as CustomEvent<ParentsTarget>).detail);
+  window.addEventListener(PARENTS_REQUEST, handle);
+  return () => window.removeEventListener(PARENTS_REQUEST, handle);
+}
