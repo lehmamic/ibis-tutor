@@ -1,6 +1,7 @@
 import type { Job, MaterialFile, WebFind } from '../material/types.ts';
 import { canonical } from '../topics/Topic.ts';
 import type { TopicProps } from '../topics/types.ts';
+import type { ReportedGap } from './types.ts';
 
 export type Source = { materialId: string; subject: string; topicId?: string; title: string; find?: WebFind };
 
@@ -49,3 +50,17 @@ export function computedGaps(topics: readonly TopicProps[], sources: readonly So
     .filter((t) => !t.mergedInto && t.status === 'active' && !covered.has(t.id))
     .map((t) => ({ subject: t.subject, topicId: t.id, topic: t.name }));
 }
+
+export type OpenGaps = { computed: ComputedGap[]; reported: ReportedGap[] };
+
+export function openGaps(
+  subject: string,
+  topics: readonly TopicProps[],
+  sources: readonly Source[],
+  reported: readonly ReportedGap[],
+): OpenGaps {
+  const ofSubject = topics.filter((t) => t.subject === subject);
+  return { computed: computedGaps(ofSubject, sources), reported: reported.filter((g) => !g.closed) };
+}
+
+export const openGapCount = (gaps: OpenGaps): number => gaps.computed.length + gaps.reported.length;

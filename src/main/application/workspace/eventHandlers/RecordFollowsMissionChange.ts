@@ -1,6 +1,8 @@
-import { EXTRA_LENGTH } from '../../domain/records/LearningRecordLog.ts';
-import type { ConfirmedBy, Mission, MissionParts } from '../../domain/workspace/types.ts';
-import type { WorkspaceDeps } from './WorkspaceDeps.ts';
+import { EXTRA_LENGTH } from '../../../domain/records/LearningRecordLog.ts';
+import type { MissionConfirmed } from '../../../domain/workspace/events.ts';
+import type { ConfirmedBy, MissionParts } from '../../../domain/workspace/types.ts';
+import type { IDomainEventHandler } from '../../abstractions/IDomainEventHandler.ts';
+import type { ILearningRecordRepository } from '../../abstractions/ILearningRecordRepository.ts';
 
 const CONFIRMED: Record<ConfirmedBy, string> = { kid: 'Vom Kind bestätigt.', parents: 'Von den Eltern geändert.' };
 
@@ -26,22 +28,21 @@ function changeRecord(before: MissionParts, after: MissionParts, by: ConfirmedBy
   };
 }
 
-export async function saveMission(
-  deps: Pick<WorkspaceDeps, 'missions' | 'records' | 'clock'>,
-  kidId: string,
-  subject: string,
-  parts: MissionParts,
-  by: ConfirmedBy,
-): Promise<Mission> {
-  const book = await deps.missions.load(kidId);
-  const before = book.confirm(subject, parts, by, deps.clock.today());
-  const mission = book.forSubject(subject)!;
-  const change = before && changeRecord(before, mission, by);
-  if (change)
-    (await deps.records.load(kidId)).add(
+export class RecordFollowsMissionChange implements IDomainEventHandler<MissionConfirmed> {
+  readonly type = 'MissionConfirmed';
+  private readonly records: ILearningRecordRepository;
+
+  constructor(records: ILearningRecordRepository) {
+    this.records = records;
+  }
+
+  async handle(kidId: string, { subject, before, after, by, at }: MissionConfirmed): Promise<void> {
+    const change = before && changeRecord(before, after, by);
+    if (!change) return;
+    (await this.records.load(kidId)).add(
       { subject, kind: 'missionChanged', title: 'Mission geändert', ...change },
       'app',
-      deps.clock.now(),
+      at,
     );
-  return mission;
+  }
 }

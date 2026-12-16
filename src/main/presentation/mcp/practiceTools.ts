@@ -3,6 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { chooseSubjectArgs, ChooseSubjectCommand } from '../../application/ibis/commands/ChooseSubject.ts';
 import { finishSessionArgs, FinishSessionCommand } from '../../application/ibis/commands/FinishSession.ts';
+import { GetPracticeRoundCommand, practiceRoundArgs } from '../../application/ibis/commands/GetPracticeRound.ts';
+import { listPracticeTasksArgs, ListPracticeTasksCommand } from '../../application/ibis/commands/ListPracticeTasks.ts';
 import { practiceSayArgs, PracticeSayCommand } from '../../application/ibis/commands/PracticeSay.ts';
 import { recordDiagnosisArgs, RecordDiagnosisCommand } from '../../application/ibis/commands/RecordDiagnosis.ts';
 import { showModelArgs, ShowModelCommand } from '../../application/ibis/commands/ShowModel.ts';
@@ -10,9 +12,7 @@ import { showSolutionArgs, ShowSolutionCommand } from '../../application/ibis/co
 import { showTaskArgs, ShowTaskCommand } from '../../application/ibis/commands/ShowTask.ts';
 import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/commands/ShowVariant.ts';
 import { getLearnerArgs, GetLearnerQuery } from '../../application/ibis/queries/GetLearner.ts';
-import { GetPracticeRoundQuery, practiceRoundArgs } from '../../application/ibis/queries/GetPracticeRound.ts';
 import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queries/GetTopicState.ts';
-import { listPracticeTasksArgs, ListPracticeTasksQuery } from '../../application/ibis/queries/ListPracticeTasks.ts';
 import {
   addLearningRecordArgs,
   AddLearningRecordCommand,
@@ -51,14 +51,14 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
     'list_tasks',
     'Approved tasks of the subject: id, topic, level (1–5), kind, question, and how often they were answered right or wrong in the last sessions. For looking things up and for variants: what comes next is decided by next_round.',
     listPracticeTasksArgs,
-    (args) => ibis.send(ListPracticeTasksQuery, { ...own, args }),
+    (args) => ibis.send(ListPracticeTasksCommand, { ...own, args }),
   );
 
   tool(
     'next_round',
     "What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. In a finalPass step (Schlussdurchgang) the whole scope comes, least recently practised first, so its parts on consecutive days cover everything once. Show the items in this order with show_task, or a task as a variant with show_variant. The result: phases (per topic its learning phase: overview = Überblick, not everything practised once, new items come first; consolidate = Festigen, what is due and the stumbling blocks; maintain = Halten, everything secure, only now and then, mixed with other topics) and items, each with its phase. Name the phase to the kid («Heute machen wir den Überblick»). limit: how many items to look ahead (default 10). minutes: the planned time of the session (default: the step's minutes, else the kid's daily maximum). planned: { minutes, items }, how many items the whole session should have by the parents' setting; keep calling next_round until the kid has done about that many. Fewer items in the subject than planned.items: use variants of the items, or tell the kid that material is missing.",
     practiceRoundArgs,
-    (args) => ibis.send(GetPracticeRoundQuery, { ...own, args }),
+    (args) => ibis.send(GetPracticeRoundCommand, { ...own, args }),
   );
 
   tool(

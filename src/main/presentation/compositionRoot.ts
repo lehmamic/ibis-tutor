@@ -18,7 +18,6 @@ import type { IWindow } from '../application/abstractions/IWindow.ts';
 import type { Mediator } from '../application/abstractions/Mediator.ts';
 import { AfterCommitQueue } from '../application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../application/behaviors/createMediator.ts';
-import { FOLDER_MOVING } from '../application/behaviors/DataFolderBehavior.ts';
 import { standardBehaviors } from '../application/behaviors/index.ts';
 import { CopyFeedbackCommand, CopyFeedbackCommandHandler } from '../application/feedback/commands/CopyFeedback.ts';
 import {
@@ -63,6 +62,7 @@ import {
 import { UpdateGoalCommand, UpdateGoalCommandHandler } from '../application/goals/commands/UpdateGoal.ts';
 import { UpdatePlanStepCommand, UpdatePlanStepCommandHandler } from '../application/goals/commands/UpdatePlanStep.ts';
 import type { GoalDeps } from '../application/goals/GoalDeps.ts';
+import { PlanSettingsReader } from '../application/goals/PlanSettingsReader.ts';
 import { GetGoalReadinessQuery, GetGoalReadinessQueryHandler } from '../application/goals/queries/GetGoalReadiness.ts';
 import { GetPlanQuery, GetPlanQueryHandler } from '../application/goals/queries/GetPlan.ts';
 import { GetPlanViewQuery, GetPlanViewQueryHandler } from '../application/goals/queries/GetPlanView.ts';
@@ -212,10 +212,10 @@ import {
 } from '../application/settings/commands/UseDefaultFolder.ts';
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../application/settings/SettingsDeps.ts';
+import { CheckSetupCommand, CheckSetupCommandHandler } from '../application/setup/commands/CheckSetup.ts';
 import { RunSetupStepCommand, RunSetupStepCommandHandler } from '../application/setup/commands/RunSetupStep.ts';
-import { CheckSetupQuery, CheckSetupQueryHandler } from '../application/setup/queries/CheckSetup.ts';
+import { TestClaudeCommand, TestClaudeCommandHandler } from '../application/setup/commands/TestClaude.ts';
 import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/queries/GetSetup.ts';
-import { TestClaudeQuery, TestClaudeQueryHandler } from '../application/setup/queries/TestClaude.ts';
 import type { SourceDeps } from '../application/sources/SourceDeps.ts';
 import { AddSubjectCommand, AddSubjectCommandHandler } from '../application/subjects/commands/AddSubject.ts';
 import type { SubjectDeps } from '../application/subjects/SubjectDeps.ts';
@@ -227,6 +227,7 @@ import { SetTopicMethodCommand, SetTopicMethodCommandHandler } from '../applicat
 import { SetTopicStatusCommand, SetTopicStatusCommandHandler } from '../application/topics/commands/SetTopicStatus.ts';
 import { ContentFollowsTopicMerge } from '../application/topics/eventHandlers/ContentFollowsTopicMerge.ts';
 import { GoalsFollowTopicMerge } from '../application/topics/eventHandlers/GoalsFollowTopicMerge.ts';
+import { GetContentCountsQuery, GetContentCountsQueryHandler } from '../application/topics/queries/GetContentCounts.ts';
 import { GetPracticeScopeQuery, GetPracticeScopeQueryHandler } from '../application/topics/queries/GetPracticeScope.ts';
 import {
   GetPracticeScopesQuery,
@@ -285,6 +286,7 @@ import {
 } from '../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
+import { RecordFollowsMissionChange } from '../application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
@@ -293,7 +295,6 @@ import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
 import { JsonDayTimesRepository } from '../infrastructure/catalogs/JsonDayTimesRepository.ts';
-import { JsonPlanSettings } from '../infrastructure/catalogs/JsonPlanSettings.ts';
 import { setMathPython, setPathReady } from '../infrastructure/claude/claude.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
@@ -506,7 +507,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     methods,
     materials,
     jobs,
-    planSettings: new JsonPlanSettings(days, progress, jsonSettings),
+    planSettings: new PlanSettingsReader(days, progress, jsonSettings),
     days,
     clock: systemClock,
     ids: idGenerator,
@@ -761,6 +762,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       new ContentFollowsTopicMerge(content, jobs),
       new GoalsFollowTopicMerge(goals),
       new StartQueuedJob(worker, screen),
+      new RecordFollowsMissionChange(records),
     ],
     access,
     conversations: ibis,
@@ -789,6 +791,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(SetTopicMethodCommand, new SetTopicMethodCommandHandler(topicDeps)),
       register(GetPracticeScopeQuery, new GetPracticeScopeQueryHandler(topicDeps)),
       register(GetTopicStatsQuery, new GetTopicStatsQueryHandler(topicDeps)),
+      register(GetContentCountsQuery, new GetContentCountsQueryHandler(topicDeps)),
       register(GetTopicsQuery, new GetTopicsQueryHandler(topicDeps)),
       register(GetPracticeScopesQuery, new GetPracticeScopesQueryHandler(topicDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(practiceDeps)),
@@ -853,8 +856,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(CopyFeedbackCommand, new CopyFeedbackCommandHandler(feedbackDeps)),
       register(ListFeedbackDraftsQuery, new ListFeedbackDraftsQueryHandler(feedbackDeps)),
       register(GetFeedbackDraftQuery, new GetFeedbackDraftQueryHandler(feedbackDeps)),
-      register(CheckSetupQuery, new CheckSetupQueryHandler(settingsDeps)),
-      register(TestClaudeQuery, new TestClaudeQueryHandler(settingsDeps)),
+      register(CheckSetupCommand, new CheckSetupCommandHandler(settingsDeps)),
+      register(TestClaudeCommand, new TestClaudeCommandHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
       register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
@@ -996,13 +999,6 @@ export function plugIn(plugs: Plugs): void {
       onChange: (view) => screen.send('update', view),
       // Why: while the old data folder is being copied nothing may be saved; lastCheck can wait.
       canSave: () => !dataFolder.moving,
-      // Why: asked right before the restart, not when the download starts minutes earlier, so no Claude job is cut off.
-      canInstall: () =>
-        worker.busyJobs() > 0
-          ? 'Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.'
-          : dataFolder.moving
-            ? FOLDER_MOVING
-            : null,
       // Why: a running practice is saved by every step, so the next start saves it (FinishPractice, recovered).
       beforeInstall: () => ibis.stopAll(),
     });

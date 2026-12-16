@@ -519,6 +519,28 @@ test('an answer for a task that is no longer on the screen is not counted', asyn
   host.close();
 });
 
+test('a command fails when the running practice cannot be written', async () => {
+  await setUp();
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const { practiceFile } = await import('../src/main/infrastructure/practice/FileRunningPractices.ts');
+  const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
+  const { host, session, show } = await practiceWith({ subjectId: 'fr' });
+  await show({ taskId: 't-1' });
+  const file = practiceFile(KID, 'ibis');
+  await fs.rm(file, { force: true });
+  await fs.mkdir(`${file}/blocker`, { recursive: true });
+  const answer = mediatorFor('kid').send(SubmitAnswerCommand, {
+    kidId: KID,
+    kind: 'ibis',
+    text: 'le frère',
+    startedAt: session.startedAt,
+    shownId: session.view().task!.shownId,
+  });
+  await assert.rejects(answer);
+  await fs.rm(file, { recursive: true });
+  host.close();
+});
+
 test('after a wrong task the solution and the words of Ibis stay until «Weiter», then the next task comes', async () => {
   await setUp();
   const { ShowSolutionCommand } = await import('../src/main/application/ibis/commands/ShowSolution.ts');

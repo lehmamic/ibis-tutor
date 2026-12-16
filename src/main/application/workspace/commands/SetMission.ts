@@ -4,7 +4,6 @@ import type { Mission } from '../../../domain/workspace/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, requiredText } from '../../schemas.ts';
 import { missionParts } from '../missionArgs.ts';
-import { saveMission } from '../saveMission.ts';
 import { knownSubject } from '../workspace.ts';
 import type { WorkspaceDeps } from '../WorkspaceDeps.ts';
 
@@ -22,6 +21,7 @@ export class SetMissionCommandHandler implements RequestHandler<Input, Mission> 
 
   async handle({ kidId, subjectId, ...parts }: Input): Promise<Mission> {
     const subject = await knownSubject(this.deps, kidId, subjectId);
-    return saveMission(this.deps, kidId, subject.id, parts, 'parents');
+    const book = await this.deps.missions.load(kidId);
+    return book.confirm(subject.id, parts, 'parents', { today: this.deps.clock.today(), now: this.deps.clock.now() });
   }
 }

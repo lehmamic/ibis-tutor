@@ -5,13 +5,13 @@ import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { SettingsDeps } from '../../settings/SettingsDeps.ts';
-import { CheckSetupQuery, CheckSetupQueryHandler } from './CheckSetup.ts';
+import { CheckSetupCommand, CheckSetupCommandHandler } from './CheckSetup.ts';
 
 test('the check is open to everyone and returns the fresh tools view', async () => {
   const view = { checked: true };
   const deps = { setup: { check: async () => view } } as unknown as SettingsDeps;
   const mediator = createMediator(
-    [register(CheckSetupQuery, new CheckSetupQueryHandler(deps))],
+    [register(CheckSetupCommand, new CheckSetupCommandHandler(deps))],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
       logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
@@ -22,5 +22,5 @@ test('the check is open to everyone and returns the fresh tools view', async () 
       events: new RecordingEventLog(),
     }),
   );
-  assert.equal(await mediator.send(CheckSetupQuery, {}), view);
+  assert.equal(await mediator.send(CheckSetupCommand, {}), view);
 });

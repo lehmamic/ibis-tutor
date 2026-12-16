@@ -7,7 +7,7 @@ import { KidError } from '../KidError.ts';
 import { cleanTemplate } from '../representations/template.ts';
 import type { WorksheetDiagnosed } from './events.ts';
 import type { WorksheetRecord } from './types.ts';
-import { freeCode, scansOf, Worksheet } from './Worksheet.ts';
+import { checkTitle, freeCode, scansOf, Worksheet } from './Worksheet.ts';
 
 const KID = 'kim';
 
@@ -117,7 +117,7 @@ test('a checked sheet counts without the unsure items, and the kid clarifies one
   const session = sheet.session(items, '2026-12-07T10:00:00.000Z', 'tp-a');
   assert.deepEqual([session.mode, session.total, session.correct, session.topicId], ['worksheet', 2, 1, 'tp-a']);
   const count = sheet.recordCheck(items, 's.json', { id: 's-1', title: 'Üben' });
-  assert.deepEqual(count, { right: 1, total: 2, unsure: [3, 4] });
+  assert.deepEqual(count, { right: 1, total: 2, unsure: [3, 4], title: 'Blatt A2B: 1 von 2 richtig, 2 unklar' });
   const [event] = sheet.takeEvents();
   assert.deepEqual(event, {
     type: 'WorksheetChecked',
@@ -277,4 +277,9 @@ test('Ibis gets at most five mistakes in one short sentence', () => {
   } as WorksheetDiagnosed)!;
   assert.ok(text.length <= 300, String(text.length));
   assert.match(text, /task 16 unequalParts/);
+});
+
+test('the check title names the sheet, the count and only unclear items that exist', () => {
+  assert.equal(checkTitle('A2B', { right: 3, total: 4, unsure: [] }), 'Blatt A2B: 3 von 4 richtig');
+  assert.equal(checkTitle('A2B', { right: 3, total: 4, unsure: [5] }), 'Blatt A2B: 3 von 4 richtig, 1 unklar');
 });

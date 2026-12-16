@@ -9,7 +9,7 @@ import { Hello, LoadChart, LoadColumn, LoadStack, Stat, Stats, TodayColumns } fr
 import { GoalCard, WorksheetRow } from './Plan.tsx';
 
 export function Today() {
-  const { profile, subjects, words, tasks, inbox, goals, worksheets, planView } = useKid();
+  const { profile, subjects, counts, inbox, goals, worksheets, planView } = useKid();
   const readiness = useReadiness();
   const color = (id: string) => subjects.find((s) => s.id === id)?.color || 'var(--muted)';
   const { today, week, level, rest, levelStars } = planView;
@@ -19,7 +19,7 @@ export function Today() {
   const active = goals.filter((g) => g.status === 'active');
   const openSheets = worksheets.filter((w) => w.open);
   const waiting = inbox.filter((j) => j.actions.waitsForParents).length;
-  const isEmpty = !words.length && !tasks.length;
+  const isEmpty = !counts.words && !counts.tasks;
 
   return (
     <Stack>

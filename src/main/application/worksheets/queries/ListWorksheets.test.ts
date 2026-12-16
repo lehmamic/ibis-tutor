@@ -59,3 +59,20 @@ test('a listed sheet says whether it is open and, once checked, its score', asyn
   assert.deepEqual([open.open, open.score], [true, undefined]);
   assert.deepEqual([done.open, done.score], [false, { right: 2, total: 3, unsure: 1 }]);
 });
+
+test('a sheet without a goal and without a current topic is free', async () => {
+  const { topics } = goalDeps();
+  topics.topics.push(topic('tp-a'));
+  const worksheets = new InMemoryWorksheetRepository();
+  worksheets.files.set('ws-topic', sheet('ws-topic', [1, 2]));
+  worksheets.files.set('ws-free', { ...sheet('ws-free', [5, 6]), topicId: undefined });
+  worksheets.files.set('ws-goal', { ...sheet('ws-goal', [5, 6]), topicId: undefined, goalId: 'g-1' });
+  const content = new InMemoryContentRepository();
+  content.tasks = [1, 2].map((i) => sheetTask(i)).concat([5, 6].map((i) => sheetTask(i, { topicId: undefined })));
+  const list = await new ListWorksheetsQueryHandler({ worksheets, topics, content }).handle({ kidId: 'kim' });
+  assert.deepEqual(Object.fromEntries(list.map((s) => [s.id, s.free])), {
+    'ws-topic': false,
+    'ws-free': true,
+    'ws-goal': false,
+  });
+});

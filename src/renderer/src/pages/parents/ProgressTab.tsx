@@ -25,7 +25,7 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function ProgressTab() {
-  const { profile, subjects, goals, sessions: last, recentRate, words, tasks, planView } = useKid();
+  const { profile, subjects, goals, sessions: last, recentRate, counts, planView } = useKid();
   const rewards = useRewards();
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name ?? id;
   const active = goals.filter((g) => g.status === 'active');
@@ -55,8 +55,8 @@ export function ProgressTab() {
           <span>richtig (letzte Übungen)</span>
         </Stat>
         <Stat>
-          <b>{tasks.length}</b>
-          <span>Übungen · {words.length} Wörter</span>
+          <b>{counts.tasks}</b>
+          <span>Übungen · {counts.words} Wörter</span>
         </Stat>
       </Stats>
       {rewards && profile.badges.length > 0 && (

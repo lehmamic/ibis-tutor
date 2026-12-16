@@ -37,7 +37,6 @@ export type UpdaterOptions = {
   schedule?: (fn: () => void, ms: number) => () => void;
   now?: () => Date;
   canSave?: () => boolean;
-  canInstall?: () => string | null;
   beforeInstall?: () => void;
 };
 
@@ -242,14 +241,14 @@ export function createUpdater(o: UpdaterOptions) {
       if (status.state !== 'ready' && status.state !== 'downloading') status = { state: 'idle' };
       return check();
     },
-    async install(): Promise<void> {
+    async install(blocker: () => string | null = () => null): Promise<void> {
       // Why wait: a running check (e.g. «Nach Updates suchen») may still change the status; it logs its own errors.
       await running?.catch(() => {});
       if (status.state === 'downloading') await downloading;
       else if (status.state === 'available') await download(status.version);
       if (status.state !== 'ready') throw new KidError('Kein Update zum Installieren da.');
       // Why ask only now: the download may have taken minutes.
-      const reason = o.canInstall?.();
+      const reason = blocker();
       if (reason) throw new KidError(reason);
       if (o.engine.restarts !== false) o.beforeInstall?.();
       o.engine.install();

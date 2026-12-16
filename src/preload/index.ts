@@ -125,6 +125,7 @@ const api = {
   mergeTopic: ask('topics:merge'),
   moveMaterial: ask('topics:moveMaterial'),
   topicStats: ask('topics:stats'),
+  contentCounts: ask('content:counts'),
   topics: ask('topics:list'),
   practiceScopes: ask('topics:scopes'),
   planView: ask('plan:view'),

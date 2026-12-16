@@ -6,7 +6,6 @@ import { getSettings, saveSettings } from '../settings/settings.ts';
 import { systemClock } from '../system/SystemClock.ts';
 
 export const ADULT_ID = 'default';
-const ADULT_AGE = 30;
 
 const profiles = new JsonProgressRepository();
 
@@ -21,14 +20,7 @@ async function findOrMake(): Promise<string> {
   const chosen = getSettings().adultProfile;
   if (chosen && (await kidExists(chosen))) return chosen;
   if (!(await kidExists(ADULT_ID))) {
-    const adult = KidProfile.create({
-      id: ADULT_ID,
-      created: systemClock.now(),
-      nickname: '',
-      avatar: DEFAULT_AVATAR,
-      age: ADULT_AGE,
-      freeDays: [],
-    });
+    const adult = KidProfile.createAdult({ id: ADULT_ID, created: systemClock.now(), avatar: DEFAULT_AVATAR });
     await profiles.create(adult.state);
   }
   await saveSettings({ adultProfile: ADULT_ID });

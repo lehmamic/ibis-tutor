@@ -5,7 +5,7 @@ import { GOAL_GONE } from '../../domain/goals/Goal.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import { sheetAsked, sheetSize } from '../../domain/worksheets/sheetSize.ts';
+import { sheetAsked, sheetSize, testMinutes } from '../../domain/worksheets/sheetSize.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
@@ -88,7 +88,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     tasks,
     created: deps.clock.now(),
   });
-  await deps.files.addPdf(kidId, sheet.state, { subjectName: subject.name, minutes: input.minutes });
+  await deps.files.addPdf(kidId, sheet.state, { subjectName: subject.name, minutes: testMinutes(input.minutes) });
   deps.worksheets.add(sheet);
   return sheet;
 }

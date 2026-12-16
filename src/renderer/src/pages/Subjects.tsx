@@ -86,7 +86,7 @@ const RatePill = ({ rate, band }: { rate: number | null; band: ResultBand | null
   );
 
 function Overview() {
-  const { profile, subjects, topics, tasks, words, scopes, planView, reload } = useKid();
+  const { profile, subjects, topics, countOf, scopes, planView, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const active = topics.filter((t) => subjects.some((s) => s.id === t.subject) && stats.isCurrent(t)).length;
@@ -115,10 +115,7 @@ function Overview() {
             .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
           const exam = planView.nextExams[s.id];
           const learning = scopes.subjects[s.id]?.learning;
-          const n = {
-            tasks: tasks.filter((t) => t.subject === s.id).length,
-            words: words.filter((w) => w.subject === s.id).length,
-          };
+          const n = countOf(s.id);
           return (
             <CardLink key={s.id} href={'#subjects/' + s.id} $color={s.color}>
               <div>
@@ -236,7 +233,7 @@ const LIST_SEARCH_FROM = 8;
 const SUBJECT_PILLS = 3;
 
 function SubjectPage({ subject }: { subject: Subject }) {
-  const { profile, topics, tasks, words, worksheets, scopes, reload } = useKid();
+  const { profile, topics, countOf, worksheets, scopes, reload } = useKid();
   const stats = useTopicStats();
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState('');
@@ -247,11 +244,8 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const earlier = own
     .filter((t) => !stats.isCurrent(t))
     .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && !w.goalId && !w.currentTopicId);
-  const n = {
-    tasks: tasks.filter((t) => t.subject === subject.id).length,
-    words: words.filter((w) => w.subject === subject.id).length,
-  };
+  const sheets = worksheets.filter((w) => w.subject === subject.id && w.free);
+  const n = countOf(subject.id);
   const makeSheet = async () => {
     setMaking(true);
     const r = await ibis.createWorksheet(profile.id, { subjectId: subject.id });

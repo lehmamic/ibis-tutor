@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FinishSessionCommand } from '../src/main/application/ibis/commands/FinishSession.ts';
+import { GetPracticeRoundCommand } from '../src/main/application/ibis/commands/GetPracticeRound.ts';
 import { ProposeMethodCommand } from '../src/main/application/ibis/commands/ProposeMethod.ts';
 import { ShowTaskCommand } from '../src/main/application/ibis/commands/ShowTask.ts';
 import { GetNextRoundQuery } from '../src/main/application/ibis/queries/GetNextRound.ts';
-import { GetPracticeRoundQuery } from '../src/main/application/ibis/queries/GetPracticeRound.ts';
 import { FinishPracticeCommand } from '../src/main/application/practice/commands/FinishPractice.ts';
 import { NextTaskCommand } from '../src/main/application/practice/commands/NextTask.ts';
 import { StartPracticeCommand } from '../src/main/application/practice/commands/StartPractice.ts';
@@ -52,7 +52,7 @@ test('Ibis proposes the sample method and gets its round in the talk and in the 
   );
   await w.start({ topicId: 'tp-a' });
   assert.match(w.host.practices.at(-1)!.intro, /Letztes zuerst/);
-  const own = await w.tool(GetPracticeRoundQuery, {});
+  const own = await w.tool(GetPracticeRoundCommand, {});
   assert.deepEqual(
     own.items.map((x) => ('wordId' in x ? x.wordId : x.taskId)),
     ['a2', 'a1', 'w-a'],

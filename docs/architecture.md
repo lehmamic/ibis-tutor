@@ -216,6 +216,7 @@ Why this order:
 - A failing step is only logged.
 - Answer notes and the shown task are told at once; the next turn repairs them.
 - When a command fails before its save, `FileRunningPractices` forgets the practices it touched, so the next load reads what is on disk.
+- A failed write of `tutor/alone.json` or `tutor/current.json` makes `FileRunningPractices.commit` reject, so the command fails and the practice is forgotten in memory as above. Why: a practice that is not on disk would not survive a crash.
 
 **Goals.** `JsonGoalRepository` reads `goals.json`, `plan.json` and `appointments.json` as one `GoalBook`.
 
@@ -595,7 +596,10 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | Domain and application read no `process.env` | ADR-001 | ESLint `no-restricted-properties` | same block |
 | A handler checks no input (`clip(`, `.trim()`, a regex `.test(`, `Math.min`/`Math.max` on `input.…`/`args.…`, `input.x || <literal>`); the schema does | ADR-002, [Input validation](#input-validation) | ESLint `no-restricted-syntax` inside `ClassDeclaration[id.name=/Handler$/]`, Review (helper modules, destructured inputs) | same block; `REVIEW.md` |
 | An IPC channel or MCP tool sends exactly one request | ADR-002 | Architecture test "every IPC channel and MCP tool sends exactly one request" | `checkOneRequestPerEntry` |
-| A query only reads: no command import, no `IEventLog`, no write call | ADR-002 (CQRS) | Architecture test "queries only read" | `checkQueriesRead` |
+| A query only reads: no command import, no `IEventLog`, no write call, no `load` or `mark…` call, no `runningPractice`/`ownPractice` (they load for a change; a query uses `peek`) | ADR-002 (CQRS) | Architecture test "queries only read" | `checkQueriesRead` |
+| A query starts no process (a Claude call, a tool check); that is a command | ADR-002 (CQRS) | Review | `REVIEW.md` |
+| A default (`DEFAULT_…`) lives in domain or application, never in infrastructure or presentation | ADR-001 | Architecture test "defaults live only in domain and application" (named `DEFAULT_…` constants in infrastructure and presentation), Review (inline fallbacks such as `?? 30`, the renderer) | `checkDefaultsInCore`, `OUTER_DEFAULTS`; `REVIEW.md` |
+| A unit-of-work participant's `commit` lets every write error through | ADR-003 | Review | `REVIEW.md` |
 | Every writing command raises an event; the silent and quiet ones name the ADR that allows it | ADR-003, ADR-005, ADR-006, ADR-009, ADR-010, ADR-011, ADR-013, ADR-014 | Other test | `test/writingHandlersRaiseEvents.test.ts` (`CASES`, `QUIET_BECAUSE`, `PRACTICE_STEPS`, `IBIS_STEPS`) |
 | The steps of a practice, alone and with Ibis, raise no event | ADR-005, ADR-010 | Other test | same file, every step is run |
 | A before-save event handler uses only repositories; an after-commit handler uses none | ADR-003, [Domain event handlers](#domain-event-handlers) | Architecture test "domain event handlers use only repositories before the save and none after it" | `checkEventHandlerDeps` |
@@ -1174,7 +1178,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 - Gaps Ibis reports are stored and closed by the parents, never deleted.
 - **Objectives** (Lernziele) of a page are kept on the topic (`Topic.objectives`) when the parents approve the material (`application/jobs/decide.ts`). A merge keeps both lists. The `material` skill still calls them `goals` in its JSON.
 - **The frame** of a mission is not stored twice: `get_workspace` adds minutes per day and free days from the profile and the book from the subject.
-- **A changed mission** (the kid says «Ja» to a new proposal, or the parents change it) writes a learning record of kind `missionChanged` in the same unit of work (`application/workspace/saveMission.ts`). Ibis cannot add that kind.
+- **A changed mission** (the kid says «Ja» to a new proposal, or the parents change it) writes a learning record of kind `missionChanged` in the same unit of work: `MissionBook.confirm` raises `MissionConfirmed`, and the handler `application/workspace/eventHandlers/RecordFollowsMissionChange.ts` adds the record (ADR-003). `MissionConfirmed` is app-only (`APP_ONLY_EVENTS`). Ibis cannot add that kind.
 - `get_overview` and `get_learner` return per subject `mission` (first sentence of the why), `missionPostponed` and `openGaps` (`missionBriefs`).
 - The commands raise no domain events for Ibis (ADR-011). Why: Ibis reads the workspace at the start of each talk.
 - A missing file reads as the empty value.

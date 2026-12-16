@@ -10,10 +10,18 @@ import {
 } from '../../application/ibis/commands/CreateIbisWorksheet.ts';
 import { FinishSessionCommand, FinishSessionCommandHandler } from '../../application/ibis/commands/FinishSession.ts';
 import {
+  GetPracticeRoundCommand,
+  GetPracticeRoundCommandHandler,
+} from '../../application/ibis/commands/GetPracticeRound.ts';
+import {
   HandOverIbisEventsCommand,
   HandOverIbisEventsCommandHandler,
 } from '../../application/ibis/commands/HandOverIbisEvents.ts';
 import { KidSaysCommand, KidSaysCommandHandler } from '../../application/ibis/commands/KidSays.ts';
+import {
+  ListPracticeTasksCommand,
+  ListPracticeTasksCommandHandler,
+} from '../../application/ibis/commands/ListPracticeTasks.ts';
 import { OpenIbisCommand, OpenIbisCommandHandler } from '../../application/ibis/commands/OpenIbis.ts';
 import { OpenPageCommand, OpenPageCommandHandler } from '../../application/ibis/commands/OpenPage.ts';
 import { PracticeSayCommand, PracticeSayCommandHandler } from '../../application/ibis/commands/PracticeSay.ts';
@@ -42,20 +50,12 @@ import type { IbisDeps } from '../../application/ibis/IbisDeps.ts';
 import { GetIbisViewQuery, GetIbisViewQueryHandler } from '../../application/ibis/queries/GetIbisView.ts';
 import { GetLearnerQuery, GetLearnerQueryHandler } from '../../application/ibis/queries/GetLearner.ts';
 import { GetNextRoundQuery, GetNextRoundQueryHandler } from '../../application/ibis/queries/GetNextRound.ts';
-import {
-  GetPracticeRoundQuery,
-  GetPracticeRoundQueryHandler,
-} from '../../application/ibis/queries/GetPracticeRound.ts';
 import { GetTalkOverviewQuery, GetTalkOverviewQueryHandler } from '../../application/ibis/queries/GetTalkOverview.ts';
 import { GetTopicStateQuery, GetTopicStateQueryHandler } from '../../application/ibis/queries/GetTopicState.ts';
 import {
   ListIbisWorksheetsQuery,
   ListIbisWorksheetsQueryHandler,
 } from '../../application/ibis/queries/ListIbisWorksheets.ts';
-import {
-  ListPracticeTasksQuery,
-  ListPracticeTasksQueryHandler,
-} from '../../application/ibis/queries/ListPracticeTasks.ts';
 import { ListTasksQuery, ListTasksQueryHandler } from '../../application/ibis/queries/ListTasks.ts';
 
 export function ibisHandlers(deps: IbisDeps): Registration[] {
@@ -90,8 +90,8 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(GetNextRoundQuery, new GetNextRoundQueryHandler(deps)),
     register(GetTopicStateQuery, new GetTopicStateQueryHandler(deps)),
     register(ListIbisWorksheetsQuery, new ListIbisWorksheetsQueryHandler(deps)),
-    register(ListPracticeTasksQuery, new ListPracticeTasksQueryHandler(deps)),
-    register(GetPracticeRoundQuery, new GetPracticeRoundQueryHandler(deps)),
+    register(ListPracticeTasksCommand, new ListPracticeTasksCommandHandler(deps)),
+    register(GetPracticeRoundCommand, new GetPracticeRoundCommandHandler(deps)),
     register(ListTasksQuery, new ListTasksQueryHandler(deps)),
   ];
 }

@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { failed } from '../../shared/contracts/api.ts';
 import { DEFAULT_WEEK_START } from '../../shared/contracts/settings.ts';
 import type { Task, Word } from '../../shared/views/content.ts';
+import type { ContentCount, ContentCountsView } from '../../shared/views/contentCounts.ts';
 import type { Appointment } from '../../shared/views/goals.ts';
 import type { IbisView } from '../../shared/views/ibis.ts';
 import type { Profile, SessionView, Subject } from '../../shared/views/kids.ts';
@@ -40,6 +41,7 @@ type KidData = {
   liveId: Record<string, string>;
   material: MaterialEntry[];
   stats: TopicStatsView;
+  counts: ContentCountsView;
   scopes: PracticeScopesView;
   loads: number;
 };
@@ -47,9 +49,12 @@ type KidData = {
 type KidStore = KidData & {
   reload: () => Promise<void>;
   topicOf: (id: string | undefined) => Topic | undefined;
+  countOf: (subjectId: string) => ContentCount;
   setProfile: (p: Profile) => void;
 };
 
+const NO_COUNT: ContentCount = { tasks: 0, words: 0 };
+const NO_COUNTS: ContentCountsView = { ...NO_COUNT, bySubject: {} };
 const NO_TOPICS: TopicsView = { all: [], live: [], liveId: {} };
 const NO_SCOPES: PracticeScopesView = { steps: {}, goals: {}, topics: {}, subjects: {} };
 const NO_PLAN: PlanView = {
@@ -79,21 +84,35 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
   const [data, setData] = useState<KidData | null>(null);
 
   const reload = useCallback(async () => {
-    const [profile, subjects, words, tasks, sessions, inbox, worksheets, topics, material, stats, scopes, plan] =
-      await Promise.all([
-        ibis.read(kidId, 'profile.json', null as unknown as Profile),
-        ibis.read(kidId, 'subjects.json', []),
-        ibis.read(kidId, 'words.json', []),
-        ibis.read(kidId, 'tasks.json', []),
-        ibis.recentSessions(kidId),
-        ibis.inbox(kidId),
-        ibis.listWorksheets(kidId),
-        ibis.topics(kidId),
-        ibis.materialList(kidId),
-        ibis.topicStats(kidId),
-        ibis.practiceScopes(kidId),
-        ibis.planView(kidId),
-      ]);
+    const [
+      profile,
+      subjects,
+      words,
+      tasks,
+      sessions,
+      inbox,
+      worksheets,
+      topics,
+      material,
+      stats,
+      scopes,
+      plan,
+      counts,
+    ] = await Promise.all([
+      ibis.read(kidId, 'profile.json', null as unknown as Profile),
+      ibis.read(kidId, 'subjects.json', []),
+      ibis.read(kidId, 'words.json', []),
+      ibis.read(kidId, 'tasks.json', []),
+      ibis.recentSessions(kidId),
+      ibis.inbox(kidId),
+      ibis.listWorksheets(kidId),
+      ibis.topics(kidId),
+      ibis.materialList(kidId),
+      ibis.topicStats(kidId),
+      ibis.practiceScopes(kidId),
+      ibis.planView(kidId),
+      ibis.contentCounts(kidId),
+    ]);
     // Why: no checks here; the engine room checks every file when it reads it (shared/normalize.ts).
     setData((previous) => {
       const lastTopics: TopicsView = previous
@@ -123,6 +142,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
         liveId: topicView.liveId,
         material,
         stats: failed(stats) ? {} : stats,
+        counts: failed(counts) ? (previous?.counts ?? NO_COUNTS) : counts,
         scopes: failed(scopes) ? (previous?.scopes ?? NO_SCOPES) : scopes,
         loads: (previous?.loads ?? 0) + 1,
       };
@@ -140,6 +160,7 @@ export function KidProvider({ kidId, children }: { kidId: string; children: Reac
       ...data,
       reload,
       topicOf: (id) => (id ? data.allTopics.find((t) => t.id === data.liveId[id]) : undefined),
+      countOf: (subjectId) => data.counts.bySubject[subjectId] ?? NO_COUNT,
       setProfile: (profile) => setData((d) => (d ? { ...d, profile } : d)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new kid gives a new value even before its data is loaded

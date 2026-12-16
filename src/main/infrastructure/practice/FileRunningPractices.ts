@@ -54,7 +54,8 @@ export class FileRunningPractices implements IRunningPractices {
   }
 
   async commit(kidId: string): Promise<void> {
-    for (const practice of this.#touched.get(kidId) ?? []) await this.save(practice);
+    const saves = [...(this.#touched.get(kidId) ?? [])].map((practice) => this.save(practice));
+    await Promise.all(saves);
     this.#committed.add(kidId);
   }
 
@@ -80,10 +81,13 @@ export class FileRunningPractices implements IRunningPractices {
     if (replacedByNewer) return this.#writes.get(file) ?? Promise.resolve();
     if (practice.isDone && inMemory === practice) this.#memory.delete(key);
     const state = practice.isDone ? null : practice.toState();
-    const write = (this.#writes.get(file) ?? Promise.resolve())
-      .then(() => (state ? writeJson(file, state) : fs.rm(file, { force: true })))
-      .catch((e) => this.logger.error('practice', 'practice.notSaved', { kid: kidId, kind }, e));
-    this.#writes.set(file, write);
+    const write = (this.#writes.get(file) ?? Promise.resolve()).then(() =>
+      state ? writeJson(file, state) : fs.rm(file, { force: true }),
+    );
+    this.#writes.set(
+      file,
+      write.catch((e) => this.logger.error('practice', 'practice.notSaved', { kid: kidId, kind }, e)),
+    );
     return write;
   }
 
