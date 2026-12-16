@@ -8,7 +8,6 @@ import type { NextExamView } from '../../../shared/views/plan.ts';
 import { SUBJECT_COLORS } from '../../../shared/views/subjectColors.ts';
 import { type Topic } from '../../../shared/views/topics.ts';
 import type { ResultBand, TopicPart } from '../../../shared/views/topicStats.ts';
-import { type SubjectMissionView } from '../../../shared/views/workspace.ts';
 import { Fold } from '../components/Fold.tsx';
 import {
   Archive,
@@ -37,6 +36,8 @@ import { Modal } from '../components/Modal.tsx';
 import { useReadiness } from '../components/Readiness.tsx';
 import { Select } from '../components/Select.tsx';
 import { Meta } from '../components/StepCard.styled.tsx';
+import { TopicDetails } from '../components/TopicDetails.tsx';
+import { StateBar, topicLine, TopicState } from '../components/TopicState.tsx';
 import {
   Bar,
   Button,
@@ -52,11 +53,20 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
-import { goTo, ibis, useKid } from '../store.tsx';
+import { askParents, goTo, ibis, useAdults, useKid } from '../store.tsx';
 import { useTopicStats } from '../topicStats.ts';
 import { PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
 import { GoalCard, WorksheetRow } from './Plan.tsx';
-import { BulletList, CardGrid, CardLink, PartRow, Parts, TitleDot, TopicRow } from './subjects.styled.tsx';
+import {
+  GlossarySheet,
+  MissionSheet,
+  PeopleAndNotesSheet,
+  RecordsSheet,
+  SourceList,
+  SourcesSheet,
+} from './subject/SubjectWorkspace.tsx';
+import { useSubjectPage } from './subject/useSubjectPage.ts';
+import { BulletList, CardGrid, CardLink, PartRow, TitleDot, TopicRow } from './subjects.styled.tsx';
 import { startTutor } from './Tutor.tsx';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -236,8 +246,11 @@ const LIST_SEARCH_FROM = 8;
 const SUBJECT_PILLS = 3;
 
 function SubjectPage({ subject }: { subject: Subject }) {
-  const { profile, topics, tasks, words, worksheets, scopes, reload } = useKid();
+  const { profile, topics, tasks, words, worksheets, scopes, goals, reload } = useKid();
   const stats = useTopicStats();
+  const readiness = useReadiness();
+  const page = useSubjectPage(subject.id);
+  const exams = goals.filter((g) => g.subject === subject.id && g.kind === 'exam' && g.status === 'active');
   const [adding, setAdding] = useState(false);
   const [sheetError, setSheetError] = useState('');
   const [making, setMaking] = useState(false);
@@ -286,7 +299,12 @@ function SubjectPage({ subject }: { subject: Subject }) {
         </Row>
       </PlanHead>
 
-      <MissionAndGaps subject={subject} />
+      <Grid>
+        {page && <MissionSheet page={page} />}
+        {exams.map((g) => (
+          <GoalCard key={g.id} goal={g} readiness={readiness[g.id]} />
+        ))}
+      </Grid>
 
       {current.length ? (
         <CardGrid>
@@ -305,6 +323,15 @@ function SubjectPage({ subject }: { subject: Subject }) {
         </Notice>
       )}
       {earlier.length > 0 && <EarlierTopics topics={earlier} stats={stats} open={!current.length} />}
+
+      {page && (
+        <Grid>
+          <GlossarySheet page={page} />
+          <SourcesSheet page={page} />
+          <RecordsSheet page={page} />
+          <PeopleAndNotesSheet page={page} />
+        </Grid>
+      )}
 
       <Sheet>
         <Spread>
@@ -333,68 +360,6 @@ function SubjectPage({ subject }: { subject: Subject }) {
   );
 }
 
-function useSubjectMission(subjectId: string) {
-  const { profile, loads } = useKid();
-  const [ws, setWs] = useState<{ subjectId: string; view: SubjectMissionView } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void ibis.subjectMission(profile.id, subjectId).then((r) => {
-      // Why silent: the mission card only adds to the page; without it the subject still works.
-      if (live && !failed(r)) setWs({ subjectId, view: r });
-    });
-    return () => {
-      live = false;
-    };
-  }, [profile.id, subjectId, loads]);
-  return ws?.subjectId === subjectId ? ws.view : null;
-}
-
-function MissionAndGaps({ subject }: { subject: Subject }) {
-  const ws = useSubjectMission(subject.id);
-  if (!ws) return null;
-  const m = ws.mission;
-  return (
-    <Grid>
-      <Sheet>
-        <h2>Mission</h2>
-        {m ? (
-          <Parts>
-            <div>
-              <dt>Warum</dt>
-              <dd>{m.why}</dd>
-            </div>
-            {m.success.length > 0 && (
-              <div>
-                <dt>Erfolg sieht so aus</dt>
-                <dd>
-                  <ul>
-                    {m.success.map((x, i) => (
-                      <li key={i}>{x}</li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-            )}
-          </Parts>
-        ) : (
-          <Muted>Noch keine Mission: Ibis fragt dich beim nächsten Gespräch.</Muted>
-        )}
-      </Sheet>
-      {ws.gaps.length > 0 && (
-        <Sheet>
-          <h2>Lücken</h2>
-          <Muted $small>Hier fehlt noch etwas. Ibis kümmert sich darum.</Muted>
-          <BulletList>
-            {ws.gaps.map((g, i) => (
-              <li key={g.id ?? i}>{g.reported ? g.text : `${g.topic ?? g.text}: Thema ohne Material`}</li>
-            ))}
-          </BulletList>
-        </Sheet>
-      )}
-    </Grid>
-  );
-}
-
 type Stats = ReturnType<typeof useTopicStats>;
 
 function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats: Stats }) {
@@ -405,6 +370,7 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
   const rate = stats.rate(topic);
   const block = stats.blocks(topic)[0]?.label;
   const exam = stats.nextExam(topic);
+  const state = stats.state(topic);
   return (
     <CardLink href={`#subjects/${topic.subject}/${topic.id}`} $color={color} $done={topic.status === 'done'}>
       <Spread>
@@ -417,7 +383,16 @@ function TopicCard({ topic, color, stats }: { topic: Topic; color: string; stats
         </div>
         <RatePill rate={rate} band={stats.band(topic)} />
       </Spread>
-      <Bar percent={rate === null ? 0 : percent(rate)} color={color} />
+      {state.total > 0 ? (
+        <>
+          <StateBar state={state} />
+          <Muted $small>
+            {topicLine(state)} · {state.phaseLabel}
+          </Muted>
+        </>
+      ) : (
+        <Bar percent={0} color={color} />
+      )}
       <Spread>
         <Meta>
           <span>
@@ -504,6 +479,9 @@ function EarlierTopics({ topics, stats, open }: { topics: Topic[]; stats: Stats;
 
 function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
   const { profile, topics, worksheets, inbox, scopes, reload } = useKid();
+  const adults = useAdults();
+  const page = useSubjectPage(subject.id);
+  const sources = page?.topics.find((t) => t.id === topic.id)?.sources ?? [];
   const readiness = useReadiness();
   const stats = useTopicStats();
   const [dialog, setDialog] = useState<'' | 'rename' | 'merge'>('');
@@ -658,6 +636,13 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
             )}
           </Sheet>
 
+          {sources.length > 0 && (
+            <Sheet>
+              <h2>Quellen</h2>
+              <SourceList sources={sources} />
+            </Sheet>
+          )}
+
           <Sheet>
             <Spread>
               <h2>Material</h2>
@@ -719,15 +704,17 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
           <Sheet>
             <Spread>
               <h2>Mein Stand</h2>
-              <RatePill rate={rate} band={stats.band(topic)} />
+              {(rate !== null || !learning.practised) && <RatePill rate={rate} band={stats.band(topic)} />}
             </Spread>
-            <Bar percent={rate === null ? 0 : percent(rate)} color={subject.color} />
-            <Muted $small>
-              {rate === null
-                ? 'Übe das Thema einmal, dann siehst du hier, wie gut es sitzt.'
-                : 'So oft war deine Antwort beim ersten Versuch richtig.'}
-            </Muted>
-            {learning.total > 0 && <LearningState state={learning} label={learning.method} color={subject.color} />}
+            {adults ? <TopicDetails topicId={topic.id} /> : <TopicState state={learning} />}
+            {rate !== null && (
+              <Muted $small>{percent(rate)} % deiner Antworten waren beim ersten Versuch richtig.</Muted>
+            )}
+            {!adults && (
+              <Button $variant="ghost" $small onClick={() => askParents({ tab: 'subjects', subjectId: subject.id })}>
+                Details für Eltern
+              </Button>
+            )}
           </Sheet>
           <Sheet>
             <h2>Stolpersteine</h2>

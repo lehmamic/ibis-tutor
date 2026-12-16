@@ -9,17 +9,31 @@ import { liveTopics } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { learningSummary } from '../../methods/learningSummary.ts';
 import { BLOCK_HISTORY_SESSIONS, topicBlocks } from '../../methods/topicBlocks.ts';
+import { STATE_SESSIONS, topicState } from '../../methods/topicState.ts';
 import { kidId } from '../../schemas.ts';
 import { topicLives } from '../currentTopics.ts';
 import { topicActivity } from '../topicActivity.ts';
 import type { TopicDeps } from '../TopicDeps.ts';
+import { topicStateView } from '../topicStateView.ts';
 
 type Deps = Pick<
   TopicDeps,
-  'topics' | 'goals' | 'content' | 'clock' | 'sessions' | 'materials' | 'jobs' | 'subjects' | 'learning' | 'methods'
+  | 'topics'
+  | 'goals'
+  | 'content'
+  | 'clock'
+  | 'sessions'
+  | 'materials'
+  | 'jobs'
+  | 'subjects'
+  | 'learning'
+  | 'methods'
+  | 'ratings'
+  | 'records'
 >;
+
+const HISTORY_SESSIONS = Math.max(STATE_SESSIONS, BLOCK_HISTORY_SESSIONS);
 
 type Tally = Map<string, { right: number; all: number }>;
 
@@ -88,24 +102,36 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
   }
 
   async handle({ kidId }: Input): Promise<TopicStatsView> {
-    const [book, goalBook, content, activity, learning, history] = await Promise.all([
+    const [book, goalBook, content, activity, learning, history, ratings, records] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.content.read(kidId),
       topicActivity(this.deps, kidId),
       this.deps.learning.read(kidId),
-      this.deps.sessions.recent(kidId, BLOCK_HISTORY_SESSIONS),
+      this.deps.sessions.recent(kidId, HISTORY_SESSIONS),
+      this.deps.ratings.read(kidId),
+      this.deps.records.read(kidId),
     ]);
     const all = book.list();
     const today = this.deps.clock.today();
     const { tasks, words } = content;
-    const source = { methods: this.deps.methods, topics: all, states: learning.states, today };
     const { sessions, inbox, subjects } = activity;
     const goals = goalBook.goals.map((g) => g.state);
     const material = activity.material.filter((m) => m.status !== 'rejected' && m.status !== 'failed');
     const record = taskRecord(sessions);
     const tid = (id?: string) => canonical(all, id)?.id;
     const blocks = topicBlocks({ topics: all, content, subjects, sessions: history, jobs: inbox });
+    const source = {
+      methods: this.deps.methods,
+      topics: all,
+      content,
+      states: learning.states,
+      sessions: history,
+      ratings: ratings.all(all),
+      known: records.priorKnowledgeItems(),
+      blocks,
+      today,
+    };
     const lives = topicLives({ topics: all, items: [...tasks, ...words], sessions, material, goals, today });
 
     const view: TopicStatsView = {};
@@ -134,10 +160,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
         rate,
         band: bandOf(rate),
         parts,
-        state: {
-          method: this.deps.methods.ofTopic(t).name,
-          ...learningSummary(source, { tasks: own, words: ownWords }),
-        },
+        state: topicStateView(topicState(source, t)),
         ...(exam ? { nextExam: { ...exam, inDays: daysBetween(today, exam.date) } } : {}),
         makingExercises: inbox.some((j) => j.kind === 'exercises' && j.status === 'running' && tid(j.topicId) === t.id),
         tile: false,

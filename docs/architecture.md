@@ -1127,6 +1127,10 @@ A goal's scope is its topics plus an optional limit (`Goal.scope.limit`).
 - A goal practises its topics mixed (`PracticeStart.goalId`); without topics, the whole subject.
 - If the goal or topic no longer exists, the page says so; if it now lies in another subject, the page follows it.
 - The numbers per topic come from the query `GetTopicStats` (view model `shared/views/topicStats.ts`). The window only looks them up (`renderer/src/topicStats.ts`), the same for «Üben» and «Fächer».
+- The topic state (`TopicStat.state`) is built by `topicState` (`application/methods/topicState.ts`), the same function as `get_topic_state` and the readiness. Why: one rule for «sicher», so the window, Ibis and the readiness never disagree.
+- The child sees three states (nie geübt, in Arbeit, sicher), the phase and, on request, the boxes of the Karteikasten (`components/TopicState.tsx`).
+- The parents see each answer per item and the replaced learning records through `GetTopicDetails` (`access: 'parents'`); in mode «Erwachsene» the topic page shows them inline.
+- The subject page reads the workspace through `GetSubjectPage`: only active learning records, contacts without how to reach them, only Ibis' notes on this subject. Why: the parents' notes may be personal; they stay in the parents area.
 
 Repeating an exercise:
 

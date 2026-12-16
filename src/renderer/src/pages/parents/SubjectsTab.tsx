@@ -15,6 +15,7 @@ import type {
 } from '../../../../shared/views/workspace.ts';
 import { Check, Icon, Pencil, Plus, Trash2 } from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
+import { TopicDetails } from '../../components/TopicDetails.tsx';
 import { Button, ErrorText, Field, Muted, Pill, Row, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
 import { ibis, useKid } from '../../store.tsx';
 import { Parts } from '../subjects.styled.tsx';
@@ -46,9 +47,9 @@ const lines = (text: string) =>
     .filter(Boolean);
 const date = (iso: string) => new Date(iso).toLocaleDateString('de-CH');
 
-export function SubjectsTab() {
+export function SubjectsTab({ subjectId: initial }: { subjectId?: string }) {
   const { profile, subjects } = useKid();
-  const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? '');
+  const [subjectId, setSubjectId] = useState(initial ?? subjects[0]?.id ?? '');
   const subject = subjects.find((s) => s.id === subjectId) ?? subjects[0];
 
   return (
@@ -109,6 +110,7 @@ function Workspace({ subject }: { subject: Subject }) {
       {error && <ErrorText role="alert">{error}</ErrorText>}
       <MissionSection ws={ws} run={run} />
       <MethodsSection ws={ws} run={run} />
+      <TopicStateSection ws={ws} />
       <RecordsSection records={ws.records} run={run} />
       <GlossarySection terms={ws.glossary} run={run} />
       <SourcesSection ws={ws} run={run} />
@@ -333,6 +335,33 @@ function MethodsSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
         ))}
       </div>
     </Section>
+  );
+}
+
+function TopicStateSection({ ws }: { ws: SubjectWorkspace }) {
+  const live = ws.topics.filter((t) => t.status === 'active');
+  const earlier = ws.topics.filter((t) => t.status !== 'active');
+  return (
+    <Section title="Themenstand">
+      <Muted $small>Pro Thema: Lernphase, Fächer im Karteikasten und jede Antwort.</Muted>
+      {!ws.topics.length && <Muted>Noch kein Thema.</Muted>}
+      {live.map((t) => (
+        <TopicStateBlock key={t.id} topic={t} />
+      ))}
+      {earlier.length > 0 && <h3>Frühere Themen</h3>}
+      {earlier.map((t) => (
+        <TopicStateBlock key={t.id} topic={t} />
+      ))}
+    </Section>
+  );
+}
+
+function TopicStateBlock({ topic }: { topic: SubjectWorkspace['topics'][number] }) {
+  return (
+    <TopicBlock>
+      <h3>{topic.name}</h3>
+      <TopicDetails topicId={topic.id} />
+    </TopicBlock>
   );
 }
 
