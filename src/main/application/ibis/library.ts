@@ -23,6 +23,7 @@ export type TaskList = { topics: string[]; tasks: ListedTask[]; total: number };
 
 export const MAX_TASKS = 60;
 export const DEFAULT_TASKS = 30;
+export const SESSIONS_FOR_RECORD = 30;
 
 export const plainText = (q: QuestionPart[]): string => q.map((p) => (typeof p === 'string' ? p : p.big)).join('');
 

@@ -1,3 +1,4 @@
+import type { ContentCountsView } from '../views/contentCounts.ts';
 import type {
   FeedbackDraftItem,
   FeedbackDraftView,
@@ -256,6 +257,7 @@ export type IbisApi = {
   mergeTopic: (id: string, topicId: string, intoId: string) => Promise<Maybe<true>>;
   moveMaterial: (id: string, materialId: string, topicId: string) => Promise<Maybe<true>>;
   topicStats: (id: string) => Promise<Maybe<TopicStatsView>>;
+  contentCounts: (id: string) => Promise<Maybe<ContentCountsView>>;
   topicDetails: (id: string, topicId: string) => Promise<Maybe<TopicDetailsView>>;
   topics: (id: string) => Promise<Maybe<TopicsView>>;
   practiceScopes: (id: string) => Promise<Maybe<PracticeScopesView>>;

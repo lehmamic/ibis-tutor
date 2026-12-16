@@ -30,6 +30,8 @@ import {
 } from '../src/main/application/goals/commands/UpdatePlanStep.ts';
 import { ActInPracticeCommand } from '../src/main/application/ibis/commands/ActInPractice.ts';
 import { ChooseSubjectCommand } from '../src/main/application/ibis/commands/ChooseSubject.ts';
+import { GetPracticeRoundCommand } from '../src/main/application/ibis/commands/GetPracticeRound.ts';
+import { ListPracticeTasksCommand } from '../src/main/application/ibis/commands/ListPracticeTasks.ts';
 import { RecordDiagnosisCommand } from '../src/main/application/ibis/commands/RecordDiagnosis.ts';
 import { ShowSolutionCommand } from '../src/main/application/ibis/commands/ShowSolution.ts';
 import { ShowTaskCommand } from '../src/main/application/ibis/commands/ShowTask.ts';
@@ -366,6 +368,8 @@ const IBIS_STEPS: Record<string, Step> = {
   'ibis/RecordDiagnosis': (send) =>
     send(RecordDiagnosisCommand, { args: { label: 'operation', step: 'zählt zusammen statt ab' } }),
   'ibis/ShowSolution': (send) => send(ShowSolutionCommand, { args: {} }),
+  'ibis/ListPracticeTasks': (send) => send(ListPracticeTasksCommand, { args: {} }),
+  'ibis/GetPracticeRound': (send) => send(GetPracticeRoundCommand, { args: {} }),
   'ibis/ShowVariant': (send) =>
     send(ShowVariantCommand, {
       args: {
@@ -408,6 +412,8 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'parents/LogIn': 'app and parents',
   'parents/LogOut': 'app and parents',
   'settings/SetMode': 'app and parents',
+  'setup/TestClaude': 'app and parents',
+  'setup/CheckSetup': 'app and parents',
   'settings/SetModel': 'app and parents',
   'settings/SetTheme': 'app and parents',
   'settings/SetWeekStart': 'app and parents',

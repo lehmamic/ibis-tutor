@@ -10,6 +10,7 @@ export const DEFAULT_AGE = 11;
 export const DEFAULT_MINUTES = 30;
 export const DEFAULT_FREE_DAYS = [3, 6];
 const ID_PREFIX_LENGTH = 20;
+const ADULT_AGE = 30;
 export const MIN_AGE = 6;
 export const MAX_AGE = 120;
 
@@ -50,6 +51,10 @@ export type ProfileChange = {
 
 const PLANNED = ['nickname', 'grade', 'about', 'maxMinutes', 'age'] as const;
 
+export type PlanDefaults = { maxMinutes: number; freeDays: number[] };
+
+export type NewAdult = { id: string; created: string; avatar: string };
+
 export class KidProfile extends Progress<Profile> {
   static of(kidId: string, props: Profile): KidProfile {
     return new KidProfile(kidId, props);
@@ -71,6 +76,17 @@ export class KidProfile extends Progress<Profile> {
       badges: [],
       created: kid.created,
     });
+  }
+
+  static createAdult(adult: NewAdult): KidProfile {
+    return KidProfile.create({ ...adult, nickname: '', age: ADULT_AGE, freeDays: [] });
+  }
+
+  static planDefaults(profile: KidProfile | null): PlanDefaults {
+    return {
+      maxMinutes: profile?.state.maxMinutes || DEFAULT_MINUTES,
+      freeDays: [...(profile?.state.freeDays ?? DEFAULT_FREE_DAYS)],
+    };
   }
 
   change(c: ProfileChange, { allowEmptyNickname = false } = {}): void {

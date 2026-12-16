@@ -6,7 +6,6 @@ import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { saveDayTimes } from '../../goals/dayTimes.ts';
 import { kidId } from '../../schemas.ts';
-import { saveMission } from '../../workspace/saveMission.ts';
 import { daysReply, type FormReply, missionReply, topicsReply } from '../forms.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { formAnswer } from '../ibisSchemas.ts';
@@ -51,8 +50,11 @@ export class AnswerIbisFormCommandHandler implements RequestHandler<Input, true>
       return { answered: saved, ...topicsReply(form, saved, all) };
     }
     if (answer.kind === 'mission' && form.kind === 'mission') {
-      if (answer.choice === 'yes') await saveMission(this.deps.workspace, kidId, form.subjectId, form.mission, 'kid');
-      else (await this.deps.workspace.missions.load(kidId)).postpone(form.subjectId, this.deps.clock.today());
+      const book = await this.deps.workspace.missions.load(kidId);
+      const { clock } = this.deps;
+      if (answer.choice === 'yes')
+        book.confirm(form.subjectId, form.mission, 'kid', { today: clock.today(), now: clock.now() });
+      else book.postpone(form.subjectId, clock.today());
       return { answered: { choice: answer.choice }, ...missionReply(form, answer.choice) };
     }
     throw new Error('Wrong form.');

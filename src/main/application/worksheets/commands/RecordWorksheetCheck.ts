@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
-import type { CheckCount } from '../../../domain/worksheets/Worksheet.ts';
+import type { SheetCheck } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnAndReward } from '../../methods/learnAndReward.ts';
 import { kidId } from '../../schemas.ts';
@@ -13,18 +13,18 @@ import type { WorksheetDeps } from '../WorksheetDeps.ts';
 const schema = z.object({ kidId, sheetId: SHEET_ID, answer: z.unknown() });
 type Input = z.output<typeof schema>;
 
-export const RecordWorksheetCheckCommand = defineCommand<CheckCount | null>()('RecordWorksheetCheck', schema, {
+export const RecordWorksheetCheckCommand = defineCommand<SheetCheck | null>()('RecordWorksheetCheck', schema, {
   profileLock: true,
 });
 
-export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input, CheckCount | null> {
+export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input, SheetCheck | null> {
   private readonly deps: WorksheetDeps;
 
   constructor(deps: WorksheetDeps) {
     this.deps = deps;
   }
 
-  async handle({ kidId, sheetId, answer }: Input): Promise<CheckCount | null> {
+  async handle({ kidId, sheetId, answer }: Input): Promise<SheetCheck | null> {
     const sheet = await this.deps.worksheets.load(kidId, sheetId);
     if (!sheet || sheet.isChecked) return null;
     const items = sheet.read(answer);

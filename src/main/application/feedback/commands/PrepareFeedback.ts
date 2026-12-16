@@ -30,12 +30,13 @@ export class PrepareFeedbackCommandHandler implements RequestHandler<Input, Feed
 
   async handle(input: Input): Promise<FeedbackPreview> {
     const { desk, logs, clock, captures, ids, logger } = this.deps;
+    const now = new Date(clock.now());
     const [screenshot, log] = await Promise.all([
       desk.captureWindow().catch((e: unknown) => {
         logger.warn('feedback', 'feedback.screenshot.failed', {}, e);
         return null;
       }),
-      (input.logKeys ? logs.excerptOf(input.logKeys) : logs.excerpt(new Date(clock.now()))).catch((e: unknown) => {
+      (input.logKeys ? logs.excerptOf(input.logKeys, now) : logs.excerpt(now)).catch((e: unknown) => {
         logger.warn('feedback', 'feedback.logExcerpt.failed', {}, e);
         return '';
       }),

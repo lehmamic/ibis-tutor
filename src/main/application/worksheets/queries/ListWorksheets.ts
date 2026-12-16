@@ -32,6 +32,7 @@ export class ListWorksheetsQueryHandler implements RequestHandler<Input, Workshe
       return {
         ...sheet,
         ...(current ? { currentTopicId: current.id } : {}),
+        free: !sheet.goalId && !current,
         open: isOpenSheet(sheet),
         ...(sheet.status === 'checked' && sheet.check ? { score: scoreOf(sheet.check) } : {}),
       };

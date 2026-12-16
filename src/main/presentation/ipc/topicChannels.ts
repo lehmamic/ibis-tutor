@@ -5,6 +5,7 @@ import { MoveMaterialCommand } from '../../application/topics/commands/MoveMater
 import { RenameTopicCommand } from '../../application/topics/commands/RenameTopic.ts';
 import { SetTopicMethodCommand } from '../../application/topics/commands/SetTopicMethod.ts';
 import { SetTopicStatusCommand } from '../../application/topics/commands/SetTopicStatus.ts';
+import { GetContentCountsQuery } from '../../application/topics/queries/GetContentCounts.ts';
 import { GetPracticeScopesQuery } from '../../application/topics/queries/GetPracticeScopes.ts';
 import { GetTopicDetailsQuery } from '../../application/topics/queries/GetTopicDetails.ts';
 import { GetTopicsQuery } from '../../application/topics/queries/GetTopics.ts';
@@ -33,6 +34,7 @@ export function registerTopicChannels(register: Register, mediator: Mediator): v
     return true;
   });
   register('topics:stats', (kidId) => mediator.send(GetTopicStatsQuery, { kidId: id(kidId) }));
+  register('content:counts', (kidId) => mediator.send(GetContentCountsQuery, { kidId: id(kidId) }));
   register('topics:details', (kidId, topicId) => mediator.send(GetTopicDetailsQuery, { kidId: id(kidId), topicId }));
   register('topics:list', (kidId) => mediator.send(GetTopicsQuery, { kidId: id(kidId) }));
   register('topics:scopes', (kidId) => mediator.send(GetPracticeScopesQuery, { kidId: id(kidId) }));

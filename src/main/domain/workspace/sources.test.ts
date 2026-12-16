@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { TopicProps } from '../topics/types.ts';
-import { approvedSources, computedGaps, pendingFinds } from './sources.ts';
+import { approvedSources, computedGaps, openGapCount, openGaps, pendingFinds } from './sources.ts';
 
 const topic = (id: string, extra: Partial<TopicProps> = {}): TopicProps => ({
   id,
@@ -48,4 +48,32 @@ test('a waiting find shows the job title; an approved find carries the title of 
   assert.deepEqual(waiting, [{ subject: 'fr', title: 'Quelle zu Uhrzeit', status: 'waiting' }]);
   const [approved] = approvedSources(files, [{ ...job, status: 'approved' }], []);
   assert.equal(approved.title, 'Seitentitel');
+});
+
+test('open gaps of a subject: active topics without a source and reported gaps not closed', () => {
+  const topics = [
+    topic('tp-a'),
+    topic('tp-b', { mergedInto: 'tp-a' }),
+    topic('tp-c'),
+    topic('tp-d', { subject: 'de' }),
+  ];
+  const sources = [{ materialId: 'm-1', subject: 'fr', topicId: 'tp-c', title: 'Unité 2' }];
+  const gap = (id: string, closed?: string) => ({
+    id,
+    subject: 'fr',
+    text: id,
+    by: 'ibis' as const,
+    created: '',
+    ...(closed ? { closed } : {}),
+  });
+  const open = openGaps('fr', topics, sources, [gap('g-1'), gap('g-2', '2026-12-01')]);
+  assert.deepEqual(
+    open.computed.map((g) => g.topicId),
+    ['tp-a'],
+  );
+  assert.deepEqual(
+    open.reported.map((g) => g.id),
+    ['g-1'],
+  );
+  assert.equal(openGapCount(open), 2);
 });

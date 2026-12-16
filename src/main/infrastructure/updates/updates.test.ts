@@ -446,7 +446,6 @@ test('updates: installing stops when the app is busy right before the restart (e
     env: {},
     schedule: timer.schedule,
     available: true,
-    canInstall: () => busy || null,
     beforeInstall: () => {
       stopped++;
     },
@@ -458,12 +457,15 @@ test('updates: installing stops when the app is busy right before the restart (e
     busy = 'Claude arbeitet gerade.';
     return download(p);
   };
-  await assert.rejects(u.install(), /Claude arbeitet gerade/);
+  await assert.rejects(
+    u.install(() => busy || null),
+    /Claude arbeitet gerade/,
+  );
   assert.equal(stopped, 0, 'Ibis keeps running');
   assert.ok(!engine.calls.includes('install'));
   assert.equal(u.view().status.state, 'ready', 'the download is kept for later');
   busy = '';
-  await u.install();
+  await u.install(() => busy || null);
   assert.equal(engine.calls.at(-1), 'install');
   u.stop();
 });

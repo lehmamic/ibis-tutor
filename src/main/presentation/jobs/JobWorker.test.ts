@@ -269,7 +269,8 @@ async function checkWith(over: CheckRun) {
       if (type === StartJobRunCommand) return job('job-8', { kind: 'worksheet-check', worksheetId: 'ws-m' });
       if (type === GetWorksheetCheckPromptQuery)
         return over.alreadyChecked ? { checked: true } : { checked: false, sheetId: 'ws-m', code: 'M2B' };
-      if (type === RecordWorksheetCheckCommand) return { right: 1, total: 4, unsure: [] };
+      if (type === RecordWorksheetCheckCommand)
+        return { right: 1, total: 4, unsure: [], title: 'Blatt M2B: 1 von 4 richtig' };
       if (type === GetSheetDiagnosisPromptQuery)
         return over.nothingToDiagnose ? null : { sheetId: 'ws-m', tasks: [{ n: 1 }] };
       if (type === FinishCheckJobCommand) return !!titles.push(input.title);

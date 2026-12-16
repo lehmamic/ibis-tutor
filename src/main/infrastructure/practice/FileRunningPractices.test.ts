@@ -55,3 +55,26 @@ test('a practice that is only peeked at is not written again when the command co
   assert.equal(peeked?.info.startedAt, saved.info.startedAt);
   assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).marker, 'kept');
 });
+
+test('a failed practice write fails the commit, and the next load reads the disk again', async () => {
+  const { running, saved } = await savedPractice();
+  const file = path.join(process.env.IBIS_HOME!, 'kids', KID, 'tutor', 'current.json');
+  await fs.rm(file);
+  await fs.mkdir(path.join(file, 'blocker'), { recursive: true });
+  running.begin(KID);
+  const changed = (await running.load(KID, 'ibis'))!;
+  changed.markListed(['t1']);
+  await assert.rejects(running.commit(KID));
+  running.end(KID);
+  await fs.rm(file, { recursive: true });
+  await fs.writeFile(file, JSON.stringify(saved.toState()));
+  const loaded = await running.load(KID, 'ibis');
+  assert.notEqual(loaded, changed);
+  assert.equal(loaded?.info.startedAt, saved.info.startedAt);
+
+  running.begin(KID);
+  running.start(Practice.withIbis(KID, info(saved.info.startedAt)));
+  await running.commit(KID);
+  running.end(KID);
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).startedAt, saved.info.startedAt);
+});

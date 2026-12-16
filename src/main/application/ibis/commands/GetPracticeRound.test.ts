@@ -3,12 +3,14 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
-import { ActInPracticeCommand } from '../commands/ActInPractice.ts';
-import { ShowTaskCommand } from '../commands/ShowTask.ts';
-import { GetPracticeRoundQuery } from './GetPracticeRound.ts';
+import { ActInPracticeCommand } from './ActInPractice.ts';
+import { GetPracticeRoundCommand } from './GetPracticeRound.ts';
+import { ShowTaskCommand } from './ShowTask.ts';
 
 const round = async (w: ReturnType<typeof ibisWorld>, limit?: number) =>
-  (await w.tool(GetPracticeRoundQuery, limit ? { limit } : {})).items.map((x) => ('wordId' in x ? x.wordId : x.taskId));
+  (await w.tool(GetPracticeRoundCommand, limit ? { limit } : {})).items.map((x) =>
+    'wordId' in x ? x.wordId : x.taskId,
+  );
 
 async function answer(w: ReturnType<typeof ibisWorld>, taskId: string, ...texts: string[]) {
   await w.tool(ShowTaskCommand, { taskId });
@@ -50,6 +52,6 @@ test('a miss in the running practice brings the item back after three others, an
 test('a running practice names its planned amount, from the step or the given minutes', async () => {
   const w = ibisWorld();
   await w.start({ stepId: 's-1' });
-  assert.deepEqual((await w.tool(GetPracticeRoundQuery, {})).planned?.minutes, 15);
-  assert.deepEqual((await w.tool(GetPracticeRoundQuery, { minutes: 30 })).planned?.minutes, 30);
+  assert.deepEqual((await w.tool(GetPracticeRoundCommand, {})).planned?.minutes, 15);
+  assert.deepEqual((await w.tool(GetPracticeRoundCommand, { minutes: 30 })).planned?.minutes, 30);
 });

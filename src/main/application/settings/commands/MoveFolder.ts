@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { JOBS_BUSY } from '../../jobs/jobsBusy.ts';
 import { checkChangeable } from '../folderRules.ts';
 import type { SettingsDeps } from '../SettingsDeps.ts';
 
@@ -24,8 +25,7 @@ export class MoveFolderCommandHandler implements RequestHandler<Input, true> {
     const { location, settings, password } = this.deps;
     checkChangeable(location);
     // Why: nothing may write into the old folder while it is copied, so Claude's jobs must be done and Ibis stops.
-    if (input.how === 'copy' && this.deps.jobs.busyJobs() > 0)
-      throw new KidError('Claude arbeitet gerade noch an Material. Versuch es in ein paar Minuten nochmals.');
+    if (input.how === 'copy' && this.deps.jobs.busyJobs() > 0) throw new KidError(JOBS_BUSY);
     location.setMoving(true);
     this.deps.ibis.stopAll();
     try {

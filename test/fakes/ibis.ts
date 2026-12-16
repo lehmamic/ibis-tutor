@@ -19,6 +19,7 @@ import { createMediator } from '../../src/main/application/behaviors/createMedia
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { StartIbisPracticeCommand } from '../../src/main/application/ibis/commands/StartIbisPractice.ts';
 import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
+import { RecordFollowsMissionChange } from '../../src/main/application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { Profile } from '../../src/main/domain/kids/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
 import { ibisHandlers } from '../../src/main/presentation/handlers/ibisHandlers.ts';
@@ -447,7 +448,7 @@ export function ibisWorld() {
       ],
       events,
       afterCommitSteps: afterCommit,
-      eventHandlers: w.eventHandlers,
+      eventHandlers: [...w.eventHandlers, new RecordFollowsMissionChange(deps.workspace.records)],
     }),
   );
   const host = ibis.hostOf(KID);

@@ -5,7 +5,7 @@ import { appLogger } from '../system/SwitchableLogger.ts';
 import { pushEvent, saveEvent } from './eventFile.ts';
 import { eventText, type KnownEvent } from './eventText.ts';
 
-export const APP_ONLY_EVENTS: readonly string[] = ['JobQueued'];
+export const APP_ONLY_EVENTS: readonly string[] = ['JobQueued', 'MissionConfirmed'];
 
 export class JsonlEventLog implements IEventLog {
   private readonly logger: ILogger;

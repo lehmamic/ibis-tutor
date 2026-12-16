@@ -2,7 +2,7 @@ import type { SubjectWorkspace, WorkspaceGap, WorkspaceSource } from '../../../s
 import type { Subject } from '../../domain/kids/types.ts';
 import type { WebFind } from '../../domain/material/types.ts';
 import { RuleError } from '../../domain/RuleError.ts';
-import { approvedSources, computedGaps, pendingFinds, type Source } from '../../domain/workspace/sources.ts';
+import { approvedSources, openGapCount, openGaps, pendingFinds, type Source } from '../../domain/workspace/sources.ts';
 import type { WorkspaceDeps } from './WorkspaceDeps.ts';
 
 const LESSON_METHOD = { id: 'lesson', name: 'Lektion', kind: 'teaching' } as const;
@@ -69,16 +69,15 @@ export async function subjectSources(deps: WorkspaceDeps, kidId: string, subject
   });
   const live = topics.filter((t) => t.subject === subject && !t.mergedInto);
   const reported = notes.gaps(subject);
+  const open = openGaps(subject, topics, own, reported);
   const gaps: WorkspaceGap[] = [
-    ...computedGaps(live, own).map((g) => ({ topicId: g.topicId, topic: g.topic, text: g.topic, reported: false })),
-    ...reported
-      .filter((g) => !g.closed)
-      .map((g) => ({
-        id: g.id,
-        ...(g.topicId ? { topicId: g.topicId, topic: live.find((t) => t.id === g.topicId)?.name } : {}),
-        text: g.text,
-        reported: true,
-      })),
+    ...open.computed.map((g) => ({ topicId: g.topicId, topic: g.topic, text: g.topic, reported: false })),
+    ...open.reported.map((g) => ({
+      id: g.id,
+      ...(g.topicId ? { topicId: g.topicId, topic: live.find((t) => t.id === g.topicId)?.name } : {}),
+      text: g.text,
+      reported: true,
+    })),
   ];
   return {
     topics: live.map((t) => ({
@@ -143,18 +142,15 @@ export async function missionBriefs(deps: WorkspaceDeps, kidId: string): Promise
     deps.sources.read(kidId),
     sourcesAndTopics(deps, kidId),
   ]);
-  const computed = computedGaps(topics, sources);
   return Object.fromEntries(
     subjects.list().map((s) => {
       const why = missions.forSubject(s.id)?.why;
-      const openGaps =
-        computed.filter((g) => g.subject === s.id).length + notes.gaps(s.id).filter((g) => !g.closed).length;
       return [
         s.id,
         {
           mission: why ? (FIRST_SENTENCE.exec(why)?.[0] ?? why) : null,
           missionPostponed: missions.postponedOn(s.id) ?? null,
-          openGaps,
+          openGaps: openGapCount(openGaps(s.id, topics, sources, notes.gaps(s.id))),
         },
       ];
     }),

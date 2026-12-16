@@ -23,7 +23,7 @@ const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts')
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
 const { ChooseSubjectCommand } = await import('../src/main/application/ibis/commands/ChooseSubject.ts');
-const { ListPracticeTasksQuery } = await import('../src/main/application/ibis/queries/ListPracticeTasks.ts');
+const { ListPracticeTasksCommand } = await import('../src/main/application/ibis/commands/ListPracticeTasks.ts');
 const { GetLearnerQuery } = await import('../src/main/application/ibis/queries/GetLearner.ts');
 
 const KID = 'kim-topics';
@@ -245,10 +245,10 @@ test('an open topic practice keeps its tasks when the topic is merged or its mat
   const b = await kidTopics.addTopic(KID, 'fr', 'Unité 2');
   const c = await kidTopics.addTopic(KID, 'fr', 'Unité 3');
   const practice = await ibisPractice({ topicId: a.id });
-  const listed = await practice.tool(ListPracticeTasksQuery, {});
+  const listed = await practice.tool(ListPracticeTasksCommand, {});
   assert.equal(listed.tasks.length, 1);
   await kidTopics.mergeTopic(KID, a.id, b.id);
-  assert.equal((await practice.tool(ListPracticeTasksQuery, {})).tasks.length, 1);
+  assert.equal((await practice.tool(ListPracticeTasksCommand, {})).tasks.length, 1);
   await kidTopics.moveMaterial(KID, m1, c.id);
   await practice.tool(ShowTaskCommand, { taskId: listed.tasks[0].id });
   practice.close();
@@ -329,7 +329,7 @@ test('a practice never shows a task of another subject, even one it listed befor
   ]);
   const practice = await ibisPractice({});
   await practice.tool(ChooseSubjectCommand, { subjectId: 'fr' });
-  await practice.tool(ListPracticeTasksQuery, {});
+  await practice.tool(ListPracticeTasksCommand, {});
   await practice.tool(ChooseSubjectCommand, { subjectId: 'ma' });
   await assert.rejects(practice.tool(ShowTaskCommand, { taskId: 't-fr' }), /Not found/);
   practice.close();

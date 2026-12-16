@@ -16,7 +16,6 @@ export const FORM_SHOWN = "The form is shown. Wait for the kid's answer (it come
 
 const MAX_FORM_DAYS = 14;
 const DAYS_AHEAD = 6;
-const DEFAULT_MAX_MINUTES = 30;
 
 const unknownGoal = (goalId?: string) => new Error('Unknown or finished goal: ' + goalId);
 
@@ -39,7 +38,7 @@ export async function daysForm(
       free: settings.freeDays.includes(toDate(d).getDay()),
     });
   if (!days.length) throw new Error('There are no days left before that date.');
-  return { kind: 'days', goalId: goal?.id, max: settings.maxMinutes || DEFAULT_MAX_MINUTES, days };
+  return { kind: 'days', goalId: goal?.id, max: settings.maxMinutes, days };
 }
 
 export type SelfRatingAsk = { goalId?: string; topicIds: readonly string[] };

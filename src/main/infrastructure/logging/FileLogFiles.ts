@@ -32,8 +32,8 @@ export class FileLogFiles implements ILogFiles {
     return withKeys(await this.#allRecords());
   }
 
-  async excerptOf(keys: string[]): Promise<string> {
-    return excerptOfKeys(withKeys(await this.#allRecords()), keys);
+  async excerptOf(keys: string[], now: Date): Promise<string> {
+    return excerptOfKeys(withKeys(await this.#allRecords()), keys, now);
   }
 
   async #allRecords(): Promise<LogRecord[]> {

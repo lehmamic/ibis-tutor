@@ -41,7 +41,7 @@ export const LESSON_LIMITS = {
 
 const CHOICE_FACTOR = 2;
 const CHOICE_SLACK = 3;
-const QUESTION_KINDS: readonly QuestionKind[] = ['choice', 'number', 'word'];
+export const QUESTION_KINDS: readonly QuestionKind[] = ['choice', 'number', 'word'];
 const MARKUP = /<\/?[a-z!][^>]*>|\]\(|```/i;
 
 export const NO_MAIN_SOURCE = 'Die Lektion nennt keine Hauptquelle aus dem freigegebenen Material.';

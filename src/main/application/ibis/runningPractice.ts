@@ -8,25 +8,36 @@ export const CONVERSATION_ENDED = 'This conversation has ended.';
 
 export type RunningPractice = { episode: IPracticeEpisode; practice: Practice };
 
-export async function runningPractice(
+type PracticeRead = 'load' | 'peek';
+
+async function running(
   deps: Pick<IbisDeps, 'ibis' | 'practices'>,
   token: string,
   kidId: string,
+  read: PracticeRead,
 ): Promise<RunningPractice> {
   const episode = deps.ibis.practice(token, kidId);
   if (episode.isDone) throw new Error('The session is finished.');
-  const practice = await ownPractice(deps, kidId, episode);
+  const practice = await ownPractice(deps, kidId, episode, read);
   if (!practice) throw new Error(CONVERSATION_ENDED);
   return { episode, practice };
 }
+
+export const runningPractice = (deps: Pick<IbisDeps, 'ibis' | 'practices'>, token: string, kidId: string) =>
+  running(deps, token, kidId, 'load');
+
+// Why peek: a query must not join the unit of work of a command that runs at the same time.
+export const peekRunningPractice = (deps: Pick<IbisDeps, 'ibis' | 'practices'>, token: string, kidId: string) =>
+  running(deps, token, kidId, 'peek');
 
 // Why the start time: a newer practice replaces the running one, and the older conversation must not change it.
 export async function ownPractice(
   deps: Pick<IbisDeps, 'practices'>,
   kidId: string,
   episode: IPracticeEpisode,
+  read: PracticeRead = 'load',
 ): Promise<Practice | null> {
-  const practice = await deps.practices.load(kidId, 'ibis');
+  const practice = await (read === 'load' ? deps.practices.load(kidId, 'ibis') : deps.practices.peek(kidId, 'ibis'));
   return practice && !practice.isDone && practice.info.startedAt === episode.startedAt ? practice : null;
 }
 

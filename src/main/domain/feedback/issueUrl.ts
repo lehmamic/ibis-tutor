@@ -15,14 +15,15 @@ export const ISSUE_FIELDS = {
   actual: 'What happened?',
   expected: 'What did you expect?',
   details: 'Technical details',
+  screenshot: 'Screenshot',
   log: 'Log excerpt',
 } as const;
 export type IssueField = keyof typeof ISSUE_FIELDS;
 
 export const FIELDS_OF: Record<FeedbackKind, IssueField[]> = {
-  bug: ['description', 'steps', 'actual', 'expected', 'details', 'log'],
-  idea: ['description', 'details', 'log'],
-  question: ['description', 'details', 'log'],
+  bug: ['description', 'steps', 'actual', 'expected', 'details', 'screenshot', 'log'],
+  idea: ['description', 'details', 'screenshot', 'log'],
+  question: ['description', 'details', 'screenshot', 'log'],
 };
 
 const DETAIL_LABELS: Record<TechDetailKey, string> = {
@@ -36,9 +37,18 @@ const DETAIL_LABELS: Record<TechDetailKey, string> = {
 export const TEXT_IN_CLIPBOARD =
   'Der ganze Text ist in der Zwischenablage. Lösche diese Zeile und füge ihn hier mit ⌘V ein.';
 
+export const SCREENSHOT_IN_CLIPBOARD =
+  'Das Bildschirmfoto ist in der Zwischenablage. Lösche diese Zeile und füge es hier mit ⌘V ein.';
+
 export type IssueOverflow = 'none' | 'attachmentsShortened' | 'textTooLong';
 
-export type IssueInput = { text: FeedbackText; details: TechDetail[]; log: string; limit?: number };
+export type IssueInput = {
+  text: FeedbackText;
+  details: TechDetail[];
+  log: string;
+  screenshot?: boolean;
+  limit?: number;
+};
 export type Issue = { url: string; overflow: IssueOverflow; fullText: string };
 
 type Fields = Partial<Record<IssueField, string>>;
@@ -47,14 +57,30 @@ const detailsText = (details: TechDetail[]) => details.map((d) => `- ${DETAIL_LA
 
 const longestBacktickRun = (text: string) => Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
 
-function logBlock(lines: string[], total: number): string {
+const isProblemLine = (line: string) => /^\S+ (WARN|ERROR) /.test(line);
+
+function cutOrder(lines: string[]): number[] {
+  const indexes = lines.map((_, i) => i);
+  return [...indexes.filter((i) => !isProblemLine(lines[i])), ...indexes.filter((i) => isProblemLine(lines[i]))];
+}
+
+function keptLines(lines: string[], order: number[], dropped: number): string[] {
+  const gone = new Set(order.slice(0, dropped));
+  return lines.filter((_, i) => !gone.has(i));
+}
+
+function summaryOf(lines: string[], all: string[]): string {
+  const total = all.length;
+  if (lines.length === total) return `Log excerpt (${total} lines)`;
+  const which = lines.every((line, i) => line === all[total - lines.length + i]) ? 'last ' : '';
+  return `Log excerpt (${which}${lines.length} of ${total} lines, the full excerpt is saved as a file)`;
+}
+
+function logBlock(lines: string[], all: string[]): string {
   if (!lines.length) return '';
   const body = lines.join('\n');
   const fence = '`'.repeat(Math.max(3, longestBacktickRun(body) + 1));
-  const summary =
-    lines.length === total
-      ? `Log excerpt (${total} lines)`
-      : `Log excerpt (last ${lines.length} of ${total} lines, the full excerpt is saved as a file)`;
+  const summary = summaryOf(lines, all);
   return `<details><summary>${summary}</summary>\n\n${fence}text\n${body}\n${fence}\n</details>`;
 }
 
@@ -80,11 +106,12 @@ function fullTextOf(text: FeedbackText, fields: Fields): string {
   return [`# ${text.title}`, ...parts].join('\n\n');
 }
 
-export function issueUrl({ text, details, log, limit = URL_LIMIT }: IssueInput): Issue {
+export function issueUrl({ text, details, log, screenshot = false, limit = URL_LIMIT }: IssueInput): Issue {
   const logLines = log.split('\n').filter((line) => line.trim());
-  const own = textFields(text);
-  const full: Fields = { ...own, details: detailsText(details), log: logBlock(logLines, logLines.length) };
-  const fullText = fullTextOf(text, full);
+  const attachments: Fields = { details: detailsText(details), log: logBlock(logLines, logLines) };
+  const fullText = fullTextOf(text, { ...textFields(text), ...attachments });
+  const own: Fields = { ...textFields(text), ...(screenshot ? { screenshot: SCREENSHOT_IN_CLIPBOARD } : {}) };
+  const full: Fields = { ...own, ...attachments };
   const fits = (fields: Fields) => urlOf(text.kind, text.title, fields).length <= limit;
   const done = (fields: Fields, overflow: IssueOverflow): Issue => ({
     url: urlOf(text.kind, text.title, fields),
@@ -93,13 +120,15 @@ export function issueUrl({ text, details, log, limit = URL_LIMIT }: IssueInput):
   });
 
   if (fits(full)) return done(full, 'none');
-  for (let kept = logLines.length - 1; kept >= 0; kept--) {
-    const fields = { ...full, log: logBlock(logLines.slice(logLines.length - kept), logLines.length) };
+  const order = cutOrder(logLines);
+  for (let dropped = 1; dropped <= logLines.length; dropped++) {
+    const fields = { ...full, log: logBlock(keptLines(logLines, order, dropped), logLines) };
     if (fits(fields)) return done(fields, 'attachmentsShortened');
   }
   for (let kept = details.length - 1; kept >= 0; kept--) {
     const fields = { ...own, details: detailsText(details.slice(0, kept)) };
     if (fits(fields)) return done(fields, 'attachmentsShortened');
   }
+  if (screenshot && fits(textFields(text))) return done(textFields(text), 'attachmentsShortened');
   return done({ description: TEXT_IN_CLIPBOARD }, 'textTooLong');
 }

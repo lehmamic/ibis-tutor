@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NewKid } from '../../../shared/contracts/inputs.ts';
-import { DAY_MINUTES, KID_AGE } from '../../../shared/contracts/kids.ts';
+import { DAY_MINUTES, KID_AGE, NEW_KID } from '../../../shared/contracts/kids.ts';
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
 import type { Profile } from '../../../shared/views/kids.ts';
 import { HeroRing, ProfileHead } from '../components/AvatarPicker.styled.tsx';
@@ -29,10 +29,10 @@ type Props = {
 export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }: Props) {
   const [nickname, setNickname] = useState(start?.nickname ?? '');
   const [avatar, setAvatar] = useState(start?.avatar || DEFAULT_AVATAR);
-  const [age, setAge] = useState(start?.age ?? 11);
+  const [age, setAge] = useState<number>(start?.age ?? NEW_KID.age);
   const [grade, setGrade] = useState(start?.grade ?? '5. Klasse');
   const [about, setAbout] = useState(start?.about ?? '');
-  const [maxMinutes, setMaxMinutes] = useState(start?.maxMinutes ?? 30);
+  const [maxMinutes, setMaxMinutes] = useState<number>(start?.maxMinutes ?? NEW_KID.maxMinutes);
   const [subjects, setSubjects] = useState<string[]>(['fr', 'ma', 'en', 'nmg', 'de']);
   const [busy, setBusy] = useState(false);
   const busyChanged = (b: boolean) => {

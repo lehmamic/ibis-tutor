@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DAY_MINUTES, KID_AGE } from '../../../shared/contracts/kids.ts';
+import { DAY_MINUTES, KID_AGE, NEW_KID } from '../../../shared/contracts/kids.ts';
 import {
   DEFAULT_AGE,
   DEFAULT_FREE_DAYS,
@@ -108,7 +108,21 @@ test('the id of a kid starts with its nickname in plain letters, cut short, or w
   assert.equal(kidIdPrefix('éaéaéaéaéaéaéaéaéaéa').length <= 20, true);
 });
 
-test('the window offers the same age and minute limits the profile keeps', () => {
+test('the window offers the same age and minute limits and defaults the profile keeps', () => {
   assert.deepEqual(KID_AGE, { min: MIN_AGE, max: MAX_AGE });
   assert.deepEqual(DAY_MINUTES, { min: MIN_DAY_MINUTES, max: MAX_DAY_MINUTES });
+  assert.deepEqual(NEW_KID, { age: DEFAULT_AGE, maxMinutes: DEFAULT_MINUTES });
+});
+
+test('the plan defaults are those of a new profile, a profile keeps its own', () => {
+  assert.deepEqual(KidProfile.planDefaults(null), { maxMinutes: DEFAULT_MINUTES, freeDays: DEFAULT_FREE_DAYS });
+  const own = KidProfile.of('kim', profile({ maxMinutes: 50, freeDays: [] }));
+  assert.deepEqual(KidProfile.planDefaults(own), { maxMinutes: 50, freeDays: [] });
+});
+
+test('an adult profile has no nickname and no free days', () => {
+  const adult = KidProfile.createAdult({ id: 'default', created: '2026-01-01', avatar: '🦉' });
+  assert.equal(adult.state.nickname, '');
+  assert.deepEqual(adult.state.freeDays, []);
+  assert.ok(adult.state.age > DEFAULT_AGE);
 });

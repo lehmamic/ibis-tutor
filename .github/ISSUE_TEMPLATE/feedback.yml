@@ -16,6 +16,11 @@ body:
       label: Technical details
       description: Filled in by the app. Nothing about the child.
   - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Paste the screenshot from the clipboard here (⌘V). Check first that it shows nothing about the child.
+  - type: textarea
     id: log
     attributes:
       label: Log excerpt
