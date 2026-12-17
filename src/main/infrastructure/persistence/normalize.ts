@@ -1,8 +1,11 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import { DEFAULT_OWN_AVATAR_NAME, OWN_AVATAR_SOURCES } from '../../domain/kids/AvatarCollection.ts';
+import { LESSON_APPROVERS } from '../../domain/lessons/approval.ts';
 import { QUESTION_KINDS } from '../../domain/lessons/cleanLesson.ts';
 import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts';
 import { FIRST_BOX } from '../../domain/methods/streakRule.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
+import { LIMIT_KINDS, SELF_RATING_LEVELS } from '../../domain/topics/types.ts';
 
 type Entry = Record<string, unknown>;
 const isObject = (x: unknown): x is Entry => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -11,8 +14,6 @@ const list = <T>(value: unknown, ok: (x: Entry) => boolean, fix: (x: Entry) => T
   Array.isArray(value) ? value.filter(isObject).filter(ok).map(fix) : null;
 const textList = (x: unknown): string[] =>
   Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string') : [];
-
-const LIMIT_KINDS = new Set(['words', 'tasks']);
 
 const limitPart = (key: string, values: string[]) => (values.length ? { [key]: values } : {});
 
@@ -23,7 +24,7 @@ const limitOf = (x: unknown, legacyLines: string[]) => {
     text: x.text,
     ...limitPart(
       'kinds',
-      textList(x.kinds).filter((k) => LIMIT_KINDS.has(k)),
+      textList(x.kinds).filter((k) => LIMIT_KINDS.some((kind) => kind === k)),
     ),
     ...limitPart('materialIds', textList(x.materialIds)),
     ...limitPart('tags', textList(x.tags)),
@@ -84,8 +85,6 @@ const isReferenceVersion = (v: Entry) =>
   isObject(v.mainSource) &&
   strings(v.mainSource, 'materialId', 'label');
 
-const APPROVERS = new Set<unknown>(['parents', 'learner', 'app']);
-
 const missingBlocks = (x: unknown) =>
   list<Entry>(
     x,
@@ -98,7 +97,7 @@ const referenceVersions = (versions: unknown) =>
   (list<Entry>(versions, isReferenceVersion) ?? []).map((v, i) => ({
     ...v,
     created: typeof v.created === 'string' ? v.created : '',
-    by: APPROVERS.has(v.by) ? v.by : 'parents',
+    by: LESSON_APPROVERS.find((a) => a === v.by) ?? 'parents',
     missing: missingBlocks(v.missing),
     dropped: typeof v.dropped === 'number' && Number.isFinite(v.dropped) ? v.dropped : 0,
     version: i + 1,
@@ -137,13 +136,16 @@ const learningStates = (v: Entry): KidFiles['learning.json'] =>
     ),
   );
 
-const RATING_LEVELS = new Set(['known', 'unsure', 'new']);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const selfRatings = (v: Entry): KidFiles['ratings.json'] =>
   Object.fromEntries(
     Object.entries(v).filter(
-      ([, r]) => isObject(r) && RATING_LEVELS.has(r.level as string) && typeof r.date === 'string' && DAY.test(r.date),
+      ([, r]) =>
+        isObject(r) &&
+        SELF_RATING_LEVELS.some((level) => level === r.level) &&
+        typeof r.date === 'string' &&
+        DAY.test(r.date),
     ),
   ) as KidFiles['ratings.json'];
 
@@ -342,6 +344,18 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
           status: r.status === 'withdrawn' ? 'withdrawn' : 'ready',
           versions: referenceVersions(r.versions),
         }) as unknown as KidFiles['references.json'][number],
+    ),
+  'avatars.json': (v) =>
+    list(
+      v,
+      (a) => strings(a, 'id', 'picture') && (a.picture as string).startsWith('data:image/'),
+      (a): KidFiles['avatars.json'][number] => ({
+        id: a.id as string,
+        picture: a.picture as string,
+        name: typeof a.name === 'string' && a.name ? a.name : DEFAULT_OWN_AVATAR_NAME,
+        source: OWN_AVATAR_SOURCES.find((s) => s === a.source) ?? 'drawn',
+        created: typeof a.created === 'string' ? a.created : '',
+      }),
     ),
 };
 

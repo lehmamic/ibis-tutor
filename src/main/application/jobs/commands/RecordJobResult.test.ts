@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { NUMBER_LINE } from '../../../../../test/fakes/representations.ts';
-import { eventText } from '../../../infrastructure/events/eventText.ts';
+import { eventText } from '../../../application/conversation/eventText.ts';
 import { DecideJobCommand } from './DecideJob.ts';
 import { MATH_NOT_CHECKED, RecordJobResultCommand } from './RecordJobResult.ts';
 

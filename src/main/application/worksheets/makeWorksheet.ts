@@ -12,6 +12,7 @@ import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
 import { withSheetArea } from './sheetArea.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
+import { worksheetView } from './worksheetView.ts';
 
 type SheetVariant = VariantInput & { baseTaskId: string };
 
@@ -88,7 +89,11 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     tasks,
     created: deps.clock.now(),
   });
-  await deps.files.addPdf(kidId, sheet.state, { subjectName: subject.name, minutes: testMinutes(input.minutes) });
+  await deps.files.addPdf(
+    kidId,
+    sheet.state,
+    worksheetView(sheet.state, { subjectName: subject.name, minutes: testMinutes(input.minutes) }),
+  );
   deps.worksheets.add(sheet);
   return sheet;
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { defineCommand } from '../../src/main/application/abstractions/Mediator.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import { ibisEventText } from '../../src/main/application/conversation/eventText.ts';
 import { RetryJobCommand, RetryJobCommandHandler } from '../../src/main/application/jobs/commands/RetryJob.ts';
 import { StartQueuedJob } from '../../src/main/application/jobs/eventHandlers/StartQueuedJob.ts';
 import {
@@ -36,7 +37,7 @@ import type { Session } from '../../src/main/domain/kids/types.ts';
 import type { Job, MaterialEntry, MaterialFile } from '../../src/main/domain/material/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
-import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
+import { JsonlEventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { inbox, JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
 import { FileMaterialStore } from '../../src/main/infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
@@ -51,11 +52,14 @@ import { runningPractices } from '../../src/main/infrastructure/practice/FileRun
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
 import { JsonRepresentationLibrary } from '../../src/main/infrastructure/representations/JsonRepresentationLibrary.ts';
 import { newId } from '../../src/main/infrastructure/system/ids.ts';
+import { appLogger } from '../../src/main/infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { JsonWorksheetRepository } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { jobWorker } from '../../src/main/presentation/compositionRoot.ts';
 import type { MaterialChange, MaterialContext } from '../../src/shared/contracts/inputs.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
+
+const eventLog = new JsonlEventLog(appLogger, ibisEventText);
 
 function readDeps(): MaterialDeps {
   const subjects = new JsonSubjectRepository();

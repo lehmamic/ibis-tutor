@@ -5,7 +5,7 @@ import { subject } from '../../../../../test/fakes/subjects.ts';
 import { MATH_READ, MATH_SHEET, worksheetMediator, wrongMathSheet } from '../../../../../test/fakes/worksheets.ts';
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
 import { RecordWorksheetCheckCommand } from '../commands/RecordWorksheetCheck.ts';
-import { GetSheetDiagnosisPromptQuery } from './GetSheetDiagnosisPrompt.ts';
+import { diagnosisOrder, GetSheetDiagnosisPromptQuery } from './GetSheetDiagnosisPrompt.ts';
 
 const KID = 'kim';
 
@@ -22,6 +22,7 @@ async function checked(over: Partial<WorksheetRecord> = {}, answer: object = MAT
 test('the prompt has the wrong tasks with an answer, their solution and how they were worked out', async () => {
   const { ask } = await checked();
   assert.deepEqual(await ask(), {
+    order: diagnosisOrder,
     sheetId: MATH_SHEET,
     tasks: [
       { n: 1, question: '42 − 17', solution: '25', read: '35', work: '12 − 7 = 5, 40 − 10 = 30' },

@@ -37,6 +37,7 @@ export const fits: true[] = [
   true as Same<DomainLessons.ReferenceDraft, ViewLessons.ReferenceDraft>,
   true as Same<DomainKids.Profile, ViewKids.Profile>,
   true as Same<DomainKids.Subject, ViewKids.Subject>,
+  true as Same<DomainKids.OwnAvatar, ViewKids.OwnAvatar>,
   true as Same<DomainKids.Session, ViewKids.Session>,
   true as Same<DomainMethods.ItemState, ViewKids.ItemState>,
   true as Same<DomainContent.Word, ViewContent.Word>,

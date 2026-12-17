@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { topic } from '../../../../test/fakes/topics.ts';
 import { daysBetween } from '../../../shared/contracts/dates.ts';
-import { eventText } from '../../infrastructure/events/eventText.ts';
+import { eventText } from '../../application/conversation/eventText.ts';
 import { FlashcardBox } from './FlashcardBox.ts';
 import type { TopicItems } from './itemGroups.ts';
 import { LearningStates } from './LearningStates.ts';

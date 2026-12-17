@@ -98,7 +98,11 @@ test('the window opens before the kids are prepared and the Claude check waits f
 test('an Ibis talk starts only after the PATH is ready', async () => {
   let pathIsReady: () => void = () => {};
   setPathReady(new Promise<void>((resolve) => (pathIsReady = resolve)));
-  const sessions = new IbisSessions(root.ibisTools, { push() {}, openPage() {}, recheckClaude() {} });
+  const sessions = new IbisSessions(
+    root.ibisTools,
+    { push() {}, openPage() {}, recheckClaude() {} },
+    (await import('./helpers/conversationPorts.ts')).fileConversationPorts(),
+  );
   try {
     let hostReady = false;
     const host = sessions.host(KID).then((h) => ((hostReady = true), h));

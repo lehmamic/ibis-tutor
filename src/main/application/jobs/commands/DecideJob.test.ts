@@ -3,8 +3,8 @@ import { test } from 'node:test';
 
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { find, sourceJob, sourceWorld } from '../../../../../test/fakes/sources.ts';
+import { eventText } from '../../../application/conversation/eventText.ts';
 import { DEFAULT_TOPIC } from '../../../domain/topics/Topic.ts';
-import { eventText } from '../../../infrastructure/events/eventText.ts';
 import { PARENTS_NEEDED } from '../../behaviors/AuthorizationBehavior.ts';
 import { NEEDS_SUBJECT } from '../decide.ts';
 import { DecideJobCommand } from './DecideJob.ts';

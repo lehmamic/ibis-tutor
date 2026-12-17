@@ -1,13 +1,55 @@
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
+import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { MaterialPrompt } from '../../abstractions/IClaudeWork.ts';
+import type { MaterialOrder } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { LEARNER, LIBRARY_SECTION, mathsRule } from '../../content/orderRules.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
+
+const materialRules = (w: IAgentWording) =>
+  `You help in a learning app for ${LEARNER}. Use the skill «${w.skill('material')}». ` +
+  "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. " +
+  mathsRule(w) +
+  `Answer ${w.jsonOnly}, in the format of the skill. ` +
+  'Never copy names, addresses, e-mails or other private details of the kid or the family.';
+
+const libraryRule = (w: IAgentWording) =>
+  `For every figure follow the skill «${w.skill('representations')}», section "${LIBRARY_SECTION}": search the library with find_representations first and use an approved template; build a new one only when none fits, check it with draw_representation against the exercise on the photo (at most three rounds) and give every task from a photo its «original». `;
+
+export function chosenText(job: Job): string {
+  if (!job.chosen || !(job.subjectId || job.suggestedSubject)) return '';
+  const subject = job.subjectId
+    ? `subject «${job.subject}» (${job.subjectId})`
+    : `a new subject «${job.suggestedSubject}»`;
+  const topic =
+    job.chosen !== 'topic'
+      ? ''
+      : job.topicId
+        ? ` and the topic ${job.topicId}`
+        : job.suggestedTopic
+          ? ` and a new topic «${job.suggestedTopic}»`
+          : '';
+  return `\n\nThe kid chose this for the ${subject}${topic}. Use ${topic ? 'them' : 'it'} as they are; find only the rest.`;
+}
+
+export function materialOrder(job: Job, context: MaterialPrompt['context']): MaterialOrder {
+  const head = `${JSON.stringify(context)}${chosenText(job)}\n\n`;
+  return {
+    instructions: (w, library) => (library ? materialRules(w) + ' ' + libraryRule(w) : materialRules(w)),
+    fromText: (text) => `${head}Material as text (typed by the kid or the parents):\n${text}`,
+    fromFiles: (paths) =>
+      paths.length > 1
+        ? `${head}Files (uploaded together: one material, read all of them and give one answer):\n${paths.join('\n')}`
+        : `${head}File: ${paths.join('\n')}`,
+  };
+}
 
 export const FILE_GONE = 'Die Datei ist nicht mehr da. Lade sie bitte nochmals hoch.';
 
@@ -27,7 +69,7 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
 
   async handle({ kidId, jobId }: Input): Promise<MaterialPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
-    if (!job) throw new KidError('Diesen Auftrag gibt es nicht.');
+    if (!job) throw new KidError(JOB_NOT_FOUND);
     const [subjects, book, goalBook] = await Promise.all([
       this.deps.subjects.read(kidId),
       this.deps.topics.read(kidId),
@@ -35,31 +77,33 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
     ]);
     const all = book.list();
     const goals = goalBook.goals.map((g) => g.state).filter((g) => g.status === 'active');
+    const context: MaterialPrompt['context'] = {
+      subjects: subjects.list().map((s) => ({ id: s.id, name: s.name })),
+      // Why: merged topics are only pointers, Claude must never see them.
+      topics: liveTopics(all).map((t) => ({
+        id: t.id,
+        subject: t.subject,
+        name: t.name,
+        ...(t.status === 'done' ? { done: true as const } : {}),
+      })),
+      goals: goals.map((g) => {
+        // Why `all`, not the live topics: a merged id must lead on to the topic it went into.
+        const topicIds = liveScope(all, g.scope.topicIds);
+        return {
+          id: g.id,
+          title: g.title,
+          subject: g.subject,
+          date: g.targetDate,
+          ...(topicIds.length ? { topicIds } : {}),
+          ...(g.scope.limit ? { limit: g.scope.limit.text } : {}),
+          ...(g.aim ? { aim: g.aim } : {}),
+        };
+      }),
+    };
     return {
-      context: {
-        subjects: subjects.list().map((s) => ({ id: s.id, name: s.name })),
-        // Why: merged topics are only pointers, Claude must never see them.
-        topics: liveTopics(all).map((t) => ({
-          id: t.id,
-          subject: t.subject,
-          name: t.name,
-          ...(t.status === 'done' ? { done: true as const } : {}),
-        })),
-        goals: goals.map((g) => {
-          // Why `all`, not the live topics: a merged id must lead on to the topic it went into.
-          const topicIds = liveScope(all, g.scope.topicIds);
-          return {
-            id: g.id,
-            title: g.title,
-            subject: g.subject,
-            date: g.targetDate,
-            ...(topicIds.length ? { topicIds } : {}),
-            ...(g.scope.limit ? { limit: g.scope.limit.text } : {}),
-            ...(g.aim ? { aim: g.aim } : {}),
-          };
-        }),
-      },
+      context,
       files: job.text ? [] : await this.#files(kidId, job),
+      order: materialOrder(job, context),
     };
   }
 

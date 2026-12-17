@@ -8,6 +8,8 @@ import type { AnyRequestType } from '../src/main/application/abstractions/Mediat
 import type { Mediator } from '../src/main/application/abstractions/Mediator.ts';
 import { createMediator, register } from '../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../src/main/application/behaviors/index.ts';
+import { eventText } from '../src/main/application/conversation/eventText.ts';
+import { APP_ONLY_EVENTS } from '../src/main/application/conversation/eventText.ts';
 import {
   AddAppointmentCommand,
   AddAppointmentCommandHandler,
@@ -108,8 +110,6 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
-import { eventText } from '../src/main/infrastructure/events/eventText.ts';
-import { APP_ONLY_EVENTS } from '../src/main/infrastructure/events/JsonlEventLog.ts';
 import { lessonHandlers } from '../src/main/presentation/handlers/lessonHandlers.ts';
 import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
@@ -434,6 +434,8 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'kids/RemoveKid': 'app and parents',
   'kids/DrawAvatar': 'app and parents',
   'kids/CancelAvatarDrawing': 'app and parents',
+  'kids/KeepAvatar': 'app and parents',
+  'kids/RemoveAvatar': 'app and parents',
   'parents/SetPassword': 'app and parents',
   'parents/LogIn': 'app and parents',
   'parents/LogOut': 'app and parents',

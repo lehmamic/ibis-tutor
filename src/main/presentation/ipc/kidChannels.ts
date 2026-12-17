@@ -2,6 +2,8 @@ import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { AddKidCommand } from '../../application/kids/commands/AddKid.ts';
 import { CancelAvatarDrawingCommand } from '../../application/kids/commands/CancelAvatarDrawing.ts';
 import { DrawAvatarCommand } from '../../application/kids/commands/DrawAvatar.ts';
+import { KeepAvatarCommand } from '../../application/kids/commands/KeepAvatar.ts';
+import { RemoveAvatarCommand } from '../../application/kids/commands/RemoveAvatar.ts';
 import { RemoveKidCommand } from '../../application/kids/commands/RemoveKid.ts';
 import { UpdateProfileCommand } from '../../application/kids/commands/UpdateProfile.ts';
 import { ListKidsQuery } from '../../application/kids/queries/ListKids.ts';
@@ -19,6 +21,10 @@ export function registerKidChannels(register: Register, mediator: Mediator, kidA
   });
   register('kids:update', (kidId, change) =>
     mediator.send(UpdateProfileCommand, { ...fields(change), kidId: id(kidId) }),
+  );
+  register('kids:keepAvatar', (kidId, avatar) => mediator.send(KeepAvatarCommand, { kidId: id(kidId), avatar }));
+  register('kids:removeAvatar', (kidId, avatarId) =>
+    mediator.send(RemoveAvatarCommand, { kidId: id(kidId), avatarId: avatarId as string }),
   );
   register('kids:delete', (kidId) => mediator.send(RemoveKidCommand, { kidId: id(kidId) }));
   register('data:read', (kidId, name, fallback) =>

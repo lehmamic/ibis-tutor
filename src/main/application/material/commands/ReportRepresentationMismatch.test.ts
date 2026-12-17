@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { NUMBER_LINE } from '../../../../../test/fakes/representations.ts';
 import { KID, representationWorld } from '../../../../../test/fakes/representationWorld.ts';
-import { eventText } from '../../../infrastructure/events/eventText.ts';
+import { eventText } from '../../../application/conversation/eventText.ts';
 import { DecideJobCommand } from '../../jobs/commands/DecideJob.ts';
 import { RecordJobResultCommand } from '../../jobs/commands/RecordJobResult.ts';
 import { GetRevisionPromptQuery } from '../../jobs/queries/GetRevisionPrompt.ts';

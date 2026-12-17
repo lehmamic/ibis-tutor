@@ -5,12 +5,19 @@ import { fieldGuide } from '../../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../../domain/representations/resolve.ts';
 import type { Scene } from '../../../domain/representations/types.ts';
 import { scansOf } from '../../../domain/worksheets/Worksheet.ts';
+import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { SheetToRead } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { answerInSkillFormat, LEARNER } from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
 import { plainQuestion } from '../plainQuestion.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
+
+export const worksheetCheckOrder = (w: IAgentWording): string =>
+  `You check a filled-in worksheet of ${LEARNER} for the app Ibis Tutor. Use the skill «${w.skill('worksheet-check')}». ` +
+  'Read the photos (one per page, in order; the task numbers go on across the pages) and write down, for each task number, exactly what the kid wrote. Do not judge and do not correct. ' +
+  `Never copy names or other private details. ${answerInSkillFormat(w)}`;
 
 const fieldsOf = (scene: Scene | null) => (scene ? { fields: fieldGuide(scene) } : {});
 
@@ -43,6 +50,7 @@ export class GetWorksheetCheckPromptQueryHandler implements RequestHandler<Input
     if (!scans.length) throw new KidError(NO_SCAN);
     return {
       checked: false,
+      order: worksheetCheckOrder,
       sheetId: sheet.id,
       code: sheet.code,
       title: sheet.title,

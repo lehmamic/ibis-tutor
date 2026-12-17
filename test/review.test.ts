@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
+import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-review-');
@@ -15,7 +15,8 @@ const learning = {
   ...(await import('../src/main/infrastructure/system/ids.ts')),
 };
 const goals = await import('./helpers/goals.ts');
-const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
+const conversationPorts = (await import('./helpers/conversationPorts.ts')).fileConversationPorts();
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
 const ibis = await import('./helpers/ibis.ts');
@@ -61,6 +62,7 @@ type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
 function makeHost() {
   const fakes: Fake[] = [];
   const host = new IbisHost(KID, {
+    ...conversationPorts,
     start: (job) => {
       const f: Fake = { job, sent: [], stopped: false };
       fakes.push(f);
@@ -81,11 +83,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
 test('C1: two calls at the same time give the same host', async () => {
   const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
-  const registry = new IbisSessions(() => {}, {
-    push() {},
-    openPage() {},
-    recheckClaude() {},
-  });
+  const registry = new IbisSessions(() => {}, { push() {}, openPage() {}, recheckClaude() {} }, conversationPorts);
   const [a, b] = await Promise.all([registry.host(KID), registry.host(KID)]);
   assert.equal(a, b);
   registry.stopAll();
@@ -187,11 +185,7 @@ test('I7: the user interface never writes a file: every change goes through a ch
 test('an MCP tool finds only the running conversation of its token, and only for its own kid', async () => {
   const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
   const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
-  const sessions = new IbisSessions(() => {}, {
-    push() {},
-    openPage() {},
-    recheckClaude() {},
-  });
+  const sessions = new IbisSessions(() => {}, { push() {}, openPage() {}, recheckClaude() {} }, conversationPorts);
   const server = new IbisServer(() => {});
   const talk = { kind: 'talk', kidId: KID, token: 'abc123' } as unknown as Parameters<typeof server.add>[0];
   server.add(talk);

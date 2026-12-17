@@ -6,6 +6,7 @@ import type { IPdfPrinter } from '../../application/abstractions/IFiles.ts';
 import type { IMaterialStore } from '../../application/abstractions/IMaterialStore.ts';
 import type { IUnitOfWorkParticipant } from '../../application/abstractions/IUnitOfWork.ts';
 import type { IWorksheetFiles } from '../../application/abstractions/IWorksheetFiles.ts';
+import type { WorksheetPrintView } from '../../application/worksheets/worksheetView.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import { kidFolder, writeFileAtomic } from '../persistence/storage.ts';
@@ -48,27 +49,20 @@ export class FileWorksheets implements IWorksheetFiles, IUnitOfWorkParticipant {
     return pending;
   }
 
-  async addPdf(kidId: string, sheet: WorksheetRecord, print: { subjectName: string; minutes?: number }): Promise<void> {
+  async addPdf(kidId: string, sheet: WorksheetRecord, view: WorksheetPrintView): Promise<void> {
     const pending = this.#pending(kidId);
-    const originals = await this.#originals(kidId, sheet);
-    const pdf = await this.printer.print(
-      worksheetHtml({
-        title: sheet.title,
-        subject: print.subjectName,
-        code: sheet.code,
-        tasks: sheet.tasks,
-        test: sheet.test,
-        minutes: print.minutes,
-        originals,
-      }),
-    );
+    const originals = await this.#originals(kidId, view);
+    const pdf = await this.printer.print(worksheetHtml(view, originals));
     pending.set(worksheetPdf(kidId, sheet.id), new Uint8Array(pdf));
   }
 
-  async #originals(kidId: string, sheet: WorksheetRecord): Promise<Map<string, string>> {
-    const onlyCrop = sheet.tasks.filter((t) => t.original && !t.representation && !t.graphic);
+  async #originals(kidId: string, view: WorksheetPrintView): Promise<Map<string, string>> {
     const crops = await Promise.all(
-      onlyCrop.map(async (t) => [t.id, await this.originals.original(kidId, t.original!)] as const),
+      view.items.flatMap(({ taskId, figure }) =>
+        figure.kind === 'original'
+          ? [(async () => [taskId, await this.originals.original(kidId, figure.file)] as const)()]
+          : [],
+      ),
     );
     return new Map(crops.filter((c): c is readonly [string, string] => c[1] !== null));
   }

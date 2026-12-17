@@ -26,6 +26,7 @@ const episode = () =>
       onView: () => {},
       onFinished: () => {},
     },
+    { keys: { newId: () => 'e1', newToken: () => 'token' }, transcript: { lastNumber: () => 0 } },
   );
 
 test('messages while the kid reads a solution stay next to that task and not in the bubble', () => {

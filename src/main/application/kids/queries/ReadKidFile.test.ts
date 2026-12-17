@@ -51,3 +51,9 @@ test('a file name outside the list is refused', async () => {
   );
   assert.deepEqual(w.asked, []);
 });
+
+test('the window reads the own pictures of a kid', async () => {
+  const w = reading();
+  await w.mediator.send(ReadKidFileQuery, { kidId: 'kim', name: 'avatars.json', fallback: [] });
+  assert.deepEqual(w.asked, [['kim', 'avatars.json', []]]);
+});
