@@ -204,3 +204,48 @@ export const Result = styled.div`
   align-items: center;
   animation: ${pop} var(--dur) var(--ease-out) both;
 `;
+
+export const OwnTile = styled.div`
+  position: relative;
+`;
+
+export const RemoveButton = styled.button`
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-1));
+  display: grid;
+  place-items: center;
+  width: var(--check-size);
+  height: var(--check-size);
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  color: var(--muted);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--space-2));
+  }
+  &:hover:not(:disabled) {
+    color: var(--bad);
+    border-color: var(--bad);
+  }
+`;
+
+export const ConfirmRemove = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bad-soft);
+  color: var(--ink);
+  font-size: var(--text-sm);
+`;

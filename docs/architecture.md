@@ -196,7 +196,7 @@ Why this order:
 - A command that fails before its save leaves no file. One that fails after them can leave a file nothing points to; there is no rollback.
 - Opening the new PDF and telling the window about a composed sheet run through the `AfterCommitQueue`. Why: nothing opens a file that is not written.
 
-**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) learning states (`JsonLearningStateRepository`, `learning.json`) self-ratings (`JsonSelfRatingRepository`, `ratings.json`) lessons (`JsonLessonRepository`, `lessons.json`) and reference sheets (`JsonReferenceRepository`, `references.json`) are participants like the others. `FileSheetPrinter` holds a printed PDF until the commit and is the only writer of `prints/`.
+**Day times, sessions, learning states.** Day times (`JsonDayTimesRepository`, `days.json`), sessions (`JsonSessionRepository`, the only writer of `sessions/`) learning states (`JsonLearningStateRepository`, `learning.json`) self-ratings (`JsonSelfRatingRepository`, `ratings.json`) lessons (`JsonLessonRepository`, `lessons.json`) reference sheets (`JsonReferenceRepository`, `references.json`) and own pictures (`JsonAvatarRepository`, `avatars.json`) are participants like the others. `FileSheetPrinter` holds a printed PDF until the commit and is the only writer of `prints/`.
 
 - A practice or a checked sheet adds its session with `ISessionRepository.add`, which gives the file name at once and writes it at commit.
 - A clarified worksheet item is counted by the session itself (`SessionRecord.clarify`).

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
+import { AvatarCollection } from '../../../domain/kids/AvatarCollection.ts';
 import { kidIdPrefix, KidProfile } from '../../../domain/kids/KidProfile.ts';
 import type { Profile, Subject } from '../../../domain/kids/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { text, textOr } from '../../schemas.ts';
-import { avatarOrDefault } from '../avatarSchema.ts';
+import { avatarOrDefault, ownAvatars } from '../avatarSchema.ts';
 import type { KidDeps } from '../KidDeps.ts';
 import { SUBJECT_TEMPLATES } from '../subjectTemplates.ts';
 
@@ -21,6 +22,7 @@ const schema = z.object({
     .unknown()
     .optional()
     .transform((v) => (Array.isArray(v) ? v.filter(isTemplate) : [])),
+  avatars: ownAvatars,
 });
 type Input = z.output<typeof schema>;
 
@@ -53,6 +55,15 @@ export class AddKidCommandHandler implements RequestHandler<Input, Profile> {
     }));
     await this.deps.profiles.create(profile);
     await this.deps.subjects.create(profile.id, chosen);
+    await this.deps.avatars.create(profile.id, this.ownAvatars(profile.id, input.avatars));
     return profile;
+  }
+
+  // Why reversed: the dialog sends them newest first, and each kept picture goes on top.
+  private ownAvatars(kidId: string, avatars: Input['avatars']) {
+    const collection = AvatarCollection.restore(kidId, []);
+    for (const a of [...avatars].reverse())
+      collection.keep(a, { id: this.deps.ids.newId('av'), now: this.deps.clock.now() });
+    return collection.list();
   }
 }

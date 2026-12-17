@@ -12,6 +12,8 @@ const api = {
   listKids: ask('kids:list'),
   createKid: ask('kids:create'),
   updateKid: ask('kids:update'),
+  keepAvatar: ask('kids:keepAvatar'),
+  removeAvatar: ask('kids:removeAvatar'),
   // Why: reading only; every change goes through one of the checked functions below.
   read: ask('data:read'),
   addSubject: ask('subjects:add'),

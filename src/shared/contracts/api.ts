@@ -8,7 +8,7 @@ import type {
 } from '../views/feedback.ts';
 import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
-import type { Profile, RecentSessionsView, Subject } from '../views/kids.ts';
+import type { NewOwnAvatar, OwnAvatar, Profile, RecentSessionsView, Subject } from '../views/kids.ts';
 import type {
   GlossaryPageView,
   LessonApproval,
@@ -68,6 +68,8 @@ export type IbisApi = {
   listKids: () => Promise<Profile[]>;
   createKid: (kid: NewKid) => Promise<Maybe<Profile>>;
   updateKid: (id: string, changes: KidChanges) => Promise<Maybe<Profile>>;
+  keepAvatar: (id: string, avatar: NewOwnAvatar) => Promise<Maybe<OwnAvatar[]>>;
+  removeAvatar: (id: string, avatarId: string) => Promise<Maybe<OwnAvatar[]>>;
   read: <N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]) => Promise<KidFiles[N]>;
   addSubject: (id: string, subject: { name: string; book: string; color: string }) => Promise<Maybe<Subject>>;
   recentSessions: (id: string) => Promise<Maybe<RecentSessionsView>>;

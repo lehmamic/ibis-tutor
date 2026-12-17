@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { failed, type Maybe } from '../../../shared/contracts/api.ts';
 import type { NewKid } from '../../../shared/contracts/inputs.ts';
-import { DAY_MINUTES, KID_AGE, NEW_KID } from '../../../shared/contracts/kids.ts';
+import { AVATARS_FULL, DAY_MINUTES, KID_AGE, MAX_OWN_AVATARS, NEW_KID } from '../../../shared/contracts/kids.ts';
 import { DEFAULT_AVATAR } from '../../../shared/views/avatars.ts';
-import type { Profile } from '../../../shared/views/kids.ts';
+import type { NewOwnAvatar, OwnAvatar, Profile } from '../../../shared/views/kids.ts';
 import { HeroRing, ProfileHead } from '../components/AvatarPicker.styled.tsx';
 import { AvatarPicker } from '../components/AvatarPicker.tsx';
 import { Avatar } from '../components/Pictures.tsx';
 import { Button, Field, FieldGroup, Grid, Muted, Row, Stack } from '../components/ui.styled.tsx';
+import { ibis } from '../store.tsx';
 
 export const SUBJECT_CHOICES: [string, string][] = [
   ['fr', 'Französisch'],
@@ -17,6 +19,49 @@ export const SUBJECT_CHOICES: [string, string][] = [
   ['de', 'Deutsch'],
   ['gy', 'Gymi-Vorbereitung'],
 ];
+
+function useOwnAvatars(kidId: string | undefined) {
+  const [own, setOwnState] = useState<OwnAvatar[]>([]);
+  const latest = useRef<OwnAvatar[]>([]);
+  const nextId = useRef(0);
+  const setOwn = (list: OwnAvatar[]) => {
+    latest.current = list;
+    setOwnState(list);
+  };
+  useEffect(() => {
+    if (!kidId) return;
+    let live = true;
+    void ibis.read(kidId, 'avatars.json', []).then((list) => {
+      if (live) setOwn(list);
+    });
+    return () => {
+      live = false;
+    };
+  }, [kidId]);
+
+  const apply = (answer: Maybe<OwnAvatar[]>): string | null => {
+    if (failed(answer)) return answer.error;
+    setOwn(answer);
+    return null;
+  };
+
+  async function keep(avatar: NewOwnAvatar): Promise<string | null> {
+    if (kidId) return apply(await ibis.keepAvatar(kidId, avatar));
+    const list = latest.current;
+    if (list.some((a) => a.picture === avatar.picture)) return null;
+    if (list.length >= MAX_OWN_AVATARS) return AVATARS_FULL;
+    setOwn([{ ...avatar, id: `new-${nextId.current++}`, created: '' }, ...list]);
+    return null;
+  }
+
+  async function remove(id: string): Promise<string | null> {
+    if (kidId) return apply(await ibis.removeAvatar(kidId, id));
+    setOwn(latest.current.filter((a) => a.id !== id));
+    return null;
+  }
+
+  return { own, keep, remove };
+}
 
 type Props = {
   start?: Profile;
@@ -35,6 +80,7 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
   const [maxMinutes, setMaxMinutes] = useState<number>(start?.maxMinutes ?? NEW_KID.maxMinutes);
   const [subjects, setSubjects] = useState<string[]>(['fr', 'ma', 'en', 'nmg', 'de']);
   const [busy, setBusy] = useState(false);
+  const avatars = useOwnAvatars(start?.id);
   const busyChanged = (b: boolean) => {
     setBusy(b);
     onBusyChange?.(b);
@@ -45,7 +91,10 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
-        await onSubmit({ nickname, avatar, age, grade, about, maxMinutes, subjects });
+        const kept = start
+          ? {}
+          : { avatars: avatars.own.map(({ picture, name, source }) => ({ picture, name, source })) };
+        await onSubmit({ nickname, avatar, age, grade, about, maxMinutes, subjects, ...kept });
       }}
     >
       <Stack>
@@ -68,7 +117,15 @@ export function KidForm({ start, parents, submitLabel, onSubmit, onBusyChange }:
 
         <FieldGroup>
           <span>Profilbild</span>
-          <AvatarPicker value={avatar} onChange={setAvatar} onBusyChange={busyChanged} />
+          <AvatarPicker
+            value={avatar}
+            saved={start?.avatar}
+            onChange={setAvatar}
+            onBusyChange={busyChanged}
+            own={avatars.own}
+            onKeep={avatars.keep}
+            onRemove={avatars.remove}
+          />
         </FieldGroup>
 
         {parents ? (

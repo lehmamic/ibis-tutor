@@ -14,6 +14,7 @@ import {
   readVersion,
 } from '../src/main/infrastructure/persistence/migrations/runner.ts';
 import { today } from '../src/shared/contracts/dates.ts';
+import { AVATAR_GALLERY } from '../src/shared/views/avatars.ts';
 import {
   checkMigrationLock,
   checkMigrationTests,
@@ -1502,4 +1503,46 @@ test('v21: the Claude model moves into the list of agents, every other field sta
   const empty = await tempDir('v21e');
   await MIGRATIONS[20].run({ home: empty, legacyHome: null, log: quiet });
   assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
+});
+
+test('v22: a drawn picture or a photo as profile picture is kept in avatars.json, a gallery avatar is not; safe to run twice', async () => {
+  const home = await tempDir('v22');
+  const kid = (id: string, f: string) => path.join(home, 'kids', id, f);
+  const avatarsOf = async (id: string) => JSON.parse(await fs.readFile(kid(id, 'avatars.json'), 'utf8'));
+  const drawn = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg><circle r="3"/></svg>');
+  const photo = 'data:image/jpeg;base64,AAAA';
+  const gallery = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(AVATAR_GALLERY[0].avatars[0].svg);
+  await write(path.join(home, 'version.json'), { format: 21, app: '1.0.0-alpha.11', migrations: [] });
+  await write(kid('kim', 'profile.json'), { id: 'kim', avatar: drawn, created: '2026-11-01T08:00:00.000Z' });
+  await write(kid('lea', 'profile.json'), { id: 'lea', avatar: photo });
+  await write(kid('lea', 'avatars.json'), [
+    { id: 'av-1', picture: drawn, name: 'Fuchs', source: 'drawn', created: '2026-12-01' },
+  ]);
+  await write(kid('mia', 'profile.json'), { id: 'mia', avatar: gallery });
+  await write(kid('noa', 'profile.json'), { id: 'noa', avatar: '🦊' });
+  await write(kid('ola', 'profile.json'), '{ broken');
+  await fs.mkdir(path.join(home, 'kids', 'pia'), { recursive: true });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.11', migrations: MIGRATIONS.slice(0, 22), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [21, 22]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.deepEqual(await avatarsOf('kim'), [
+    { id: 'av-migrated-1', picture: drawn, name: 'Mein Bild', source: 'drawn', created: '2026-11-01T08:00:00.000Z' },
+  ]);
+  const lea = [
+    { id: 'av-migrated-1', picture: photo, name: 'Foto', source: 'photo', created: '' },
+    { id: 'av-1', picture: drawn, name: 'Fuchs', source: 'drawn', created: '2026-12-01' },
+  ];
+  assert.deepEqual(await avatarsOf('lea'), lea, 'the photo goes on top of the pictures already kept');
+  for (const id of ['mia', 'noa', 'ola', 'pia'])
+    assert.equal(await exists(kid(id, 'avatars.json')), false, `${id} has no own picture`);
+
+  await MIGRATIONS[21].run({ home, legacyHome: null, log: quiet });
+  assert.equal((await avatarsOf('kim')).length, 1, 'a second run adds nothing');
+  assert.deepEqual(await avatarsOf('lea'), lea);
+
+  const empty = await tempDir('v22b');
+  await MIGRATIONS[21].run({ home: empty, legacyHome: null, log: quiet });
+  assert.equal(await exists(path.join(empty, 'kids')), false);
 });

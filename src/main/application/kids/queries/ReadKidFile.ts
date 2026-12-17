@@ -16,6 +16,7 @@ const FILES = [
   'material.json',
   'days.json',
   'topics.json',
+  'avatars.json',
 ] as const satisfies readonly KidFileName[];
 
 const schema = z.object({ kidId, name: z.enum(FILES), fallback: z.unknown() });

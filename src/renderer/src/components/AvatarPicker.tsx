@@ -1,14 +1,28 @@
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
+import { DEFAULT_OWN_AVATAR_NAME, OWN_AVATAR_NAME_LENGTH } from '../../../shared/contracts/kids.ts';
 import { AVATAR_GALLERY } from '../../../shared/views/avatars.ts';
+import type { NewOwnAvatar, OwnAvatar } from '../../../shared/views/kids.ts';
 import { AVATAR_EXPECTED_SECONDS, type ClaudeFailure } from '../../../shared/views/setup.ts';
 import { drawAvatar as buildAvatar, shrinkPhoto } from '../lib/avatarDrawer.ts';
 import { CLAUDE_FAILURE_TEXT } from '../lib/claudeFailureText.ts';
 import { svgUrl } from '../lib/svgUrl.ts';
 import { ibis } from '../store.tsx';
-import { DrawingStage, Gallery, GroupTitle, Ideas, Result, StageText, Tabs, Tile } from './AvatarPicker.styled.tsx';
-import { Camera, Check, Icon, Images, RotateCcw, TriangleAlert, WandSparkles, X } from './Icon.tsx';
+import {
+  ConfirmRemove,
+  DrawingStage,
+  Gallery,
+  GroupTitle,
+  Ideas,
+  OwnTile,
+  RemoveButton,
+  Result,
+  StageText,
+  Tabs,
+  Tile,
+} from './AvatarPicker.styled.tsx';
+import { Camera, Check, Icon, Images, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from './Icon.tsx';
 import { Button, ButtonLabel, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
 type Tab = 'gallery' | 'draw' | 'photo';
@@ -26,11 +40,17 @@ const IDEAS = [
 
 type Props = {
   value: string;
+  saved?: string;
   onChange: (avatar: string) => void;
   onBusyChange: (busy: boolean) => void;
+  own: OwnAvatar[];
+  onKeep: (avatar: NewOwnAvatar) => Promise<string | null>;
+  onRemove: (id: string) => Promise<string | null>;
 };
 
-export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
+const wishName = (wish: string) => wish.trim().slice(0, OWN_AVATAR_NAME_LENGTH) || DEFAULT_OWN_AVATAR_NAME;
+
+export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep, onRemove }: Props) {
   const [tab, setTab] = useState<Tab>(
     value.startsWith('data:image/jpeg') || value.startsWith('data:image/png') ? 'photo' : 'gallery',
   );
@@ -39,6 +59,31 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
   const [drawn, setDrawn] = useState<string | null>(null);
   const [fallback, setFallback] = useState<string[] | null>(null);
   const [failure, setFailure] = useState<ClaudeFailure | null>(null);
+  const [keepNotice, setKeepNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<OwnAvatar | null>(null);
+  const [keptBuilder, setKeptBuilder] = useState<string | null>(null);
+  const isProtected = (picture: string) => picture === value || picture === saved;
+  const anyProtected = own.some((a) => isProtected(a.picture));
+
+  async function keep(avatar: NewOwnAvatar) {
+    setKeepNotice(await onKeep(avatar));
+  }
+
+  async function remove(avatar: OwnAvatar) {
+    setRemoving(null);
+    setKeepNotice(await onRemove(avatar.id));
+  }
+
+  async function pickBuilder(url: string) {
+    onChange(url);
+    if (keptBuilder === url) return;
+    const added = !own.some((a) => a.picture === url);
+    const earlier = keptBuilder && keptBuilder !== saved ? own.find((a) => a.picture === keptBuilder) : undefined;
+    setKeptBuilder(added ? url : null);
+    const notice = earlier ? await onRemove(earlier.id) : null;
+    if (notice) setKeepNotice(notice);
+    else await keep({ picture: url, name: wishName(wish), source: 'builder' });
+  }
 
   function offerFallback(reason: ClaudeFailure) {
     setFailure(reason);
@@ -50,7 +95,9 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
     setDrawing(true);
     setDrawn(null);
     setFallback(null);
+    setKeptBuilder(null);
     setFailure(null);
+    setKeepNotice(null);
     onBusyChange(true);
     try {
       const answer = await ibis.drawAvatar(wish);
@@ -59,6 +106,7 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
         const url = svgUrl(answer.svg);
         setDrawn(url);
         onChange(url);
+        await keep({ picture: url, name: wishName(wish), source: 'drawn' });
       } else if (answer.reason !== 'cancelled') offerFallback(answer.reason);
     } catch {
       offerFallback('failed');
@@ -87,6 +135,47 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
 
       {tab === 'gallery' && (
         <Stack $gap="var(--space-4)" role="tabpanel" aria-label="Avatare">
+          {own.length > 0 && (
+            <Stack $gap="var(--space-2)">
+              <GroupTitle>Meine Bilder</GroupTitle>
+              <Gallery role="group" aria-label="Meine Bilder">
+                {own.map((a) => (
+                  <OwnTile key={a.id}>
+                    <Choice
+                      url={a.picture}
+                      name={a.name}
+                      chosen={value === a.picture}
+                      onPick={() => onChange(a.picture)}
+                    />
+                    {!isProtected(a.picture) && (
+                      <RemoveButton
+                        type="button"
+                        aria-label={'Bild löschen: ' + a.name}
+                        title="Bild löschen"
+                        onClick={() => setRemoving(a)}
+                      >
+                        <Icon of={Trash2} size={12} />
+                      </RemoveButton>
+                    )}
+                  </OwnTile>
+                ))}
+              </Gallery>
+              {removing && (
+                <ConfirmRemove role="alertdialog" aria-label="Bild löschen">
+                  <span>«{removing.name}» wirklich löschen?</span>
+                  <Row>
+                    <Button type="button" $small onClick={() => void remove(removing)}>
+                      Ja, löschen
+                    </Button>
+                    <Button type="button" $small $variant="ghost" autoFocus onClick={() => setRemoving(null)}>
+                      Nein
+                    </Button>
+                  </Row>
+                </ConfirmRemove>
+              )}
+              {anyProtected && <Muted $small>Dein Profilbild kannst du nicht löschen. Wähle zuerst ein anderes.</Muted>}
+            </Stack>
+          )}
           {AVATAR_GALLERY.map(({ group, avatars }) => (
             <Stack key={group} $gap="var(--space-2)">
               <GroupTitle>{group}</GroupTitle>
@@ -167,7 +256,7 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
                     url={url}
                     name={'Baukasten-Bild ' + (i + 1)}
                     chosen={value === url}
-                    onPick={() => onChange(url)}
+                    onPick={() => void pickBuilder(url)}
                   />
                 ))}
               </Gallery>
@@ -189,7 +278,10 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
                 hidden
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
-                  if (f) onChange(await shrinkPhoto(f));
+                  if (!f) return;
+                  const picture = await shrinkPhoto(f);
+                  onChange(picture);
+                  await keep({ picture, name: 'Foto', source: 'photo' });
                 }}
               />
             </label>
@@ -198,6 +290,13 @@ export function AvatarPicker({ value, onChange, onBusyChange }: Props) {
             Das Foto bleibt auf diesem Computer. Nimm lieber einen Avatar, wenn du die App mit Freunden teilst.
           </Muted>
         </Stack>
+      )}
+
+      {keepNotice && (
+        <Notice $tone="warm" role="status">
+          <Icon of={TriangleAlert} size={18} />
+          <span>{keepNotice}</span>
+        </Notice>
       )}
     </Stack>
   );

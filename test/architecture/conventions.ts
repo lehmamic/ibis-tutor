@@ -146,6 +146,7 @@ export const KID_FILE_OWNERS: Record<KidFileName, string> = {
   'ratings.json': 'infrastructure/persistence/JsonSelfRatingRepository.ts',
   'lessons.json': 'infrastructure/persistence/JsonLessonRepository.ts',
   'references.json': 'infrastructure/persistence/JsonReferenceRepository.ts',
+  'avatars.json': 'infrastructure/persistence/JsonAvatarRepository.ts',
 };
 // Why each entry has its write pattern: a folder or a file outside KidFiles is written with writeJson or a helper of
 // its owner, so the check looks for the helper and for the path's literal name.
