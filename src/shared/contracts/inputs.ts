@@ -1,4 +1,4 @@
-import type { Profile, SubjectId } from '../views/kids.ts';
+import type { NewOwnAvatar, Profile, SubjectId } from '../views/kids.ts';
 import type { SelfRatingLevel } from '../views/topics.ts';
 
 export type MaterialContext = { subjectId?: string; topicId?: string };
@@ -63,6 +63,7 @@ export type NewKid = {
   about: string;
   maxMinutes: number;
   subjects: SubjectId[];
+  avatars?: NewOwnAvatar[];
 };
 
 export type KidChanges = Partial<

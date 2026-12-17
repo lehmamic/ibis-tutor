@@ -143,3 +143,31 @@ test('references.json drops broken versions and sheets without a version, and nu
     ],
   );
 });
+
+test('avatars.json keeps only pictures, with a name and a known source', () => {
+  const list = normalizeKidFile(
+    'avatars.json',
+    [
+      { id: 'av-1', picture: 'data:image/jpeg;base64,AAAA', source: 'magic' },
+      { id: 'av-2', picture: 'javascript:alert(1)', name: 'Böse' },
+      { id: 'av-3' },
+      'broken',
+    ],
+    [],
+  );
+  assert.deepEqual(list, [
+    { id: 'av-1', picture: 'data:image/jpeg;base64,AAAA', name: 'Mein Bild', created: '', source: 'drawn' },
+  ]);
+  assert.deepEqual(normalizeKidFile('avatars.json', 'broken', []), []);
+});
+
+test('avatars.json reads a broken name or date as the default', () => {
+  const list = normalizeKidFile(
+    'avatars.json',
+    [{ id: 'av-1', picture: 'data:image/png;base64,AA', name: {}, created: 5, source: 'photo', extra: 1 }],
+    [],
+  );
+  assert.deepEqual(list, [
+    { id: 'av-1', picture: 'data:image/png;base64,AA', name: 'Mein Bild', source: 'photo', created: '' },
+  ]);
+});

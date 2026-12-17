@@ -1,11 +1,11 @@
 {
-  "version": 21,
+  "version": 22,
   "files": {
     "src/main/domain/agents/types.ts": "b55fc23009c8a4b02645be6541449367a655d2ebef03d3569182641a0f3879a9",
     "src/main/domain/content/types.ts": "d983991b75eee16ef028458c559295aefbcbeb8be84b89a5e56914380edd1a78",
     "src/main/domain/feedback/types.ts": "d8da4c20b17cb2c011360e5aa5976d91af4e0753b18dce57d17240417f4e0462",
     "src/main/domain/goals/types.ts": "d31bef21f6e4614e7e1aed6f6e14127d58fd336da16c77ff4ff5c6cb0f93d3d5",
-    "src/main/domain/kids/types.ts": "49a3a2a06f5b20814dd083ef662cb7a35eb4fda84b5e738373785e4bfaca5a77",
+    "src/main/domain/kids/types.ts": "40ea81870c9a78c27a19d97b742880e99fab6f1ffa26557c8e0e4af889d822d8",
     "src/main/domain/lessons/types.ts": "9c33c6e3cefc5f4bd759056ba9491ba26579a687a47af6cde1eac8efec22fc3f",
     "src/main/domain/material/types.ts": "c41f72eb998781da08c2dfef1861c9d57a511cdba3622f834e3f3604c3cfff00",
     "src/main/domain/methods/types.ts": "da0a95639674b0220ebd5b24be5aea34c6f4a2c777cda44d7dcb32aa8b0e3114",

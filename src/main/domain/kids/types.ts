@@ -62,3 +62,13 @@ export type Session = {
   reward?: RewardPart[];
   securedTopicIds?: string[];
 };
+
+export type OwnAvatarSource = 'drawn' | 'photo' | 'builder';
+
+export type OwnAvatar = {
+  id: string;
+  picture: string;
+  name: string;
+  source: OwnAvatarSource;
+  created: string;
+};

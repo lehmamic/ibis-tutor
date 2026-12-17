@@ -6,6 +6,11 @@ import type { SettingsChange } from '../../src/main/application/abstractions/ISe
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { AddKidCommand, AddKidCommandHandler } from '../../src/main/application/kids/commands/AddKid.ts';
+import { KeepAvatarCommand, KeepAvatarCommandHandler } from '../../src/main/application/kids/commands/KeepAvatar.ts';
+import {
+  RemoveAvatarCommand,
+  RemoveAvatarCommandHandler,
+} from '../../src/main/application/kids/commands/RemoveAvatar.ts';
 import { RemoveKidCommand, RemoveKidCommandHandler } from '../../src/main/application/kids/commands/RemoveKid.ts';
 import {
   UpdateProfileCommand,
@@ -65,7 +70,7 @@ import { type AmountChanges, withEdits } from '../../src/main/domain/practice/am
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
-import { InMemoryProfileRepository } from './kids.ts';
+import { InMemoryAvatarRepository, InMemoryProfileRepository } from './kids.ts';
 import { InMemoryRepresentationLibrary } from './representations.ts';
 
 export const fakeAgentSetup: IAgentSetup = {
@@ -123,6 +128,7 @@ export function appMediator() {
     created.push({ profile: p, subjects: [] });
     await createProfile(p);
   };
+  const avatars = new InMemoryAvatarRepository();
   const mode = { adults: false, settingsMode: 'kids' as 'kids' | 'adults' | null };
   const appMode: IAppMode = {
     isAdults: () => mode.adults,
@@ -166,6 +172,7 @@ export function appMediator() {
   const deps = {
     kids,
     profiles: profileRepo,
+    avatars,
     mode: appMode,
     ibis,
     jobs,
@@ -304,6 +311,8 @@ export function appMediator() {
     [
       register(AddKidCommand, new AddKidCommandHandler(k)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(k)),
+      register(KeepAvatarCommand, new KeepAvatarCommandHandler(k)),
+      register(RemoveAvatarCommand, new RemoveAvatarCommandHandler(k)),
       register(UpdateProfileCommand, new UpdateProfileCommandHandler(k)),
       register(ListKidsQuery, new ListKidsQueryHandler(k)),
       register(SetModeCommand, new SetModeCommandHandler(s)),
@@ -328,12 +337,12 @@ export function appMediator() {
       actor,
       folder: deps.location,
       locks: new FakeLocks(),
-      participants: [library, profileRepo],
+      participants: [library, profileRepo, avatars],
       events,
       access,
     }),
   );
-  return { mediator, actor, events, profiles, created, stopped, state, mode, folder, library };
+  return { mediator, actor, events, profiles, avatars, created, stopped, state, mode, folder, library };
 }
 
 export const fired = (w: ReturnType<typeof appMediator>) => w.events.written.flatMap((x) => x.events);

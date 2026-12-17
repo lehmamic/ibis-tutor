@@ -153,7 +153,7 @@ Contents of the data folder:
 | `deleted/` | deleted profiles |
 | `representations/` | the shared representation library: `library.json` and the crop each version was made from as `<id>/v<n>-original.png` (ADR-023) |
 | `claude-plugin/` | the copied skills |
-| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `lessons.json` (the lessons of the child with their progress), `references.json` (the reference sheets, one per topic with all its versions), `prints/` (the last printed PDF of each reference sheet and glossary), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
+| `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `lessons.json` (the lessons of the child with their progress), `references.json` (the reference sheets, one per topic with all its versions), `avatars.json` (the child's own pictures: drawn by Ibis, built or uploaded, at most 24), `prints/` (the last printed PDF of each reference sheet and glossary), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
 ## Parents profile and settings
 
@@ -497,6 +497,7 @@ Shipped migrations are never changed.
 | v18 | Plan steps get the kind `finalPass` (the final pass over the whole scope before an exam); no data changes, old plans stay valid, the version keeps an older app out | next release |
 | v19 | Lessons: `kids/<id>/lessons.json` (lessons of app blocks with their progress), jobs of kind `lesson`, plan steps of kind `lesson` with `lessonId`, the setting `lessonApproval`; no data changes, the file starts empty, the version keeps an older app out | next release |
 | v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | next release |
+| v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | next release |
 
 ## Structure
 

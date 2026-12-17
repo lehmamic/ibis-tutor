@@ -1,4 +1,5 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import { DEFAULT_OWN_AVATAR_NAME, OWN_AVATAR_SOURCES } from '../../domain/kids/AvatarCollection.ts';
 import { QUESTION_KINDS } from '../../domain/lessons/cleanLesson.ts';
 import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts';
 import { FIRST_BOX } from '../../domain/methods/streakRule.ts';
@@ -342,6 +343,18 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
           status: r.status === 'withdrawn' ? 'withdrawn' : 'ready',
           versions: referenceVersions(r.versions),
         }) as unknown as KidFiles['references.json'][number],
+    ),
+  'avatars.json': (v) =>
+    list(
+      v,
+      (a) => strings(a, 'id', 'picture') && (a.picture as string).startsWith('data:image/'),
+      (a): KidFiles['avatars.json'][number] => ({
+        id: a.id as string,
+        picture: a.picture as string,
+        name: typeof a.name === 'string' && a.name ? a.name : DEFAULT_OWN_AVATAR_NAME,
+        source: OWN_AVATAR_SOURCES.find((s) => s === a.source) ?? 'drawn',
+        created: typeof a.created === 'string' ? a.created : '',
+      }),
     ),
 };
 

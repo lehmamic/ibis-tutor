@@ -15,27 +15,30 @@ export const LEGACY_HOME: string | null =
 
 // Why a fixed list: it protects against tricks like "../../secret". Why the UI never writes: a page writing a whole
 // file from what it loaded earlier would undo what Ibis or a job changed meanwhile.
-const ALLOWED_FILES: KidFileName[] = [
-  'profile.json',
-  'subjects.json',
-  'appointments.json',
-  'learning.json',
-  'words.json',
-  'tasks.json',
-  'goals.json',
-  'plan.json',
-  'material.json',
-  'days.json',
-  'topics.json',
-  'missions.json',
-  'glossary.json',
-  'sources.json',
-  'notes.json',
-  'records.json',
-  'ratings.json',
-  'lessons.json',
-  'references.json',
-];
+// Why a record: a new KidFileName that is missing here fails the type check instead of every read at run time.
+const KNOWN_FILES: Record<KidFileName, true> = {
+  'profile.json': true,
+  'subjects.json': true,
+  'appointments.json': true,
+  'learning.json': true,
+  'words.json': true,
+  'tasks.json': true,
+  'goals.json': true,
+  'plan.json': true,
+  'material.json': true,
+  'days.json': true,
+  'topics.json': true,
+  'missions.json': true,
+  'glossary.json': true,
+  'sources.json': true,
+  'notes.json': true,
+  'records.json': true,
+  'ratings.json': true,
+  'lessons.json': true,
+  'references.json': true,
+  'avatars.json': true,
+};
+const ALLOWED_FILES = Object.keys(KNOWN_FILES) as KidFileName[];
 
 // Why: two changes at once would read the same old file, and one of them would be lost.
 const locks = new Map<string, Promise<unknown>>();
