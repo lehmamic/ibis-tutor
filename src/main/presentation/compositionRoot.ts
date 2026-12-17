@@ -108,6 +108,8 @@ import {
   CancelAvatarDrawingCommandHandler,
 } from '../application/kids/commands/CancelAvatarDrawing.ts';
 import { DrawAvatarCommand, DrawAvatarCommandHandler } from '../application/kids/commands/DrawAvatar.ts';
+import { KeepAvatarCommand, KeepAvatarCommandHandler } from '../application/kids/commands/KeepAvatar.ts';
+import { RemoveAvatarCommand, RemoveAvatarCommandHandler } from '../application/kids/commands/RemoveAvatar.ts';
 import { RemoveKidCommand, RemoveKidCommandHandler } from '../application/kids/commands/RemoveKid.ts';
 import { UpdateProfileCommand, UpdateProfileCommandHandler } from '../application/kids/commands/UpdateProfile.ts';
 import type { KidDeps } from '../application/kids/KidDeps.ts';
@@ -328,6 +330,7 @@ import { kidFolderNames } from '../infrastructure/logging/kidFolders.ts';
 import { FileMaterialStore } from '../infrastructure/material/FileMaterialStore.ts';
 import { JsonMaterialRepository } from '../infrastructure/material/JsonMaterialRepository.ts';
 import { dataFolder } from '../infrastructure/persistence/DataFolder.ts';
+import { JsonAvatarRepository } from '../infrastructure/persistence/JsonAvatarRepository.ts';
 import { JsonGlossaryRepository } from '../infrastructure/persistence/JsonGlossaryRepository.ts';
 import { JsonGoalRepository } from '../infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonLearningRecordRepository } from '../infrastructure/persistence/JsonLearningRecordRepository.ts';
@@ -523,6 +526,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const methods = new MethodToolbox([new FlashcardBox(daysBetween)]);
   const days = new JsonDayTimesRepository();
   const progress = new JsonProgressRepository();
+  const avatars = new JsonAvatarRepository();
   const missions = new JsonMissionRepository();
   const glossary = new JsonGlossaryRepository();
   const sourceNotes = new JsonSourceNotesRepository();
@@ -641,6 +645,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
   const kidDeps: KidDeps = {
     kids: fileKidStore,
     profiles: progress,
+    avatars,
     library,
     sessions,
     subjects,
@@ -810,6 +815,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       days,
       sessions,
       progress,
+      avatars,
       learning,
       ratings,
       content,
@@ -890,6 +896,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(DrawAvatarCommand, new DrawAvatarCommandHandler(kidDeps)),
       register(CancelAvatarDrawingCommand, new CancelAvatarDrawingCommandHandler(kidDeps)),
       register(RemoveKidCommand, new RemoveKidCommandHandler(kidDeps)),
+      register(KeepAvatarCommand, new KeepAvatarCommandHandler(kidDeps)),
+      register(RemoveAvatarCommand, new RemoveAvatarCommandHandler(kidDeps)),
       register(UpdateProfileCommand, new UpdateProfileCommandHandler(kidDeps)),
       register(ListKidsQuery, new ListKidsQueryHandler(kidDeps)),
       register(ListSessionsQuery, new ListSessionsQueryHandler(kidDeps)),

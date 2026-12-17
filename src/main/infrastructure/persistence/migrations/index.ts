@@ -19,6 +19,7 @@ import { finalPassSteps } from './018-final-pass-steps.ts';
 import { lessons } from './019-lessons.ts';
 import { references } from './020-references.ts';
 import { agents } from './021-agents.ts';
+import { ownAvatars } from './022-own-avatars.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -43,6 +44,7 @@ export const MIGRATIONS: Migration[] = [
   lessons,
   references,
   agents,
+  ownAvatars,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

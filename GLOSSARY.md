@@ -26,6 +26,10 @@ A small label on a task that says what it is about.
 
 ## What the child can do
 
+**Meine Bilder** (`own avatars`, `OwnAvatar`):
+The pictures of one child that Ibis drew, that were built after a failed drawing, or that the child uploaded as a photo; kept in `avatars.json` (at most 24), newest first, and offered first in the picture choice.
+_Avoid_: Galerie (that is the fixed set of avatars in the app)
+
 **Lernstand** (`learning state`):
 What the child can do, kept for the child and each **Lerninhalt**.
 _Avoid_: Stufe

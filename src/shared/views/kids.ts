@@ -21,6 +21,18 @@ export type Profile = {
   securedTopics?: string[];
 };
 
+export type OwnAvatarSource = 'drawn' | 'photo' | 'builder';
+
+export type OwnAvatar = {
+  id: string;
+  picture: string;
+  name: string;
+  source: OwnAvatarSource;
+  created: string;
+};
+
+export type NewOwnAvatar = Pick<OwnAvatar, 'picture' | 'name' | 'source'>;
+
 export type Subject = {
   id: SubjectId;
   name: string;
