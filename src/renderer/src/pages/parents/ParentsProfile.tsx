@@ -43,6 +43,9 @@ type Props = {
 
 export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged, onSettingsChanged, start }: Props) {
   const [tab, setTab] = useState<Tab>(start?.tab ?? 'kids');
+  useEffect(() => {
+    if (start) setTab(start.tab);
+  }, [start]);
   const [shownKid, setShownKid] = useState(kidId && kids.some((k) => k.id === kidId) ? kidId : (kids[0]?.id ?? null));
   const menu = useDropdown();
   const [waitingJobs, setWaitingJobs] = useState(0);
@@ -161,7 +164,8 @@ export function ParentsProfile({ kids, kidId, onLearnAs, onLocked, onKidsChanged
       <AdminMain>
         {tab === 'kids' && <KidsTab kids={kids} onLearnAs={onLearnAs} onKidsChanged={onKidsChanged} />}
         {tab === 'approvals' && <ApprovalsTab kids={kids} />}
-        {tab === 'subjects' && perKid(<SubjectsTab subjectId={start?.subjectId} />)}
+        {tab === 'subjects' &&
+          perKid(<SubjectsTab subjectId={start?.tab === 'subjects' ? start.subjectId : undefined} />)}
         {tab === 'material' &&
           perKid(
             <>
