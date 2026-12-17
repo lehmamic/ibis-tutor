@@ -299,10 +299,10 @@ export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): st
     });
 }
 
-// Why: these hand Claude the bare kid folder as its working folder (--add-dir); they join no name to it.
+// Why: these hand the agent the bare kid folder as its working folder; they join no name to it.
 export const CLAUDE_WORKING_FOLDERS = [
-  'infrastructure/claude/claudeConversations.ts',
-  'infrastructure/jobs/ClaudeWork.ts',
+  'infrastructure/agents/claude/ClaudeAgent.ts',
+  'infrastructure/jobs/AgentWork.ts',
   'infrastructure/worksheets/worksheetCheck.ts',
 ] as const;
 
@@ -775,8 +775,11 @@ export function checkMcpToolsTested(mainDir: string, testDir: string): string[] 
 // Why: infrastructure only transports, stores and starts processes; what the agent is told and the rules of the app
 // live in application and domain, so a second agent adapter never has to copy them (ADR-026).
 export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
-  'infrastructure/claude/claude.ts': 'errors of the Claude process for the parents (not installed, does not start)',
-  'infrastructure/jobs/ClaudeWork.ts': 'errors when a file is gone or an answer cannot be read',
+  'infrastructure/agents/claude/claudeProcess.ts':
+    'errors of the Claude process for the parents (not installed, does not start)',
+  'infrastructure/agents/claude/claudeAsk.ts': 'errors of a Claude call (too slow, cancelled, unknown)',
+  'infrastructure/agents/claude/claudeConversation.ts': 'errors of a Claude conversation (turn failed, stopped)',
+  'infrastructure/jobs/AgentWork.ts': 'errors when a file is gone or an answer cannot be read',
   'infrastructure/worksheets/worksheetCheck.ts': 'the error when the photo of a sheet is gone',
   'infrastructure/persistence/location.ts': 'errors when the data folder is moved',
   'infrastructure/electron/appMenu.ts': 'labels of the native menu',
@@ -835,5 +838,56 @@ export function checkInfrastructureHoldsNoOrders(
         if (copy && !sameValues[file]) found.push(`${file}: copies ${copy.name} of ${copy.file}; import it`);
       }
       return found;
+    });
+}
+
+const AGENT_ADAPTERS = 'infrastructure/agents/';
+
+// Why: only an agent adapter starts an agent, so a second agent needs no change outside its adapter (ADR-027).
+export const AGENT_PROCESS_EXCEPTIONS: Record<string, string> = {
+  'infrastructure/setup/toolsEngine.ts': 'follow-up AG 6: the setup installs Claude Code and logs it in',
+  'infrastructure/system/shellPath.ts': 'reads the PATH of the login shell; starts no agent',
+};
+
+const CHILD_PROCESS = /^(?:node:)?child_process$/;
+
+export function checkAgentProcesses(mainDir: string, exceptions = AGENT_PROCESS_EXCEPTIONS): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => !file.startsWith(AGENT_ADAPTERS) && !exceptions[file])
+    .filter((file) =>
+      importSpecifiers(fs.readFileSync(path.join(mainDir, file), 'utf8')).some((s) => CHILD_PROCESS.test(s)),
+    )
+    .map(
+      (file) =>
+        `${file}: imports node:child_process, but only an agent adapter in ${AGENT_ADAPTERS} starts processes (ADR-027). Instead: ask the agent through IAgent, or add the process to an adapter.`,
+    );
+}
+
+// Why: these are the words of Claude Code's command line; outside the adapter they tie the app to one agent (ADR-027).
+const CLAUDE_TOOL_NAMES = ['Read', 'Skill', 'WebSearch', 'WebFetch', 'Bash', 'Glob', 'Grep', 'Write', 'Edit'];
+const CLAUDE_ARGUMENT =
+  /^--(?:tools|allowedTools|mcp-config|plugin-dir|add-dir|json-schema|setting-sources|strict-mcp-config)$/;
+const CLAUDE_MCP_NAME = /\bmcp__\w+/;
+
+export const AGENT_TERM_EXCEPTIONS: Record<string, string> = {};
+
+export function checkAgentTerms(mainDir: string, exceptions = AGENT_TERM_EXCEPTIONS): string[] {
+  return tsFiles(mainDir)
+    .filter((file) => !file.startsWith(AGENT_ADAPTERS) && !exceptions[file])
+    .flatMap((file) => {
+      const source = withoutComments(fs.readFileSync(path.join(mainDir, file), 'utf8'));
+      const texts = [...source.matchAll(STRING_LITERAL)].map((m) => m[0].slice(1, -1));
+      const found = new Set<string>();
+      for (const text of texts) {
+        if (CLAUDE_TOOL_NAMES.includes(text)) found.add(`the Claude tool name '${text}'`);
+        if (CLAUDE_ARGUMENT.test(text)) found.add(`the Claude argument '${text}'`);
+        const mcp = CLAUDE_MCP_NAME.exec(text);
+        if (mcp) found.add(`the Claude MCP name '${mcp[0]}'`);
+        if (text === 'claude' && /\bspawn\s*\(/.test(source)) found.add("a process started as 'claude'");
+      }
+      return [...found].map(
+        (term) =>
+          `${file}: holds ${term}, but only an agent adapter in ${AGENT_ADAPTERS} knows Claude's tools and arguments (ADR-027). Instead: say what the call may do with AgentAccess and let the adapter map it.`,
+      );
     });
 }

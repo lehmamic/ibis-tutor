@@ -4,7 +4,7 @@ import { nextExam } from '../../../domain/goals/stepRules.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { LessonPrompt } from '../../abstractions/IClaudeWork.ts';
+import type { LessonPrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { answerInSkillFormat, KID_READS_GERMAN, LEARNER, NO_PRIVATE_DETAILS } from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';

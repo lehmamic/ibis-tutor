@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { commonArgs, FILE_TOOLS_ALLOWED, WEB_WITH_FILES } from './claude.ts';
+import { commonArgs, FILE_TOOLS_ALLOWED, WEB_WITH_FILES } from './claudeArgs.ts';
 import { mathShell, SYSTEM_READ } from './mathShell.ts';
 import { installPlugin } from './plugin.ts';
 
-const repo = path.resolve(import.meta.dirname, '../../../..');
+const repo = path.resolve(import.meta.dirname, '../../../../..');
 
 const python = { venv: '/cfg/python', readable: ['/cfg/python', '/base'] };
 

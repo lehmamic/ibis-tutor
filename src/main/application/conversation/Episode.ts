@@ -1,5 +1,5 @@
 import type { TutorStatus } from '../../../shared/views/ibis.ts';
-import type { AgentConversation } from '../abstractions/IAgentConversations.ts';
+import type { AgentSession } from '../abstractions/IAgent.ts';
 import type { IEpisodeKeys } from '../abstractions/IEpisodeKeys.ts';
 import type { ITranscript } from '../abstractions/ITranscript.ts';
 
@@ -23,7 +23,7 @@ export abstract class Episode {
   okTurns = 0;
   error?: string;
   turnSentNumber = 0;
-  private conversation: AgentConversation | null = null;
+  private conversation: AgentSession | null = null;
   private busy = false;
   private queue: string[] = [];
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
@@ -45,7 +45,7 @@ export abstract class Episode {
     return this.status !== 'done' && this.status !== 'failed';
   }
 
-  connect(conversation: AgentConversation): void {
+  connect(conversation: AgentSession): void {
     this.conversation = conversation;
   }
 
@@ -102,20 +102,20 @@ export abstract class Episode {
     this.busy = false;
     if (this.turnTimer) clearTimeout(this.turnTimer);
     for (const w of this.turnWaiters.splice(0)) w();
-    this.conversation?.stop();
+    this.conversation?.close();
     this.changed();
   }
 
   stop(): void {
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.conversation?.stop();
+    this.conversation?.close();
     if (this.status !== 'done') this.status = 'failed';
   }
 
   protected markDone(): void {
     this.status = 'done';
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    // Why: the delay lets Claude finish its last tool call.
-    setTimeout(() => this.conversation?.stop(), MARK_DONE_DELAY_MS).unref?.();
+    // Why: the delay lets the agent finish its last tool call.
+    setTimeout(() => this.conversation?.close(), MARK_DONE_DELAY_MS).unref?.();
   }
 }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { answerText } from '../../../domain/practice/checkTaskAnswer.ts';
 import { mathMistakes } from '../../../domain/worksheets/Worksheet.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { SheetToDiagnose } from '../../abstractions/IClaudeWork.ts';
+import type { SheetToDiagnose } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import { plainQuestion } from '../plainQuestion.ts';

@@ -6,6 +6,7 @@ import { choseNothing, type PracticeArea } from '../../domain/practice/practiceA
 import { type ResolvedPracticeStart, resolvePracticeStart } from '../../domain/practice/practiceStart.ts';
 import { inTopics, isNarrowed, liveTopics, scopeEnough, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
+import type { AgentOrder } from '../abstractions/IAgentWork.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
 import { type PlannedRound, plannedRound } from '../methods/nextRound.ts';
@@ -72,7 +73,7 @@ function practiceIntro(
   methodNames: string[],
   area: PracticeArea | undefined,
   planned: PlannedRound | null,
-): string {
+): AgentOrder {
   const { subject, goal } = c;
   const step = c.step?.state;
   const about =
@@ -90,7 +91,7 @@ function practiceIntro(
     mode === 'test'
       ? ' This is a PRACTICE TEST (test mode): no hints, no feedback per task, the planned number of tasks like in a real exam, then finish_session.'
       : '';
-  return (
+  return (w) =>
     (subject
       ? `[app] A new practice session starts. Subject: ${subject.name} (id ${subject.id}).`
       : '[app] A new practice session starts. The kid did not choose a subject: pick one with choose_subject.') +
@@ -101,8 +102,7 @@ function practiceIntro(
     (methodNames.length ? PHASE_INTRO : '') +
     (c.topic && !c.step && !c.goal ? MAINTAIN_MIX : '') +
     test +
-    ' Load the skill ibis:practice-session and begin.'
-  );
+    ` Load the skill ${w.skill('practice-session')} and begin.`;
 }
 
 export async function startIbisPractice(

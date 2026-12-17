@@ -1,11 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
-import type { ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
-import type { SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
+import type { AgentReply, AgentTask, IAgent } from '../../application/abstractions/IAgent.ts';
+import type { SheetToRead } from '../../application/abstractions/IAgentWork.ts';
 import { KidError } from '../../domain/KidError.ts';
-import { claudeWording } from '../claude/claudeWording.ts';
 import { materialTime, pdfPages } from '../jobs/pdfPages.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { savedScan } from './FileWorksheets.ts';
@@ -13,9 +11,9 @@ import { savedScan } from './FileWorksheets.ts';
 export async function readScan(
   kidId: string,
   sheet: SheetToRead,
-  claude: IClaudeRunner,
-  listen: Pick<ClaudeTask, 'signal' | 'onActivity'> = {},
-): Promise<ClaudeAnswer> {
+  agent: IAgent,
+  listen: Pick<AgentTask, 'signal' | 'onEvent'> = {},
+): Promise<AgentReply> {
   const found = await Promise.all(sheet.scans.map((name) => savedScan(kidId, name)));
   const scans = found.filter((scan) => scan !== null);
   if (!scans.length || scans.length < found.length)
@@ -26,12 +24,12 @@ export async function readScan(
     files: scans.map((scan) => 'worksheets/' + path.basename(scan)),
     tasks: sheet.tasks,
   });
-  return claude.ask({
+  return agent.ask({
     kind: 'worksheetCheck',
-    instructions: sheet.order(claudeWording),
+    instructions: sheet.order(agent.wording),
     prompt,
     folder: kidFolder(kidId),
-    tools: ['Read', 'Skill'],
+    access: { readFiles: true, skills: true, skillScripts: true },
     timeLimitMs: materialTime(await pagesOf(scans)),
     ...listen,
   });

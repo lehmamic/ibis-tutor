@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { adaptSkill, installPlugin, requirementFiles, scriptSkills } from './plugin.ts';
 
-const repo = path.resolve(import.meta.dirname, '../../../..');
+const repo = path.resolve(import.meta.dirname, '../../../../..');
 
 test('adaptSkill lets Claude load a skill by itself', () => {
   const text =

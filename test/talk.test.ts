@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -11,12 +10,12 @@ import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-talk-');
-const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-talk-claude-'));
-await fs.writeFile(path.join(bin, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-process.env.PATH = bin + path.delimiter + process.env.PATH;
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
-const { ibisTools, mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+const { ibisTools, mediatorFor, plugInAgent } = await import('../src/main/presentation/compositionRoot.ts');
+const { FakeAgent } = await import('./fakes/FakeAgent.ts');
+// Why: a job that the tools start must not reach a real agent; the fake answers every call with a failure.
+plugInAgent(new FakeAgent());
 const { HandOverIbisEventsCommand } = await import('../src/main/application/ibis/commands/HandOverIbisEvents.ts');
 const { AnswerIbisFormCommand } = await import('../src/main/application/ibis/commands/AnswerIbisForm.ts');
 const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
@@ -64,21 +63,17 @@ await storage.writeKidFile(KID, 'words.json', [
 const server = new IbisServer(ibisTools);
 await server.start();
 const pages: string[] = [];
-const toClaude: string[] = [];
-const practiceStart = () => toClaude.filter((t) => t.includes('A new practice session starts')).at(-1)!;
-let endTurn: (ok: boolean) => void = () => {};
+const agent = new FakeAgent();
+const toAgent = () => agent.sessions.flatMap((s) => s.sent);
+const practiceStart = () =>
+  toAgent()
+    .filter((t) => t.includes('A new practice session starts'))
+    .at(-1)!;
+const endTurn = (ok: boolean) => agent.sessions.at(-1)?.job.onTurnEnd(ok, ok ? undefined : 'broken');
 let handedOver: Promise<void> = Promise.resolve();
 const host = new IbisHost(KID, {
   ...conversationPorts,
-  start: (job) => {
-    endTurn = (ok) => job.onTurnEnd?.(ok, ok ? undefined : 'broken');
-    return {
-      send(text: string) {
-        toClaude.push(text);
-      },
-      stop() {},
-    };
-  },
+  agent,
   push() {},
   openPage: (p, f, target) =>
     pages.push(
@@ -88,10 +83,9 @@ const host = new IbisHost(KID, {
   handOver: (events) => (handedOver = mediatorFor('app').send(HandOverIbisEventsCommand, { kidId: KID, events })),
 });
 host.open('today');
-const talk = (host as unknown as { talk: Parameters<typeof server.mcpConfig>[0] }).talk;
-const { url, headers } = (
-  server.mcpConfig(talk) as { mcpServers: { ibis: { url: string; headers: Record<string, string> } } }
-).mcpServers.ibis;
+const talk = (host as unknown as { talk: Parameters<typeof server.appTools>[0] }).talk;
+const { url, token } = server.appTools(talk);
+const headers = { Authorization: 'Bearer ' + token };
 const client = new Client({ name: 'test', version: '1.0.0' });
 await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
 const call = async (name: string, args: Record<string, unknown> = {}) => {

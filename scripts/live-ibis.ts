@@ -8,7 +8,7 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin } = await import(repo + '/src/main/infrastructure/claude/plugin.ts');
+const { installPlugin } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
 const { AddGoalCommand } = await import(repo + '/src/main/application/goals/commands/AddGoal.ts');
 const { ibisTools, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
 const { inbox } = await import(repo + '/src/main/infrastructure/jobs/JsonJobRepository.ts');
@@ -22,8 +22,8 @@ const learning = {
 const { worksheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
 const { worksheetView } = await import(repo + '/src/main/application/worksheets/worksheetView.ts');
 const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
-const { claudeConversations } = await import(repo + '/src/main/infrastructure/claude/claudeConversations.ts');
-const { claudeWording } = await import(repo + '/src/main/infrastructure/claude/claudeWording.ts');
+const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
+const { claudeWording } = await import(repo + '/src/main/infrastructure/agents/claude/claudeWording.ts');
 const { JsonlEventLog } = await import(repo + '/src/main/infrastructure/events/JsonlEventLog.ts');
 const { FileJournal } = await import(repo + '/src/main/infrastructure/ibis/FileJournal.ts');
 const { fileTranscript } = await import(repo + '/src/main/infrastructure/ibis/FileTranscript.ts');
@@ -119,7 +119,7 @@ const host = new IbisHost(KID, {
   keys: episodeKeys,
   stopwatch: systemStopwatch,
   logger: appLogger,
-  start: claudeConversations(() => ({ model: liveModel })),
+  agent: new ClaudeAgent({ call: () => ({ model: liveModel }) }),
   server,
   push: (v) => {
     view = v;

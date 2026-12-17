@@ -1,6 +1,6 @@
+import type { IAgentWork } from '../abstractions/IAgentWork.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IAvatarRepository } from '../abstractions/IAvatarRepository.ts';
-import type { IClaudeWork } from '../abstractions/IClaudeWork.ts';
 import type { IClock } from '../abstractions/IClock.ts';
 import type { IDataFolderLocation } from '../abstractions/IDataFolderLocation.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
@@ -20,7 +20,7 @@ export type KidDeps = {
   subjects: ISubjectRepository;
   mode: IAppMode;
   ibis: IIbisSessions;
-  claude: Pick<IClaudeWork, 'drawAvatar' | 'cancelAvatar'>;
+  work: Pick<IAgentWork, 'drawAvatar' | 'cancelAvatar'>;
   location: IDataFolderLocation;
   clock: IClock;
   ids: IIdGenerator;

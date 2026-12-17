@@ -311,7 +311,7 @@ The skill `solve-math-rigorously` checks calculations with Python scripts (sympy
 
 ### Sandbox
 
-When Python is ready, the Claude jobs with skills get the tool `Bash`, restricted as follows (`src/main/infrastructure/claude/mathShell.ts`):
+When Python is ready, the Claude jobs with skills get the tool `Bash`, restricted as follows (`src/main/infrastructure/agents/claude/mathShell.ts`):
 
 - Only for `<skill>/.venv/bin/python3 <skill>/scripts/…`.
 - Only in the sandbox of Claude Code.
@@ -374,7 +374,7 @@ Windows comes later. `electron-builder.yml` already has a `win` part. The build 
 
 ### `PATH` of a Finder start
 
-An app started from the Finder does not know the `PATH` from the terminal. `src/main/infrastructure/claude/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
+An app started from the Finder does not know the `PATH` from the terminal. `src/main/infrastructure/system/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
 
 Why: so that the app still finds `claude`.
 

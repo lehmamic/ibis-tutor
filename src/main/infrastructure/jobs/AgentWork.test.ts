@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
 import { AVATAR_TIME_LIMIT_SECONDS } from '../../../shared/views/setup.ts';
-import type { ClaudeReply, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
-import type { JobListener, MaterialPrompt, SheetToRead } from '../../application/abstractions/IClaudeWork.ts';
+import type { AgentReply, AgentTask } from '../../application/abstractions/IAgent.ts';
+import type { JobListener, MaterialPrompt, SheetToRead } from '../../application/abstractions/IAgentWork.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
-await useTempIbisHome('ibis-claude-work-');
+await useTempIbisHome('ibis-agent-work-');
 const storage = await import('../persistence/storage.ts');
-const { ClaudeWork, UNREADABLE_RESULT } = await import('./ClaudeWork.ts');
+const { AgentWork, UNREADABLE_RESULT } = await import('./AgentWork.ts');
+const { FakeAgent } = await import('../../../../test/fakes/FakeAgent.ts');
 const { MemoryLogger } = await import('../../../../test/fakes/MemoryLogger.ts');
 const { KidError } = await import('../../domain/KidError.ts');
 const { avatarOrder } = await import('../../application/kids/commands/DrawAvatar.ts');
@@ -22,11 +23,11 @@ const { sourceSearchOrder } = await import('../../application/sources/queries/Ge
 const { worksheetCheckOrder } = await import('../../application/worksheets/queries/GetWorksheetCheckPrompt.ts');
 const { diagnosisOrder } = await import('../../application/worksheets/queries/GetSheetDiagnosisPrompt.ts');
 
-function claudeWork(answer: (task: ClaudeTask) => Promise<ClaudeReply>) {
-  const asked: ClaudeTask[] = [];
+function agentWork(answer: (task: AgentTask) => Promise<AgentReply>) {
+  const agent = new FakeAgent(answer);
   const logger = new MemoryLogger();
-  const work = new ClaudeWork({ claude: { ask: (task) => (asked.push(task), answer(task)) }, logger });
-  return { work, asked, logger };
+  const work = new AgentWork({ agent, logger });
+  return { work, asked: agent.asked, logger };
 }
 
 function listening() {
@@ -53,32 +54,32 @@ const material = (files: string[], of: Job = job({ kind: 'material' })) =>
   ({ context: {}, files, order: materialOrder(of, {} as never) }) as unknown as MaterialPrompt;
 const exercises = () => ({ age: 11, topic: 'Brüche', order: exercisesOrder(11, 'Brüche') }) as never;
 
-test('an avatar is drawn as a short call without tools, with low effort and its own time limit', async () => {
-  const { work, asked } = claudeWork(async () => ({ ok: true, text: '<svg viewBox="0 0 10 10"></svg>' }));
+test('an avatar is drawn as a short call without access, with low effort and its own time limit', async () => {
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '<svg viewBox="0 0 10 10"></svg>' }));
   const answer = await work.drawAvatar(avatarOrder('a fox'), '/data');
   assert.equal(answer.ok, true);
   assert.equal(asked[0].kind, 'avatar');
-  assert.deepEqual(asked[0].tools, []);
+  assert.equal(asked[0].access, undefined);
   assert.equal(asked[0].effort, 'low');
   assert.equal(asked[0].timeLimitMs, AVATAR_TIME_LIMIT_SECONDS * 1000);
 });
 
 test('a picture that is not a usable SVG gives badAnswer, and the log keeps no picture text', async () => {
-  const { work, logger } = claudeWork(async () => ({ ok: true, text: 'Here is your fox!' }));
+  const { work, logger } = agentWork(async () => ({ ok: true, text: 'Here is your fox!' }));
   assert.deepEqual(await work.drawAvatar(avatarOrder('a fox'), '/data'), { ok: false, reason: 'badAnswer' });
   assert.ok(!JSON.stringify(logger.entries).includes('fox'));
 });
 
 test('a failed avatar call passes its reason on', async () => {
-  const { work } = claudeWork(async () => ({ ok: false, error: 'x', reason: 'notLoggedIn' }));
+  const { work } = agentWork(async () => ({ ok: false, error: 'x', kind: 'failed', setup: 'notLoggedIn' }));
   assert.deepEqual(await work.drawAvatar(avatarOrder('a fox'), '/data'), { ok: false, reason: 'notLoggedIn' });
 });
 
 test('cancelling aborts the running drawing', async () => {
-  const { work } = claudeWork(
+  const { work } = agentWork(
     (task) =>
       new Promise((resolve) =>
-        task.signal!.addEventListener('abort', () => resolve({ ok: false, error: 'x', reason: 'cancelled' })),
+        task.signal!.addEventListener('abort', () => resolve({ ok: false, error: 'x', kind: 'cancelled' })),
       ),
   );
   const drawing = work.drawAvatar(avatarOrder('a fox'), '/data');
@@ -86,8 +87,8 @@ test('cancelling aborts the running drawing', async () => {
   assert.deepEqual(await drawing, { ok: false, reason: 'cancelled' });
 });
 
-test('material whose file is gone fails with a text for the kid, before Claude is asked', async () => {
-  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
+test('material whose file is gone fails with a text for the kid, before the agent is asked', async () => {
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{}' }));
   const { listener, steps } = listening();
   await assert.rejects(
     work.readMaterial('kim-gone', job({ kind: 'material' }), material(['gone.jpg']), listener),
@@ -97,11 +98,11 @@ test('material whose file is gone fails with a text for the kid, before Claude i
   assert.deepEqual(steps, []);
 });
 
-test('material saves the files step before Claude starts reading', async () => {
+test('material saves the files step before the agent starts reading', async () => {
   const kid = 'kim-files';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'material', 'page.jpg'), 'x');
   const { listener, steps } = listening();
-  const { work } = claudeWork(async () => {
+  const { work } = agentWork(async () => {
     steps.push('asked');
     return { ok: true, text: '{"kind":"words"}' };
   });
@@ -111,7 +112,7 @@ test('material saves the files step before Claude starts reading', async () => {
 });
 
 test('an unreadable answer fails with a text for the kid', async () => {
-  const { work } = claudeWork(async () => ({ ok: true, text: 'no json here' }));
+  const { work } = agentWork(async () => ({ ok: true, text: 'no json here' }));
   const { listener } = listening();
   await assert.rejects(
     work.makeExercises('kim-x', exercises(), listener),
@@ -119,8 +120,8 @@ test('an unreadable answer fails with a text for the kid', async () => {
   );
 });
 
-test('a failed Claude call fails with its own text', async () => {
-  const { work } = claudeWork(async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', reason: 'timeout' }));
+test('a failed agent call fails with its own text', async () => {
+  const { work } = agentWork(async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', kind: 'timeout' }));
   const { listener } = listening();
   await assert.rejects(
     work.makeExercises('kim-x', exercises(), listener),
@@ -128,10 +129,10 @@ test('a failed Claude call fails with its own text', async () => {
   );
 });
 
-test('exercises name the topic in the instructions and pass on what Claude does', async () => {
+test('exercises name the topic in the instructions and pass on what the agent does', async () => {
   const { listener, steps } = listening();
-  const { work, asked } = claudeWork(async (task) => {
-    task.onActivity?.({ type: 'answer' });
+  const { work, asked } = agentWork(async (task) => {
+    task.onEvent?.({ type: 'activity', activity: { type: 'answer' } });
     return { ok: true, text: '{"tasks":[]}' };
   });
   assert.deepEqual(await work.makeExercises('kim-x', exercises(), listener), { tasks: [] });
@@ -143,7 +144,7 @@ test('exercises name the topic in the instructions and pass on what Claude does'
 test('material and exercises name the maths rule and leave time for its checks', async () => {
   const kid = 'kim-maths';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'material', 'page.jpg'), 'x');
-  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{}' }));
   const { listener } = listening();
   await work.readMaterial(
     kid,
@@ -159,10 +160,10 @@ test('material and exercises name the maths rule and leave time for its checks',
   }
 });
 
-test('every job call hands the job signal to Claude, so a cancel stops it, and keeps the default effort; a returned sheet gets 300 seconds', async () => {
+test('every job call hands the job signal to the agent, so a cancel stops it, and keeps the default effort; a returned sheet gets 300 seconds', async () => {
   const kid = 'kim-signal';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
-  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{}' }));
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{}' }));
   const cancel = new AbortController();
   const listener: JobListener = { signal: cancel.signal, record: async () => {} };
   const sheet: SheetToRead = {
@@ -195,49 +196,46 @@ test('every job call hands the job signal to Claude, so a cancel stops it, and k
 });
 
 test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 seconds', async () => {
-  const { work, asked } = claudeWork(async () => ({ ok: true, text: '{"items":[]}' }));
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{"items":[]}' }));
   const { listener } = listening();
   const tasks = [{ n: 2, question: '42 − 17', solution: '25', read: '35' }];
   assert.deepEqual(await work.diagnoseSheet('kim-x', { order: diagnosisOrder, sheetId: 'ws-1', tasks }, listener), {
     items: [],
   });
   const [call] = asked;
-  assert.deepEqual([call.kind, call.tools, call.timeLimitMs], ['sheetDiagnosis', ['Skill'], 180_000]);
+  assert.deepEqual(
+    [call.kind, call.access, call.timeLimitMs],
+    ['sheetDiagnosis', { skills: true, skillScripts: true }, 180_000],
+  );
   assert.deepEqual(JSON.parse(call.prompt), { tasks });
   assert.match(call.instructions, /ibis:worksheet-check.*ibis:solve-math-rigorously/);
 });
 
-function withJobTools(answer: (task: ClaudeTask) => Promise<ClaudeReply>) {
+const APP_TOOLS = { url: 'http://127.0.0.1/mcp', token: 'job-token', tools: ['find_representations' as const] };
+
+function withJobTools(answer: (task: AgentTask) => Promise<AgentReply>) {
   const opened: string[] = [];
-  const asked: ClaudeTask[] = [];
+  const agent = new FakeAgent(answer);
   const tools = {
     openJob: async (kidId: string, jobId: string) => {
       opened.push(`open ${kidId} ${jobId}`);
-      return {
-        mcpConfig: { mcpServers: {} },
-        tools: ['mcp__ibis__find_representations'],
-        close: () => opened.push('close'),
-      };
+      return { appTools: APP_TOOLS, close: () => opened.push('close') };
     },
   };
-  const work = new ClaudeWork({
-    claude: { ask: (task) => (asked.push(task), answer(task)) },
-    logger: new MemoryLogger(),
-    tools,
-  });
-  return { work, opened, asked };
+  const work = new AgentWork({ agent, logger: new MemoryLogger(), tools });
+  return { work, opened, asked: agent.asked };
 }
 
-test('a material job reaches the library tools only during its Claude call, also when the call fails', async () => {
+test('a material job reaches the library tools only during its agent call, also when the call fails', async () => {
   const kid = 'kim-tools';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'material', 'page.jpg'), 'x');
   const ok = withJobTools(async () => ({ ok: true, text: '{"kind":"words"}' }));
   await ok.work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listening().listener);
   assert.deepEqual(ok.opened, [`open ${kid} job-1`, 'close']);
-  assert.deepEqual(ok.asked[0].mcp?.tools, ['mcp__ibis__find_representations']);
+  assert.deepEqual(ok.asked[0].access, { readFiles: true, skills: true, skillScripts: true, appTools: APP_TOOLS });
   assert.match(ok.asked[0].instructions, /find_representations/);
 
-  const failed = withJobTools(async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', reason: 'timeout' }));
+  const failed = withJobTools(async () => ({ ok: false, error: 'Claude hat zu lange gebraucht.', kind: 'timeout' }));
   await assert.rejects(
     failed.work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listening().listener),
   );
@@ -267,9 +265,9 @@ test('a revision sends the template, the crop and the photo, with the library to
   assert.deepEqual(opened, ['open kim-rev job-1', 'close']);
 });
 
-test('the source search runs with only web tools and skills, in an empty folder of its own, and knows no kid', async () => {
+test('the source search runs with only the web and skills, in an empty folder of its own, and knows no kid', async () => {
   const seen: { folder: string; files: string[] }[] = [];
-  const { work, asked } = claudeWork(async (task) => {
+  const { work, asked } = agentWork(async (task) => {
     const fs = await import('node:fs/promises');
     seen.push({ folder: task.folder, files: await fs.readdir(task.folder) });
     return { ok: true, text: '{"finds":[]}' };
@@ -280,7 +278,7 @@ test('the source search runs with only web tools and skills, in an empty folder 
   });
   const [call] = asked;
   assert.equal(call.kind, 'sourceSearch');
-  assert.deepEqual(call.tools, ['WebSearch', 'WebFetch', 'Skill']);
+  assert.deepEqual(call.access, { web: true, skills: true });
   assert.deepEqual(JSON.parse(call.prompt), prompt);
   assert.deepEqual(seen[0].files, []);
   assert.ok(!call.folder.startsWith(storage.HOME), 'not in the data folder');
@@ -290,7 +288,7 @@ test('the source search runs with only web tools and skills, in an empty folder 
 });
 
 test('a failed source search is a message for the parents, and its folder is gone too', async () => {
-  const { work, asked } = claudeWork(async () => ({ ok: false, reason: 'failed', error: 'Claude hat aufgehört.' }));
+  const { work, asked } = agentWork(async () => ({ ok: false, kind: 'failed', error: 'Claude hat aufgehört.' }));
   const prompt = { subject: 'Mathe', gap: 'Brüche', avoid: [], order: sourceSearchOrder };
   await assert.rejects(work.searchSources(prompt, listening().listener), (e) => e instanceof KidError);
   const fs = await import('node:fs/promises');

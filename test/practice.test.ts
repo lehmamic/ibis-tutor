@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
 import { answerStars } from '../src/main/domain/progress/rewards.ts';
 import type { Task } from '../src/shared/views/content.ts';
+import { FakeAgent } from './fakes/FakeAgent.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-tutor-');
@@ -72,18 +72,14 @@ async function setUp() {
 
 type Server = InstanceType<typeof IbisServer>;
 type Session = InstanceType<typeof PracticeEpisode>;
-type Fake = { job: ConversationJob; sent: string[] };
 
 async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], server?: Server) {
-  const fakes: Fake[] = [];
+  const agent = new FakeAgent();
+  const fakes = agent.sessions;
   const own = server ?? new IbisServer(() => {});
   const host = new IbisHost(KID, {
     ...conversationPorts,
-    start: (job) => {
-      const fake: Fake = { job, sent: [] };
-      fakes.push(fake);
-      return { send: (t) => fake.sent.push(t), stop: () => {} };
-    },
+    agent,
     push() {},
     openPage() {},
     server: own,
@@ -98,10 +94,8 @@ async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], ser
 }
 
 async function connect(server: Server, session: Session) {
-  const config = server.mcpConfig(session) as {
-    mcpServers: { ibis: { url: string; headers: Record<string, string> } };
-  };
-  const { url, headers } = config.mcpServers.ibis;
+  const { url, token } = server.appTools(session);
+  const headers = { Authorization: 'Bearer ' + token };
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
   const call = async (name: string, args: Record<string, unknown> = {}) => {
@@ -286,8 +280,7 @@ test('the MCP server only answers with the right token', async () => {
     conversationPorts,
   );
   server.add(session);
-  const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };
-  const res = await fetch(config.mcpServers.ibis.url, {
+  const res = await fetch(server.appTools(session).url, {
     method: 'POST',
     headers: { Authorization: 'Bearer wrong', 'Content-Type': 'application/json' },
     body: '{}',

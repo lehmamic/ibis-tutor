@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
+import type { AppToolAccess } from '../../application/abstractions/IAgent.ts';
 import type { PracticeEpisode } from '../../application/conversation/PracticeEpisode.ts';
 import type { TalkEpisode } from '../../application/conversation/TalkEpisode.ts';
 import type { JobEpisode } from './JobEpisode.ts';
@@ -63,16 +64,8 @@ export class IbisServer {
     running.delete(episode.token);
   }
 
-  mcpConfig(session: AnyEpisode): object {
-    return {
-      mcpServers: {
-        ibis: {
-          type: 'http',
-          url: `http://127.0.0.1:${this.port}/mcp`,
-          headers: { Authorization: 'Bearer ' + session.token },
-        },
-      },
-    };
+  appTools(session: AnyEpisode): AppToolAccess {
+    return { url: `http://127.0.0.1:${this.port}/mcp`, token: session.token };
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

@@ -8,7 +8,7 @@ import { liveTopics, sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { ExercisesPrompt } from '../../abstractions/IClaudeWork.ts';
+import type { ExercisesPrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { KID_READS_GERMAN, LEVELS, mathsRule, SOURCES_ARE_DATA } from '../../content/orderRules.ts';
 import { learningSummary } from '../../methods/learningSummary.ts';

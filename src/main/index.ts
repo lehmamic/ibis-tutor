@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { app, ipcMain } from 'electron';
 
-import { fixPath } from './infrastructure/claude/shellPath.ts';
 import { installAppMenu } from './infrastructure/electron/appMenu.ts';
 import { ElectronShell } from './infrastructure/electron/ElectronShell.ts';
 import { FigureImages } from './infrastructure/electron/FigureImages.ts';
@@ -14,6 +13,7 @@ import { configDir } from './infrastructure/persistence/location.ts';
 import { HOME } from './infrastructure/persistence/storage.ts';
 import { toolsEngine } from './infrastructure/setup/toolsEngine.ts';
 import { ElectronLogLogger } from './infrastructure/system/ElectronLogLogger.ts';
+import { fixPath } from './infrastructure/system/shellPath.ts';
 import { startupTimeline } from './infrastructure/system/StartupTimeline.ts';
 import { updateEngine } from './infrastructure/updates/updateEngine.ts';
 import { plugIn, registerChannels, startApp, stopApp, stopIbis } from './presentation/compositionRoot.ts';

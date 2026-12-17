@@ -160,7 +160,7 @@ export function appMediator() {
     },
     stop: (id: string) => stopped.push(id),
     stopAll: () => stopped.push('*'),
-    claudeReady: () => {},
+    agentReady: () => {},
   };
   const jobs = {
     busyJobs: () => state.busy,

@@ -50,10 +50,8 @@ test("a job's Claude finds library templates and cannot draw without the window,
   await server.start();
   const episode = new JobEpisode(KID, 'job-1');
   server.add(episode);
-  const config = server.mcpConfig(episode) as {
-    mcpServers: { ibis: { url: string; headers: Record<string, string> } };
-  };
-  const { url, headers } = config.mcpServers.ibis;
+  const { url, token } = server.appTools(episode);
+  const headers = { Authorization: 'Bearer ' + token };
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
   const call = async (name: string, args: Record<string, unknown> = {}) => {

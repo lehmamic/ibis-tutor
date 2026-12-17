@@ -14,7 +14,7 @@ import { sourceSearchOrder } from '../src/main/application/sources/queries/GetSo
 import { diagnosisOrder } from '../src/main/application/worksheets/queries/GetSheetDiagnosisPrompt.ts';
 import { worksheetCheckOrder } from '../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import type { Job } from '../src/main/domain/material/types.ts';
-import { claudeWording } from '../src/main/infrastructure/claude/claudeWording.ts';
+import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
 
 // Why a fixture: it holds the texts as they were in the infrastructure before CA 25, so moving the orders into the
 // application changed no byte of what Claude reads.

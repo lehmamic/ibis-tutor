@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { AgentConversationJob } from '../abstractions/IAgentConversations.ts';
+import { FakeAgent } from '../../../../test/fakes/FakeAgent.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import type { ITranscript, TranscriptLine } from '../abstractions/ITranscript.ts';
 import { type HostDeps, IbisHost, TALK_MAX_TURNS } from './IbisHost.ts';
 
-type Agent = { job: AgentConversationJob; sent: string[]; stopped: boolean };
-
 function fakeHost(kidId: string) {
-  const agents: Agent[] = [];
+  const agent = new FakeAgent();
+  const agents = agent.sessions;
   const lines: TranscriptLine[] = [];
   const handedOver: IbisEvent[][] = [];
   const journal: string[] = [];
@@ -32,19 +31,10 @@ function fakeHost(kidId: string) {
     keys: { newId: () => `e${agents.length}`, newToken: () => `token-${agents.length}` },
     stopwatch: { millis: () => millis },
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
-    start: (job) => {
-      const agent: Agent = { job, sent: [], stopped: false };
-      agents.push(agent);
-      return {
-        send: (text) => agent.sent.push(text),
-        stop: () => {
-          agent.stopped = true;
-        },
-      };
-    },
+    agent,
     push: () => {},
     openPage: () => {},
-    server: { add: () => {}, remove: () => {}, mcpConfig: () => ({}) },
+    server: { add: () => {}, remove: () => {}, appTools: () => ({ url: 'http://127.0.0.1/mcp', token: 't' }) },
     handOver: async (events) => void handedOver.push(events),
   };
   const host = new IbisHost(kidId, deps);
@@ -112,7 +102,7 @@ test('shown events are handed over only after a good turn', () => {
 
 test('the talk warmed up during a practice hears the result of the practice', () => {
   const { host, agents } = fakeHost('kid-warm');
-  host.beginPractice({ startedAt: 'now', intro: 'Los', covers: 'Brüche', view: { results: [], stars: 0 } });
+  host.beginPractice({ startedAt: 'now', intro: () => 'Los', covers: 'Brüche', view: { results: [], stars: 0 } });
   const [practice, warm] = agents;
   assert.equal(practice.job.kind, 'practice');
   assert.match(warm.sent[0], /wait without saying anything/);

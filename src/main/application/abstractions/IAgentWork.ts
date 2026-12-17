@@ -127,19 +127,19 @@ export type JobListener = {
   record(activity: JobActivity): Promise<void>;
 };
 
-export type ClaudeData = Record<string, unknown>;
+export type AgentData = Record<string, unknown>;
 
-export type MaterialAnswer = { answer: ClaudeData; pages: number };
+export type MaterialAnswer = { answer: AgentData; pages: number };
 
-export interface IClaudeWork {
+export interface IAgentWork {
   readMaterial(kidId: string, job: Job, material: MaterialPrompt, listener: JobListener): Promise<MaterialAnswer>;
-  makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData>;
-  readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData>;
-  diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData>;
-  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData>;
-  searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
-  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData>;
-  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData>;
+  makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<AgentData>;
+  readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<AgentData>;
+  diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<AgentData>;
+  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<AgentData>;
+  searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<AgentData>;
+  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<AgentData>;
+  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<AgentData>;
   drawAvatar(order: AvatarOrder, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;
 }

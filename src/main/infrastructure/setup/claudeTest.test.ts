@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ClaudeReply, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
+import type { AgentReply, AgentTask } from '../../application/abstractions/IAgent.ts';
 import { testClaude } from './claudeTest.ts';
 
-const runner = (reply: ClaudeReply) => {
-  const asked: ClaudeTask[] = [];
-  return { asked, ask: async (task: ClaudeTask) => (asked.push(task), reply) };
+const runner = (reply: AgentReply) => {
+  const asked: AgentTask[] = [];
+  return { asked, ask: async (task: AgentTask) => (asked.push(task), reply) };
 };
 
 test('a working Claude Code gives ok with the duration of a short call without tools', async () => {
@@ -15,11 +15,11 @@ test('a working Claude Code gives ok with the duration of a short call without t
   assert.equal(result.ok, true);
   assert.equal(typeof result.durationMs, 'number');
   assert.equal(r.asked[0].kind, 'test');
-  assert.deepEqual(r.asked[0].tools, []);
+  assert.equal(r.asked[0].access, undefined);
 });
 
 test('a failing call gives its reason', async () => {
-  const result = await testClaude(runner({ ok: false, error: 'x', reason: 'notLoggedIn' }), undefined);
+  const result = await testClaude(runner({ ok: false, error: 'x', kind: 'failed', setup: 'notLoggedIn' }), undefined);
   assert.deepEqual({ ok: result.ok, reason: !result.ok && result.reason }, { ok: false, reason: 'notLoggedIn' });
 });
 

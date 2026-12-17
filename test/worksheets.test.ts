@@ -493,13 +493,16 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   if (toRead.checked) return;
   let prompt = '';
   let timeLimitMs = 0;
-  await readScan(KID, toRead, {
-    ask: async (task) => {
+  const { FakeAgent } = await import('./fakes/FakeAgent.ts');
+  await readScan(
+    KID,
+    toRead,
+    new FakeAgent((task) => {
       prompt = task.prompt;
       timeLimitMs = task.timeLimitMs ?? 0;
       return { ok: true, text: '{}' };
-    },
-  });
+    }),
+  );
   const { materialTime } = await import('../src/main/infrastructure/jobs/pdfPages.ts');
   assert.equal(timeLimitMs, materialTime(2), 'every page gets its time');
   assert.ok(materialTime(2) > materialTime(1));
@@ -518,12 +521,10 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   await readScan(
     KID,
     { ...toRead, scans: [pdf, sheet.scans[1]] },
-    {
-      ask: async (task) => {
-        timeLimitMs = task.timeLimitMs ?? 0;
-        return { ok: true, text: '{}' };
-      },
-    },
+    new FakeAgent((task) => {
+      timeLimitMs = task.timeLimitMs ?? 0;
+      return { ok: true, text: '{}' };
+    }),
   );
   assert.equal(timeLimitMs, materialTime(4), 'a scanned PDF counts its pages');
 });

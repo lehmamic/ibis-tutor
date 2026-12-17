@@ -4,7 +4,7 @@ import { KidError } from '../../../domain/KidError.ts';
 import { currentVersion } from '../../../domain/lessons/ReferenceBook.ts';
 import type { ReferenceBlock } from '../../../domain/lessons/types.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { ReferencePrompt } from '../../abstractions/IClaudeWork.ts';
+import type { ReferencePrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { answerInSkillFormat, KID_READS_GERMAN, LEARNER, NO_PRIVATE_DETAILS } from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';

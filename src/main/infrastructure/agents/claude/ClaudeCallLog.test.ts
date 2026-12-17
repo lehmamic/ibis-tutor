@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
+import { MemoryLogger } from '../../../../../test/fakes/MemoryLogger.ts';
 import { startCall, STDERR_TAIL_CHARS } from './ClaudeCallLog.ts';
 
 test('a call writes a start and an end entry with kind, model, duration, exit code and outcome', () => {

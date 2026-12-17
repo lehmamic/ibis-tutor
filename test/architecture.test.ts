@@ -34,7 +34,15 @@ import {
   participantOrder,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
-import { checkInfrastructureHoldsNoOrders, INFRASTRUCTURE_TEXTS, SAME_VALUES } from './architecture/conventions.ts';
+import {
+  AGENT_PROCESS_EXCEPTIONS,
+  AGENT_TERM_EXCEPTIONS,
+  checkAgentProcesses,
+  checkAgentTerms,
+  checkInfrastructureHoldsNoOrders,
+  INFRASTRUCTURE_TEXTS,
+  SAME_VALUES,
+} from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
   applyExceptions,
@@ -353,7 +361,7 @@ test('the kidFolder caller check catches any other file and lets the allowed one
   put('infrastructure/jobs/Homes.ts', 'const homes = ids.map(kidFolder);\n');
   put('infrastructure/jobs/Names.ts', 'const names = kidFolderNames([home]);\n');
   put('infrastructure/events/eventFile.ts', call);
-  put('infrastructure/jobs/ClaudeWork.ts', call);
+  put('infrastructure/jobs/AgentWork.ts', call);
   put('infrastructure/persistence/storage.ts', call);
   put('infrastructure/persistence/migrations/009-x.ts', call);
   put('infrastructure/jobs/pages.test.ts', call);
@@ -1024,7 +1032,7 @@ test('the order check catches an order, a text for the kid and a copied domain l
   put('infrastructure/persistence/normalize.ts', "const RATINGS = new Set(['new', 'known', 'unsure']);\n");
   put('infrastructure/electron/menu.ts', "const label = 'Über Ibis Tutor';\n");
   put('infrastructure/persistence/migrations/009-x.ts', "const old = 'Kind nicht gefunden';\n");
-  put('infrastructure/claude/claude.ts', "// Why: the kid never sees this.\nconst ok = 'ready';\n");
+  put('infrastructure/agents/claude/claudeAsk.ts', "// Why: the kid never sees this.\nconst ok = 'ready';\n");
   assert.deepEqual(
     checkInfrastructureHoldsNoOrders(dir, { 'infrastructure/electron/menu.ts': 'menu labels' }, {}).sort(),
     [
@@ -1034,6 +1042,40 @@ test('the order check catches an order, a text for the kid and a copied domain l
       'infrastructure/jobs/prompts.ts: holds order text for the agent; build it in the use case and render it with the wording',
       'infrastructure/persistence/normalize.ts: copies LEVELS of domain/topics/types.ts; import it',
     ],
+  );
+  done();
+});
+
+test('only an agent adapter starts processes and knows Claude tool names and arguments', () => {
+  const main = path.join(ROOT, 'src', 'main');
+  assert.deepEqual(checkAgentProcesses(main), []);
+  assert.deepEqual(checkAgentTerms(main), []);
+  for (const file of [...Object.keys(AGENT_PROCESS_EXCEPTIONS), ...Object.keys(AGENT_TERM_EXCEPTIONS)])
+    assert.ok(fs.existsSync(path.join(main, file)), `${file} is listed as an exception but does not exist`);
+});
+
+test('the agent checks catch a process, a tool name, an argument and an MCP name outside the adapter', () => {
+  const { dir, put, done } = tempTree('ibis-agents-');
+  put(
+    'infrastructure/agents/claude/claudeAsk.ts',
+    "import { spawn } from 'node:child_process';\nspawn('claude', ['--tools', 'Read']);\n",
+  );
+  put('infrastructure/jobs/Work.ts', "import { spawn } from 'child_process';\nspawn('claude', []);\n");
+  put('infrastructure/jobs/Tools.ts', "export const TOOLS = ['Read', 'Skill'];\n");
+  put('infrastructure/ibis/Sessions.ts', "const allowed = ['--allowedTools', 'mcp__ibis__draw'];\n");
+  put('application/notes.ts', "// Why: Claude reads the 'Read' file.\nconst word = 'Reading';\n");
+  assert.deepEqual(short(checkAgentProcesses(dir, {})), ['infrastructure/jobs/Work.ts: imports node:child_process']);
+  assert.deepEqual(
+    checkAgentTerms(dir, {})
+      .map((p) => p.replace(/, but .*$/, ''))
+      .sort(),
+    [
+      "infrastructure/ibis/Sessions.ts: holds the Claude MCP name 'mcp__ibis__draw'",
+      "infrastructure/ibis/Sessions.ts: holds the Claude argument '--allowedTools'",
+      "infrastructure/jobs/Tools.ts: holds the Claude tool name 'Read'",
+      "infrastructure/jobs/Tools.ts: holds the Claude tool name 'Skill'",
+      "infrastructure/jobs/Work.ts: holds a process started as 'claude'",
+    ].sort(),
   );
   done();
 });

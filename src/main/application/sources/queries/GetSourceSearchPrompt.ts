@@ -4,7 +4,7 @@ import { KidError } from '../../../domain/KidError.ts';
 import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { SourceSearchPrompt } from '../../abstractions/IClaudeWork.ts';
+import type { SourceSearchPrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { answerInSkillFormat, LEARNER } from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';

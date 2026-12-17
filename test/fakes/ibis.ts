@@ -22,6 +22,7 @@ import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
 import { RecordFollowsMissionChange } from '../../src/main/application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { Profile } from '../../src/main/domain/kids/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
+import { claudeWording } from '../../src/main/infrastructure/agents/claude/claudeWording.ts';
 import { ibisHandlers } from '../../src/main/presentation/handlers/ibisHandlers.ts';
 import { workspaceHandlers } from '../../src/main/presentation/handlers/workspaceHandlers.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
@@ -74,7 +75,7 @@ export class FakePracticeEpisode implements IPracticeEpisode {
     this.token = token;
     this.kidId = kidId;
     this.startedAt = begin.startedAt;
-    this.intro = begin.intro;
+    this.intro = begin.intro(claudeWording);
     this.covers = begin.covers;
     this.view = begin.view;
   }
@@ -241,7 +242,7 @@ export class FakeIbisSessions implements IIbisSessions {
   readonly #hosts = new Map<string, FakeIbisHost>();
   readonly #jobs = new Map<string, FakeJobEpisode>();
 
-  claudeReady(): void {}
+  agentReady(): void {}
 
   openJob(kidId: string, jobId: string): FakeJobEpisode {
     const episode = new FakeJobEpisode(`j${kidId}${jobId}`.replace(/\W/g, '_'), kidId, jobId);

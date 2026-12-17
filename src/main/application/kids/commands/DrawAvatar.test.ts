@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
-import type { AvatarOrder } from '../../abstractions/IClaudeWork.ts';
+import type { AvatarOrder } from '../../abstractions/IAgentWork.ts';
 import { createMediator, register } from '../../behaviors/createMediator.ts';
 import { standardBehaviors } from '../../behaviors/index.ts';
 import type { KidDeps } from '../KidDeps.ts';
@@ -17,7 +17,7 @@ function drawing() {
   const asked: { prompt: string; instructions: string; folder: string }[] = [];
   const deps = {
     location: { home: '/data' },
-    claude: {
+    work: {
       drawAvatar: async (order: AvatarOrder, folder: string) => {
         asked.push({ ...order, folder });
         return { ok: true as const, avatar: 'data:image/svg+xml,x' };

@@ -1,4 +1,4 @@
-import type { ClaudeData, IClaudeWork, JobListener } from '../../application/abstractions/IClaudeWork.ts';
+import type { AgentData, IAgentWork, JobListener } from '../../application/abstractions/IAgentWork.ts';
 import type { IJobs, JobEnd, JobNotify } from '../../application/abstractions/IJobs.ts';
 import type { IKidStore } from '../../application/abstractions/IKidStore.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
@@ -32,7 +32,7 @@ import type { Job, JobOutcome, JobRun } from '../../domain/material/types.ts';
 export type JobWorkerDeps = {
   mediator: Mediator;
   work: Pick<
-    IClaudeWork,
+    IAgentWork,
     | 'readMaterial'
     | 'makeExercises'
     | 'readWorksheet'
@@ -47,12 +47,12 @@ export type JobWorkerDeps = {
 };
 
 type Outcome =
-  | { answer: ClaudeData; pages: number }
+  | { answer: AgentData; pages: number }
   | { error: string }
   | { checked: boolean }
-  | { finds: ClaudeData }
-  | { lesson: ClaudeData }
-  | { reference: ClaudeData };
+  | { finds: AgentData }
+  | { lesson: AgentData }
+  | { reference: AgentData };
 
 type Ending = JobEnd['outcome'] | null;
 
@@ -268,7 +268,7 @@ export class JobWorker implements IJobs {
   async #recordFinds(
     kidId: string,
     job: Job,
-    answer: ClaudeData,
+    answer: AgentData,
     fail: (error: string) => Promise<Ending>,
   ): Promise<Ending> {
     let found: string[] | null;

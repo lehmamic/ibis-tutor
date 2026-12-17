@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ClaudeActivity } from '../../application/abstractions/IClaudeRunner.ts';
+import type { AgentActivity } from '../../../application/abstractions/IAgent.ts';
 import { activityReader } from './claudeActivity.ts';
 
 const toolUse = (id: string, name: string, input: object) => ({
@@ -18,8 +18,8 @@ const toolResult = (id: string, isError = false) => ({
   message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError }] },
 });
 
-function read(events: object[]): ClaudeActivity[] {
-  const seen: ClaudeActivity[] = [];
+function read(events: object[]): AgentActivity[] {
+  const seen: AgentActivity[] = [];
   const reader = activityReader((a) => seen.push(a));
   for (const e of events) reader(e as Record<string, unknown>);
   return seen;

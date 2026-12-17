@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { AvatarAnswer } from '../../../../shared/views/setup.ts';
-import type { AvatarOrder } from '../../abstractions/IClaudeWork.ts';
+import type { AvatarOrder } from '../../abstractions/IAgentWork.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { text } from '../../schemas.ts';
 import type { KidDeps } from '../KidDeps.ts';
@@ -31,6 +31,6 @@ export class DrawAvatarCommandHandler implements RequestHandler<Input, AvatarAns
   }
 
   handle(input: Input): Promise<AvatarAnswer> {
-    return this.deps.claude.drawAvatar(avatarOrder(input.description), this.deps.location.home);
+    return this.deps.work.drawAvatar(avatarOrder(input.description), this.deps.location.home);
   }
 }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -23,31 +22,32 @@ const { FinishPracticeCommand } = await import('../src/main/application/practice
 const { canonical } = await import('../src/main/domain/topics/Topic.ts');
 
 const KID = 'kim-consistency';
-// Why: each page gets another topic name, as the real Claude often does.
-const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-fake-claude-'));
-const page = (topic: string) =>
-  JSON.stringify({
-    type: 'result',
-    is_error: false,
-    result: JSON.stringify({
-      title: topic,
-      subject: 'fr',
-      suggestedTopic: topic,
-      topics: [],
-      summary: '',
-      kind: 'textbook',
-      words: [{ question: 'die Mutter', answer: 'la mère' }],
-      stumblingBlocks: [],
-      goals: [],
-      tasks: [],
-    }),
-  });
-await fs.writeFile(
-  path.join(bin, 'claude'),
-  `#!/bin/sh\ncase "$*" in *seite1*seite2*) echo '${page('Beide Seiten')}';; *seite2*) echo '${page('Drôle de famille')}';; *) echo '${page('Unité 2')}';; esac\n`,
-  { mode: 0o755 },
+// Why: each page gets another topic name, as a real agent often does.
+const page = (topic: string) => ({
+  title: topic,
+  subject: 'fr',
+  suggestedTopic: topic,
+  topics: [],
+  summary: '',
+  kind: 'textbook',
+  words: [{ question: 'die Mutter', answer: 'la mère' }],
+  stumblingBlocks: [],
+  goals: [],
+  tasks: [],
+});
+const { plugInAgent } = await import('../src/main/presentation/compositionRoot.ts');
+const { FakeAgent, replyJson } = await import('./fakes/FakeAgent.ts');
+plugInAgent(
+  new FakeAgent(
+    replyJson(({ prompt }) =>
+      /seite1[\s\S]*seite2/.test(prompt)
+        ? page('Beide Seiten')
+        : prompt.includes('seite2')
+          ? page('Drôle de famille')
+          : page('Unité 2'),
+    ),
+  ),
 );
-process.env.PATH = bin + path.delimiter + process.env.PATH;
 const until = async (check: () => Promise<boolean>) => {
   for (let i = 0; i < 200 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20));
 };
@@ -269,7 +269,7 @@ test('files uploaded together are one material: one entry, one job, read in one 
   );
   const together = entries.find((e) => e.files.length === 2)!;
   const job = (await jobs.inbox(KID)).find((j) => j.id === together.jobId)!;
-  assert.equal(job.suggestedTopic, 'Beide Seiten', 'Claude got both files in one question');
+  assert.equal(job.suggestedTopic, 'Beide Seiten', 'the agent got both files in one question');
   assert.equal(
     (await jobs.inbox(KID)).find((j) => j.id !== job.id)!.suggestedTopic,
     'Drôle de famille',
@@ -295,7 +295,7 @@ test('material uploaded from a subject or topic page keeps that subject and topi
   assert.deepEqual(
     [fromTopic.subjectId, fromTopic.topicId, fromTopic.chosen],
     ['ma', brueche.id, 'topic'],
-    'set before Claude reads it',
+    'set before the agent reads it',
   );
   await until(async () => (await jobs.inbox(KID)).every((j) => j.status !== 'running'));
   const read = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
@@ -307,7 +307,7 @@ test('material uploaded from a subject or topic page keeps that subject and topi
       (await read(fromSubject.id)).suggestedTopic,
     ],
     ['ma', undefined, 'Unité 2'],
-    "the topic is Claude's, in the chosen subject",
+    "the topic is the agent's, in the chosen subject",
   );
   await jobs.decide(KID, fromSubject.id, true);
   const approvedTopic = (await read(fromSubject.id)).topicId;

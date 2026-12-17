@@ -1,0 +1,127 @@
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+
+import type { AgentAccess, AgentEvent, AgentSession } from '../../../application/abstractions/IAgent.ts';
+import type { ILogger } from '../../../application/abstractions/ILogger.ts';
+import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
+import { accessArgs } from './claudeArgs.ts';
+import { startCall } from './ClaudeCallLog.ts';
+import { eventReader, isResult } from './claudeEvents.ts';
+import {
+  CLAUDE_COMMAND,
+  endProcess,
+  errorEvent,
+  FORCE_KILL_AFTER_MS,
+  logLimit,
+  spawnCodeOf,
+  startError,
+  startFailureText,
+} from './claudeProcess.ts';
+import { failureOf } from './failureOf.ts';
+import { lineReader } from './streamLines.ts';
+
+export type ConversationOptions = {
+  kind: 'talk' | 'practice';
+  instructions: string;
+  folder: string;
+  access: AgentAccess;
+  model?: string;
+  effort?: ClaudeEffort;
+  onEvent: (event: AgentEvent) => void;
+  command?: string;
+  logger?: ILogger;
+};
+
+const STDERR_KEPT_CHARS = 2000;
+const TURN_FAILED = 'Fehler';
+const STOPPED = 'Claude hat aufgehört.';
+
+export function startConversation(options: ConversationOptions): AgentSession {
+  const { kind, folder, model, effort, logger } = options;
+  const args = [
+    '-p',
+    '--input-format',
+    'stream-json',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    ...accessArgs(options.access, folder, options.instructions),
+  ];
+  if (model) args.push('--model', model);
+  if (effort) args.push('--effort', effort);
+  const call = startCall(kind, { model, effort }, logger);
+  const onEvent = logLimit(call, options.onEvent);
+  const events = eventReader(onEvent);
+  let child: ChildProcessWithoutNullStreams;
+  let stopped = false,
+    stoppedByUs = false,
+    errors = '',
+    turnStarted = Date.now();
+  const reader = lineReader((event) => {
+    events(event);
+    if (!isResult(event)) return;
+    const ok = !event.is_error;
+    call.turn(ok, Date.now() - turnStarted);
+    onEvent(ok ? { type: 'done', ended: false } : errorEvent('failed', String(event.result || TURN_FAILED), false));
+  });
+  const exit = (event: AgentEvent) => {
+    if (stopped) return;
+    stopped = true;
+    onEvent(event);
+  };
+  const endWithStartError = (e: unknown): AgentEvent => {
+    const spawnError = startError(e, folder);
+    const failure = failureOf({ spawnError });
+    call.end({ outcome: failure, stderr: errors, spawnCode: spawnCodeOf(spawnError) });
+    return errorEvent(failure, startFailureText(spawnError), true);
+  };
+  try {
+    child = spawn(options.command ?? CLAUDE_COMMAND, args, {
+      cwd: folder,
+      env: process.env,
+    }) as ChildProcessWithoutNullStreams;
+  } catch (e) {
+    const event = endWithStartError(e);
+    queueMicrotask(() => exit(event));
+    return { send: () => {}, cancel: () => {}, close: () => {} };
+  }
+  child.stdout.on('data', (chunk) => reader.push(chunk));
+  child.stderr.on('data', (d) => {
+    errors = (errors + d).slice(-STDERR_KEPT_CHARS);
+  });
+  child.on('error', (e) => exit(endWithStartError(e)));
+  child.on('close', (code, closeSignal) => {
+    const failed = !stoppedByUs && (code !== 0 || closeSignal !== null);
+    const failure = failureOf({ message: errors });
+    call.end({
+      outcome: failed ? failure : 'ok',
+      exitCode: code,
+      signal: closeSignal ?? undefined,
+      stderr: errors,
+    });
+    exit(failed ? errorEvent(failure, errors.trim() || STOPPED, true) : { type: 'done', ended: true });
+  });
+  // Why: writing after the process ended must not crash the app.
+  child.stdin.on('error', () => {});
+  const running = child;
+  const stopByUs = (): boolean => {
+    if (stopped) return false;
+    stopped = true;
+    stoppedByUs = true;
+    return true;
+  };
+  return {
+    send(text) {
+      if (stopped) return;
+      turnStarted = Date.now();
+      running.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+    },
+    cancel() {
+      if (stopByUs()) endProcess(running);
+    },
+    close() {
+      if (!stopByUs()) return;
+      running.stdin.end();
+      setTimeout(() => running.kill(), FORCE_KILL_AFTER_MS);
+    },
+  };
+}

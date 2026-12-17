@@ -8,13 +8,13 @@ import { cleanName } from '../../domain/topics/Topic.ts';
 import type { TopicBook } from '../../domain/topics/TopicBook.ts';
 import { clip } from '../schemas.ts';
 
-export const claudeText = (n: number) =>
+export const agentText = (n: number) =>
   z
     .unknown()
     .optional()
     .transform((v) => (typeof v === 'string' ? clip(v, n) || undefined : undefined));
 
-const claudeTexts = (max: number, n: number) =>
+const agentTexts = (max: number, n: number) =>
   z
     .unknown()
     .optional()
@@ -28,12 +28,12 @@ const claudeTexts = (max: number, n: number) =>
     );
 
 const READING = z.object({
-  subject: claudeText(60),
-  suggestedSubject: claudeText(30),
-  topics: claudeTexts(20, 60),
-  goalId: claudeText(60),
-  topic: claudeText(60),
-  suggestedTopic: claudeText(60),
+  subject: agentText(60),
+  suggestedSubject: agentText(30),
+  topics: agentTexts(20, 60),
+  goalId: agentText(60),
+  topic: agentText(60),
+  suggestedTopic: agentText(60),
 });
 
 export type Reading = Partial<z.output<typeof READING>>;

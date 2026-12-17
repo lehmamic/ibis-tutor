@@ -6,7 +6,7 @@ import { sceneOf } from '../../../domain/representations/resolve.ts';
 import type { Scene } from '../../../domain/representations/types.ts';
 import { scansOf } from '../../../domain/worksheets/Worksheet.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { SheetToRead } from '../../abstractions/IClaudeWork.ts';
+import type { SheetToRead } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { answerInSkillFormat, LEARNER } from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';

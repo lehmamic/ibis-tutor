@@ -59,3 +59,13 @@ export async function fixPath(
   env.PATH = mergePath(env.PATH || '', output, os.homedir());
   return { fromShell: output.includes('__PATH__') };
 }
+
+const ignore = (): void => {};
+let pathReady: Promise<void> = Promise.resolve();
+export function setPathReady(ready: Promise<unknown>): void {
+  pathReady = ready.then(ignore, ignore);
+}
+
+export function whenPathReady(): Promise<void> {
+  return pathReady;
+}
