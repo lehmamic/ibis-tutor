@@ -85,7 +85,7 @@ At every start, `src/main/infrastructure/agents/skillStore.ts` copies the skills
 
 For skills with scripts:
 
-- Claude may run them only in a sandbox (`src/main/infrastructure/agents/claude/mathShell.ts`).
+- The agent runs them only through the Ibis tool `run_skill_script`, which starts them in the app's sandbox (`src/main/infrastructure/skills/SandboxSkillScripts.ts`, ADR-029). The system prompt tells the agent that a `.venv/bin/python3 scripts/…` command means this tool.
 - The packages come from the skill's `scripts/requirements.txt` (`src/main/infrastructure/setup/tools.ts`).
 
 ## Behaviour changes

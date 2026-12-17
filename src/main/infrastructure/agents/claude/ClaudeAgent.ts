@@ -1,4 +1,5 @@
 import type {
+  AgentAccess,
   AgentCapabilities,
   AgentConversationJob,
   AgentReply,
@@ -29,7 +30,10 @@ export type ClaudeAgentDeps = {
   ask?: (options: AskOptions) => Promise<AgentReply>;
   converse?: (options: ConversationOptions) => AgentSession;
   call?: () => ClaudeCallSettings;
+  skillScripts?: () => boolean;
 };
+
+const withoutScripts = ({ skillScripts: _scripts, ...access }: AgentAccess): AgentAccess => access;
 
 export class ClaudeAgent implements IAgent {
   readonly capabilities = CLAUDE_CAPABILITIES;
@@ -37,18 +41,35 @@ export class ClaudeAgent implements IAgent {
   readonly #ask: (options: AskOptions) => Promise<AgentReply>;
   readonly #converse: (options: ConversationOptions) => AgentSession;
   readonly #call: () => ClaudeCallSettings;
+  readonly #skillScripts: () => boolean;
 
-  constructor({ ask = askClaude, converse = startConversation, call = claudeCall }: ClaudeAgentDeps = {}) {
+  constructor({
+    ask = askClaude,
+    converse = startConversation,
+    call = claudeCall,
+    skillScripts = () => false,
+  }: ClaudeAgentDeps = {}) {
     this.#ask = ask;
     this.#converse = converse;
     this.#call = call;
+    this.#skillScripts = skillScripts;
+  }
+
+  // Why: without a ready Python the job runs without the scripts, and Claude is not told about a tool that fails.
+  #access(access: AgentAccess): AgentAccess {
+    return access.skillScripts && !this.#skillScripts() ? withoutScripts(access) : access;
   }
 
   // Why the settings are read per call: a change in the parents' settings counts for the next job.
   // Why a job's own effort wins: the avatar needs low for its time limit, a lesson needs high for depth.
   ask(task: AgentTask): Promise<AgentReply> {
     const { model, effort } = this.#call();
-    return this.#ask({ ...task, model, effort: claudeEffort(task.effort) ?? effort });
+    return this.#ask({
+      ...task,
+      ...(task.access ? { access: this.#access(task.access) } : {}),
+      model,
+      effort: claudeEffort(task.effort) ?? effort,
+    });
   }
 
   converse(job: AgentConversationJob): AgentSession {
@@ -56,7 +77,7 @@ export class ClaudeAgent implements IAgent {
       kind: job.kind,
       instructions: job.instructions,
       folder: kidFolder(job.kidId),
-      access: { readFiles: true, skills: true, skillScripts: true, appTools: job.appTools },
+      access: this.#access({ readFiles: true, skills: true, skillScripts: true, appTools: job.appTools }),
       ...this.#call(),
       onEvent: job.onEvent,
     });

@@ -9,13 +9,11 @@ import {
   createTools,
   INSTALL,
   loginUrl,
-  MIN_SANDBOX_CLAUDE,
   PYTHON_DOWNLOAD,
   pythonVersionOk,
   readAuthStatus,
   type RunResult,
   type ToolsEngine,
-  versionAtLeast,
 } from './tools.ts';
 
 type Started = {
@@ -315,7 +313,7 @@ test("a Python that is too old does not count; Homebrew's comes first", async ()
 
 test('installPython makes the venv from the found Python, writes the stamp, and then Python is ready', async () => {
   const { tools, state, started, venv, requirements, last } = await fakeComputer();
-  Object.assign(state, { installed: true, loggedIn: true, version: MIN_SANDBOX_CLAUDE });
+  Object.assign(state, { installed: true, loggedIn: true, version: '2.1.0' });
   state.python['/opt/homebrew/bin/python3'] = '3.13.0';
   await tools.check();
   const v = await tools.installPython();
@@ -331,7 +329,7 @@ test('installPython makes the venv from the found Python, writes the stamp, and 
   assert.deepEqual(tools.mathPython(), { venv, readable: [venv, '/base/python'] });
 });
 
-test('Python ready, but Claude Code too old for the sandbox (or not ready): no scripts for Claude', async () => {
+test('Python ready: the scripts get it whatever the Claude Code version, because they run in the app sandbox', async () => {
   const { tools, state, started, venv } = await fakeComputer();
   Object.assign(state, { installed: true, loggedIn: true, version: '2.1.0' });
   state.python['/opt/homebrew/bin/python3'] = '3.13.0';
@@ -340,21 +338,8 @@ test('Python ready, but Claude Code too old for the sandbox (or not ready): no s
   await fs.mkdir(venv, { recursive: true });
   state.venvRuns = true;
   await started[0].exit(0);
-  assert.deepEqual(tools.view().python, { state: 'ready', version: '3.13.0', claudeTooOld: true });
-  assert.equal(tools.mathPython(), null);
-  state.version = '2.2.0';
-  await tools.check();
+  assert.deepEqual(tools.view().python, { state: 'ready', version: '3.13.0' });
   assert.notEqual(tools.mathPython(), null);
-  state.loggedIn = false;
-  await tools.check();
-  assert.equal(tools.mathPython(), null);
-});
-
-test('versionAtLeast compares numbers, not text', () => {
-  assert.equal(versionAtLeast('2.1.337', '2.1.337'), true);
-  assert.equal(versionAtLeast('2.10.0', '2.9.0'), true);
-  assert.equal(versionAtLeast('2.1.99', '2.1.337'), false);
-  assert.equal(versionAtLeast('3.0.0-beta', '2.1.337'), true);
 });
 
 test('a job that ends while an older check runs gets a fresh check, not the old answer', async () => {

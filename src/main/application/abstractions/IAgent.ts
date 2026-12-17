@@ -28,7 +28,7 @@ export type AgentCapabilities = {
   limitEvents: boolean;
 };
 
-export type AppToolName = 'find_representations' | 'draw_representation';
+export type AppToolName = 'find_representations' | 'draw_representation' | 'run_skill_script';
 
 export type AppToolAccess = { url: string; token: string; tools?: readonly AppToolName[] };
 

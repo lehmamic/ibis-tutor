@@ -211,6 +211,8 @@ export async function installSkillStore(
 
 export const skillStoreDir = (): string | null => installed;
 export const scriptSkills = (): string[] => withScripts;
+export const skillScriptsRoot = (): string | null =>
+  installed && withScripts.length ? path.join(installed, AGENT_SKILLS) : null;
 export async function requirementFiles(): Promise<string[]> {
   const files: string[] = [];
   for (const dir of withScripts) {

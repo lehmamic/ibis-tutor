@@ -299,11 +299,12 @@ export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): st
     });
 }
 
-// Why: these hand the agent the bare kid folder as its working folder; they join no name to it.
+// Why: these hand the agent, or a script the agent runs, the bare kid folder as its working folder; they join no name to it.
 export const CLAUDE_WORKING_FOLDERS = [
   'infrastructure/agents/claude/ClaudeAgent.ts',
   'infrastructure/jobs/AgentWork.ts',
   'infrastructure/worksheets/worksheetCheck.ts',
+  'infrastructure/skills/SandboxSkillScripts.ts',
 ] as const;
 
 const KID_FOLDER_REFERENCE = /\bkidFolder\b/;
@@ -847,6 +848,7 @@ const AGENT_ADAPTERS = 'infrastructure/agents/';
 export const AGENT_PROCESS_EXCEPTIONS: Record<string, string> = {
   'infrastructure/setup/toolsEngine.ts': 'follow-up AG 6: the setup installs Claude Code and logs it in',
   'infrastructure/system/shellPath.ts': 'reads the PATH of the login shell; starts no agent',
+  'infrastructure/skills/SandboxSkillScripts.ts': 'starts a skill script in sandbox-exec; starts no agent (ADR-029)',
 };
 
 const CHILD_PROCESS = /^(?:node:)?child_process$/;

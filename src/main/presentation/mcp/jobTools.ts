@@ -9,11 +9,13 @@ import {
   findRepresentationsArgs,
   FindRepresentationsQuery,
 } from '../../application/representations/queries/FindRepresentations.ts';
+import { registerSkillTools } from './skillTools.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
 
 export function registerJobTools(server: McpServer, session: ToolSession, ibis: Mediator): void {
   const tool = toolMaker(server);
   const own = { kidId: session.kidId, token: session.token };
+  registerSkillTools(server, session, ibis);
 
   tool(
     'find_representations',

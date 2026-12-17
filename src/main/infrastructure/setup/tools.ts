@@ -46,22 +46,11 @@ export const PYTHON_CANDIDATES = [
   '/usr/bin/python3',
 ];
 const MIN_PYTHON = [3, 9];
-// Why sys.base_prefix: the sandbox must be allowed to read the Python the venv was made from.
+// Why sys.base_prefix: the sandbox must be allowed to read and start the Python the venv was made from.
 const ABOUT_PYTHON = "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.base_prefix)";
 // Why the Python version is in the stamp: after python3 moves to a new version, the venv starts but finds no packages.
 const STAMP = 'ibis-ready.txt';
 const stampFor = (hash: string, version: string) => `${hash} ${version.split('.').slice(0, 2).join('.')}`;
-// Why: the oldest Claude Code we tested the sandbox with; older ones might ignore it, so they get no Bash.
-export const MIN_SANDBOX_CLAUDE = '2.1.337';
-
-export function versionAtLeast(version: string, min: string): boolean {
-  const a = version.split(/[.-]/).map((x) => parseInt(x, 10) || 0),
-    b = min.split('.').map(Number);
-  for (let i = 0; i < b.length; i++) if ((a[i] ?? 0) !== b[i]) return (a[i] ?? 0) > b[i];
-  return true;
-}
-const sandboxOk = (claude: ToolsView['claude']) =>
-  claude.state === 'ready' && !!claude.version && versionAtLeast(claude.version, MIN_SANDBOX_CLAUDE);
 
 export function pythonVersionOk(version: string): boolean {
   const [a, b] = version.split('.').map(Number);
@@ -131,10 +120,7 @@ export function createTools(
   const view = (): ToolsView => ({
     claude,
     job,
-    python:
-      python.state === 'ready' && claude.state === 'ready' && !sandboxOk(claude)
-        ? { ...python, claudeTooOld: true }
-        : python,
+    python,
     installCommand: installCommand(engine.platform),
     terminal: engine.platform === 'darwin',
   });
@@ -223,7 +209,7 @@ export function createTools(
             : { state: 'ready', version: '3.9.6' },
       );
     }
-    // Why: the scripts run only in the macOS sandbox (mathShell.ts).
+    // Why: the scripts run only in the macOS sandbox (ADR-029).
     if (engine.platform !== 'darwin') return result({ state: 'unsupported' });
     if (!(await py.requirements()).length) return result({ state: 'unsupported' });
     const venv = await engine.run(path.join(py.venv, 'bin', 'python3'), ['-c', ABOUT_PYTHON], CHECK_TIMEOUT_MS);
@@ -317,8 +303,7 @@ export function createTools(
     onChange(fn: (view: ToolsView) => void) {
       listeners.push(fn);
     },
-    // Why sandboxOk: only a Claude Code known to enforce the sandbox settings gets the scripts.
-    mathPython: (): MathPython | null => (mathPython && sandboxOk(claude) ? mathPython : null),
+    mathPython: (): MathPython | null => mathPython,
 
     install(): ToolsView {
       // Why pipefail: without it a failed download (offline) ends with 0.

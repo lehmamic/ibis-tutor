@@ -257,6 +257,10 @@ _Avoid_: runner, Claude runner
 What an **Agent**'s adapter can do (`AgentCapabilities`: one-shot JSON, several turns, app tools over HTTP or in the process, skills, web, effort levels, limit events), or what one call may do (`AgentAccess`: read files, skills, skill scripts, web, app tools). A call names capabilities, never the tool names of one agent.
 _Avoid_: tools (for the access of a call)
 
+**Skill-Skript** (`skill script`):
+A Python file in the `scripts/` folder of a skill (for example `math_verify.py` of `solve-math-rigorously`). An **Agent** runs it only through the app tool `run_skill_script`, and the app starts it in its own sandbox (ADR-029).
+_Avoid_: maths shell, Bash
+
 **Limit** (`limit`):
 An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`.
 _Avoid_: quota, rate limit (in app texts)

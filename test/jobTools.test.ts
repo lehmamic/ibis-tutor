@@ -61,9 +61,14 @@ test("a job's Claude finds library templates and cannot draw without the window,
 
   assert.deepEqual(
     (await client.listTools()).tools.map((t) => t.name).sort(),
-    ['draw_representation', 'find_representations'],
-    'a job sees only its two tools',
+    ['draw_representation', 'find_representations', 'run_skill_script'],
+    'a job sees only the library tools and the skill scripts',
   );
+  const script = await call('run_skill_script', { skill: 'solve-math-rigorously', script: 'math_verify.py', args: [] });
+  assert.equal(script.error, true);
+  assert.match(script.text, /not available/, 'without a ready Python the scripts say so');
+  const outside = await call('run_skill_script', { skill: '..', script: 'math_verify.py' });
+  assert.equal(outside.error, true);
   const found = await call('find_representations', { words: ['zahlenstrahl'] });
   assert.equal(found.error, false);
   assert.match(found.text, /rt-line/);

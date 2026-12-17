@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
 import { AVATAR_TIME_LIMIT_SECONDS } from '../../../shared/views/setup.ts';
-import type { AgentReply, AgentTask } from '../../application/abstractions/IAgent.ts';
+import type { AgentReply, AgentTask, AppToolName } from '../../application/abstractions/IAgent.ts';
 import type { JobListener, MaterialPrompt, SheetToRead } from '../../application/abstractions/IAgentWork.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 
@@ -215,15 +215,17 @@ const APP_TOOLS = { url: 'http://127.0.0.1/mcp', token: 'job-token', tools: ['fi
 
 function withJobTools(answer: (task: AgentTask) => Promise<AgentReply>) {
   const opened: string[] = [];
+  const toolLists: (readonly AppToolName[] | undefined)[] = [];
   const agent = new FakeAgent(answer);
   const tools = {
-    openJob: async (kidId: string, jobId: string) => {
+    openJob: async (kidId: string, jobId: string, list?: readonly AppToolName[]) => {
       opened.push(`open ${kidId} ${jobId}`);
-      return { appTools: APP_TOOLS, close: () => opened.push('close') };
+      toolLists.push(list);
+      return { appTools: { ...APP_TOOLS, tools: list ?? APP_TOOLS.tools }, close: () => opened.push('close') };
     },
   };
   const work = new AgentWork({ agent, logger: new MemoryLogger(), tools });
-  return { work, opened, asked: agent.asked };
+  return { work, opened, toolLists, asked: agent.asked };
 }
 
 test('a material job reaches the library tools only during its agent call, also when the call fails', async () => {
@@ -240,6 +242,44 @@ test('a material job reaches the library tools only during its agent call, also 
     failed.work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listening().listener),
   );
   assert.deepEqual(failed.opened, [`open ${kid} job-1`, 'close']);
+});
+
+test('exercises, a diagnosis and a worksheet check reach the skill scripts in an episode of their own, closed after the call', async () => {
+  const kid = 'kim-scripts';
+  await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
+  const { work, opened, toolLists, asked } = withJobTools(async () => ({ ok: true, text: '{}' }));
+  const { listener } = listening();
+  await work.makeExercises(kid, exercises(), listener);
+  await work.diagnoseSheet(kid, { order: diagnosisOrder, sheetId: 'ws-1', tasks: [] }, listener);
+  await work.readWorksheet(
+    kid,
+    {
+      checked: false,
+      order: worksheetCheckOrder,
+      sheetId: 'ws-1',
+      code: 'A',
+      title: 'Blatt',
+      scans: ['ws-1-scan.jpg'],
+      tasks: [],
+    },
+    listener,
+  );
+  assert.equal(opened.length, 6);
+  assert.deepEqual(
+    opened.filter((_, i) => i % 2 === 1),
+    ['close', 'close', 'close'],
+  );
+  const jobIds = opened.filter((_, i) => i % 2 === 0).map((line) => line.split(' ')[2]);
+  assert.equal(new Set(jobIds).size, 3, 'each call gets its own episode');
+  assert.deepEqual(toolLists, [[], [], []], 'no library tools, only the scripts');
+  assert.deepEqual(
+    asked.map((task) => [task.kind, task.access?.skillScripts, task.access?.appTools?.tools]),
+    [
+      ['exercises', true, []],
+      ['sheetDiagnosis', true, []],
+      ['worksheetCheck', true, []],
+    ],
+  );
 });
 
 test('a revision sends the template, the crop and the photo, with the library tools', async () => {

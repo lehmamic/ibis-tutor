@@ -97,12 +97,16 @@ export class IbisSessions implements IIbisSessions {
   }
 
   // Why the token ends with the call: a job that is over reaches no tool.
-  async openJob(kidId: string, jobId: string): Promise<{ appTools: AppToolAccess; close: () => void }> {
+  async openJob(
+    kidId: string,
+    jobId: string,
+    tools: readonly AppToolName[] = JOB_TOOLS,
+  ): Promise<{ appTools: AppToolAccess; close: () => void }> {
     await this.#server.start();
     const episode = new JobEpisode(kidId, jobId);
     this.#server.add(episode);
     return {
-      appTools: { ...this.#server.appTools(episode), tools: JOB_TOOLS },
+      appTools: { ...this.#server.appTools(episode), tools },
       close: () => this.#server.remove(episode),
     };
   }

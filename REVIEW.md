@@ -15,7 +15,7 @@ Security (`docs/architecture.md`, "Security"):
 - The renderer reaches the main process by any way other than `window.ibis` (`src/preload/index.ts`).
 - Input reaches the main process unchecked: IDs, file names, avatars, SVG from Claude (`safeSvg` in `src/main/domain/svg.ts`).
 - A parent action (add a child, approval, settings) that does not go through the parents' check in `src/main/application/behaviors/AuthorizationBehavior.ts`.
-- Claude gets `Bash` without the sandbox rules of `src/main/infrastructure/agents/claude/mathShell.ts`, or a Claude call runs without `--setting-sources project` and `--strict-mcp-config`.
+- An agent gets a shell (`Bash`), a skill script runs outside the sandbox of `src/main/infrastructure/skills/SandboxSkillScripts.ts` (ADR-029), or a Claude call runs without `--setting-sources project` and `--strict-mcp-config`.
 - A Claude call other than the source-search job gets `WebSearch` or `WebFetch`, a search prompt carries data about the child, or a view shows the child the address or content of a find before the parents approved it (ADR-021).
 - Secrets, or private details from school notebooks, in code, tests or fixtures.
 

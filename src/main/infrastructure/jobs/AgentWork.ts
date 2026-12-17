@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import type {
   AgentReply,
   AgentTask,
   AppToolAccess,
+  AppToolName,
   IAgent,
 } from '../../application/abstractions/IAgent.ts';
 import type {
@@ -37,7 +39,11 @@ import { CHECK_TIME_MS, materialTime, NO_FILE_TIME_MS } from './pdfPages.ts';
 
 export type JobToolAccess = { appTools: AppToolAccess; close: () => void };
 
-export type JobTools = { openJob(kidId: string, jobId: string): Promise<JobToolAccess> };
+export type JobTools = {
+  openJob(kidId: string, jobId: string, tools?: readonly AppToolName[]): Promise<JobToolAccess>;
+};
+
+const SCRIPTS_ONLY: readonly AppToolName[] = [];
 
 export type AgentWorkDeps = {
   agent: IAgent;
@@ -108,13 +114,23 @@ export class AgentWork implements IAgentWork {
   }
 
   // Why the tools only during the call: the job token must not outlive the job's agent process.
-  async #withTools<T>(kidId: string, job: Job, ask: (appTools: AppToolAccess | undefined) => Promise<T>): Promise<T> {
-    const access = await this.deps.tools?.openJob(kidId, job.id);
+  async #withTools<T>(
+    kidId: string,
+    job: Pick<Job, 'id'>,
+    ask: (appTools: AppToolAccess | undefined) => Promise<T>,
+    tools?: readonly AppToolName[],
+  ): Promise<T> {
+    const access = await this.deps.tools?.openJob(kidId, job.id, tools);
     try {
       return await ask(access?.appTools);
     } finally {
       access?.close();
     }
+  }
+
+  // Why an episode of its own: the skill scripts run through the app tool, which needs a live token.
+  #withScripts<T>(kidId: string, ask: (appTools: AppToolAccess | undefined) => Promise<T>): Promise<T> {
+    return this.#withTools(kidId, { id: randomUUID() }, ask, SCRIPTS_ONLY);
   }
 
   readMaterial(kidId: string, job: Job, material: MaterialPrompt, listener: JobListener): Promise<MaterialAnswer> {
@@ -217,22 +233,26 @@ export class AgentWork implements IAgentWork {
     });
   }
 
-  async makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<AgentData> {
+  makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<AgentData> {
     const { age: _age, order, ...prompt } = exercises;
-    const answer = await this.deps.agent.ask({
-      kind: 'exercises',
-      instructions: order(this.deps.agent.wording),
-      prompt: JSON.stringify(prompt),
-      folder: kidFolder(kidId),
-      access: SKILLS_ACCESS,
-      timeLimitMs: NO_FILE_TIME_MS,
-      ...listen(listener),
+    return this.#withScripts(kidId, async (appTools) => {
+      const answer = await this.deps.agent.ask({
+        kind: 'exercises',
+        instructions: order(this.deps.agent.wording),
+        prompt: JSON.stringify(prompt),
+        folder: kidFolder(kidId),
+        access: withAppTools(SKILLS_ACCESS, appTools),
+        timeLimitMs: NO_FILE_TIME_MS,
+        ...listen(listener),
+      });
+      return parsed(answer, UNREADABLE_RESULT);
     });
-    return parsed(answer, UNREADABLE_RESULT);
   }
 
-  async readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<AgentData> {
-    return parsed(await readScan(kidId, sheet, this.deps.agent, listen(listener)), UNREADABLE_PHOTO);
+  readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<AgentData> {
+    return this.#withScripts(kidId, async (appTools) =>
+      parsed(await readScan(kidId, sheet, this.deps.agent, listen(listener), appTools), UNREADABLE_PHOTO),
+    );
   }
 
   // Why an empty folder of its own: the search reads the internet, so its working folder holds nothing of the kid.
@@ -257,16 +277,18 @@ export class AgentWork implements IAgentWork {
     }
   }
 
-  async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<AgentData> {
-    const answer = await this.deps.agent.ask({
-      kind: 'sheetDiagnosis',
-      instructions: sheet.order(this.deps.agent.wording),
-      prompt: JSON.stringify({ tasks: sheet.tasks }),
-      folder: kidFolder(kidId),
-      access: SKILLS_ACCESS,
-      timeLimitMs: CHECK_TIME_MS,
-      ...listen(listener),
+  diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<AgentData> {
+    return this.#withScripts(kidId, async (appTools) => {
+      const answer = await this.deps.agent.ask({
+        kind: 'sheetDiagnosis',
+        instructions: sheet.order(this.deps.agent.wording),
+        prompt: JSON.stringify({ tasks: sheet.tasks }),
+        folder: kidFolder(kidId),
+        access: withAppTools(SKILLS_ACCESS, appTools),
+        timeLimitMs: CHECK_TIME_MS,
+        ...listen(listener),
+      });
+      return parsed(answer, UNREADABLE_RESULT);
     });
-    return parsed(answer, UNREADABLE_RESULT);
   }
 }
