@@ -502,7 +502,7 @@ Shipped migrations are never changed.
 
 | Folder | Content |
 |---|---|
-| `src/main/` | Electron main process in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`infrastructure/setup/`) and starting it, Ibis: conversations and MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), exams, plans and worksheets. `index.ts` only plugs Electron in and opens the window. |
+| `src/main/` | Electron main process in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`infrastructure/setup/`) and starting it, Ibis: conversations (`application/conversation/`), MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), exams, plans and worksheets. `index.ts` only plugs Electron in and opens the window. |
 | `src/preload/` | Preload: the only functions the renderer may call |
 | `src/renderer/` | Renderer in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
 | `src/shared/contracts/`, `src/shared/views/` | What the window and the main process agree on (inputs, settings values, dates) and what the window shows (TypeScript types; rules live in the main process) |

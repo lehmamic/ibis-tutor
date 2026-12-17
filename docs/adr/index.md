@@ -31,3 +31,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-023](023-representation-library.md) | Representation templates live in one shared library with versions, and Claude reuses, checks and revises them | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-024](024-lessons-are-blocks-written-by-a-job.md) | Lessons are app blocks, written ahead by a job from approved sources, and recommended by an app rule | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-025](025-reference-sheets-grow-per-topic.md) | One reference sheet per topic, extended by a job with every lesson and kept in versions | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-026](026-conversation-and-agent-orders-are-application.md) | Conversation control and agent orders are application, the infrastructure only transports | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

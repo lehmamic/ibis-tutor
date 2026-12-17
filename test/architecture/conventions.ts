@@ -740,3 +740,69 @@ export function checkMcpToolsTested(mainDir: string, testDir: string): string[] 
       );
   });
 }
+
+// Why: infrastructure only transports, stores and starts processes; what the agent is told and the rules of the app
+// live in application and domain, so a second agent adapter never has to copy them (ADR-026).
+export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
+  'infrastructure/claude/claude.ts': 'errors of the Claude process for the parents (not installed, does not start)',
+  'infrastructure/jobs/ClaudeWork.ts': 'errors when a file is gone or an answer cannot be read',
+  'infrastructure/worksheets/worksheetCheck.ts': 'the error when the photo of a sheet is gone',
+  'infrastructure/persistence/location.ts': 'errors when the data folder is moved',
+  'infrastructure/electron/appMenu.ts': 'labels of the native menu',
+  'infrastructure/electron/ElectronShell.ts': 'the button label of the native folder dialog',
+  'infrastructure/worksheets/worksheetHtml.ts':
+    'print labels of the worksheet the view does not choose (Name, Datum, Lösungen)',
+  'infrastructure/setup/tools.ts': 'follow-up CA 26: the setup steps and their messages move to the application',
+  'infrastructure/setup/toolsEngine.ts': 'follow-up CA 26: the text of the setup terminal window',
+  'infrastructure/updates/updates.ts': 'follow-up CA 26: the update messages move to the application',
+};
+
+export const SAME_VALUES: Record<string, string> = {
+  'infrastructure/content/JsonContentRepository.ts': 'the file names words.json and tasks.json, not the limit kinds',
+};
+
+const ORDER_NAME = /\bexport\s+(?:const|function)\s+(\w*(?:_INSTRUCTIONS|_PROMPT|Instructions|Prompt|_RULE))\b/g;
+const ORDER_TEXT = /\b(?:you are ibis|use the skill|load the skill|answer with json|the kid\b)/i;
+const GERMAN_TEXT = /[äöüÄÖÜ]|\b(?:nicht|ist|du|dein|bitte|Kind|gibt es|schon)\b/;
+const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+const DOMAIN_LIST = /\bexport\s+const\s+(\w+)\s*=\s*\[([^\]]*)\]\s*as\s+const/g;
+const LIST_LITERAL = /\[\s*((?:'[^'\n]*'\s*,\s*)+'[^'\n]*'\s*,?\s*)\]/g;
+
+const stringsOf = (list: string) => [...list.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]);
+const sameSet = (a: string[], b: string[]) =>
+  a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
+const withoutComments = (source: string) => source.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+function domainLists(mainDir: string): { name: string; file: string; values: string[] }[] {
+  return tsFiles(path.join(mainDir, 'domain')).flatMap((file) =>
+    [...fs.readFileSync(path.join(mainDir, 'domain', file), 'utf8').matchAll(DOMAIN_LIST)]
+      .map((m) => ({ name: m[1], file: 'domain/' + file, values: stringsOf(m[2]) }))
+      .filter((list) => list.values.length > 1),
+  );
+}
+
+export function checkInfrastructureHoldsNoOrders(
+  mainDir: string,
+  allowed = INFRASTRUCTURE_TEXTS,
+  sameValues = SAME_VALUES,
+): string[] {
+  const lists = domainLists(mainDir);
+  return tsFiles(mainDir)
+    .filter((file) => file.startsWith('infrastructure/') && !file.startsWith('infrastructure/persistence/migrations/'))
+    .flatMap((file) => {
+      const source = withoutComments(fs.readFileSync(path.join(mainDir, file), 'utf8'));
+      const texts = [...source.matchAll(STRING_LITERAL)].map((m) => m[0]);
+      const found: string[] = [];
+      for (const [, name] of source.matchAll(ORDER_NAME))
+        found.push(`${file}: defines ${name}; an order to the agent lives in its use case in the application`);
+      if (texts.some((t) => ORDER_TEXT.test(t)))
+        found.push(`${file}: holds order text for the agent; build it in the use case and render it with the wording`);
+      if (!allowed[file] && texts.some((t) => GERMAN_TEXT.test(t)))
+        found.push(`${file}: holds text for the kid; it comes from the application or domain`);
+      for (const [, list] of source.matchAll(LIST_LITERAL)) {
+        const copy = lists.find((l) => sameSet(l.values, stringsOf(list)));
+        if (copy && !sameValues[file]) found.push(`${file}: copies ${copy.name} of ${copy.file}; import it`);
+      }
+      return found;
+    });
+}

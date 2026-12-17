@@ -232,3 +232,19 @@ A sign the child gets once for something it learned, such as «10 Wörter sicher
 **Schwierigkeit** (`difficulty`):
 How hard one task is, 1 to 5, shown as dots.
 _Avoid_: Stufe
+
+## How Ibis talks
+
+**Gespräch** (`conversation`):
+The module of the app that runs Ibis' talks and practices (`application/conversation/`): when a talk starts, ends after 30 turns or 15 quiet minutes, writes its **Journal** note, is warmed up during a practice, and which events it hands over. It reaches the agent only through a port.
+_Avoid_: Session, Chat
+
+**Episode** (`episode`):
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call.
+
+**Auftrag** (`agent order`):
+What one use case tells the agent: its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.
+_Avoid_: Prompt (in code only for the data sent with it)
+
+**Formulierung** (`agent wording`):
+How one agent names a skill and asks for an answer format, such as `ibis:material` and «Answer with JSON only» for Claude. It turns an **Auftrag** into the text one agent reads.

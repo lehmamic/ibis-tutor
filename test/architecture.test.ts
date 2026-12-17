@@ -33,6 +33,7 @@ import {
   participantOrder,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
+import { checkInfrastructureHoldsNoOrders, INFRASTRUCTURE_TEXTS, SAME_VALUES } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
   applyExceptions,
@@ -960,6 +961,39 @@ test('the format lock catches a changed shape, a missing file and a new migratio
       'lock.json',
     ),
     [],
+  );
+  done();
+});
+
+test('infrastructure holds no agent orders, no text for the kid and no copy of a domain list', () => {
+  const main = path.join(ROOT, 'src', 'main');
+  assert.deepEqual(checkInfrastructureHoldsNoOrders(main), []);
+  for (const file of [...Object.keys(INFRASTRUCTURE_TEXTS), ...Object.keys(SAME_VALUES)])
+    assert.ok(fs.existsSync(path.join(main, file)), `${file} is listed as an exception but does not exist`);
+});
+
+test('the order check catches an order, a text for the kid and a copied domain list, and lets the listed files pass', () => {
+  const { dir, put, done } = tempTree('ibis-orders-');
+  put('domain/topics/types.ts', "export const LEVELS = ['known', 'unsure', 'new'] as const;\n");
+  put(
+    'infrastructure/jobs/prompts.ts',
+    "export const LESSON_INSTRUCTIONS = 'You write one lesson. Use the skill lesson.';\n",
+  );
+  put('infrastructure/ibis/talk.ts', 'const greet = `[app] Greet the kid in one sentence.`;\n');
+  put('infrastructure/ibis/pause.ts', "const PAUSE = 'Ibis kann gerade nicht antworten.';\n");
+  put('infrastructure/persistence/normalize.ts', "const RATINGS = new Set(['new', 'known', 'unsure']);\n");
+  put('infrastructure/electron/menu.ts', "const label = 'Über Ibis Tutor';\n");
+  put('infrastructure/persistence/migrations/009-x.ts', "const old = 'Kind nicht gefunden';\n");
+  put('infrastructure/claude/claude.ts', "// Why: the kid never sees this.\nconst ok = 'ready';\n");
+  assert.deepEqual(
+    checkInfrastructureHoldsNoOrders(dir, { 'infrastructure/electron/menu.ts': 'menu labels' }, {}).sort(),
+    [
+      'infrastructure/ibis/pause.ts: holds text for the kid; it comes from the application or domain',
+      'infrastructure/ibis/talk.ts: holds order text for the agent; build it in the use case and render it with the wording',
+      'infrastructure/jobs/prompts.ts: defines LESSON_INSTRUCTIONS; an order to the agent lives in its use case in the application',
+      'infrastructure/jobs/prompts.ts: holds order text for the agent; build it in the use case and render it with the wording',
+      'infrastructure/persistence/normalize.ts: copies LEVELS of domain/topics/types.ts; import it',
+    ],
   );
   done();
 });
