@@ -126,6 +126,7 @@ export type JobActionsView = {
   withdrawFailed: boolean;
   waitsForParents: boolean;
   openForParents: boolean;
+  attention: boolean;
   notice: boolean;
   withdraw: boolean;
 };

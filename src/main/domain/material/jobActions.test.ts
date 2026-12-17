@@ -16,6 +16,7 @@ test('a waiting job is approved by the parents, or tried again in the adults mod
     withdrawFailed: false,
     waitsForParents: true,
     openForParents: true,
+    attention: true,
     notice: false,
     withdraw: false,
   });
@@ -75,4 +76,16 @@ test('a sheet version the app showed directly waits in the inbox until the paren
   assert.deepEqual([shown.notice, shown.withdraw, shown.openForParents], [true, true, true]);
   const seen = jobActions({ kind: 'reference', status: 'approved', reference: { ...reference, noticed: true } }, false);
   assert.deepEqual([seen.notice, seen.withdraw, seen.openForParents], [false, false, false]);
+});
+
+test('a job needs attention while it runs, waits, failed or was shown unseen; a sheet check too', () => {
+  for (const status of ['running', 'waiting', 'failed'] as const)
+    assert.equal(jobActions({ status, materialId: 'm-1' }, false).attention, true);
+  assert.equal(jobActions({ kind: 'worksheet-check', status: 'running' }, false).attention, true);
+  const unseen = { kind: 'lesson' as const, status: 'approved' as const };
+  assert.equal(jobActions({ ...unseen, lesson: { request: lessonRequest, noticed: false } }, false).attention, true);
+  assert.equal(jobActions({ ...unseen, lesson: { request: lessonRequest, noticed: true } }, false).attention, false);
+  assert.equal(jobActions({ status: 'approved', materialId: 'm-1' }, false).attention, false);
+  assert.equal(jobActions({ status: 'approved', materialId: 'm-1' }, true).attention, false);
+  assert.equal(jobActions({ status: 'rejected', materialId: 'm-1' }, false).attention, false);
 });
