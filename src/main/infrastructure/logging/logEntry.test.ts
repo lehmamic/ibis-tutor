@@ -134,10 +134,10 @@ test('privacy: typical entries carry no child content, no names, no home user an
 
 test('the console text is short and readable', () => {
   const record = toLogRecord(
-    { time: TIME, level: 'warn', area: 'startup', event: 'plugin.install.failed', fields: { step: 'copy files' } },
+    { time: TIME, level: 'warn', area: 'startup', event: 'skills.install.failed', fields: { step: 'copy files' } },
     redactor(),
   );
-  assert.equal(toConsoleText(record), '[startup] plugin.install.failed step="copy files"');
+  assert.equal(toConsoleText(record), '[startup] skills.install.failed step="copy files"');
 });
 
 test('a plain notice from electron-log becomes a log record instead of failing', () => {

@@ -8,7 +8,7 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const { kidFolder } = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin, skillScriptsRoot } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
+const { installSkillStore, skillScriptsRoot } = await import(repo + '/src/main/infrastructure/agents/skillStore.ts');
 const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
 const { AgentWork } = await import(repo + '/src/main/infrastructure/jobs/AgentWork.ts');
 const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
@@ -45,13 +45,13 @@ try {
   process.exit(1);
 }
 
-await installPlugin(repo, home, VENV);
+await installSkillStore(repo, home, VENV);
 await fs.mkdir(kidFolder(KID), { recursive: true });
 const scripts = new SandboxSkillScripts({
   python: () => ({ venv: VENV, readable: [VENV, base] }),
   skillsRoot: skillScriptsRoot,
 });
-check(scripts.available(), 'the scripts are available with the app Python and the installed plugin');
+check(scripts.available(), 'the scripts are available with the app Python and the installed skill store');
 
 const mediator = createMediator([register(RunSkillScriptQuery, new RunSkillScriptQueryHandler({ scripts }))], []);
 const server = new IbisServer((mcp, session) => registerSkillTools(mcp, session, mediator));

@@ -6,7 +6,7 @@ export type ClaudeTool =
 
 export type PythonTool =
   | { state: 'checking' }
-  // Why: the scripts run only in the macOS sandbox (ADR-028).
+  // Why: the scripts run only in the macOS sandbox (ADR-029).
   | { state: 'unsupported' }
   | { state: 'missing'; xcode: boolean }
   | { state: 'noPackages'; version: string; update?: boolean }

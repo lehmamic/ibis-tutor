@@ -32,7 +32,7 @@ test('reads, skills and the start of a text become activities, in order', () => 
       toolResult('t1'),
       toolUse('t2', 'Read', { file_path: 'material/b.pdf' }),
       toolResult('t2', true),
-      toolUse('t3', 'Skill', { skill: 'ibis:solve-math-rigorously' }),
+      toolUse('t3', 'Skill', { skill: 'solve-math-rigorously' }),
       { type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text' } } },
     ]),
     [
@@ -40,7 +40,7 @@ test('reads, skills and the start of a text become activities, in order', () => 
       { type: 'readDone', file: '123~seite.jpg' },
       { type: 'read', file: 'b.pdf' },
       { type: 'readFailed', file: 'b.pdf' },
-      { type: 'skill', name: 'ibis:solve-math-rigorously' },
+      { type: 'skill', name: 'solve-math-rigorously' },
       { type: 'answer' },
     ],
   );

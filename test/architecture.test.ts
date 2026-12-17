@@ -807,7 +807,7 @@ test('the silent catch check catches a swallowed error and lets logged ones and 
   put(
     'presentation/compositionRoot.ts',
     [
-      'await installPlugin(root).catch(() => {});',
+      'await installSkills(root).catch(() => {});',
       'await toJournal(kidId).catch(() => 0);',
       'try { a(); } catch {}',
       '',

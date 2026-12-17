@@ -209,7 +209,7 @@ export function createTools(
             : { state: 'ready', version: '3.9.6' },
       );
     }
-    // Why: the scripts run only in the macOS sandbox (ADR-028).
+    // Why: the scripts run only in the macOS sandbox (ADR-029).
     if (engine.platform !== 'darwin') return result({ state: 'unsupported' });
     if (!(await py.requirements()).length) return result({ state: 'unsupported' });
     const venv = await engine.run(path.join(py.venv, 'bin', 'python3'), ['-c', ABOUT_PYTHON], CHECK_TIMEOUT_MS);

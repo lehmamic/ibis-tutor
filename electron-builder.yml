@@ -5,14 +5,14 @@ directories:
   output: release
 files:
   - out/**/*
-  - claude-plugin/**/*
+  - skills/**/*
   - .agents/skills/**/*
   - '!.agents/skills/*/.venv/**'
   - resources/icon.png
   - package.json
 asarUnpack:
   # Why: the skills are copied into the data folder at start; plain files copy like in development.
-  - claude-plugin/**/*
+  - skills/**/*
   - .agents/skills/**/*
 mac:
   target:

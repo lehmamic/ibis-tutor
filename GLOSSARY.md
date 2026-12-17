@@ -258,7 +258,7 @@ What an **Agent**'s adapter can do (`AgentCapabilities`: one-shot JSON, several 
 _Avoid_: tools (for the access of a call)
 
 **Skill-Skript** (`skill script`):
-A Python file in the `scripts/` folder of a skill (for example `math_verify.py` of `solve-math-rigorously`). An **Agent** runs it only through the app tool `run_skill_script`, and the app starts it in its own sandbox (ADR-028).
+A Python file in the `scripts/` folder of a skill (for example `math_verify.py` of `solve-math-rigorously`). An **Agent** runs it only through the app tool `run_skill_script`, and the app starts it in its own sandbox (ADR-029).
 _Avoid_: maths shell, Bash
 
 **Limit** (`limit`):
@@ -279,4 +279,4 @@ What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as th
 _Avoid_: Prompt (in code only for the data sent with it)
 
 **Formulierung** (`agent wording`):
-How one agent names a skill and asks for an answer format, such as `ibis:material` and «Answer with JSON only» for Claude. It turns an **Auftrag** into the text one agent reads.
+How one agent names a skill and asks for an answer format, such as the skill name `material` and «Answer with JSON only» for Claude. It turns an **Auftrag** into the text one agent reads.

@@ -114,15 +114,15 @@ test('data folder: copy the data, check it, and remember the new folder', async 
   await write(path.join(from, 'version.json'), { format: 2 });
   await write(path.join(from, 'kids/kim/profile.json'), { id: 'kim', nickname: 'Kim' });
   await write(path.join(from, 'kids/kim/material/photo.png'), 'png-bytes');
-  await write(path.join(from, 'claude-plugin/skills/x/SKILL.md'), 'x');
+  await write(path.join(from, 'agent-skills/.agents/skills/x/SKILL.md'), 'x');
   // Why: a link that some drives cannot hold.
-  await fs.symlink(path.join(dir, 'python'), path.join(from, 'claude-plugin/skills/x/.venv'));
+  await fs.symlink(path.join(dir, 'python'), path.join(from, 'agent-skills/.agents/skills/x/.venv'));
   const file = path.join(dir, 'config/location.json');
 
   const target = await location.changeHome(from, path.join(dir, 'new'), 'copy', file);
   assert.equal(target, path.join(dir, 'new'));
   assert.equal(
-    await exists(path.join(target, 'claude-plugin')),
+    await exists(path.join(target, 'agent-skills')),
     false,
     'the skills are made again at start, not copied',
   );

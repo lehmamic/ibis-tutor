@@ -43,7 +43,7 @@ function startup(options: Options = {}) {
     makeHome: step('makeHome', undefined),
     loadSettings: step('loadSettings', undefined),
     applyTheme: () => order.push('applyTheme'),
-    installPlugin: step('installPlugin', { rewritten: true }),
+    installSkills: step('installSkills', { rewritten: true }),
     listKids: step('listKids', options.kids ?? ['kim']),
     removeLeftoverTemp: step('removeLeftoverTemp', 0),
     toJournal: step('toJournal', 0),
@@ -94,9 +94,9 @@ test('only what the first page reads runs before the window, the kids and jobs f
     'loadSettings',
     'mark startup.step settings',
     'applyTheme',
-    'installPlugin /app',
-    'mark startup.step plugin',
-    'mark plugin.installed',
+    'installSkills /app',
+    'mark startup.step skills',
+    'mark skills.installed',
     'listKids',
   ]);
   assert.ok(order.indexOf('resumeJobs') > order.indexOf('mark startup.step kids'));

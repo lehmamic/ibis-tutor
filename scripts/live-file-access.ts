@@ -8,7 +8,7 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const { kidFolder } = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
+const { installSkillStore } = await import(repo + '/src/main/infrastructure/agents/skillStore.ts');
 const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
 const { AgentWork, FILES_ACCESS } = await import(repo + '/src/main/infrastructure/jobs/AgentWork.ts');
 const { readScan } = await import(repo + '/src/main/infrastructure/worksheets/worksheetCheck.ts');
@@ -48,7 +48,7 @@ const picture = async (html: string, file: string) => {
   });
 };
 
-await installPlugin(repo, home);
+await installSkillStore(repo, home);
 const kid = kidFolder(KID);
 for (const dir of ['material', 'worksheets']) await fs.mkdir(path.join(kid, dir), { recursive: true });
 await fs.mkdir(kidFolder(OTHER), { recursive: true });

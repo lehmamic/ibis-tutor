@@ -1,6 +1,6 @@
 import type { AgentAccess, AppToolAccess, AppToolName } from '../../../application/abstractions/IAgent.ts';
 import { scratchFolder } from '../../skills/scratch.ts';
-import { pluginDir } from './plugin.ts';
+import { skillStoreDir } from '../skillStore.ts';
 
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'LS', 'Bash'];
@@ -12,7 +12,7 @@ const SHELL = 'Bash';
 export const WEB_WITH_FILES = 'A call with web tools must not reach files or a shell.';
 export const FILE_TOOLS_ALLOWED =
   'File tools are never pre-allowed; a call reads only its folder and its --add-dir folders.';
-export const NO_SHELL = 'No call gets a shell; skill scripts run through the app tool run_skill_script (ADR-028).';
+export const NO_SHELL = 'No call gets a shell; skill scripts run through the app tool run_skill_script (ADR-029).';
 
 const toolName = (rule: string) => rule.replace(/\(.*$/, '');
 const isFileTool = (rule: string) => FILE_TOOLS.includes(toolName(rule));
@@ -96,7 +96,7 @@ export function commonArgs(
   instructions: string,
   scripts = false,
 ): string[] {
-  const plugin = pluginDir();
+  const store = skillStoreDir();
   const web = guardWeb(tools, allowed);
   guardFiles(allowed);
   guardShell(tools);
@@ -113,7 +113,7 @@ export function commonArgs(
     'project',
     '--settings',
     JSON.stringify({ disableAllHooks: true }),
-    ...(plugin ? ['--plugin-dir', plugin, '--add-dir', plugin] : []),
+    ...(store ? ['--add-dir', store] : []),
   ];
 }
 

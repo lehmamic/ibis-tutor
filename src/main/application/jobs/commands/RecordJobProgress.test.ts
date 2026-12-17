@@ -17,7 +17,7 @@ test('a step of a running job is saved, a step that changes nothing or a job tha
   await w.mediator.send(StartJobRunCommand, { kidId: KID, jobId: 'job-1' });
   assert.equal(await step({ type: 'files', files: ['a.jpg', 'b.jpg'], pages: 2 }), true);
   assert.equal(await step({ type: 'read', file: 'a.jpg' }), true);
-  assert.equal(await step({ type: 'skill', name: 'ibis:material' }), false);
+  assert.equal(await step({ type: 'skill', name: 'material' }), false);
   assert.deepEqual([w.job().run?.step, w.job().run?.files.map((f) => f.state)], ['reading', ['reading', 'waiting']]);
   assert.equal(await step({ type: 'answer' }, 'job-9'), false);
   assert.deepEqual(w.raised(), []);
@@ -28,7 +28,7 @@ const EVERY_ACTIVITY: Record<JobActivity['type'], JobActivity> = {
   read: { type: 'read', file: 'a.jpg' },
   readDone: { type: 'readDone', file: 'a.jpg' },
   readFailed: { type: 'readFailed', file: 'a.jpg' },
-  skill: { type: 'skill', name: 'ibis:representations' },
+  skill: { type: 'skill', name: 'representations' },
   drawing: { type: 'drawing' },
   answer: { type: 'answer' },
 };

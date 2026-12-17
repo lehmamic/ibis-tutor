@@ -623,7 +623,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | One mission per subject; the frame is not stored twice | ADR-012 | Other test | `application/workspace/commands/SetMission.test.ts` and its neighbours |
 | Figures are templates of safe blocks; no free SVG from Claude | ADR-015 | Other test | `domain/representations/*.test.ts`, `test/representationExamples.test.ts` |
 | A maths task or variant from Claude without a valid `check` is refused | ADR-019 | Other test | `domain/content/mathContent.test.ts`, `domain/content/variant.test.ts`, `domain/material/cleanResult.test.ts` |
-| Maths follows `ibis:solve-math-rigorously`; the source gives the method | ADR-019 | Review, skill evals | `claude-plugin/skills/*/evals/evals.json` |
+| Maths follows `solve-math-rigorously`; the source gives the method | ADR-019 | Review, skill evals | `skills/*/evals/evals.json` |
 | A model only shows something: no answer fields | ADR-015, ADR-019 | Other test | `domain/representations/modelScene.test.ts`, `test/representationExamples.test.ts` |
 | Recording a diagnosis in a practice raises no event | ADR-020 | Other test | `test/writingHandlersRaiseEvents.test.ts` (`IBIS_STEPS`, `SILENT_BECAUSE`) |
 
@@ -649,7 +649,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The window reaches the main process only through `window.ibis`; input is checked | [Security](#security) | Architecture test (`renderer-contracts-only`), Review (new input) | `REVIEW.md` |
 | Parent actions need the password | [Parents' lock](#parents-lock) | Other test, Review (new actions) | `application/behaviors/AuthorizationBehavior.test.ts`, `REVIEW.md` |
 | Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`; no call gets `Bash` | `AGENTS.md` "Claude integration" | Other test (`NO_SHELL`), Review (new calls) | `infrastructure/agents/claude/claudeArgs.test.ts`, `REVIEW.md` |
-| Skill scripts run only through `run_skill_script`, as a `.py` file directly in `scripts/`, in `sandbox-exec` without network, writing only in the scratch folder | [ADR-028](adr/028-skill-scripts-run-in-the-apps-sandbox.md) | Other test | `infrastructure/skills/scriptPath.test.ts`, `infrastructure/skills/SandboxSkillScripts.test.ts`, `application/skills/queries/RunSkillScript.test.ts` |
+| Skill scripts run only through `run_skill_script`, as a `.py` file directly in `scripts/`, in `sandbox-exec` without network, writing only in the scratch folder | [ADR-029](adr/029-skill-scripts-run-in-the-apps-sandbox.md) | Other test | `infrastructure/skills/scriptPath.test.ts`, `infrastructure/skills/SandboxSkillScripts.test.ts`, `application/skills/queries/RunSkillScript.test.ts` |
 | Only the source-search job has web tools, never with file tools, a shell, an MCP tool or the child's folder; its prompt holds no child data | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test | `infrastructure/agents/claude/claudeArgs.test.ts` (`commonArgs`), `infrastructure/jobs/AgentWork.test.ts`, `application/sources/queries/GetSourceSearchPrompt.test.ts` |
 | A lesson holds only app blocks from approved sources of its topic, every block with its source; maths blocks need a fitting check | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/cleanLesson.test.ts`, `application/lessons/queries/GetLessonPrompt.test.ts` |
 | A lesson question unlocks the next part only after a right answer, checked in the main process | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/LessonBook.test.ts`, `application/lessons/queries/GetLesson.test.ts` |
@@ -663,9 +663,9 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | Ibis' plans pass `planRules` | `AGENTS.md` "Claude integration" | Other test | `application/goals/planRules.test.ts` |
 | An exam plan has a final pass | `docs/architecture.md` "Ibis" | Other test | `application/goals/finalPass.test.ts`, `application/goals/commands/PlanGoal.test.ts` |
 | Own skills change only with `skill-creator` and evals; third-party skills are never edited by hand | `AGENTS.md` "Claude integration" | Review | `REVIEW.md` |
-| What our skills and prompts name in a third-party skill exists there; everything in it is used or left out with a reason | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts`, lists in `test/helpers/vendoredSkills.ts` |
-| Every update of a third-party skill has a row in the update log | `claude-plugin/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts` |
-| The changes while copying apply to every third-party skill | `claude-plugin/VENDORED.md` | Other test | `infrastructure/agents/claude/plugin.test.ts` |
+| What our skills and prompts name in a third-party skill exists there; everything in it is used or left out with a reason | `skills/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts`, lists in `test/helpers/vendoredSkills.ts` |
+| Every update of a third-party skill has a row in the update log | `skills/VENDORED.md` "Update" | Other test | `test/vendoredSkills.test.ts` |
+| The changes while copying apply to every third-party skill | `skills/VENDORED.md` | Other test | `infrastructure/agents/skillStore.test.ts` |
 | No `console.*` in `src/main` | [Logging](#logging) | Architecture test | `checkNoConsole` |
 | A swallowed error logs a `warn` or has a `// Why silent:` comment | [Swallowed errors](#swallowed-errors) | Architecture test (one-line forms), Review (longer `catch`) | `checkSilentCatches`, `REVIEW.md` |
 | The log holds no content, names or raw kid ids | [Privacy](#privacy) | Other test (redactor), Review (new fields) | `test/logging.test.ts`, `REVIEW.md` |
@@ -738,8 +738,8 @@ Ibis does not have one endless conversation. Every activity is a short Claude co
 
 | Episode | When | End |
 |---|---|---|
-| **talk** (`TalkEpisode.ts`, skill `ibis:companion`) | when the app opens, when the child writes to Ibis | after 15 minutes of quiet or 30 turns |
-| **practice** (`PracticeEpisode.ts`, skill `ibis:practice-session`) | an exercise or mock test on the screen | `finish_session` |
+| **talk** (`TalkEpisode.ts`, skill `companion`) | when the app opens, when the child writes to Ibis | after 15 minutes of quiet or 30 turns |
+| **practice** (`PracticeEpisode.ts`, skill `practice-session`) | an exercise or mock test on the screen | `finish_session` |
 | **Jobs** (`presentation/jobs/JobWorker.ts` drives, `infrastructure/jobs/AgentWork.ts` calls the agent through `IAgent.ask`) | read material, text material, check the scan of a sheet | one answer |
 
 The conversation reaches the agent only through ports:
@@ -794,12 +794,12 @@ When practising, Claude Code is there the whole time. The renderer decides nothi
 flowchart LR
   UI["Renderer (Tutor.tsx)<br/>Ibis speech bubbles<br/>task, input<br/>progress, stars"] -- "answer, help, question" --> PE["Main process (application/conversation/)<br/>PracticeEpisode:<br/>checks the answer itself,<br/>remembers everything,<br/>sends the view<br/>MCP server «ibis» (HTTP)"]
   PE -- "view" --> UI
-  PE -- "«[app] Answer wrong, accent»" --> CC["Claude Code<br/>skill ibis:practice-session<br/>(+ teach, maths)"]
+  PE -- "«[app] Answer wrong, accent»" --> CC["Claude Code<br/>skill practice-session<br/>(+ teach, maths)"]
   CC -- "show_task, say, finish_session …" --> PE
 ```
 
 1. «Mit Ibis» (with Ibis) on a step calls `window.ibis.practiceStart(…)`. The main process starts Claude Code and keeps it open as long as the exercise lasts (`IAgent.converse`; for Claude `startConversation` in `agents/claude/claudeConversation.ts`, format «stream-json»).
-2. Claude gets the skill `ibis:practice-session` and only the tools of the MCP server `ibis`. The server runs in the main process (`infrastructure/ibis/IbisServer.ts`), only on this computer and only with a secret key per conversation.
+2. Claude gets the skill `practice-session` and only the tools of the MCP server `ibis`. The server runs in the main process (`infrastructure/ibis/IbisServer.ts`), only on this computer and only with a secret key per conversation.
 3. Claude calls the tools (`presentation/mcp/practiceTools.ts`, each tool one request): `get_learner` (profile, subjects, exams, last exercises), `next_round` (what comes next, in order), `list_tasks`, `show_task`, `show_variant`, `say`, `show_solution` and `finish_session`. Every call changes at once what the child sees.
 4. The child answers. The main process checks the answer itself (`checkWord`, `checkNumber`) and shows «Richtig» (correct) or «Noch nicht ganz» (not quite yet) at once. Then it tells Claude what happened. Claude answers with a tip or the next task.
 5. Claude may only show approved tasks, or **variants** of them (same kind, new numbers). `cleanTask` checks variants, just like exercises from the material.
@@ -852,20 +852,20 @@ Mock test: the child chooses «Auf Papier» (on paper: a sheet in exam style) or
 Handing a sheet back:
 
 1. The sheet comes back as one photo per page.
-2. Claude only reads off what the child wrote (skill `ibis:worksheet-check`). What Claude gets to see (code, photo, numbered tasks without solutions) comes from the query `GetWorksheetCheckPrompt`.
+2. Claude only reads off what the child wrote (skill `worksheet-check`). What Claude gets to see (code, photo, numbered tasks without solutions) comes from the query `GetWorksheetCheckPrompt`.
 3. The job worker sends Claude's raw reading to the command `RecordWorksheetCheck`. It judges it with `Worksheet.read` on the sheet of its unit of work and trusts no verdict sent along.
 4. The result counts exactly like an exercise (same session, stumbling blocks, stars) and ticks off the step.
    - A free sheet ticks off the next open step with the same topic.
    - A mixed sheet first ticks off a mixed step (`stepForSheet`, rule in `domain/worksheets/pickStep.ts`).
    - If no step fits, it counts as an extra exercise.
-5. On a maths sheet with wrong answers, Claude gets a second call (skill `ibis:worksheet-check`, "Second step: diagnose"). It names the first wrong step of each wrong task with a label from `domain/practice/mathLabels.ts`.
+5. On a maths sheet with wrong answers, Claude gets a second call (skill `worksheet-check`, "Second step: diagnose"). It names the first wrong step of each wrong task with a label from `domain/practice/mathLabels.ts`.
    - The tasks come from the query `GetSheetDiagnosisPrompt`, the answer goes to the command `RecordSheetDiagnosis`. It never changes the verdict of step 3.
    - A failed diagnosis logs `job.diagnosis.failed`; the sheet stays checked.
    - After a restart the worker does not read a checked sheet again, but still diagnoses it (`WorksheetRecord.diagnosed`).
 
 ### Representations
 
-Figures in tasks are data, not code and not SVG ([ADR-015](adr/015-representations-are-data.md)). The language is described for Claude in `claude-plugin/skills/representations/references/language.md`.
+Figures in tasks are data, not code and not SVG ([ADR-015](adr/015-representations-are-data.md)). The language is described for Claude in `skills/representations/references/language.md`.
 
 ```mermaid
 flowchart LR
@@ -890,7 +890,7 @@ flowchart LR
 - A task whose template has answer blocks has kind `representation`; its `solutions` are computed (`solutionLine`).
 - A variant keeps the template and gets new `values` (`makeVariant`).
 - A task saved with the older `graphic` (free SVG) still shows it; Claude can no longer send one.
-- The pattern templates in `claude-plugin/skills/representations/references/examples/` are tested in `test/representationExamples.test.ts`.
+- The pattern templates in `skills/representations/references/examples/` are tested in `test/representationExamples.test.ts`.
 
 ### Crash safety
 
@@ -910,27 +910,28 @@ Nothing is left hanging:
 
 ### Skills
 
-- The skills are in the folder `claude-plugin/`, a Claude Code plugin called `ibis`.
-- At start the app copies them to `~/.ibis-tutor/claude-plugin/` (only when they or the app version changed, see [Startup](#startup)).
-- Every Claude call gets them with `--plugin-dir`, so nothing has to be installed on the computer.
+- Our own skills are in the folder `skills/`, the third-party skills in `.agents/skills/`.
+- At start the app copies both into the skill store `~/.ibis-tutor/agent-skills/` (only when they or the app version changed, see [Startup](#startup); [ADR-028](adr/028-skills-in-one-agent-neutral-store.md)).
+- The store holds each skill as a real folder in `.agents/skills/<name>/`; `.claude/skills` is a link to `../.agents/skills` for Claude Code.
+- Every Claude call opens the store with `--add-dir`, so nothing has to be installed on the computer. A skill is named by its folder name (`IAgentWording.skill`).
 
 | Skill | Purpose |
 |---|---|
-| `ibis:material` | read photos, PDFs and texts, recognise subject, topic and key words, make exercises from them |
-| `ibis:companion` | the tutor next door: greet, plan goals, react to results |
-| `ibis:practice-session` | lead an exercise: flow, tools, rules, test mode |
-| `ibis:worksheet-check` | read off a filled-in sheet from a photo (without grading it); in maths, find the first wrong step of the tasks the app marked wrong |
-| `ibis:teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
-| `ibis:teach-in-ibis` | how `teach` runs in Ibis: which tool stands for which file of `teach`, mission questions for a kid, explain only from sources, learning records only with evidence |
-| `ibis:solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |
-| `ibis:representations` | rebuild figures from material as templates in the representation language ([Representations](#representations)) |
+| `material` | read photos, PDFs and texts, recognise subject, topic and key words, make exercises from them |
+| `companion` | the tutor next door: greet, plan goals, react to results |
+| `practice-session` | lead an exercise: flow, tools, rules, test mode |
+| `worksheet-check` | read off a filled-in sheet from a photo (without grading it); in maths, find the first wrong step of the tasks the app marked wrong |
+| `teach` | how to learn well: recall instead of re-reading, spaced practice, just difficult enough |
+| `teach-in-ibis` | how `teach` runs in Ibis: which tool stands for which file of `teach`, mission questions for a kid, explain only from sources, learning records only with evidence |
+| `solve-math-rigorously` | solve and check maths, explain in a child-friendly way, find the first mistake |
+| `representations` | rebuild figures from material as templates in the representation language ([Representations](#representations)) |
 
-- `companion` and `practice-session` load `ibis:teach` first and `ibis:teach-in-ibis` right after it. When the two disagree, `teach-in-ibis` wins.
+- `companion` and `practice-session` load `teach` first and `teach-in-ibis` right after it. When the two disagree, `teach-in-ibis` wins.
 - `test/skillTools.test.ts` checks that every tool a skill names exists in its kind of session.
 - `teach` and `solve-math-rigorously` were written by other people (MIT licence). They lie unchanged in `.agents/skills/`.
-- Their source, the steps of an update, the update log and what the app changes when copying are in [`claude-plugin/VENDORED.md`](../claude-plugin/VENDORED.md).
+- Their source, the steps of an update, the update log and what the app changes when copying are in [`skills/VENDORED.md`](../skills/VENDORED.md).
 - `test/vendoredSkills.test.ts` checks the other direction: every mode, playbook, script and file our skills name exists in the third-party skill, and everything new there is used or left out with a reason.
-- An agent runs the Python scripts of `solve-math-rigorously` only through the Ibis tool `run_skill_script`, in the app's sandbox (`src/main/infrastructure/skills/SandboxSkillScripts.ts`, [ADR-028](adr/028-skill-scripts-run-in-the-apps-sandbox.md), README "Python for the math scripts").
+- An agent runs the Python scripts of `solve-math-rigorously` only through the Ibis tool `run_skill_script`, in the app's sandbox (`src/main/infrastructure/skills/SandboxSkillScripts.ts`, [ADR-029](adr/029-skill-scripts-run-in-the-apps-sandbox.md), README "Python for the math scripts").
 
 ## Material pipeline
 
@@ -939,7 +940,7 @@ A photo or a text becomes an exercise in eight steps.
 ```mermaid
 flowchart LR
   U["Upload<br/>(Material page)"] --> Q["UploadMaterial<br/>entry + job «running»"]
-  Q --> J["JobWorker + AgentWork<br/>Claude + ibis:material"]
+  Q --> J["JobWorker + AgentWork<br/>Claude + material"]
   J --> R["RecordJobResult<br/>cleanResult, cleanTask"]
   R --> I["Inbox"]
   I --> D["DecideJob<br/>(parents' approval)"]
@@ -956,7 +957,7 @@ flowchart LR
 3. **Queue.** The command `UploadMaterial` checks the file names and subject and topic, saves the files in `material/`, and saves the entry (`MaterialEntry`) and its job with status «running» in one unit of work (`application/material/queueMaterial.ts`).
    - Only after the save does Claude start (`JobQueued` → `StartQueuedJob` → `JobWorker.start`).
    - Claude reads all files of one material in one call.
-4. **Read.** The job worker (`presentation/jobs/JobWorker.ts`, with `infrastructure/jobs/AgentWork.ts`; for a text: the command `AddMaterialText`) starts Claude Code with a fixed job and the skill `ibis:material`.
+4. **Read.** The job worker (`presentation/jobs/JobWorker.ts`, with `infrastructure/jobs/AgentWork.ts`; for a text: the command `AddMaterialText`) starts Claude Code with a fixed job and the skill `material`.
    - Claude may only read (`Read`) and use skills.
    - It recognises subject, topic (one of the topics of the subject or a name for a new one), key words and the matching goal.
    - Before approval, subject and key words can be corrected (adults after taking it over, on the Material page).
@@ -1349,8 +1350,8 @@ Every start writes a timeline in the area `startup`. Each entry has `msSinceStar
 | `app.started` | process started |
 | `whenReady` | Electron ready |
 | `path.ready` | packaged app only: `durationMs`, `fromShell` |
-| `startup.step` | one per step of the start (`Startup.run`) with `durationMs`: `migrations`, `settings`, `plugin`, then `kids` and `claudeCheck`, which run after the window |
-| `plugin.installed` or `plugin.unchanged` | plugin check result |
+| `startup.step` | one per step of the start (`Startup.run`) with `durationMs`: `migrations`, `settings`, `skills`, then `kids` and `claudeCheck`, which run after the window |
+| `skills.installed` or `skills.unchanged` | skill store check result |
 | `window.created` | window created |
 | `window.rendered` | `ready-to-show`: first frame drawn |
 | `renderer.firstPaint`, `renderer.dataLoaded` | sent by the window through `MarkStartup` |
@@ -1381,13 +1382,13 @@ Every `claude` process the app starts is logged in one place, `infrastructure/ag
 
 ## Startup
 
-The driver `presentation/startup/Startup.ts` runs the start; `compositionRoot.ts` only builds it and hands it, as functions, the start-up housekeeping without an aggregate and the steps bound to infrastructure (`StartupHousekeeping` in `presentation/startup/Startup.ts`, for example `migrate`, `installPlugin`, `removeLeftoverTemp`, `toJournal`) (ADR-016).
+The driver `presentation/startup/Startup.ts` runs the start; `compositionRoot.ts` only builds it and hands it, as functions, the start-up housekeeping without an aggregate and the steps bound to infrastructure (`StartupHousekeeping` in `presentation/startup/Startup.ts`, for example `migrate`, `installSkills`, `removeLeftoverTemp`, `toJournal`) (ADR-016).
 
 Before the window, only what the first page reads runs:
 
 1. The migrations. Data is read only after them.
 2. The settings (the theme).
-3. The plugin check. `installPlugin` writes `claude-plugin/` again only when the app version, the skills or the venv changed, or a file is missing or changed (judged by its size and modification time). The stamp `claude-plugin/.install.json` is written last, so a copy cut off by a crash is made again.
+3. The skill store check. `installSkills` (`installSkillStore`) writes `agent-skills/` again only when the app version, the skills or the venv changed, or a file is missing or changed (judged by its size and modification time). The stamp `agent-skills/.install.json` is written last, so a copy cut off by a crash is made again.
 
 Then the window opens. `index.html` paints a calm loading screen before any script runs; React shows the same one until the kids and settings are there.
 
@@ -1411,5 +1412,5 @@ Behind the window, in parallel:
 | **next-yak** | Styling: CSS next to the component (``styled.button`…` ``), turned into a real CSS file at build time, which is why it is fast. Colours come from the **design tokens** (`theme/tokens.css`), as in the DM tool. |
 | **Claude Code** | The model behind Ibis. The app starts `claude -p` with a fixed job and tightly limited tools. When practising, Claude stays open and leads through the whole exercise. Besides that it reads photos, makes exercises, draws avatars and answers questions. |
 | **MCP** | The Model Context Protocol lets Claude use the tools of other programs. Ibis Tutor offers tools of its own (`show_task`, `say` …), built with `@modelcontextprotocol/sdk` and `zod`, as in Magpie. |
-| **Skills** | Instructions for Claude in Markdown (`claude-plugin/skills/…/SKILL.md`). Claude reads a skill before it starts the work. |
+| **Skills** | Instructions for Claude in Markdown (`skills/…/SKILL.md`). Claude reads a skill before it starts the work. |
 | **Node Test Runner** | Automatic tests. `npm test` checks the logic, for example whether «la soeur» counts as right or whether the plan keeps the daily limit. |

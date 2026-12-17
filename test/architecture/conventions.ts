@@ -848,7 +848,7 @@ const AGENT_ADAPTERS = 'infrastructure/agents/';
 export const AGENT_PROCESS_EXCEPTIONS: Record<string, string> = {
   'infrastructure/setup/toolsEngine.ts': 'follow-up AG 6: the setup installs Claude Code and logs it in',
   'infrastructure/system/shellPath.ts': 'reads the PATH of the login shell; starts no agent',
-  'infrastructure/skills/SandboxSkillScripts.ts': 'starts a skill script in sandbox-exec; starts no agent (ADR-028)',
+  'infrastructure/skills/SandboxSkillScripts.ts': 'starts a skill script in sandbox-exec; starts no agent (ADR-029)',
 };
 
 const CHILD_PROCESS = /^(?:node:)?child_process$/;

@@ -308,7 +308,7 @@ import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
-import { installPlugin, requirementFiles, skillScriptsRoot } from '../infrastructure/agents/claude/plugin.ts';
+import { installSkillStore, requirementFiles, skillScriptsRoot } from '../infrastructure/agents/skillStore.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
@@ -1144,8 +1144,8 @@ const startup = new Startup({
     makeHome: () => fs.mkdir(HOME, { recursive: true }),
     loadSettings,
     applyTheme: () => screen.applyTheme(theme()),
-    installPlugin: (root) =>
-      installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV, screen.version()),
+    installSkills: (root) =>
+      installSkillStore(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV, screen.version()),
     listKids: () => fileKidStore.list().then((kids) => kids.map((kid) => kid.id)),
     removeLeftoverTemp,
     toJournal: (kidId) => toJournal(conversationPorts, kidId),

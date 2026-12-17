@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { appLogger } from '../../system/SwitchableLogger.ts';
+import { REBUILT_FOLDERS } from '../rebuiltFolders.ts';
 import { writeJson } from '../storage.ts';
 
 export interface MigrationContext {
@@ -151,7 +152,7 @@ async function run(
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const NOT_DATA = new Set(['version.json', 'backups', 'claude-plugin', '.DS_Store']);
+const NOT_DATA = new Set(['version.json', 'backups', '.DS_Store', ...REBUILT_FOLDERS]);
 
 const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? '';
 const isMissing = (err: unknown) => code(err) === 'ENOENT';
@@ -196,8 +197,7 @@ async function backup(home: string, format: number, keep: number, log: (m: strin
     if (isMissing(err)) return null;
     throw err;
   }
-  const skip = new Set(['backups', 'claude-plugin']);
-  const items = names.filter((n) => !skip.has(n) && !n.endsWith('.tmp'));
+  const items = names.filter((n) => n !== 'backups' && !REBUILT_FOLDERS.has(n) && !n.endsWith('.tmp'));
   if (items.length === 0) return null;
   const folder = path.join(home, 'backups', stamp() + '-v' + format);
   try {

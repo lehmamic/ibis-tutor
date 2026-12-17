@@ -10,12 +10,12 @@ test('a startup mark goes into the log of the area startup with the time since t
   const timeline = new StartupTimeline(logger, () => now);
   timeline.mark('whenReady');
   now = 480.6;
-  timeline.mark('startup.step', { step: 'plugin', durationMs: 12 });
+  timeline.mark('startup.step', { step: 'skills', durationMs: 12 });
   assert.deepEqual(
     logger.entries.map((e) => [e.level, e.area, e.event, e.fields]),
     [
       ['info', 'startup', 'whenReady', { msSinceStart: 120 }],
-      ['info', 'startup', 'startup.step', { step: 'plugin', durationMs: 12, msSinceStart: 481 }],
+      ['info', 'startup', 'startup.step', { step: 'skills', durationMs: 12, msSinceStart: 481 }],
     ],
   );
   assert.deepEqual(timeline.marks(), [

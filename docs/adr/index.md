@@ -33,4 +33,5 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-025](025-reference-sheets-grow-per-topic.md) | One reference sheet per topic, extended by a job with every lesson and kept in versions | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-026](026-conversation-and-agent-orders-are-application.md) | Conversation control and agent orders are application, the infrastructure only transports | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-027](027-agent-neutral-seam.md) | An agent-neutral seam for one-shot calls and conversations | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
-| [ADR-028](028-skill-scripts-run-in-the-apps-sandbox.md) | Skill scripts run in the app's own sandbox, reached through one app tool | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-028](028-skills-in-one-agent-neutral-store.md) | Skills live in one agent-neutral store | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-029](029-skill-scripts-run-in-the-apps-sandbox.md) | Skill scripts run in the app's own sandbox, reached through one app tool | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

@@ -9,7 +9,7 @@ import { modelScene } from '../src/main/domain/representations/modelScene.ts';
 import { resolveRepresentation } from '../src/main/domain/representations/resolve.ts';
 import type { Expected } from '../src/main/domain/representations/types.ts';
 
-const folder = 'claude-plugin/skills/representations/references/examples';
+const folder = 'skills/representations/references/examples';
 const examples = readdirSync(folder)
   .filter((f) => f.endsWith('.json'))
   .map((f) => ({ file: f, ...JSON.parse(readFileSync(path.join(folder, f), 'utf8')) }));

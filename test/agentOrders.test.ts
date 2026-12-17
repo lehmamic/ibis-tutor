@@ -16,8 +16,8 @@ import { worksheetCheckOrder } from '../src/main/application/worksheets/queries/
 import type { Job } from '../src/main/domain/material/types.ts';
 import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
 
-// Why a fixture: it holds the texts as they were in the infrastructure before CA 25, so moving the orders into the
-// application changed no byte of what Claude reads.
+// Why a fixture: it holds the texts as they were in the infrastructure before CA 25 (with the skill names of ADR 028),
+// so moving the orders into the application changed no byte of what Claude reads.
 const golden: Record<string, string> = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'agentOrders.json'), 'utf8'),
 );

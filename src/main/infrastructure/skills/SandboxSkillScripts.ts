@@ -89,7 +89,7 @@ export class SandboxSkillScripts implements ISkillScripts {
     this.#spawn = deps.spawn ?? nodeSpawn;
   }
 
-  // Why only macOS: sandbox-exec is the only sandbox tested; Linux would need bubblewrap (ADR-028).
+  // Why only macOS: sandbox-exec is the only sandbox tested; Linux would need bubblewrap (ADR-029).
   available(): boolean {
     return (this.#deps.platform ?? process.platform) === 'darwin' && !!this.#deps.python() && !!this.#deps.skillsRoot();
   }

@@ -86,8 +86,8 @@ async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], ser
   });
   await ibis.startPractice(KID, start);
   const session = host.practice()!;
-  const toClaude = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!.sent;
-  const warm = fakes.find((f) => f.sent[0] && !f.sent[0].includes('ibis:practice-session'))!;
+  const toClaude = fakes.find((f) => f.sent[0]?.includes('practice-session'))!.sent;
+  const warm = fakes.find((f) => f.sent[0] && !f.sent[0].includes('practice-session'))!;
   const show = (args: { taskId?: string; wordId?: string }) => ibis.tool(ShowTaskCommand, session, args);
   const finish = (summary: string) => ibis.tool(FinishSessionCommand, session, { summary });
   return { host, session, toClaude, warm, show, finish };

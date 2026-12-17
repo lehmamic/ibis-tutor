@@ -15,7 +15,7 @@ Security (`docs/architecture.md`, "Security"):
 - The renderer reaches the main process by any way other than `window.ibis` (`src/preload/index.ts`).
 - Input reaches the main process unchecked: IDs, file names, avatars, SVG from Claude (`safeSvg` in `src/main/domain/svg.ts`).
 - A parent action (add a child, approval, settings) that does not go through the parents' check in `src/main/application/behaviors/AuthorizationBehavior.ts`.
-- An agent gets a shell (`Bash`), a skill script runs outside the sandbox of `src/main/infrastructure/skills/SandboxSkillScripts.ts` (ADR-028), or a Claude call runs without `--setting-sources project` and `--strict-mcp-config`.
+- An agent gets a shell (`Bash`), a skill script runs outside the sandbox of `src/main/infrastructure/skills/SandboxSkillScripts.ts` (ADR-029), or a Claude call runs without `--setting-sources project` and `--strict-mcp-config`.
 - A Claude call other than the source-search job gets `WebSearch` or `WebFetch`, a search prompt carries data about the child, or a view shows the child the address or content of a find before the parents approved it (ADR-021).
 - Secrets, or private details from school notebooks, in code, tests or fixtures.
 
@@ -45,8 +45,8 @@ Rules that guard the rules:
 - An accepted ADR is changed in substance instead of being superseded by a new one.
 - Rust or a native module without a new ADR (ADR-004).
 - Teaching content or pre-filled content in code or tests: words, tasks, book names, characters (`AGENTS.md`).
-- A hand edit to a third-party skill in `.agents/skills/`. Changes Ibis needs belong in `src/main/infrastructure/agents/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
-- A change to an own skill in `claude-plugin/skills/` without evals from the `skill-creator` skill.
+- A hand edit to a third-party skill in `.agents/skills/`. Changes Ibis needs belong in `src/main/infrastructure/agents/skillStore.ts` (`skills/VENDORED.md`).
+- A change to an own skill in `skills/` without evals from the `skill-creator` skill.
 
 ## Nit at most
 

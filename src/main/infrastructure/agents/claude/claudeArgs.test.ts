@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { AgentAccess } from '../../../application/abstractions/IAgent.ts';
 import { FILES_ACCESS, SEARCH_ACCESS, SKILLS_ACCESS } from '../../jobs/AgentWork.ts';
 import { scratchFolder } from '../../skills/scratch.ts';
+import { SKILL_STORE } from '../skillStore.ts';
 import { appToolsArgs, claudeTools, commonArgs, FILE_TOOLS_ALLOWED, NO_SHELL, WEB_WITH_FILES } from './claudeArgs.ts';
 
 const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret' };
@@ -68,7 +69,7 @@ test('a call with scripts is told to use the app tool and where to save files; o
   assert.equal(without[without.indexOf('--system-prompt') + 1], 'Check.');
 });
 
-test('no call gets a shell, sandbox settings or a folder besides the plugin', () => {
+test('no call gets a shell, sandbox settings or a folder besides the skill store', () => {
   for (const access of [
     undefined,
     { ...FILES_ACCESS, appTools: LIBRARY },
@@ -82,7 +83,7 @@ test('no call gets a shell, sandbox settings or a folder besides the plugin', ()
     assert.equal(args[args.indexOf('--settings') + 1], JSON.stringify({ disableAllHooks: true }));
     const folders = args.flatMap((a, i) => (args[i - 1] === '--add-dir' ? [a] : []));
     assert.ok(
-      folders.every((f) => f.endsWith('claude-plugin')),
+      folders.every((f) => f.endsWith(SKILL_STORE)),
       folders.join(),
     );
   }
