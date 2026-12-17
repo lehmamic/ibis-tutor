@@ -76,7 +76,7 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
   const learning = new JsonLearningStateRepository();
   const sessions = new JsonSessionRepository();
   const content = new JsonContentRepository();
-  const files = new FileWorksheets({ print }, { original: async () => null });
+  const files = new FileWorksheets({ print }, { original: async () => null }, { scale: async () => null });
   const afterCommit = new AfterCommitQueue({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   const deps: WorksheetDeps = {
     worksheets,

@@ -21,12 +21,16 @@ export class SessionRecord {
   }
 
   clarify(task: SessionTask, stars: number): void {
-    this.#session.tasks.push({ ...task });
-    this.#session.total++;
-    if (task.correct) {
-      this.#session.correct++;
-      this.#session.stars += stars;
-    }
+    this.add([task], stars);
+  }
+
+  // Why stars only with a right answer: a wrong answer adds no stars, like during practice.
+  add(tasks: readonly SessionTask[], stars: number): void {
+    const right = tasks.filter((t) => t.correct).length;
+    this.#session.tasks.push(...tasks.map((t) => ({ ...t })));
+    this.#session.total += tasks.length;
+    this.#session.correct += right;
+    if (right) this.#session.stars += stars;
     this.#changed = true;
   }
 

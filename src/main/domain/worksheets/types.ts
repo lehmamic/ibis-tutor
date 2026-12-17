@@ -10,6 +10,7 @@ export type WorksheetItemResult = {
   note?: string;
   work?: string;
   diagnosis?: Diagnosis;
+  missing?: true;
 };
 
 export type WorksheetRecord = {
@@ -26,6 +27,8 @@ export type WorksheetRecord = {
   created: string;
   status: 'created' | 'returned' | 'checked';
   scans?: string[];
+  printedAt?: string;
+  adding?: string[];
   check?: WorksheetItemResult[];
   diagnosed?: true;
   sessionFile?: string;

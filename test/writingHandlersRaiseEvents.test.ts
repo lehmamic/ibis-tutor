@@ -95,6 +95,10 @@ import {
   ComposeWorksheetCommandHandler,
 } from '../src/main/application/worksheets/commands/ComposeWorksheet.ts';
 import {
+  CorrectWorksheetReadingCommand,
+  CorrectWorksheetReadingCommandHandler,
+} from '../src/main/application/worksheets/commands/CorrectWorksheetReading.ts';
+import {
   CreateWorksheetCommand,
   CreateWorksheetCommandHandler,
 } from '../src/main/application/worksheets/commands/CreateWorksheet.ts';
@@ -165,6 +169,7 @@ function world() {
       register(RecordWorksheetCheckCommand, new RecordWorksheetCheckCommandHandler(ws.worksheetDeps)),
       register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(ws.worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
+      register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(ws.worksheetDeps)),
       ...lessonHandlers(lessonDeps(w)),
       ...outsideGoals(w, events, profiles),
     ],
@@ -366,6 +371,13 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
     w.mode.adults = true;
     w.mode.adultProfile = KID;
   },
+  'worksheets/CorrectWorksheetReading': async ({ mediator }) => {
+    await mediator.send(RecordWorksheetCheckCommand, {
+      kidId: KID,
+      sheetId: 'ws-r',
+      answer: { items: [{ n: 1, read: 'mot1' }] },
+    });
+  },
   'worksheets/RecordSheetDiagnosis': async ({ w, mediator }) => {
     w.subjects.subjects.push(subject('ma', 'Mathe'));
     await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: MATH_SHEET, answer: MATH_READ });
@@ -427,6 +439,7 @@ const QUIET_BECAUSE = {
   'job progress, cancel and file fixes': 'ADR-014',
   'teach workspace': 'ADR-011',
   'app feedback': 'ADR-013',
+  'worksheet folder': 'ADR-030',
 } as const;
 
 const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
@@ -503,7 +516,9 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'material/AddMaterialText': 'handed to a job',
   'jobs/RetryJob': 'handed to a job',
   'worksheets/ReturnWorksheet': 'handed to a job',
-  'worksheets/OpenWorksheet': 'no change',
+  'worksheets/OpenWorksheet': 'worksheet folder',
+  'worksheets/RemoveWorksheet': 'worksheet folder',
+  'worksheets/AddWorksheetPhotos': 'handed to a job',
   'material/WithdrawMaterial': 'parents take material back',
   'jobs/StartJobRun': 'step of a running job',
   'jobs/FailJob': 'step of a running job',
@@ -577,6 +592,7 @@ const CASES: Record<string, Record<string, unknown>> = {
     answer: { items: [{ n: 1, label: 'regrouping', step: '40 − 10 statt 30 − 10' }] },
   },
   'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
+  'worksheets/CorrectWorksheetReading': { sheetId: 'ws-r', n: 2, read: 'mot2' },
   'lessons/AnswerLessonQuestion': { lessonId: 'ls-1', block: 1, answer: 'la mère' },
   'lessons/FinishLesson': { lessonId: 'ls-1' },
   'lessons/WithdrawLesson': { lessonId: 'ls-1' },

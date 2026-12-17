@@ -6,6 +6,8 @@ import { daysBetween, inDays, pretty, today } from '../../../shared/contracts/da
 import { type StepKind } from '../../../shared/views/goals.ts';
 import type { PlanStepView } from '../../../shared/views/plan.ts';
 import type { ScopeUse } from '../../../shared/views/practiceScopes.ts';
+import { openSheetResult } from '../lib/sheetResultRequest.ts';
+import { sheetLine } from '../lib/sheetState.ts';
 import { startTutor } from '../pages/Tutor.tsx';
 import { goTo, ibis, useKid } from '../store.tsx';
 import { DatePicker } from './DatePicker.tsx';
@@ -18,6 +20,7 @@ import {
   Check,
   ClipboardCheck,
   Clock,
+  Eye,
   FileText,
   Icon,
   Layers,
@@ -163,14 +166,21 @@ export function StepCard({
               <Button
                 $variant="ghost"
                 aria-label={`Blatt ${sheet.code} öffnen`}
-                onClick={() => ibis.openWorksheet(profile.id, sheet.id)}
+                onClick={async () => {
+                  await ibis.openWorksheet(profile.id, sheet.id);
+                  void reload();
+                }}
               >
                 <Icon of={FileText} size={18} /> {sheet.code}
               </Button>
               <ReturnButton sheetId={sheet.id} small={false} />
             </>
+          ) : sheet.status === 'checked' && !sheet.reading ? (
+            <Button $variant="ghost" onClick={() => openSheetResult({ sheetId: sheet.id })}>
+              <Icon of={Eye} size={18} /> {sheetLine(sheet)}
+            </Button>
           ) : (
-            <Pill>{sheet.status === 'returned' ? 'Ibis prüft dein Blatt …' : 'geprüft'}</Pill>
+            <Pill>{sheetLine(sheet)}</Pill>
           ))}
         {step.kind === 'lesson' && (
           <Button

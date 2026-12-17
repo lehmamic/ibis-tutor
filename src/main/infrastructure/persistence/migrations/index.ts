@@ -21,6 +21,7 @@ import { references } from './020-references.ts';
 import { agents } from './021-agents.ts';
 import { ownAvatars } from './022-own-avatars.ts';
 import { skillStore } from './023-skill-store.ts';
+import { worksheetFolder } from './024-worksheet-folder.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -47,6 +48,7 @@ export const MIGRATIONS: Migration[] = [
   agents,
   ownAvatars,
   skillStore,
+  worksheetFolder,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

@@ -61,6 +61,8 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
+import { openSheetResult } from '../lib/sheetResultRequest.ts';
+import { sheetLine, sheetState } from '../lib/sheetState.ts';
 import { scrollToFocus } from '../scrollToFocus.ts';
 import { goTo, ibis, useHashRoute, useKid, useWeekStart } from '../store.tsx';
 import {
@@ -372,9 +374,11 @@ function NewSheet({ goal }: { goal: Goal }) {
 }
 
 export function WorksheetRow({ id, compact = false }: { id: string; compact?: boolean }) {
-  const { profile, worksheets, plan } = useKid();
+  const { profile, worksheets, plan, reload } = useKid();
   const w = worksheets.find((x) => x.id === id)!;
   const step = w.stepId ? plan.find((s) => s.id === w.stepId) : undefined;
+  const state = sheetState(w);
+  const folder = w.currentTopicId ? `#subjects/${w.subject}/${w.currentTopicId}` : `#subjects/${w.subject}`;
   return (
     <SheetRow data-focus={w.id}>
       <Icon of={w.test ? ClipboardCheck : FileText} size={20} />
@@ -382,19 +386,29 @@ export function WorksheetRow({ id, compact = false }: { id: string; compact?: bo
         <b>{w.title}</b>
         <Muted $small>
           Blatt {w.code} · {new Date(w.created).toLocaleDateString('de-CH')}
-          {step && !compact ? ` · für «${step.title}»` : ''}
-          {w.score
-            ? ` · ${w.score.right} von ${w.score.total} richtig${w.score.unsure ? `, ${w.score.unsure} unklar` : ''}`
-            : w.status === 'returned'
-              ? ' · Ibis prüft …'
-              : ''}
+          {step && !compact ? ` · für «${step.title}»` : ''} · {sheetLine(w)} · <a href={folder}>in der Mappe</a>
         </Muted>
       </div>
       <Row>
-        <Button $small $variant="ghost" onClick={() => ibis.openWorksheet(profile.id, w.id)}>
-          Öffnen
-        </Button>
-        {w.status === 'created' && <ReturnButton sheetId={w.id} label={compact ? 'Zurückgeben' : undefined} />}
+        {state === 'checked' ? (
+          <Button $small $variant="ghost" onClick={() => openSheetResult({ sheetId: w.id })}>
+            Ergebnis ansehen
+          </Button>
+        ) : (
+          <Button
+            $small
+            $variant="ghost"
+            onClick={async () => {
+              await ibis.openWorksheet(profile.id, w.id);
+              void reload();
+            }}
+          >
+            Öffnen
+          </Button>
+        )}
+        {(state === 'created' || state === 'printed') && (
+          <ReturnButton sheetId={w.id} label={compact ? 'Zurückgeben' : undefined} />
+        )}
       </Row>
     </SheetRow>
   );

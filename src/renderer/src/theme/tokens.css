@@ -169,6 +169,14 @@
   --menu-min: 200px;
   --goal-min: 760px;
   --sheet-row-text-min: 220px;
+  --sheet-card-min: 280px;
+  --sheet-step-dot: 12px;
+  --sheet-step-line: 2px;
+  --sheet-badge: 30px;
+  --sheet-photo-w: 132px;
+  --sheet-photo-ratio: 3 / 4;
+  --sheet-drop-border: 2px;
+  --sheet-result-max: 760px;
   --check-size: 22px;
   --diff-mark-bg: var(--orange-soft);
   --diff-mark-line: var(--orange);

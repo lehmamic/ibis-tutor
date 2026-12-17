@@ -14,11 +14,17 @@ export async function readScan(
   agent: IAgent,
   listen: Pick<AgentTask, 'signal' | 'onEvent'> = {},
   appTools?: AppToolAccess,
+  onFiles: (files: string[], pages: number) => Promise<void> = async () => {},
 ): Promise<AgentReply> {
   const found = await Promise.all(sheet.scans.map((name) => savedScan(kidId, name)));
   const scans = found.filter((scan) => scan !== null);
   if (!scans.length || scans.length < found.length)
     throw new KidError('Das Foto des Blatts ist nicht mehr da. Gib das Blatt bitte nochmals zurück.');
+  const pages = await pagesOf(scans);
+  await onFiles(
+    scans.map((scan) => path.basename(scan)),
+    pages,
+  );
   const prompt = JSON.stringify({
     sheetCode: sheet.code,
     title: sheet.title,
@@ -31,7 +37,7 @@ export async function readScan(
     prompt,
     folder: kidFolder(kidId),
     access: { readFiles: true, skills: true, skillScripts: true, ...(appTools ? { appTools } : {}) },
-    timeLimitMs: materialTime(await pagesOf(scans)),
+    timeLimitMs: materialTime(pages),
     ...listen,
   });
 }

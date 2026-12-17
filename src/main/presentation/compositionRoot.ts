@@ -13,6 +13,7 @@ import type { IJobNotices } from '../application/abstractions/IJobNotices.ts';
 import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { ILogViewer } from '../application/abstractions/ILogViewer.ts';
+import type { IPictureScaler } from '../application/abstractions/IPictureScaler.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWebPageOpener } from '../application/abstractions/IWebPageOpener.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
@@ -263,6 +264,10 @@ import {
 } from '../application/updates/commands/SetUpdateChannel.ts';
 import { GetUpdatesQuery, GetUpdatesQueryHandler } from '../application/updates/queries/GetUpdates.ts';
 import {
+  AddWorksheetPhotosCommand,
+  AddWorksheetPhotosCommandHandler,
+} from '../application/worksheets/commands/AddWorksheetPhotos.ts';
+import {
   ClarifyWorksheetItemCommand,
   ClarifyWorksheetItemCommandHandler,
 } from '../application/worksheets/commands/ClarifyWorksheetItem.ts';
@@ -270,6 +275,10 @@ import {
   ComposeWorksheetCommand,
   ComposeWorksheetCommandHandler,
 } from '../application/worksheets/commands/ComposeWorksheet.ts';
+import {
+  CorrectWorksheetReadingCommand,
+  CorrectWorksheetReadingCommandHandler,
+} from '../application/worksheets/commands/CorrectWorksheetReading.ts';
 import {
   CreateWorksheetCommand,
   CreateWorksheetCommandHandler,
@@ -288,6 +297,10 @@ import {
   RecordWorksheetCheckCommandHandler,
 } from '../application/worksheets/commands/RecordWorksheetCheck.ts';
 import {
+  RemoveWorksheetCommand,
+  RemoveWorksheetCommandHandler,
+} from '../application/worksheets/commands/RemoveWorksheet.ts';
+import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
 } from '../application/worksheets/commands/ReturnWorksheet.ts';
@@ -299,6 +312,10 @@ import {
   GetWorksheetCheckPromptQuery,
   GetWorksheetCheckPromptQueryHandler,
 } from '../application/worksheets/queries/GetWorksheetCheckPrompt.ts';
+import {
+  GetWorksheetResultQuery,
+  GetWorksheetResultQueryHandler,
+} from '../application/worksheets/queries/GetWorksheetResult.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import { RecordFollowsMissionChange } from '../application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
@@ -426,12 +443,17 @@ const NO_IMAGES: IFigureImages = {
   crop: async () => null,
 };
 
+// Why: scaling needs Electron; tests and the start before plugIn() show the photo as a file to open.
+const NO_PICTURES: IPictureScaler = { scale: async () => null };
+
 let shell: Shell = NO_SHELL;
 let figureImages: IFigureImages = NO_IMAGES;
 const images: IFigureImages = {
   draw: (scene) => figureImages.draw(scene),
   crop: (kidId, file, box) => figureImages.crop(kidId, file, box),
 };
+let pictureScaler: IPictureScaler = NO_PICTURES;
+const pictures: IPictureScaler = { scale: (file, maxSide) => pictureScaler.scale(file, maxSide) };
 let tools: Tools | null = null;
 let updater: Updater | null = null;
 
@@ -738,7 +760,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ids: idGenerator,
     logger: appLogger,
   };
-  const worksheetFiles = new FileWorksheets(screen, materialFiles);
+  const worksheetFiles = new FileWorksheets(screen, materialFiles, pictures);
   const afterCommit = new AfterCommitQueue(appLogger);
   const worksheetDeps: WorksheetDeps = {
     worksheets,
@@ -993,6 +1015,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(worksheetDeps)),
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(worksheetDeps)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(worksheetDeps)),
+      register(AddWorksheetPhotosCommand, new AddWorksheetPhotosCommandHandler(worksheetDeps)),
+      register(RemoveWorksheetCommand, new RemoveWorksheetCommandHandler(worksheetDeps)),
+      register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(worksheetDeps)),
+      register(GetWorksheetResultQuery, new GetWorksheetResultQueryHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),
       register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(worksheetDeps)),
@@ -1070,6 +1096,7 @@ const logs = {
 export type Plugs = {
   shell: Shell;
   images?: IFigureImages;
+  pictures?: IPictureScaler;
   log?: LogPlug;
   toolsEngine: ToolsEngine;
   updateEngine: () => { engine: UpdateEngine; available: boolean };
@@ -1088,6 +1115,7 @@ export function plugInImages(images: IFigureImages): void {
 export function plugIn(plugs: Plugs): void {
   shell = plugs.shell;
   if (plugs.images) plugInImages(plugs.images);
+  if (plugs.pictures) pictureScaler = plugs.pictures;
   if (plugs.log) {
     appLogger.use(plugs.log.logger);
     logPlug = plugs.log;

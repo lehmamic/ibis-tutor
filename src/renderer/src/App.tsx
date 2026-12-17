@@ -11,11 +11,13 @@ import { JobEndNotice } from './components/JobEndNotice.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { StartupLoading } from './components/StartupLoading.tsx';
 import { Button, Muted, Row, Sheet, Stack } from './components/ui.styled.tsx';
+import { SheetResultHost } from './components/worksheets/SheetResult.tsx';
 import { MissingFolder } from './dialogs/MissingFolder.tsx';
 import { ParentsLogin } from './dialogs/ParentsLogin.tsx';
 import { ProfileDialog } from './dialogs/ProfileDialog.tsx';
 import { Welcome } from './dialogs/Welcome.tsx';
 import { type NoticeTarget, type NoticeView } from './lib/jobEndNotice.ts';
+import { openSheetResult } from './lib/sheetResultRequest.ts';
 import { markStartupOnce } from './lib/startupMarks.ts';
 import { pythonInstalling } from './lib/toolsJob.ts';
 import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
@@ -157,6 +159,7 @@ export function App() {
   const mode = settings?.mode;
   const openJob = useCallback((target: NoticeTarget) => {
     if ('parentsTab' in target) setParentsTarget({ tab: target.parentsTab });
+    else if ('sheetOfJob' in target) openSheetResult({ jobId: target.sheetOfJob });
     else goTo(target.page);
   }, []);
   const lastMode = useRef(mode);
@@ -375,6 +378,7 @@ function Shell({
         />
         <Main {...routeMark([route, detail, extra].filter(Boolean).join('/'))}>{pages[page] ?? pages.overview}</Main>
         {panel && <IbisPanel page={page} />}
+        <SheetResultHost />
         {dialog === 'profile' && (
           <ProfileDialog
             onClose={() => {

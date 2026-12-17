@@ -112,7 +112,7 @@ export function eventText(event: DomainEvent): string | undefined {
       return `Worksheet ${e.code} (${e.sheetId}) could not be checked: ${e.error} Tell the kid kindly and ask for a new photo («Blatt zurückgeben»).`;
     case 'WorksheetChecked':
       return (
-        `Worksheet ${e.code} (${e.sheetId}) checked: ${e.right} of ${e.total} right` +
+        `Worksheet ${e.code} (${e.sheetId}) ${e.added ? 'checked again with added photos' : 'checked'}: ${e.right} of ${e.total} right` +
         (e.unsure.length
           ? `, ${e.unsure.length} unsure (task ${e.unsure.join(', ')}: ask the kid, then resolve_unsure)`
           : '') +
@@ -120,6 +120,8 @@ export function eventText(event: DomainEvent): string | undefined {
         (e.step ? ` It did plan step "${e.step.title}" (${e.step.id}), which is ticked off now.` : '') +
         (e.formNotes?.length ? formSlips(e.formNotes) : '')
       );
+    case 'WorksheetReadingCorrected':
+      return `Worksheet ${e.code} (${e.sheetId}): the kid typed what is on the sheet for task ${e.n}; the app judged it ${e.correct ? 'right' : 'wrong'}. It counts now.`;
     case 'WorksheetDiagnosed':
       return `Worksheet ${e.code} (${e.sheetId}): first wrong steps found, ${e.found.map((f) => `task ${f.n} ${f.label}`).join(', ')}. They count as stumbling blocks of the topic; use them for the plan and the next practice.`;
     case 'MaterialRead':

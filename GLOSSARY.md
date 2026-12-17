@@ -166,6 +166,15 @@ What the app computes per **Ziel** from its **Umfang** and the learning state: p
 **Probeprüfung** (practice mode `test`):
 A practice like the **Prüfung**: one try per task, no help. **Spickzettel** and **Glossar** are closed while it runs.
 
+**Mappe** (`worksheet folder`):
+The overview of all worksheets of a **Thema** on its page, and of all worksheets of a **Fach** on the **Fach-Seite**, grouped by **Thema**. Each sheet shows its state: erstellt, gedruckt, zurückgegeben, wird gelesen, geprüft. From there the child prints a sheet again, prints the solution sheet, gives a sheet back, sees its result or removes it.
+
+**Fehlende Aufgabe** (`missing`):
+A task of a returned worksheet that Ibis found on no photo, for example because a page was not photographed. It counts for nothing until the child adds a photo or types what is on the sheet.
+
+**Nachreichen** (`AddWorksheetPhotos`):
+Giving more photos of a checked worksheet that has **fehlende Aufgaben**. Ibis reads only the new photos and only the missing tasks; their results join the same check and session.
+
 **Übungsmenge** (`amounts`):
 How much goes into a practice or onto a worksheet: tasks and words per 10 planned minutes, pages per worksheet. The app computes a round from the planned minutes of the step (else the daily time of the profile); the parents change the pace in the settings.
 

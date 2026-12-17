@@ -62,7 +62,50 @@ function figureHtml({ figure, taskId }: SheetItem, originals: ReadonlyMap<string
   }
 }
 
-export function worksheetHtml(
+// Why a table: Chromium repeats thead and tfoot on every printed page, so the code shows on every page photo.
+const WORKSHEET_CSS = `
+@page { size: A4; margin: 12mm 15mm 10mm; }
+body { font-size: 12pt; line-height: 1.45; }
+.frame { width: 100%; border-collapse: collapse; }
+.frame > thead td, .frame > tfoot td, .frame > tbody > tr > td { padding: 0; }
+.strip { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; font-size: 8.5pt; color: #5a647e; }
+.codebox { display: inline-flex; flex-direction: column; align-items: center; border: 2.5px solid #1b2747; border-radius: 8px; padding: 2px 12px 4px; color: #1b2747; }
+.codebox small { font: 700 6.5pt "Avenir Next", Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #5a647e; }
+.codebox b { font: 800 19pt "Avenir Next", Arial, sans-serif; letter-spacing: .22em; margin-right: -.22em; line-height: 1.05; }
+.pagefoot { display: flex; justify-content: space-between; border-top: 1px solid #d8dce7; padding-top: 4px; margin-top: 10px; font-size: 8pt; color: #5a647e; }
+header { align-items: flex-start; }
+h1 { font-size: 21pt; line-height: 1.15; }
+.fields { display: flex; gap: 22px; font-size: 10pt; margin: 4px 0 10px; }
+.fields span { flex: 1; border-bottom: 1.3px solid #1b2747; padding-bottom: 2px; white-space: nowrap; }
+.task { padding: 10px 0 12px; }
+.task h2 { font-size: 12pt; margin-bottom: 8px; gap: 10px; align-items: flex-start; line-height: 1.4; }
+.task h2 > span:first-child { width: 26px; height: 26px; font-size: 11pt; margin-top: -2px; }
+.choices { padding-left: 36px; gap: 26px; font-size: 12pt; }
+.choices span::before { content: ""; display: inline-block; width: 13px; height: 13px; border: 1.5px solid #1b2747; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+.line { margin-left: 36px; height: 36px; width: 70%; border-bottom: 1.5px solid #1b2747; }
+.graphic, .figure { margin-left: 36px; }
+.box { break-inside: avoid; margin-top: 14px; }
+.solutions { columns: 2; column-gap: 28px; list-style: none; padding: 0; margin: 8px 0 0; }
+.solutions li { break-inside: avoid; padding: 5px 0; border-bottom: 1px dashed #d8dce7; }
+.solutions li b:first-child { display: inline-block; min-width: 26px; color: #1f4fd1; }
+`;
+
+const CODE = /^[A-Z0-9]{1,8}$/;
+
+function framed(title: string, code: string, label: string, body: string): string {
+  const shown = CODE.test(code) ? code : esc(code);
+  return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${SHEET_CSS}${WORKSHEET_CSS}</style></head><body>
+<table class="frame">
+<thead><tr><td><div class="strip"><span>${esc(label)}</span><span class="codebox"><small>Code</small><b>${shown}</b></span></div></td></tr></thead>
+<tfoot><tr><td><div class="pagefoot"><span>${esc(title)}</span><span>Blatt ${shown} · Ibis Tutor</span></div></td></tr></tfoot>
+<tbody><tr><td>${body}</td></tr></tbody>
+</table></body></html>`;
+}
+
+const eyebrowOf = ({ test, subject }: Pick<WorksheetPrintView, 'test' | 'subject'>) =>
+  (test ? 'Probeprüfung' : 'Arbeitsblatt') + ' · ' + subject;
+
+export function sheetHtml(
   { title, subject, code, test, askSure, minutes, tips, items }: WorksheetPrintView,
   originals: ReadonlyMap<string, string> = new Map(),
 ): string {
@@ -70,26 +113,33 @@ export function worksheetHtml(
   const tasks = items
     .map(
       (item, i) =>
-        `<div class="task"><h2><span>${i + 1}</span> ${questionText(item.question)} ${sure}</h2>${figureHtml(item, originals)}${answerHtml(item.answer)}</div>`,
+        `<div class="task"><h2><span>${i + 1}</span> <span>${questionText(item.question)}</span> ${sure}</h2>${figureHtml(item, originals)}${answerHtml(item.answer)}</div>`,
     )
     .join('');
+  const time = minutes ? `Zeit: ___ Min. (Ziel: ${minutes} Min.)` : 'Zeit: ___ Min.';
+  const tipList = tips.map((tip) => `<li>${esc(tip)}</li>`).join('\n    ');
+  return framed(
+    title,
+    code,
+    eyebrowOf({ test, subject }),
+    `<header><h1>${esc(title)}</h1></header>
+  <div class="fields"><span>Name:</span><span>Datum:</span><span>${time}</span></div>
+  ${tasks}
+  <div class="box"><b>Fertig? So lernst du am meisten:</b><ol>
+    ${tipList}</ol></div>`,
+  );
+}
+
+export function solutionsHtml({ title, subject, code, test, items }: WorksheetPrintView): string {
   const solutions = items
     .map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solution)}${t.explain ? ' – ' + esc(t.explain) : ''}</li>`)
     .join('');
-  const eyebrow = (test ? 'Probeprüfung' : 'Arbeitsblatt') + ' · ' + esc(subject) + ' · Blatt ' + esc(code);
-  const time = minutes ? `Zeit ____ Min. (Ziel: ${minutes} Min.)` : 'Zeit ____ Min.';
-  const tipList = tips.map((tip) => `<li>${esc(tip)}</li>`).join('\n    ');
-  return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${SHEET_CSS}</style></head><body>
-<section class="page">
-  <header><div><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1></div>
-  <div class="meta"><span>Name ____________</span><span>Datum ________</span><span>${time}</span><span class="code">${esc(code)}</span></div></header>
-  ${tasks}
-  <div class="box"><b>Fertig? So lernst du am meisten:</b><ol>
-    ${tipList}</ol></div>
-</section>
-<section class="page sol">
-  <header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>
-  <ol style="list-style:none;padding:0">${solutions}</ol>
-  <p class="foot">${esc(title)} · Blatt ${esc(code)} · erstellt am ${new Date().toLocaleDateString('de-CH')} mit Ibis Tutor</p>
-</section></body></html>`;
+  return framed(
+    title,
+    code,
+    'Lösungsblatt · ' + eyebrowOf({ test, subject }),
+    `<header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>${esc(title)}</h1></div></header>
+  <ol class="solutions">${solutions}</ol>
+  <p class="foot">Erstellt am ${new Date().toLocaleDateString('de-CH')} mit Ibis Tutor</p>`,
+  );
 }

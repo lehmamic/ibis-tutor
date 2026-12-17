@@ -19,7 +19,7 @@ const learning = {
   ...(await import(repo + '/src/main/infrastructure/events/eventFile.ts')),
   ...(await import(repo + '/src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
 };
-const { worksheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
+const { sheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
 const { worksheetView } = await import(repo + '/src/main/application/worksheets/worksheetView.ts');
 const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
 const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
@@ -227,7 +227,7 @@ if (!sheet) fail('no worksheet was made');
 log('   sheet', sheet.code, sheet.tasks.length, 'tasks');
 
 log('— 6. return the filled-in sheet');
-const filled = worksheetHtml(worksheetView(sheet, { subjectName: 'Mathe' }))
+const filled = sheetHtml(worksheetView(sheet, { subjectName: 'Mathe' }))
   .replace(
     /<div class="line"><\/div>/g,
     () => '<div class="line" style="font:28px \'Bradley Hand\', cursive;color:#1238a0">{A}</div>',

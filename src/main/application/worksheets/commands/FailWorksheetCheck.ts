@@ -14,14 +14,17 @@ type Input = z.output<typeof schema>;
 export const FailWorksheetCheckCommand = defineCommand<true>()('FailWorksheetCheck', schema);
 
 export class FailWorksheetCheckCommandHandler implements RequestHandler<Input, true> {
-  private readonly deps: Pick<WorksheetDeps, 'worksheets'>;
+  private readonly deps: Pick<WorksheetDeps, 'worksheets' | 'files'>;
 
-  constructor(deps: Pick<WorksheetDeps, 'worksheets'>) {
+  constructor(deps: Pick<WorksheetDeps, 'worksheets' | 'files'>) {
     this.deps = deps;
   }
 
   async handle({ kidId, sheetId, error }: Input): Promise<true> {
-    (await this.deps.worksheets.load(kidId, sheetId))?.checkFailed(error);
+    const sheet = await this.deps.worksheets.load(kidId, sheetId);
+    if (!sheet) return true;
+    const { dropped } = sheet.checkFailed(error);
+    if (dropped.length) this.deps.files.removeScans(kidId, dropped);
     return true;
   }
 }
