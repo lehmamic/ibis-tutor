@@ -2,9 +2,8 @@ import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'n
 import { existsSync, mkdirSync } from 'node:fs';
 
 import type { ClaudeAnswer } from '../../../shared/views/setup.ts';
-import type { ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
+import type { ClaudeEffort, ClaudeTask } from '../../application/abstractions/IClaudeRunner.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
-import { claudeModel } from '../settings/settings.ts';
 import type { MathPython } from '../setup/tools.ts';
 import { activityReader } from './claudeActivity.ts';
 import { startCall } from './ClaudeCallLog.ts';
@@ -133,7 +132,7 @@ export async function askClaude({
   prompt,
   folder,
   tools = [],
-  model = claudeModel(),
+  model,
   effort,
   timeLimitMs = TIME_LIMIT_MS,
   signal,
@@ -142,7 +141,7 @@ export async function askClaude({
   command = 'claude',
   logger,
 }: AskOptions): Promise<ClaudeAnswer> {
-  const call = startCall(kind, model, logger);
+  const call = startCall(kind, { model, effort }, logger);
   await whenPathReady();
   return new Promise((resolve) => {
     let child: ChildProcessWithoutNullStreams | null = null;
@@ -241,6 +240,7 @@ export type ConversationJob = {
   allowed: string[];
   mcpConfig: object;
   model?: string;
+  effort?: ClaudeEffort;
   onTurnEnd: (ok: boolean, error?: string) => void;
   onExit: (error?: string) => void;
 };
@@ -260,7 +260,8 @@ export function startConversation(job: ConversationJob, logger?: ILogger): Conve
     JSON.stringify(job.mcpConfig),
   ];
   if (job.model) args.push('--model', job.model);
-  const call = startCall(job.kind, job.model, logger);
+  if (job.effort) args.push('--effort', job.effort);
+  const call = startCall(job.kind, { model: job.model, effort: job.effort }, logger);
   let child: ChildProcessWithoutNullStreams | null = null;
   let stopped = false,
     stoppedByUs = false,

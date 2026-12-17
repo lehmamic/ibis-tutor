@@ -29,6 +29,7 @@ case "$FAKE_CLAUDE_MODE" in
     echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}'
     printf '%s' '{"type":"result","is_error":false,"result":"{\\"words\\":[]}"}' ;;
   arguments) printf '{"type":"result","is_error":false,"result":"%s"}' "$(printf '%s ' "$@" | tr -d '"\\\\' | tr '\\n' ' ')" ;;
+  recordArgs) printf '%s ' "$@" > "$FAKE_CLAUDE_ARGS"; echo '{"type":"result","is_error":false,"result":"ok"}' ;;
   slowAfterInit) echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'; exec sleep 20 ;;
   error) echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
@@ -223,6 +224,37 @@ test('a conversation killed by a signal is logged as a failure, not ok', unixOnl
     assert.equal(end.signal, 'SIGKILL');
   } finally {
     process.env.PATH = oldPath;
+  }
+});
+
+test('a conversation gets the model and the effort of the settings', unixOnly, async () => {
+  const fakeDir = path.dirname(fakeClaude());
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${fakeDir}${path.delimiter}${oldPath ?? ''}`;
+  process.env.FAKE_CLAUDE_MODE = 'recordArgs';
+  process.env.FAKE_CLAUDE_ARGS = path.join(fakeDir, 'args.txt');
+  try {
+    await new Promise<void>((resolve) => {
+      startConversation(
+        {
+          kind: 'talk',
+          instructions: 'Talk.',
+          folder: os.tmpdir(),
+          tools: [],
+          allowed: [],
+          mcpConfig: {},
+          model: 'opus',
+          effort: 'high',
+          onTurnEnd: () => {},
+          onExit: () => resolve(),
+        },
+        new MemoryLogger(),
+      );
+    });
+    assert.match(fs.readFileSync(process.env.FAKE_CLAUDE_ARGS, 'utf8'), / --model opus --effort high /);
+  } finally {
+    process.env.PATH = oldPath;
+    delete process.env.FAKE_CLAUDE_ARGS;
   }
 });
 

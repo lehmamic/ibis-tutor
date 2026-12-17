@@ -232,3 +232,15 @@ A sign the child gets once for something it learned, such as «10 Wörter sicher
 **Schwierigkeit** (`difficulty`):
 How hard one task is, 1 to 5, shown as dots.
 _Avoid_: Stufe
+
+## Agents
+
+**Agent** (`agent`):
+A program that does Ibis' work: conversations and jobs. For now only Claude (Claude Code). The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+_Avoid_: model, provider
+
+**Standard-Agent** (`defaultAgent`):
+The first enabled **Agent** in the list. The order of the list is the priority.
+
+**Aufwand** (`effort`):
+How much an **Agent** thinks per call: `low`, `normal` or `high`; without one each job keeps its own. The agent's adapter translates it (Claude: `normal` → `medium`).

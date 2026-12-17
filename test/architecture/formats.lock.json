@@ -1,6 +1,7 @@
 {
-  "version": 20,
+  "version": 21,
   "files": {
+    "src/main/domain/agents/types.ts": "b55fc23009c8a4b02645be6541449367a655d2ebef03d3569182641a0f3879a9",
     "src/main/domain/content/types.ts": "d983991b75eee16ef028458c559295aefbcbeb8be84b89a5e56914380edd1a78",
     "src/main/domain/feedback/types.ts": "d8da4c20b17cb2c011360e5aa5976d91af4e0753b18dce57d17240417f4e0462",
     "src/main/domain/goals/types.ts": "d31bef21f6e4614e7e1aed6f6e14127d58fd336da16c77ff4ff5c6cb0f93d3d5",

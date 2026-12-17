@@ -1,4 +1,5 @@
 import type { IAccessContext } from '../abstractions/IAccessContext.ts';
+import type { IAgentSetup } from '../abstractions/IAgentSetup.ts';
 import type { IAppLifecycle } from '../abstractions/IAppLifecycle.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';
 import type { IClaudeSetup } from '../abstractions/IClaudeSetup.ts';
@@ -26,5 +27,6 @@ export type SettingsDeps = {
   access: IAccessContext;
   updates: IUpdates;
   setup: IClaudeSetup;
+  agents: IAgentSetup[];
   logger: ILogger;
 };

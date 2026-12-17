@@ -1,4 +1,5 @@
 import type { IAccessContext } from '../../src/main/application/abstractions/IAccessContext.ts';
+import type { IAgentSetup } from '../../src/main/application/abstractions/IAgentSetup.ts';
 import type { IAppMode } from '../../src/main/application/abstractions/IAppMode.ts';
 import type { IKidStore } from '../../src/main/application/abstractions/IKidStore.ts';
 import type { SettingsChange } from '../../src/main/application/abstractions/ISettings.ts';
@@ -20,12 +21,12 @@ import {
   MoveFolderCommand,
   MoveFolderCommandHandler,
 } from '../../src/main/application/settings/commands/MoveFolder.ts';
+import { SetAgentsCommand, SetAgentsCommandHandler } from '../../src/main/application/settings/commands/SetAgents.ts';
 import {
   SetLessonApprovalCommand,
   SetLessonApprovalCommandHandler,
 } from '../../src/main/application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../../src/main/application/settings/commands/SetMode.ts';
-import { SetModelCommand, SetModelCommandHandler } from '../../src/main/application/settings/commands/SetModel.ts';
 import {
   SetPracticeAmountsCommand,
   SetPracticeAmountsCommandHandler,
@@ -42,6 +43,7 @@ import {
   SetWeekStartCommand,
   SetWeekStartCommandHandler,
 } from '../../src/main/application/settings/commands/SetWeekStart.ts';
+import { GetAgentsQuery, GetAgentsQueryHandler } from '../../src/main/application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../../src/main/application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../../src/main/application/settings/SettingsDeps.ts';
 import {
@@ -58,12 +60,25 @@ import {
   ReturnWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/ReturnWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
+import { cleanAgents } from '../../src/main/domain/agents/agents.ts';
 import { type AmountChanges, withEdits } from '../../src/main/domain/practice/amounts.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
 import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
 import { InMemoryRepresentationLibrary } from './representations.ts';
+
+export const fakeAgentSetup: IAgentSetup = {
+  id: 'claude',
+  label: 'Claude',
+  defaultModel: 'sonnet',
+  fixedModel: null,
+  efforts: ['low', 'normal', 'high'],
+  models: async () => [
+    { id: 'sonnet', label: 'Sonnet', hint: 'fast' },
+    { id: 'opus', label: 'Opus', hint: 'thorough' },
+  ],
+};
 
 const profile = (id: string, over: Partial<Profile> = {}): Profile => ({
   id,
@@ -188,8 +203,7 @@ export function appMediator() {
       current: () => ({}),
       mode: () => mode.settingsMode,
       isAdults: () => mode.adults,
-      model: () => 'sonnet',
-      modelFixed: false,
+      agents: () => cleanAgents(state.saved.agents),
       theme: () => 'system',
       weekStart: () => 1,
       sourceSearch: () => state.saved.sourceSearch !== false,
@@ -245,6 +259,7 @@ export function appMediator() {
         },
       }),
     },
+    agents: [fakeAgentSetup],
     setup: {
       view: () => ({}),
       check: async () => ({}),
@@ -292,7 +307,8 @@ export function appMediator() {
       register(UpdateProfileCommand, new UpdateProfileCommandHandler(k)),
       register(ListKidsQuery, new ListKidsQueryHandler(k)),
       register(SetModeCommand, new SetModeCommandHandler(s)),
-      register(SetModelCommand, new SetModelCommandHandler(s)),
+      register(SetAgentsCommand, new SetAgentsCommandHandler(s)),
+      register(GetAgentsQuery, new GetAgentsQueryHandler(s)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(s)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(s)),
       register(SetLessonApprovalCommand, new SetLessonApprovalCommandHandler(s)),

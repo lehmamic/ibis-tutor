@@ -78,15 +78,16 @@ const until = async (check: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20));
 };
 
-test('adults: material is approved by itself, with the model from the settings', async () => {
+test('adults: material is approved by itself, with the model and the effort from the settings', async () => {
   await setUp();
-  await settings.saveSettings({ mode: 'adults', model: 'opus', adultProfile: KID });
+  const agents = [{ id: 'claude' as const, enabled: true, model: 'opus', effort: 'normal' as const }];
+  await settings.saveSettings({ mode: 'adults', agents, adultProfile: KID });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await until(async () => (await eventsFile()).includes('approved material'));
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'approved');
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 1);
   assert.equal((await storage.readKidFile(KID, 'words.json', [])).length, 1);
-  assert.match(await fs.readFile(path.join(bin, 'args'), 'utf8'), /--model opus/);
+  assert.match(await fs.readFile(path.join(bin, 'args'), 'utf8'), /--model opus\s+--effort medium/);
   const events = await eventsFile();
   assert.match(events, /The learner approved material "Zehntel"/);
   assert.doesNotMatch(events, /was read/);

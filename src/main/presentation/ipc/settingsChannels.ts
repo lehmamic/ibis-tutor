@@ -7,15 +7,16 @@ import { IsParentsOpenQuery } from '../../application/parents/queries/IsParentsO
 import { MoveFolderCommand } from '../../application/settings/commands/MoveFolder.ts';
 import { PickFolderCommand } from '../../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand } from '../../application/settings/commands/RetryFolder.ts';
+import { SetAgentsCommand } from '../../application/settings/commands/SetAgents.ts';
 import { SetLessonApprovalCommand } from '../../application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand } from '../../application/settings/commands/SetMode.ts';
-import { SetModelCommand } from '../../application/settings/commands/SetModel.ts';
 import { SetPracticeAmountsCommand } from '../../application/settings/commands/SetPracticeAmounts.ts';
 import { SetRewardsCommand } from '../../application/settings/commands/SetRewards.ts';
 import { SetSourceSearchCommand } from '../../application/settings/commands/SetSourceSearch.ts';
 import { SetThemeCommand } from '../../application/settings/commands/SetTheme.ts';
 import { SetWeekStartCommand } from '../../application/settings/commands/SetWeekStart.ts';
 import { UseDefaultFolderCommand } from '../../application/settings/commands/UseDefaultFolder.ts';
+import { GetAgentsQuery } from '../../application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery } from '../../application/settings/queries/GetSettings.ts';
 import { CheckSetupCommand } from '../../application/setup/commands/CheckSetup.ts';
 import { RunSetupStepCommand } from '../../application/setup/commands/RunSetupStep.ts';
@@ -37,7 +38,8 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
 
   register('settings:get', () => mediator.send(GetSettingsQuery, {}));
   register('settings:setMode', (mode) => mediator.send(SetModeCommand, { mode: mode as 'kids' }));
-  register('settings:setModel', (model) => mediator.send(SetModelCommand, { model }));
+  register('settings:getAgents', () => mediator.send(GetAgentsQuery, {}));
+  register('settings:setAgents', (agents) => mediator.send(SetAgentsCommand, { agents: agents as [] }));
   register('settings:setTheme', (theme) => mediator.send(SetThemeCommand, { theme: theme as 'system' }));
   register('settings:setWeekStart', (day) => mediator.send(SetWeekStartCommand, { day }));
   register('settings:setSourceSearch', (on) => mediator.send(SetSourceSearchCommand, { on: on === true }));
