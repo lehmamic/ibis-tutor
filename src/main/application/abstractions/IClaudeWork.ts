@@ -5,6 +5,20 @@ import type { JobActivity } from '../../domain/material/jobProgress.ts';
 import type { Job } from '../../domain/material/types.ts';
 import type { FieldGuide } from '../../domain/representations/kidScene.ts';
 import type { ParamValues, RepresentationTemplate } from '../../domain/representations/types.ts';
+import type { IAgentWording } from './IAgentWording.ts';
+
+export type AgentOrder = (w: IAgentWording) => string;
+
+export type MaterialOrder = {
+  instructions: (w: IAgentWording, library: boolean) => string;
+  fromText: (text: string) => string;
+  fromFiles: (paths: string[]) => string;
+};
+
+export type RevisionFiles = { original?: string; photo?: string; material: string[] };
+export type RevisionOrder = { instructions: AgentOrder; files: (paths: RevisionFiles) => string[] };
+
+export type AvatarOrder = { instructions: string; prompt: string };
 
 export type MaterialPrompt = {
   context: {
@@ -21,9 +35,11 @@ export type MaterialPrompt = {
     }[];
   };
   files: string[];
+  order: MaterialOrder;
 };
 
 export type ExercisesPrompt = {
+  order: AgentOrder;
   age: number;
   subject: string;
   topic?: string;
@@ -35,6 +51,7 @@ export type ExercisesPrompt = {
 
 export type SheetToRead = {
   checked: false;
+  order: AgentOrder;
   sheetId: string;
   code: string;
   title: string;
@@ -43,11 +60,13 @@ export type SheetToRead = {
 };
 
 export type SheetToDiagnose = {
+  order: AgentOrder;
   sheetId: string;
   tasks: { n: number; question: string; solution: string; read: string; work?: string }[];
 };
 
 export type RevisionPrompt = {
+  order: RevisionOrder;
   question: string;
   name: string;
   template?: RepresentationTemplate;
@@ -58,6 +77,7 @@ export type RevisionPrompt = {
 };
 
 export type SourceSearchPrompt = {
+  order: AgentOrder;
   subject: string;
   topic?: string;
   grade?: string;
@@ -68,6 +88,7 @@ export type SourceSearchPrompt = {
 };
 
 export type LessonPrompt = {
+  order: AgentOrder;
   subject: string;
   topic: string;
   math: boolean;
@@ -85,6 +106,7 @@ export type LessonPrompt = {
 };
 
 export type ReferencePrompt = {
+  order: AgentOrder;
   subject: string;
   topic: string;
   math: boolean;
@@ -118,6 +140,6 @@ export interface IClaudeWork {
   searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData>;
   writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData>;
   writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData>;
-  drawAvatar(description: string, folder: string): Promise<AvatarAnswer>;
+  drawAvatar(order: AvatarOrder, folder: string): Promise<AvatarAnswer>;
   cancelAvatar(): void;
 }

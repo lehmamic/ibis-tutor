@@ -7,6 +7,7 @@ import { resolveRepresentation } from '../representations/resolve.ts';
 import { cleanTemplate, RepresentationError } from '../representations/template.ts';
 import type { Representation, RepresentationSource, RepresentationTemplate, Scene } from '../representations/types.ts';
 import { cleanHint, type Hint } from './hintSteps.ts';
+import { clampLevel, TASK_LEVELS } from './levels.ts';
 import { checkProblem, cleanCheck, cleanReading, needsCheck, type SubjectRef } from './mathContent.ts';
 import type { Task, TaskKind } from './types.ts';
 
@@ -67,7 +68,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   const check = cleanCheck(x.check);
   return {
     topic: str(x.topic, 60) || 'Übung',
-    level: Math.min(5, Math.max(1, Number(x.level) || 1)),
+    level: clampLevel(Number(x.level) || TASK_LEVELS.easiest),
     kind,
     question,
     choices,
@@ -117,7 +118,7 @@ export const VARIANT_NEEDS_CHECK =
   'A maths variant needs check {way, result, script}: solve it, then check it another way.';
 
 export function makeVariant(base: Task, input: VariantInput, subject: SubjectRef): Omit<Task, 'id' | 'subject'> {
-  const level = Math.min(5, Math.max(1, Math.round(input.level ?? base.level)));
+  const level = clampLevel(Math.round(input.level ?? base.level));
   if (Math.abs(level - base.level) > 1)
     throw new Error('A variant may be at most one level easier or harder than its base.');
   const representation = base.representation ? variantRepresentation(base.representation, input.values) : undefined;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { KID, sourceJob, sourceWorld } from '../../../../../test/fakes/sources.ts';
 import { RequestSourceSearchCommand } from '../commands/RequestSourceSearch.ts';
-import { GetSourceSearchPromptQuery } from './GetSourceSearchPrompt.ts';
+import { GetSourceSearchPromptQuery, sourceSearchOrder } from './GetSourceSearchPrompt.ts';
 
 test('the search learns school facts and addresses to avoid, but nothing about the kid', async () => {
   const s = sourceWorld();
@@ -20,6 +20,7 @@ test('the search learns school facts and addresses to avoid, but nothing about t
   });
   const prompt = await s.mediator.send(GetSourceSearchPromptQuery, { kidId: KID, jobId });
   assert.deepEqual(prompt, {
+    order: sourceSearchOrder,
     subject: 'Mathe',
     topic: 'Brüche',
     grade: '5',
