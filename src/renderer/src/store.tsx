@@ -261,7 +261,7 @@ export const goTo = (page: string) => {
   location.hash = page;
 };
 
-export type ParentsTarget = { tab: 'subjects'; subjectId: string };
+export type ParentsTarget = { tab: 'subjects'; subjectId: string } | { tab: 'approvals' };
 
 const PARENTS_REQUEST = 'ibis-parents-request';
 

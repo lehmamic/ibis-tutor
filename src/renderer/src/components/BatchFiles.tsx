@@ -61,7 +61,11 @@ function BatchFile({ job, view, act }: { job: InboxJob; view: BatchFileView; act
               ref={input}
               type="file"
               accept={MATERIAL_ACCEPT}
-              onChange={(e) => void replace(e.target.files?.[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                void replace(file);
+              }}
             />
             <Button
               $small

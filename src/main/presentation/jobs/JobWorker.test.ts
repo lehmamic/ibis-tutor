@@ -74,7 +74,11 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   await save(job('job-4', { status: 'waiting' }));
 
   const news: string[] = [];
-  const resumed = await jobs.resumeJobs((kid) => news.push(kid));
+  const ends = new Map<string, unknown>();
+  const resumed = await jobs.resumeJobs((kid, jobId, end) => {
+    news.push(kid);
+    if (end) ends.set(jobId, end);
+  });
   assert.equal(resumed, 2);
   // Why: the resumed jobs run in the background, and a slow CI machine needs longer than 50 ms.
   for (let i = 0; i < 100 && (news.length < 3 || (await jobs.inbox(KID)).some((j) => j.status === 'running')); i++) {
@@ -88,6 +92,7 @@ test('interrupted jobs are started again at the next start, and never hang', asy
   assert.equal((await load('job-2')).status, 'failed');
   assert.equal((await load('job-3')).status, 'failed');
   assert.match((await load('job-3')).error!, /mehrmals/);
+  assert.deepEqual(ends.get('job-3'), { kind: 'material', outcome: 'failed' });
   assert.equal((await load('job-4')).status, 'waiting');
   assert.ok(news.length >= 3);
 

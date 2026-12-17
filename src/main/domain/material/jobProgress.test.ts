@@ -121,3 +121,17 @@ test('a revision draws and then writes; material shows the drawing step only whe
   );
   assert.deepEqual(stepsOf('material', play('material', [[1, FILES]])), ['starting', 'reading', 'writing']);
 });
+
+test('a file stays a problem only while its last read failed', () => {
+  const failed = play('material', [
+    [0, FILES],
+    [1, { type: 'read', file: 'a.jpg' }],
+    [2, { type: 'readFailed', file: 'a.jpg' }],
+  ]);
+  assert.deepEqual(failed.files[0], { file: 'a.jpg', state: 'problem', reason: UNREADABLE });
+  const read = play('material', [[3, { type: 'readDone', file: 'a.jpg' }]], failed);
+  assert.deepEqual(read.files[0], { file: 'a.jpg', state: 'read' });
+  const again = play('material', [[4, { type: 'readFailed', file: 'a.jpg' }]], read);
+  assert.deepEqual(again.files[0], { file: 'a.jpg', state: 'problem', reason: UNREADABLE });
+  assert.equal(nextProgress('material', read, { type: 'readDone', file: 'b.jpg' }, at(5)), null);
+});
