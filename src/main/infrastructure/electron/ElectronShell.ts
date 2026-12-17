@@ -52,14 +52,18 @@ type WindowSize = Pick<
 
 // Why one place: every window gets the preload bridge (window.ibis), so each must have exactly these guards.
 function guardedWindow(size: WindowSize): BrowserWindow {
+  const smokeRun = Boolean(process.env.IBIS_SMOKE);
   const w = new BrowserWindow({
     ...size,
+    show: !smokeRun,
     backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_PAPER : LIGHT_PAPER,
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Why offscreen: the self-test window stays hidden so it never takes the focus, and a hidden window paints nothing for capturePage.
+      offscreen: smokeRun,
     },
   });
   // Why: a foreign page inside the app would get the preload bridge (window.ibis), so links open in the browser.

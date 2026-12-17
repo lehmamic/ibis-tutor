@@ -55,7 +55,8 @@ void app.whenReady().then(async () => {
   startupTimeline.mark('whenReady');
   // Why: an app started from the Finder lacks the terminal PATH and would not find "claude" in ~/.local/bin.
   const pathReady = app.isPackaged ? readPath() : Promise.resolve();
-  app.dock?.setIcon(ICON);
+  if (process.env.IBIS_SMOKE) app.dock?.hide();
+  else app.dock?.setIcon(ICON);
   installAppMenu((action) => shell.send('menu', action));
   // Why: macOS takes the About icon from app.dock.setIcon; only Windows and Linux use iconPath.
   app.setAboutPanelOptions({

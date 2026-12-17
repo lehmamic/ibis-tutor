@@ -112,7 +112,7 @@ For every Markdown document an agent writes or changes here.
 ## Before every commit
 
 1. `npm run format`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
-2. Optional UI self-test after the build: `IBIS_SMOKE=picture.png IBIS_HOME=/tmp/x npx electron .` takes a screenshot. Options (`IBIS_THEME`, `IBIS_SMOKE_SIZE`, `IBIS_VIEW`, `IBIS_SMOKE_JS`, `IBIS_UPDATE_FAKE`, `IBIS_CONFIG_DIR`) and all other environment variables: [`README.md`](README.md#environment-variables).
+2. Optional UI self-test after the build: `IBIS_SMOKE=picture.png IBIS_HOME=/tmp/x npx electron .` takes a screenshot without showing a window. Never start the app without `IBIS_SMOKE` in an agent run (no `npm run dev`, no bare `npx electron .`): a visible window takes the user's focus. Options (`IBIS_THEME`, `IBIS_SMOKE_SIZE`, `IBIS_VIEW`, `IBIS_SMOKE_JS`, `IBIS_UPDATE_FAKE`, `IBIS_CONFIG_DIR`) and all other environment variables: [`README.md`](README.md#environment-variables).
 
 ## Versions, commits and pull requests
 

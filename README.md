@@ -444,7 +444,7 @@ For testing and trying out, environment variables win over the settings.
 | `IBIS_VIEW=<page>` | the main window opens with this page hash, e.g. `plan` or `log-viewer` (the log viewer; with `IBIS_SMOKE` for a screenshot of it) |
 | `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
-| `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits |
+| `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits; the window stays hidden (offscreen) and the app has no Dock icon, so it never takes the focus |
 | `IBIS_THEME=light\|dark` | with `IBIS_SMOKE`: forces the light or dark theme for the screenshot |
 | `IBIS_SMOKE_SIZE=<width>x<height>` | with `IBIS_SMOKE`: window size for the screenshot, e.g. `1600x1000` |
 | `IBIS_SMOKE_JS=<script>` | with `IBIS_SMOKE`: JavaScript the window runs before the screenshot; its errors go to `<picture.png>.log` |
