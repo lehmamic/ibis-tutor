@@ -13,6 +13,10 @@ const { CliClaudeRunner } = await import(repo + '/src/main/infrastructure/claude
 const { ClaudeWork } = await import(repo + '/src/main/infrastructure/jobs/ClaudeWork.ts');
 const { readScan } = await import(repo + '/src/main/infrastructure/worksheets/worksheetCheck.ts');
 const { consoleLogger } = await import(repo + '/src/main/infrastructure/system/ConsoleLogger.ts');
+const { materialOrder } = await import(repo + '/src/main/application/jobs/queries/GetMaterialPrompt.ts');
+const { worksheetCheckOrder } = await import(
+  repo + '/src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts'
+);
 import type { Job } from '../src/main/domain/material/types.ts';
 
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
@@ -95,11 +99,12 @@ const job: Job = {
   created: new Date().toISOString(),
 } as Job;
 const listener = { signal: new AbortController().signal, record: async () => {} };
+const context = { subjects: [{ id: 'fr', name: 'Französisch' }], topics: [], goals: [] };
 try {
   const { answer } = await new ClaudeWork({ claude, logger: consoleLogger }).readMaterial(
     KID,
     job,
-    { context: { subjects: [{ id: 'fr', name: 'Französisch' }], topics: [], goals: [] }, files: ['page.png'] },
+    { context, files: ['page.png'], order: materialOrder(job, context) },
     listener,
   );
   const text = JSON.stringify(answer);
@@ -117,6 +122,7 @@ const sheet = await readScan(
   KID,
   {
     checked: false,
+    order: worksheetCheckOrder,
     sheetId: 'sheet-live',
     code: 'LIVE1',
     title: 'Rechnen',
