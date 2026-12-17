@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
+import { FakeAgent } from './fakes/FakeAgent.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-review-');
@@ -57,22 +57,12 @@ await storage.writeKidFile(
   })),
 );
 
-// Why: like the real Claude (claude.ts), the fake no longer calls onExit after stop().
-type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
 function makeHost() {
-  const fakes: Fake[] = [];
+  const agent = new FakeAgent();
+  const fakes = agent.sessions;
   const host = new IbisHost(KID, {
     ...conversationPorts,
-    start: (job) => {
-      const f: Fake = { job, sent: [], stopped: false };
-      fakes.push(f);
-      return {
-        send: (t) => f.sent.push(t),
-        stop: () => {
-          f.stopped = true;
-        },
-      };
-    },
+    agent,
     push() {},
     openPage() {},
     server: new IbisServer(() => {}),
@@ -83,7 +73,12 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
 test('C1: two calls at the same time give the same host', async () => {
   const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
-  const registry = new IbisSessions(() => {}, { push() {}, openPage() {}, recheckClaude() {} }, conversationPorts);
+  const registry = new IbisSessions(
+    () => {},
+    { push() {}, openPage() {}, recheckAgent() {} },
+    conversationPorts,
+    new FakeAgent(),
+  );
   const [a, b] = await Promise.all([registry.host(KID), registry.host(KID)]);
   assert.equal(a, b);
   registry.stopAll();
@@ -185,7 +180,12 @@ test('I7: the user interface never writes a file: every change goes through a ch
 test('an MCP tool finds only the running conversation of its token, and only for its own kid', async () => {
   const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
   const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
-  const sessions = new IbisSessions(() => {}, { push() {}, openPage() {}, recheckClaude() {} }, conversationPorts);
+  const sessions = new IbisSessions(
+    () => {},
+    { push() {}, openPage() {}, recheckAgent() {} },
+    conversationPorts,
+    new FakeAgent(),
+  );
   const server = new IbisServer(() => {});
   const talk = { kind: 'talk', kidId: KID, token: 'abc123' } as unknown as Parameters<typeof server.add>[0];
   server.add(talk);

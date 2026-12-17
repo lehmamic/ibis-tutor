@@ -1,4 +1,4 @@
-import type { IAgentWording, SkillName } from '../../application/abstractions/IAgentWording.ts';
+import type { IAgentWording, SkillName } from '../../../application/abstractions/IAgentWording.ts';
 
 const PLUGIN = 'ibis';
 

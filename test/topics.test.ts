@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 import { DEFAULT_TOPIC } from '../src/main/domain/topics/Topic.ts';
 import type { Job, MaterialResult } from '../src/shared/views/material.ts';
+import { FakeAgent } from './fakes/FakeAgent.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-topics-');
@@ -49,7 +50,7 @@ const result: MaterialResult = {
 async function ibisPractice(start: Parameters<typeof ibis.startPractice>[1]) {
   const host = new IbisHost(KID, {
     ...conversationPorts,
-    start: () => ({ send() {}, stop() {} }),
+    agent: new FakeAgent(),
     push() {},
     openPage() {},
     server: new IbisServer(() => {}),

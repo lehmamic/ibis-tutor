@@ -10,7 +10,7 @@ import { kidId } from '../../schemas.ts';
 import { autoApproves } from '../autoApproval.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
-import { claudeText, readingOf, recognise } from '../recognise.ts';
+import { agentText, readingOf, recognise } from '../recognise.ts';
 import { revisedResult } from '../revision.ts';
 
 const schema = z.object({
@@ -19,7 +19,7 @@ const schema = z.object({
   answer: z.record(z.string(), z.unknown()),
   pages: z.number().int().min(1).max(MAX_MATERIAL_PAGES),
 });
-const TITLE = claudeText(120);
+const TITLE = agentText(120);
 
 export const MATH_NOT_CHECKED = 'Claude hat die Mathe-Aufgaben nicht geprüft. Versuch es nochmals.';
 

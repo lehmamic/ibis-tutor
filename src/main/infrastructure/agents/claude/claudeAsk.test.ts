@@ -5,16 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
-import type { ClaudeActivity, ClaudeEffort } from '../../application/abstractions/IClaudeRunner.ts';
-import {
-  askClaude,
-  endProcess,
-  FORCE_KILL_AFTER_MS,
-  setPathReady,
-  startConversation,
-  whenPathReady,
-} from './claude.ts';
+import { MemoryLogger } from '../../../../../test/fakes/MemoryLogger.ts';
+import type { AgentAccess, AgentActivity, AgentEvent, AgentReply } from '../../../application/abstractions/IAgent.ts';
+import { setPathReady, whenPathReady } from '../../system/shellPath.ts';
+import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
+import { askClaude } from './claudeAsk.ts';
+import { startConversation } from './claudeConversation.ts';
+import { endProcess, FORCE_KILL_AFTER_MS } from './claudeProcess.ts';
 
 const unixOnly = { skip: process.platform === 'win32' };
 const WISH = 'a secret wish about a purple fox';
@@ -28,6 +25,15 @@ case "$FAKE_CLAUDE_MODE" in
     echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'
     echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}'
     printf '%s' '{"type":"result","is_error":false,"result":"{\\"words\\":[]}"}' ;;
+  limits)
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1797894000,"rateLimitType":"seven_day"}}'
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1797894000,"rateLimitType":"five_hour"}}'
+    echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour"}}'
+    echo '{"type":"result","is_error":false,"result":"ok","usage":{"input_tokens":3,"output_tokens":5},"modelUsage":{"claude-opus-4-6":{}}}' ;;
+  turns)
+    echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'
+    echo '{"type":"result","is_error":false,"result":"ok"}'
+    echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   arguments) printf '{"type":"result","is_error":false,"result":"%s"}' "$(printf '%s ' "$@" | tr -d '"\\\\' | tr '\\n' ' ')" ;;
   recordArgs) printf '%s ' "$@" > "$FAKE_CLAUDE_ARGS"; echo '{"type":"result","is_error":false,"result":"ok"}' ;;
   slowAfterInit) echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'; exec sleep 20 ;;
@@ -54,10 +60,10 @@ async function ask(
     signal?: AbortSignal;
     command?: string;
     folder?: string;
-    onActivity?: (activity: ClaudeActivity) => void;
+    onEvent?: (event: AgentEvent) => void;
     effort?: ClaudeEffort;
-    tools?: string[];
-    mcp?: { config: object; tools: string[] };
+    access?: AgentAccess;
+    schema?: object;
   } = {},
 ) {
   process.env.FAKE_CLAUDE_MODE = mode;
@@ -76,7 +82,10 @@ async function ask(
   return { answer, logger, tookMs: Date.now() - started };
 }
 
-const reasonOf = (answer: { ok: boolean; reason?: string }) => (answer.ok ? 'ok' : answer.reason);
+const reasonOf = (answer: AgentReply) => (answer.ok ? 'ok' : (answer.setup ?? answer.kind));
+
+const activitiesOf = (events: AgentEvent[]): AgentActivity[] =>
+  events.flatMap((e) => (e.type === 'activity' ? [e.activity] : []));
 
 test('a good answer is ok and logged as one call without the prompt', unixOnly, async () => {
   const { answer, logger } = await ask('ok');
@@ -98,10 +107,12 @@ test(
   'a job hears what Claude does and gets the answer of the last event, also without a final newline',
   unixOnly,
   async () => {
-    const activities: ClaudeActivity[] = [];
-    const { answer, logger } = await ask('stream', { onActivity: (a) => activities.push(a) });
+    const events: AgentEvent[] = [];
+    const { answer, logger } = await ask('stream', { onEvent: (e) => events.push(e) });
     assert.deepEqual(answer, { ok: true, text: '{"words":[]}' });
-    assert.deepEqual(activities, [
+    assert.deepEqual(events[0], { type: 'usage', model: 'claude-sonnet-4-6' });
+    assert.deepEqual(events.at(-1), { type: 'done', ended: true });
+    assert.deepEqual(activitiesOf(events), [
       { type: 'read', file: 'a.jpg' },
       { type: 'readDone', file: 'a.jpg' },
       { type: 'answer' },
@@ -120,18 +131,68 @@ test('the effort of a task reaches Claude, and without one Claude decides', unix
 });
 
 test(
-  'a job with Read gets it only as a tool, never pre-allowed, so it reads only its own folders',
+  'a job that reads files gets Read only as a tool, never pre-allowed, so it reads only its own folders',
   unixOnly,
   async () => {
     const { answer } = await ask('arguments', {
-      tools: ['Read', 'Skill'],
-      mcp: { config: { mcpServers: {} }, tools: ['mcp__ibis__save_words'] },
+      access: {
+        readFiles: true,
+        skills: true,
+        appTools: { url: 'http://127.0.0.1:1/mcp', token: 'secret', tools: ['find_representations'] },
+      },
     });
     const text = answer.ok ? answer.text : '';
     assert.match(text, / --tools Read,Skill /);
-    assert.match(text, / --allowedTools Skill,mcp__ibis__save_words /);
+    assert.match(text, / --allowedTools Skill,mcp__ibis__find_representations /);
+    assert.match(
+      text,
+      / --mcp-config \{mcpServers:\{ibis:\{type:http,url:http:\/\/127.0.0.1:1\/mcp,headers:\{Authorization:Bearer secret\}\}\}\} /,
+    );
   },
 );
+
+test('a schema reaches Claude as --json-schema, and without one there is none', unixOnly, async () => {
+  const withSchema = await ask('arguments', { schema: { type: 'object' } });
+  assert.match(withSchema.answer.ok ? withSchema.answer.text : '', / --json-schema \{type:object\} /);
+  const without = await ask('arguments');
+  assert.doesNotMatch(without.answer.ok ? without.answer.text : '', /--json-schema/);
+});
+
+test('rate limit events become limit events, and the call log warns about each', unixOnly, async () => {
+  const events: AgentEvent[] = [];
+  const { answer, logger } = await ask('limits', { onEvent: (e) => events.push(e) });
+  assert.deepEqual(answer, { ok: true, text: 'ok' });
+  assert.deepEqual(
+    events.filter((e) => e.type === 'limit'),
+    [
+      { type: 'limit', level: 'warning', resetsAt: new Date(1797894000 * 1000).toISOString() },
+      { type: 'limit', level: 'exhausted' },
+    ],
+  );
+  assert.deepEqual(
+    events.find((e) => e.type === 'usage'),
+    { type: 'usage', model: 'claude-opus-4-6', inputTokens: 3, outputTokens: 5 },
+  );
+  assert.deepEqual(
+    logger.at('warn').map((e) => [e.event, e.fields?.level]),
+    [
+      ['call.limit', 'warning'],
+      ['call.limit', 'exhausted'],
+    ],
+  );
+});
+
+test('a failed call ends with an error event that names its kind', unixOnly, async () => {
+  const events: AgentEvent[] = [];
+  await ask('login', { onEvent: (e) => events.push(e) });
+  assert.deepEqual(events.at(-1), {
+    type: 'error',
+    kind: 'failed',
+    setup: 'notLoggedIn',
+    message: 'Not logged in',
+    ended: true,
+  });
+});
 
 test('an error result is a failure with its text', unixOnly, async () => {
   const { answer } = await ask('error');
@@ -203,22 +264,19 @@ test('a conversation killed by a signal is logged as a failure, not ok', unixOnl
   process.env.FAKE_CLAUDE_MODE = 'killed';
   const logger = new MemoryLogger();
   try {
-    const exitError = await new Promise<string | undefined>((resolve) => {
-      startConversation(
-        {
-          kind: 'talk',
-          instructions: 'Talk.',
-          folder: os.tmpdir(),
-          tools: [],
-          allowed: [],
-          mcpConfig: {},
-          onTurnEnd: () => {},
-          onExit: resolve,
+    const exit = await new Promise<AgentEvent>((resolve) => {
+      startConversation({
+        kind: 'talk',
+        instructions: 'Talk.',
+        folder: os.tmpdir(),
+        access: {},
+        onEvent: (e) => {
+          if ((e.type === 'done' || e.type === 'error') && e.ended) resolve(e);
         },
         logger,
-      );
+      });
     });
-    assert.ok(exitError);
+    assert.equal(exit.type, 'error');
     const end = logger.at('warn')[0].fields!;
     assert.equal(end.outcome, 'failed');
     assert.equal(end.signal, 'SIGKILL');
@@ -235,27 +293,76 @@ test('a conversation gets the model and the effort of the settings', unixOnly, a
   process.env.FAKE_CLAUDE_ARGS = path.join(fakeDir, 'args.txt');
   try {
     await new Promise<void>((resolve) => {
-      startConversation(
-        {
-          kind: 'talk',
-          instructions: 'Talk.',
-          folder: os.tmpdir(),
-          tools: [],
-          allowed: [],
-          mcpConfig: {},
-          model: 'opus',
-          effort: 'high',
-          onTurnEnd: () => {},
-          onExit: () => resolve(),
+      startConversation({
+        kind: 'talk',
+        instructions: 'Talk.',
+        folder: os.tmpdir(),
+        access: {},
+        model: 'opus',
+        effort: 'high',
+        onEvent: (e) => {
+          if (e.type === 'done' && e.ended) resolve();
         },
-        new MemoryLogger(),
-      );
+        logger: new MemoryLogger(),
+      });
     });
     assert.match(fs.readFileSync(process.env.FAKE_CLAUDE_ARGS, 'utf8'), / --model opus --effort high /);
   } finally {
     process.env.PATH = oldPath;
     delete process.env.FAKE_CLAUDE_ARGS;
   }
+});
+
+test(
+  'each turn of a conversation ends with done or an error that keeps the session, then the end',
+  unixOnly,
+  async () => {
+    process.env.FAKE_CLAUDE_MODE = 'turns';
+    const events: AgentEvent[] = [];
+    await new Promise<void>((resolve) => {
+      startConversation({
+        kind: 'practice',
+        instructions: 'Practise.',
+        folder: os.tmpdir(),
+        access: {},
+        command: fakeClaude(),
+        onEvent: (e) => {
+          events.push(e);
+          if ((e.type === 'done' || e.type === 'error') && e.ended) resolve();
+        },
+        logger: new MemoryLogger(),
+      });
+    });
+    assert.deepEqual(
+      events.filter((e) => e.type === 'done' || e.type === 'error'),
+      [
+        { type: 'done', ended: false },
+        { type: 'error', kind: 'failed', message: 'Prompt is too long', ended: false },
+        { type: 'done', ended: true },
+      ],
+    );
+  },
+);
+
+test('cancel ends a conversation at once, calmly, and reports no end', unixOnly, async () => {
+  process.env.FAKE_CLAUDE_MODE = 'slow';
+  const events: AgentEvent[] = [];
+  const logger = new MemoryLogger();
+  const cancelled = startConversation({
+    kind: 'talk',
+    instructions: 'Talk.',
+    folder: os.tmpdir(),
+    access: {},
+    command: fakeClaude(),
+    onEvent: (e) => events.push(e),
+    logger,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  cancelled.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepEqual(events, []);
+  assert.equal(logger.at('warn').length, 0);
+  assert.equal(logger.entries.at(-1)?.fields?.outcome, 'ok');
 });
 
 test('a process that ignores SIGTERM is killed for sure', unixOnly, async () => {

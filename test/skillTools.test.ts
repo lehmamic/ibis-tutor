@@ -9,7 +9,7 @@ import type { Mediator } from '../src/main/application/abstractions/Mediator.ts'
 import { LIBRARY_SECTION, REVISION_SECTION } from '../src/main/application/content/orderRules.ts';
 import { materialOrder } from '../src/main/application/jobs/queries/GetMaterialPrompt.ts';
 import { revisionOrder } from '../src/main/application/jobs/queries/GetRevisionPrompt.ts';
-import { claudeWording } from '../src/main/infrastructure/claude/claudeWording.ts';
+import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
 import { registerJobTools } from '../src/main/presentation/mcp/jobTools.ts';
 import { registerPracticeTools } from '../src/main/presentation/mcp/practiceTools.ts';
 import { registerTalkTools } from '../src/main/presentation/mcp/talkTools.ts';

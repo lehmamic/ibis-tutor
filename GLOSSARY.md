@@ -249,6 +249,18 @@ The first enabled **Agent** in the list. The order of the list is the priority.
 **Aufwand** (`effort`):
 How much an **Agent** thinks per call: `low`, `normal` or `high`; without one each job keeps its own. The agent's adapter translates it (Claude: `normal` → `medium`).
 
+**Agent-Schnittstelle** (`IAgent`):
+The one port through which Ibis reaches every **Agent** (ADR-027): `ask` for a one-shot call, `converse` for a **Gespräch**, `capabilities` and the **Formulierung**. Only the agent's adapter in `infrastructure/agents/` starts its program.
+_Avoid_: runner, Claude runner
+
+**Fähigkeit** (`capability`):
+What an **Agent**'s adapter can do (`AgentCapabilities`: one-shot JSON, several turns, app tools over HTTP or in the process, skills, web, effort levels, limit events), or what one call may do (`AgentAccess`: read files, skills, skill scripts, web, app tools). A call names capabilities, never the tool names of one agent.
+_Avoid_: tools (for the access of a call)
+
+**Limit** (`limit`):
+An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`.
+_Avoid_: quota, rate limit (in app texts)
+
 ## How Ibis talks
 
 **Gespräch** (`conversation`):
@@ -256,10 +268,10 @@ The module of the app that runs Ibis' talks and practices (`application/conversa
 _Avoid_: Session, Chat
 
 **Episode** (`episode`):
-One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call.
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`.
 
 **Auftrag** (`agent order`):
-What one use case tells the agent: its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.
+What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as the first message of a session): its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.
 _Avoid_: Prompt (in code only for the data sent with it)
 
 **Formulierung** (`agent wording`):

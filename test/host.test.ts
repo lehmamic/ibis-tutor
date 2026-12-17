@@ -3,8 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
+import { FakeAgent } from './fakes/FakeAgent.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-host-');
@@ -46,9 +46,9 @@ await storage.writeKidFile(KID, 'subjects.json', [
   { id: 'fr', name: 'Französisch', color: '#1f4fd1', book: '', material: 0 },
 ]);
 
-type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
 function setUp() {
-  const fakes: Fake[] = [];
+  const agent = new FakeAgent();
+  const fakes = agent.sessions;
   const off: number[] = [];
   const views: IbisView[] = [];
   const pages: string[] = [];
@@ -56,20 +56,11 @@ function setUp() {
   const server = new IbisServer(() => {});
   const host = new IbisHost(KID, {
     ...conversationPorts,
-    start: (job) => {
-      const f: Fake = { job, sent: [], stopped: false };
-      fakes.push(f);
-      return {
-        send: (t) => f.sent.push(t),
-        stop: () => {
-          f.stopped = true;
-        },
-      };
-    },
+    agent,
     push: (v) => views.push(v),
     openPage: (p) => pages.push(p),
     server,
-    recheckClaude: () => off.push(Date.now()),
+    recheckAgent: () => off.push(Date.now()),
     handOver: async (events) => {
       handedOver.push(events);
     },
@@ -364,7 +355,7 @@ test('when Claude Code is ready again, Ibis may start at once, but only when its
   host.open('plan');
   fakes[0].job.onExit('Claude Code ist nicht installiert.');
   assert.equal(last().status, 'off');
-  host.claudeBack();
+  host.agentBack();
   assert.equal(fakes.length, 1);
   assert.notEqual(last().status, 'off');
   host.open('plan');

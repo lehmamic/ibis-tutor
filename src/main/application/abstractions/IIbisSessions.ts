@@ -1,11 +1,12 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TaskModel, TutorView } from '../../../shared/views/ibis.ts';
 import type { RecordSuggestion } from '../../domain/records/suggestions.ts';
+import type { AgentOrder } from './IAgentWork.ts';
 import type { IbisEvent } from './IIbisEvents.ts';
 
 export type PracticePart = Omit<TutorView, 'id' | 'status' | 'error' | 'coach' | 'kidQuestion'>;
 
-export type PracticeBegin = { startedAt: string; intro: string; covers: string; view: PracticePart };
+export type PracticeBegin = { startedAt: string; intro: AgentOrder; covers: string; view: PracticePart };
 
 export type PracticeEnd = {
   summary: string;
@@ -54,7 +55,7 @@ export interface IJobEpisode {
 }
 
 export interface IIbisSessions {
-  claudeReady(): void;
+  agentReady(): void;
   host(kidId: string): Promise<IIbisHost>;
   talk(token: string, kidId: string): ITalkEpisode;
   practice(token: string, kidId: string): IPracticeEpisode;

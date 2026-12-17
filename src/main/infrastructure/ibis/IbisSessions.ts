@@ -1,6 +1,6 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
-import type { StartConversation } from '../../application/abstractions/IAgentConversations.ts';
+import type { AppToolAccess, AppToolName, IAgent } from '../../application/abstractions/IAgent.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
 import { allHosts, type ConversationPorts, hostOf, IbisHost } from '../../application/conversation/IbisHost.ts';
@@ -8,31 +8,30 @@ import type { PracticeEpisode } from '../../application/conversation/PracticeEpi
 import type { TalkEpisode } from '../../application/conversation/TalkEpisode.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { KID_NOT_FOUND } from '../../domain/kids/messages.ts';
-import { whenPathReady } from '../claude/claude.ts';
-import { claudeConversations } from '../claude/claudeConversations.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
+import { whenPathReady } from '../system/shellPath.ts';
 import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
 import { JobEpisode } from './JobEpisode.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
   openPage: (kidId: string, page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
-  recheckClaude: () => void;
+  recheckAgent: () => void;
 };
 
 export type HandOver = (kidId: string, events: IbisEvent[]) => Promise<void>;
 
 const CONVERSATION_ENDED = 'This conversation has ended.';
 
-export const JOB_TOOLS = ['mcp__ibis__find_representations', 'mcp__ibis__draw_representation'];
+export const JOB_TOOLS: readonly AppToolName[] = ['find_representations', 'draw_representation'];
 
 export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
   readonly #screen: Screen;
   readonly #handOver: HandOver;
   readonly #ports: ConversationPorts;
-  readonly #start: StartConversation;
+  readonly #agent: IAgent;
   // Why: two calls at once must get the same host.
   readonly #starting = new Map<string, Promise<IbisHost>>();
 
@@ -40,14 +39,14 @@ export class IbisSessions implements IIbisSessions {
     tools: RegisterTools,
     screen: Screen,
     ports: ConversationPorts,
+    agent: IAgent,
     handOver: HandOver = async () => {},
-    start: StartConversation = claudeConversations(),
   ) {
     this.#server = new IbisServer(tools);
     this.#screen = screen;
     this.#ports = ports;
     this.#handOver = handOver;
-    this.#start = start;
+    this.#agent = agent;
     setEventSink((kidId, text) => hostOf(kidId)?.appEvent(text) ?? false);
   }
 
@@ -70,10 +69,10 @@ export class IbisSessions implements IIbisSessions {
     const screen = this.#screen;
     return new IbisHost(kidId, {
       ...this.#ports,
-      start: this.#start,
+      agent: this.#agent,
       push: (view) => screen.push(kidId, view),
       openPage: (page, focus, target) => screen.openPage(kidId, page, focus, target),
-      recheckClaude: () => screen.recheckClaude(),
+      recheckAgent: () => screen.recheckAgent(),
       handOver: (events) => this.#handOver(kidId, events),
       server: this.#server,
     });
@@ -98,11 +97,14 @@ export class IbisSessions implements IIbisSessions {
   }
 
   // Why the token ends with the call: a job that is over reaches no tool.
-  async openJob(kidId: string, jobId: string): Promise<{ mcpConfig: object; tools: string[]; close: () => void }> {
+  async openJob(kidId: string, jobId: string): Promise<{ appTools: AppToolAccess; close: () => void }> {
     await this.#server.start();
     const episode = new JobEpisode(kidId, jobId);
     this.#server.add(episode);
-    return { mcpConfig: this.#server.mcpConfig(episode), tools: JOB_TOOLS, close: () => this.#server.remove(episode) };
+    return {
+      appTools: { ...this.#server.appTools(episode), tools: JOB_TOOLS },
+      close: () => this.#server.remove(episode),
+    };
   }
 
   isLive(token: string | undefined, kidId: string): boolean {
@@ -118,8 +120,8 @@ export class IbisSessions implements IIbisSessions {
     );
   }
 
-  claudeReady(): void {
-    for (const h of allHosts()) h.claudeBack();
+  agentReady(): void {
+    for (const h of allHosts()) h.agentBack();
   }
 
   stopAll(): void {

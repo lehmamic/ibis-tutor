@@ -1,8 +1,8 @@
 export class RuleError extends Error {
   readonly forKid: string;
 
-  constructor(forKid: string, forClaude: string) {
-    super(forClaude);
+  constructor(forKid: string, forAgent: string) {
+    super(forAgent);
     this.forKid = forKid;
   }
 }

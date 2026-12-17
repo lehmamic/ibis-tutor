@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { Job } from '../../../shared/views/material.ts';
-import type { IClaudeWork, JobListener } from '../../application/abstractions/IClaudeWork.ts';
+import type { IAgentWork, JobListener } from '../../application/abstractions/IAgentWork.ts';
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 
 await useTempIbisHome('ibis-job-worker-');
@@ -29,7 +29,7 @@ const save = (j: Job) => storage.writeJson(path.join(storage.kidFolder(KID), 'in
 const load = async (id: string) => (await jobs.inbox(KID)).find((j) => j.id === id)!;
 
 type Work = Pick<
-  IClaudeWork,
+  IAgentWork,
   | 'readMaterial'
   | 'makeExercises'
   | 'readWorksheet'

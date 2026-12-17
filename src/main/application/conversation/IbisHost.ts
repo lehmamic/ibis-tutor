@@ -1,7 +1,7 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
 import type { KidWroteWhileAway } from '../../domain/kids/events.ts';
-import type { StartConversation } from '../abstractions/IAgentConversations.ts';
+import type { AgentEvent, AppToolAccess, IAgent } from '../abstractions/IAgent.ts';
 import type { IAgentWording } from '../abstractions/IAgentWording.ts';
 import type { IConversationEvents } from '../abstractions/IConversationEvents.ts';
 import type { IEpisodeKeys } from '../abstractions/IEpisodeKeys.ts';
@@ -26,7 +26,7 @@ const KID_TEXT_LENGTH = 500;
 const KID_QUESTION_LENGTH = 300;
 
 type Episode = TalkEpisode | PracticeEpisode;
-export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpConfig(e: Episode): object };
+export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; appTools(e: Episode): AppToolAccess };
 
 export type ConversationPorts = {
   wording: IAgentWording;
@@ -39,13 +39,23 @@ export type ConversationPorts = {
 };
 
 export type HostDeps = ConversationPorts & {
-  start: StartConversation;
+  agent: Pick<IAgent, 'converse'>;
   push: (view: IbisView) => void;
   openPage: (page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   server: ServerLike;
-  recheckClaude?: () => void;
+  recheckAgent?: () => void;
   handOver?: (events: IbisEvent[]) => Promise<void>;
 };
+
+// Why only the ends: text, activity, usage and limit of a conversation are not used yet (AG 7 reads limits).
+const sessionEnds =
+  (onTurnEnd: (ok: boolean, error?: string) => void, onExit: (error?: string) => void) =>
+  (event: AgentEvent): void => {
+    if (event.type !== 'done' && event.type !== 'error') return;
+    const error = event.type === 'error' ? event.message : undefined;
+    if (event.ended) onExit(error);
+    else onTurnEnd(event.type === 'done', error);
+  };
 
 // Why one map for the process: like the episodes in IbisServer, a host is found by its kid wherever it was made
 // (IbisSessions or scripts/live-ibis.ts), so a window channel and an Ibis tool reach the same host.
@@ -105,7 +115,7 @@ export class IbisHost implements IIbisHost {
     const ep: TalkEpisode = new TalkEpisode(
       this.kidId,
       {
-        // Why: claude.ts does not report the end after stop(), so a failed episode must be cleaned up here.
+        // Why: the agent does not report the end after close(), so a failed episode must be cleaned up here.
         onChange: () => {
           if (ep.status === 'failed') this.talkGone(ep);
           this.changed();
@@ -128,20 +138,22 @@ export class IbisHost implements IIbisHost {
       this.talkPorts,
     );
     this.deps.server.add(ep);
-    const conversation = this.deps.start({
+    const conversation = this.deps.agent.converse({
       kind: 'talk',
       kidId: this.kidId,
       instructions: this.orders.talk,
-      mcpConfig: this.deps.server.mcpConfig(ep),
-      onTurnEnd: (ok, error) => {
-        ep.turnEnded(ok, error);
-        this.handOverEvents(ep, ok);
-        this.afterTurn(ep);
-      },
-      onExit: (error) => {
-        ep.exited(error);
-        this.talkGone(ep);
-      },
+      appTools: this.deps.server.appTools(ep),
+      onEvent: sessionEnds(
+        (ok, error) => {
+          ep.turnEnded(ok, error);
+          this.handOverEvents(ep, ok);
+          this.afterTurn(ep);
+        },
+        (error) => {
+          ep.exited(error);
+          this.talkGone(ep);
+        },
+      ),
     });
     ep.connect(conversation);
     ep.tell(first);
@@ -176,7 +188,7 @@ export class IbisHost implements IIbisHost {
   private afterTurn(ep: TalkEpisode): void {
     if (ep.okTurns && this.offSince !== null) {
       this.offSince = null;
-      this.deps.recheckClaude?.();
+      this.deps.recheckAgent?.();
     }
     if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) void this.retire(ep);
     else if (ep === this.talk) this.touch();
@@ -188,7 +200,7 @@ export class IbisHost implements IIbisHost {
     this.deps.server.remove(ep);
     if (ep.okTurns === 0 && ep.error) {
       // Why: this runs twice for one end, so ask only once per failure.
-      if (!this.claudeMissing()) this.deps.recheckClaude?.();
+      if (!this.agentMissing()) this.deps.recheckAgent?.();
       this.offSince = this.deps.stopwatch.millis();
     }
     if (ep === this.talk) this.talk = null;
@@ -219,13 +231,13 @@ export class IbisHost implements IIbisHost {
     this.idleTimer.unref?.();
   }
 
-  private claudeMissing(): boolean {
+  private agentMissing(): boolean {
     return this.offSince !== null && this.deps.stopwatch.millis() - this.offSince < RETRY_AFTER_MS;
   }
 
   open(page: string): void {
     this.page = page;
-    if (this.owner === 'practice' || (this.talk && this.talk.isOpen) || this.claudeMissing()) return this.changed();
+    if (this.owner === 'practice' || (this.talk && this.talk.isOpen) || this.agentMissing()) return this.changed();
     this.owner = 'talk';
     this.talk = this.startTalk(this.orders.greet(page));
     this.sentPage = page;
@@ -239,7 +251,7 @@ export class IbisHost implements IIbisHost {
 
   // Why: no talk starts here but at the next open (IbisPanel.tsx opens at once), so only the kid who is there
   // gets a greeting.
-  claudeBack(): void {
+  agentBack(): void {
     this.offSince = null;
   }
 
@@ -252,7 +264,7 @@ export class IbisHost implements IIbisHost {
       return;
     }
     this.add({ from: 'kid', text: t });
-    if (this.claudeMissing()) {
+    if (this.agentMissing()) {
       this.pausedMessage(t);
       return;
     }
@@ -279,7 +291,7 @@ export class IbisHost implements IIbisHost {
   formAnswered(form: IbisForm, answered: NonNullable<IbisForm['answered']>, text: string, shown: string): void {
     Object.assign(form, { answered });
     this.add({ from: 'kid', text: shown });
-    if (this.claudeMissing()) {
+    if (this.agentMissing()) {
       this.pausedMessage('(form) ' + text);
       return;
     }
@@ -293,7 +305,7 @@ export class IbisHost implements IIbisHost {
   appEvent(text: string): boolean {
     // Why: during a practice it goes into events.jsonl: the next overview reads it, and nothing is lost on a crash.
     if (this.owner === 'practice') return false;
-    if (this.talk && this.talk.isOpen && !this.claudeMissing()) {
+    if (this.talk && this.talk.isOpen && !this.agentMissing()) {
       this.remember(this.talk, 'app', text);
       this.talk.tell('[app] ' + text);
       this.touch();
@@ -337,28 +349,30 @@ export class IbisHost implements IIbisHost {
     this.covers = covers;
     this.owner = 'practice';
     this.deps.server.add(ep);
-    const conversation = this.deps.start({
+    const conversation = this.deps.agent.converse({
       kind: 'practice',
       kidId: this.kidId,
       instructions: this.orders.practice,
-      mcpConfig: this.deps.server.mcpConfig(ep),
-      onTurnEnd: (ok, error) => {
-        ep.turnEnded(ok, error);
-        this.changed();
-      },
-      onExit: (error) => {
-        ep.exited(error);
-        this.deps.server.remove(ep);
-        this.changed();
-      },
+      appTools: this.deps.server.appTools(ep),
+      onEvent: sessionEnds(
+        (ok, error) => {
+          ep.turnEnded(ok, error);
+          this.changed();
+        },
+        (error) => {
+          ep.exited(error);
+          this.deps.server.remove(ep);
+          this.changed();
+        },
+      ),
     });
     ep.connect(conversation);
-    ep.tell(intro);
+    ep.tell(intro(this.deps.wording));
     this.practiceView = ep.view();
 
     if (this.talk) void this.retire(this.talk);
     this.talk = null;
-    if (!this.claudeMissing()) this.warm = this.startTalk(this.orders.warm);
+    if (!this.agentMissing()) this.warm = this.startTalk(this.orders.warm);
     this.changed();
   }
 
@@ -368,7 +382,7 @@ export class IbisHost implements IIbisHost {
     this.warm = null;
     const message = practiceEndMessage(this.covers, end);
     if (this.practiceEpisode) this.deps.server.remove(this.practiceEpisode);
-    if (this.claudeMissing()) {
+    if (this.agentMissing()) {
       if (ep) {
         ep.stop();
         this.deps.server.remove(ep);

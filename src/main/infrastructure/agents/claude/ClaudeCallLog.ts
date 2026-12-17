@@ -1,10 +1,10 @@
-import type { ClaudeFailure } from '../../../shared/views/setup.ts';
-import type { ILogger } from '../../application/abstractions/ILogger.ts';
-import { newId } from '../system/ids.ts';
-import { stripAnsi } from '../system/stripAnsi.ts';
-import { appLogger } from '../system/SwitchableLogger.ts';
+import type { ILogger } from '../../../application/abstractions/ILogger.ts';
+import { newId } from '../../system/ids.ts';
+import { stripAnsi } from '../../system/stripAnsi.ts';
+import { appLogger } from '../../system/SwitchableLogger.ts';
+import type { CallFailure } from './failureOf.ts';
 
-export type ClaudeCallOutcome = 'ok' | ClaudeFailure;
+export type ClaudeCallOutcome = 'ok' | CallFailure;
 export type CallFinish = {
   outcome: ClaudeCallOutcome;
   exitCode?: number | null;
@@ -16,6 +16,7 @@ export type ClaudeCall = {
   correlationId: string;
   turn(ok: boolean, durationMs: number): void;
   event(event: Record<string, unknown>): void;
+  limit(level: 'warning' | 'exhausted', resetsAt?: string): void;
   end(finish: CallFinish): void;
 };
 
@@ -50,6 +51,9 @@ export function startCall(kind: string, { model, effort }: CallSettings, logger:
     event(event) {
       firstEventMs ??= Date.now() - started;
       resolvedModel ??= modelOf(event);
+    },
+    limit(level, resetsAt) {
+      logger.warn('claude', 'call.limit', { ...base, level, ...(resetsAt ? { resetsAt } : {}) });
     },
     end({ outcome, exitCode, signal, spawnCode, stderr }) {
       if (ended) return;

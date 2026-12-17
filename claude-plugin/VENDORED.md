@@ -49,7 +49,7 @@ Ibis leans on names inside these skills: files, modes, playbooks, scripts. An up
    | `new, not mapped` | The third-party skill has a file, mode, playbook or script nobody has decided on | Use it in an own skill, or add it to the lists in `test/helpers/vendoredSkills.ts` with a reason |
    | `named and left out` | An own skill now uses something the list calls unused | Remove the entry from the list |
 
-4. **Adapt the own skills** in `claude-plugin/skills/` with the skill `skill-creator`. Never change the third-party skill. A new front matter line or folder is handled in `src/main/infrastructure/claude/plugin.ts`.
+4. **Adapt the own skills** in `claude-plugin/skills/` with the skill `skill-creator`. Never change the third-party skill. A new front matter line or folder is handled in `src/main/infrastructure/agents/claude/plugin.ts`.
 
 5. **Run the tests and the evals.** `npm test`, then the evals (`evals/evals.json`) of every own skill you changed and of those that use the changed rule.
 
@@ -73,7 +73,7 @@ Then add its first row to the [Update log](#update-log), with `–` as the commi
 
 ## What the app changes while copying
 
-At every start, `src/main/infrastructure/claude/plugin.ts` copies the skills into the data folder.
+At every start, `src/main/infrastructure/agents/claude/plugin.ts` copies the skills into the data folder.
 
 - Why: the copy always fits the app version.
 
@@ -85,7 +85,7 @@ At every start, `src/main/infrastructure/claude/plugin.ts` copies the skills int
 
 For skills with scripts:
 
-- Claude may run them only in a sandbox (`src/main/infrastructure/claude/mathShell.ts`).
+- Claude may run them only in a sandbox (`src/main/infrastructure/agents/claude/mathShell.ts`).
 - The packages come from the skill's `scripts/requirements.txt` (`src/main/infrastructure/setup/tools.ts`).
 
 ## Behaviour changes

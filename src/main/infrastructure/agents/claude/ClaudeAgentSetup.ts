@@ -1,8 +1,9 @@
 import type { IAgentSetup } from '../../../application/abstractions/IAgentSetup.ts';
-import type { ClaudeEffort } from '../../../application/abstractions/IClaudeRunner.ts';
 import { validModelName } from '../../../domain/agents/agents.ts';
 import { CLAUDE_DEFAULT_MODEL, CLAUDE_MODELS } from '../../../domain/agents/claudeModels.ts';
 import { AGENT_EFFORTS, type AgentEffort } from '../../../domain/agents/types.ts';
+
+export type ClaudeEffort = 'low' | 'medium' | 'high';
 
 const CLAUDE_EFFORTS: Record<AgentEffort, ClaudeEffort> = { low: 'low', normal: 'medium', high: 'high' };
 

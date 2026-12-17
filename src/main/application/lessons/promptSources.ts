@@ -1,4 +1,4 @@
-import type { LessonPrompt } from '../abstractions/IClaudeWork.ts';
+import type { LessonPrompt } from '../abstractions/IAgentWork.ts';
 import type { LessonDeps } from './LessonDeps.ts';
 import type { LessonPlace } from './lessonPlace.ts';
 

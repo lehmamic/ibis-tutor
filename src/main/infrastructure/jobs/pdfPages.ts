@@ -1,10 +1,10 @@
+import { AGENT_TIME_LIMIT_MS } from '../../application/abstractions/IAgent.ts';
 import { MAX_MATERIAL_PAGES } from '../../domain/material/cleanResult.ts';
-import { TIME_LIMIT_MS } from '../claude/claude.ts';
 
 export const PAGE_TIME_MS = 90_000;
 // Why: in maths each solution is checked a second way or with a script, and the subject is known only after reading.
 export const CHECK_TIME_MS = 180_000;
-export const NO_FILE_TIME_MS = TIME_LIMIT_MS + CHECK_TIME_MS;
+export const NO_FILE_TIME_MS = AGENT_TIME_LIMIT_MS + CHECK_TIME_MS;
 // Why a cap: more pages is no school material any more.
 const MAX_PAGES = MAX_MATERIAL_PAGES;
 export const materialTime = (pages: number): number =>

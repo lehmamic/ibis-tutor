@@ -1,7 +1,6 @@
-import type { ClaudeEffort } from '../../../application/abstractions/IClaudeRunner.ts';
 import { agentCall } from '../../../application/settings/agentCall.ts';
 import { agents } from '../../settings/settings.ts';
-import { claudeAgentSetup, claudeEffort } from './ClaudeAgentSetup.ts';
+import { claudeAgentSetup, type ClaudeEffort, claudeEffort } from './ClaudeAgentSetup.ts';
 
 export type ClaudeCallSettings = { model: string; effort?: ClaudeEffort };
 

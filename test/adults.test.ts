@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -8,9 +7,7 @@ import type { Profile, Subject } from '../src/shared/views/kids.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 const home = await useTempIbisHome('ibis-adults-');
-delete process.env.IBIS_TUTOR_MODEL;
 
-const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-fake-claude-'));
 const answer = {
   title: 'Zehntel',
   subject: 'ma',
@@ -33,12 +30,9 @@ const answer = {
     },
   ],
 };
-await fs.writeFile(
-  path.join(bin, 'claude'),
-  `#!/bin/sh\necho "$@" > "${bin}/args"\ncat <<'JSON'\n${JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(answer) })}\nJSON\n`,
-  { mode: 0o755 },
-);
-process.env.PATH = bin + path.delimiter + process.env.PATH;
+const { plugInAgent } = await import('../src/main/presentation/compositionRoot.ts');
+const { FakeAgent, replyJson } = await import('./fakes/FakeAgent.ts');
+plugInAgent(new FakeAgent(replyJson(() => answer)));
 
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const settings = await import('../src/main/infrastructure/settings/settings.ts');
@@ -78,16 +72,14 @@ const until = async (check: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await check()); i++) await new Promise((r) => setTimeout(r, 20));
 };
 
-test('adults: material is approved by itself, with the model and the effort from the settings', async () => {
+test('adults: material is approved by itself', async () => {
   await setUp();
-  const agents = [{ id: 'claude' as const, enabled: true, model: 'opus', effort: 'normal' as const }];
-  await settings.saveSettings({ mode: 'adults', agents, adultProfile: KID });
+  await settings.saveSettings({ mode: 'adults', adultProfile: KID });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await until(async () => (await eventsFile()).includes('approved material'));
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'approved');
   assert.equal((await storage.readKidFile(KID, 'tasks.json', [])).length, 1);
   assert.equal((await storage.readKidFile(KID, 'words.json', [])).length, 1);
-  assert.match(await fs.readFile(path.join(bin, 'args'), 'utf8'), /--model opus\s+--effort medium/);
   const events = await eventsFile();
   assert.match(events, /The learner approved material "Zehntel"/);
   assert.doesNotMatch(events, /was read/);
@@ -130,7 +122,7 @@ test('deleting a profile moves its folder to deleted/', async () => {
   await assert.rejects(storage.deleteKid(KID));
 });
 
-test('a profile deleted while Claude works stays deleted', async () => {
+test('a profile deleted while the agent works stays deleted', async () => {
   await setUp();
   await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
   await storage.deleteKid(KID);
@@ -159,7 +151,7 @@ test('adults: material that still waits (from kids mode, or after a crash) is ap
 
 test('adults: material without a fitting subject goes into a new subject', async () => {
   await setUp();
-  // Why: the fake Claude answers "ma", which this profile does not have.
+  // Why: the fake agent answers "ma", which this profile does not have.
   await storage.writeKidFile(KID, 'subjects.json', []);
   await settings.saveSettings({ mode: 'adults' });
   const job = await jobs.addMaterialText(KID, 'Dezimalzahlen: Zehntel und Hundertstel', () => {});
@@ -257,7 +249,7 @@ test('adults: material that waits in another, older profile is left alone', asyn
   assert.equal((await jobs.inbox(KID)).find((j) => j.id === job.id)?.status, 'waiting');
 });
 
-test("a new subject is named after Claude's suggestion, else the first topic, else «Allgemein»", async () => {
+test("a new subject is named after the agent's suggestion, else the first topic, else «Allgemein»", async () => {
   const job = { id: 'job-1', kind: 'material', status: 'waiting', title: 'x', created: '' } as unknown as Parameters<
     typeof newSubjectName
   >[0];

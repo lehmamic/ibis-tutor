@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type { ClaudeActivity } from '../../application/abstractions/IClaudeRunner.ts';
+import type { AgentActivity } from '../../../application/abstractions/IAgent.ts';
 
 type Block = {
   type?: unknown;
@@ -33,7 +33,7 @@ export const DRAW_TOOL = 'mcp__ibis__draw_representation';
 
 // Why a reader per call: a Read's result arrives in a later event and names only the id of its tool call.
 export function activityReader(
-  onActivity: (activity: ClaudeActivity) => void,
+  onActivity: (activity: AgentActivity) => void,
 ): (event: Record<string, unknown>) => void {
   const reads = new Map<string, string>();
   return (event) => {
@@ -48,7 +48,7 @@ export function activityReader(
   };
 }
 
-function toolUse(block: Block, reads: Map<string, string>, onActivity: (activity: ClaudeActivity) => void): void {
+function toolUse(block: Block, reads: Map<string, string>, onActivity: (activity: AgentActivity) => void): void {
   if (block.name === 'Read') {
     const filePath = field(block.input, 'file_path');
     if (!filePath) return;
@@ -63,7 +63,7 @@ function toolUse(block: Block, reads: Map<string, string>, onActivity: (activity
   }
 }
 
-function toolResult(block: Block, reads: Map<string, string>, onActivity: (activity: ClaudeActivity) => void): void {
+function toolResult(block: Block, reads: Map<string, string>, onActivity: (activity: AgentActivity) => void): void {
   const id = typeof block.tool_use_id === 'string' ? block.tool_use_id : '';
   const file = reads.get(id);
   if (!file) return;

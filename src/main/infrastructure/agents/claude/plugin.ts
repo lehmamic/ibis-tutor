@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { appLogger } from '../system/SwitchableLogger.ts';
+import { appLogger } from '../../system/SwitchableLogger.ts';
 
 let installed: string | null = null;
 let withScripts: string[] = [];

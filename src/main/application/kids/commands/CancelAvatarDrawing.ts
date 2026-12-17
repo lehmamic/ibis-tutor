@@ -16,7 +16,7 @@ export class CancelAvatarDrawingCommandHandler implements RequestHandler<Input, 
   }
 
   async handle(_input: Input): Promise<true> {
-    this.deps.claude.cancelAvatar();
+    this.deps.work.cancelAvatar();
     return true;
   }
 }

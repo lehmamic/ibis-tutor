@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { MathPython } from '../setup/tools.ts';
+import type { MathPython } from '../../setup/tools.ts';
 
 export type MathShell = {
   tools: string[];

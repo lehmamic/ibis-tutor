@@ -10,7 +10,7 @@ const root = await import('../src/main/presentation/compositionRoot.ts');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { appLogger } = await import('../src/main/infrastructure/system/SwitchableLogger.ts');
 const { IbisSessions } = await import('../src/main/infrastructure/ibis/IbisSessions.ts');
-const { setPathReady } = await import('../src/main/infrastructure/claude/claude.ts');
+const { setPathReady } = await import('../src/main/infrastructure/system/shellPath.ts');
 type Shell = Parameters<typeof root.plugIn>[0]['shell'];
 type Engine = Parameters<typeof root.plugIn>[0]['toolsEngine'];
 
@@ -100,8 +100,9 @@ test('an Ibis talk starts only after the PATH is ready', async () => {
   setPathReady(new Promise<void>((resolve) => (pathIsReady = resolve)));
   const sessions = new IbisSessions(
     root.ibisTools,
-    { push() {}, openPage() {}, recheckClaude() {} },
+    { push() {}, openPage() {}, recheckAgent() {} },
     (await import('./helpers/conversationPorts.ts')).fileConversationPorts(),
+    new (await import('./fakes/FakeAgent.ts')).FakeAgent(),
   );
   try {
     let hostReady = false;

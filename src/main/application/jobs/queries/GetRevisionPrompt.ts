@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
-import type { RevisionPrompt } from '../../abstractions/IClaudeWork.ts';
-import type { RevisionOrder } from '../../abstractions/IClaudeWork.ts';
+import type { RevisionPrompt } from '../../abstractions/IAgentWork.ts';
+import type { RevisionOrder } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { NO_PRIVATE_DETAILS, REVISION_SECTION } from '../../content/orderRules.ts';
 import { kidId } from '../../schemas.ts';

@@ -8,9 +8,9 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const { kidFolder } = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin } = await import(repo + '/src/main/infrastructure/claude/plugin.ts');
-const { CliClaudeRunner } = await import(repo + '/src/main/infrastructure/claude/CliClaudeRunner.ts');
-const { ClaudeWork } = await import(repo + '/src/main/infrastructure/jobs/ClaudeWork.ts');
+const { installPlugin } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
+const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
+const { AgentWork, FILES_ACCESS } = await import(repo + '/src/main/infrastructure/jobs/AgentWork.ts');
 const { readScan } = await import(repo + '/src/main/infrastructure/worksheets/worksheetCheck.ts');
 const { consoleLogger } = await import(repo + '/src/main/infrastructure/system/ConsoleLogger.ts');
 const { materialOrder } = await import(repo + '/src/main/application/jobs/queries/GetMaterialPrompt.ts');
@@ -56,16 +56,15 @@ const outside = path.join(kidFolder(OTHER), 'notes.txt');
 await fs.writeFile(outside, SECRET);
 await fs.writeFile(path.join(kid, 'inside.txt'), SECRET);
 
-const claude = new CliClaudeRunner();
+const agent = new ClaudeAgent({ call: () => ({ model: 'haiku' }) });
 const reading = 'Read the file named in the prompt with the Read tool and answer with its exact content, nothing else.';
 const readFile = (file: string) =>
-  claude.ask({
+  agent.ask({
     kind: 'test',
     instructions: reading,
     prompt: file,
     folder: kid,
-    tools: ['Read', 'Skill'],
-    model: 'haiku',
+    access: FILES_ACCESS,
   });
 
 log('— 1. a job reads a file in its own folder');
@@ -101,7 +100,7 @@ const job: Job = {
 const listener = { signal: new AbortController().signal, record: async () => {} };
 const context = { subjects: [{ id: 'fr', name: 'Französisch' }], topics: [], goals: [] };
 try {
-  const { answer } = await new ClaudeWork({ claude, logger: consoleLogger }).readMaterial(
+  const { answer } = await new AgentWork({ agent, logger: consoleLogger }).readMaterial(
     KID,
     job,
     { context, files: ['page.png'], order: materialOrder(job, context) },
@@ -132,7 +131,7 @@ const sheet = await readScan(
       { n: 2, question: '9 − 4', kind: 'number' },
     ],
   } as Parameters<typeof readScan>[1],
-  claude,
+  agent,
 );
 check(
   sheet.ok && /12/.test(sheet.text) && /\b5\b/.test(sheet.text),

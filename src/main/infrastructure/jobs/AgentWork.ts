@@ -3,12 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
-import type { ClaudeReply, ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type {
+  AgentAccess,
+  AgentReply,
+  AgentTask,
+  AppToolAccess,
+  IAgent,
+} from '../../application/abstractions/IAgent.ts';
+import type {
+  AgentData,
   AvatarOrder,
-  ClaudeData,
   ExercisesPrompt,
-  IClaudeWork,
+  IAgentWork,
   JobListener,
   LessonPrompt,
   MaterialAnswer,
@@ -18,53 +24,58 @@ import type {
   SheetToDiagnose,
   SheetToRead,
   SourceSearchPrompt,
-} from '../../application/abstractions/IClaudeWork.ts';
+} from '../../application/abstractions/IAgentWork.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
-import { jsonFromText, WEB_TOOLS } from '../claude/claude.ts';
-import { claudeWording } from '../claude/claudeWording.ts';
 import { materialInFolder, originalInFolder, savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
+import { jsonFromText } from './jsonFromText.ts';
 import { CHECK_TIME_MS, materialTime, NO_FILE_TIME_MS } from './pdfPages.ts';
 
-export type JobToolAccess = { mcpConfig: object; tools: string[]; close: () => void };
+export type JobToolAccess = { appTools: AppToolAccess; close: () => void };
 
 export type JobTools = { openJob(kidId: string, jobId: string): Promise<JobToolAccess> };
 
-export type ClaudeWorkDeps = {
-  claude: IClaudeRunner;
+export type AgentWorkDeps = {
+  agent: IAgent;
   logger: ILogger;
   tools?: JobTools;
   searchRoot?: string;
 };
 
-export const SEARCH_TOOLS = [...WEB_TOOLS, 'Skill'];
+export const SEARCH_ACCESS: AgentAccess = { web: true, skills: true };
+export const SKILLS_ACCESS: AgentAccess = { skills: true, skillScripts: true };
+export const FILES_ACCESS: AgentAccess = { readFiles: true, ...SKILLS_ACCESS };
 export const SEARCH_TIME_MS = 5 * 60_000;
 export const LESSON_TIME_MS = 10 * 60_000;
-export const LESSON_TOOLS = ['Read', 'Skill'];
 
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
 
-const listen = (listener: JobListener): Pick<ClaudeTask, 'signal' | 'onActivity'> => ({
+export const listen = (listener: JobListener): Pick<AgentTask, 'signal' | 'onEvent'> => ({
   signal: listener.signal,
-  onActivity: (activity) => void listener.record(activity),
+  onEvent: (event) => {
+    if (event.type === 'activity') void listener.record(event.activity);
+  },
 });
 
-function parsed(reply: ClaudeReply, unreadable: string): ClaudeData {
+const withAppTools = (access: AgentAccess, appTools: AppToolAccess | undefined): AgentAccess =>
+  appTools ? { ...access, appTools } : access;
+
+function parsed(reply: AgentReply, unreadable: string): AgentData {
   const data = reply.ok ? jsonFromText(reply.text) : null;
   if (!data) throw new KidError(reply.ok ? unreadable : reply.error);
   return data;
 }
 
-export class ClaudeWork implements IClaudeWork {
+export class AgentWork implements IAgentWork {
   #avatar: AbortController | null = null;
-  private readonly deps: ClaudeWorkDeps;
+  private readonly deps: AgentWorkDeps;
 
-  constructor(deps: ClaudeWorkDeps) {
+  constructor(deps: AgentWorkDeps) {
     this.deps = deps;
   }
 
@@ -73,17 +84,16 @@ export class ClaudeWork implements IClaudeWork {
     const drawing = new AbortController();
     this.#avatar = drawing;
     try {
-      const result = await this.deps.claude.ask({
+      const result = await this.deps.agent.ask({
         kind: 'avatar',
         instructions: order.instructions,
         prompt: order.prompt,
         folder,
-        tools: [],
         effort: 'low',
         timeLimitMs: AVATAR_TIME_LIMIT_SECONDS * 1000,
         signal: drawing.signal,
       });
-      if (!result.ok) return { ok: false, reason: result.reason };
+      if (!result.ok) return { ok: false, reason: result.setup ?? result.kind };
       const svg = safeSvg(result.text);
       if (svg) return { ok: true, svg };
       this.deps.logger.warn('claude', 'avatar.badAnswer', { length: result.text.length });
@@ -97,18 +107,18 @@ export class ClaudeWork implements IClaudeWork {
     this.#avatar?.abort();
   }
 
-  // Why the tools only during the call: the job token must not outlive the job's Claude process.
-  async #withTools<T>(kidId: string, job: Job, ask: (mcp: ClaudeTask['mcp']) => Promise<T>): Promise<T> {
+  // Why the tools only during the call: the job token must not outlive the job's agent process.
+  async #withTools<T>(kidId: string, job: Job, ask: (appTools: AppToolAccess | undefined) => Promise<T>): Promise<T> {
     const access = await this.deps.tools?.openJob(kidId, job.id);
     try {
-      return await ask(access ? { config: access.mcpConfig, tools: access.tools } : undefined);
+      return await ask(access?.appTools);
     } finally {
       access?.close();
     }
   }
 
   readMaterial(kidId: string, job: Job, material: MaterialPrompt, listener: JobListener): Promise<MaterialAnswer> {
-    return this.#withTools(kidId, job, (mcp) => this.#readMaterial(kidId, job, material, listener, mcp));
+    return this.#withTools(kidId, job, (appTools) => this.#readMaterial(kidId, job, material, listener, appTools));
   }
 
   async #readMaterial(
@@ -116,20 +126,19 @@ export class ClaudeWork implements IClaudeWork {
     job: Job,
     material: MaterialPrompt,
     listener: JobListener,
-    mcp: ClaudeTask['mcp'],
+    appTools: AppToolAccess | undefined,
   ): Promise<MaterialAnswer> {
-    const { claude } = this.deps;
-    const instructions = material.order.instructions(claudeWording, !!mcp);
+    const { agent } = this.deps;
+    const instructions = material.order.instructions(agent.wording, !!appTools);
     const folder = kidFolder(kidId);
     if (job.text) {
-      const answer = await claude.ask({
+      const answer = await agent.ask({
         kind: 'material',
         instructions,
         prompt: material.order.fromText(job.text),
         folder,
-        tools: ['Skill'],
+        access: withAppTools(SKILLS_ACCESS, appTools),
         timeLimitMs: NO_FILE_TIME_MS,
-        ...(mcp ? { mcp } : {}),
         ...listen(listener),
       });
       return { answer: parsed(answer, UNREADABLE_RESULT), pages: 1 };
@@ -143,46 +152,44 @@ export class ClaudeWork implements IClaudeWork {
       );
     const { files, paths, pages } = saved;
     await listener.record({ type: 'files', files, pages });
-    const answer = await claude.ask({
+    const answer = await agent.ask({
       kind: 'material',
       instructions,
       prompt: material.order.fromFiles(paths),
       folder,
-      tools: ['Read', 'Skill'],
+      access: withAppTools(FILES_ACCESS, appTools),
       timeLimitMs: materialTime(pages),
-      ...(mcp ? { mcp } : {}),
       ...listen(listener),
     });
     return { answer: parsed(answer, UNREADABLE_RESULT), pages };
   }
 
-  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData> {
-    return this.#withTools(kidId, job, async (mcp) => {
+  reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<AgentData> {
+    return this.#withTools(kidId, job, async (appTools) => {
       const { order, original, photo, material, ...task } = revision;
       const files = order.files({
         ...(original ? { original: originalInFolder(original) } : {}),
         ...(photo ? { photo: materialInFolder(photo) } : {}),
         material: material.map(materialInFolder),
       });
-      const answer = await this.deps.claude.ask({
+      const answer = await this.deps.agent.ask({
         kind: 'representation',
-        instructions: order.instructions(claudeWording),
+        instructions: order.instructions(this.deps.agent.wording),
         prompt: `${JSON.stringify(task)}\n\n${files.join('\n')}`,
         folder: kidFolder(kidId),
-        tools: ['Read', 'Skill'],
+        access: withAppTools(FILES_ACCESS, appTools),
         timeLimitMs: CHECK_TIME_MS * 2,
-        ...(mcp ? { mcp } : {}),
         ...listen(listener),
       });
       return parsed(answer, UNREADABLE_RESULT);
     });
   }
 
-  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData> {
+  writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<AgentData> {
     return this.#writeBlocks(kidId, job, 'lesson', prompt, listener);
   }
 
-  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData> {
+  writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<AgentData> {
     return this.#writeBlocks(kidId, job, 'reference', prompt, listener);
   }
 
@@ -193,53 +200,52 @@ export class ClaudeWork implements IClaudeWork {
     kind: 'lesson' | 'reference',
     { order, ...prompt }: LessonPrompt | ReferencePrompt,
     listener: JobListener,
-  ): Promise<ClaudeData> {
-    return this.#withTools(kidId, job, async (mcp) => {
+  ): Promise<AgentData> {
+    return this.#withTools(kidId, job, async (appTools) => {
       const sources = prompt.sources.map(({ files, ...source }) => ({ ...source, files: files.map(materialInFolder) }));
-      const answer = await this.deps.claude.ask({
+      const answer = await this.deps.agent.ask({
         kind,
-        instructions: order(claudeWording),
+        instructions: order(this.deps.agent.wording),
         prompt: JSON.stringify({ ...prompt, sources }),
         folder: kidFolder(kidId),
-        tools: LESSON_TOOLS,
+        access: withAppTools(FILES_ACCESS, appTools),
         effort: 'high',
         timeLimitMs: LESSON_TIME_MS,
-        ...(mcp ? { mcp } : {}),
         ...listen(listener),
       });
       return parsed(answer, UNREADABLE_RESULT);
     });
   }
 
-  async makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData> {
+  async makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<AgentData> {
     const { age: _age, order, ...prompt } = exercises;
-    const answer = await this.deps.claude.ask({
+    const answer = await this.deps.agent.ask({
       kind: 'exercises',
-      instructions: order(claudeWording),
+      instructions: order(this.deps.agent.wording),
       prompt: JSON.stringify(prompt),
       folder: kidFolder(kidId),
-      tools: ['Skill'],
+      access: SKILLS_ACCESS,
       timeLimitMs: NO_FILE_TIME_MS,
       ...listen(listener),
     });
     return parsed(answer, UNREADABLE_RESULT);
   }
 
-  async readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<ClaudeData> {
-    return parsed(await readScan(kidId, sheet, this.deps.claude, listen(listener)), UNREADABLE_PHOTO);
+  async readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<AgentData> {
+    return parsed(await readScan(kidId, sheet, this.deps.agent, listen(listener)), UNREADABLE_PHOTO);
   }
 
   // Why an empty folder of its own: the search reads the internet, so its working folder holds nothing of the kid.
-  async searchSources({ order, ...prompt }: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData> {
+  async searchSources({ order, ...prompt }: SourceSearchPrompt, listener: JobListener): Promise<AgentData> {
     const root = this.deps.searchRoot ?? os.tmpdir();
     const folder = await fs.mkdtemp(path.join(root, 'ibis-tutor-search-'));
     try {
-      const answer = await this.deps.claude.ask({
+      const answer = await this.deps.agent.ask({
         kind: 'sourceSearch',
-        instructions: order(claudeWording),
+        instructions: order(this.deps.agent.wording),
         prompt: JSON.stringify(prompt),
         folder,
-        tools: SEARCH_TOOLS,
+        access: SEARCH_ACCESS,
         timeLimitMs: SEARCH_TIME_MS,
         ...listen(listener),
       });
@@ -251,13 +257,13 @@ export class ClaudeWork implements IClaudeWork {
     }
   }
 
-  async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData> {
-    const answer = await this.deps.claude.ask({
+  async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<AgentData> {
+    const answer = await this.deps.agent.ask({
       kind: 'sheetDiagnosis',
-      instructions: sheet.order(claudeWording),
+      instructions: sheet.order(this.deps.agent.wording),
       prompt: JSON.stringify({ tasks: sheet.tasks }),
       folder: kidFolder(kidId),
-      tools: ['Skill'],
+      access: SKILLS_ACCESS,
       timeLimitMs: CHECK_TIME_MS,
       ...listen(listener),
     });

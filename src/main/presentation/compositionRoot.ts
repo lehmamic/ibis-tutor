@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { daysBetween } from '../../shared/contracts/dates.ts';
+import type { IAgent } from '../application/abstractions/IAgent.ts';
 import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts';
 import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
@@ -304,15 +305,14 @@ import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
+import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
+import { setMathPython } from '../infrastructure/agents/claude/claudeArgs.ts';
+import { installPlugin, requirementFiles } from '../infrastructure/agents/claude/plugin.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
 import { JsonDayTimesRepository } from '../infrastructure/catalogs/JsonDayTimesRepository.ts';
-import { setMathPython, setPathReady } from '../infrastructure/claude/claude.ts';
-import { claudeWording } from '../infrastructure/claude/claudeWording.ts';
-import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
-import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
 import { JsonlEventLog } from '../infrastructure/events/JsonlEventLog.ts';
@@ -321,7 +321,7 @@ import { MemoryFeedbackCaptures } from '../infrastructure/feedback/MemoryFeedbac
 import { FileJournal } from '../infrastructure/ibis/FileJournal.ts';
 import { fileTranscript } from '../infrastructure/ibis/FileTranscript.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
-import { ClaudeWork } from '../infrastructure/jobs/ClaudeWork.ts';
+import { AgentWork } from '../infrastructure/jobs/AgentWork.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
 import { appMode } from '../infrastructure/kids/SettingsAppMode.ts';
@@ -357,6 +357,7 @@ import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
 import { episodeKeys } from '../infrastructure/system/episodeKeys.ts';
+import { setPathReady } from '../infrastructure/system/shellPath.ts';
 import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock, systemStopwatch } from '../infrastructure/system/SystemClock.ts';
@@ -455,7 +456,21 @@ const screen: Shell = {
   showLogViewer: () => shell.showLogViewer(),
 };
 
-const claudeRunner = new CliClaudeRunner();
+let currentAgent: IAgent = new ClaudeAgent();
+// Why a forwarding agent: the jobs and the conversations are made once, and plugInAgent can still swap the agent.
+const agent: IAgent = {
+  get capabilities() {
+    return currentAgent.capabilities;
+  },
+  wording: {
+    skill: (name) => currentAgent.wording.skill(name),
+    get jsonOnly() {
+      return currentAgent.wording.jsonOnly;
+    },
+  },
+  ask: (task) => currentAgent.ask(task),
+  converse: (job) => currentAgent.converse(job),
+};
 
 const setupNow = (): Tools => {
   if (!tools) throw new Error('Claude Code setup is not plugged in');
@@ -473,7 +488,7 @@ const setup: IClaudeSetup = {
   xcode: () => setupNow().xcode(),
   openPythonDownload: () => setupNow().openPythonDownload(),
   terminal: (kind) => setupNow().terminal(kind),
-  test: () => testClaude(claudeRunner),
+  test: () => testClaude(agent),
 };
 const updates: IUpdates = { current: () => updater };
 
@@ -481,7 +496,7 @@ export const ibisTools = toolsFor(mediatorFor('ibis'));
 
 const eventLog = new JsonlEventLog(appLogger, ibisEventText);
 const conversationPorts: ConversationPorts = {
-  wording: claudeWording,
+  wording: agent.wording,
   transcript: fileTranscript,
   journal: new FileJournal(),
   events: eventLog,
@@ -495,19 +510,20 @@ const ibis = new IbisSessions(
   {
     push: (kidId, view) => screen.send('ibis', kidId, view),
     openPage: (kidId, page, focus, target) => screen.send('ibis-page', kidId, page, focus, target),
-    recheckClaude: () => {
+    recheckAgent: () => {
       tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
     },
   },
   conversationPorts,
+  agent,
   (kidId, events) => mediatorFor('app').send(HandOverIbisEventsCommand, { kidId, events }),
 );
 
-const claudeWork = new ClaudeWork({ claude: claudeRunner, logger: appLogger, tools: ibis });
+const agentWork = new AgentWork({ agent, logger: appLogger, tools: ibis });
 
 const worker = new JobWorker({
   mediator: mediatorFor('app'),
-  work: claudeWork,
+  work: agentWork,
   kids: fileKidStore,
   logger: appLogger,
 });
@@ -651,7 +667,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     mode: appMode,
     ibis,
-    claude: claudeWork,
+    work: agentWork,
     location: dataFolder,
     clock: systemClock,
     ids: idGenerator,
@@ -1054,6 +1070,10 @@ export type Plugs = {
 
 let startUpdates = (): void => {};
 
+export function plugInAgent(next: IAgent): void {
+  currentAgent = next;
+}
+
 export function plugInImages(images: IFigureImages): void {
   figureImages = images;
 }
@@ -1074,7 +1094,7 @@ export function plugIn(plugs: Plugs): void {
   t.onChange((view) => {
     setMathPython(t.mathPython());
     const ready = view.claude.state === 'ready';
-    if (ready && !claudeWasReady) ibis.claudeReady();
+    if (ready && !claudeWasReady) ibis.agentReady();
     if (view.claude.state !== 'checking') claudeWasReady = ready;
   });
   startUpdates = () => {

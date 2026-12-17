@@ -45,7 +45,7 @@ const mainTexts = await readAll(
   mainDir,
   (await filesBelow(mainDir)).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts')),
 );
-const claudeTexts = mainTexts.filter(({ file }) => file.startsWith('infrastructure/claude/'));
+const agentTexts = mainTexts.filter(({ file }) => file.startsWith('infrastructure/agents/claude/'));
 const teachInIbis = await fs.readFile(path.join(ownDir, 'teach-in-ibis/SKILL.md'), 'utf8');
 
 const names = (texts: Text[], extract: (text: string) => string[]): string[] =>
@@ -85,7 +85,7 @@ test('every mode, playbook, script and other file of the maths skill is named by
   const named = {
     modes: [...names(ownSkills, modesNamedInSkill), ...names(mainTexts, modesNamedInCode)],
     playbooks: names(ownTexts, playbooksNamed),
-    scripts: names([...ownTexts, ...claudeTexts], scriptsNamed),
+    scripts: names([...ownTexts, ...agentTexts], scriptsNamed),
   };
   assert.deepEqual(
     {
