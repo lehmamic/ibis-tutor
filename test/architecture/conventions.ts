@@ -253,7 +253,12 @@ export function checkUnitOfWork(mainDir: string): string[] {
   return [...new Set(problems)];
 }
 
-const KID_JOIN = /\bpath\.join\(\s*kidFolder\([^)]*\)((?:\s*,\s*["'][^"'\n]+["'])+)/g;
+const KID_FOLDER_BINDING = /\b(?:const|let)\s+(\w+)\s*=\s*kidFolder\(/g;
+const kidJoin = (source: string) => {
+  const bound = [...source.matchAll(KID_FOLDER_BINDING)].map((m) => m[1]);
+  const start = ['kidFolder\\([^)]*\\)', ...bound.map((name) => `${name}\\b`)].join('|');
+  return new RegExp(`\\bpath\\.join\\(\\s*(?:${start})((?:\\s*,\\s*["'][^"'\\n]+["'])+)`, 'g');
+};
 const LITERAL = /["']([^"'\n]+)["']/g;
 
 export function kidPathOwners(): [string, string][] {
@@ -277,8 +282,9 @@ const covers = (owned: string, joined: string) => {
 export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): string[] {
   return tsFiles(mainDir)
     .filter((file) => file !== STORAGE && !file.startsWith(MIGRATIONS))
-    .flatMap((file) =>
-      [...fs.readFileSync(path.join(mainDir, file), 'utf8').matchAll(KID_JOIN)].flatMap((m) => {
+    .flatMap((file) => {
+      const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
+      return [...source.matchAll(kidJoin(source))].flatMap((m) => {
         const joined = [...m[1].matchAll(LITERAL)].map((l) => l[1]).join('/');
         const owners = [...new Set(owned.filter(([where]) => covers(where, joined)).map(([, owner]) => owner))];
         if (!owners.length)
@@ -288,7 +294,31 @@ export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): st
         return owners.includes(file)
           ? []
           : [`${file}: uses ${joined} in the kid folder; only ${owners.join(' or ')} may`];
-      }),
+      });
+    });
+}
+
+// Why: these hand Claude the bare kid folder as its working folder (--add-dir); they join no name to it.
+export const CLAUDE_WORKING_FOLDERS = [
+  'infrastructure/ibis/IbisHost.ts',
+  'infrastructure/jobs/ClaudeWork.ts',
+  'infrastructure/worksheets/worksheetCheck.ts',
+] as const;
+
+const KID_FOLDER_REFERENCE = /\bkidFolder\b/;
+
+// Why: a file that never reaches the kid folder cannot join a name to it, however the path is built.
+export function checkKidFolderCallers(
+  mainDir: string,
+  allowed: readonly string[] = [...kidPathOwners().map(([, owner]) => owner), ...CLAUDE_WORKING_FOLDERS],
+): string[] {
+  const may = new Set(allowed);
+  return tsFiles(mainDir)
+    .filter((file) => file !== STORAGE && !file.startsWith(MIGRATIONS) && !may.has(file))
+    .filter((file) => KID_FOLDER_REFERENCE.test(fs.readFileSync(path.join(mainDir, file), 'utf8')))
+    .map(
+      (file) =>
+        `${file}: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may`,
     );
 }
 
