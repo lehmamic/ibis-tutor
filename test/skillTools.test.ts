@@ -15,7 +15,7 @@ import { registerPracticeTools } from '../src/main/presentation/mcp/practiceTool
 import { registerTalkTools } from '../src/main/presentation/mcp/talkTools.ts';
 import type { ToolSession } from '../src/main/presentation/mcp/toolMaker.ts';
 
-const skillsDir = path.resolve(import.meta.dirname, '../claude-plugin/skills');
+const skillsDir = path.resolve(import.meta.dirname, '../skills');
 
 type Register = (server: McpServer, session: ToolSession, ibis: Mediator) => void;
 
@@ -57,8 +57,8 @@ test('every tool a skill names exists in the session kind that loads the skill',
 test('companion and practice-session load teach first, then teach-in-ibis', async () => {
   for (const name of ['companion', 'practice-session']) {
     const text = await readSkill(name);
-    const teach = text.indexOf('`ibis:teach`');
-    const teachInIbis = text.indexOf('`ibis:teach-in-ibis`');
+    const teach = text.indexOf('the skill `teach`');
+    const teachInIbis = text.indexOf('then `teach-in-ibis`');
     assert.ok(teach >= 0 && teachInIbis > teach, name);
   }
 });
@@ -91,7 +91,7 @@ test('the sections and answer fields the job prompts name exist in the skills', 
   const REVISION_INSTRUCTIONS = revisionOrder.instructions(claudeWording);
   assert.ok(LIBRARY_RULE.includes(LIBRARY_SECTION) && REVISION_INSTRUCTIONS.includes(REVISION_SECTION));
   for (const section of [LIBRARY_SECTION, REVISION_SECTION])
-    assert.ok(representations.includes(`## ${section}`), `ibis:representations has no section "${section}"`);
+    assert.ok(representations.includes(`## ${section}`), `representations has no section "${section}"`);
   for (const field of ['"use": { "id"', '"new": { "description"', '"original": { "file"', '"box"'])
     for (const [name, text] of [
       ['representations', representations],

@@ -37,7 +37,7 @@ Ibis leans on names inside these skills: files, modes, playbooks, scripts. An up
 
    Without `git add -N`, `git diff` leaves out new files. Read new files in full, scripts above all, because Claude may run them. Read the security warnings the CLI printed as well. Look for changed rules too, not only for changed names: no test sees the meaning of a sentence.
 
-3. **Check both mapping tables** in `claude-plugin/skills/teach-in-ibis/SKILL.md` against the diff: "teach says → in Ibis", and "Moment → Mode of the skill" in the section "Maths". The test names what to look at:
+3. **Check both mapping tables** in `skills/teach-in-ibis/SKILL.md` against the diff: "teach says → in Ibis", and "Moment → Mode of the skill" in the section "Maths". The test names what to look at:
 
    ```sh
    node --test --env-file=test/test.env test/vendoredSkills.test.ts
@@ -49,7 +49,7 @@ Ibis leans on names inside these skills: files, modes, playbooks, scripts. An up
    | `new, not mapped` | The third-party skill has a file, mode, playbook or script nobody has decided on | Use it in an own skill, or add it to the lists in `test/helpers/vendoredSkills.ts` with a reason |
    | `named and left out` | An own skill now uses something the list calls unused | Remove the entry from the list |
 
-4. **Adapt the own skills** in `claude-plugin/skills/` with the skill `skill-creator`. Never change the third-party skill. A new front matter line or folder is handled in `src/main/infrastructure/agents/claude/plugin.ts`.
+4. **Adapt the own skills** in `skills/` with the skill `skill-creator`. Never change the third-party skill. A new front matter line or folder is handled in `src/main/infrastructure/agents/skillStore.ts`.
 
 5. **Run the tests and the evals.** `npm test`, then the evals (`evals/evals.json`) of every own skill you changed and of those that use the changed rule.
 
@@ -73,7 +73,7 @@ Then add its first row to the [Update log](#update-log), with `–` as the commi
 
 ## What the app changes while copying
 
-At every start, `src/main/infrastructure/agents/claude/plugin.ts` copies the skills into the data folder.
+At every start, `src/main/infrastructure/agents/skillStore.ts` copies the skills into the skill store `agent-skills/` of the data folder (ADR-028).
 
 - Why: the copy always fits the app version.
 
@@ -90,7 +90,7 @@ For skills with scripts:
 
 ## Behaviour changes
 
-What Ibis needs differently in behaviour (no files, the ibis tools instead of `MISSION.md` and the other files, rules for a child) is not changed in `teach`. It is written in our own skill `ibis:teach-in-ibis`, which is loaded right after `teach`.
+What Ibis needs differently in behaviour (no files, the ibis tools instead of `MISSION.md` and the other files, rules for a child) is not changed in `teach`. It is written in our own skill `teach-in-ibis`, which is loaded right after `teach`.
 
 ## Update log
 

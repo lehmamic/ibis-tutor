@@ -194,7 +194,7 @@ test('a new folder starts in the newest format and runs no migrations', async ()
   assert.equal(v.app, '1.3.0');
 
   const chosen = await tempDir('chosen');
-  await write(path.join(chosen, 'claude-plugin/skills/x.md'), 'x');
+  await write(path.join(chosen, 'agent-skills/.agents/skills/x/SKILL.md'), 'x');
   await write(path.join(chosen, 'version.json'), '{ not json');
   ran.length = 0;
   await migrate({ home: chosen, appVersion: '1.2.0', migrations: list, log: quiet });
@@ -1545,4 +1545,28 @@ test('v22: a drawn picture or a photo as profile picture is kept in avatars.json
   const empty = await tempDir('v22b');
   await MIGRATIONS[21].run({ home: empty, legacyHome: null, log: quiet });
   assert.equal(await exists(path.join(empty, 'kids')), false);
+});
+
+test('v23: the old skill folders go away, the data stays, the backup skips them, and a second run is fine', async () => {
+  const home = await tempDir('v23');
+  await write(path.join(home, 'version.json'), { format: 22, app: '1.0.0-alpha.12', migrations: [] });
+  await write(path.join(home, 'kids/kim/profile.json'), { id: 'kim' });
+  await write(path.join(home, 'claude-plugin/skills/companion/SKILL.md'), 'x');
+  await fs.symlink(path.join(home, 'python'), path.join(home, 'claude-plugin/skills/companion/.venv'));
+  await write(path.join(home, '.claude/skills/old/SKILL.md'), 'x');
+  await write(path.join(home, 'agent-skills/.agents/skills/companion/SKILL.md'), 'x');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.12', migrations: MIGRATIONS.slice(0, 23), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [22, 23]);
+  assert.ok(report.backup, 'a backup is made first');
+  for (const rebuilt of ['claude-plugin', 'agent-skills'])
+    assert.equal(await exists(path.join(report.backup, rebuilt)), false, `the backup skips ${rebuilt}`);
+  assert.ok(await exists(path.join(report.backup, 'kids/kim/profile.json')));
+  assert.equal(await exists(path.join(home, 'claude-plugin')), false);
+  assert.equal(await exists(path.join(home, '.claude/skills')), false);
+  assert.ok(await exists(path.join(home, 'kids/kim/profile.json')));
+
+  await MIGRATIONS[22].run({ home, legacyHome: null, log: quiet });
+  assert.ok(await exists(path.join(home, 'kids/kim/profile.json')), 'a second run changes nothing');
 });

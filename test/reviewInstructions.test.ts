@@ -12,7 +12,7 @@ const CODE_SPAN = /`([^`\s]+)`/g;
 const MARKDOWN_LINK = /\]\(/g;
 const FILE_EXTENSION = /\.(md|ts|tsx|css|json|yml|yaml|js)$/;
 const PLACEHOLDER = /[*<>{}]/;
-const REPO_PREFIXES = ['src/', 'test/', 'docs/', 'claude-plugin/', '.agents/', '.github/', 'scripts/'];
+const REPO_PREFIXES = ['src/', 'test/', 'docs/', 'skills/', '.agents/', '.github/', 'scripts/'];
 const ADR_REFERENCE = /ADR-(\d{3})/g;
 const ADR_FOLDER = path.join(ROOT, 'docs', 'adr');
 

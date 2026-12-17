@@ -1,5 +1,5 @@
 {
-  "version": 22,
+  "version": 23,
   "files": {
     "src/main/domain/agents/types.ts": "b55fc23009c8a4b02645be6541449367a655d2ebef03d3569182641a0f3879a9",
     "src/main/domain/content/types.ts": "d983991b75eee16ef028458c559295aefbcbeb8be84b89a5e56914380edd1a78",

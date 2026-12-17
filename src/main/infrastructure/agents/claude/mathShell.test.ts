@@ -4,27 +4,29 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { installSkillStore } from '../skillStore.ts';
 import { commonArgs, FILE_TOOLS_ALLOWED, WEB_WITH_FILES } from './claudeArgs.ts';
 import { mathShell, SYSTEM_READ } from './mathShell.ts';
-import { installPlugin } from './plugin.ts';
 
 const repo = path.resolve(import.meta.dirname, '../../../../..');
 
 const python = { venv: '/cfg/python', readable: ['/cfg/python', '/base'] };
 
-const skill = '/data/claude-plugin/skills/solve-math-rigorously';
+const skill = '/data/agent-skills/.agents/skills/solve-math-rigorously';
+const shown = '/data/agent-skills/.claude/skills/solve-math-rigorously';
+const rule = (dir: string) => `Bash("${dir}/.venv/bin/python3" "${dir}/scripts/*)`;
 
 test('mathShell: Bash only for the scripts, in a sandbox that reads only what is on its list', () => {
-  const shell = mathShell(python, [skill], '/data/claude-plugin', '/data/kids/levin', 'darwin')!;
+  const shell = mathShell(python, [skill], '/data/agent-skills', '/data/kids/levin', 'darwin')!;
   assert.deepEqual(shell.tools, ['Bash']);
-  assert.deepEqual(shell.allowed, [`Bash("${skill}/.venv/bin/python3" "${skill}/scripts/*)`]);
+  assert.deepEqual(shell.allowed, [rule(shown), rule(skill)]);
   assert.deepEqual(shell.sandbox, {
     enabled: true,
     autoAllowBashIfSandboxed: false,
     allowUnsandboxedCommands: false,
     filesystem: {
       denyRead: ['/'],
-      allowRead: [...SYSTEM_READ, '/data/claude-plugin', '/data/kids/levin', shell.scratch, '/cfg/python', '/base'],
+      allowRead: [...SYSTEM_READ, '/data/agent-skills', '/data/kids/levin', shell.scratch, '/cfg/python', '/base'],
       denyWrite: ['/data', '/data/kids/levin'],
       allowWrite: [shell.scratch],
     },
@@ -38,14 +40,27 @@ test('mathShell: Bash only for the scripts, in a sandbox that reads only what is
   );
   assert.equal(shell.env.MPLCONFIGDIR, path.join(shell.scratch, '.matplotlib'));
   assert.match(shell.note, /may not write in the current folder/);
-  assert.match(shell.note, /solve-math-rigorously\/scripts\/<script>\.py/);
+  assert.ok(shell.note.includes(`"${shown}/.venv/bin/python3" "${shown}/scripts/<script>.py" <arguments>`));
+});
+
+test('mathShell: a command through the link Claude shows and one through the real folder are both allowed', () => {
+  const shell = mathShell(python, [skill], '/data/agent-skills', '/data/kids/kim', 'darwin')!;
+  assert.ok(shell.allowed.includes(rule(shown)), shell.allowed.join());
+  assert.ok(shell.allowed.includes(rule(skill)), shell.allowed.join());
+  assert.ok(!shell.note.includes('/.agents/skills/'));
+});
+
+test('mathShell: a skill outside the store layout gets one rule, written as given', () => {
+  const shell = mathShell(python, ['/elsewhere/solve'], '/p', '/k', 'darwin')!;
+  assert.deepEqual(shell.allowed, [rule('/elsewhere/solve')]);
 });
 
 test('mathShell: a data folder with a space: rule and note quote the paths the same way', () => {
-  const spaced = '/Users/x/Mobile Documents/Ibis/claude-plugin/skills/solve-math-rigorously';
+  const spaced = '/Users/x/Mobile Documents/Ibis/agent-skills/.agents/skills/solve-math-rigorously';
   const shell = mathShell(python, [spaced], '/p', '/k', 'darwin')!;
-  const command = `"${spaced}/.venv/bin/python3" "${spaced}/scripts/`;
-  assert.deepEqual(shell.allowed, [`Bash(${command}*)`]);
+  const linked = spaced.replace('/.agents/skills/', '/.claude/skills/');
+  const command = `"${linked}/.venv/bin/python3" "${linked}/scripts/`;
+  assert.deepEqual(shell.allowed, [`Bash(${command}*)`, rule(spaced)]);
   assert.ok(shell.note.includes(`${command}<script>.py" <arguments>`));
 });
 
@@ -64,7 +79,7 @@ test('commonArgs: jobs without skills never get Bash, and no sandbox settings', 
   assert.equal(args[args.indexOf('--system-prompt') + 1], 'Draw.');
 });
 
-test('commonArgs: a call with web tools never gets the maths shell, a sandbox or a folder besides the plugin', () => {
+test('commonArgs: a call with web tools never gets the maths shell, a sandbox or a folder besides the skill store', () => {
   const tools = ['WebSearch', 'WebFetch', 'Skill'];
   const args = commonArgs(tools, tools, '/tmp/ibis-tutor-search-1', 'Search.', python);
   assert.equal(args[args.indexOf('--tools') + 1], 'WebSearch,WebFetch,Skill');
@@ -73,7 +88,7 @@ test('commonArgs: a call with web tools never gets the maths shell, a sandbox or
   assert.equal(args[args.indexOf('--system-prompt') + 1], 'Search.');
   const folders = args.flatMap((a, i) => (args[i - 1] === '--add-dir' ? [a] : []));
   assert.ok(
-    folders.every((f) => f.endsWith('claude-plugin')),
+    folders.every((f) => f.endsWith('agent-skills')),
     folders.join(),
   );
   assert.ok(args.includes('--strict-mcp-config') && !args.includes('--mcp-config'));
@@ -86,7 +101,7 @@ test('commonArgs: web tools together with files, a shell or an MCP tool are refu
 });
 
 test('mathShell: the sandbox of the maths scripts opens no network', () => {
-  const shell = mathShell(python, [skill], '/data/claude-plugin', '/data/kids/kim', 'darwin')!;
+  const shell = mathShell(python, [skill], '/data/agent-skills', '/data/kids/kim', 'darwin')!;
   assert.ok(!('network' in shell.sandbox));
   assert.ok(!JSON.stringify(shell.sandbox).includes('allowedDomains'));
 });
@@ -102,8 +117,8 @@ test(
   'commonArgs: with the maths shell only its script rules are pre-allowed, Read stays a tool',
   { skip: process.platform !== 'darwin' },
   async () => {
-    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-plugin-'));
-    await installPlugin(repo, home, path.join(home, 'python'));
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-skills-'));
+    await installSkillStore(repo, home, path.join(home, 'python'));
     const args = commonArgs(['Read', 'Skill'], ['Skill'], path.join(home, 'kids', 'kim'), 'x', python);
     assert.equal(args[args.indexOf('--tools') + 1], 'Read,Skill,Bash');
     const allowed = args[args.indexOf('--allowedTools') + 1].split(',');
@@ -115,3 +130,14 @@ test(
     );
   },
 );
+
+test('commonArgs: Claude opens the skill store with --add-dir, never as a plugin, and reads no settings of the computer', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-skills-'));
+  const { target } = await installSkillStore(repo, home);
+  const args = commonArgs(['Read', 'Skill'], ['Skill'], path.join(home, 'kids', 'kim'), 'x', null);
+  const folders = args.flatMap((a, i) => (args[i - 1] === '--add-dir' ? [a] : []));
+  assert.deepEqual(folders, [target]);
+  assert.ok(!args.includes('--plugin-dir'));
+  assert.equal(args[args.indexOf('--setting-sources') + 1], 'project');
+  assert.ok(args.includes('--strict-mcp-config'));
+});

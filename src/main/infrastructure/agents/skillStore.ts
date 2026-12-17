@@ -2,12 +2,16 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { appLogger } from '../../system/SwitchableLogger.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
+
+export const SKILL_STORE = 'agent-skills';
+export const AGENT_SKILLS = path.join('.agents', 'skills');
+export const CLAUDE_SKILLS = path.join('.claude', 'skills');
 
 let installed: string | null = null;
 let withScripts: string[] = [];
 
-// Why: these lines would stop Claude from loading the skill by itself.
+// Why: these lines would stop an agent from loading the skill by itself.
 const DROP_FRONT_MATTER = /^(disable-model-invocation|argument-hint):.*\n/gm;
 // Why: agents/ holds settings for other AI tools; a .venv made by the skill's bootstrap_env.sh is replaced by a link
 // to the app's Python.
@@ -38,7 +42,13 @@ const isLink = (file: string) =>
     () => false,
   );
 
-async function copyOtherSkills(from: string, to: string, venv: string | null): Promise<void> {
+const exists = (file: string) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
+
+async function copySkills(from: string, to: string, venv: string | null): Promise<void> {
   for (const name of await skillNames(from)) {
     const src = path.join(from, name);
     const dest = path.join(to, name);
@@ -54,16 +64,32 @@ async function copyOtherSkills(from: string, to: string, venv: string | null): P
       // Why: a drive without links (exFAT, some network shares) keeps the skill, just without its scripts.
       await fs
         .symlink(venv, path.join(dest, '.venv'), 'dir')
-        .catch((e) => appLogger.warn('setup', 'plugin.venvLink.failed', { skill: name }, e));
+        .catch((e) => appLogger.warn('setup', 'skills.venvLink.failed', { skill: name }, e));
     }
   }
 }
 
-const exists = (file: string) =>
-  fs.access(file).then(
-    () => true,
-    () => false,
-  );
+type Symlink = (target: string, link: string, type: 'dir' | 'junction') => Promise<void>;
+
+// Why a link and not a second copy: Claude Code reads <store>/.claude/skills, other agents read
+// <store>/.agents/skills and follow no link, so the real folders live there.
+export async function linkForClaude(
+  store: string,
+  symlink: Symlink = (target, link, type) => fs.symlink(target, link, type),
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
+  const link = path.join(store, CLAUDE_SKILLS);
+  const skills = path.join(store, AGENT_SKILLS);
+  await fs.mkdir(path.dirname(link), { recursive: true });
+  try {
+    // Why a junction on Windows: it needs no developer mode, but only takes an absolute target.
+    if (platform === 'win32') await symlink(skills, link, 'junction');
+    else await symlink(path.join('..', AGENT_SKILLS), link, 'dir');
+  } catch (e) {
+    appLogger.warn('setup', 'skills.claudeLink.failed', {}, e);
+    await fs.cp(skills, link, { recursive: true, verbatimSymlinks: true });
+  }
+}
 
 async function findScriptSkills(skills: string): Promise<string[]> {
   const out: string[] = [];
@@ -97,24 +123,21 @@ async function filesBelow(dir: string, skip: (relative: string) => boolean = () 
 
 async function sourceHash(src: Source): Promise<string> {
   const hash = createHash('sha256');
-  const add = async (root: string, files: string[]) => {
-    for (const file of files)
-      hash
-        .update(file)
-        .update('\0')
-        .update(await fs.readFile(path.join(root, file)));
-  };
-  await add(src.ours, await filesBelow(src.ours));
-  for (const name of await skillNames(src.others)) {
-    const skill = path.join(src.others, name);
-    hash.update(`others/${name}\0`);
-    await add(skill, await filesBelow(skill, skipped));
-  }
+  for (const [kind, root] of Object.entries(src))
+    for (const name of await skillNames(root)) {
+      const skill = path.join(root, name);
+      hash.update(`${kind}/${name}\0`);
+      for (const file of await filesBelow(skill, skipped))
+        hash
+          .update(file)
+          .update('\0')
+          .update(await fs.readFile(path.join(skill, file)));
+    }
   return hash.digest('hex');
 }
 
 async function readStamp(target: string): Promise<Stamp | null> {
-  // Why silent: a missing or broken stamp only means the plugin is written again.
+  // Why silent: a missing or broken stamp only means the store is written again.
   const text = await fs.readFile(path.join(target, STAMP), 'utf8').catch(() => null);
   if (text === null) return null;
   try {
@@ -156,36 +179,37 @@ async function stillInstalled(target: string, wanted: Omit<Stamp, 'files'>): Pro
   return true;
 }
 
-export type PluginInstall = { target: string; rewritten: boolean };
+export type SkillStoreInstall = { target: string; rewritten: boolean };
 
-export async function installPlugin(
+export async function installSkillStore(
   appRoot: string,
   home: string,
   venv: string | null = null,
   appVersion = '',
-): Promise<PluginInstall> {
-  const src: Source = { ours: path.join(appRoot, 'claude-plugin'), others: path.join(appRoot, '.agents', 'skills') };
-  const target = path.join(home, 'claude-plugin');
+): Promise<SkillStoreInstall> {
+  const src: Source = { ours: path.join(appRoot, 'skills'), others: path.join(appRoot, AGENT_SKILLS) };
+  const target = path.join(home, SKILL_STORE);
   const wanted = { appVersion, venv, hash: await sourceHash(src) };
   const rewritten = !(await stillInstalled(target, wanted));
   if (rewritten) {
     // Why: written again when the app version or the skills changed, or a file was lost or changed in the data folder
     // (iCloud, tidying by hand). rm removes a .venv link, never the venv itself.
     await fs.rm(target, { recursive: true, force: true });
-    await fs.cp(src.ours, target, { recursive: true });
-    await copyOtherSkills(src.others, path.join(target, 'skills'), venv);
-    // Why: older versions put the skills there.
-    await fs.rm(path.join(home, '.claude', 'skills'), { recursive: true, force: true });
+    const skills = path.join(target, AGENT_SKILLS);
+    await fs.mkdir(skills, { recursive: true });
+    await copySkills(src.ours, skills, venv);
+    await copySkills(src.others, skills, venv);
+    await linkForClaude(target);
     // Why last: a copy cut off by a crash leaves no valid stamp, so the next start writes it again.
     const stamp: Stamp = { ...wanted, files: await installedFiles(target) };
     await fs.writeFile(path.join(target, STAMP), JSON.stringify(stamp));
   }
-  withScripts = await findScriptSkills(path.join(target, 'skills'));
+  withScripts = await findScriptSkills(path.join(target, AGENT_SKILLS));
   installed = target;
   return { target, rewritten };
 }
 
-export const pluginDir = (): string | null => installed;
+export const skillStoreDir = (): string | null => installed;
 export const scriptSkills = (): string[] => withScripts;
 export async function requirementFiles(): Promise<string[]> {
   const files: string[] = [];

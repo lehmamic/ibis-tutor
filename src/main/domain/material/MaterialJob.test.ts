@@ -101,7 +101,7 @@ test('a run is kept on the job, moves with what Claude does and becomes a timing
   job.startRun('2026-12-11T10:00:00.000Z');
   assert.equal(job.progress({ type: 'files', files: ['a.jpg'], pages: 1 }, '2026-12-11T10:00:01.000Z'), true);
   assert.equal(job.progress({ type: 'read', file: 'a.jpg' }, '2026-12-11T10:00:10.000Z'), true);
-  assert.equal(job.progress({ type: 'skill', name: 'ibis:material' }, '2026-12-11T10:00:11.000Z'), false);
+  assert.equal(job.progress({ type: 'skill', name: 'material' }, '2026-12-11T10:00:11.000Z'), false);
   assert.equal(job.state.run?.step, 'reading');
   job.read({ result: RESULT }, null, '2026-12-11T10:01:00.000Z');
   assert.equal(job.state.run, undefined);

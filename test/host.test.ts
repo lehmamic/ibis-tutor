@@ -72,7 +72,7 @@ test('opening the app starts a talk episode that greets with the companion skill
   const { host, fakes, last } = setUp();
   host.open('plan');
   assert.equal(fakes.length, 1);
-  assert.match(fakes[0].sent[0], /ibis:companion/);
+  assert.match(fakes[0].sent[0], /companion/);
   assert.match(fakes[0].sent[0], /page: plan/);
   assert.equal(fakes[0].job.kind, 'talk');
   assert.equal(fakes[0].job.kidId, KID);
@@ -93,7 +93,7 @@ test('a new app start begins with an empty panel, even when the last start had m
   const second = setUp();
   assert.deepEqual(second.last().messages, []);
   second.host.open('today');
-  assert.match(second.fakes[0].sent[0], /ibis:companion/);
+  assert.match(second.fakes[0].sent[0], /companion/);
   second.host.close();
 });
 
@@ -285,7 +285,7 @@ test('a practice owns the panel, a talk episode is prewarmed, and hears the resu
   fakes[0].job.onTurnEnd(true);
   await ibis.startPractice(KID, { subjectId: 'fr' });
   assert.equal(last().owner, 'practice');
-  const practice = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!;
+  const practice = fakes.find((f) => f.sent[0]?.includes('practice-session'))!;
   const warm = fakes.find((f) => f.sent[0]?.includes('wait without saying anything'))!;
   assert.ok(practice && warm);
   assert.equal(host.appEvent('Kid added homework'), false);
@@ -306,7 +306,7 @@ test('a prewarmed talk keeps its events until it becomes the talk', async () => 
   await ibis.startPractice(KID, { subjectId: 'fr' });
   const warmTalk = (host as unknown as { warm: { eventsShown: (e: (typeof event)[]) => void } }).warm;
   const warm = fakes.find((f) => f.sent[0]?.includes('wait without saying anything'))!;
-  const practice = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!;
+  const practice = fakes.find((f) => f.sent[0]?.includes('practice-session'))!;
   warmTalk.eventsShown([event]);
   warm.job.onTurnEnd(true);
   assert.deepEqual(handedOver, [], 'a warm talk that may be thrown away hands nothing over');

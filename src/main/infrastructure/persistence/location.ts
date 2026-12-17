@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { KidError } from '../../domain/KidError.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
+import { REBUILT_FOLDERS } from './rebuiltFolders.ts';
 
 export const DEFAULT_HOME = path.join(os.homedir(), '.ibis-tutor');
 
@@ -114,10 +115,6 @@ async function fileList(folder: string, prefix = ''): Promise<Map<string, number
   return list;
 }
 
-// Why not copied: the skills are made again at every start (plugin.ts), and their «.venv» link would break the copy
-// on a drive without links.
-const REBUILT = 'claude-plugin';
-
 export async function changeHome(
   current: string,
   picked: unknown,
@@ -137,7 +134,7 @@ export async function changeHome(
       // Why force: false + errorOnExist: a file that is already there is never overwritten, the copy stops instead.
       // Why entry by entry: the target folder itself may already exist (e.g. with .git in it).
       for (const name of await fs.readdir(current)) {
-        if (name.endsWith('.tmp') || name === REBUILT) continue;
+        if (name.endsWith('.tmp') || REBUILT_FOLDERS.has(name)) continue;
         await fs.cp(path.join(current, name), path.join(target, name), {
           recursive: true,
           force: false,
@@ -147,7 +144,7 @@ export async function changeHome(
       }
       const after = await fileList(target);
       for (const [file, size] of before) {
-        if (file.endsWith('.tmp') || file.split(path.sep)[0] === REBUILT) continue;
+        if (file.endsWith('.tmp') || REBUILT_FOLDERS.has(file.split(path.sep)[0])) continue;
         if (after.get(file) !== size) throw new KidError('Die Kopie ist nicht vollständig: ' + file);
       }
     } catch (e) {

@@ -16,7 +16,7 @@ You get the list of tasks on the sheet (number, question, kind, choices), the sh
 3. Crossed out and written again: take the last answer. Corrections in another colour (with the solution sheet) do **not** count: take what was written first, if you can tell.
 4. Empty: `"read": ""`.
 5. If you are not sure what is written (hard to read, two answers, cut off, or you cannot tell whether a letter is a capital or a small letter, as with s/S, o/O, k/K, c/C, z/Z, v/V, w/W, p/P): `"unsure": true` and your best reading in `read`. Then the app does not grade the item and Ibis asks the kid, so a doubtful capital never becomes a mistake. A letter that is clearly small or clearly a capital is not unsure.
-6. For maths, read digits carefully (1 and 7, 4 and 9, comma and point). If the photo is a PDF or rotated, still read it. On a maths sheet, load `ibis:solve-math-rigorously` and read the photo as its `references/photo-mapping-playbook.md` says (only the reading part: nothing is solved here).
+6. For maths, read digits carefully (1 and 7, 4 and 9, comma and point). If the photo is a PDF or rotated, still read it. On a maths sheet, load the skill `solve-math-rigorously` and read the photo as its `references/photo-mapping-playbook.md` says (only the reading part: nothing is solved here).
 7. Never copy the name or other private details from the sheet.
 8. A task with `fields` has its answers inside a figure (boxes on a number line, cells of a pyramid, the hands of a clock). Write `read` as a JSON object from field id to what the kid wrote: `"{\"p1\":\"2.7\",\"p2\":\"3.2\"}"`. Boxes (`number`, `fraction`, `word`) as text. A hand drawn by the kid (`pointer`) as degrees, 0 = 12 o'clock, clockwise. A point on a line (`point-line`) as its number. If you cannot read a field for sure (a drawn hand, a coloured area, a drawn segment), set `"unsure": true`.
 
@@ -32,7 +32,7 @@ Answer with JSON only:
 
 The app has judged the sheet and sends you only the maths tasks that are **wrong**: number, question, right solution, what the kid wrote (`read`) and, if there was any, `work`. There is no photo any more. The verdict stands; you only say **where it first went wrong**.
 
-1. Load `ibis:solve-math-rigorously` and use its mode `diagnostic`.
+1. Load the skill `solve-math-rigorously` and use its mode `diagnostic`.
 2. Take one task at a time. Solve it yourself, then follow the kid's `work` line by line to the first step that is not right. Without `work`, look for the mistake that leads exactly to the kid's number (42 − 17 = 35: the tens were not reduced after borrowing).
 3. Later numbers that follow correctly from the first wrong one are no new mistakes: the kid calculated on correctly. Name only the first.
 4. If several explanations lead to the number and nothing decides between them, use `label: "other"` and say in `step` what you can see. A guess presented as a finding sends the kid to practise the wrong thing.

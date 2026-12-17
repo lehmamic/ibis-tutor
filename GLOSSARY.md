@@ -275,4 +275,4 @@ What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as th
 _Avoid_: Prompt (in code only for the data sent with it)
 
 **Formulierung** (`agent wording`):
-How one agent names a skill and asks for an answer format, such as `ibis:material` and «Answer with JSON only» for Claude. It turns an **Auftrag** into the text one agent reads.
+How one agent names a skill and asks for an answer format, such as the skill name `material` and «Answer with JSON only» for Claude. It turns an **Auftrag** into the text one agent reads.

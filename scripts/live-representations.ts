@@ -8,7 +8,7 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
+const { installSkillStore } = await import(repo + '/src/main/infrastructure/agents/skillStore.ts');
 const { mediatorFor, plugInImages, jobWorker } = await import(repo + '/src/main/presentation/compositionRoot.ts');
 const { inbox } = await import(repo + '/src/main/infrastructure/jobs/JsonJobRepository.ts');
 const { materialPath } = await import(repo + '/src/main/infrastructure/material/FileMaterialStore.ts');
@@ -52,10 +52,7 @@ plugInImages(images);
 
 async function sample(folder: string): Promise<void> {
   const example = JSON.parse(
-    await fs.readFile(
-      path.join(repo, 'claude-plugin/skills/representations/references/examples/number-line.json'),
-      'utf8',
-    ),
+    await fs.readFile(path.join(repo, 'skills/representations/references/examples/number-line.json'), 'utf8'),
   );
   const figure = sceneSvg(kidScene(resolveRepresentation(example), false))
     .replace(/^<svg /, '<svg x="15" y="80" ')
@@ -133,7 +130,7 @@ try {
   const folder = path.resolve(folderArg);
   if (mode === 'sample') await sample(folder);
   else {
-    await installPlugin(repo, home);
+    await installSkillStore(repo, home);
     await storage.writeKidFile(KID, 'profile.json', {
       id: KID,
       nickname: 'Kim',

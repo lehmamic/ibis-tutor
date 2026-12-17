@@ -45,8 +45,8 @@ Rules that guard the rules:
 - An accepted ADR is changed in substance instead of being superseded by a new one.
 - Rust or a native module without a new ADR (ADR-004).
 - Teaching content or pre-filled content in code or tests: words, tasks, book names, characters (`AGENTS.md`).
-- A hand edit to a third-party skill in `.agents/skills/`. Changes Ibis needs belong in `src/main/infrastructure/agents/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
-- A change to an own skill in `claude-plugin/skills/` without evals from the `skill-creator` skill.
+- A hand edit to a third-party skill in `.agents/skills/`. Changes Ibis needs belong in `src/main/infrastructure/agents/skillStore.ts` (`skills/VENDORED.md`).
+- A change to an own skill in `skills/` without evals from the `skill-creator` skill.
 
 ## Nit at most
 

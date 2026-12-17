@@ -33,7 +33,7 @@ async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tools-'));
   const venv = path.join(dir, 'venv');
   // Why the deep path: the stamp hash keys each file by its skill folder, like the copy in the data folder.
-  const requirements = path.join(dir, 'claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt');
+  const requirements = path.join(dir, 'agent-skills/.agents/skills/solve-math-rigorously/scripts/requirements.txt');
   await fs.mkdir(path.dirname(requirements), { recursive: true });
   await fs.writeFile(requirements, 'sympy\n');
   const state = {
@@ -404,7 +404,7 @@ test('the data folder moved (the requirements file has another path, same conten
   assert.equal(tools.view().python.state, 'ready');
   const moved = path.join(
     await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-moved-')),
-    'claude-plugin/skills/solve-math-rigorously/scripts/requirements.txt',
+    'agent-skills/.agents/skills/solve-math-rigorously/scripts/requirements.txt',
   );
   await fs.mkdir(path.dirname(moved), { recursive: true });
   await fs.writeFile(moved, 'sympy\n');

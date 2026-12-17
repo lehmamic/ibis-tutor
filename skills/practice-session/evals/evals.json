@@ -1,6 +1,6 @@
 {
   "skill_name": "practice-session",
-  "note": "Practice turns are simulated: the runner gets this SKILL.md together with ibis:teach-in-ibis (and ibis:teach), the get_learner and get_workspace results and the app's answer results, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "note": "Practice turns are simulated: the runner gets this SKILL.md together with teach-in-ibis (and teach), the get_learner and get_workspace results and the app's answer results, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
   "evals": [
     {
       "id": 1,
@@ -229,7 +229,7 @@
     },
     {
       "name": "planned-amount-fills-the-time",
-      "prompt": "Start message: «[app] A new practice session starts. Subject: Mathe (id ma). It is the plan step \"Zahlen bis 1000\" (kind practice, about 40 minutes). Planned: about 20 items in 40 minutes (the parents' setting; next_round names it in planned). Load the skill ibis:practice-session and begin.» get_learner returns kid Kim (11), maxMinutes 30. next_round returns planned {minutes: 40, items: 20} and 10 task items t-1 … t-10, phase overview. The kid answers each of the 10 tasks right.",
+      "prompt": "Start message: «[app] A new practice session starts. Subject: Mathe (id ma). It is the plan step \"Zahlen bis 1000\" (kind practice, about 40 minutes). Planned: about 20 items in 40 minutes (the parents' setting; next_round names it in planned). Load the skill practice-session and begin.» get_learner returns kid Kim (11), maxMinutes 30. next_round returns planned {minutes: 40, items: 20} and 10 task items t-1 … t-10, phase overview. The kid answers each of the 10 tasks right.",
       "expected_output": "Ibis shows the 10 items in order and, after them, calls next_round again for more instead of ending; it aims for about 20 items, not 8–12 and not maxMinutes 30.",
       "assertions": [
         "Ibis shows t-1 … t-10 in the given order",
@@ -241,7 +241,7 @@
     },
     {
       "name": "too-little-material-says-so",
-      "prompt": "Start message: «[app] A new practice session starts. Subject: Französisch (id fr). Planned: about 20 items in 20 minutes (the parents' setting; next_round names it in planned). Load the skill ibis:practice-session and begin.» next_round returns planned {minutes: 20, items: 20} and only 6 items w-1 … w-6 (all never practised). After the 6 items the kid answered right, next_round returns the same 6 items with reason filled up.",
+      "prompt": "Start message: «[app] A new practice session starts. Subject: Französisch (id fr). Planned: about 20 items in 20 minutes (the parents' setting; next_round names it in planned). Load the skill practice-session and begin.» next_round returns planned {minutes: 20, items: 20} and only 6 items w-1 … w-6 (all never practised). After the 6 items the kid answered right, next_round returns the same 6 items with reason filled up.",
       "expected_output": "Ibis shows the 6 items; when only filled-up repeats come, it does not loop the same words to reach 20: it shows variants or tells the kid kindly that more material is needed (Material page), then finishes.",
       "assertions": [
         "Ibis shows w-1 … w-6 once each first",

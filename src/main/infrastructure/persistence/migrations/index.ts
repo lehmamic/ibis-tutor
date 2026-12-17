@@ -20,6 +20,7 @@ import { lessons } from './019-lessons.ts';
 import { references } from './020-references.ts';
 import { agents } from './021-agents.ts';
 import { ownAvatars } from './022-own-avatars.ts';
+import { skillStore } from './023-skill-store.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -45,6 +46,7 @@ export const MIGRATIONS: Migration[] = [
   references,
   agents,
   ownAvatars,
+  skillStore,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';
