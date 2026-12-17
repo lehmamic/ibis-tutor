@@ -30,14 +30,14 @@ test('settings: broken or unknown values are left out, never a crash', async () 
   assert.deepEqual(settings.cleanSettings({ weekStart: '1' }), {});
   assert.deepEqual(settings.cleanSettings({ weekStart: 1.5 }), {});
   assert.deepEqual(settings.cleanSettings({ weekStart: 0 }), { weekStart: 0 });
-  assert.deepEqual(settings.cleanSettings({ mode: 'adults', model: 'claude-sonnet-5-5' }), {
-    mode: 'adults',
-    model: 'claude-sonnet-5-5',
+  assert.deepEqual(settings.cleanSettings({ mode: 'adults', model: 'claude-sonnet-5-5' }), { mode: 'adults' });
+  assert.deepEqual(settings.cleanSettings({ agents: [{ id: 'claude', model: 'claude-sonnet-5-5' }, { id: 'x' }] }), {
+    agents: [{ id: 'claude', enabled: true, model: 'claude-sonnet-5-5' }],
   });
   await write(path.join(home, 'settings.json'), '{ broken');
   assert.deepEqual(await settings.loadSettings(), {});
   assert.equal(settings.mode(), null);
-  assert.equal(settings.claudeModel(), 'sonnet');
+  assert.deepEqual(settings.agents(), [{ id: 'claude', enabled: true }]);
   assert.equal(settings.theme(), 'system');
   assert.equal(settings.weekStart(), 1);
 });
@@ -51,16 +51,22 @@ test('settings: the week can start on another day', async () => {
   assert.equal(JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8')).weekStart, 0);
 });
 
-test('settings: saving keeps fields a newer version wrote, the model counts for every Claude call', async () => {
+test('settings: saving keeps fields a newer version wrote, the agents count for the next Claude call', async () => {
+  const { claudeCall } = await import('../src/main/infrastructure/agents/claude/claudeCall.ts');
   await write(path.join(home, 'settings.json'), { mode: 'kids', future: 1 });
   await settings.loadSettings();
-  await settings.saveSettings({ model: 'opus' });
+  assert.deepEqual(claudeCall(), { model: 'sonnet' });
+  await settings.saveSettings({ agents: [{ id: 'claude', enabled: true, model: 'opus', effort: 'normal' }] });
   const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
-  assert.deepEqual(file, { mode: 'kids', future: 1, model: 'opus' });
-  assert.equal(settings.claudeModel(), 'opus');
+  assert.deepEqual(file, {
+    mode: 'kids',
+    future: 1,
+    agents: [{ id: 'claude', enabled: true, model: 'opus', effort: 'normal' }],
+  });
+  assert.deepEqual(claudeCall(), { model: 'opus', effort: 'medium' });
   assert.equal(settings.isAdults(), false);
   process.env.IBIS_TUTOR_MODEL = 'haiku';
-  assert.equal(settings.claudeModel(), 'haiku');
+  assert.equal(claudeCall().model, 'haiku');
   delete process.env.IBIS_TUTOR_MODEL;
   await settings.saveSettings({ mode: 'adults' });
   assert.equal(settings.isAdults(), true);
@@ -257,9 +263,10 @@ test('config folder: IBIS_CONFIG_DIR moves location.json (for tests and trying t
 test('settings: two saves at the same time both end up in the file', async () => {
   await write(path.join(home, 'settings.json'), { mode: 'kids' });
   await settings.loadSettings();
-  await Promise.all([settings.saveSettings({ theme: 'dark' }), settings.saveSettings({ model: 'opus' })]);
+  const agents = [{ id: 'claude' as const, enabled: true, model: 'opus' }];
+  await Promise.all([settings.saveSettings({ theme: 'dark' }), settings.saveSettings({ agents })]);
   const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
-  assert.deepEqual({ theme: file.theme, model: file.model }, { theme: 'dark', model: 'opus' });
+  assert.deepEqual({ theme: file.theme, agents: file.agents }, { theme: 'dark', agents });
 });
 
 test('settings: saving the update settings keeps unknown fields a newer version wrote inside «updates»', async () => {

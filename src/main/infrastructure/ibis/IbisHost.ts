@@ -2,6 +2,7 @@ import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/input
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisHost, PracticeBegin, PracticeEnd } from '../../application/abstractions/IIbisSessions.ts';
+import type { ClaudeCallSettings } from '../agents/claude/claudeCall.ts';
 import type { Conversation, ConversationJob } from '../claude/claude.ts';
 import { eventLog } from '../events/JsonlEventLog.ts';
 import { kidFolder } from '../persistence/storage.ts';
@@ -34,7 +35,7 @@ export type HostDeps = {
   push: (view: IbisView) => void;
   openPage: (page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   server: ServerLike;
-  model?: string;
+  call?: () => ClaudeCallSettings;
   recheckClaude?: () => void;
   handOver?: (events: IbisEvent[]) => Promise<void>;
 };
@@ -119,7 +120,7 @@ export class IbisHost implements IIbisHost {
       tools: ['Skill', 'Read'],
       allowed: ['mcp__ibis', 'Skill'],
       mcpConfig: this.deps.server.mcpConfig(ep),
-      model: this.deps.model,
+      ...this.deps.call?.(),
       onTurnEnd: (ok, error) => {
         ep.turnEnded(ok, error);
         this.handOverEvents(ep, ok);
@@ -327,7 +328,7 @@ export class IbisHost implements IIbisHost {
       tools: ['Skill', 'Read'],
       allowed: ['mcp__ibis', 'Skill'],
       mcpConfig: this.deps.server.mcpConfig(ep),
-      model: this.deps.model,
+      ...this.deps.call?.(),
       onTurnEnd: (ok, error) => {
         ep.turnEnded(ok, error);
         this.changed();

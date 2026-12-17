@@ -1460,3 +1460,46 @@ test('v20: jobs and lessons stay as they are; the version only keeps an older ap
     'a second run changes nothing',
   );
 });
+
+test('v21: the Claude model moves into the list of agents, every other field stays', async () => {
+  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
+  const home = await tempDir('v21');
+  const old = { mode: 'kids', model: 'opus', theme: 'dark', updates: { auto: false }, future: 1 };
+  await write(path.join(home, 'version.json'), { format: 20, app: '1.0.0-alpha.10', migrations: [] });
+  await write(path.join(home, 'settings.json'), old);
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.11', migrations: MIGRATIONS.slice(0, 21), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [20, 21]);
+  assert.ok(report.backup, 'a backup is made first');
+  const moved = {
+    mode: 'kids',
+    theme: 'dark',
+    updates: { auto: false },
+    future: 1,
+    agents: [{ id: 'claude', enabled: true, model: 'opus' }],
+  };
+  assert.deepEqual(await settingsOf(home), moved);
+  await MIGRATIONS[20].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(await settingsOf(home), moved, 'a second run changes nothing');
+
+  const noModel = await tempDir('v21b');
+  await write(path.join(noModel, 'settings.json'), { mode: 'adults' });
+  await MIGRATIONS[20].run({ home: noModel, legacyHome: null, log: quiet });
+  assert.deepEqual(await settingsOf(noModel), { mode: 'adults' });
+
+  const both = await tempDir('v21c');
+  const list = [{ id: 'claude', enabled: true, model: 'haiku' }];
+  await write(path.join(both, 'settings.json'), { model: 'opus', agents: list });
+  await MIGRATIONS[20].run({ home: both, legacyHome: null, log: quiet });
+  assert.deepEqual(await settingsOf(both), { agents: list }, 'a list that is already there wins');
+
+  const broken = await tempDir('v21d');
+  await write(path.join(broken, 'settings.json'), '{ broken');
+  await MIGRATIONS[20].run({ home: broken, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(broken, 'settings.json'), 'utf8'), '{ broken');
+
+  const empty = await tempDir('v21e');
+  await MIGRATIONS[20].run({ home: empty, legacyHome: null, log: quiet });
+  assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
+});

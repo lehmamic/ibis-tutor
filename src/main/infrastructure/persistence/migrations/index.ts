@@ -18,6 +18,7 @@ import { topicStumblingBlocks } from './017-topic-stumbling-blocks.ts';
 import { finalPassSteps } from './018-final-pass-steps.ts';
 import { lessons } from './019-lessons.ts';
 import { references } from './020-references.ts';
+import { agents } from './021-agents.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -41,6 +42,7 @@ export const MIGRATIONS: Migration[] = [
   finalPassSteps,
   lessons,
   references,
+  agents,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

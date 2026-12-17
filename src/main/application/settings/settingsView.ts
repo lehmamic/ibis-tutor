@@ -23,8 +23,6 @@ export async function settingsView(deps: SettingsDeps): Promise<SettingsView> {
   return {
     // Why: no mode saved but kids or a password there (e.g. a migration failed) is a folder for kids.
     mode: settings.mode() ?? ((await deps.access.isFirstStart()) ? null : 'kids'),
-    model: settings.model(),
-    modelFixed: settings.modelFixed,
     dataFolder: location.home,
     dataFolderFixed: location.fixed,
     dataFolderMissing: location.missing,

@@ -194,12 +194,12 @@ import type { RepresentationDeps } from '../application/representations/Represen
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
 import { PickFolderCommand, PickFolderCommandHandler } from '../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
+import { SetAgentsCommand, SetAgentsCommandHandler } from '../application/settings/commands/SetAgents.ts';
 import {
   SetLessonApprovalCommand,
   SetLessonApprovalCommandHandler,
 } from '../application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
-import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
 import {
   SetPracticeAmountsCommand,
   SetPracticeAmountsCommandHandler,
@@ -215,6 +215,7 @@ import {
   UseDefaultFolderCommand,
   UseDefaultFolderCommandHandler,
 } from '../application/settings/commands/UseDefaultFolder.ts';
+import { GetAgentsQuery, GetAgentsQueryHandler } from '../application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../application/settings/SettingsDeps.ts';
 import { CheckSetupCommand, CheckSetupCommandHandler } from '../application/setup/commands/CheckSetup.ts';
@@ -297,6 +298,7 @@ import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
+import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
@@ -644,6 +646,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     access,
     updates,
     setup,
+    agents: [claudeAgentSetup()],
     logger: appLogger,
   };
   const materialDeps: MaterialDeps = {
@@ -881,7 +884,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(PickFolderCommand, new PickFolderCommandHandler(settingsDeps)),
       register(RetryFolderCommand, new RetryFolderCommandHandler(settingsDeps)),
       register(SetModeCommand, new SetModeCommandHandler(settingsDeps)),
-      register(SetModelCommand, new SetModelCommandHandler(settingsDeps)),
+      register(SetAgentsCommand, new SetAgentsCommandHandler(settingsDeps)),
+      register(GetAgentsQuery, new GetAgentsQueryHandler(settingsDeps)),
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),

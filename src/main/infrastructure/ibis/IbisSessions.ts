@@ -3,10 +3,10 @@ import type { IbisView } from '../../../shared/views/ibis.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
 import { KidError } from '../../domain/KidError.ts';
+import { claudeCall } from '../agents/claude/claudeCall.ts';
 import { startConversation, whenPathReady } from '../claude/claude.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
-import { claudeModel } from '../settings/settings.ts';
 import { allHosts, hostOf, IbisHost } from './IbisHost.ts';
 import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
 import { JobEpisode } from './JobEpisode.ts';
@@ -63,10 +63,8 @@ export class IbisSessions implements IIbisSessions {
       recheckClaude: () => screen.recheckClaude(),
       handOver: (events) => this.#handOver(kidId, events),
       server: this.#server,
-      // Why: a getter, read at every new conversation, so a change in the settings counts right away.
-      get model() {
-        return claudeModel();
-      },
+      // Why a function, called at every new conversation: a change in the settings counts right away.
+      call: claudeCall,
     });
   }
 

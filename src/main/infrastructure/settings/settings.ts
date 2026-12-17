@@ -1,17 +1,13 @@
 import path from 'node:path';
 
-import {
-  type AppMode,
-  type AppTheme,
-  DEFAULT_MODEL,
-  DEFAULT_WEEK_START,
-  type WeekStart,
-} from '../../../shared/contracts/settings.ts';
+import { type AppMode, type AppTheme, DEFAULT_WEEK_START, type WeekStart } from '../../../shared/contracts/settings.ts';
 import {
   type AppSettings,
   type SettingsChange,
   type UpdateSettings,
 } from '../../application/abstractions/ISettings.ts';
+import { cleanAgents } from '../../domain/agents/agents.ts';
+import type { AgentSettings } from '../../domain/agents/types.ts';
 import type { LessonApproval } from '../../domain/lessons/approval.ts';
 import { type AmountChanges, cleanAmounts, withEdits } from '../../domain/practice/amounts.ts';
 import { HOME, readJson, writeJson } from '../persistence/storage.ts';
@@ -22,16 +18,13 @@ let current: AppSettings = {};
 
 export const validWeekStart = (d: unknown): d is WeekStart =>
   Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
-// Why these characters: Claude Code takes aliases ("sonnet") or full names ("claude-sonnet-5-5"), also with brackets.
-export const validModel = (m: unknown): m is string =>
-  typeof m === 'string' && /^[a-z0-9][a-z0-9.\-[\]]{0,59}$/i.test(m);
 
 // Why values are dropped, not rejected: a broken file must never stop the app.
 export function cleanSettings(raw: unknown): AppSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out: AppSettings = {};
   if (r.mode === 'kids' || r.mode === 'adults') out.mode = r.mode;
-  if (validModel(r.model)) out.model = r.model;
+  if (Array.isArray(r.agents)) out.agents = cleanAgents(r.agents);
   if (r.theme === 'system' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
   if (validWeekStart(r.weekStart)) out.weekStart = r.weekStart;
   if (typeof r.sourceSearch === 'boolean') out.sourceSearch = r.sourceSearch;
@@ -67,7 +60,7 @@ export const lessonApproval = (): LessonApproval => current.lessonApproval ?? 'r
 export const rewards = (): boolean => current.rewards ?? true;
 export const amounts = (): AmountChanges => current.amounts ?? {};
 
-export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;
+export const agents = (): AgentSettings[] => cleanAgents(current.agents);
 
 // Why a queue: two saves at once (e.g. the update check and a theme change) would both read the old file,
 // and the second write would drop the first change.

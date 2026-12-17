@@ -28,8 +28,6 @@ export type PracticeAmountsChange = Partial<Record<keyof AmountsView, number | n
 
 export type SettingsView = {
   mode: AppMode | null;
-  model: string;
-  modelFixed: boolean;
   dataFolder: string;
   dataFolderFixed: boolean;
   dataFolderMissing: boolean;
@@ -43,3 +41,22 @@ export type SettingsView = {
   version: string;
   adultProfile: string | null;
 };
+
+export type AgentEffortView = 'low' | 'normal' | 'high';
+
+export type AgentModelView = { id: string; label: string; hint: string };
+
+export type AgentView = {
+  id: string;
+  label: string;
+  enabled: boolean;
+  isDefault: boolean;
+  model: string;
+  savedModel: string | null;
+  fixedModel: string | null;
+  effort: AgentEffortView | null;
+  models: AgentModelView[];
+  efforts: AgentEffortView[];
+};
+
+export type AgentChange = { id: string; enabled: boolean; model?: string; effort?: AgentEffortView };

@@ -45,7 +45,7 @@ await storage.writeKidFile(KID, 'subjects.json', [
 ]);
 
 type Fake = { job: ConversationJob; sent: string[]; stopped: boolean };
-function setUp() {
+function setUp(call?: () => { model: string; effort?: 'low' | 'medium' | 'high' }) {
   const fakes: Fake[] = [];
   const off: number[] = [];
   const views: IbisView[] = [];
@@ -70,6 +70,7 @@ function setUp() {
     handOver: async (events) => {
       handedOver.push(events);
     },
+    call,
   });
   return { host, fakes, views, pages, off, handedOver, last: () => host.view() };
 }
@@ -300,6 +301,22 @@ test('a practice owns the panel, a talk episode is prewarmed, and hears the resu
   warm.job.onTurnEnd(true);
   assert.match(warm.sent.at(-1)!, /Practice finished: 0 of 0/);
   assert.match(warm.sent.at(-1)!, /get_overview again/);
+  host.close();
+});
+
+test('talk and practice get the model and the effort of the settings; a change counts for the next conversation', async () => {
+  const settings: { model: string; effort?: 'low' | 'medium' | 'high' } = { model: 'opus', effort: 'low' };
+  const { host, fakes } = setUp(() => ({ ...settings }));
+  host.open('today');
+  fakes[0].job.onTurnEnd(true);
+  settings.model = 'haiku';
+  delete settings.effort;
+  await ibis.startPractice(KID, { subjectId: 'fr' });
+  const practice = fakes.find((f) => f.sent[0]?.includes('ibis:practice-session'))!;
+  assert.deepEqual([fakes[0].job.model, fakes[0].job.effort], ['opus', 'low']);
+  assert.deepEqual([practice.job.model, practice.job.effort], ['haiku', undefined]);
+  practice.job.onExit('gone');
+  await ibis.act(KID, { type: 'stop' });
   host.close();
 });
 

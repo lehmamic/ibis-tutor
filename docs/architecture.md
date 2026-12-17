@@ -1356,13 +1356,13 @@ Every `claude` process the app starts is logged in one place, `infrastructure/cl
 
 | Entry | Level | Fields |
 |---|---|---|
-| `call.started` | info | `kind` = `avatar`, `material`, `exercises`, `worksheetCheck`, `test`, `talk` or `practice`; `model` or `default` |
+| `call.started` | info | `kind` = `avatar`, `material`, `exercises`, `worksheetCheck`, `test`, `talk` or `practice`; `agent`; `model` or `default`; `effort` or `default` |
 | `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs` |
 | `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`; `firstEventMs` and `resolvedModel` for a single call (`askClaude`) that got that far; `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
 
 - `model` is what the app asks for, often an alias such as `sonnet`. `resolvedModel` is the model id the installed Claude Code chose for it, read from its `init` event, so it is also there after a timeout. An old Claude Code resolves an alias to an old model.
 - `firstEventMs` is the time until Claude Code's first event, its own `init`. It shows that the program runs, not that the model answered or that the login works.
-- An avatar is drawn with `--effort low` (`ClaudeWork.ts`). Why: at its default effort an older Sonnet can think longer than the 90 s limit before it writes the first character of the SVG. All other calls set no effort and keep the default of Claude Code.
+- An avatar is drawn with `--effort low` (`ClaudeWork.ts`). Why: at its default effort an older Sonnet can think longer than the 90 s limit before it writes the first character of the SVG. A lesson is written with `--effort high` (`ClaudeWork.ts`). Every other call takes the effort of the agent settings (`CliClaudeRunner.ts`, conversations in `IbisSessions.ts`), or the default of Claude Code when none is set.
 - An avatar answer without a usable SVG is `call.finished outcome=ok` followed by the warn `avatar.badAnswer` (`ClaudeWork.ts`).
 - The prompt, the instructions and Claude's answer are never logged. The child's avatar wish travels only as an argument of the process.
 - The outcome comes from `failureOf.ts` (fixed codes; the window turns them into German text).

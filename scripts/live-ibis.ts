@@ -104,7 +104,7 @@ let seen = 0;
 const host = new IbisHost(KID, {
   start: startConversation,
   server,
-  model: process.env.IBIS_TUTOR_MODEL || 'sonnet',
+  call: () => ({ model: process.env.IBIS_TUTOR_MODEL || 'sonnet' }),
   push: (v) => {
     view = v;
     for (const m of v.messages.slice(seen))

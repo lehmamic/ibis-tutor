@@ -1,10 +1,11 @@
 import type { AppMode, AppTheme, UpdateChannel, WeekStart } from '../../../shared/contracts/settings.ts';
+import type { AgentSettings } from '../../domain/agents/types.ts';
 import type { LessonApproval } from '../../domain/lessons/approval.ts';
 import type { AmountChanges, AmountEdits } from '../../domain/practice/amounts.ts';
 
 export type AppSettings = {
   mode?: AppMode;
-  model?: string;
+  agents?: AgentSettings[];
   theme?: AppTheme;
   weekStart?: WeekStart;
   updates?: UpdateSettings;
@@ -23,8 +24,7 @@ export interface ISettings {
   current(): AppSettings;
   mode(): AppMode | null;
   isAdults(): boolean;
-  model(): string;
-  readonly modelFixed: boolean;
+  agents(): AgentSettings[];
   theme(): AppTheme;
   weekStart(): WeekStart;
   sourceSearch(): boolean;
