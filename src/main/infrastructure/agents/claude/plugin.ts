@@ -187,6 +187,8 @@ export async function installPlugin(
 
 export const pluginDir = (): string | null => installed;
 export const scriptSkills = (): string[] => withScripts;
+export const skillScriptsRoot = (): string | null =>
+  installed && withScripts.length ? path.join(installed, 'skills') : null;
 export async function requirementFiles(): Promise<string[]> {
   const files: string[] = [];
   for (const dir of withScripts) {

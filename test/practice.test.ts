@@ -133,6 +133,7 @@ test('Claude leads a session through the ibis tools', async () => {
     'next_round',
     'note_gap',
     'record_diagnosis',
+    'run_skill_script',
     'say',
     'show_model',
     'show_solution',

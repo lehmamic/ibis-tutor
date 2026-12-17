@@ -129,6 +129,7 @@ test('talk tools: goals, plan, steps', async () => {
     'open_page',
     'plan_goal',
     'propose_method',
+    'run_skill_script',
     'say',
     'start_practice',
     'update_step',

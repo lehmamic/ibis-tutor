@@ -1,23 +1,18 @@
-import { mkdirSync } from 'node:fs';
-
-import type { AgentAccess, AppToolAccess } from '../../../application/abstractions/IAgent.ts';
-import type { MathPython } from '../../setup/tools.ts';
-import { mathShell } from './mathShell.ts';
-import { pluginDir, scriptSkills } from './plugin.ts';
-
-let mathPython: MathPython | null = null;
-export function setMathPython(python: MathPython | null): void {
-  mathPython = python;
-}
+import type { AgentAccess, AppToolAccess, AppToolName } from '../../../application/abstractions/IAgent.ts';
+import { scratchFolder } from '../../skills/scratch.ts';
+import { pluginDir } from './plugin.ts';
 
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'LS', 'Bash'];
 const APP_SERVER = 'ibis';
 const APP_TOOL_PREFIX = `mcp__${APP_SERVER}`;
+const RUN_SKILL_SCRIPT: AppToolName = 'run_skill_script';
+const SHELL = 'Bash';
 
 export const WEB_WITH_FILES = 'A call with web tools must not reach files or a shell.';
 export const FILE_TOOLS_ALLOWED =
   'File tools are never pre-allowed; a call reads only its folder and its --add-dir folders.';
+export const NO_SHELL = 'No call gets a shell; skill scripts run through the app tool run_skill_script (ADR-028).';
 
 const toolName = (rule: string) => rule.replace(/\(.*$/, '');
 const isFileTool = (rule: string) => FILE_TOOLS.includes(toolName(rule));
@@ -37,15 +32,23 @@ function guardWeb(tools: string[], allowed: string[]): boolean {
   return web;
 }
 
+// Why a throw: a shell would reach every file of the computer; the scripts run in the app's own sandbox instead.
+function guardShell(tools: string[]): void {
+  if (tools.includes(SHELL)) throw new Error(NO_SHELL);
+}
+
 function guardAccess(access: AgentAccess): void {
   if (access.web && (access.readFiles || access.skillScripts || access.appTools)) throw new Error(WEB_WITH_FILES);
 }
 
 export type ClaudeTools = { tools: string[]; allowed: string[]; scripts: boolean };
 
-const appToolRules = (appTools: AppToolAccess | undefined): string[] => {
+const appToolRules = (appTools: AppToolAccess | undefined, scripts: boolean): string[] => {
   if (!appTools) return [];
-  return appTools.tools ? appTools.tools.map((name) => `${APP_TOOL_PREFIX}__${name}`) : [APP_TOOL_PREFIX];
+  if (!appTools.tools) return [APP_TOOL_PREFIX];
+  const names =
+    scripts && !appTools.tools.includes(RUN_SKILL_SCRIPT) ? [...appTools.tools, RUN_SKILL_SCRIPT] : appTools.tools;
+  return names.map((name) => `${APP_TOOL_PREFIX}__${name}`);
 };
 
 // Why only the tools that are not file tools are pre-allowed: see guardFiles.
@@ -56,10 +59,12 @@ export function claudeTools(access: AgentAccess = {}): ClaudeTools {
     ...(access.readFiles ? ['Read'] : []),
     ...(access.skills ? ['Skill'] : []),
   ];
+  // Why appTools: the scripts run through an app tool, so a call without the app's MCP server has no scripts.
+  const scripts = !!access.skills && !!access.skillScripts && !!access.appTools;
   return {
     tools,
-    allowed: [...tools.filter((t) => !isFileTool(t)), ...appToolRules(access.appTools)],
-    scripts: !!access.skills && !!access.skillScripts,
+    allowed: [...tools.filter((t) => !isFileTool(t)), ...appToolRules(access.appTools, scripts)],
+    scripts,
   };
 }
 
@@ -75,46 +80,44 @@ export const appToolsArgs = (appTools: AppToolAccess | undefined): string[] =>
       ]
     : [];
 
+export function scriptsNote(folder: string): string {
+  return [
+    `Run the Python scripts of a skill only with the Ibis tool ${RUN_SKILL_SCRIPT}: skill is the folder name of the skill (for example solve-math-rigorously), script is the file name in its scripts/ folder (for example math_verify.py), args is the list of arguments, one string per argument, without shell quotes.`,
+    'A command in a skill like `.venv/bin/python3 scripts/<script>.py <arguments>` means this tool. There is no shell and no internet.',
+    'Input files are paths relative to the current folder.',
+    `Save files (for example pictures) only in "${scratchFolder(folder)}". The tool returns the pictures a script saved there.`,
+  ].join('\n');
+}
+
 export function commonArgs(
   tools: string[],
   allowed: string[],
   folder: string,
   instructions: string,
-  python: MathPython | null = mathPython,
-  scripts = true,
+  scripts = false,
 ): string[] {
   const plugin = pluginDir();
   const web = guardWeb(tools, allowed);
   guardFiles(allowed);
-  let shell = scripts && tools.includes('Skill') && !web ? mathShell(python, scriptSkills(), plugin, folder) : null;
-  // Why: without a scratch folder (disk full …) the job runs without the scripts instead of failing.
-  if (shell)
-    try {
-      mkdirSync(shell.scratch, { recursive: true });
-    } catch {
-      shell = null;
-    }
-  const allTools = [...tools, ...(shell?.tools ?? [])];
-  const allAllowed = [...allowed, ...(shell?.allowed ?? [])];
+  guardShell(tools);
   return [
     '--system-prompt',
-    shell ? `${instructions}\n\n${shell.note}` : instructions,
+    scripts && !web ? `${instructions}\n\n${scriptsNote(folder)}` : instructions,
     '--tools',
-    allTools.join(','),
-    ...(allAllowed.length ? ['--allowedTools', allAllowed.join(',')] : []),
+    tools.join(','),
+    ...(allowed.length ? ['--allowedTools', allowed.join(',')] : []),
     '--no-session-persistence',
     '--strict-mcp-config',
     // Why: a kid's session must not see the parents' own skills, plugins, hooks, MCP servers or CLAUDE.md.
     '--setting-sources',
     'project',
     '--settings',
-    JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox, env: shell.env } : {}) }),
+    JSON.stringify({ disableAllHooks: true }),
     ...(plugin ? ['--plugin-dir', plugin, '--add-dir', plugin] : []),
-    ...(shell ? ['--add-dir', shell.scratch] : []),
   ];
 }
 
 export const accessArgs = (access: AgentAccess | undefined, folder: string, instructions: string): string[] => {
   const { tools, allowed, scripts } = claudeTools(access);
-  return [...commonArgs(tools, allowed, folder, instructions, mathPython, scripts), ...appToolsArgs(access?.appTools)];
+  return [...commonArgs(tools, allowed, folder, instructions, scripts), ...appToolsArgs(access?.appTools)];
 };

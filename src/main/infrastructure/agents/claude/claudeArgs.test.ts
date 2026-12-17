@@ -3,23 +3,34 @@ import { test } from 'node:test';
 
 import type { AgentAccess } from '../../../application/abstractions/IAgent.ts';
 import { FILES_ACCESS, SEARCH_ACCESS, SKILLS_ACCESS } from '../../jobs/AgentWork.ts';
-import { appToolsArgs, claudeTools, WEB_WITH_FILES } from './claudeArgs.ts';
+import { scratchFolder } from '../../skills/scratch.ts';
+import { appToolsArgs, claudeTools, commonArgs, FILE_TOOLS_ALLOWED, NO_SHELL, WEB_WITH_FILES } from './claudeArgs.ts';
 
 const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret' };
 const LIBRARY = { ...APP_TOOLS, tools: ['find_representations', 'draw_representation'] as const };
+const SCRIPTS_ONLY = { ...APP_TOOLS, tools: [] };
+const SCRIPT_TOOL = 'mcp__ibis__run_skill_script';
 
-// Why literals: these are the tool lists every job kind had before the agent seam, so a change shows up here.
-test('each job kind gets the same Claude tools as before the agent seam', () => {
+// Why literals: these are the tool lists of every job kind, so a change shows up here.
+test('each job kind gets its Claude tools; skill scripts only as the app tool, never as a shell', () => {
   const cases: [string, AgentAccess | undefined, string[], string[], boolean][] = [
     ['avatar and setup test', undefined, [], [], false],
-    ['exercises, diagnosis, material text', SKILLS_ACCESS, ['Skill'], ['Skill'], true],
-    ['material files, worksheet, revision, lesson, reference', FILES_ACCESS, ['Read', 'Skill'], ['Skill'], true],
+    ['skills without the app server: no scripts', SKILLS_ACCESS, ['Skill'], ['Skill'], false],
+    ['exercises, diagnosis', { ...SKILLS_ACCESS, appTools: SCRIPTS_ONLY }, ['Skill'], ['Skill', SCRIPT_TOOL], true],
+    ['worksheet check', { ...FILES_ACCESS, appTools: SCRIPTS_ONLY }, ['Read', 'Skill'], ['Skill', SCRIPT_TOOL], true],
     [
-      'material with the library',
+      'material, revision, lesson, reference with the library',
       { ...FILES_ACCESS, appTools: LIBRARY },
       ['Read', 'Skill'],
-      ['Skill', 'mcp__ibis__find_representations', 'mcp__ibis__draw_representation'],
+      ['Skill', 'mcp__ibis__find_representations', 'mcp__ibis__draw_representation', SCRIPT_TOOL],
       true,
+    ],
+    [
+      'the library without scripts',
+      { readFiles: true, skills: true, appTools: LIBRARY },
+      ['Read', 'Skill'],
+      ['Skill', 'mcp__ibis__find_representations', 'mcp__ibis__draw_representation'],
+      false,
     ],
     ['source search', SEARCH_ACCESS, ['WebSearch', 'WebFetch', 'Skill'], ['WebSearch', 'WebFetch', 'Skill'], false],
   ];
@@ -44,4 +55,52 @@ test('the app tools go to Claude as an MCP server with the token of the episode'
   assert.deepEqual(JSON.parse(config), {
     mcpServers: { ibis: { type: 'http', url: APP_TOOLS.url, headers: { Authorization: 'Bearer secret' } } },
   });
+});
+
+test('a call with scripts is told to use the app tool and where to save files; one without is not', () => {
+  const folder = '/data/kids/kim';
+  const withScripts = commonArgs(['Skill'], ['Skill', SCRIPT_TOOL], folder, 'Check.', true);
+  const prompt = withScripts[withScripts.indexOf('--system-prompt') + 1];
+  assert.match(prompt, /^Check\.\n\n/);
+  assert.match(prompt, /run_skill_script/);
+  assert.ok(prompt.includes(`"${scratchFolder(folder)}"`));
+  const without = commonArgs(['Skill'], ['Skill'], folder, 'Check.');
+  assert.equal(without[without.indexOf('--system-prompt') + 1], 'Check.');
+});
+
+test('no call gets a shell, sandbox settings or a folder besides the plugin', () => {
+  for (const access of [
+    undefined,
+    { ...FILES_ACCESS, appTools: LIBRARY },
+    { ...SKILLS_ACCESS, appTools: SCRIPTS_ONLY },
+    SEARCH_ACCESS,
+  ]) {
+    const { tools, allowed, scripts } = claudeTools(access);
+    const args = commonArgs(tools, allowed, '/data/kids/kim', 'x', scripts);
+    assert.ok(!args[args.indexOf('--tools') + 1].split(',').includes('Bash'));
+    assert.ok(!(args[args.indexOf('--allowedTools') + 1] ?? '').includes('Bash'));
+    assert.equal(args[args.indexOf('--settings') + 1], JSON.stringify({ disableAllHooks: true }));
+    const folders = args.flatMap((a, i) => (args[i - 1] === '--add-dir' ? [a] : []));
+    assert.ok(
+      folders.every((f) => f.endsWith('claude-plugin')),
+      folders.join(),
+    );
+  }
+});
+
+test('a shell in the tools is refused', () => {
+  assert.throws(() => commonArgs(['Skill', 'Bash'], ['Skill'], '/k', 'x'), { message: NO_SHELL });
+  assert.throws(() => commonArgs(['Read', 'Bash'], [], '/k', 'x', true), { message: NO_SHELL });
+});
+
+test('web tools together with files, a shell or an MCP tool are refused', () => {
+  for (const extra of ['Read', 'Bash', 'Write', 'Edit', 'Glob', 'Grep', 'mcp__ibis__say', SCRIPT_TOOL])
+    assert.throws(() => commonArgs(['WebFetch', extra], ['WebFetch'], '/k', 'x'), { message: WEB_WITH_FILES });
+  assert.throws(() => commonArgs(['WebSearch'], ['Bash(python3 *)'], '/k', 'x'), { message: WEB_WITH_FILES });
+  assert.throws(() => commonArgs(['WebSearch'], [SCRIPT_TOOL], '/k', 'x'), { message: WEB_WITH_FILES });
+});
+
+test('a file tool in the pre-allowed list is refused, as a name or as a rule', () => {
+  for (const rule of ['Read', 'Read(/Users/x/.ssh/*)', 'Glob', 'Grep', 'Write', 'Bash', 'Bash(python3 *)'])
+    assert.throws(() => commonArgs(['Read', 'Skill'], ['Skill', rule], '/k', 'x'), { message: FILE_TOOLS_ALLOWED });
 });

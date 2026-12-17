@@ -229,6 +229,7 @@ import { CheckSetupCommand, CheckSetupCommandHandler } from '../application/setu
 import { RunSetupStepCommand, RunSetupStepCommandHandler } from '../application/setup/commands/RunSetupStep.ts';
 import { TestClaudeCommand, TestClaudeCommandHandler } from '../application/setup/commands/TestClaude.ts';
 import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/queries/GetSetup.ts';
+import { RunSkillScriptQuery, RunSkillScriptQueryHandler } from '../application/skills/queries/RunSkillScript.ts';
 import type { SourceDeps } from '../application/sources/SourceDeps.ts';
 import { AddSubjectCommand, AddSubjectCommandHandler } from '../application/subjects/commands/AddSubject.ts';
 import type { SubjectDeps } from '../application/subjects/SubjectDeps.ts';
@@ -307,8 +308,7 @@ import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
-import { setMathPython } from '../infrastructure/agents/claude/claudeArgs.ts';
-import { installPlugin, requirementFiles } from '../infrastructure/agents/claude/plugin.ts';
+import { installPlugin, requirementFiles, skillScriptsRoot } from '../infrastructure/agents/claude/plugin.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
@@ -356,6 +356,7 @@ import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
+import { SandboxSkillScripts } from '../infrastructure/skills/SandboxSkillScripts.ts';
 import { episodeKeys } from '../infrastructure/system/episodeKeys.ts';
 import { setPathReady } from '../infrastructure/system/shellPath.ts';
 import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
@@ -456,7 +457,12 @@ const screen: Shell = {
   showLogViewer: () => shell.showLogViewer(),
 };
 
-let currentAgent: IAgent = new ClaudeAgent();
+const skillScripts = new SandboxSkillScripts({
+  python: () => tools?.mathPython() ?? null,
+  skillsRoot: skillScriptsRoot,
+});
+
+let currentAgent: IAgent = new ClaudeAgent({ skillScripts: () => skillScripts.available() });
 // Why a forwarding agent: the jobs and the conversations are made once, and plugInAgent can still swap the agent.
 const agent: IAgent = {
   get capabilities() {
@@ -975,6 +981,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetRevisionPromptQuery, new GetRevisionPromptQueryHandler(jobDeps)),
       register(FindRepresentationsQuery, new FindRepresentationsQueryHandler(representationDeps)),
       register(DrawRepresentationQuery, new DrawRepresentationQueryHandler(representationDeps)),
+      register(RunSkillScriptQuery, new RunSkillScriptQueryHandler({ scripts: skillScripts })),
       register(GetRepresentationStatsQuery, new GetRepresentationStatsQueryHandler(representationDeps)),
       register(GetTaskOriginalQuery, new GetTaskOriginalQueryHandler(representationDeps)),
       register(ListMaterialQuery, new ListMaterialQueryHandler(materialDeps)),
@@ -1092,7 +1099,6 @@ export function plugIn(plugs: Plugs): void {
   tools = t;
   let claudeWasReady = false;
   t.onChange((view) => {
-    setMathPython(t.mathPython());
     const ready = view.claude.state === 'ready';
     if (ready && !claudeWasReady) ibis.agentReady();
     if (view.claude.state !== 'checking') claudeWasReady = ready;

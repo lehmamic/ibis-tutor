@@ -276,12 +276,6 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
           }
           detail={
             <>
-              {python.state === 'ready' && python.claudeTooOld && (
-                <Muted $small>
-                  Diese Version von Claude Code kann die Rechen-Werkzeuge nicht sicher ausführen. Aktualisiere es im
-                  Terminal mit «claude update», danach «Erneut prüfen».
-                </Muted>
-              )}
               {python.state === 'missing' && !busy && (
                 <Stack $gap="var(--space-2)">
                   <Muted $small>
@@ -363,7 +357,7 @@ export function ClaudeSetup({ afterLogin }: { afterLogin?: ReactNode } = {}) {
                       </Button>
                     </Row>
                   )}
-                  {!pythonJob.running && pythonJob.ok && !(python.state === 'ready' && python.claudeTooOld) && (
+                  {!pythonJob.running && pythonJob.ok && (
                     <Muted $small role="status">
                       Bereit. Ibis prüft seine Mathe ab dem nächsten Gespräch mit Python.
                     </Muted>

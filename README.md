@@ -311,20 +311,21 @@ The skill `solve-math-rigorously` checks calculations with Python scripts (sympy
 
 ### Sandbox
 
-When Python is ready, the Claude jobs with skills get the tool `Bash`, restricted as follows (`src/main/infrastructure/agents/claude/mathShell.ts`):
+When Python is ready, the agent gets the Ibis tool `run_skill_script(skill, script, args)` instead of a shell (ADR-028). The app runs the script itself (`src/main/infrastructure/skills/SandboxSkillScripts.ts`):
 
-- Only for `<skill>/.venv/bin/python3 <skill>/scripts/…`.
-- Only in the sandbox of Claude Code.
+- Only a `.py` file directly in the `scripts/` folder of an installed skill; no paths, no `..`, no link out of `scripts/`, no shell.
+- With the Python of the app's own folder, inside `sandbox-exec` with the profile of `src/main/infrastructure/skills/sandboxProfile.ts`.
 - No internet.
 - Writes only in a calculation folder in the temp folder of the computer, never in the child's folder (its files are the child's data).
-- Reads only what is on a short list: the system, Python, the skills, the child's folder and the calculation folder. Everything else is closed, also other users, external drives and old copies of the data folder.
+- Reads only what is on a short list: the system, Python, the skill, the child's folder and the calculation folder. Everything else is closed, also other users, external drives and old copies of the data folder.
+- Starts no other program than this Python.
+- At most 60 seconds and 64 KiB of output per stream.
 
 Why: the scripts read formulas with sympy, and that can run Python code. The sandbox makes sure that a formula from uploaded material cannot do any harm.
 
 Limits:
 
-- Only on the Mac, and only with Claude Code from version 2.1.337 (`MIN_SANDBOX_CLAUDE` in `src/main/infrastructure/setup/tools.ts`; the sandbox is tested with this version).
-- An older Claude Code gets no `Bash`.
+- Only on the Mac (`sandbox-exec`). The version of Claude Code does not matter.
 - On Windows and Linux, Python stays off.
 
 `IBIS_PYTHON_FAKE=missing|noPackages|ready` shows a state without asking the real Python.

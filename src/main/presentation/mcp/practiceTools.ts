@@ -27,11 +27,13 @@ import { noteGapArgs, NoteGapCommand } from '../../application/workspace/command
 import { getWorkspaceArgs, GetWorkspaceQuery } from '../../application/workspace/queries/GetWorkspace.ts';
 import { listGlossaryArgs, ListGlossaryQuery } from '../../application/workspace/queries/ListGlossary.ts';
 import { listSourcesArgs, ListSourcesQuery } from '../../application/workspace/queries/ListSources.ts';
+import { registerSkillTools } from './skillTools.ts';
 import { toolMaker, type ToolSession } from './toolMaker.ts';
 
 export function registerPracticeTools(server: McpServer, session: ToolSession, ibis: Mediator): void {
   const tool = toolMaker(server);
   const own = { kidId: session.kidId, token: session.token };
+  registerSkillTools(server, session, ibis);
 
   tool(
     'get_learner',

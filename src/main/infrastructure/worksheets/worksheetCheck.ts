@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AgentReply, AgentTask, IAgent } from '../../application/abstractions/IAgent.ts';
+import type { AgentReply, AgentTask, AppToolAccess, IAgent } from '../../application/abstractions/IAgent.ts';
 import type { SheetToRead } from '../../application/abstractions/IAgentWork.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { materialTime, pdfPages } from '../jobs/pdfPages.ts';
@@ -13,6 +13,7 @@ export async function readScan(
   sheet: SheetToRead,
   agent: IAgent,
   listen: Pick<AgentTask, 'signal' | 'onEvent'> = {},
+  appTools?: AppToolAccess,
 ): Promise<AgentReply> {
   const found = await Promise.all(sheet.scans.map((name) => savedScan(kidId, name)));
   const scans = found.filter((scan) => scan !== null);
@@ -29,7 +30,7 @@ export async function readScan(
     instructions: sheet.order(agent.wording),
     prompt,
     folder: kidFolder(kidId),
-    access: { readFiles: true, skills: true, skillScripts: true },
+    access: { readFiles: true, skills: true, skillScripts: true, ...(appTools ? { appTools } : {}) },
     timeLimitMs: materialTime(await pagesOf(scans)),
     ...listen,
   });

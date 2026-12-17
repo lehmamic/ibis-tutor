@@ -10,6 +10,7 @@ import { LIBRARY_SECTION, REVISION_SECTION } from '../src/main/application/conte
 import { materialOrder } from '../src/main/application/jobs/queries/GetMaterialPrompt.ts';
 import { revisionOrder } from '../src/main/application/jobs/queries/GetRevisionPrompt.ts';
 import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { JOB_TOOLS } from '../src/main/infrastructure/ibis/IbisSessions.ts';
 import { registerJobTools } from '../src/main/presentation/mcp/jobTools.ts';
 import { registerPracticeTools } from '../src/main/presentation/mcp/practiceTools.ts';
 import { registerTalkTools } from '../src/main/presentation/mcp/talkTools.ts';
@@ -100,5 +101,5 @@ test('the sections and answer fields the job prompts name exist in the skills', 
       assert.ok(text.includes(field), `${name} does not show the answer field ${field}`);
   for (const key of ['"template"', '"values"', '"description"', '"keywords"', '"summary"'])
     assert.ok(representations.includes(key) && REVISION_INSTRUCTIONS.includes(key), key);
-  for (const tool of jobTools) assert.ok(namedTools(representations).includes(tool), tool);
+  for (const tool of JOB_TOOLS) assert.ok(namedTools(representations).includes(tool), tool);
 });

@@ -6,11 +6,11 @@ export type ClaudeTool =
 
 export type PythonTool =
   | { state: 'checking' }
-  // Why: on Windows the sandbox for the scripts does not work.
+  // Why: the scripts run only in the macOS sandbox (ADR-028).
   | { state: 'unsupported' }
   | { state: 'missing'; xcode: boolean }
   | { state: 'noPackages'; version: string; update?: boolean }
-  | { state: 'ready'; version: string; claudeTooOld?: boolean };
+  | { state: 'ready'; version: string };
 
 export type ToolsJob = {
   kind: 'install' | 'login' | 'python';

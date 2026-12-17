@@ -24,7 +24,7 @@ const TASK: AgentTask = {
 
 const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: 'secret' };
 
-function agentWith(call: () => ClaudeCallSettings) {
+function agentWith(call: () => ClaudeCallSettings, skillScripts = true) {
   const asked: AskOptions[] = [];
   const conversations: ConversationOptions[] = [];
   const agent = new ClaudeAgent({
@@ -37,6 +37,7 @@ function agentWith(call: () => ClaudeCallSettings) {
       return { send: () => {}, cancel: () => {}, close: () => {} };
     },
     call,
+    skillScripts: () => skillScripts,
   });
   return { agent, asked, conversations };
 }
@@ -124,4 +125,13 @@ test('a conversation runs in the kid folder, reads files, loads skills with thei
     allowed: ['Skill', 'mcp__ibis'],
     scripts: true,
   });
+});
+
+test('without ready skill scripts a job and a conversation run without them', async () => {
+  const { agent, asked, conversations } = agentWith(() => ({ model: 'sonnet' }), false);
+  await agent.ask({ ...TASK, access: { skills: true, skillScripts: true, appTools: APP_TOOLS } });
+  agent.converse(conversation('practice'));
+  assert.deepEqual(asked[0].access, { skills: true, appTools: APP_TOOLS });
+  assert.deepEqual(conversations[0].access, { readFiles: true, skills: true, appTools: APP_TOOLS });
+  assert.equal(claudeTools(asked[0].access).scripts, false);
 });
