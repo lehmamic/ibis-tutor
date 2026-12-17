@@ -87,6 +87,7 @@ import { RetryJobCommand, RetryJobCommandHandler } from '../application/jobs/com
 import { StartJobRunCommand, StartJobRunCommandHandler } from '../application/jobs/commands/StartJobRun.ts';
 import { StartQueuedJob } from '../application/jobs/eventHandlers/StartQueuedJob.ts';
 import type { JobDeps } from '../application/jobs/JobDeps.ts';
+import { jobNotice } from '../application/jobs/jobNotice.ts';
 import {
   GetExercisesPromptQuery,
   GetExercisesPromptQueryHandler,
@@ -428,7 +429,7 @@ let updater: Updater | null = null;
 
 const screen: Shell = {
   news: (area) => shell.news(area),
-  jobEnded: (note) => shell.jobEnded(note),
+  jobEnded: (note, notice) => shell.jobEnded(note, notice),
   send: (channel, ...args) => shell.send(channel, ...args),
   openWindow: () => shell.openWindow(),
   version: () => shell.version(),
@@ -1146,7 +1147,7 @@ function resumeJobs(): void {
   worker
     .resumeJobs((kidId, jobId, end) => {
       screen.news('inbox');
-      if (end) screen.jobEnded({ ...end, kidId, jobId });
+      if (end) screen.jobEnded({ ...end, kidId, jobId }, jobNotice(end));
     })
     .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
     .catch(warnStartFailure('resumeJobs'));

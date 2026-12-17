@@ -13,6 +13,7 @@ await useTempIbisHome('ibis-sheets-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const sheets = await import('./fakes/sheets.ts');
 const { worksheetHtml } = await import('../src/main/infrastructure/worksheets/worksheetHtml.ts');
+const { worksheetView } = await import('../src/main/application/worksheets/worksheetView.ts');
 
 const KID = 'kim-sheets';
 const task = (i: number, over: Partial<Task> = {}): Task => ({
@@ -182,14 +183,12 @@ test('codes stay unique', async () => {
 });
 
 test('a practice test sheet has no hints and shows the time', () => {
-  const html = worksheetHtml({
-    title: 'Probe',
-    subject: 'Mathe',
-    code: 'ABC',
-    test: true,
-    minutes: 20,
-    tasks: [task(1), task(2), task(3), task(4)],
-  });
+  const html = worksheetHtml(
+    worksheetView(
+      { title: 'Probe', code: 'ABC', test: true, tasks: [task(1), task(2), task(3), task(4)] },
+      { subjectName: 'Mathe', minutes: 20 },
+    ),
+  );
   assert.ok(!html.includes('Zähl weiter'));
   assert.ok(!html.includes('Wie sicher'));
   assert.match(html, /Ziel: 20 Min/);
@@ -198,13 +197,15 @@ test('a practice test sheet has no hints and shows the time', () => {
 
 test('a task without a figure prints its crop from the sheet, and only a PNG data URL', () => {
   const html = (url: string) =>
-    worksheetHtml({
-      title: 'Blatt',
-      subject: 'Mathe',
-      code: 'ABC',
-      tasks: [task(1, { original: 'job-1-0.png' })],
-      originals: new Map([['t-1', url]]),
-    });
+    worksheetHtml(
+      worksheetView(
+        { title: 'Blatt', code: 'ABC', test: false, tasks: [task(1, { original: 'job-1-0.png' })] },
+        {
+          subjectName: 'Mathe',
+        },
+      ),
+      new Map([['t-1', url]]),
+    );
   assert.match(html('data:image/png;base64,iVBORw0KGgo='), /<img class="graphic" alt="Abbildung aus dem Heft"/);
   assert.doesNotMatch(html('javascript:alert(1)'), /Abbildung aus dem Heft/);
 });

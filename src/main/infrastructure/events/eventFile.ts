@@ -2,11 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
+import { EVENT_TEXT_CHARS } from '../../domain/DomainEvent.ts';
 import { appendLine, parseLines } from '../persistence/jsonLines.ts';
 import { eventsLock, kidFolder, locked, writeFileAtomic } from '../persistence/storage.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
-
-const MAX_EVENT_LENGTH = 300;
 
 type EventSink = (kidId: string, text: string) => boolean;
 let sink: EventSink | null = null;
@@ -26,9 +25,9 @@ export async function pushEvent(kidId: string, text: string): Promise<void> {
 
 // Why it throws: the caller keeps its data until the event is safe (ibis/transcript.ts keeps a talk in its file).
 export async function saveEvent(kidId: string, text: string): Promise<void> {
-  if (sink?.(kidId, String(text).slice(0, MAX_EVENT_LENGTH))) return;
+  if (sink?.(kidId, String(text).slice(0, EVENT_TEXT_CHARS))) return;
   const file = path.join(kidFolder(kidId), 'events.jsonl');
-  const line = { at: new Date().toISOString(), text: String(text).slice(0, MAX_EVENT_LENGTH) };
+  const line = { at: new Date().toISOString(), text: String(text).slice(0, EVENT_TEXT_CHARS) };
   await locked(eventsLock(kidId), () => appendLine(file, line));
 }
 

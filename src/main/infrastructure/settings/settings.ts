@@ -12,19 +12,14 @@ import {
   type SettingsChange,
   type UpdateSettings,
 } from '../../application/abstractions/ISettings.ts';
-import type { LessonApproval } from '../../domain/lessons/approval.ts';
+import { SETTINGS_DEFAULTS, validModel, validWeekStart } from '../../application/settings/rules.ts';
+import { LESSON_APPROVALS, type LessonApproval } from '../../domain/lessons/approval.ts';
 import { type AmountChanges, cleanAmounts, withEdits } from '../../domain/practice/amounts.ts';
 import { HOME, readJson, writeJson } from '../persistence/storage.ts';
 
 const FILE = () => path.join(HOME, 'settings.json');
 // Why in memory: the parents' lock asks for the mode on every message.
 let current: AppSettings = {};
-
-export const validWeekStart = (d: unknown): d is WeekStart =>
-  Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
-// Why these characters: Claude Code takes aliases ("sonnet") or full names ("claude-sonnet-5-5"), also with brackets.
-export const validModel = (m: unknown): m is string =>
-  typeof m === 'string' && /^[a-z0-9][a-z0-9.\-[\]]{0,59}$/i.test(m);
 
 // Why values are dropped, not rejected: a broken file must never stop the app.
 export function cleanSettings(raw: unknown): AppSettings {
@@ -35,7 +30,7 @@ export function cleanSettings(raw: unknown): AppSettings {
   if (r.theme === 'system' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
   if (validWeekStart(r.weekStart)) out.weekStart = r.weekStart;
   if (typeof r.sourceSearch === 'boolean') out.sourceSearch = r.sourceSearch;
-  if (r.lessonApproval === 'review' || r.lessonApproval === 'direct') out.lessonApproval = r.lessonApproval;
+  if (LESSON_APPROVALS.some((a) => a === r.lessonApproval)) out.lessonApproval = r.lessonApproval as LessonApproval;
   if (typeof r.rewards === 'boolean') out.rewards = r.rewards;
   if (typeof r.adultProfile === 'string' && /^[a-z0-9-]{1,40}$/.test(r.adultProfile)) out.adultProfile = r.adultProfile;
   if (r.amounts && typeof r.amounts === 'object') out.amounts = cleanAmounts(r.amounts);
@@ -60,11 +55,11 @@ export async function loadSettings(): Promise<AppSettings> {
 export const getSettings = (): AppSettings => current;
 export const mode = (): AppMode | null => current.mode ?? null;
 export const isAdults = (): boolean => current.mode === 'adults';
-export const theme = (): AppTheme => current.theme ?? 'system';
+export const theme = (): AppTheme => current.theme ?? SETTINGS_DEFAULTS.theme;
 export const weekStart = (): WeekStart => current.weekStart ?? DEFAULT_WEEK_START;
-export const sourceSearch = (): boolean => current.sourceSearch ?? true;
-export const lessonApproval = (): LessonApproval => current.lessonApproval ?? 'review';
-export const rewards = (): boolean => current.rewards ?? true;
+export const sourceSearch = (): boolean => current.sourceSearch ?? SETTINGS_DEFAULTS.sourceSearch;
+export const lessonApproval = (): LessonApproval => current.lessonApproval ?? SETTINGS_DEFAULTS.lessonApproval;
+export const rewards = (): boolean => current.rewards ?? SETTINGS_DEFAULTS.rewards;
 export const amounts = (): AmountChanges => current.amounts ?? {};
 
 export const claudeModel = (): string => process.env.IBIS_TUTOR_MODEL || current.model || DEFAULT_MODEL;
