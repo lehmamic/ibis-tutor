@@ -122,7 +122,11 @@ export class JobWorker implements IJobs {
     });
     if (job?.status !== 'running') {
       this.#busy.delete(key);
-      notify();
+      if (job?.status !== 'failed') notify();
+      else {
+        this.deps.logger.info('jobs', 'job.tooManyAttempts', { kid: kidId, correlationId: jobId, kind: job.kind });
+        notify({ kind: job.kind ?? 'material', outcome: 'failed' });
+      }
       return false;
     }
     const cancel = new AbortController();

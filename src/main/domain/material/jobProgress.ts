@@ -89,7 +89,7 @@ function answerCounts(kind: JobKind, run: JobRun): boolean {
   return kind !== 'worksheet-check' || run.step !== 'starting';
 }
 
-// Why forward only: Claude may read a page again late, and the row must not jump back.
+// Why forward only: Claude may read a page again late, and the row must not jump back; a later successful read still clears a problem.
 export function nextProgress(kind: JobKind, run: JobRun, activity: JobActivity, now: string): JobRun | null {
   const next = fold(kind, run, activity, now);
   return next === run ? null : next;
@@ -109,7 +109,9 @@ function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): J
       return moveTo(reading, 'reading', now);
     }
     case 'readDone':
-      return withFile(run, activity.file, (f) => (f.state === 'reading' ? { ...f, state: 'read' } : null));
+      return withFile(run, activity.file, (f) =>
+        f.state === 'reading' || f.state === 'problem' ? { file: f.file, state: 'read' } : null,
+      );
     case 'readFailed':
       return withFile(run, activity.file, (f) =>
         f.state === 'problem' ? null : { file: f.file, state: 'problem', reason: UNREADABLE },

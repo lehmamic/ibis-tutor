@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../shared/contracts/api.ts';
 import { type Profile } from '../../shared/views/kids.ts';
-import type { JobEndNoteView } from '../../shared/views/material.ts';
 import { type SettingsView } from '../../shared/views/settings.ts';
 import { CLAUDE_ABOUT, ClaudeSetup, PYTHON_STILL_INSTALLING, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
 import { FeedbackHost } from './components/FeedbackHost.tsx';
@@ -16,6 +15,7 @@ import { MissingFolder } from './dialogs/MissingFolder.tsx';
 import { ParentsLogin } from './dialogs/ParentsLogin.tsx';
 import { ProfileDialog } from './dialogs/ProfileDialog.tsx';
 import { Welcome } from './dialogs/Welcome.tsx';
+import { type NoticeTarget, type NoticeView } from './lib/jobEndNotice.ts';
 import { markStartupOnce } from './lib/startupMarks.ts';
 import { pythonInstalling } from './lib/toolsJob.ts';
 import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
@@ -155,15 +155,10 @@ export function App() {
   );
 
   const mode = settings?.mode;
-  // Why parents stay where they are: their approvals already list every kid's finished jobs.
-  const openJob = useCallback(
-    (note: JobEndNoteView) => {
-      if (parentsOpen && mode !== 'adults') return;
-      if (mode !== 'adults') setKidId(note.kidId);
-      goTo(note.kind === 'worksheet-check' ? 'practice' : 'material');
-    },
-    [parentsOpen, mode],
-  );
+  const openJob = useCallback((target: NoticeTarget) => {
+    if ('parentsTab' in target) setParentsTarget({ tab: target.parentsTab });
+    else goTo(target.page);
+  }, []);
   const lastMode = useRef(mode);
   useEffect(() => {
     const before = lastMode.current;
@@ -195,7 +190,7 @@ export function App() {
       direct={adults || parentsOpen}
       onSettings={() => {
         if (adults) location.hash = 'settings';
-        else if (!parentsOpen) setDialog('parents-login');
+        else if (!parentsOpen) openParents();
       }}
     >
       {node}
@@ -218,6 +213,8 @@ export function App() {
     );
 
   const learner = adults ? settings.adultProfile : kidId;
+  const noticeView: NoticeView =
+    parentsOpen && !adults ? { kind: 'parents' } : learner ? { kind: 'learner', learner } : { kind: 'none' };
   let content: React.ReactNode;
   if (parentsOpen && !adults) {
     content = (
@@ -253,7 +250,7 @@ export function App() {
   return withFeedback(
     <SettingsContext.Provider value={settings}>
       {content}
-      <JobEndNotice onOpen={openJob} />
+      <JobEndNotice view={noticeView} onOpen={openJob} />
       {dialog === 'parents-login' && (
         <ParentsLogin
           onClose={() => setDialog(null)}
