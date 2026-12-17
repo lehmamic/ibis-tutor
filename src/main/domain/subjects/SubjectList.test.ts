@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { subject } from '../../../../test/fakes/subjects.ts';
-import { eventText } from '../../infrastructure/events/eventText.ts';
+import { eventText } from '../../application/conversation/eventText.ts';
 import { KidError } from '../KidError.ts';
 import { SubjectList } from './SubjectList.ts';
 

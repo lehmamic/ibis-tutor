@@ -7,6 +7,7 @@ import { KidError } from '../../domain/KidError.ts';
 import { PROFILE_GONE } from '../../domain/kids/messages.ts';
 import { withKnownSubject } from '../../domain/material/jobSubject.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
+import { JOB_NOT_FOUND } from '../../domain/material/messages.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { validLessonBlocks } from '../persistence/normalize.ts';
 import { kidFolder, readJson, writeFileAtomic } from '../persistence/storage.ts';
@@ -128,7 +129,7 @@ function normalizeJob(job: unknown): Job | null {
 }
 
 export async function readJob(kidId: string, jobId: string): Promise<Job | null> {
-  if (!/^job-\d+$/.test(jobId)) throw new KidError('Diesen Auftrag gibt es nicht.');
+  if (!/^job-\d+$/.test(jobId)) throw new KidError(JOB_NOT_FOUND);
   return normalizeJob(await readJson<unknown>(jobFile(kidId, jobId), null));
 }
 

@@ -5,16 +5,17 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
 import { answerStars } from '../src/main/domain/progress/rewards.ts';
-import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
 import type { Task } from '../src/shared/views/content.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-tutor-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
-const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
-const { PracticeEpisode } = await import('../src/main/infrastructure/ibis/PracticeEpisode.ts');
+const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
+const conversationPorts = (await import('./helpers/conversationPorts.ts')).fileConversationPorts();
+const { PracticeEpisode } = await import('../src/main/application/conversation/PracticeEpisode.ts');
 const { ibisTools } = await import('../src/main/presentation/compositionRoot.ts');
 const ibis = await import('./helpers/ibis.ts');
 const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
@@ -77,6 +78,7 @@ async function practiceWith(start: Parameters<typeof ibis.startPractice>[1], ser
   const fakes: Fake[] = [];
   const own = server ?? new IbisServer(() => {});
   const host = new IbisHost(KID, {
+    ...conversationPorts,
     start: (job) => {
       const fake: Fake = { job, sent: [] };
       fakes.push(fake);
@@ -281,6 +283,7 @@ test('the MCP server only answers with the right token', async () => {
     KID,
     { startedAt: 'now', view: { results: [], stars: 0 } },
     { onView: () => {}, onFinished: () => {} },
+    conversationPorts,
   );
   server.add(session);
   const config = server.mcpConfig(session) as { mcpServers: { ibis: { url: string } } };

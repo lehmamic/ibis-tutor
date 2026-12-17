@@ -1,6 +1,6 @@
 import type { TaskModel, TutorView } from '../../../shared/views/ibis.ts';
-import type { IPracticeEpisode, PracticeEnd, PracticePart } from '../../application/abstractions/IIbisSessions.ts';
-import { Episode } from './Episode.ts';
+import type { IPracticeEpisode, PracticeEnd, PracticePart } from '../abstractions/IIbisSessions.ts';
+import { Episode, type EpisodePorts } from './Episode.ts';
 
 export type PracticeHooks = {
   onView: (view: TutorView) => void;
@@ -21,8 +21,8 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   private model?: { shownId: string; shown: TaskModel };
   private kidQuestion?: string;
 
-  constructor(kidId: string, opening: PracticeOpening, hooks: PracticeHooks) {
-    super(kidId);
+  constructor(kidId: string, opening: PracticeOpening, hooks: PracticeHooks, ports: EpisodePorts) {
+    super(kidId, ports);
     this.startedAt = opening.startedAt;
     this.part = opening.view;
     this.hooks = hooks;

@@ -165,3 +165,8 @@ export function eventText(event: DomainEvent): string | undefined {
       return undefined;
   }
 }
+
+export const APP_ONLY_EVENTS: readonly string[] = ['JobQueued', 'MissionConfirmed'];
+
+export const ibisEventText = (event: DomainEvent): string | null | undefined =>
+  APP_ONLY_EVENTS.includes(event.type) ? null : eventText(event);

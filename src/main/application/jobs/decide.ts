@@ -1,4 +1,5 @@
 import { KidError } from '../../domain/KidError.ts';
+import { KID_NOT_FOUND } from '../../domain/kids/messages.ts';
 import type { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { sameTopic } from '../../domain/topics/scope.ts';
@@ -29,7 +30,7 @@ export async function decideJob(
   decision: Decision = {},
 ): Promise<boolean> {
   const { newSubject } = decision;
-  if (!(await deps.kids.exists(kidId))) throw new KidError('Kind nicht gefunden');
+  if (!(await deps.kids.exists(kidId))) throw new KidError(KID_NOT_FOUND);
   const job = await deps.jobs.load(kidId, jobId);
   if (!job?.isWaiting) return false;
   if (job.kind === 'lesson') return decideLesson(deps, kidId, job, approve, decision.auto ?? false);

@@ -2,6 +2,7 @@ import type { IProfileRepository } from '../../application/abstractions/IProfile
 import type { IProgressRepository } from '../../application/abstractions/IProgressRepository.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { KidProfile } from '../../domain/kids/KidProfile.ts';
+import { KID_NOT_FOUND } from '../../domain/kids/messages.ts';
 import type { Profile } from '../../domain/kids/types.ts';
 import { AggregateSessions } from '../persistence/AggregateSessions.ts';
 import { kidExists, readKidFile, writeKidFile } from '../persistence/storage.ts';
@@ -24,7 +25,7 @@ export class JsonProgressRepository
   }
 
   protected restore(kidId: string, files: ProfileFiles): KidProfile {
-    if (!files.profile) throw new KidError('Kind nicht gefunden');
+    if (!files.profile) throw new KidError(KID_NOT_FOUND);
     return KidProfile.of(kidId, files.profile);
   }
 

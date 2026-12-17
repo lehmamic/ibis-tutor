@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { MATH_READ, sheetTask, wrongMathSheet } from '../../../../test/fakes/worksheets.ts';
-import { eventText } from '../../infrastructure/events/eventText.ts';
+import { eventText } from '../../application/conversation/eventText.ts';
 import { KidError } from '../KidError.ts';
 import { cleanTemplate } from '../representations/template.ts';
 import type { WorksheetDiagnosed } from './events.ts';

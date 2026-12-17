@@ -4,6 +4,7 @@ import type { Actor } from '../../src/main/application/abstractions/ICurrentActo
 import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import { ibisEventText } from '../../src/main/application/conversation/eventText.ts';
 import {
   ClarifyWorksheetItemCommand,
   ClarifyWorksheetItemCommandHandler,
@@ -31,7 +32,7 @@ import { withSuggestions } from '../../src/main/domain/practice/amounts.ts';
 import type { WorksheetItemResult, WorksheetRecord } from '../../src/main/domain/worksheets/types.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import { JsonContentRepository } from '../../src/main/infrastructure/content/JsonContentRepository.ts';
-import { eventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
+import { JsonlEventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { JsonJobRepository } from '../../src/main/infrastructure/jobs/JsonJobRepository.ts';
 import { JsonMaterialRepository } from '../../src/main/infrastructure/material/JsonMaterialRepository.ts';
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
@@ -44,6 +45,7 @@ import { StorageLockManager } from '../../src/main/infrastructure/persistence/St
 import { JsonLearningStateRepository } from '../../src/main/infrastructure/practice/JsonLearningStateRepository.ts';
 import { JsonProgressRepository } from '../../src/main/infrastructure/practice/JsonProgressRepository.ts';
 import { JsonSessionRepository } from '../../src/main/infrastructure/practice/JsonSessionRepository.ts';
+import { appLogger } from '../../src/main/infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock } from '../../src/main/infrastructure/system/SystemClock.ts';
 import { FileWorksheets } from '../../src/main/infrastructure/worksheets/FileWorksheets.ts';
 import {
@@ -52,6 +54,8 @@ import {
 } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
 import { testMethods } from './methods.ts';
+
+const eventLog = new JsonlEventLog(appLogger, ibisEventText);
 
 export { stepForSheet } from '../../src/main/application/worksheets/stepForSheet.ts';
 

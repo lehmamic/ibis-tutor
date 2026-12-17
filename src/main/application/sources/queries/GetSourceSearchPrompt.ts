@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { SourceSearchPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -26,7 +27,7 @@ export class GetSourceSearchPromptQueryHandler implements RequestHandler<Input, 
 
   async handle({ kidId, jobId }: Input): Promise<SourceSearchPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
-    if (job?.kind !== 'source-search' || !job.search) throw new KidError('Diesen Auftrag gibt es nicht.');
+    if (job?.kind !== 'source-search' || !job.search) throw new KidError(JOB_NOT_FOUND);
     if (!this.deps.settings.sourceSearch()) throw new KidError('Die Eltern haben die Suche im Internet ausgeschaltet.');
     const subject = (await this.deps.subjects.read(kidId)).byId(job.subjectId);
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');

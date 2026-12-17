@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
 import type { MaterialPrompt } from '../../abstractions/IClaudeWork.ts';
@@ -27,7 +28,7 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
 
   async handle({ kidId, jobId }: Input): Promise<MaterialPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
-    if (!job) throw new KidError('Diesen Auftrag gibt es nicht.');
+    if (!job) throw new KidError(JOB_NOT_FOUND);
     const [subjects, book, goalBook] = await Promise.all([
       this.deps.subjects.read(kidId),
       this.deps.topics.read(kidId),

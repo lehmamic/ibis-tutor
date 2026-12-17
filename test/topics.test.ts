@@ -19,7 +19,8 @@ const topics = {
 };
 const kidTopics = await import('./fakes/kidTopics.ts');
 const ibis = await import('./helpers/ibis.ts');
-const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
+const conversationPorts = (await import('./helpers/conversationPorts.ts')).fileConversationPorts();
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { ShowTaskCommand } = await import('../src/main/application/ibis/commands/ShowTask.ts');
 const { ChooseSubjectCommand } = await import('../src/main/application/ibis/commands/ChooseSubject.ts');
@@ -47,6 +48,7 @@ const result: MaterialResult = {
 };
 async function ibisPractice(start: Parameters<typeof ibis.startPractice>[1]) {
   const host = new IbisHost(KID, {
+    ...conversationPorts,
     start: () => ({ send() {}, stop() {} }),
     push() {},
     openPage() {},

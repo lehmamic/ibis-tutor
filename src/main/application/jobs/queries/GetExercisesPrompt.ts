@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import { topicPhase } from '../../../domain/methods/phase.ts';
 import { liveTopics, sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
@@ -37,7 +38,7 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
 
   async handle({ kidId, jobId }: Input): Promise<ExercisesPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
-    if (!job) throw new KidError('Diesen Auftrag gibt es nicht.');
+    if (!job) throw new KidError(JOB_NOT_FOUND);
     const subjects = await this.deps.subjects.read(kidId);
     const subject = subjects.byId(job.subjectId);
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');

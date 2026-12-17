@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import type { ConversationJob } from '../src/main/infrastructure/claude/claude.ts';
+import type { AgentConversationJob as ConversationJob } from '../src/main/application/abstractions/IAgentConversations.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
@@ -16,14 +16,16 @@ const learning = {
   ...(await import('../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
   ...(await import('../src/main/infrastructure/system/ids.ts')),
 };
-const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
+const conversationPorts = (await import('./helpers/conversationPorts.ts')).fileConversationPorts();
 const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.ts');
 const { WriteNoteCommand } = await import('../src/main/application/ibis/commands/WriteNote.ts');
-const transcript = await import('../src/main/infrastructure/ibis/transcript.ts');
+const { fileTranscript, transcriptFile } = await import('../src/main/infrastructure/ibis/FileTranscript.ts');
+const { toJournal } = await import('../src/main/application/conversation/transcriptRules.ts');
 const ibis = await import('./helpers/ibis.ts');
 
 const KID = 'kim-host';
-const dropLeftoverLines = () => transcript.toJournal(KID);
+const dropLeftoverLines = () => toJournal(conversationPorts, KID);
 const dropLeftoverEvents = () => learning.takeEvents(KID);
 await storage.writeKidFile(KID, 'profile.json', {
   id: KID,
@@ -53,6 +55,7 @@ function setUp() {
   const handedOver: { at: string; text: string }[][] = [];
   const server = new IbisServer(() => {});
   const host = new IbisHost(KID, {
+    ...conversationPorts,
     start: (job) => {
       const f: Fake = { job, sent: [], stopped: false };
       fakes.push(f);
@@ -80,7 +83,8 @@ test('opening the app starts a talk episode that greets with the companion skill
   assert.equal(fakes.length, 1);
   assert.match(fakes[0].sent[0], /ibis:companion/);
   assert.match(fakes[0].sent[0], /page: plan/);
-  assert.equal(fakes[0].job.allowed.includes('mcp__ibis'), true);
+  assert.equal(fakes[0].job.kind, 'talk');
+  assert.equal(fakes[0].job.kidId, KID);
   assert.equal(last().owner, 'talk');
   assert.equal(last().status, 'starting');
   host.open('plan');
@@ -107,7 +111,7 @@ const talkOf = (host: object) => (host as { talk: TalkLike | null }).talk!;
 const note = (host: object, text: string) => ibis.tool(WriteNoteCommand, talkOf(host), { text });
 const transcriptLines = async () => {
   try {
-    return (await fs.readFile(transcript.transcriptFile(KID), 'utf8'))
+    return (await fs.readFile(transcriptFile(KID), 'utf8'))
       .trim()
       .split('\n')
       .map((l) => JSON.parse(l));
@@ -115,7 +119,7 @@ const transcriptLines = async () => {
     return [];
   }
 };
-const settle = () => transcript.settled(KID);
+const settle = () => fileTranscript.settled(KID);
 
 test('what is said in a talk is written down at once; closing the app keeps it for the next start', async () => {
   await dropLeftoverLines();
@@ -135,7 +139,7 @@ test('what is said in a talk is written down at once; closing the app keeps it f
   host.close();
   await settle();
   assert.equal((await transcriptLines()).length, 2);
-  assert.equal(await transcript.toJournal(KID), 1);
+  assert.equal(await toJournal(conversationPorts, KID), 1);
   assert.match(
     (await learning.readJournal(KID)).at(-1)!.text,
     /Ibis: Heute ist Franz dran\. \| Kind: Morgen ist Prüfung$/,
@@ -208,7 +212,7 @@ test('while Claude is not there, what the kid writes reaches the next talk as an
 
 test('an app event given straight to a talk is not lost when the talk ends without a note', async () => {
   const { host, fakes } = setUp();
-  await transcript.toJournal(KID);
+  await toJournal(conversationPorts, KID);
   await learning.takeEvents(KID);
   host.open('today');
   fakes[0].job.onTurnEnd(true);

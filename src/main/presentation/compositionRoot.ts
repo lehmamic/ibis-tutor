@@ -19,6 +19,9 @@ import type { Mediator } from '../application/abstractions/Mediator.ts';
 import { AfterCommitQueue } from '../application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../application/behaviors/index.ts';
+import { ibisEventText } from '../application/conversation/eventText.ts';
+import type { ConversationPorts } from '../application/conversation/IbisHost.ts';
+import { toJournal } from '../application/conversation/transcriptRules.ts';
 import { CopyFeedbackCommand, CopyFeedbackCommandHandler } from '../application/feedback/commands/CopyFeedback.ts';
 import {
   DiscardFeedbackCommand,
@@ -302,16 +305,17 @@ import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
 import { JsonDayTimesRepository } from '../infrastructure/catalogs/JsonDayTimesRepository.ts';
 import { setMathPython, setPathReady } from '../infrastructure/claude/claude.ts';
+import { claudeWording } from '../infrastructure/claude/claudeWording.ts';
 import { CliClaudeRunner } from '../infrastructure/claude/CliClaudeRunner.ts';
 import { installPlugin, requirementFiles } from '../infrastructure/claude/plugin.ts';
 import { JsonContentRepository } from '../infrastructure/content/JsonContentRepository.ts';
 import { FileIbisEvents } from '../infrastructure/events/FileIbisEvents.ts';
-import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';
+import { JsonlEventLog } from '../infrastructure/events/JsonlEventLog.ts';
 import { FileFeedbackStore } from '../infrastructure/feedback/FileFeedbackStore.ts';
 import { MemoryFeedbackCaptures } from '../infrastructure/feedback/MemoryFeedbackCaptures.ts';
 import { FileJournal } from '../infrastructure/ibis/FileJournal.ts';
+import { fileTranscript } from '../infrastructure/ibis/FileTranscript.ts';
 import { IbisSessions } from '../infrastructure/ibis/IbisSessions.ts';
-import { toJournal } from '../infrastructure/ibis/transcript.ts';
 import { ClaudeWork } from '../infrastructure/jobs/ClaudeWork.ts';
 import { JsonJobRepository } from '../infrastructure/jobs/JsonJobRepository.ts';
 import { fileKidStore } from '../infrastructure/kids/FileKidStore.ts';
@@ -346,6 +350,7 @@ import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
 import { testClaude } from '../infrastructure/setup/claudeTest.ts';
 import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
+import { episodeKeys } from '../infrastructure/system/episodeKeys.ts';
 import { startupTimeline } from '../infrastructure/system/StartupTimeline.ts';
 import { appLogger } from '../infrastructure/system/SwitchableLogger.ts';
 import { idGenerator, systemClock, systemStopwatch } from '../infrastructure/system/SystemClock.ts';
@@ -467,6 +472,17 @@ const updates: IUpdates = { current: () => updater };
 
 export const ibisTools = toolsFor(mediatorFor('ibis'));
 
+const eventLog = new JsonlEventLog(appLogger, ibisEventText);
+const conversationPorts: ConversationPorts = {
+  wording: claudeWording,
+  transcript: fileTranscript,
+  journal: new FileJournal(),
+  events: eventLog,
+  keys: episodeKeys,
+  stopwatch: systemStopwatch,
+  logger: appLogger,
+};
+
 const ibis = new IbisSessions(
   ibisTools,
   {
@@ -476,6 +492,7 @@ const ibis = new IbisSessions(
       tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
     },
   },
+  conversationPorts,
   (kidId, events) => mediatorFor('app').send(HandOverIbisEventsCommand, { kidId, events }),
 );
 
@@ -1106,7 +1123,7 @@ async function prepareKid(app: Mediator, kidId: string): Promise<void> {
       .send(FinishPracticeCommand, { kidId, kind, recovered: true })
       .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
   }
-  await toJournal(kidId).catch(warnStartFailure('toJournal', kidId));
+  await toJournal(conversationPorts, kidId).catch(warnStartFailure('toJournal', kidId));
 }
 
 function prepareKids(app: Mediator): Promise<void> {

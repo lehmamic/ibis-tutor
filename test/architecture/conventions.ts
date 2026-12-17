@@ -195,7 +195,7 @@ export const KID_PATH_OWNERS = {
 export const KID_LOG_OWNERS = {
   'journal.jsonl': { owner: 'infrastructure/ibis/FileJournal.ts', why: "Ibis' own notes between conversations" },
   'tutor/talk.jsonl': {
-    owner: 'infrastructure/ibis/transcript.ts',
+    owner: 'infrastructure/ibis/FileTranscript.ts',
     why: 'the transcript of a talk until it is handed over',
   },
   'events.jsonl': { owner: 'infrastructure/events/eventFile.ts', why: 'the events for Ibis (ADR-003)' },
@@ -330,12 +330,13 @@ export function checkOwnersTakePart(mainDir: string, owners = kidDataOwners()): 
 
 export const EVENT_WRITERS = [
   'application/behaviors/UnitOfWorkBehavior.ts',
+  'application/conversation/IbisHost.ts',
+  'application/conversation/transcriptRules.ts',
   'infrastructure/events/',
-  'infrastructure/ibis/IbisHost.ts',
-  'infrastructure/ibis/transcript.ts',
 ];
 
-const EVENT_WRITE = /\beventLog\.(?:tell|write|keep|requeue)\(|\bevents\.write\(|\b(?:pushEvent|saveEvent)\(/;
+const EVENT_WRITE =
+  /\beventLog\.(?:tell|write|keep|requeue)\(|\bevents\.(?:write|tell|requeue)\(|\b(?:pushEvent|saveEvent)\(/;
 const EVENT_LOG_IMPORT = /\bimport\b[^;]*?["'][^"']*events\/JsonlEventLog(?:\.ts)?["']/;
 const EVENT_LOG_WIRING = 'presentation/compositionRoot.ts';
 
@@ -353,21 +354,22 @@ export function checkEventWriters(mainDir: string): string[] {
     });
 }
 
-const IBIS_ADAPTERS = 'infrastructure/ibis/';
+const IBIS_ADAPTERS = ['infrastructure/ibis/', 'application/conversation/'];
 const KID_DATA_READ =
   /\b(?:readKidFile|readJson|readLines|appendLine|recentSessions|readWorksheets?)\(|\bfs\.readFile\(/;
 const IBIS_LOGS: readonly string[] = Object.values(KID_LOG_OWNERS).map((log) => log.owner);
-const USE_CASE_IMPORT = /["'][^"']*application\/[^/"']+\/(?:commands|queries)\/[^"']+["']/;
+const USE_CASE_IMPORT = /["'][^"']*\/[^/"']+\/(?:commands|queries)\/[^"']+["']/;
 const GLOBAL_MEDIATOR = /\buseMediator\b|["'][^"']*system\/mediator(?:\.ts)?["']/;
 
-// Why: the episodes only carry messages to and from Claude; the use cases decide and read through repositories.
+// Why: the conversation module and the episodes only carry messages to and from the agent; the use cases decide and
+// read through repositories.
 export function checkIbisAdapters(mainDir: string): string[] {
   return tsFiles(mainDir).flatMap((file) => {
     const source = fs.readFileSync(path.join(mainDir, file), 'utf8');
     const found: string[] = [];
     if (GLOBAL_MEDIATOR.test(source))
       found.push(`${file}: sends requests through a global mediator; return them to the caller`);
-    if (!file.startsWith(IBIS_ADAPTERS)) return found;
+    if (!IBIS_ADAPTERS.some((folder) => file.startsWith(folder))) return found;
     if (!IBIS_LOGS.includes(file) && KID_DATA_READ.test(source))
       found.push(`${file}: reads the kid's data; the Ibis use cases read through repositories`);
     if (USE_CASE_IMPORT.test(source)) found.push(`${file}: uses a command or query; an episode is only an adapter`);

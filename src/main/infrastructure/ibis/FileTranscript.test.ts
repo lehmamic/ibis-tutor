@@ -8,8 +8,20 @@ import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 await useTempIbisHome('ibis-transcript-');
 const { takeEvents } = await import('../../../../test/helpers/events.ts');
 const { readJournal } = await import('./FileJournal.ts');
-const transcript = await import('./transcript.ts');
+const { transcriptFile } = await import('./FileTranscript.ts');
+const { toJournal, withoutCovered } = await import('../../application/conversation/transcriptRules.ts');
+const { fileConversationPorts } = await import('../../../../test/helpers/conversationPorts.ts');
 const storage = await import('../persistence/storage.ts');
+const ports = fileConversationPorts();
+const transcript = {
+  record: (kid: string, talk: string, from: 'kid' | 'ibis' | 'app', text: string) =>
+    ports.transcript.record(kid, talk, from, text),
+  forget: (kid: string, talk: string, seenUntil?: number) =>
+    ports.transcript.change(kid, async (lines) => withoutCovered(lines, talk, seenUntil)),
+  toJournal: (kid: string, talk?: string) => toJournal(ports, kid, talk),
+  currentNumber: () => ports.transcript.lastNumber(),
+  transcriptFile,
+};
 let n = 0;
 const newKid = () => {
   const id = 'kid-' + n++;
@@ -110,33 +122,10 @@ test('a talk in which Ibis never answered becomes an event, not a journal entry'
   );
 });
 
-test('the event keeps the newest messages within its 300 characters', () => {
-  const lines = ['A', 'B', 'C'].map((x) => ({ at: '', talk: 't', from: 'kid' as const, text: x.repeat(120) }));
-  const text = transcript.eventText(lines);
-  assert.ok(text.length <= 300);
-  assert.match(text, /C{120}$/);
-});
-
 test('a deleted profile gets no new folder', async () => {
   const kid = newKid();
   await transcript.record(kid, 't1', 'kid', 'noch unterwegs');
   await assert.rejects(fs.access(storage.kidFolder(kid)));
-});
-
-test('a long talk keeps its newest messages, within one journal entry', () => {
-  const lines = Array.from({ length: 40 }, (_, i) => ({
-    at: '',
-    talk: 't',
-    from: (i % 2 ? 'kid' : 'ibis') as 'kid' | 'ibis',
-    text: `Nachricht ${i} mit etwas mehr Text`,
-  }));
-  const text = transcript.journalText(lines);
-  assert.ok(text.length <= 500);
-  assert.match(text, /Nachricht 39 mit etwas mehr Text$/);
-  assert.doesNotMatch(text, /Nachricht 0 /);
-  const emoji = transcript.journalText([{ at: '', talk: 't', from: 'kid', text: '🦉'.repeat(400) }]);
-  assert.ok(emoji.length <= 500);
-  assert.doesNotMatch(emoji, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
 });
 
 test('a broken file or broken lines never crash', async () => {

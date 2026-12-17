@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { nextExam } from '../../../domain/goals/stepRules.ts';
 import { KidError } from '../../../domain/KidError.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { LessonPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
@@ -15,7 +16,7 @@ type Input = z.output<typeof schema>;
 
 export const GetLessonPromptQuery = defineQuery<LessonPrompt>()('GetLessonPrompt', schema);
 
-export const NO_LESSON_JOB = 'Diesen Auftrag gibt es nicht.';
+export const NO_LESSON_JOB = JOB_NOT_FOUND;
 
 export class GetLessonPromptQueryHandler implements RequestHandler<Input, LessonPrompt> {
   private readonly deps: LessonDeps;

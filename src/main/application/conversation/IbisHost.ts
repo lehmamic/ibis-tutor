@@ -1,40 +1,48 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm, IbisMessage, IbisView, TutorView } from '../../../shared/views/ibis.ts';
-import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
-import type { IIbisHost, PracticeBegin, PracticeEnd } from '../../application/abstractions/IIbisSessions.ts';
-import type { Conversation, ConversationJob } from '../claude/claude.ts';
-import { eventLog } from '../events/JsonlEventLog.ts';
-import { kidFolder } from '../persistence/storage.ts';
-import { appLogger } from '../system/SwitchableLogger.ts';
+import type { KidWroteWhileAway } from '../../domain/kids/events.ts';
+import type { StartConversation } from '../abstractions/IAgentConversations.ts';
+import type { IAgentWording } from '../abstractions/IAgentWording.ts';
+import type { IConversationEvents } from '../abstractions/IConversationEvents.ts';
+import type { IEpisodeKeys } from '../abstractions/IEpisodeKeys.ts';
+import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
+import type { IIbisHost, PracticeBegin, PracticeEnd } from '../abstractions/IIbisSessions.ts';
+import type { IJournal } from '../abstractions/IJournal.ts';
+import type { ILogger } from '../abstractions/ILogger.ts';
+import type { IStopwatch } from '../abstractions/IStopwatch.ts';
+import type { ITranscript, TranscriptFrom } from '../abstractions/ITranscript.ts';
+import { conversationOrders, PAUSE_TEXT, practiceEndMessage } from './orders.ts';
 import { PracticeEpisode } from './PracticeEpisode.ts';
-import {
-  freshPrompt,
-  greetPrompt,
-  notePrompt,
-  PAUSE_TEXT,
-  PRACTICE_INSTRUCTIONS,
-  TALK_INSTRUCTIONS,
-  warmPrompt,
-} from './prompts.ts';
-import { suggestionText } from './suggestionText.ts';
-import { TalkEpisode } from './TalkEpisode.ts';
-import { currentNumber, record, toJournal, type TranscriptFrom } from './transcript.ts';
+import { TalkEpisode, type TalkPorts } from './TalkEpisode.ts';
+import { toJournal } from './transcriptRules.ts';
 
 export const TALK_IDLE_MS = 15 * 60_000;
 export const TALK_MAX_TURNS = 30;
 const NOTE_WAIT_MS = 20_000;
 const RETRY_AFTER_MS = 2 * 60_000;
 const KEEP_MESSAGES = 60;
+const SHOWN_MESSAGES = 30;
+const KID_TEXT_LENGTH = 500;
 const KID_QUESTION_LENGTH = 300;
 
 type Episode = TalkEpisode | PracticeEpisode;
 export type ServerLike = { add(e: Episode): void; remove(e: Episode): void; mcpConfig(e: Episode): object };
-export type HostDeps = {
-  start: (job: ConversationJob) => Conversation;
+
+export type ConversationPorts = {
+  wording: IAgentWording;
+  transcript: ITranscript;
+  journal: Pick<IJournal, 'append'>;
+  events: IConversationEvents;
+  keys: IEpisodeKeys;
+  stopwatch: IStopwatch;
+  logger: ILogger;
+};
+
+export type HostDeps = ConversationPorts & {
+  start: StartConversation;
   push: (view: IbisView) => void;
   openPage: (page: IbisTarget, focus?: string, target?: IbisPageTarget) => void;
   server: ServerLike;
-  model?: string;
   recheckClaude?: () => void;
   handOver?: (events: IbisEvent[]) => Promise<void>;
 };
@@ -57,26 +65,30 @@ export class IbisHost implements IIbisHost {
   private covers = '';
   private practiceView?: TutorView;
   private owner: 'talk' | 'practice' | null = null;
-  private offSince = 0;
+  private offSince: number | null = null;
   private page = 'today';
   private sentPage = '';
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly orders: ReturnType<typeof conversationOrders>;
+  private readonly talkPorts: TalkPorts;
 
   constructor(kidId: string, deps: HostDeps) {
     this.kidId = kidId;
     this.deps = deps;
+    this.orders = conversationOrders(deps.wording);
+    this.talkPorts = { keys: deps.keys, transcript: deps.transcript, logger: deps.logger };
     openHosts.set(kidId, this);
   }
 
   view(): IbisView {
     const ep = this.owner === 'practice' ? this.practiceEpisode : this.talk;
     const status: IbisView['status'] =
-      this.offSince && this.owner !== 'practice'
+      this.offSince !== null && this.owner !== 'practice'
         ? 'off'
         : ep && (ep.status === 'starting' || ep.status === 'thinking')
           ? ep.status
           : 'waiting';
-    return { status, owner: this.owner, messages: this.messages.slice(-30), practice: this.practiceView };
+    return { status, owner: this.owner, messages: this.messages.slice(-SHOWN_MESSAGES), practice: this.practiceView };
   }
 
   private changed(): void {
@@ -90,36 +102,37 @@ export class IbisHost implements IIbisHost {
   }
 
   private startTalk(first: string): TalkEpisode {
-    const ep: TalkEpisode = new TalkEpisode(this.kidId, {
-      // Why: claude.ts does not report the end after stop(), so a failed episode must be cleaned up here.
-      onChange: () => {
-        if (ep.status === 'failed') this.talkGone(ep);
-        this.changed();
+    const ep: TalkEpisode = new TalkEpisode(
+      this.kidId,
+      {
+        // Why: claude.ts does not report the end after stop(), so a failed episode must be cleaned up here.
+        onChange: () => {
+          if (ep.status === 'failed') this.talkGone(ep);
+          this.changed();
+        },
+        onSay: (text, options, form) => {
+          if (ep !== this.talk || this.owner === 'practice') return false;
+          this.add({ from: 'ibis', text, options, form });
+          this.remember(ep, 'ibis', text);
+          return true;
+        },
+        onOpenPage: (page, focus, target) => {
+          if (ep !== this.talk || this.owner === 'practice') return false;
+          this.page = page;
+          this.deps.openPage(page, focus, target);
+          return true;
+        },
+        page: () => this.page,
+        isCurrent: () => ep === this.talk,
       },
-      onSay: (text, options, form) => {
-        if (ep !== this.talk || this.owner === 'practice') return false;
-        this.add({ from: 'ibis', text, options, form });
-        this.remember(ep, 'ibis', text);
-        return true;
-      },
-      onOpenPage: (page, focus, target) => {
-        if (ep !== this.talk || this.owner === 'practice') return false;
-        this.page = page;
-        this.deps.openPage(page, focus, target);
-        return true;
-      },
-      page: () => this.page,
-      isCurrent: () => ep === this.talk,
-    });
+      this.talkPorts,
+    );
     this.deps.server.add(ep);
     const conversation = this.deps.start({
       kind: 'talk',
-      instructions: TALK_INSTRUCTIONS,
-      folder: kidFolder(this.kidId),
-      tools: ['Skill', 'Read'],
-      allowed: ['mcp__ibis', 'Skill'],
+      kidId: this.kidId,
+      instructions: this.orders.talk,
       mcpConfig: this.deps.server.mcpConfig(ep),
-      model: this.deps.model,
       onTurnEnd: (ok, error) => {
         ep.turnEnded(ok, error);
         this.handOverEvents(ep, ok);
@@ -136,16 +149,16 @@ export class IbisHost implements IIbisHost {
   }
 
   private remember(ep: TalkEpisode, from: TranscriptFrom, text: string): void {
-    // Why: a full disk must not stop the talk. record() numbers the line at once, so currentNumber() is its number.
-    record(this.kidId, ep.id, from, text).catch((e) =>
-      appLogger.warn('ibis', 'transcript.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
-    );
-    if (from === 'kid') ep.lastKid = currentNumber();
+    // Why: a full disk must not stop the talk. record() numbers the line at once, so lastNumber() is its number.
+    this.deps.transcript
+      .record(this.kidId, ep.id, from, text)
+      .catch((e) => this.deps.logger.warn('ibis', 'transcript.notSaved', { kid: this.kidId, correlationId: ep.id }, e));
+    if (from === 'kid') ep.lastKid = this.deps.transcript.lastNumber();
   }
 
   private keepInJournal(ep: TalkEpisode): void {
-    toJournal(this.kidId, ep.id).catch((e) =>
-      appLogger.warn('ibis', 'journal.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
+    toJournal(this.deps, this.kidId, ep.id).catch((e) =>
+      this.deps.logger.warn('ibis', 'journal.notSaved', { kid: this.kidId, correlationId: ep.id }, e),
     );
   }
 
@@ -155,12 +168,14 @@ export class IbisHost implements IIbisHost {
     if (ep === this.warm) return;
     const events = ep.takeShownEvents();
     if (!ok || !events.length || !this.deps.handOver) return;
-    this.deps.handOver(events).catch((e) => appLogger.warn('ibis', 'events.notHandedOver', { kid: this.kidId }, e));
+    this.deps
+      .handOver(events)
+      .catch((e) => this.deps.logger.warn('ibis', 'events.notHandedOver', { kid: this.kidId }, e));
   }
 
   private afterTurn(ep: TalkEpisode): void {
-    if (ep.okTurns && this.offSince) {
-      this.offSince = 0;
+    if (ep.okTurns && this.offSince !== null) {
+      this.offSince = null;
       this.deps.recheckClaude?.();
     }
     if (ep === this.talk && ep.turns >= TALK_MAX_TURNS) void this.retire(ep);
@@ -174,7 +189,7 @@ export class IbisHost implements IIbisHost {
     if (ep.okTurns === 0 && ep.error) {
       // Why: this runs twice for one end, so ask only once per failure.
       if (!this.claudeMissing()) this.deps.recheckClaude?.();
-      this.offSince = Date.now();
+      this.offSince = this.deps.stopwatch.millis();
     }
     if (ep === this.talk) this.talk = null;
     if (ep === this.warm) this.warm = null;
@@ -187,7 +202,7 @@ export class IbisHost implements IIbisHost {
     if (ep === this.talk) this.talk = null;
     if (ep.isOpen && ep.needsNote && ep.okTurns > 0) {
       await ep.waitForTurn(NOTE_WAIT_MS);
-      ep.tell(notePrompt);
+      ep.tell(this.orders.note);
       await ep.waitForTurn(NOTE_WAIT_MS);
     }
     ep.stop();
@@ -205,14 +220,14 @@ export class IbisHost implements IIbisHost {
   }
 
   private claudeMissing(): boolean {
-    return this.offSince > 0 && Date.now() - this.offSince < RETRY_AFTER_MS;
+    return this.offSince !== null && this.deps.stopwatch.millis() - this.offSince < RETRY_AFTER_MS;
   }
 
   open(page: string): void {
     this.page = page;
     if (this.owner === 'practice' || (this.talk && this.talk.isOpen) || this.claudeMissing()) return this.changed();
     this.owner = 'talk';
-    this.talk = this.startTalk(greetPrompt(page));
+    this.talk = this.startTalk(this.orders.greet(page));
     this.sentPage = page;
     this.touch();
     this.changed();
@@ -225,11 +240,11 @@ export class IbisHost implements IIbisHost {
   // Why: no talk starts here but at the next open (IbisPanel.tsx opens at once), so only the kid who is there
   // gets a greeting.
   claudeBack(): void {
-    this.offSince = 0;
+    this.offSince = null;
   }
 
   kidSays(text: string, page: string): void {
-    const t = String(text).trim().slice(0, 500);
+    const t = String(text).trim().slice(0, KID_TEXT_LENGTH);
     if (!t) return;
     this.page = page;
     if (this.owner === 'practice' && this.practiceEpisode?.isOpen) {
@@ -244,7 +259,7 @@ export class IbisHost implements IIbisHost {
     const pageNote = page !== this.sentPage ? ` (page: ${page})` : '';
     this.sentPage = page;
     this.owner = 'talk';
-    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(this.orders.fresh);
     this.remember(this.talk, 'kid', t);
     this.talk.tell(`[kid]${pageNote} ${t}`);
     this.touch();
@@ -253,7 +268,8 @@ export class IbisHost implements IIbisHost {
   private pausedMessage(text: string): void {
     this.add({ from: 'app', text: PAUSE_TEXT });
     // Why silent: tell() logs its own failures and never rejects; the catch only keeps the promise handled.
-    eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text }).catch(() => {});
+    const away: KidWroteWhileAway = { type: 'KidWroteWhileAway', text };
+    this.deps.events.tell(this.kidId, away).catch(() => {});
   }
 
   openForm(kind: IbisForm['kind']): IbisForm | undefined {
@@ -268,7 +284,7 @@ export class IbisHost implements IIbisHost {
       return;
     }
     this.owner = 'talk';
-    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(freshPrompt);
+    if (!this.talk || !this.talk.isOpen) this.talk = this.startTalk(this.orders.fresh);
     this.remember(this.talk, 'kid', shown);
     this.talk.tell('[kid] (form) ' + text);
     this.touch();
@@ -315,6 +331,7 @@ export class IbisHost implements IIbisHost {
           if (ep === this.practiceEpisode) this.endPractice(end);
         },
       },
+      this.talkPorts,
     );
     this.practiceEpisode = ep;
     this.covers = covers;
@@ -322,12 +339,9 @@ export class IbisHost implements IIbisHost {
     this.deps.server.add(ep);
     const conversation = this.deps.start({
       kind: 'practice',
-      instructions: PRACTICE_INSTRUCTIONS,
-      folder: kidFolder(this.kidId),
-      tools: ['Skill', 'Read'],
-      allowed: ['mcp__ibis', 'Skill'],
+      kidId: this.kidId,
+      instructions: this.orders.practice,
       mcpConfig: this.deps.server.mcpConfig(ep),
-      model: this.deps.model,
       onTurnEnd: (ok, error) => {
         ep.turnEnded(ok, error);
         this.changed();
@@ -344,18 +358,15 @@ export class IbisHost implements IIbisHost {
 
     if (this.talk) void this.retire(this.talk);
     this.talk = null;
-    if (!this.claudeMissing()) this.warm = this.startTalk(warmPrompt);
+    if (!this.claudeMissing()) this.warm = this.startTalk(this.orders.warm);
     this.changed();
   }
 
-  private endPractice({ summary, right, total, suggestions = [] }: PracticeEnd): void {
+  private endPractice(end: PracticeEnd): void {
     this.owner = 'talk';
     const ep = this.warm && this.warm.isOpen ? this.warm : null;
     this.warm = null;
-    const message =
-      `[app] Practice finished${this.covers ? ` (${this.covers})` : ''}: ${right} of ${total} right on the first try.${summary ? ' Summary: ' + summary : ''}` +
-      ' Call get_overview again (there may be new events), adapt the plan if needed, tell the kid in one sentence and offer the next step.' +
-      suggestionText(suggestions);
+    const message = practiceEndMessage(this.covers, end);
     if (this.practiceEpisode) this.deps.server.remove(this.practiceEpisode);
     if (this.claudeMissing()) {
       if (ep) {
@@ -366,7 +377,7 @@ export class IbisHost implements IIbisHost {
       this.changed();
       return;
     }
-    this.talk = ep ?? this.startTalk(freshPrompt);
+    this.talk = ep ?? this.startTalk(this.orders.fresh);
     this.talk.tell(message);
     this.touch();
     this.changed();

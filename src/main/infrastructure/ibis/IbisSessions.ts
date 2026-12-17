@@ -1,17 +1,19 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisView } from '../../../shared/views/ibis.ts';
+import type { StartConversation } from '../../application/abstractions/IAgentConversations.ts';
 import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
 import type { IIbisSessions } from '../../application/abstractions/IIbisSessions.ts';
+import { allHosts, type ConversationPorts, hostOf, IbisHost } from '../../application/conversation/IbisHost.ts';
+import type { PracticeEpisode } from '../../application/conversation/PracticeEpisode.ts';
+import type { TalkEpisode } from '../../application/conversation/TalkEpisode.ts';
 import { KidError } from '../../domain/KidError.ts';
-import { startConversation, whenPathReady } from '../claude/claude.ts';
+import { KID_NOT_FOUND } from '../../domain/kids/messages.ts';
+import { whenPathReady } from '../claude/claude.ts';
+import { claudeConversations } from '../claude/claudeConversations.ts';
 import { setEventSink } from '../events/eventFile.ts';
 import { kidExists } from '../persistence/storage.ts';
-import { claudeModel } from '../settings/settings.ts';
-import { allHosts, hostOf, IbisHost } from './IbisHost.ts';
 import { episodeFor, IbisServer, type RegisterTools } from './IbisServer.ts';
 import { JobEpisode } from './JobEpisode.ts';
-import type { PracticeEpisode } from './PracticeEpisode.ts';
-import type { TalkEpisode } from './TalkEpisode.ts';
 
 export type Screen = {
   push: (kidId: string, view: IbisView) => void;
@@ -29,13 +31,23 @@ export class IbisSessions implements IIbisSessions {
   readonly #server: IbisServer;
   readonly #screen: Screen;
   readonly #handOver: HandOver;
+  readonly #ports: ConversationPorts;
+  readonly #start: StartConversation;
   // Why: two calls at once must get the same host.
   readonly #starting = new Map<string, Promise<IbisHost>>();
 
-  constructor(tools: RegisterTools, screen: Screen, handOver: HandOver = async () => {}) {
+  constructor(
+    tools: RegisterTools,
+    screen: Screen,
+    ports: ConversationPorts,
+    handOver: HandOver = async () => {},
+    start: StartConversation = claudeConversations(),
+  ) {
     this.#server = new IbisServer(tools);
     this.#screen = screen;
+    this.#ports = ports;
     this.#handOver = handOver;
+    this.#start = start;
     setEventSink((kidId, text) => hostOf(kidId)?.appEvent(text) ?? false);
   }
 
@@ -52,21 +64,18 @@ export class IbisSessions implements IIbisSessions {
 
   async #makeHost(kidId: string): Promise<IbisHost> {
     // Why: a deleted profile must not get a new folder.
-    if (!(await kidExists(kidId))) throw new KidError('Kind nicht gefunden');
+    if (!(await kidExists(kidId))) throw new KidError(KID_NOT_FOUND);
     await this.#server.start();
     await whenPathReady();
     const screen = this.#screen;
     return new IbisHost(kidId, {
-      start: startConversation,
+      ...this.#ports,
+      start: this.#start,
       push: (view) => screen.push(kidId, view),
       openPage: (page, focus, target) => screen.openPage(kidId, page, focus, target),
       recheckClaude: () => screen.recheckClaude(),
       handOver: (events) => this.#handOver(kidId, events),
       server: this.#server,
-      // Why: a getter, read at every new conversation, so a change in the settings counts right away.
-      get model() {
-        return claudeModel();
-      },
     });
   }
 
