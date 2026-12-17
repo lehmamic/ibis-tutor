@@ -9,6 +9,7 @@ export type JobActions = {
   withdrawFailed: boolean;
   waitsForParents: boolean;
   openForParents: boolean;
+  attention: boolean;
   notice: boolean;
   withdraw: boolean;
 };
@@ -32,6 +33,7 @@ export function jobActions(job: JobState, adults: boolean): JobActions {
     withdrawFailed: adults && job.status === 'failed' && !!job.materialId,
     waitsForParents: !ownSheet && (waiting || (adults && job.status === 'failed')),
     openForParents: !ownSheet && (waiting || job.status === 'running' || job.status === 'failed' || unseen),
+    attention: waiting || job.status === 'running' || job.status === 'failed' || unseen,
     notice: unseen,
     withdraw: unseen,
   };
