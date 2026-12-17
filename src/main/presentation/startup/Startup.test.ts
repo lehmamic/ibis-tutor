@@ -69,8 +69,9 @@ function startup(options: Options = {}) {
     window: {
       openWindow: () => order.push('openWindow'),
       news: (area) => order.push(`news ${area}`),
-      jobEnded: (note) => order.push(`jobEnded ${note.jobId} ${note.outcome}`),
+      jobEnded: (note, notice) => order.push(`jobEnded ${note.jobId} ${note.outcome} ${notice.title}`),
     },
+    jobNotice: (end) => ({ title: `notice ${end.kind}`, body: '' }),
     timeline: { mark: (event, fields) => order.push(`mark ${event}${fields?.step ? ` ${String(fields.step)}` : ''}`) },
     logger,
   };
@@ -100,7 +101,7 @@ test('only what the first page reads runs before the window, the kids and jobs f
   ]);
   assert.ok(order.indexOf('resumeJobs') > order.indexOf('mark startup.step kids'));
   assert.ok(order.includes('startUpdates'));
-  assert.ok(order.includes('jobEnded job-1 done'));
+  assert.ok(order.includes('jobEnded job-1 done notice material'));
   assert.ok(order.includes('approveWaiting'));
 });
 

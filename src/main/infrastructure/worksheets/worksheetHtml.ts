@@ -1,13 +1,12 @@
-import type { Task } from '../../domain/content/types.ts';
-import { kidScene } from '../../domain/representations/kidScene.ts';
-import { sceneOf } from '../../domain/representations/resolve.ts';
+import type { SheetAnswer, SheetItem, WorksheetPrintView } from '../../application/worksheets/worksheetView.ts';
+import type { QuestionPart } from '../../domain/content/types.ts';
 import { sceneSvg } from './sceneSvg.ts';
 
 // Why: texts come from material and Claude, so they must never become HTML markup.
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const questionText = (t: Task) =>
-  t.question.map((p) => (typeof p === 'string' ? esc(p) : `<b>${esc(p.big)}</b>`)).join('');
+const questionText = (question: QuestionPart[]) =>
+  question.map((p) => (typeof p === 'string' ? esc(p) : `<b>${esc(p.big)}</b>`)).join('');
 
 export const SHEET_CSS = `
 @page { size: A4; margin: 14mm 15mm; }
@@ -43,59 +42,50 @@ function originalImg(dataUrl: string | undefined): string {
     : '';
 }
 
-export function worksheetHtml({
-  title,
-  subject,
-  code,
-  tasks,
-  test = false,
-  minutes,
-  originals = new Map(),
-}: {
-  title: string;
-  subject: string;
-  code: string;
-  tasks: Task[];
-  test?: boolean;
-  minutes?: number;
-  originals?: ReadonlyMap<string, string>;
-}): string {
-  const sure = test ? '' : '<span class="sure">Wie sicher? ○○○</span>';
-  const items = tasks
-    .map((t, i) => {
-      const answer =
-        t.kind === 'choice'
-          ? `<div class="choices">${(t.choices || []).map((c) => `<span>${esc(c)}</span>`).join('')}</div>`
-          : t.kind === 'representation'
-            ? ''
-            : '<div class="line"></div>';
-      const scene = t.representation ? sceneOf(t.representation) : null;
-      const graphic = scene
-        ? sceneSvg(kidScene(scene, false))
-        : t.graphic
-          ? `<img class="graphic" alt="${esc(t.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.graphic.svg)}">`
-          : originalImg(originals.get(t.id));
-      return `<div class="task"><h2><span>${i + 1}</span> ${questionText(t)} ${sure}</h2>${graphic}${answer}</div>`;
-    })
+const answerHtml = (answer: SheetAnswer) =>
+  answer.kind === 'choices'
+    ? `<div class="choices">${answer.choices.map((c) => `<span>${esc(c)}</span>`).join('')}</div>`
+    : answer.kind === 'line'
+      ? '<div class="line"></div>'
+      : '';
+
+function figureHtml({ figure, taskId }: SheetItem, originals: ReadonlyMap<string, string>): string {
+  switch (figure.kind) {
+    case 'scene':
+      return sceneSvg(figure.scene);
+    case 'graphic':
+      return `<img class="graphic" alt="${esc(figure.graphic.alt)}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(figure.graphic.svg)}">`;
+    case 'original':
+      return originalImg(originals.get(taskId));
+    case 'none':
+      return '';
+  }
+}
+
+export function worksheetHtml(
+  { title, subject, code, test, askSure, minutes, tips, items }: WorksheetPrintView,
+  originals: ReadonlyMap<string, string> = new Map(),
+): string {
+  const sure = askSure ? '<span class="sure">Wie sicher? ○○○</span>' : '';
+  const tasks = items
+    .map(
+      (item, i) =>
+        `<div class="task"><h2><span>${i + 1}</span> ${questionText(item.question)} ${sure}</h2>${figureHtml(item, originals)}${answerHtml(item.answer)}</div>`,
+    )
     .join('');
-  const solutions = tasks
-    .map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solutions[0])}${t.explain ? ' – ' + esc(t.explain) : ''}</li>`)
+  const solutions = items
+    .map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solution)}${t.explain ? ' – ' + esc(t.explain) : ''}</li>`)
     .join('');
   const eyebrow = (test ? 'Probeprüfung' : 'Arbeitsblatt') + ' · ' + esc(subject) + ' · Blatt ' + esc(code);
-  const time = test && minutes ? `Zeit ____ Min. (Ziel: ${minutes} Min.)` : 'Zeit ____ Min.';
-  const tips = test
-    ? `<li>Löse alles ohne Hilfe, wie in einer echten Prüfung. Schau erst am Schluss aufs Lösungsblatt.</li>
-    <li>Fotografiere jede Seite und gib alle Fotos zusammen in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}).</li>`
-    : `<li>Kontrolliere erst jetzt mit dem Lösungsblatt. Korrigiere Fehler mit Farbe.</li>
-    <li>Schau dir bei jedem Fehler an: Was habe ich falsch gedacht?</li>
-    <li>Fotografiere jede Seite und gib alle Fotos zusammen in Ibis Tutor zurück («Blatt zurückgeben», Blatt ${esc(code)}). Dann weiss Ibis, was du noch üben musst.</li>`;
+  const time = minutes ? `Zeit ____ Min. (Ziel: ${minutes} Min.)` : 'Zeit ____ Min.';
+  const tipList = tips.map((tip) => `<li>${esc(tip)}</li>`).join('\n    ');
   return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${SHEET_CSS}</style></head><body>
 <section class="page">
   <header><div><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1></div>
   <div class="meta"><span>Name ____________</span><span>Datum ________</span><span>${time}</span><span class="code">${esc(code)}</span></div></header>
-  ${items}
+  ${tasks}
   <div class="box"><b>Fertig? So lernst du am meisten:</b><ol>
-    ${tips}</ol></div>
+    ${tipList}</ol></div>
 </section>
 <section class="page sol">
   <header><div><p class="eyebrow">Lösungsblatt · erst nach dem Lösen anschauen</p><h1>Lösungen</h1></div></header>

@@ -20,10 +20,19 @@ const learning = {
   ...(await import(repo + '/src/main/infrastructure/worksheets/JsonWorksheetRepository.ts')),
 };
 const { worksheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/worksheetHtml.ts');
+const { worksheetView } = await import(repo + '/src/main/application/worksheets/worksheetView.ts');
 const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
-const { startConversation } = await import(repo + '/src/main/infrastructure/claude/claude.ts');
+const { claudeConversations } = await import(repo + '/src/main/infrastructure/claude/claudeConversations.ts');
+const { claudeWording } = await import(repo + '/src/main/infrastructure/claude/claudeWording.ts');
+const { JsonlEventLog } = await import(repo + '/src/main/infrastructure/events/JsonlEventLog.ts');
+const { FileJournal } = await import(repo + '/src/main/infrastructure/ibis/FileJournal.ts');
+const { fileTranscript } = await import(repo + '/src/main/infrastructure/ibis/FileTranscript.ts');
+const { episodeKeys } = await import(repo + '/src/main/infrastructure/system/episodeKeys.ts');
+const { systemStopwatch } = await import(repo + '/src/main/infrastructure/system/SystemClock.ts');
+const { appLogger } = await import(repo + '/src/main/infrastructure/system/SwitchableLogger.ts');
+const { ibisEventText } = await import(repo + '/src/main/application/conversation/eventText.ts');
 const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
-const { IbisHost } = await import(repo + '/src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisHost } = await import(repo + '/src/main/application/conversation/IbisHost.ts');
 import type { PracticeState, Run } from '../src/main/domain/practice/types.ts';
 import type { Task } from '../src/shared/views/content.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
@@ -101,10 +110,17 @@ const server = new IbisServer(ibisTools);
 await server.start();
 let view: IbisView | null = null;
 let seen = 0;
+const liveModel = process.env.IBIS_TUTOR_MODEL || 'sonnet';
 const host = new IbisHost(KID, {
-  start: startConversation,
+  wording: claudeWording,
+  transcript: fileTranscript,
+  journal: new FileJournal(),
+  events: new JsonlEventLog(appLogger, ibisEventText),
+  keys: episodeKeys,
+  stopwatch: systemStopwatch,
+  logger: appLogger,
+  start: claudeConversations(() => ({ model: liveModel })),
   server,
-  call: () => ({ model: process.env.IBIS_TUTOR_MODEL || 'sonnet' }),
   push: (v) => {
     view = v;
     for (const m of v.messages.slice(seen))
@@ -211,13 +227,7 @@ if (!sheet) fail('no worksheet was made');
 log('   sheet', sheet.code, sheet.tasks.length, 'tasks');
 
 log('— 6. return the filled-in sheet');
-const filled = worksheetHtml({
-  title: sheet.title,
-  subject: 'Mathe',
-  code: sheet.code,
-  tasks: sheet.tasks,
-  test: sheet.test,
-})
+const filled = worksheetHtml(worksheetView(sheet, { subjectName: 'Mathe' }))
   .replace(
     /<div class="line"><\/div>/g,
     () => '<div class="line" style="font:28px \'Bradley Hand\', cursive;color:#1238a0">{A}</div>',
@@ -237,10 +247,12 @@ const bytes = await fs.readFile(png);
 await mediatorFor('kid').send(ReturnWorksheetCommand, {
   kidId: KID,
   sheetId: sheet.id,
-  file: {
-    name: 'blatt.png',
-    bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-  },
+  files: [
+    {
+      name: 'blatt.png',
+      bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    },
+  ],
 });
 const checkUntil = Date.now() + 240_000;
 let checked = await learning.readWorksheet(KID, sheet.id);

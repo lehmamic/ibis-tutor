@@ -1,10 +1,13 @@
 import type { IbisPageTarget, IbisTarget } from '../../../shared/contracts/inputs.ts';
 import type { IbisForm } from '../../../shared/views/ibis.ts';
-import type { IbisEvent } from '../../application/abstractions/IIbisEvents.ts';
-import type { ITalkEpisode } from '../../application/abstractions/IIbisSessions.ts';
-import { appLogger } from '../system/SwitchableLogger.ts';
-import { Episode } from './Episode.ts';
-import { forget } from './transcript.ts';
+import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
+import type { ITalkEpisode } from '../abstractions/IIbisSessions.ts';
+import type { ILogger } from '../abstractions/ILogger.ts';
+import type { ITranscript } from '../abstractions/ITranscript.ts';
+import { Episode, type EpisodePorts } from './Episode.ts';
+import { withoutCovered } from './transcriptRules.ts';
+
+export type TalkPorts = EpisodePorts & { transcript: ITranscript; logger: ILogger };
 
 export type TalkHooks = {
   onChange: () => void;
@@ -17,14 +20,16 @@ export type TalkHooks = {
 export class TalkEpisode extends Episode implements ITalkEpisode {
   readonly kind = 'talk';
   private readonly hooks: TalkHooks;
+  private readonly talkPorts: TalkPorts;
   hasNote = false;
   notedUntil = 0;
   lastKid = 0;
   #shownEvents: IbisEvent[] = [];
 
-  constructor(kidId: string, hooks: TalkHooks) {
-    super(kidId);
+  constructor(kidId: string, hooks: TalkHooks, ports: TalkPorts) {
+    super(kidId, ports);
     this.hooks = hooks;
+    this.talkPorts = ports;
   }
 
   protected changed(): void {
@@ -70,8 +75,11 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
     this.hasNote = true;
     // Why: the note covers only what Claude had seen when this turn started; a message typed since then stays.
     this.notedUntil = this.turnSentNumber;
-    await forget(this.kidId, this.id, this.turnSentNumber).catch((e) =>
-      appLogger.warn('ibis', 'transcript.notTrimmed', { kid: this.kidId, correlationId: this.id }, e),
-    );
+    const seenUntil = this.turnSentNumber;
+    await this.talkPorts.transcript
+      .change(this.kidId, async (lines) => withoutCovered(lines, this.id, seenUntil))
+      .catch((e) =>
+        this.talkPorts.logger.warn('ibis', 'transcript.notTrimmed', { kid: this.kidId, correlationId: this.id }, e),
+      );
   }
 }

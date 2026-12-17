@@ -34,6 +34,7 @@ import {
   participantOrder,
   VIEWS_NO_LOGIC,
 } from './architecture/conventions.ts';
+import { checkInfrastructureHoldsNoOrders, INFRASTRUCTURE_TEXTS, SAME_VALUES } from './architecture/conventions.ts';
 import { EXCEPTIONS } from './architecture/exceptions.ts';
 import {
   applyExceptions,
@@ -312,7 +313,7 @@ test('the kid path check catches a foreign or unowned join and lets owners, stor
   put('infrastructure/material/FileMaterialStore.ts', join('material'));
   put('infrastructure/worksheets/FileWorksheets.ts', join('worksheets'));
   put('infrastructure/ibis/FileJournal.ts', join('journal.jsonl'));
-  put('infrastructure/ibis/transcript.ts', join('tutor', 'talk.jsonl'));
+  put('infrastructure/ibis/FileTranscript.ts', join('tutor', 'talk.jsonl'));
   put('infrastructure/practice/FileRunningPractices.ts', join('tutor', 'current.json'));
   put('infrastructure/persistence/storage.ts', join('anything'));
   put('infrastructure/persistence/migrations/009-x.ts', join('old.json'));
@@ -323,8 +324,8 @@ test('the kid path check catches a foreign or unowned join and lets owners, stor
   put('infrastructure/events/eventFile.ts', throughVariable('events.taking.jsonl'));
   put('infrastructure/jobs/folders.ts', 'const folderName = other();\nconst f = path.join(folderName, "inbox");\n');
   assert.deepEqual(checkKidPathsOwned(dir).sort(), [
-    'infrastructure/ibis/Episode.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/transcript.ts may',
-    'infrastructure/ibis/Episode2.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/transcript.ts may',
+    'infrastructure/ibis/Episode.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/FileTranscript.ts may',
+    'infrastructure/ibis/Episode2.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/FileTranscript.ts may',
     'infrastructure/ibis/notes.ts: uses notes.jsonl in the kid folder, which has no owner; add it to the owners in test/architecture/conventions.ts',
     'infrastructure/jobs/pages.ts: uses material/a.pdf in the kid folder; only infrastructure/material/FileMaterialStore.ts may',
     'infrastructure/worksheets/check.ts: uses worksheets/x-scan.jpg in the kid folder; only infrastructure/worksheets/FileWorksheets.ts may',
@@ -605,12 +606,14 @@ test('the event writer check catches hand-written events and lets the allowed pl
   put('infrastructure/ibis/PracticeEpisode.ts', 'await eventLog.requeue(kidId, text);\n');
   put('application/goals/commands/A.ts', 'await this.deps.events.write(kidId, [e]);\n');
   put('presentation/x.ts', 'await pushEvent(kidId, text);\n');
-  put('infrastructure/ibis/IbisHost.ts', "eventLog.tell(this.kidId, { type: 'KidWroteWhileAway', text });\n");
+  put('application/conversation/IbisHost.ts', 'this.deps.events.tell(this.kidId, away);\n');
+  put('application/conversation/PracticeEpisode.ts', 'await this.deps.events.requeue(kidId, text);\n');
   put('infrastructure/events/JsonlEventLog.ts', 'await saveEvent(kidId, text);\n');
   put('application/behaviors/UnitOfWorkBehavior.ts', 'await this.events.write(kidId, events);\n');
   put('infrastructure/jobs/Sneaky.ts', "import { eventLog as log } from '../events/JsonlEventLog.ts';\n");
   put('presentation/compositionRoot.ts', "import { eventLog } from '../infrastructure/events/JsonlEventLog.ts';\n");
   assert.deepEqual(checkEventWriters(dir).sort(), [
+    'application/conversation/PracticeEpisode.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'application/goals/commands/A.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/ibis/PracticeEpisode.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
     'infrastructure/jobs/ClaudeWork.ts: writes events by hand; raise them on an aggregate (ADR-003, ADR-009)',
@@ -639,8 +642,13 @@ test('the Ibis adapter check catches raw reads, use cases in an episode and a gl
   put('infrastructure/ibis/IbisServer.ts', 'export class IbisServer {}\n');
   put('infrastructure/jobs/Reader.ts', "export const readTopics = () => readKidFile(kidId, 'topics.json', []);\n");
   put('infrastructure/ibis/Recall.ts', 'const notes = await readLines(journalFile(kidId));\n');
+  put(
+    'application/conversation/IbisHost.ts',
+    "import { HandOverIbisEventsCommand } from '../ibis/commands/HandOverIbisEvents.ts';\n",
+  );
   put('infrastructure/ibis/FileJournal.ts', 'const notes = await readLines(journalFile(kidId));\n');
   assert.deepEqual(checkIbisAdapters(dir).sort(), [
+    'application/conversation/IbisHost.ts: uses a command or query; an episode is only an adapter',
     'infrastructure/ibis/IbisHost.ts: uses a command or query; an episode is only an adapter',
     "infrastructure/ibis/PracticeEpisode.ts: reads the kid's data; the Ibis use cases read through repositories",
     "infrastructure/ibis/Recall.ts: reads the kid's data; the Ibis use cases read through repositories",
@@ -993,6 +1001,39 @@ test('the format lock catches a changed shape, a missing file and a new migratio
       'lock.json',
     ),
     [],
+  );
+  done();
+});
+
+test('infrastructure holds no agent orders, no text for the kid and no copy of a domain list', () => {
+  const main = path.join(ROOT, 'src', 'main');
+  assert.deepEqual(checkInfrastructureHoldsNoOrders(main), []);
+  for (const file of [...Object.keys(INFRASTRUCTURE_TEXTS), ...Object.keys(SAME_VALUES)])
+    assert.ok(fs.existsSync(path.join(main, file)), `${file} is listed as an exception but does not exist`);
+});
+
+test('the order check catches an order, a text for the kid and a copied domain list, and lets the listed files pass', () => {
+  const { dir, put, done } = tempTree('ibis-orders-');
+  put('domain/topics/types.ts', "export const LEVELS = ['known', 'unsure', 'new'] as const;\n");
+  put(
+    'infrastructure/jobs/prompts.ts',
+    "export const LESSON_INSTRUCTIONS = 'You write one lesson. Use the skill lesson.';\n",
+  );
+  put('infrastructure/ibis/talk.ts', 'const greet = `[app] Greet the kid in one sentence.`;\n');
+  put('infrastructure/ibis/pause.ts', "const PAUSE = 'Ibis kann gerade nicht antworten.';\n");
+  put('infrastructure/persistence/normalize.ts', "const RATINGS = new Set(['new', 'known', 'unsure']);\n");
+  put('infrastructure/electron/menu.ts', "const label = 'Über Ibis Tutor';\n");
+  put('infrastructure/persistence/migrations/009-x.ts', "const old = 'Kind nicht gefunden';\n");
+  put('infrastructure/claude/claude.ts', "// Why: the kid never sees this.\nconst ok = 'ready';\n");
+  assert.deepEqual(
+    checkInfrastructureHoldsNoOrders(dir, { 'infrastructure/electron/menu.ts': 'menu labels' }, {}).sort(),
+    [
+      'infrastructure/ibis/pause.ts: holds text for the kid; it comes from the application or domain',
+      'infrastructure/ibis/talk.ts: holds order text for the agent; build it in the use case and render it with the wording',
+      'infrastructure/jobs/prompts.ts: defines LESSON_INSTRUCTIONS; an order to the agent lives in its use case in the application',
+      'infrastructure/jobs/prompts.ts: holds order text for the agent; build it in the use case and render it with the wording',
+      'infrastructure/persistence/normalize.ts: copies LEVELS of domain/topics/types.ts; import it',
+    ],
   );
   done();
 });

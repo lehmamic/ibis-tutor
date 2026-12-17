@@ -56,8 +56,8 @@ The exact rules and their tests are in [Architecture rules](#architecture-rules)
 |---|---|
 | `src/main/index.ts` | The entry point. Plugs Electron (window, folder dialog, PDF printer, updater engine, tools engine) into the composition root, registers the channels and starts the app. |
 | `src/main/domain` | Aggregates and their rules: `goals`, `topics`, `subjects`, `content`, `material`, `worksheets`, `practice`, `progress`, `records` (learning records), `workspace` (missions, glossary, source notes, notes), `representations` (figure templates), `kids/KidProfile`.<br>The saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets).<br>Domain events per area (`kids`, `subjects`, `material`, `worksheets` …).<br>`feedback/issueUrl.ts`: the prefilled GitHub issue URL and its limits.<br>`KidError`, `svg.ts` (`safeSvg`).<br>No IO. |
-| `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IClaudeWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
-| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Claude work for jobs and avatars (`jobs/ClaudeWork.ts`, `prompts.ts`, `pdfPages.ts`), Claude (`claude/`).<br>Ibis' conversations and its MCP server (`ibis/`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`) and the transcript of a talk (`ibis/transcript.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventText.ts`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
+| `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IClaudeWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`conversation/`: the module «Gespräch» that runs Ibis' talks and practices through ports (ADR-026).<br>Each `Get…Prompt` query builds its agent order (`AgentOrder`); shared order sentences are in `content/orderRules.ts`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
+| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Claude work for jobs and avatars (`jobs/ClaudeWork.ts`, `pdfPages.ts`), Claude (`claude/`, with the Claude wording of the orders in `claudeWording.ts` and the start of a conversation in `claudeConversations.ts`).<br>Ibis' MCP server, the transcript file and the wiring of the conversations (`ibis/`, `IbisServer.ts`, `FileTranscript.ts`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page) and `electron/appMenu.ts` (the native menu). |
 | `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `jobTools.ts` (the representation library for a material job), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/Startup.ts`: the driver of the start (see [Startup](#startup)).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; builds the `Startup` driver behind `startApp`, and `stopApp`. |
 | `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows.<br>A view with the same shape as a domain type is written twice, because shared code may not import the main process. `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift.<br>Application and infrastructure use the domain types. |
 
@@ -74,7 +74,7 @@ Everything the window and Ibis do runs through the mediator (ADR-002, ADR-003). 
   Why: a conversation that has ended changes nothing.
 - A handler that needs the episode finds it by the token (`IIbisSessions.talk`/`practice`).
 - Only presentation sends requests (ADR-016). Code that starts use cases is a driving adapter and lives in `presentation`: the channels, the tools, the start-up routine and the job worker (`presentation/jobs/JobWorker.ts`).
-- Infrastructure is driven: it implements ports of the application and never knows the mediator. Ibis' conversations only adapt the Claude process; `IbisHost` hands finished talk events to a callback, and the composition root sends them as `HandOverIbisEvents`.
+- Infrastructure is driven: it implements ports of the application and never knows the mediator. The Ibis conversation (`application/conversation/`) reaches Claude only through ports; `IbisHost` hands finished talk events to a callback, and the composition root sends them as `HandOverIbisEvents`.
 - The actor (kid, Ibis, app) travels with the request (`infrastructure/actor/AsyncActorContext.ts`). No use case takes it as a parameter.
 
 ### Input validation
@@ -125,7 +125,7 @@ The shared helpers in `application/schemas.ts` come in two kinds:
 - `domain/subjects/SubjectList.ts` holds the kid's subjects: a name only once, the colour and the material count.
 - `domain/material/MaterialEntry.ts` holds one material with its job (who may correct it when; subject and topic by id or by name) and `MaterialJob` (queued, retried, approved, rejected).
 - `domain/worksheets/Worksheet.ts` holds one sheet: 4 to `SHEET_TASKS.max` (60) words and tasks, given back once, read, checked, an unsure item clarified.
-- The aggregates raise the domain events (`events.ts`). `infrastructure/events/eventText.ts` turns each into the one English sentence Ibis reads.
+- The aggregates raise the domain events (`events.ts`). `application/conversation/eventText.ts` turns each into the one English sentence Ibis reads; `JsonlEventLog` gets it from the composition root.
 
 Rules without an aggregate of their own live in the domain too, each once:
 
@@ -249,7 +249,7 @@ Events:
 - Every command runs in the unit of work and raises its events there.
 - The events of a command Ibis sends are not written (no news for Ibis).
 - Exception: commands marked `ibisNews` that end or replace a practice (`FinishSession`, `StartIbisPractice`, `StartPracticeFromTalk`, `ActInPractice`). Why: the next talk hears about the saved session and the ticked-off step.
-- Outside the unit of work only the Ibis conversation writes events (`eventLog.tell` in `IbisHost`, `transcript.ts`, ADR-009). The convention test checks this.
+- Outside the unit of work only the Ibis conversation writes events (`events.tell` in `application/conversation/IbisHost.ts`, `events.requeue` in `transcriptRules.ts`, ADR-009). The convention test checks this.
 
 Commands without a unit of work (ADR-006):
 
@@ -299,7 +299,7 @@ Practising with Ibis:
 - A practice with Ibis starts with `StartIbisPractice` or `StartPracticeFromTalk` (`application/ibis/startPractice.ts`). The start with Ibis is Ibis' own action.
 - Both starts resolve the step, goal, topic and subject with one rule (`domain/practice/practiceStart.ts`) and finish an open practice of their kind first.
 - The start with Ibis picks no tasks (Claude shows them) and refuses a scope with nothing to practise.
-- A practice with Ibis is a `Practice` too (`Practice.withIbis`). The Ibis commands load it, apply the rules and show the result in the episode (`infrastructure/ibis/PracticeEpisode.ts`, only an adapter for the Claude process).
+- A practice with Ibis is a `Practice` too (`Practice.withIbis`). The Ibis commands load it, apply the rules and show the result in the episode (`application/conversation/PracticeEpisode.ts`, which only carries messages to and from the agent).
 - The rules: the subject is fixed after the first task and in a topic practice; `allows` lets through only items of the subject and scope, or ones it listed before.
 
 Running practices and crashes:
@@ -478,12 +478,14 @@ flowchart LR
 | Each use case | Next to its handler (`application/goals/commands/AddGoal.test.ts` …), through the mediator with the real behaviors, against the in-memory fakes and the mediators in `test/fakes/`: `goalMediator`, `topicMediator`, `practiceWithPlan`, `jobMediator`, `materialMediator`, `worksheetMediator`, `appMediator`, and `ibisWorld` with a fake host and fake episodes for the Ibis use cases. |
 | Each behavior | Next to it (`application/behaviors/UnitOfWorkBehavior.test.ts` …). |
 | Aggregates without files | Next to them (`domain/goals/GoalBook.test.ts`, `domain/topics/TopicBook.test.ts`, `domain/practice/Practice.test.ts`, `domain/progress/Progress.test.ts` …). |
-| The event sentences | `infrastructure/events/eventText.test.ts` |
-| Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/transcript.test.ts`, `infrastructure/jobs/ClaudeWork.test.ts` …). |
+| The event sentences | `application/conversation/eventText.test.ts` |
+| The conversation rules (turn limit, note, transcript) | `application/conversation/*.test.ts` with fake ports; with files in `test/host.test.ts`, `test/talk.test.ts` |
+| The agent orders, byte for byte | `test/agentOrders.test.ts` with `test/fixtures/agentOrders.json` |
+| Files of the infrastructure | Next to them (`infrastructure/events/eventFile.test.ts`, `JsonlEventLog.test.ts`, `infrastructure/ibis/FileTranscript.test.ts`, `infrastructure/jobs/ClaudeWork.test.ts` …). |
 
 - The architecture rule `use-case-has-test` fails when a command, query or event handler has no test next to it.
 - `test/writingHandlersRaiseEvents.test.ts` runs every command once and fails when one raises no event. Exceptions: the steps inside a running practice (`PRACTICE_STEPS`, ADR-005; `IBIS_STEPS`, ADR-010), which it runs and checks for no event, and the commands in its `QUIET` list, each with a reason that `QUIET_BECAUSE` maps to an accepted ADR (ADR-006, ADR-009, ADR-011, ADR-013, ADR-014).
-- Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcript.ts`: talk lines Ibis has not heard) (ADR-009).
+- Only the unit of work writes events. The one exception is the Ibis conversation (`IbisHost`: a message while Claude is missing; `transcriptRules.ts`: talk lines Ibis has not heard) (ADR-009).
 - `test/architecture.test.ts` checks both this and that only `JsonJobRepository` writes job files.
 
 ## Architecture rules
@@ -514,7 +516,7 @@ Why a test: a rule that is only written down is forgotten; a rule in a test fail
 | Every owner in `KID_FILE_OWNERS` and `KID_PATH_OWNERS` is built in `compositionRoot.ts` (or built once in its own module and imported there, like `runningPractices`) and is in its `participants` list. | "every owner of kid data takes part in the unit of work" | An owner outside the unit of work writes at once, so a command that fails later leaves half its change on disk. |
 | Only repositories (`infrastructure/<area>/Json…Repository.ts` and the owners), `persistence/storage.ts`, `persistence/normalize.ts` and the migrations read raw kid data. They alone import a kid data helper (`readKidFile`, `recentSessions`, `listKids`, `readJob`, `inbox`, `saveJob`, `readWorksheet`, `writeWorksheet`, `listWorksheets`, `worksheetFile`, `practiceFile`, `sessionPath`) from `storage.ts` or an owner, or call `readJson` on a path under `kidFolder(`.<br>One named reader gives its reason in `RAW_KID_READERS`: `FileKidStore` (the window's read-only `data:read`, and `IKidStore.list` for everyone else). | `kid-files-through-repositories` | Every rule about a file sits next to its one reader; a query, the job worker or another store does not decide from raw files. |
 | Every name joined to the kid folder (`path.join(kidFolder(…), '<name>' …)`, or `path.join(folder, '<name>' …)` after `const folder = kidFolder(…)`) has an owner in `KID_FILE_OWNERS`, `KID_PATH_OWNERS` or `KID_LOG_OWNERS`, binary files (`material/`, `worksheets/*-scan.*`, `worksheets/*.pdf`) included, and only that owner joins it, to read or to write. `persistence/storage.ts` and the migrations are left out; Claude's working folder is the bare `kidFolder(…)`. | "every name joined to the kid folder has an owner, and only the owner uses it" (`checkKidPathsOwned`) | Every read and write of a kid file sits next to its one owner, so its rules (where, which name, what may be missing) exist once. |
-| Only the owners of kid data (`KID_FILE_OWNERS`, `KID_PATH_OWNERS`, `KID_LOG_OWNERS`), `persistence/storage.ts`, the migrations and the places that hand Claude the bare kid folder as its working folder (`CLAUDE_WORKING_FOLDERS`: `IbisHost`, `ClaudeWork`, `worksheetCheck`) reference `kidFolder` at all: a call, an import under another name and a value reference such as `ids.map(kidFolder)` count alike. | "only the owners of kid data, storage, migrations and the Claude working folders reference kidFolder" (`checkKidFolderCallers`) | A file that never reaches the kid folder cannot join a name to it, however it builds the path, so the join check above has no blind spot outside these files. |
+| Only the owners of kid data (`KID_FILE_OWNERS`, `KID_PATH_OWNERS`, `KID_LOG_OWNERS`), `persistence/storage.ts`, the migrations and the places that hand Claude the bare kid folder as its working folder (`CLAUDE_WORKING_FOLDERS`: `claudeConversations`, `ClaudeWork`, `worksheetCheck`) reference `kidFolder` at all: a call, an import under another name and a value reference such as `ids.map(kidFolder)` count alike. | "only the owners of kid data, storage, migrations and the Claude working folders reference kidFolder" (`checkKidFolderCallers`) | A file that never reaches the kid folder cannot join a name to it, however it builds the path, so the join check above has no blind spot outside these files. |
 | No file in `presentation/mcp/` imports zod as a value or builds a zod shape (`import type` is fine). A tool takes the `*Args` shape its command or query exports. | "the MCP tools build no zod shapes of their own" | A limit exists once: the window and Claude are checked by the same shape. |
 | A file with a class holds one class and is named like it (`IbisHost.ts` holds `IbisHost`). A use case file is named after the use case and holds its handler (`AddGoal.ts` holds `AddGoalCommandHandler`). Tests and `test/` are left out. | "a file with a class is named like the class" (ESLint `max-classes-per-file` counts the classes) | Whoever looks for a class finds its file by its name, and no second class hides in a file named after another one (ADR-007). |
 | No comments in `src/`, `test/` (fixtures aside) and `scripts/`, apart from comments that start with `Why` and tool directives (`eslint-disable…`, `@ts-…`, `prettier-ignore`, `/// <reference …>`). Up to two whole-line `//` comments directly below a `Why` line belong to it; a longer why belongs in `docs/`. | "the code has no comments apart from why comments and tool directives" | Comments drift from the code and mislead people and agents; the code says what and how, a comment only says why (ADR-008). |
@@ -600,6 +602,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | An IPC channel or MCP tool sends exactly one request | ADR-002 | Architecture test "every IPC channel and MCP tool sends exactly one request" | `checkOneRequestPerEntry` |
 | A query only reads: no command import, no `IEventLog`, no write call, no `load` or `mark…` call, no `runningPractice`/`ownPractice` (they load for a change; a query uses `peek`) | ADR-002 (CQRS) | Architecture test "queries only read" | `checkQueriesRead` |
 | A query starts no process (a Claude call, a tool check); that is a command | ADR-002 (CQRS) | Review | `REVIEW.md` |
+| Infrastructure holds no agent order, no text for the kid and no copy of a domain list; exceptions are named with a reason and may only shrink | ADR-026 | Architecture test "infrastructure holds no agent orders"; German text is found by umlauts and a short word list (`GERMAN_TEXT`), so a German text without either slips through and is left to review | `checkInfrastructureHoldsNoOrders`, `INFRASTRUCTURE_TEXTS` |
 | A default (`DEFAULT_…`) lives in domain or application, never in infrastructure or presentation | ADR-001 | Architecture test "defaults live only in domain and application" (named `DEFAULT_…` constants in infrastructure and presentation), Review (inline fallbacks such as `?? 30`, the renderer) | `checkDefaultsInCore`, `OUTER_DEFAULTS`; `REVIEW.md` |
 | A unit-of-work participant's `commit` lets every write error through | ADR-003 | Review | `REVIEW.md` |
 | Every writing command raises an event; the silent and quiet ones name the ADR that allows it | ADR-003, ADR-005, ADR-006, ADR-009, ADR-010, ADR-011, ADR-013, ADR-014 | Other test | `test/writingHandlersRaiseEvents.test.ts` (`CASES`, `QUIET_BECAUSE`, `PRACTICE_STEPS`, `IBIS_STEPS`) |
@@ -728,7 +731,7 @@ flowchart LR
 
 ### Episodes
 
-Ibis does not have one endless conversation. Every activity is a short Claude conversation of its own, an episode (`src/main/infrastructure/ibis/`):
+Ibis does not have one endless conversation. Every activity is a short Claude conversation of its own, an episode, run by the module «Gespräch» (`src/main/application/conversation/`, ADR-026):
 
 | Episode | When | End |
 |---|---|---|
@@ -736,12 +739,13 @@ Ibis does not have one endless conversation. Every activity is a short Claude co
 | **practice** (`PracticeEpisode.ts`, skill `ibis:practice-session`) | an exercise or mock test on the screen | `finish_session` |
 | **Jobs** (`presentation/jobs/JobWorker.ts` drives, `infrastructure/jobs/ClaudeWork.ts` calls Claude through `IClaudeRunner`) | read material, text material, check the scan of a sheet | one answer |
 
-Episodes are adapters for the Claude process only:
+The conversation reaches the agent only through ports:
 
-- The episodes and `IbisHost` send and receive messages, keep the panel and write the transcript.
+- `IbisHost` and the episodes decide when a talk starts, ends, writes its note and is warmed up; they keep the panel and write the transcript through `ITranscript`.
+- The agent is behind `StartConversation` (`infrastructure/claude/claudeConversations.ts` adds folder, tools and model), the skill names behind `IAgentWording` (`claudeWording.ts`). The orders of talk and practice are in `orders.ts`.
 - What Ibis may do, and every read of the child's data, is in the use cases in `application/ibis/` (behind `IIbisSessions`: `IIbisHost`, `ITalkEpisode`, `IPracticeEpisode`) and in `Practice`.
 - A practice with Ibis starts through `StartIbisPractice` (or `StartPracticeFromTalk`). The child's answers, help and stop go through `ActInPractice`; a form answer goes through `AnswerIbisForm`.
-- `test/architecture.test.ts` checks that `infrastructure/ibis/` reads no kid data apart from its own logs (`FileJournal.ts` with `journal.jsonl`, `transcript.ts` with `tutor/talk.jsonl`) and uses no command or query.
+- `test/architecture.test.ts` checks that `application/conversation/` and `infrastructure/ibis/` read no kid data apart from their own logs (`FileJournal.ts` with `journal.jsonl`, `FileTranscript.ts` with `tutor/talk.jsonl`) and use no command or query.
 
 ### Memory and transcript
 
@@ -752,7 +756,7 @@ Episodes are adapters for the Claude process only:
 
 Conversation without a note:
 
-- Every message of a conversation is written at once to `tutor/talk.jsonl` (`infrastructure/ibis/transcript.ts`).
+- Every message of a conversation is written at once to `tutor/talk.jsonl` (`FileTranscript.ts` stores, `application/conversation/transcriptRules.ts` decides what a note covers and what goes into the journal).
 - When Ibis writes the note, the messages are removed from there.
 - If a conversation ends without a note (app closed, crash, update, Claude does not answer), the app writes the last messages word for word into the journal itself: at the end of the conversation or at the next start.
 - Why: when closing, the app never waits for Claude.
@@ -785,7 +789,7 @@ When practising, Claude Code is there the whole time. The renderer decides nothi
 
 ```mermaid
 flowchart LR
-  UI["Renderer (Tutor.tsx)<br/>Ibis speech bubbles<br/>task, input<br/>progress, stars"] -- "answer, help, question" --> PE["Main process (infrastructure/ibis/)<br/>PracticeEpisode:<br/>checks the answer itself,<br/>remembers everything,<br/>sends the view<br/>MCP server «ibis» (HTTP)"]
+  UI["Renderer (Tutor.tsx)<br/>Ibis speech bubbles<br/>task, input<br/>progress, stars"] -- "answer, help, question" --> PE["Main process (application/conversation/)<br/>PracticeEpisode:<br/>checks the answer itself,<br/>remembers everything,<br/>sends the view<br/>MCP server «ibis» (HTTP)"]
   PE -- "view" --> UI
   PE -- "«[app] Answer wrong, accent»" --> CC["Claude Code<br/>skill ibis:practice-session<br/>(+ teach, maths)"]
   CC -- "show_task, say, finish_session …" --> PE
@@ -805,7 +809,7 @@ During an exercise:
 - The chat column steps aside for that time, and messages of the exercise do not go into the chat.
 - If Ibis starts an exercise from the chat, the app jumps straight to the exercise.
 - Ibis mostly does not comment on correct answers (the app shows «Richtig!», correct), but it does comment on mistakes, help and questions.
-- The column belongs to the exercise. At the same time the next talk conversation already starts in the background («warmed up»), so after the exercise Ibis is there at once, hears the result and adjusts the plan (`IbisHost.ts`).
+- The column belongs to the exercise. At the same time the next talk conversation already starts in the background («warmed up»), so after the exercise Ibis is there at once, hears the result and adjusts the plan (`application/conversation/IbisHost.ts`).
 
 ### Planning
 

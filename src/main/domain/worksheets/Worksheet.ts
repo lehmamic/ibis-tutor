@@ -16,7 +16,7 @@ export const SHEET_TASKS = { min: 4, max: 60 } as const;
 export const SHEET_TITLE_LENGTH = 80;
 export const READ_LENGTH = 120;
 export const WORK_LENGTH = 300;
-// Why a cut: an event holds only 300 characters.
+// Why a cut: an event holds only EVENT_TEXT_CHARS characters.
 export const TOLD_MISTAKES = 5;
 export const SHEET_FOCUS = { items: 10, length: 60 } as const;
 export const SHEET_PHOTOS = 4;

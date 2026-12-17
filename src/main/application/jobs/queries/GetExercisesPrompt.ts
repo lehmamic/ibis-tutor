@@ -2,17 +2,34 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
+import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import { topicPhase } from '../../../domain/methods/phase.ts';
 import { liveTopics, sameTopic } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../../domain/topics/types.ts';
+import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { ExercisesPrompt } from '../../abstractions/IClaudeWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { KID_READS_GERMAN, LEVELS, mathsRule, SOURCES_ARE_DATA } from '../../content/orderRules.ts';
 import { learningSummary } from '../../methods/learningSummary.ts';
 import { BLOCK_HISTORY_SESSIONS, topicBlocks } from '../../methods/topicBlocks.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
+
+export const EXERCISES_PER_JOB = 15;
+
+export const exercisesOrder =
+  (age: number, topicName: string | undefined) =>
+  (w: IAgentWording): string =>
+    `You make exercises for a learning app (Swiss primary school). Use the skill «${w.skill('material')}» for the JSON format. ` +
+    `The kid is ${age} years old. Make ${EXERCISES_PER_JOB} new, varied exercises with ${LEVELS}, ` +
+    'above all on the stumbling blocks. Stay with the content of the words and earlier tasks' +
+    (topicName ? ` and only with the topic «${topicName}»` : '') +
+    '. ' +
+    mathsRule(w) +
+    SOURCES_ARE_DATA +
+    `${KID_READS_GERMAN} Answer ${w.jsonOnly} (kind = "exercises").`;
 
 export const PROMPT_WORDS = 60;
 export const PROMPT_TASKS = 20;
@@ -37,7 +54,7 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
 
   async handle({ kidId, jobId }: Input): Promise<ExercisesPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
-    if (!job) throw new KidError('Diesen Auftrag gibt es nicht.');
+    if (!job) throw new KidError(JOB_NOT_FOUND);
     const subjects = await this.deps.subjects.read(kidId);
     const subject = subjects.byId(job.subjectId);
     if (!subject) throw new KidError('Das Fach gibt es nicht mehr.');
@@ -65,8 +82,10 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
     };
     const asked = topic ? [topic] : liveTopics(all).filter((t) => t.subject === subject.id);
     const labels = asked.filter(consolidating).flatMap((t) => (blocks.get(t.id)?.active ?? []).map((b) => b.label));
+    const age = profile.state.age || DEFAULT_AGE;
     return {
-      age: profile.state.age || DEFAULT_AGE,
+      order: exercisesOrder(age, topic?.name),
+      age,
       subject: subject.name,
       ...(topic ? { topic: topic.name } : {}),
       stumblingBlocks: [...new Set(labels)].slice(0, TOPIC_BLOCKS),

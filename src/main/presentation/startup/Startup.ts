@@ -1,4 +1,5 @@
-import type { IJobNotices } from '../../application/abstractions/IJobNotices.ts';
+import type { IJobNotices, JobNotice } from '../../application/abstractions/IJobNotices.ts';
+import type { JobEnd } from '../../application/abstractions/IJobs.ts';
 import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type { IStartupTimeline } from '../../application/abstractions/IStartupTimeline.ts';
 import type { IWindow } from '../../application/abstractions/IWindow.ts';
@@ -32,6 +33,7 @@ export type StartupDeps = {
   kidGate: KidGate;
   jobs: Pick<JobWorker, 'resumeJobs' | 'approveWaiting'>;
   window: IWindow & IJobNotices & { openWindow(): void };
+  jobNotice: (end: JobEnd) => JobNotice;
   housekeeping: StartupHousekeeping;
   timeline: IStartupTimeline;
   logger: ILogger;
@@ -107,11 +109,11 @@ export class Startup {
   }
 
   #resumeJobs(): void {
-    const { jobs, window, logger } = this.#deps;
+    const { jobs, window, jobNotice, logger } = this.#deps;
     jobs
       .resumeJobs((kidId, jobId, end) => {
         window.news('inbox');
-        if (end) window.jobEnded({ ...end, kidId, jobId });
+        if (end) window.jobEnded({ ...end, kidId, jobId }, jobNotice(end));
       })
       .then((resumed) => resumed && logger.info('jobs', 'jobs.resumed', { count: resumed }))
       .catch(this.#warnFailure('resumeJobs'));

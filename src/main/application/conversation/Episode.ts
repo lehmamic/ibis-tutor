@@ -1,31 +1,39 @@
-import { randomBytes, randomUUID } from 'node:crypto';
-
 import type { TutorStatus } from '../../../shared/views/ibis.ts';
-import type { Conversation } from '../claude/claude.ts';
-import { currentNumber } from './transcript.ts';
+import type { AgentConversation } from '../abstractions/IAgentConversations.ts';
+import type { IEpisodeKeys } from '../abstractions/IEpisodeKeys.ts';
+import type { ITranscript } from '../abstractions/ITranscript.ts';
 
 const TURN_LIMIT_MS = 120_000;
+const MARK_DONE_DELAY_MS = 500;
+export const NOT_ANSWERING = 'Ibis antwortet gerade nicht.';
+export const HAD_A_PROBLEM = 'Ibis hatte ein Problem.';
+export const LEFT_THE_TALK = 'Ibis hat das Gespräch verlassen.';
+
+export type EpisodePorts = { keys: IEpisodeKeys; transcript: Pick<ITranscript, 'lastNumber'> };
 
 export abstract class Episode {
   abstract readonly kind: 'talk' | 'practice';
-  readonly id = randomUUID();
+  readonly id: string;
   // Why: the MCP server answers only requests that carry this token.
-  readonly token = randomBytes(24).toString('hex');
+  readonly token: string;
   readonly kidId: string;
+  protected readonly ports: EpisodePorts;
   status: TutorStatus = 'starting';
   turns = 0;
   okTurns = 0;
   error?: string;
-  lastActivity = Date.now();
   turnSentNumber = 0;
-  private conversation: Conversation | null = null;
+  private conversation: AgentConversation | null = null;
   private busy = false;
   private queue: string[] = [];
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnWaiters: (() => void)[] = [];
 
-  constructor(kidId: string) {
+  constructor(kidId: string, ports: EpisodePorts) {
     this.kidId = kidId;
+    this.ports = ports;
+    this.id = ports.keys.newId();
+    this.token = ports.keys.newToken();
   }
 
   protected abstract changed(): void;
@@ -37,13 +45,12 @@ export abstract class Episode {
     return this.status !== 'done' && this.status !== 'failed';
   }
 
-  connect(conversation: Conversation): void {
+  connect(conversation: AgentConversation): void {
     this.conversation = conversation;
   }
 
   tell(text: string): void {
     if (!this.conversation || !this.isOpen) return;
-    this.lastActivity = Date.now();
     this.queue.push(text);
     if (!this.busy) this.sendQueue();
     this.changed();
@@ -54,11 +61,11 @@ export abstract class Episode {
     const text = this.queue.join('\n');
     this.queue = [];
     this.busy = true;
-    this.turnSentNumber = currentNumber();
+    this.turnSentNumber = this.ports.transcript.lastNumber();
     if (this.status !== 'starting') this.status = 'thinking';
     this.conversation.send(text);
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.turnTimer = setTimeout(() => this.fail('Ibis antwortet gerade nicht.'), TURN_LIMIT_MS);
+    this.turnTimer = setTimeout(() => this.fail(NOT_ANSWERING), TURN_LIMIT_MS);
     // Why: a waiting timer must not keep the program alive.
     this.turnTimer.unref?.();
   }
@@ -68,7 +75,7 @@ export abstract class Episode {
     this.turns++;
     if (this.turnTimer) clearTimeout(this.turnTimer);
     for (const w of this.turnWaiters.splice(0)) w();
-    if (!ok) return this.fail(error || 'Ibis hatte ein Problem.');
+    if (!ok) return this.fail(error || HAD_A_PROBLEM);
     this.okTurns++;
     if (!this.isOpen) return;
     this.status = 'waiting';
@@ -85,7 +92,7 @@ export abstract class Episode {
   }
 
   exited(error?: string): void {
-    if (this.status !== 'done') this.fail(error || 'Ibis hat das Gespräch verlassen.');
+    if (this.status !== 'done') this.fail(error || LEFT_THE_TALK);
   }
 
   protected fail(error: string): void {
@@ -109,6 +116,6 @@ export abstract class Episode {
     this.status = 'done';
     if (this.turnTimer) clearTimeout(this.turnTimer);
     // Why: the delay lets Claude finish its last tool call.
-    setTimeout(() => this.conversation?.stop(), 500).unref?.();
+    setTimeout(() => this.conversation?.stop(), MARK_DONE_DELAY_MS).unref?.();
   }
 }

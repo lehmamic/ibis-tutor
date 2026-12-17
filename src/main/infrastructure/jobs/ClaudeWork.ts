@@ -5,6 +5,7 @@ import path from 'node:path';
 import { AVATAR_TIME_LIMIT_SECONDS, type AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { ClaudeReply, ClaudeTask, IClaudeRunner } from '../../application/abstractions/IClaudeRunner.ts';
 import type {
+  AvatarOrder,
   ClaudeData,
   ExercisesPrompt,
   IClaudeWork,
@@ -23,22 +24,11 @@ import { KidError } from '../../domain/KidError.ts';
 import type { Job } from '../../domain/material/types.ts';
 import { safeSvg } from '../../domain/svg.ts';
 import { jsonFromText, WEB_TOOLS } from '../claude/claude.ts';
+import { claudeWording } from '../claude/claudeWording.ts';
 import { materialInFolder, originalInFolder, savedMaterial } from '../material/FileMaterialStore.ts';
 import { kidFolder } from '../persistence/storage.ts';
 import { readScan } from '../worksheets/worksheetCheck.ts';
 import { CHECK_TIME_MS, materialTime, NO_FILE_TIME_MS } from './pdfPages.ts';
-import {
-  AVATAR_INSTRUCTIONS,
-  chosenText,
-  DIAGNOSIS_INSTRUCTIONS,
-  exercisesInstructions,
-  LESSON_INSTRUCTIONS,
-  LIBRARY_RULE,
-  MATERIAL_INSTRUCTIONS,
-  REFERENCE_INSTRUCTIONS,
-  REVISION_INSTRUCTIONS,
-  SOURCE_SEARCH_INSTRUCTIONS,
-} from './prompts.ts';
 
 export type JobToolAccess = { mcpConfig: object; tools: string[]; close: () => void };
 
@@ -78,15 +68,15 @@ export class ClaudeWork implements IClaudeWork {
     this.deps = deps;
   }
 
-  async drawAvatar(description: string, folder: string): Promise<AvatarAnswer> {
+  async drawAvatar(order: AvatarOrder, folder: string): Promise<AvatarAnswer> {
     this.#avatar?.abort();
     const drawing = new AbortController();
     this.#avatar = drawing;
     try {
       const result = await this.deps.claude.ask({
         kind: 'avatar',
-        instructions: AVATAR_INSTRUCTIONS,
-        prompt: 'Beschreibung: ' + String(description).slice(0, 300),
+        instructions: order.instructions,
+        prompt: order.prompt,
         folder,
         tools: [],
         effort: 'low',
@@ -129,14 +119,13 @@ export class ClaudeWork implements IClaudeWork {
     mcp: ClaudeTask['mcp'],
   ): Promise<MaterialAnswer> {
     const { claude } = this.deps;
-    const instructions = mcp ? MATERIAL_INSTRUCTIONS + ' ' + LIBRARY_RULE : MATERIAL_INSTRUCTIONS;
+    const instructions = material.order.instructions(claudeWording, !!mcp);
     const folder = kidFolder(kidId);
-    const prompt = `${JSON.stringify(material.context)}${chosenText(job)}\n\n`;
     if (job.text) {
       const answer = await claude.ask({
         kind: 'material',
         instructions,
-        prompt: `${prompt}Material as text (typed by the kid or the parents):\n${job.text}`,
+        prompt: material.order.fromText(job.text),
         folder,
         tools: ['Skill'],
         timeLimitMs: NO_FILE_TIME_MS,
@@ -154,14 +143,10 @@ export class ClaudeWork implements IClaudeWork {
       );
     const { files, paths, pages } = saved;
     await listener.record({ type: 'files', files, pages });
-    const list = paths.join('\n');
     const answer = await claude.ask({
       kind: 'material',
       instructions,
-      prompt:
-        paths.length > 1
-          ? `${prompt}Files (uploaded together: one material, read all of them and give one answer):\n${list}`
-          : `${prompt}File: ${list}`,
+      prompt: material.order.fromFiles(paths),
       folder,
       tools: ['Read', 'Skill'],
       timeLimitMs: materialTime(pages),
@@ -173,15 +158,15 @@ export class ClaudeWork implements IClaudeWork {
 
   reviseRepresentation(kidId: string, job: Job, revision: RevisionPrompt, listener: JobListener): Promise<ClaudeData> {
     return this.#withTools(kidId, job, async (mcp) => {
-      const { original, photo, material, ...task } = revision;
-      const files = [
-        ...(original ? [`Original crop of the exercise: ${originalInFolder(original)}`] : []),
-        ...(photo ? [`Photo from the feedback: ${materialInFolder(photo)}`] : []),
-        ...(material.length ? [`Pages the task came from: ${material.map(materialInFolder).join(', ')}`] : []),
-      ];
+      const { order, original, photo, material, ...task } = revision;
+      const files = order.files({
+        ...(original ? { original: originalInFolder(original) } : {}),
+        ...(photo ? { photo: materialInFolder(photo) } : {}),
+        material: material.map(materialInFolder),
+      });
       const answer = await this.deps.claude.ask({
         kind: 'representation',
-        instructions: REVISION_INSTRUCTIONS,
+        instructions: order.instructions(claudeWording),
         prompt: `${JSON.stringify(task)}\n\n${files.join('\n')}`,
         folder: kidFolder(kidId),
         tools: ['Read', 'Skill'],
@@ -194,11 +179,11 @@ export class ClaudeWork implements IClaudeWork {
   }
 
   writeLesson(kidId: string, job: Job, prompt: LessonPrompt, listener: JobListener): Promise<ClaudeData> {
-    return this.#writeBlocks(kidId, job, 'lesson', LESSON_INSTRUCTIONS, prompt, listener);
+    return this.#writeBlocks(kidId, job, 'lesson', prompt, listener);
   }
 
   writeReference(kidId: string, job: Job, prompt: ReferencePrompt, listener: JobListener): Promise<ClaudeData> {
-    return this.#writeBlocks(kidId, job, 'reference', REFERENCE_INSTRUCTIONS, prompt, listener);
+    return this.#writeBlocks(kidId, job, 'reference', prompt, listener);
   }
 
   // Why high effort: lessons written with medium effort get thin (teach); the job runs in the background anyway.
@@ -206,15 +191,14 @@ export class ClaudeWork implements IClaudeWork {
     kidId: string,
     job: Job,
     kind: 'lesson' | 'reference',
-    instructions: string,
-    prompt: LessonPrompt | ReferencePrompt,
+    { order, ...prompt }: LessonPrompt | ReferencePrompt,
     listener: JobListener,
   ): Promise<ClaudeData> {
     return this.#withTools(kidId, job, async (mcp) => {
       const sources = prompt.sources.map(({ files, ...source }) => ({ ...source, files: files.map(materialInFolder) }));
       const answer = await this.deps.claude.ask({
         kind,
-        instructions,
+        instructions: order(claudeWording),
         prompt: JSON.stringify({ ...prompt, sources }),
         folder: kidFolder(kidId),
         tools: LESSON_TOOLS,
@@ -228,10 +212,10 @@ export class ClaudeWork implements IClaudeWork {
   }
 
   async makeExercises(kidId: string, exercises: ExercisesPrompt, listener: JobListener): Promise<ClaudeData> {
-    const { age, ...prompt } = exercises;
+    const { age: _age, order, ...prompt } = exercises;
     const answer = await this.deps.claude.ask({
       kind: 'exercises',
-      instructions: exercisesInstructions(age, prompt.topic),
+      instructions: order(claudeWording),
       prompt: JSON.stringify(prompt),
       folder: kidFolder(kidId),
       tools: ['Skill'],
@@ -246,13 +230,13 @@ export class ClaudeWork implements IClaudeWork {
   }
 
   // Why an empty folder of its own: the search reads the internet, so its working folder holds nothing of the kid.
-  async searchSources(prompt: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData> {
+  async searchSources({ order, ...prompt }: SourceSearchPrompt, listener: JobListener): Promise<ClaudeData> {
     const root = this.deps.searchRoot ?? os.tmpdir();
     const folder = await fs.mkdtemp(path.join(root, 'ibis-tutor-search-'));
     try {
       const answer = await this.deps.claude.ask({
         kind: 'sourceSearch',
-        instructions: SOURCE_SEARCH_INSTRUCTIONS,
+        instructions: order(claudeWording),
         prompt: JSON.stringify(prompt),
         folder,
         tools: SEARCH_TOOLS,
@@ -270,7 +254,7 @@ export class ClaudeWork implements IClaudeWork {
   async diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<ClaudeData> {
     const answer = await this.deps.claude.ask({
       kind: 'sheetDiagnosis',
-      instructions: DIAGNOSIS_INSTRUCTIONS,
+      instructions: sheet.order(claudeWording),
       prompt: JSON.stringify({ tasks: sheet.tasks }),
       folder: kidFolder(kidId),
       tools: ['Skill'],

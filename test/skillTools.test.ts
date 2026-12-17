@@ -6,12 +6,10 @@ import { test } from 'node:test';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { Mediator } from '../src/main/application/abstractions/Mediator.ts';
-import {
-  LIBRARY_RULE,
-  LIBRARY_SECTION,
-  REVISION_INSTRUCTIONS,
-  REVISION_SECTION,
-} from '../src/main/infrastructure/jobs/prompts.ts';
+import { LIBRARY_SECTION, REVISION_SECTION } from '../src/main/application/content/orderRules.ts';
+import { materialOrder } from '../src/main/application/jobs/queries/GetMaterialPrompt.ts';
+import { revisionOrder } from '../src/main/application/jobs/queries/GetRevisionPrompt.ts';
+import { claudeWording } from '../src/main/infrastructure/claude/claudeWording.ts';
 import { registerJobTools } from '../src/main/presentation/mcp/jobTools.ts';
 import { registerPracticeTools } from '../src/main/presentation/mcp/practiceTools.ts';
 import { registerTalkTools } from '../src/main/presentation/mcp/talkTools.ts';
@@ -86,6 +84,11 @@ test('practice-session no longer forbids what teach writes', async () => {
 test('the sections and answer fields the job prompts name exist in the skills', async () => {
   const representations = await readSkill('representations');
   const material = await readSkill('material');
+  const LIBRARY_RULE = materialOrder({ id: 'job-1' } as never, { subjects: [], topics: [], goals: [] }).instructions(
+    claudeWording,
+    true,
+  );
+  const REVISION_INSTRUCTIONS = revisionOrder.instructions(claudeWording);
   assert.ok(LIBRARY_RULE.includes(LIBRARY_SECTION) && REVISION_INSTRUCTIONS.includes(REVISION_SECTION));
   for (const section of [LIBRARY_SECTION, REVISION_SECTION])
     assert.ok(representations.includes(`## ${section}`), `ibis:representations has no section "${section}"`);

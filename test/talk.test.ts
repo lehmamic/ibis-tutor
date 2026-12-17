@@ -19,7 +19,8 @@ const { IbisServer } = await import('../src/main/infrastructure/ibis/IbisServer.
 const { ibisTools, mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
 const { HandOverIbisEventsCommand } = await import('../src/main/application/ibis/commands/HandOverIbisEvents.ts');
 const { AnswerIbisFormCommand } = await import('../src/main/application/ibis/commands/AnswerIbisForm.ts');
-const { IbisHost } = await import('../src/main/infrastructure/ibis/IbisHost.ts');
+const { IbisHost } = await import('../src/main/application/conversation/IbisHost.ts');
+const conversationPorts = (await import('./helpers/conversationPorts.ts')).fileConversationPorts();
 const { addTopic } = await import('./fakes/kidTopics.ts');
 const ibis = await import('./helpers/ibis.ts');
 const { newLesson } = await import('./fakes/lessons.ts');
@@ -68,6 +69,7 @@ const practiceStart = () => toClaude.filter((t) => t.includes('A new practice se
 let endTurn: (ok: boolean) => void = () => {};
 let handedOver: Promise<void> = Promise.resolve();
 const host = new IbisHost(KID, {
+  ...conversationPorts,
   start: (job) => {
     endTurn = (ok) => job.onTurnEnd?.(ok, ok ? undefined : 'broken');
     return {

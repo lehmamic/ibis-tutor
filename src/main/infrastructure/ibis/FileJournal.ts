@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type { IJournal, JournalEntry } from '../../application/abstractions/IJournal.ts';
+import { type IJournal, JOURNAL_TEXT_CHARS, type JournalEntry } from '../../application/abstractions/IJournal.ts';
 import { appendLine, readLines } from '../persistence/jsonLines.ts';
 import { kidFolder } from '../persistence/storage.ts';
 
@@ -8,7 +8,7 @@ export async function appendJournal(kidId: string, entry: Omit<JournalEntry, 'at
   await appendLine(path.join(kidFolder(kidId), 'journal.jsonl'), {
     at: new Date().toISOString(),
     kind: entry.kind,
-    text: String(entry.text).slice(0, 500),
+    text: String(entry.text).slice(0, JOURNAL_TEXT_CHARS),
   });
 }
 

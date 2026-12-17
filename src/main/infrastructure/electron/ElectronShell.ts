@@ -17,7 +17,7 @@ import type { AppTheme } from '../../../shared/contracts/settings.ts';
 import type { IAppLifecycle } from '../../application/abstractions/IAppLifecycle.ts';
 import type { IFeedbackDesk } from '../../application/abstractions/IFeedback.ts';
 import type { IFileOpener, IPdfPrinter, PrintOptions } from '../../application/abstractions/IFiles.ts';
-import type { IJobNotices, JobEndNote } from '../../application/abstractions/IJobNotices.ts';
+import type { IJobNotices, JobEndNote, JobNotice } from '../../application/abstractions/IJobNotices.ts';
 import type { ILogViewer } from '../../application/abstractions/ILogViewer.ts';
 import type { IWebPageOpener } from '../../application/abstractions/IWebPageOpener.ts';
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
@@ -31,19 +31,6 @@ const DARK_PAPER = '#0c1020';
 const LIGHT_PAPER = '#f4f5fa';
 
 const LOG_VIEWER_VIEW = 'log-viewer';
-
-const DONE_TITLE: Record<JobEndNote['kind'], string> = {
-  material: 'Material ist fertig gelesen',
-  exercises: 'Neue Übungen sind fertig',
-  'worksheet-check': 'Blatt ist geprüft',
-  'source-search': 'Die Suche nach Quellen ist fertig',
-  source: 'Eine Quelle wartet auf die Eltern',
-  representation: 'Darstellung ist überarbeitet',
-  lesson: 'Eine neue Lektion ist geschrieben',
-  reference: 'Ein Spickzettel ist geschrieben',
-};
-const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
-const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';
 
 type WindowSize = Pick<
   BrowserWindowConstructorOptions,
@@ -145,14 +132,13 @@ export class ElectronShell
     this.send('news', area);
   }
 
-  // Why no title: a system notification can show on a locked screen, so no kid name and no content.
-  jobEnded(note: JobEndNote): void {
+  jobEnded(note: JobEndNote, text: JobNotice): void {
     this.send('job-ended', note);
     const w = this.#win;
     if (!w || w.isDestroyed() || w.isFocused() || process.env.IBIS_SMOKE || !Notification.isSupported()) return;
     const notice = new Notification({
-      title: note.outcome === 'done' ? DONE_TITLE[note.kind] : FAILED_TITLE,
-      body: OPEN_HINT,
+      title: text.title,
+      body: text.body,
     });
     const forget = () => this.#notices.delete(notice);
     notice.on('click', () => {

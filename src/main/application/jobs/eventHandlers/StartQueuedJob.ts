@@ -3,6 +3,7 @@ import type { IDomainEventHandler } from '../../abstractions/IDomainEventHandler
 import type { IJobNotices } from '../../abstractions/IJobNotices.ts';
 import type { IJobs } from '../../abstractions/IJobs.ts';
 import type { IWindow } from '../../abstractions/IWindow.ts';
+import { jobNotice } from '../jobNotice.ts';
 
 export class StartQueuedJob implements IDomainEventHandler<JobQueued> {
   readonly type = 'JobQueued';
@@ -21,7 +22,7 @@ export class StartQueuedJob implements IDomainEventHandler<JobQueued> {
     this.window.news(event.news);
     this.jobs.start(kidId, event.jobId, (end) => {
       this.window.news(event.news);
-      if (end) this.window.jobEnded({ ...end, kidId, jobId: event.jobId });
+      if (end) this.window.jobEnded({ ...end, kidId, jobId: event.jobId }, jobNotice(end));
     });
   }
 }

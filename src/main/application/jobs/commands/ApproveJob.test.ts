@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { jobMediator } from '../../../../../test/fakes/practice.ts';
-import { eventText } from '../../../infrastructure/events/eventText.ts';
+import { eventText } from '../../../application/conversation/eventText.ts';
 import { ApproveJobCommand } from './ApproveJob.ts';
 
 const KID = 'kim';
