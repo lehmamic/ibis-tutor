@@ -25,7 +25,7 @@ import {
 } from './helpers/vendoredSkills.ts';
 
 const repo = path.resolve(import.meta.dirname, '..');
-const ownDir = path.join(repo, 'claude-plugin/skills');
+const ownDir = path.join(repo, 'skills');
 const vendoredDir = path.join(repo, '.agents/skills');
 const mainDir = path.join(repo, 'src/main');
 
@@ -37,7 +37,11 @@ const readAll = (dir: string, files: string[]): Promise<Text[]> =>
 const ownTexts = await readAll(
   ownDir,
   (await filesBelow(ownDir)).filter(
-    (file) => /\.(md|json)$/.test(file) && !file.includes('/evals/files/') && !file.includes('/references/'),
+    (file) =>
+      file.includes('/') &&
+      /\.(md|json)$/.test(file) &&
+      !file.includes('/evals/files/') &&
+      !file.includes('/references/'),
   ),
 );
 const ownSkills = ownTexts.filter(({ file }) => file.endsWith('/SKILL.md'));
@@ -45,7 +49,7 @@ const mainTexts = await readAll(
   mainDir,
   (await filesBelow(mainDir)).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts')),
 );
-const agentTexts = mainTexts.filter(({ file }) => file.startsWith('infrastructure/agents/claude/'));
+const agentTexts = mainTexts.filter(({ file }) => file.startsWith('infrastructure/agents/'));
 const teachInIbis = await fs.readFile(path.join(ownDir, 'teach-in-ibis/SKILL.md'), 'utf8');
 
 const names = (texts: Text[], extract: (text: string) => string[]): string[] =>
@@ -69,7 +73,8 @@ test('modes, playbooks and scripts are found in every way our skills and prompts
     '| A tip | `eight`: only `next_round` |',
   ].join('\n');
   assert.deepEqual(modesNamedInSkill(skill), ['eight', 'five', 'four', 'one', 'seven', 'six', 'three', 'two']);
-  assert.deepEqual(modesNamedInCode(`with «ibis:${MATHS}» in the mode diagnostic.`), ['diagnostic']);
+  assert.deepEqual(modesNamedInCode(`with «${MATHS}» in the mode diagnostic.`), ['diagnostic']);
+  assert.deepEqual(modesNamedInCode("follow «${w.skill('" + MATHS + "')}» (mode lesson)"), ['lesson']);
   assert.deepEqual(modesNamedInCode('a mode nobody knows'), []);
   assert.deepEqual(playbooksNamed('`proof-playbook.md`'), ['proof-playbook.md']);
   assert.deepEqual(loosePlaybooks('`proof-playbook.md`\nits proof playbook'), ['its proof playbook']);
@@ -125,19 +130,33 @@ test('every term of teach we map exists in teach, and teach-in-ibis says where i
 
 test('every skill our skills and prompts name exists', async () => {
   const available = [...(await folders(ownDir)), ...(await folders(vendoredDir))];
+  const wording = await fs.readFile(path.join(mainDir, 'application/abstractions/IAgentWording.ts'), 'utf8');
   const named = [
-    ...names(ownTexts, (text) => [...text.matchAll(/`ibis:([a-z-]+)`/g)].map((match) => match[1])),
-    ...names(mainTexts, (text) => [...text.matchAll(/«ibis:([a-z-]+)»/g)].map((match) => match[1])),
+    ...names(ownTexts, (text) => [...text.matchAll(/skill `([a-z-]+)`/g)].map((match) => match[1])),
+    ...names(mainTexts, (text) => [...text.matchAll(/skill «([a-z-]+)»/g)].map((match) => match[1])),
+    ...[...wording.matchAll(/\| '([a-z-]+)'/g)].map((match) => match[1]),
   ];
   assert.ok(named.includes(MATHS) && named.includes(TEACH));
   assert.deepEqual(compareNames(named, [], available)['missing now'], []);
+});
+
+test('no skill, prompt or recorded order names a skill with the old plugin prefix', async () => {
+  const skills = [...(await folders(ownDir)), ...(await folders(vendoredDir))];
+  const prefixed = new RegExp(`ibis:(${skills.join('|')})\\b`);
+  const fixture = path.join(repo, 'test/fixtures/agentOrders.json');
+  const allOwn = await readAll(ownDir, await filesBelow(ownDir));
+  const texts = [...allOwn, ...mainTexts, { file: fixture, text: await fs.readFile(fixture, 'utf8') }];
+  assert.deepEqual(
+    texts.filter(({ text }) => prefixed.test(text)).map(({ file }) => file),
+    [],
+  );
 });
 
 test('the folders, skills-lock.json and the update log in VENDORED.md agree', async () => {
   const lock = JSON.parse(await fs.readFile(path.join(repo, 'skills-lock.json'), 'utf8')) as {
     skills: Record<string, { commit: string }>;
   };
-  const log = updateLog(await fs.readFile(path.join(repo, 'claude-plugin/VENDORED.md'), 'utf8'));
+  const log = updateLog(await fs.readFile(path.join(ownDir, 'VENDORED.md'), 'utf8'));
   const skills = await folders(vendoredDir);
   assert.deepEqual(Object.keys(lock.skills).sort(), skills);
   for (const skill of skills) {

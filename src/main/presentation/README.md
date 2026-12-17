@@ -10,7 +10,7 @@ The driving side: everything that starts use cases ([ADR-016](../../../docs/adr/
 | `mcp/ibisTools.ts` | Registers the talk or the practice tools for a conversation. |
 | `mcp/toolMaker.ts` | Registers one tool with its `*Args` shape and turns an error into a tool error. |
 | `jobs/JobWorker.ts` | The driver of background jobs: runs, reports and checks jobs through the mediator and hands Claude work to `IAgentWork`. |
-| `startup/Startup.ts` | The driver of the start: migrations, settings, plugin, window, then the kids through `KidGate`, the Claude check, updates and the job resume. |
+| `startup/Startup.ts` | The driver of the start: migrations, settings, skill store, window, then the kids through `KidGate`, the Claude check, updates and the job resume. |
 | `startup/KidGate.ts` | Holds back a kid's requests at start until that kid is prepared. |
 | `handlers/` | The registration lists of Ibis' handlers (`ibisHandlers.ts`) and of the subject workspace's handlers (`workspaceHandlers.ts`), part of the composition root. |
 | `compositionRoot.ts` | Wires all layers, registers every handler and builds the drivers. |

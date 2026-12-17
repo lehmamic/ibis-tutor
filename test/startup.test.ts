@@ -90,7 +90,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(order.some((o) => o.startsWith('check')));
   const marks = logger.entries.filter((e) => e.area === 'startup').map((e) => e.event);
-  for (const mark of ['startup.step', 'plugin.installed', 'window.created']) assert.ok(marks.includes(mark), mark);
+  for (const mark of ['startup.step', 'skills.installed', 'window.created']) assert.ok(marks.includes(mark), mark);
   assert.ok(logger.entries.every((e) => e.area !== 'startup' || typeof e.fields?.msSinceStart === 'number'));
   root.stopApp();
 });

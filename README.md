@@ -118,6 +118,7 @@ npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
 node scripts/live-file-access.ts  # checks with the real Claude Code that a job reads its own folder, material and scans, and nothing outside (macOS, needs Microsoft Edge)
+node scripts/live-skills.ts  # checks with the real Claude Code that every Ibis skill loads from the skill store, no skill of the user reaches it, and a maths script runs (macOS, needs the app's Python)
 node scripts/live-representations.ts sample <folder>  # writes a synthetic maths sheet (no private data) as a PNG into <folder>
 node scripts/live-representations.ts run <folder>     # one real material job per photo: library searches, drawings, images back to Claude, new templates, crops (needs rsvg-convert)
 node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
@@ -152,7 +153,7 @@ Contents of the data folder:
 | `settings.json` | settings |
 | `deleted/` | deleted profiles |
 | `representations/` | the shared representation library: `library.json` and the crop each version was made from as `<id>/v<n>-original.png` (ADR-023) |
-| `claude-plugin/` | the copied skills |
+| `agent-skills/` | the skill store: the copied skills in `.agents/skills/`, and the link `.claude/skills` for Claude Code (ADR 028) |
 | `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `lessons.json` (the lessons of the child with their progress), `references.json` (the reference sheets, one per topic with all its versions), `avatars.json` (the child's own pictures: drawn by Ibis, built or uploaded, at most 24), `prints/` (the last printed PDF of each reference sheet and glossary), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
 ## Parents profile and settings
@@ -347,7 +348,7 @@ Three workflows run on GitHub (`.github/workflows/`): Build (with its full build
 Build details:
 
 - `Pack (smoke, mac arm64)` packs a folder without `.dmg` and without signing. It only shows that packing works and keeps nothing.
-- A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing. Markdown in `claude-plugin/` and `.agents/` ships in the app and counts as code.
+- A pull request that changes only Markdown files in the top folder or files in `docs/` skips packing. Markdown in `skills/` and `.agents/` ships in the app and counts as code.
 - `All checks` is green when no job failed. It is the one check to require before a merge.
 - The full build's `.dmg` and `.zip` do not start on Apple Silicon. To try the app on the Mac, use `npm run dist:unsigned`.
 - A pull request can only read its own caches and those of `main`.
@@ -507,8 +508,8 @@ Shipped migrations are never changed.
 | `src/preload/` | Preload: the only functions the renderer may call |
 | `src/renderer/` | Renderer in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
 | `src/shared/contracts/`, `src/shared/views/` | What the window and the main process agree on (inputs, settings values, dates) and what the window shows (TypeScript types; rules live in the main process) |
-| `claude-plugin/` | our own skills for Claude Code (reading material, guiding an exercise, checking worksheets) |
-| `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update by the steps in [`claude-plugin/VENDORED.md`](claude-plugin/VENDORED.md#update) |
+| `skills/` | our own skills for the agent (reading material, guiding an exercise, checking worksheets) |
+| `.agents/skills/`, `skills-lock.json` | skills from others (teaching, checking math), fetched with `npx skills`; update by the steps in [`skills/VENDORED.md`](skills/VENDORED.md#update) |
 | `test/` | Tests that belong to no single file: architecture, consistency, migrations, `writingHandlersRaiseEvents` and the integration tests that run the real composition root; the shared fakes and helpers. A unit test sits next to its file (`TopicBook.test.ts` beside `TopicBook.ts`) |
 | `docs/` | Brainstorming, architecture, decisions (ADRs in `docs/adr/`), analyses (`docs/analyses/`), history |
 | `prototype/` | The first clickable prototype (just to look at) |

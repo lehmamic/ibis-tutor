@@ -105,7 +105,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_model',
-    'Draw a figure below the question of the task on the screen, to explain an idea: a template of «ibis:representations» (number-line-model, dot-array, fraction-strips, place-value-table, or your own) with its values. It only shows something, so it has no answers. caption: one short German sentence. It must not give away the solution of an open task: use other numbers. It stays until the next task; a second call replaces it. Not in a practice test.',
+    'Draw a figure below the question of the task on the screen, to explain an idea: a template of the skill «representations» (number-line-model, dot-array, fraction-strips, place-value-table, or your own) with its values. It only shows something, so it has no answers. caption: one short German sentence. It must not give away the solution of an open task: use other numbers. It stays until the next task; a second call replaces it. Not in a practice test.',
     showModelArgs,
     (args) => ibis.send(ShowModelCommand, { ...own, args }),
   );

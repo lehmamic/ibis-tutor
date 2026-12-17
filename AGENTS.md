@@ -2,7 +2,7 @@
 
 A learning app for children (the child it is built for, 11, helps build it) on the Magpie principle: files in `~/.ibis-tutor` are the system of record, focused screens do the work, the chat supports. Ibis (Claude Code) tutors from a column on every page (exams, plans, exercises, worksheets) and controls the UI through the MCP server `ibis` in the main process (`src/main/infrastructure/ibis/`). Work runs in short conversations (talk, practice, jobs); memory lives in files (plan, journal, events).
 
-This file holds the rules. Explanations: `README.md` (install, build, release, updates, migrations, environment variables), `docs/architecture.md` (how the code is built, rules and reasons), `docs/adr/` (decisions), `GLOSSARY.md` (terms), `docs/design-system.md`, `claude-plugin/VENDORED.md` (third-party skills), `REVIEW.md` (code reviews).
+This file holds the rules. Explanations: `README.md` (install, build, release, updates, migrations, environment variables), `docs/architecture.md` (how the code is built, rules and reasons), `docs/adr/` (decisions), `GLOSSARY.md` (terms), `docs/design-system.md`, `skills/VENDORED.md` (third-party skills), `REVIEW.md` (code reviews).
 
 ## Architecture
 
@@ -35,17 +35,18 @@ For every Markdown document an agent writes or changes here.
 - Precise technical terms, no paraphrases or metaphors; terms from `GLOSSARY.md`, code identifiers exactly as in code.
 - The most important first. Link to the document that explains a topic instead of repeating it.
 - A historical document starts with a line that marks it as historical, with purpose and date.
-- Exceptions: ADRs in `docs/adr/` follow the ADR format. Skills in `claude-plugin/skills/` follow `skill-creator`.
+- Exceptions: ADRs in `docs/adr/` follow the ADR format. Skills in `skills/` follow `skill-creator`.
 
 ## Claude integration
 
-- The skills live in the plugin `claude-plugin/` (`ibis:companion`, `ibis:practice-session`, `ibis:material`, `ibis:worksheet-check`, `ibis:representations`, `ibis:source-search`, `ibis:lesson`, `ibis:teach`, `ibis:teach-in-ibis`, `ibis:solve-math-rigorously`); every Claude call gets it with `--plugin-dir`.
-- Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update only by the steps in [`claude-plugin/VENDORED.md`](claude-plugin/VENDORED.md#update)) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/agents/claude/plugin.ts` (`claude-plugin/VENDORED.md`).
-- Create or change an own skill in `claude-plugin/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, `lesson`, and new ones) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
+- Own skills live in `skills/`, third-party skills in `.agents/skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `source-search`, `lesson`, `teach`, `teach-in-ibis`, `solve-math-rigorously`). At start the app copies all of them into the skill store `~/.ibis-tutor/agent-skills/` (ADR 028).
+- Every agent opens the skill store with `--add-dir`; there is no Claude plugin and no `--plugin-dir`. Skills are named by their folder name, without a prefix. A prompt names a skill only through `IAgentWording.skill`.
+- Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update only by the steps in [`skills/VENDORED.md`](skills/VENDORED.md#update)) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/agents/skillStore.ts` (`skills/VENDORED.md`).
+- Create or change an own skill in `skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, `lesson`, and new ones) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows Claude's tool names and arguments.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
-- File tools (`Read`, `Glob`, `Grep`, `Bash` …) go only into `--tools`, never into `--allowedTools`: a call reads only its working folder and the folders opened with `--add-dir` (plugin, scratch). Exception: the maths shell's `Bash("<venv>/python3" "<skill>/scripts/…*)` rules, which run in the sandbox (`commonArgs` in `src/main/infrastructure/agents/claude/claudeArgs.ts`).
+- File tools (`Read`, `Glob`, `Grep`, `Bash` …) go only into `--tools`, never into `--allowedTools`: a call reads only its working folder and the folders opened with `--add-dir` (skill store, scratch). Exception: the maths shell's `Bash("<venv>/python3" "<skill>/scripts/…*)` rules, which run in the sandbox (`commonArgs` in `src/main/infrastructure/agents/claude/claudeArgs.ts`).
   - Why: headless Claude Code reads any path with a pre-allowed `Read`, so a prepared material file could make a job read other folders.
 - Only the source-search job has internet: `WebSearch`, `WebFetch` and `Skill`, no `Read`, no `Bash`, no Ibis tools, an empty working folder (ADR 021; `commonArgs` in `src/main/infrastructure/agents/claude/claudeArgs.ts`). The child never searches and sees no find before the parents approved it.
 - `Bash` only for the skills' Python scripts and only in Claude Code's sandbox (no internet, writes only in a scratch folder in the temp folder, reads only what is listed; `src/main/infrastructure/agents/claude/mathShell.ts`). Never allow `Bash` without these rules.
@@ -54,7 +55,7 @@ For every Markdown document an agent writes or changes here.
 - What the child does by hand raises a domain event so that Ibis learns about it (ADR 003; exceptions: [`docs/architecture.md`](docs/architecture.md#tests), `SILENT` and `QUIET` in `test/writingHandlersRaiseEvents.test.ts`).
 - `src/main/application/goals/planRules.ts` checks Ibis' plans.
 - Background jobs and running exercises survive a crash (job file before the start, `tutor/current.json`).
-- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
+- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, `node scripts/live-skills.ts` for the skill store, and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
 
 ## Data folder
 

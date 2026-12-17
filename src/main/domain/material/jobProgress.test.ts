@@ -20,7 +20,7 @@ test('material moves from reading each file to checking the maths to writing, an
     [9, { type: 'readDone', file: 'a.jpg' }],
     [10, { type: 'read', file: 'b.jpg' }],
     [12, { type: 'readFailed', file: 'b.jpg' }],
-    [20, { type: 'skill', name: 'ibis:solve-math-rigorously' }],
+    [20, { type: 'skill', name: 'solve-math-rigorously' }],
     [50, { type: 'answer' }],
   ]);
   assert.equal(run.step, 'writing');
@@ -49,7 +49,7 @@ test('steps only move forward, and a sentence before reading does not count as t
   ]);
   assert.equal(run.step, 'reading');
   assert.equal(readingFile(run), 1);
-  assert.equal(nextProgress('material', run, { type: 'skill', name: 'ibis:material' }, at(3)), null);
+  assert.equal(nextProgress('material', run, { type: 'skill', name: 'material' }, at(3)), null);
   const writing = play(
     'material',
     [

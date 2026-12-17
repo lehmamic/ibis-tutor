@@ -19,7 +19,7 @@ export type StartupHousekeeping = {
   makeHome(): Promise<unknown>;
   loadSettings(): Promise<unknown>;
   applyTheme(): void;
-  installPlugin(root: string): Promise<{ rewritten: boolean }>;
+  installSkills(root: string): Promise<{ rewritten: boolean }>;
   listKids(): Promise<string[]>;
   removeLeftoverTemp(kidId: string): Promise<unknown>;
   toJournal(kidId: string): Promise<unknown>;
@@ -49,7 +49,7 @@ export class Startup {
   }
 
   // Why this order: only what the first page reads runs before the window (migrations first, then settings for the
-  // theme, the plugin check is cheap when nothing changed); the kids, the Claude check and jobs follow behind it.
+  // theme, the skill store check is cheap when nothing changed); the kids, the Claude check and jobs follow behind it.
   async run(root: string, pathReady: Promise<unknown>): Promise<void> {
     const { housekeeping: house, logger, timeline } = this.#deps;
     house.setPathReady(pathReady);
@@ -66,8 +66,8 @@ export class Startup {
     await house.makeHome();
     await this.#timed('settings', () => house.loadSettings());
     house.applyTheme();
-    const plugin = await this.#timed('plugin', () => house.installPlugin(root).catch(this.#warnFailure('plugin')));
-    if (plugin) timeline.mark(plugin.rewritten ? 'plugin.installed' : 'plugin.unchanged');
+    const skills = await this.#timed('skills', () => house.installSkills(root).catch(this.#warnFailure('skills')));
+    if (skills) timeline.mark(skills.rewritten ? 'skills.installed' : 'skills.unchanged');
     const kidsPrepared = this.#prepareKids();
     this.#openWindow();
     void this.#checkClaude(pathReady).catch(this.#warnFailure('claudeCheck'));

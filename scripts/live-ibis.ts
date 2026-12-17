@@ -8,7 +8,7 @@ process.env.IBIS_HOME = home;
 process.env.IBIS_CLAUDE_LOG = path.join(home, 'claude.log');
 const repo = path.resolve(import.meta.dirname, '..');
 const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
-const { installPlugin } = await import(repo + '/src/main/infrastructure/agents/claude/plugin.ts');
+const { installSkillStore } = await import(repo + '/src/main/infrastructure/agents/skillStore.ts');
 const { AddGoalCommand } = await import(repo + '/src/main/application/goals/commands/AddGoal.ts');
 const { ibisTools, mediatorFor } = await import(repo + '/src/main/presentation/compositionRoot.ts');
 const { inbox } = await import(repo + '/src/main/infrastructure/jobs/JsonJobRepository.ts');
@@ -46,7 +46,7 @@ const fail = (what: string): never => {
   process.exit(1);
 };
 
-await installPlugin(repo, home);
+await installSkillStore(repo, home);
 await storage.writeKidFile(KID, 'profile.json', {
   id: KID,
   nickname: 'Kim',

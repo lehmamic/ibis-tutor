@@ -121,7 +121,9 @@ export function modesNamedInSkill(text: string): string[] {
 }
 
 export const modesNamedInCode = (text: string): string[] =>
-  text.includes(`«ibis:${MATHS}»`) ? unique(captures(text, /\bmode ([a-z-]+)/g)) : [];
+  [`«${MATHS}»`, `skill('${MATHS}')`].some((name) => text.includes(name))
+    ? unique(captures(text, /\bmode ([a-z-]+)/g))
+    : [];
 
 export const playbooksNamed = (text: string): string[] => unique(captures(text, /([a-z-]+-playbook\.md)/g));
 

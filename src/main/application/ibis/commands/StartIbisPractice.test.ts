@@ -9,7 +9,7 @@ test('a practice for a subject hands the panel to a new practice episode with it
   const w = ibisWorld();
   const episode = await w.start({ subjectId: 'fr' });
   assert.match(episode.intro, /Subject: Französisch \(id fr\)/);
-  assert.match(episode.intro, /ibis:practice-session/);
+  assert.match(episode.intro, /practice-session/);
   assert.equal(episode.view.subject?.id, 'fr');
   assert.equal(episode.startedAt, (await w.practices.load(KID, 'ibis'))?.info.startedAt);
 });

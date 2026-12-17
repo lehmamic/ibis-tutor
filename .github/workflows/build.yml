@@ -42,7 +42,7 @@ jobs:
             files=$(git diff --name-only HEAD^1 HEAD)
             code=false
             while IFS= read -r file; do
-              # Why */* before *.md: Markdown in claude-plugin/ and .agents/ ships inside the app.
+              # Why */* before *.md: Markdown in skills/ and .agents/ ships inside the app.
               case "$file" in
                 docs/*) ;;
                 */*) code=true ;;

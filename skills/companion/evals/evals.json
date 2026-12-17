@@ -1,6 +1,6 @@
 {
   "skill_name": "companion",
-  "note": "Talk turns are simulated: the runner gets this SKILL.md together with ibis:teach-in-ibis (and ibis:teach), the get_overview result and the kid's messages, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
+  "note": "Talk turns are simulated: the runner gets this SKILL.md together with teach-in-ibis (and teach), the get_overview result and the kid's messages, and writes the ibis tool calls it would make (name and arguments) in order to outputs/calls.json.",
   "evals": [
     {
       "id": 1,

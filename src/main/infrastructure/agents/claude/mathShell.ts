@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { MathPython } from '../../setup/tools.ts';
+import { AGENT_SKILLS, CLAUDE_SKILLS } from '../skillStore.ts';
 
 export type MathShell = {
   tools: string[];
@@ -25,6 +26,13 @@ const real = (p: string) => {
 // Why: never in the data folder: denyWrite on the data folder wins over allowWrite, and kid files are the kid's data.
 export const scratchFolder = (folder: string) => path.join(real(os.tmpdir()), 'ibis-tutor-math', path.basename(folder));
 
+// Why: Claude Code loads a skill through the link <store>/.claude/skills and shows that path as the skill's folder,
+// while the real folder lies under <store>/.agents/skills; a command written either way must match a rule.
+const claudeSpelling = (dir: string) =>
+  dir.replace(`${path.sep}${AGENT_SKILLS}${path.sep}`, `${path.sep}${CLAUDE_SKILLS}${path.sep}`);
+
+const scriptCommand = (dir: string) => `"${path.join(dir, '.venv', 'bin', 'python3')}" "${path.join(dir, 'scripts')}/`;
+
 // Why: no user folders (/Users), drives (/Volumes) or temp folders, so a script cannot read the parents' files.
 export const SYSTEM_READ = [
   '/System',
@@ -44,20 +52,21 @@ export const SYSTEM_READ = [
 export function mathShell(
   python: MathPython | null,
   skills: string[],
-  plugin: string | null,
+  store: string | null,
   folder: string,
   platform: NodeJS.Platform = process.platform,
   scratch = scratchFolder(folder),
 ): MathShell | null {
   // Why: only macOS (Seatbelt) is tested; Linux would need bubblewrap and Windows has no sandbox.
-  if (!python || !plugin || !skills.length || platform !== 'darwin') return null;
+  if (!python || !store || !skills.length || platform !== 'darwin') return null;
   // Why: double quotes because the data folder may have a space. Claude Code compares the command as text,
   // so the rule and the note must quote the same way.
-  const [data, kid, skillsDir] = [real(path.dirname(plugin)), real(folder), real(plugin)];
-  const commands = skills.map((dir) => `"${path.join(dir, '.venv', 'bin', 'python3')}" "${path.join(dir, 'scripts')}/`);
+  const [data, kid, skillsDir] = [real(path.dirname(store)), real(folder), real(store)];
+  const commands = skills.map((dir) => scriptCommand(claudeSpelling(dir)));
+  const accepted = [...new Set(skills.flatMap((dir) => [claudeSpelling(dir), dir]))].map(scriptCommand);
   return {
     tools: ['Bash'],
-    allowed: commands.map((c) => `Bash(${c}*)`),
+    allowed: accepted.map((c) => `Bash(${c}*)`),
     // Why: sympy can run Python code from a formula, so a formula in uploaded material must not reach
     // the parents' files or the internet.
     sandbox: {

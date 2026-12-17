@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs';
 
 import type { AgentAccess, AppToolAccess } from '../../../application/abstractions/IAgent.ts';
 import type { MathPython } from '../../setup/tools.ts';
+import { scriptSkills, skillStoreDir } from '../skillStore.ts';
 import { mathShell } from './mathShell.ts';
-import { pluginDir, scriptSkills } from './plugin.ts';
 
 let mathPython: MathPython | null = null;
 export function setMathPython(python: MathPython | null): void {
@@ -83,10 +83,10 @@ export function commonArgs(
   python: MathPython | null = mathPython,
   scripts = true,
 ): string[] {
-  const plugin = pluginDir();
+  const store = skillStoreDir();
   const web = guardWeb(tools, allowed);
   guardFiles(allowed);
-  let shell = scripts && tools.includes('Skill') && !web ? mathShell(python, scriptSkills(), plugin, folder) : null;
+  let shell = scripts && tools.includes('Skill') && !web ? mathShell(python, scriptSkills(), store, folder) : null;
   // Why: without a scratch folder (disk full …) the job runs without the scripts instead of failing.
   if (shell)
     try {
@@ -109,7 +109,7 @@ export function commonArgs(
     'project',
     '--settings',
     JSON.stringify({ disableAllHooks: true, ...(shell ? { sandbox: shell.sandbox, env: shell.env } : {}) }),
-    ...(plugin ? ['--plugin-dir', plugin, '--add-dir', plugin] : []),
+    ...(store ? ['--add-dir', store] : []),
     ...(shell ? ['--add-dir', shell.scratch] : []),
   ];
 }

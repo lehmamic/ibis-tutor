@@ -155,7 +155,7 @@ test('material and exercises name the maths rule and leave time for its checks',
   await work.readMaterial(kid, job({ kind: 'material' }), material(['page.jpg']), listener);
   await work.makeExercises(kid, exercises(), listener);
   for (const task of asked) {
-    assert.match(task.instructions, /ibis:solve-math-rigorously.*check/);
+    assert.match(task.instructions, /solve-math-rigorously.*check/);
     assert.equal(task.timeLimitMs, 300_000);
   }
 });
@@ -208,7 +208,7 @@ test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 sec
     ['sheetDiagnosis', { skills: true, skillScripts: true }, 180_000],
   );
   assert.deepEqual(JSON.parse(call.prompt), { tasks });
-  assert.match(call.instructions, /ibis:worksheet-check.*ibis:solve-math-rigorously/);
+  assert.match(call.instructions, /worksheet-check.*solve-math-rigorously/);
 });
 
 const APP_TOOLS = { url: 'http://127.0.0.1/mcp', token: 'job-token', tools: ['find_representations' as const] };
