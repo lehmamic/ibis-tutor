@@ -247,10 +247,12 @@ const bytes = await fs.readFile(png);
 await mediatorFor('kid').send(ReturnWorksheetCommand, {
   kidId: KID,
   sheetId: sheet.id,
-  file: {
-    name: 'blatt.png',
-    bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-  },
+  files: [
+    {
+      name: 'blatt.png',
+      bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    },
+  ],
 });
 const checkUntil = Date.now() + 240_000;
 let checked = await learning.readWorksheet(KID, sheet.id);
