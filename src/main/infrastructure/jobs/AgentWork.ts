@@ -251,7 +251,12 @@ export class AgentWork implements IAgentWork {
 
   readWorksheet(kidId: string, sheet: SheetToRead, listener: JobListener): Promise<AgentData> {
     return this.#withScripts(kidId, async (appTools) =>
-      parsed(await readScan(kidId, sheet, this.deps.agent, listen(listener), appTools), UNREADABLE_PHOTO),
+      parsed(
+        await readScan(kidId, sheet, this.deps.agent, listen(listener), appTools, (files, pages) =>
+          listener.record({ type: 'files', files, pages }),
+        ),
+        UNREADABLE_PHOTO,
+      ),
     );
   }
 

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
 import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
-import type { SheetCheck } from '../../../domain/worksheets/Worksheet.ts';
+import { checkCount, checkTitle, type SheetCheck, type Worksheet } from '../../../domain/worksheets/Worksheet.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnAndReward } from '../../methods/learnAndReward.ts';
 import { kidId } from '../../schemas.ts';
+import { countSheetTasks } from '../countSheetTasks.ts';
 import { SHEET_ID } from '../sheetSchemas.ts';
 import { stepForSheet } from '../stepForSheet.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
@@ -26,7 +27,8 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
 
   async handle({ kidId, sheetId, answer }: Input): Promise<SheetCheck | null> {
     const sheet = await this.deps.worksheets.load(kidId, sheetId);
-    if (!sheet || sheet.isChecked) return null;
+    if (!sheet) return null;
+    if (sheet.isChecked) return sheet.state.adding?.length ? this.#readAdded(kidId, sheet, answer) : null;
     const items = sheet.read(answer);
     const [book, goals, content] = await Promise.all([
       this.deps.topics.read(kidId),
@@ -76,5 +78,17 @@ export class RecordWorksheetCheckCommandHandler implements RequestHandler<Input,
       examPrepared: !!step && goals.isPrepared(step.goalId, today),
     });
     return count;
+  }
+
+  async #readAdded(kidId: string, sheet: Worksheet, answer: unknown): Promise<SheetCheck> {
+    const { tasks } = sheet.readAdded(answer);
+    const s = sheet.state;
+    await countSheetTasks(this.deps, kidId, sheet, tasks, `${s.id}#added`);
+    const count = checkCount(s.check ?? []);
+    const goals = await this.deps.goals.load(kidId);
+    const step = s.stepId ? goals.step(s.stepId) : undefined;
+    if (step?.state.result?.worksheetId === s.id)
+      step.update({ result: { right: count.right, total: count.total, worksheetId: s.id } }, this.deps.clock.now());
+    return { ...count, title: checkTitle(s.code, count) };
   }
 }

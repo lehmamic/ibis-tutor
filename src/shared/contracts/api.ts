@@ -28,7 +28,7 @@ import type { AgentChange, AgentView, PracticeAmountsChange, SettingsView, Updat
 import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicDetailsView, TopicStatsView } from '../views/topicStats.ts';
-import type { WorksheetListItem, WorksheetRecord } from '../views/worksheets.ts';
+import type { WorksheetListItem, WorksheetRecord, WorksheetResultView } from '../views/worksheets.ts';
 import type {
   Contact,
   ContactRole,
@@ -176,7 +176,19 @@ export type IbisApi = {
     input: { stepId?: string; subjectId?: string; goalId?: string; topicId?: string; wholeSubject?: boolean },
   ) => Promise<Maybe<WorksheetRecord>>;
   listWorksheets: (id: string) => Promise<WorksheetListItem[]>;
-  openWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
+  openWorksheet: (
+    id: string,
+    sheetId: string,
+    what?: { part?: 'sheet' | 'solutions' | 'scan'; page?: number },
+  ) => Promise<Maybe<true>>;
+  removeWorksheet: (id: string, sheetId: string) => Promise<Maybe<true>>;
+  worksheetResult: (id: string, sheetId: string) => Promise<Maybe<WorksheetResultView>>;
+  correctWorksheetReading: (
+    id: string,
+    sheetId: string,
+    n: number,
+    read: string,
+  ) => Promise<Maybe<{ correct: boolean }>>;
   listLessons: (id: string, topicId: string) => Promise<Maybe<LessonListItem[]>>;
   getLesson: (id: string, lessonId: string) => Promise<Maybe<LessonView>>;
   answerLesson: (id: string, lessonId: string, block: number, answer: string) => Promise<Maybe<LessonFeedback>>;
@@ -190,6 +202,11 @@ export type IbisApi = {
   getGlossaryPage: (id: string, subjectId: string) => Promise<Maybe<GlossaryPageView>>;
   printGlossary: (id: string, subjectId: string) => Promise<Maybe<true>>;
   returnWorksheet: (id: string, sheetId: string, files: { name: string; bytes: ArrayBuffer }[]) => Promise<Maybe<true>>;
+  addWorksheetPhotos: (
+    id: string,
+    sheetId: string,
+    files: { name: string; bytes: ArrayBuffer }[],
+  ) => Promise<Maybe<true>>;
   onNews: (listener: (what: string) => void) => () => void;
   addGoal: (
     id: string,

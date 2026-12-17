@@ -88,14 +88,14 @@ test('a sheet is given back once; a checked one or one in the check is an error 
 
 test('a failed check lets the kid give the sheet back again; a checked sheet stays checked', () => {
   const sheet = Worksheet.restore(KID, { ...record(), status: 'returned', scans: ['ws-1-scan.jpg'] });
-  sheet.checkFailed('Das Foto ist unscharf.');
+  assert.deepEqual(sheet.checkFailed('Das Foto ist unscharf.'), { dropped: ['ws-1-scan.jpg'] });
   assert.equal(sheet.state.status, 'created');
   assert.deepEqual(scansOf(sheet.state), []);
   const [event] = sheet.takeEvents();
   assert.equal(event.type, 'WorksheetCheckFailed');
   assert.ok(eventText(event));
   const checked = Worksheet.restore(KID, { ...record(), status: 'checked' });
-  checked.checkFailed('x');
+  assert.deepEqual(checked.checkFailed('x'), { dropped: [] });
   assert.equal(checked.state.status, 'checked');
   assert.deepEqual(checked.takeEvents(), []);
 });
@@ -282,4 +282,110 @@ test('Ibis gets at most five mistakes in one short sentence', () => {
 test('the check title names the sheet, the count and only unclear items that exist', () => {
   assert.equal(checkTitle('A2B', { right: 3, total: 4, unsure: [] }), 'Blatt A2B: 3 von 4 richtig');
   assert.equal(checkTitle('A2B', { right: 3, total: 4, unsure: [5] }), 'Blatt A2B: 3 von 4 richtig, 1 unklar');
+});
+
+const checked = (over: Partial<WorksheetRecord> = {}) => {
+  const sheet = Worksheet.restore(KID, { ...record(), status: 'returned', scans: ['ws-1-scan.jpg'], ...over });
+  const items = sheet.read({
+    items: [
+      { n: 1, read: 'mot1' },
+      { n: 2, read: 'x' },
+    ],
+  });
+  sheet.recordCheck(items, 'session.json');
+  sheet.takeEvents();
+  return sheet;
+};
+
+test('a task number Claude found on no photo is missing, not just unsure', () => {
+  const sheet = Worksheet.restore(KID, { ...record(), status: 'returned' });
+  const items = sheet.read({
+    items: [
+      { n: 1, read: 'mot1' },
+      { n: 2, read: '?', unsure: true },
+    ],
+  });
+  assert.deepEqual(
+    items.map((i) => [i.n, i.correct, i.missing]),
+    [
+      [1, true, undefined],
+      [2, null, undefined],
+      [3, null, true],
+      [4, null, true],
+    ],
+  );
+});
+
+test('a sheet is marked printed once and cannot be removed while Ibis reads it', () => {
+  const sheet = Worksheet.create(KID, record());
+  sheet.markPrinted('2026-12-08T10:00:00.000Z');
+  sheet.markPrinted('2026-12-09T10:00:00.000Z');
+  assert.equal(sheet.state.printedAt, '2026-12-08T10:00:00.000Z');
+  sheet.ensureRemovable();
+  sheet.giveBack(['ws-1-scan.jpg']);
+  assert.throws(() => sheet.ensureRemovable(), KidError);
+});
+
+test('added pages are read only for missing tasks and keep what was judged before', () => {
+  const sheet = checked();
+  assert.deepEqual(sheet.missingTasks, [3, 4]);
+  sheet.addPages(['ws-1-scan-2.jpg']);
+  assert.throws(() => sheet.ensureRemovable(), KidError);
+  const { items, tasks } = sheet.readAdded({
+    items: [
+      { n: 1, read: 'anders' },
+      { n: 3, read: 'mot3' },
+    ],
+  });
+  assert.deepEqual(
+    items.map((i) => [i.n, i.correct]),
+    [[3, true]],
+  );
+  assert.deepEqual(
+    tasks.map((t) => t.n),
+    [3],
+  );
+  const s = sheet.state;
+  assert.deepEqual(
+    [s.check![0].read, s.adding, s.scans, sheet.missingTasks],
+    ['mot1', undefined, ['ws-1-scan.jpg', 'ws-1-scan-2.jpg'], [4]],
+  );
+  const [event] = sheet.takeEvents();
+  assert.deepEqual([event.type, (event as { added?: true }).added], ['WorksheetChecked', true]);
+  assert.ok(eventText(event));
+});
+
+test('added pages need missing tasks, and a failed read drops only the added photos', () => {
+  const sheet = checked();
+  assert.throws(() => sheet.readAdded({ items: [] }), /No added photos/);
+  sheet.addPages(['ws-1-scan-2.jpg']);
+  assert.throws(() => sheet.readAdded({ items: [{ n: 1, read: 'mot1' }] }), KidError);
+  assert.deepEqual(sheet.checkFailed('unscharf'), { dropped: ['ws-1-scan-2.jpg'] });
+  assert.deepEqual(
+    [sheet.state.status, sheet.state.adding, sheet.state.scans],
+    ['checked', undefined, ['ws-1-scan.jpg']],
+  );
+  const full = Worksheet.restore(KID, { ...record(), status: 'returned' });
+  full.recordCheck(full.read({ items: [1, 2, 3, 4].map((n) => ({ n, read: 'mot' + n })) }), 's.json');
+  assert.throws(() => full.addPages(['x.jpg']), /fehlt keine Aufgabe/);
+});
+
+test('the kid types what is on the sheet and the sheet judges it', () => {
+  const sheet = checked();
+  assert.equal(sheet.correctReading(3, ' mot3 ').correct, true);
+  assert.equal(sheet.correctReading(4, 'faux').correct, false);
+  assert.deepEqual(
+    sheet.state.check!.slice(2).map((i) => [i.read, i.correct, i.missing]),
+    [
+      ['mot3', true, undefined],
+      ['faux', false, undefined],
+    ],
+  );
+  assert.throws(() => sheet.correctReading(1, 'mot1'), /schon geprüft/);
+  const events = sheet.takeEvents();
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ['WorksheetReadingCorrected', 'WorksheetReadingCorrected'],
+  );
+  assert.ok(eventText(events[0]));
 });

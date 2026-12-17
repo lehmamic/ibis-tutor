@@ -1570,3 +1570,19 @@ test('v23: the old skill folders go away, the data stays, the backup skips them,
   await MIGRATIONS[22].run({ home, legacyHome: null, log: quiet });
   assert.ok(await exists(path.join(home, 'kids/kim/profile.json')), 'a second run changes nothing');
 });
+
+test('v24: worksheets stay as they are; the version only keeps an older app away from added photos', async () => {
+  const home = await tempDir('v24');
+  const sheetFile = path.join(home, 'kids/kim/worksheets/ws-a.json');
+  await write(path.join(home, 'version.json'), { format: 23, app: '1.0.0-alpha.11', migrations: [] });
+  await write(sheetFile, { id: 'ws-a', code: 'A1', status: 'checked', scans: ['ws-a-scan.jpg'], tasks: [] });
+  const before = await fs.readFile(sheetFile, 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.12', migrations: MIGRATIONS.slice(0, 24), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [23, 24]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.equal(await fs.readFile(sheetFile, 'utf8'), before);
+  await MIGRATIONS[23].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(sheetFile, 'utf8'), before, 'a second run changes nothing');
+});

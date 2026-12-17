@@ -41,7 +41,7 @@ export async function listWorksheets(kidId: string): Promise<WorksheetRecord[]> 
   return list.filter((w): w is WorksheetRecord => w !== null).sort((a, b) => b.created.localeCompare(a.created));
 }
 
-type Tracked = { sheet: Worksheet; saved: string | null };
+type Tracked = { sheet: Worksheet; saved: string | null; removed?: true };
 
 export class JsonWorksheetRepository implements IWorksheetRepository {
   readonly #sessions = new Map<string, Map<string, Tracked>>();
@@ -72,6 +72,12 @@ export class JsonWorksheetRepository implements IWorksheetRepository {
     this.#open(sheet.id).set(sheet.state.id, { sheet, saved: null });
   }
 
+  remove(kidId: string, sheetId: string): void {
+    const tracked = this.#open(kidId).get(sheetId);
+    if (!tracked) throw new Error('A worksheet is loaded before it is removed: ' + sheetId);
+    tracked.removed = true;
+  }
+
   read(kidId: string, sheetId: string): Promise<WorksheetRecord | null> {
     return readWorksheet(kidId, sheetId);
   }
@@ -82,8 +88,10 @@ export class JsonWorksheetRepository implements IWorksheetRepository {
 
   // Why the open ones over the files: a rule asked inside a command must see the sheets it added or changed.
   async listOpen(kidId: string): Promise<WorksheetRecord[]> {
-    const open = new Map([...this.#open(kidId).values()].map((t) => [t.sheet.state.id, t.sheet.toFile()]));
-    const onDisk = (await listWorksheets(kidId)).filter((sheet) => !open.has(sheet.id));
+    const tracked = [...this.#open(kidId).values()];
+    const open = new Map(tracked.filter((t) => !t.removed).map((t) => [t.sheet.state.id, t.sheet.toFile()]));
+    const removed = new Set(tracked.filter((t) => t.removed).map((t) => t.sheet.state.id));
+    const onDisk = (await listWorksheets(kidId)).filter((sheet) => !open.has(sheet.id) && !removed.has(sheet.id));
     return [...onDisk, ...open.values()].sort((a, b) => b.created.localeCompare(a.created));
   }
 
@@ -93,6 +101,10 @@ export class JsonWorksheetRepository implements IWorksheetRepository {
 
   async commit(kidId: string): Promise<void> {
     for (const tracked of this.#sessions.get(kidId)?.values() ?? []) {
+      if (tracked.removed) {
+        await fs.rm(worksheetFile(kidId, tracked.sheet.state.id), { force: true });
+        continue;
+      }
       const now = JSON.stringify(tracked.sheet.toFile());
       if (now === tracked.saved) continue;
       await writeWorksheet(kidId, tracked.sheet.toFile());

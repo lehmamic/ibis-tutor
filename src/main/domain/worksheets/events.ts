@@ -25,6 +25,7 @@ export interface WorksheetChecked extends DomainEvent {
   unsure: number[];
   formNotes?: { n: number; note: string }[];
   step?: { id: string; title: string };
+  added?: true;
 }
 
 export interface WorksheetDiagnosed extends DomainEvent {
@@ -34,4 +35,13 @@ export interface WorksheetDiagnosed extends DomainEvent {
   found: { n: number; label: MathLabel }[];
 }
 
-export type WorksheetEvent = WorksheetMade | WorksheetCheckFailed | WorksheetChecked | WorksheetDiagnosed;
+export interface WorksheetReadingCorrected extends DomainEvent {
+  type: 'WorksheetReadingCorrected';
+  sheetId: string;
+  code: string;
+  n: number;
+  correct: boolean;
+}
+
+export type WorksheetEvent =
+  WorksheetMade | WorksheetCheckFailed | WorksheetChecked | WorksheetDiagnosed | WorksheetReadingCorrected;

@@ -195,6 +195,29 @@ test('every job call hands the job signal to the agent, so a cancel stops it, an
   assert.equal(asked[2].timeLimitMs, 300_000);
 });
 
+test('reading a returned sheet first tells the progress which photos it reads, whatever agent reads them', async () => {
+  const kid = 'kim-files';
+  for (const scan of ['ws-1-scan.jpg', 'ws-1-scan-2.png'])
+    await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', scan), 'x');
+  const { work } = agentWork(async () => ({ ok: true, text: '{}' }));
+  const seen: JobActivity[] = [];
+  const listener: JobListener = { signal: new AbortController().signal, record: async (a) => void seen.push(a) };
+  await work.readWorksheet(
+    kid,
+    {
+      checked: false,
+      order: worksheetCheckOrder,
+      sheetId: 'ws-1',
+      code: 'A',
+      title: 'Blatt',
+      scans: ['ws-1-scan.jpg', 'ws-1-scan-2.png'],
+      tasks: [],
+    },
+    listener,
+  );
+  assert.deepEqual(seen[0], { type: 'files', files: ['ws-1-scan.jpg', 'ws-1-scan-2.png'], pages: 2 });
+});
+
 test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 seconds', async () => {
   const { work, asked } = agentWork(async () => ({ ok: true, text: '{"items":[]}' }));
   const { listener } = listening();

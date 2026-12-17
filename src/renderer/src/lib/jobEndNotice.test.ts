@@ -11,11 +11,11 @@ const note = (kidId: string, kind: JobEndNoteView['kind'] = 'material'): JobEndN
   outcome: 'done',
 });
 
-test('a learner sees only their own end notice and goes to the page of the job', () => {
+test('a learner sees only their own end notice and goes to the page of the job, or to the result of a checked sheet', () => {
   const view = { kind: 'learner', learner: 'mia' } as const;
   assert.deepEqual(noticeTarget(view, note('mia')), { page: 'material' });
   assert.deepEqual(noticeTarget(view, note('mia', 'exercises')), { page: 'material' });
-  assert.deepEqual(noticeTarget(view, note('mia', 'worksheet-check')), { page: 'practice' });
+  assert.deepEqual(noticeTarget(view, note('mia', 'worksheet-check')), { sheetOfJob: 'job-1' });
   assert.equal(noticeTarget(view, note('ben')), null);
 });
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { WorksheetListItem } from '../../../../shared/views/worksheets.ts';
 import { sheetContent, sheetTopic } from '../../../domain/worksheets/sheetTopic.ts';
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
-import { checkCount, isOpenSheet } from '../../../domain/worksheets/Worksheet.ts';
+import { checkCount, isOpenSheet, isReadingSheet, missingTasksOf } from '../../../domain/worksheets/Worksheet.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId } from '../../schemas.ts';
 import type { WorksheetDeps } from '../WorksheetDeps.ts';
@@ -34,6 +34,8 @@ export class ListWorksheetsQueryHandler implements RequestHandler<Input, Workshe
         ...(current ? { currentTopicId: current.id } : {}),
         free: !sheet.goalId && !current,
         open: isOpenSheet(sheet),
+        reading: isReadingSheet(sheet),
+        missing: missingTasksOf(sheet),
         ...(sheet.status === 'checked' && sheet.check ? { score: scoreOf(sheet.check) } : {}),
       };
     });

@@ -21,5 +21,6 @@
   "020-references.ts": "9d94aef393cafe945c5bf8ddb0272adad04a9a92630bcfd80c0b577c5ca44ff7",
   "021-agents.ts": "d4f721b9a2150efe1768dac63b225b8bb481a8ce281ec4da002b6d323b8f8f08",
   "022-own-avatars.ts": "edb3656f434fbd68ae1744282499e1e67bd1adc3b0e62bba6b669ddee4983cb7",
-  "023-skill-store.ts": "b1658d10eeaebfc380b08473d3d5675d65a06d2760e46e8f3187242c825ea8e6"
+  "023-skill-store.ts": "b1658d10eeaebfc380b08473d3d5675d65a06d2760e46e8f3187242c825ea8e6",
+  "024-worksheet-folder.ts": "affba98aacf8fc3fce10d31580d646b2ff7b9fc83efcd8de0bc1d78ec56a4e24"
 }

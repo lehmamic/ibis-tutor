@@ -786,7 +786,7 @@ export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
   'infrastructure/electron/appMenu.ts': 'labels of the native menu',
   'infrastructure/electron/ElectronShell.ts': 'the button label of the native folder dialog',
   'infrastructure/worksheets/worksheetHtml.ts':
-    'print labels of the worksheet the view does not choose (Name, Datum, Lösungen)',
+    'print labels of the worksheet the view does not choose (Name, Datum, Code, Lösungsblatt)',
   'infrastructure/setup/tools.ts': 'follow-up CA 26: the setup steps and their messages move to the application',
   'infrastructure/setup/toolsEngine.ts': 'follow-up CA 26: the text of the setup terminal window',
   'infrastructure/updates/updates.ts': 'follow-up CA 26: the update messages move to the application',

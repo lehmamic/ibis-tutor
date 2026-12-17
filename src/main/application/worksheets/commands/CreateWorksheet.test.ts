@@ -29,13 +29,23 @@ test('the PDF is written and opened only after the sheet is saved', async () => 
     seen.push('opened');
   };
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, stepId: 's-1' });
-  assert.deepEqual([seen, ws.files.pdfs], [['pdf written', 'opened'], [sheet.id]]);
+  assert.deepEqual(
+    [seen, ws.files.pdfs],
+    [
+      ['pdf written', 'opened'],
+      [sheet.id, sheet.id + '-solutions'],
+    ],
+  );
   w.jobs.commit = async () => {
     throw new Error('disk full');
   };
   seen.length = 0;
   await assert.rejects(mediator.send(CreateWorksheetCommand, { kidId: KID, stepId: 's-1' }), /disk full/);
-  assert.deepEqual([seen, ws.files.pdfs], [[], [sheet.id]], 'a failed save writes no PDF and opens nothing');
+  assert.deepEqual(
+    [seen, ws.files.pdfs],
+    [[], [sheet.id, sheet.id + '-solutions']],
+    'a failed save writes no PDF and opens nothing',
+  );
 });
 
 test('a free sheet on one topic in Halten holds only tasks of this topic', async () => {

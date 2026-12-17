@@ -1,11 +1,19 @@
 import type { IAfterCommit } from '../../src/main/application/abstractions/IAfterCommit.ts';
 import type { IUnitOfWorkParticipant } from '../../src/main/application/abstractions/IUnitOfWork.ts';
-import type { IWorksheetFiles } from '../../src/main/application/abstractions/IWorksheetFiles.ts';
+import {
+  type IWorksheetFiles,
+  SHEET_PARTS,
+  type SheetPart,
+} from '../../src/main/application/abstractions/IWorksheetFiles.ts';
 import type { IWorksheetRepository } from '../../src/main/application/abstractions/IWorksheetRepository.ts';
 import { AfterCommitQueue } from '../../src/main/application/behaviors/AfterCommitQueue.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { StartQueuedJob } from '../../src/main/application/jobs/eventHandlers/StartQueuedJob.ts';
+import {
+  AddWorksheetPhotosCommand,
+  AddWorksheetPhotosCommandHandler,
+} from '../../src/main/application/worksheets/commands/AddWorksheetPhotos.ts';
 import {
   ClarifyWorksheetItemCommand,
   ClarifyWorksheetItemCommandHandler,
@@ -15,9 +23,21 @@ import {
   ComposeWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/ComposeWorksheet.ts';
 import {
+  CorrectWorksheetReadingCommand,
+  CorrectWorksheetReadingCommandHandler,
+} from '../../src/main/application/worksheets/commands/CorrectWorksheetReading.ts';
+import {
   CreateWorksheetCommand,
   CreateWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/CreateWorksheet.ts';
+import {
+  FailWorksheetCheckCommand,
+  FailWorksheetCheckCommandHandler,
+} from '../../src/main/application/worksheets/commands/FailWorksheetCheck.ts';
+import {
+  OpenWorksheetCommand,
+  OpenWorksheetCommandHandler,
+} from '../../src/main/application/worksheets/commands/OpenWorksheet.ts';
 import {
   RecordSheetDiagnosisCommand,
   RecordSheetDiagnosisCommandHandler,
@@ -26,6 +46,10 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
+import {
+  RemoveWorksheetCommand,
+  RemoveWorksheetCommandHandler,
+} from '../../src/main/application/worksheets/commands/RemoveWorksheet.ts';
 import {
   ReturnWorksheetCommand,
   ReturnWorksheetCommandHandler,
@@ -38,6 +62,10 @@ import {
   GetWorksheetCheckPromptQuery,
   GetWorksheetCheckPromptQueryHandler,
 } from '../../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts';
+import {
+  GetWorksheetResultQuery,
+  GetWorksheetResultQueryHandler,
+} from '../../src/main/application/worksheets/queries/GetWorksheetResult.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { Task } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
@@ -55,9 +83,15 @@ const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export class InMemoryWorksheetRepository implements IWorksheetRepository {
   readonly files = new Map<string, WorksheetRecord>();
   readonly #open = new Map<string, Map<string, Worksheet>>();
+  readonly #removed = new Map<string, Set<string>>();
 
   begin(kidId: string): void {
     this.#open.set(kidId, new Map());
+    this.#removed.set(kidId, new Set());
+  }
+
+  remove(kidId: string, sheetId: string): void {
+    this.#removed.get(kidId)!.add(sheetId);
   }
 
   async load(kidId: string, sheetId: string): Promise<Worksheet | null> {
@@ -93,21 +127,25 @@ export class InMemoryWorksheetRepository implements IWorksheetRepository {
   }
 
   async commit(kidId: string): Promise<void> {
-    for (const sheet of this.#open.get(kidId)?.values() ?? []) this.files.set(sheet.state.id, copy(sheet.toFile()));
+    const removed = this.#removed.get(kidId) ?? new Set();
+    for (const sheet of this.#open.get(kidId)?.values() ?? [])
+      if (!removed.has(sheet.state.id)) this.files.set(sheet.state.id, copy(sheet.toFile()));
+    for (const id of removed) this.files.delete(id);
   }
 
   end(kidId: string): void {
     this.#open.delete(kidId);
+    this.#removed.delete(kidId);
   }
 }
 
 export class InMemoryWorksheetFiles implements IWorksheetFiles, IUnitOfWorkParticipant {
   readonly pdfs: string[] = [];
   readonly scans: string[] = [];
-  readonly #open = new Map<string, { pdfs: string[]; scans: string[] }>();
+  readonly #open = new Map<string, { pdfs: string[]; scans: string[]; removed: string[] }>();
 
   begin(kidId: string): void {
-    this.#open.set(kidId, { pdfs: [], scans: [] });
+    this.#open.set(kidId, { pdfs: [], scans: [], removed: [] });
   }
 
   #pending(kidId: string) {
@@ -116,12 +154,38 @@ export class InMemoryWorksheetFiles implements IWorksheetFiles, IUnitOfWorkParti
     return open;
   }
 
-  async addPdf(kidId: string, sheet: WorksheetRecord): Promise<void> {
-    this.#pending(kidId).pdfs.push(sheet.id);
+  async addPdf(
+    kidId: string,
+    sheet: WorksheetRecord,
+    _view: unknown,
+    parts: readonly SheetPart[] = SHEET_PARTS,
+  ): Promise<void> {
+    for (const part of parts) this.#pending(kidId).pdfs.push(this.pdfPath(kidId, sheet.id, part).slice(0, -4));
   }
 
-  pdfPath(_kidId: string, sheetId: string): string {
-    return sheetId + '.pdf';
+  pdfPath(_kidId: string, sheetId: string, part: SheetPart = 'sheet'): string {
+    return sheetId + (part === 'solutions' ? '-solutions' : '') + '.pdf';
+  }
+
+  async hasPdf(kidId: string, sheetId: string, part: SheetPart): Promise<boolean> {
+    return this.pdfs.includes(this.pdfPath(kidId, sheetId, part).slice(0, -4));
+  }
+
+  scanPath(_kidId: string, scan: string): string {
+    return 'worksheets/' + scan;
+  }
+
+  async scanPicture(_kidId: string, scan: string): Promise<string | null> {
+    return this.scans.includes(scan) && /\.(jpe?g|png)$/.test(scan) ? 'data:image/png;base64,AAAA' : null;
+  }
+
+  removeScans(kidId: string, scans: readonly string[]): void {
+    this.#pending(kidId).removed.push(...scans);
+  }
+
+  removeAll(kidId: string, sheet: WorksheetRecord): void {
+    const pdfs = SHEET_PARTS.map((part) => this.pdfPath(kidId, sheet.id, part).slice(0, -4));
+    this.#pending(kidId).removed.push(...pdfs, ...(sheet.scans ?? []));
   }
 
   addScan(kidId: string, sheetId: string, page: number, upload: { name: string }): string {
@@ -139,6 +203,8 @@ export class InMemoryWorksheetFiles implements IWorksheetFiles, IUnitOfWorkParti
     const open = this.#pending(kidId);
     this.pdfs.push(...open.pdfs.splice(0));
     this.scans.push(...open.scans.splice(0));
+    for (const gone of open.removed.splice(0))
+      for (const list of [this.pdfs, this.scans]) if (list.includes(gone)) list.splice(list.indexOf(gone), 1);
   }
 
   end(kidId: string): void {
@@ -231,6 +297,12 @@ export function worksheetMediator() {
       register(GetSheetDiagnosisPromptQuery, new GetSheetDiagnosisPromptQueryHandler(ws.worksheetDeps)),
       register(ClarifyWorksheetItemCommand, new ClarifyWorksheetItemCommandHandler(ws.worksheetDeps)),
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(ws.worksheetDeps)),
+      register(AddWorksheetPhotosCommand, new AddWorksheetPhotosCommandHandler(ws.worksheetDeps)),
+      register(RemoveWorksheetCommand, new RemoveWorksheetCommandHandler(ws.worksheetDeps)),
+      register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(ws.worksheetDeps)),
+      register(GetWorksheetResultQuery, new GetWorksheetResultQueryHandler(ws.worksheetDeps)),
+      register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(ws.worksheetDeps)),
+      register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
     ],
     standardBehaviors({
       conversations: LIVE_CONVERSATIONS,
@@ -332,3 +404,26 @@ export const MATH_READ = {
     { n: 4, read: '55' },
   ],
 };
+
+type SheetMediator = ReturnType<typeof worksheetMediator>;
+
+// Why the first half only: the other tasks are on a "forgotten page" and stay missing.
+export async function checkedWithMissing({ w, mediator }: Pick<SheetMediator, 'w' | 'mediator'>) {
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, goalId: 'g-1' });
+  await mediator.send(ReturnWorksheetCommand, {
+    kidId: KID,
+    sheetId: sheet.id,
+    files: [{ name: 'seite1.jpg', bytes: new ArrayBuffer(4) }],
+  });
+  const half = Math.ceil(sheet.tasks.length / 2);
+  const answer = photoAnswer(
+    sheet,
+    sheet.tasks.slice(0, half).map((_, i) => i !== 0),
+  );
+  const actor = w.actor.actor;
+  w.actor.actor = 'app';
+  const count = await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: sheet.id, answer });
+  w.actor.actor = actor;
+  const missing = sheet.tasks.map((_, i) => i + 1).filter((n) => n > half);
+  return { sheet, count: count!, missing };
+}

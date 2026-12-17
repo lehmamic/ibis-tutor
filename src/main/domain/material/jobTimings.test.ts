@@ -30,6 +30,15 @@ test('without enough past jobs the expectation is a fixed range that grows with 
   assert.equal(slowAfterMs(one), 6 * MINUTE);
 });
 
+test('a returned sheet with more photos is expected to take longer, also from past checks', () => {
+  const one = expectedDuration('worksheet-check', 1, []);
+  const three = expectedDuration('worksheet-check', 3, []);
+  assert.deepEqual(one, { lowMs: MINUTE, highMs: 2 * MINUTE });
+  assert.deepEqual(three, { lowMs: 2 * MINUTE, highMs: 4 * MINUTE });
+  const past = [1, 2, 3].map((n) => timing({ kind: 'worksheet-check', outcome: 'checked', totalMs: MINUTE }, n));
+  assert.ok(expectedDuration('worksheet-check', 2, past).lowMs >= 2 * MINUTE - 1);
+});
+
 test('with past jobs the expectation comes from their duration per page, only from finished ones of the kind', () => {
   const past = [
     timing({ totalMs: 2 * MINUTE }, 1),

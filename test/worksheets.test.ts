@@ -12,7 +12,7 @@ import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 await useTempIbisHome('ibis-sheets-');
 const storage = await import('../src/main/infrastructure/persistence/storage.ts');
 const sheets = await import('./fakes/sheets.ts');
-const { worksheetHtml } = await import('../src/main/infrastructure/worksheets/worksheetHtml.ts');
+const { sheetHtml } = await import('../src/main/infrastructure/worksheets/worksheetHtml.ts');
 const { worksheetView } = await import('../src/main/application/worksheets/worksheetView.ts');
 
 const KID = 'kim-sheets';
@@ -183,7 +183,7 @@ test('codes stay unique', async () => {
 });
 
 test('a practice test sheet has no hints and shows the time', () => {
-  const html = worksheetHtml(
+  const html = sheetHtml(
     worksheetView(
       { title: 'Probe', code: 'ABC', test: true, tasks: [task(1), task(2), task(3), task(4)] },
       { subjectName: 'Mathe', minutes: 20 },
@@ -197,7 +197,7 @@ test('a practice test sheet has no hints and shows the time', () => {
 
 test('a task without a figure prints its crop from the sheet, and only a PNG data URL', () => {
   const html = (url: string) =>
-    worksheetHtml(
+    sheetHtml(
       worksheetView(
         { title: 'Blatt', code: 'ABC', test: false, tasks: [task(1, { original: 'job-1-0.png' })] },
         {
@@ -477,9 +477,10 @@ test('the task sheet, the solution sheet and the photo check show the answers of
   const sheet = await sheetWithTasks();
   const order = sheet.tasks[3].choices!;
   assert.deepEqual([...order].sort(), ['ma', 'mes', 'mon']);
-  const html = prints.at(-1)!;
+  const [html, solutions] = prints.slice(-2);
   assert.ok(html.includes(`<div class="choices">${order.map((c) => `<span>${c}</span>`).join('')}</div>`));
-  assert.match(html, /<li><b>4\.<\/b> mes<\/li>/);
+  assert.match(solutions, /<li><b>4\.<\/b> mes<\/li>/);
+  assert.doesNotMatch(html, /<li><b>4\.<\/b> mes<\/li>/);
   sheet.scans = [sheet.id + '-scan.jpg', sheet.id + '-scan-2.jpg'];
   await fs.mkdir(path.join(storage.kidFolder(KID), 'worksheets'), { recursive: true });
   for (const scan of sheet.scans) await fs.writeFile(path.join(storage.kidFolder(KID), 'worksheets', scan), 'jpg');

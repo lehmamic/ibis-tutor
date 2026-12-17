@@ -55,10 +55,12 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
+import { SheetFolder } from '../components/worksheets/SheetFolder.tsx';
+import { subjectFolder } from '../lib/sheetState.ts';
 import { askParents, goTo, ibis, useAdults, useKid } from '../store.tsx';
 import { useTopicStats } from '../topicStats.ts';
 import { PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
-import { GoalCard, WorksheetRow } from './Plan.tsx';
+import { GoalCard } from './Plan.tsx';
 import {
   GlossarySheet,
   MissionSheet,
@@ -259,7 +261,10 @@ function SubjectPage({ subject }: { subject: Subject }) {
   const earlier = own
     .filter((t) => !stats.isCurrent(t))
     .sort((a, b) => stats.lastActive(b).localeCompare(stats.lastActive(a)));
-  const sheets = worksheets.filter((w) => w.subject === subject.id && w.free);
+  const folder = subjectFolder(
+    worksheets.filter((w) => w.subject === subject.id),
+    own,
+  );
   const n = countOf(subject.id);
   const makeSheet = async () => {
     setMaking(true);
@@ -332,7 +337,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
 
       <Sheet>
         <Spread>
-          <h2>Gemischtes Arbeitsblatt</h2>
+          <h2>Mappe</h2>
           <Button
             $variant="ghost"
             $small
@@ -342,15 +347,16 @@ function SubjectPage({ subject }: { subject: Subject }) {
             <Icon of={Printer} size={16} /> {making ? 'Wird erstellt …' : 'Neues Blatt'}
           </Button>
         </Spread>
-        <Muted $small>Aufgaben aus dem ganzen Fach. Ein Blatt zu einem Thema machst du auf der Seite des Themas.</Muted>
+        <Muted $small>
+          Alle Blätter des Fachs. «Neues Blatt» mischt Aufgaben aus dem ganzen Fach; ein Blatt zu einem Thema machst du
+          auf der Seite des Themas.
+        </Muted>
         {sheetError && (
           <ErrorText role="alert">
             <Icon of={TriangleAlert} size={14} /> {sheetError}
           </ErrorText>
         )}
-        {sheets.map((w) => (
-          <WorksheetRow key={w.id} id={w.id} />
-        ))}
+        <SheetFolder groups={folder} empty="Noch kein Blatt in diesem Fach." />
       </Sheet>
       {adding && <TopicNameDialog subject={subject} onClose={() => setAdding(false)} />}
     </Stack>
@@ -734,14 +740,11 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
             <GoalCard key={g.id} goal={g} readiness={readiness[g.id]} />
           ))}
           <Sheet>
-            <h2>Arbeitsblätter</h2>
-            {sheets.length ? (
-              sheets.map((w) => <WorksheetRow key={w.id} id={w.id} compact />)
-            ) : (
-              <Muted $small>
-                Noch kein Blatt zu diesem Thema. «Arbeitsblatt» oben macht eines nur aus «{topic.name}».
-              </Muted>
-            )}
+            <h2>Mappe</h2>
+            <SheetFolder
+              groups={[{ key: topic.id, sheets }]}
+              empty={`Noch kein Blatt zu diesem Thema. «Arbeitsblatt» oben macht eines nur aus «${topic.name}».`}
+            />
           </Sheet>
         </Stack>
       </TodayColumns>

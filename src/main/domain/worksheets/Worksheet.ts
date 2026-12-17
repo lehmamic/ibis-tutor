@@ -9,7 +9,13 @@ import { ANSWER_LENGTH, checkTaskAnswer } from '../practice/checkTaskAnswer.ts';
 import { cleanDiagnosis, labelText } from '../practice/mathLabels.ts';
 import type { Diagnosis } from '../practice/types.ts';
 import { answerStars } from '../progress/rewards.ts';
-import type { WorksheetChecked, WorksheetCheckFailed, WorksheetDiagnosed, WorksheetMade } from './events.ts';
+import type {
+  WorksheetChecked,
+  WorksheetCheckFailed,
+  WorksheetDiagnosed,
+  WorksheetMade,
+  WorksheetReadingCorrected,
+} from './events.ts';
 import type { WorksheetItemResult, WorksheetRecord } from './types.ts';
 
 export const SHEET_TASKS = { min: 4, max: 60 } as const;
@@ -20,6 +26,7 @@ export const WORK_LENGTH = 300;
 export const TOLD_MISTAKES = 5;
 export const SHEET_FOCUS = { items: 10, length: 60 } as const;
 export const SHEET_PHOTOS = 4;
+export const SHEET_SCANS_MAX = 2 * SHEET_PHOTOS;
 
 export const scansOf = (sheet: Pick<WorksheetRecord, 'scans'>): string[] =>
   Array.isArray(sheet.scans) ? sheet.scans.filter((s) => typeof s === 'string' && s) : [];
@@ -103,6 +110,12 @@ function clipped(sheet: Omit<WorksheetRecord, 'status'>): Omit<WorksheetRecord, 
 
 export const isOpenSheet = (sheet: { status: string }): boolean => sheet.status !== 'checked';
 
+export const isReadingSheet = (sheet: Pick<WorksheetRecord, 'status' | 'adding'>): boolean =>
+  sheet.status === 'returned' || !!sheet.adding?.length;
+
+export const missingTasksOf = (sheet: Pick<WorksheetRecord, 'status' | 'check'>): number[] =>
+  sheet.status === 'checked' ? (sheet.check ?? []).filter((i) => i.missing).map((i) => i.n) : [];
+
 export class Worksheet extends Entity {
   #sheet: WorksheetRecord;
 
@@ -156,43 +169,111 @@ export class Worksheet extends Entity {
   // Why: Claude's answer is never trusted blindly; what it was not sure about stays unsure (null) and Ibis asks.
   read(answer: unknown): WorksheetItemResult[] {
     const sheet = this.#sheet;
+    const out = this.#readItems(answer, () => true);
+    if (!out.size)
+      throw new KidError(
+        'Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.',
+      );
+    // Why not dropped: a task number Claude found on no photo is missing; the kid can add a photo or type it.
+    for (let n = 1; n <= sheet.tasks.length; n++)
+      if (!out.has(n)) out.set(n, { n, read: '', correct: null, missing: true });
+    return [...out.values()].sort((x, y) => x.n - y.n);
+  }
+
+  #readItems(answer: unknown, wanted: (n: number) => boolean): Map<number, WorksheetItemResult> {
+    const sheet = this.#sheet;
     const a = (answer && typeof answer === 'object' ? answer : {}) as { code?: unknown; items?: unknown };
     if (a.code && String(a.code).trim().toUpperCase() !== sheet.code)
       throw new KidError(`Das Foto passt nicht zu Blatt ${sheet.code}.`);
     const out = new Map<number, WorksheetItemResult>();
     for (const raw of Array.isArray(a.items) ? a.items : []) {
       const n = Number((raw as { n?: unknown })?.n);
-      if (!Number.isInteger(n) || n < 1 || n > sheet.tasks.length || out.has(n)) continue;
+      if (!Number.isInteger(n) || n < 1 || n > sheet.tasks.length || out.has(n) || !wanted(n)) continue;
       const read = readText((raw as { read?: unknown }).read, sheet.tasks[n - 1]);
       const seen = { n, read, ...workOf(raw) };
       const unsure = (raw as { unsure?: unknown }).unsure === true;
-      if (unsure) {
-        out.set(n, { ...seen, correct: null });
-        continue;
-      }
-      if (!read) {
-        out.set(n, { ...seen, correct: false, tag: 'leer' });
-        continue;
-      }
-      const r = judge(sheet.tasks[n - 1], read);
-      out.set(n, { ...seen, correct: r.ok, ...(r.tag ? { tag: r.tag } : {}), ...(r.note ? { note: r.note } : {}) });
+      out.set(n, unsure ? { ...seen, correct: null } : { ...seen, ...this.#verdict(n, read) });
     }
-    if (!out.size)
-      throw new KidError(
-        'Auf dem Foto konnte Ibis keine Antworten lesen. Mach bitte ein schärferes Foto vom ganzen Blatt.',
-      );
-    // Why not dropped: Ibis asks the kid about a task number Claude did not report.
-    for (let n = 1; n <= sheet.tasks.length; n++) if (!out.has(n)) out.set(n, { n, read: '', correct: null });
-    return [...out.values()].sort((x, y) => x.n - y.n);
+    return out;
   }
 
-  checkFailed(error: string): void {
+  #verdict(n: number, read: string): Pick<WorksheetItemResult, 'correct' | 'tag' | 'note'> {
+    if (!read) return { correct: false, tag: 'leer' };
+    const r = judge(this.#sheet.tasks[n - 1], read);
+    return { correct: r.ok, ...(r.tag ? { tag: r.tag } : {}), ...(r.note ? { note: r.note } : {}) };
+  }
+
+  get missingTasks(): number[] {
+    return missingTasksOf(this.#sheet);
+  }
+
+  get isReading(): boolean {
+    return isReadingSheet(this.#sheet);
+  }
+
+  markPrinted(now: string): void {
+    this.#sheet.printedAt ??= now;
+  }
+
+  ensureRemovable(): void {
+    if (this.isReading) throw new KidError('Ibis liest dieses Blatt gerade. Entfernen geht, sobald es fertig ist.');
+  }
+
+  addPages(scans: readonly string[]): void {
     const s = this.#sheet;
-    if (s.status === 'checked') return;
-    s.status = 'created';
-    delete s.scans;
+    if (s.status !== 'checked') throw new KidError('Fotos nachreichen geht erst, wenn das Blatt geprüft ist.');
+    if (s.adding?.length) throw new KidError('Ibis liest die nachgereichten Fotos gerade.');
+    if (!this.missingTasks.length) throw new KidError('Auf diesem Blatt fehlt keine Aufgabe.');
+    const all = [...scansOf(s), ...scans];
+    if (!scans.length || all.length > SHEET_SCANS_MAX)
+      throw new KidError(`Ein Blatt hat höchstens ${SHEET_SCANS_MAX} Fotos.`);
+    s.scans = all;
+    s.adding = [...scans];
+  }
+
+  // Why only missing tasks: what was read and counted before stays, so nothing counts twice.
+  readAdded(answer: unknown): { items: WorksheetItemResult[]; tasks: SessionTask[] } {
+    const s = this.#sheet;
+    if (s.status !== 'checked' || !s.adding?.length) throw new Error('No added photos to read: ' + s.id);
+    const missing = new Set(this.missingTasks);
+    const found = this.#readItems(answer, (n) => missing.has(n));
+    if (!found.size)
+      throw new KidError('Auf den neuen Fotos fand Ibis keine der fehlenden Aufgaben. Ist es die richtige Seite?');
+    s.check = (s.check ?? []).map((item) => found.get(item.n) ?? item);
+    delete s.adding;
+    const items = [...found.values()].sort((x, y) => x.n - y.n);
+    const tasks = items.filter((i) => i.correct !== null).map((i) => this.#sessionTask(i.n, !!i.correct, i.tag));
+    const { right, total, unsure } = checkCount(s.check);
+    const event: WorksheetChecked = {
+      type: 'WorksheetChecked',
+      sheetId: s.id,
+      code: s.code,
+      right,
+      total,
+      unsure,
+      added: true,
+    };
+    this.raise(event);
+    return { items, tasks };
+  }
+
+  checkFailed(error: string): { dropped: string[] } {
+    const s = this.#sheet;
+    let dropped: string[];
+    if (s.status === 'checked') {
+      if (!s.adding?.length) return { dropped: [] };
+      const added = new Set(s.adding);
+      dropped = [...s.adding];
+      s.scans = scansOf(s).filter((scan) => !added.has(scan));
+      delete s.adding;
+    } else {
+      dropped = scansOf(s);
+      s.status = 'created';
+      delete s.scans;
+    }
     const event: WorksheetCheckFailed = { type: 'WorksheetCheckFailed', sheetId: s.id, code: s.code, error };
     this.raise(event);
+    return { dropped };
   }
 
   doesStep(step: { id: string; goalId?: string }): void {
@@ -269,7 +350,30 @@ export class Worksheet extends Entity {
     const item = s.check?.find((i) => i.n === n);
     if (!item || item.correct !== null) throw new Error(`Task ${n} is not unsure.`);
     item.correct = correct;
+    delete item.missing;
     return this.#sessionTask(n, correct);
+  }
+
+  // Why the app judges: the kid types what is on the sheet, never its own verdict.
+  correctReading(n: number, typed: string): SessionTask {
+    const s = this.#sheet;
+    if (s.status !== 'checked') throw new Error('Unknown or unchecked worksheet: ' + s.id);
+    const item = s.check?.find((i) => i.n === n);
+    if (!item || item.correct !== null) throw new KidError(`Aufgabe ${n} ist schon geprüft.`);
+    const read = readText(typed, s.tasks[n - 1]);
+    if (!read) throw new KidError('Schreib, was auf deinem Blatt steht.');
+    const verdict = this.#verdict(n, read);
+    delete item.missing;
+    Object.assign(item, { read }, verdict);
+    const event: WorksheetReadingCorrected = {
+      type: 'WorksheetReadingCorrected',
+      sheetId: s.id,
+      code: s.code,
+      n,
+      correct: !!verdict.correct,
+    };
+    this.raise(event);
+    return this.#sessionTask(n, !!verdict.correct, verdict.tag);
   }
 
   #sessionTask(n: number, correct: boolean, tag?: string): SessionTask {

@@ -9,6 +9,7 @@ export type WorksheetItemResult = {
   note?: string;
   work?: string;
   diagnosis?: Diagnosis;
+  missing?: true;
 };
 
 // Why the tasks are saved: a photo of the filled-in sheet is checked against exactly the printed tasks.
@@ -26,6 +27,8 @@ export type WorksheetRecord = {
   created: string;
   status: 'created' | 'returned' | 'checked';
   scans?: string[];
+  printedAt?: string;
+  adding?: string[];
   check?: WorksheetItemResult[];
   diagnosed?: true;
   sessionFile?: string;
@@ -38,5 +41,38 @@ export type WorksheetListItem = WorksheetRecord & {
   currentTopicId?: string;
   free: boolean;
   open: boolean;
+  reading: boolean;
+  missing: number[];
   score?: WorksheetScore;
+};
+
+export type SheetItemState = 'right' | 'wrong' | 'unsure' | 'missing';
+
+export type WorksheetResultItem = {
+  n: number;
+  question: string;
+  read: string;
+  state: SheetItemState;
+  solution?: string;
+  note?: string;
+  tag?: string;
+  step?: string;
+};
+
+export type WorksheetPhoto = { page: number; picture?: string };
+
+export type WorksheetResultView = {
+  id: string;
+  code: string;
+  title: string;
+  test: boolean;
+  right: number;
+  total: number;
+  unsure: number[];
+  missing: number[];
+  sure: string[];
+  practise: string[];
+  items: WorksheetResultItem[];
+  photos: WorksheetPhoto[];
+  canAddPhotos: boolean;
 };
