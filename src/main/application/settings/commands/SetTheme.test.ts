@@ -22,8 +22,6 @@ function setup() {
       },
       isAdults: () => false,
       mode: () => 'kids',
-      model: () => 'sonnet',
-      modelFixed: false,
       theme: () => 'dark',
       weekStart: () => 1,
       sourceSearch: () => true,

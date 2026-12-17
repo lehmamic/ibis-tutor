@@ -7,13 +7,21 @@ import { KID_AGE } from '../../../../shared/contracts/kids.ts';
 import {
   type AppMode,
   type AppTheme,
-  MODEL_CHOICES,
   type UpdateChannel,
   type WeekStart,
 } from '../../../../shared/contracts/settings.ts';
-import { type AmountsView, type AmountView, type UpdateView } from '../../../../shared/views/settings.ts';
+import {
+  type AgentChange,
+  type AgentEffortView,
+  type AgentView,
+  type AmountsView,
+  type AmountView,
+  type UpdateView,
+} from '../../../../shared/views/settings.ts';
 import { ClaudeSetup } from '../../components/ClaudeSetup.tsx';
 import {
+  ChevronDown,
+  ChevronUp,
   CircleCheck,
   Download,
   FolderOpen,
@@ -66,9 +74,7 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         title="Werkzeuge"
         about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist optional."
       >
-        <ClaudeSetup
-          afterLogin={<ModelSetting model={settings.model} fixed={settings.modelFixed} onChanged={onSettingsChanged} />}
-        />
+        <ClaudeSetup afterLogin={<AgentsSetting />} />
         <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
       </Group>
 
@@ -579,71 +585,168 @@ function NewPasswordForm({
 }
 
 const OTHER = '__other__';
-function ModelSetting({ model, fixed, onChanged }: { model: string; fixed: boolean; onChanged: () => Promise<void> }) {
-  const known = MODEL_CHOICES.some((m) => m.id === model);
-  const [other, setOther] = useState(!known);
-  const [custom, setCustom] = useState(known ? '' : model);
-  const [error, setError] = useState('');
+const EFFORT_LABELS: Record<AgentEffortView, string> = { low: 'Wenig', normal: 'Normal', high: 'Viel' };
+const AUTOMATIC = '__auto__';
 
-  async function save(next: string) {
-    const r = await ibis.setModel(next.trim());
+const changeOf = (a: AgentView): AgentChange => ({
+  id: a.id,
+  enabled: a.enabled,
+  ...(a.savedModel ? { model: a.savedModel } : {}),
+  ...(a.effort ? { effort: a.effort } : {}),
+});
+
+function AgentsSetting() {
+  const [agents, setAgents] = useState<AgentView[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void ibis.agents().then((r) => (failed(r) ? setError(r.error) : setAgents(r)));
+  }, []);
+
+  async function save(next: AgentView[]) {
+    const r = await ibis.setAgents(next.map(changeOf));
     if (failed(r)) return setError(r.error);
     setError('');
-    await onChanged();
+    setAgents(r);
   }
+
+  if (!agents) return error ? <ErrorText role="alert">{error}</ErrorText> : null;
+  const several = agents.length > 1;
+  const replace = (changed: AgentView) => save(agents.map((a) => (a.id === changed.id ? changed : a)));
+  const move = (index: number, step: number) => {
+    const next = [...agents];
+    [next[index], next[index + step]] = [next[index + step], next[index]];
+    return save(next);
+  };
+  return (
+    <>
+      {agents.map((agent, index) => (
+        <AgentSetting
+          key={agent.id}
+          agent={agent}
+          several={several}
+          onChange={replace}
+          onMove={several ? (step) => move(index, step) : undefined}
+          first={index === 0}
+          last={index === agents.length - 1}
+        />
+      ))}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+    </>
+  );
+}
+
+function AgentSetting({
+  agent,
+  several,
+  onChange,
+  onMove,
+  first,
+  last,
+}: {
+  agent: AgentView;
+  several: boolean;
+  onChange: (agent: AgentView) => Promise<void>;
+  onMove?: (step: number) => Promise<void>;
+  first: boolean;
+  last: boolean;
+}) {
+  const fixed = agent.fixedModel !== null;
+  const known = agent.models.some((m) => m.id === agent.model);
+  const [other, setOther] = useState(!known);
+  const [custom, setCustom] = useState(known ? '' : agent.model);
+  const setModel = (model: string) => onChange({ ...agent, savedModel: model.trim() });
 
   return (
     <Setting
-      name="Modell"
-      hint="Für alles, was Claude macht: Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Gespräch."
+      name={several && agent.isDefault ? `${agent.label} (Standard)` : agent.label}
+      hint={
+        several
+          ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
+          : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
+      }
       control={() => (
         <Select
-          aria-label="Modell"
+          aria-label={`Modell von ${agent.label}`}
           disabled={fixed}
-          value={other ? OTHER : model}
+          value={other ? OTHER : agent.model}
           auto
           onChange={(v) => {
             if (v === OTHER) return setOther(true);
             setOther(false);
-            void save(v);
+            void setModel(v);
           }}
           options={[
-            ...MODEL_CHOICES.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })),
+            ...agent.models.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })),
             { value: OTHER, label: 'Anderes Modell …' },
           ]}
         />
       )}
       detail={
-        (other || fixed || error) && (
-          <>
-            {other && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (custom.trim()) void save(custom);
-                }}
-              >
-                <Row>
-                  <Field>
-                    Name aus Claude Code
-                    <input
-                      value={custom}
-                      disabled={fixed}
-                      onChange={(e) => setCustom(e.target.value)}
-                      placeholder="z.B. claude-sonnet-5-5"
-                      maxLength={60}
-                    />
-                  </Field>
-                  <Button type="submit" $variant="ghost" disabled={fixed || !custom.trim() || custom.trim() === model}>
-                    Verwenden
-                  </Button>
-                </Row>
-              </form>
-            )}
-            {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({model}).</Fixed>}
-            {error && <ErrorText role="alert">{error}</ErrorText>}
-          </>
-        )
+        <>
+          <Row>
+            <Field>
+              Aufwand
+              <Select
+                aria-label={`Aufwand von ${agent.label}`}
+                value={agent.effort ?? AUTOMATIC}
+                small
+                onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
+                options={[
+                  { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
+                  ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
+                ]}
+              />
+            </Field>
+          </Row>
+          {other && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (custom.trim()) void setModel(custom);
+              }}
+            >
+              <Row>
+                <Field>
+                  Name des Modells
+                  <input
+                    value={custom}
+                    disabled={fixed}
+                    onChange={(e) => setCustom(e.target.value)}
+                    placeholder="z.B. claude-sonnet-5-5"
+                    maxLength={60}
+                  />
+                </Field>
+                <Button
+                  type="submit"
+                  $variant="ghost"
+                  disabled={fixed || !custom.trim() || custom.trim() === agent.model}
+                >
+                  Verwenden
+                </Button>
+              </Row>
+            </form>
+          )}
+          {onMove && (
+            <Row>
+              <Switch>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={agent.enabled}
+                  onChange={(e) => void onChange({ ...agent, enabled: e.target.checked })}
+                />
+                Eingeschaltet
+              </Switch>
+              <Button type="button" $variant="quiet" $small disabled={first} onClick={() => void onMove(-1)}>
+                <Icon of={ChevronUp} size={16} /> Nach oben
+              </Button>
+              <Button type="button" $variant="quiet" $small disabled={last} onClick={() => void onMove(1)}>
+                <Icon of={ChevronDown} size={16} /> Nach unten
+              </Button>
+            </Row>
+          )}
+          {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({agent.fixedModel}).</Fixed>}
+        </>
       }
     />
   );

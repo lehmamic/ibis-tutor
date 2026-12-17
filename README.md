@@ -166,7 +166,7 @@ The parents have their own profile.
 | Setting | Effect |
 |---|---|
 | **Wer benutzt Ibis Tutor?** (Who uses Ibis Tutor?) | «Kinder» (children; parents profile with a password) or «Erwachsene» (adults). See the adults mode below. |
-| **Claude model** | Model for all Claude calls (Sonnet, Opus, Haiku or another name). `IBIS_TUTOR_MODEL` wins. |
+| **Agents** | The list of agents in priority order; the first enabled agent is the default. Per agent: model (Claude: Sonnet, Opus, Haiku or another name) and effort («Automatisch», low, normal, high). «Automatisch» keeps each job's own effort. A change counts for the next job or conversation. `IBIS_TUTOR_MODEL` fixes the Claude agent's model. Folders before format 21 keep their Claude model: migration 021 moves `model` into `agents`. |
 | **Data folder** | The app copies the data into the new folder, checks the copy and restarts. The old folder stays as a backup. |
 | **Appearance** | Light, dark or following the system setting. |
 | **Parents password** | Change the password. |
@@ -433,7 +433,7 @@ For testing and trying out, environment variables win over the settings.
 |---|---|
 | `IBIS_HOME=<folder>` | other data folder |
 | `IBIS_CONFIG_DIR=<folder>` | other configuration folder (for `location.json`, Python and the window's storage), so that tests do not touch the real one |
-| `IBIS_TUTOR_MODEL=<model>` | fixed Claude model |
+| `IBIS_TUTOR_MODEL=<model>` | fixed model of the Claude agent |
 | `IBIS_AUTO_UPDATE=on\|off` | automatic updates fixed on or off |
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fixed channel |
 | `IBIS_UPDATE_INTERVAL=<minutes>` | how often it looks (default 240) |

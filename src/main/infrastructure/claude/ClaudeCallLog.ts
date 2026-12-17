@@ -32,10 +32,12 @@ export const stderrTail = (stderr: string | undefined): string | undefined => {
 const modelOf = (event: Record<string, unknown>): string | undefined =>
   event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string' ? event.model : undefined;
 
-export function startCall(kind: string, model: string | undefined, logger: ILogger = appLogger): ClaudeCall {
+export type CallSettings = { model?: string; effort?: string };
+
+export function startCall(kind: string, { model, effort }: CallSettings, logger: ILogger = appLogger): ClaudeCall {
   const correlationId = newId('claude');
   const started = Date.now();
-  const base = { correlationId, kind, model: model || 'default' };
+  const base = { correlationId, kind, agent: 'claude', model: model || 'default', effort: effort || 'default' };
   logger.info('claude', 'call.started', base);
   let ended = false;
   let firstEventMs: number | undefined;

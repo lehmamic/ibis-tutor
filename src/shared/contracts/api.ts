@@ -24,7 +24,7 @@ import type { PlanView, ReadinessView } from '../views/plan.ts';
 import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views/practice.ts';
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { RepresentationStats } from '../views/representations.ts';
-import type { PracticeAmountsChange, SettingsView, UpdateView } from '../views/settings.ts';
+import type { AgentChange, AgentView, PracticeAmountsChange, SettingsView, UpdateView } from '../views/settings.ts';
 import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicDetailsView, TopicStatsView } from '../views/topicStats.ts';
@@ -74,7 +74,8 @@ export type IbisApi = {
   deleteKid: (id: string) => Promise<Maybe<true>>;
   settings: () => Promise<SettingsView>;
   setMode: (mode: AppMode) => Promise<Maybe<SettingsView>>;
-  setModel: (model: string) => Promise<Maybe<SettingsView>>;
+  agents: () => Promise<Maybe<AgentView[]>>;
+  setAgents: (agents: AgentChange[]) => Promise<Maybe<AgentView[]>>;
   setTheme: (theme: AppTheme) => Promise<Maybe<SettingsView>>;
   setWeekStart: (day: WeekStart) => Promise<Maybe<SettingsView>>;
   setSourceSearch: (on: boolean) => Promise<Maybe<SettingsView>>;

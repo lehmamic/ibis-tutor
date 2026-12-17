@@ -119,7 +119,7 @@ const host = new IbisHost(KID, {
   keys: episodeKeys,
   stopwatch: systemStopwatch,
   logger: appLogger,
-  start: claudeConversations(() => liveModel),
+  start: claudeConversations(() => ({ model: liveModel })),
   server,
   push: (v) => {
     view = v;

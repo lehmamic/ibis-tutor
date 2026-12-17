@@ -440,7 +440,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'settings/SetMode': 'app and parents',
   'setup/TestClaude': 'app and parents',
   'setup/CheckSetup': 'app and parents',
-  'settings/SetModel': 'app and parents',
+  'settings/SetAgents': 'app and parents',
   'settings/SetTheme': 'app and parents',
   'settings/SetWeekStart': 'app and parents',
   'settings/SetSourceSearch': 'app and parents',

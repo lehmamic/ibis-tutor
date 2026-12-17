@@ -23,7 +23,7 @@ export async function pushEvent(kidId: string, text: string): Promise<void> {
   }
 }
 
-// Why it throws: the caller keeps its data until the event is safe (ibis/transcript.ts keeps a talk in its file).
+// Why it throws: the caller keeps its data until the event is safe (`keepTalk` in transcriptRules.ts keeps a talk).
 export async function saveEvent(kidId: string, text: string): Promise<void> {
   if (sink?.(kidId, String(text).slice(0, EVENT_TEXT_CHARS))) return;
   const file = path.join(kidFolder(kidId), 'events.jsonl');

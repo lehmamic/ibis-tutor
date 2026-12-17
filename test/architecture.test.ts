@@ -15,6 +15,7 @@ import {
   checkEventWriters,
   checkIbisAdapters,
   checkKidFileReads,
+  checkKidFolderCallers,
   checkKidPathsOwned,
   checkMcpShapes,
   checkMcpToolsTested,
@@ -317,11 +318,50 @@ test('the kid path check catches a foreign or unowned join and lets owners, stor
   put('infrastructure/persistence/storage.ts', join('anything'));
   put('infrastructure/persistence/migrations/009-x.ts', join('old.json'));
   put('infrastructure/ibis/IbisHost.ts', 'const folder = kidFolder(kidId);\n');
+  const throughVariable = (...names: string[]) =>
+    `const folder = kidFolder(kidId);\nconst f = path.join(folder, ${names.map((n) => `'${n}'`).join(', ')});\n`;
+  put('infrastructure/ibis/Episode2.ts', throughVariable('tutor', 'talk.jsonl'));
+  put('infrastructure/events/eventFile.ts', throughVariable('events.taking.jsonl'));
+  put('infrastructure/jobs/folders.ts', 'const folderName = other();\nconst f = path.join(folderName, "inbox");\n');
   assert.deepEqual(checkKidPathsOwned(dir).sort(), [
     'infrastructure/ibis/Episode.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/FileTranscript.ts may',
+    'infrastructure/ibis/Episode2.ts: uses tutor/talk.jsonl in the kid folder; only infrastructure/ibis/FileTranscript.ts may',
     'infrastructure/ibis/notes.ts: uses notes.jsonl in the kid folder, which has no owner; add it to the owners in test/architecture/conventions.ts',
     'infrastructure/jobs/pages.ts: uses material/a.pdf in the kid folder; only infrastructure/material/FileMaterialStore.ts may',
     'infrastructure/worksheets/check.ts: uses worksheets/x-scan.jpg in the kid folder; only infrastructure/worksheets/FileWorksheets.ts may',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('only the owners of kid data, storage, migrations and the Claude working folders reference kidFolder', () => {
+  assert.deepEqual(checkKidFolderCallers(path.join(ROOT, 'src', 'main')), []);
+});
+
+test('the kidFolder caller check catches any other file and lets the allowed ones pass', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-kid-folder-'));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  const call = 'const folder = kidFolder(kidId);\n';
+  put('infrastructure/jobs/pages.ts', call);
+  put('presentation/startup/Peek.ts', `const f = path.join(kidFolder(kidId), 'x');\n`);
+  put(
+    'infrastructure/jobs/Alias.ts',
+    `import { kidFolder as home } from '../persistence/storage.ts';\nconst f = path.join(home(kidId), 'x');\n`,
+  );
+  put('infrastructure/jobs/Homes.ts', 'const homes = ids.map(kidFolder);\n');
+  put('infrastructure/jobs/Names.ts', 'const names = kidFolderNames([home]);\n');
+  put('infrastructure/events/eventFile.ts', call);
+  put('infrastructure/jobs/ClaudeWork.ts', call);
+  put('infrastructure/persistence/storage.ts', call);
+  put('infrastructure/persistence/migrations/009-x.ts', call);
+  put('infrastructure/jobs/pages.test.ts', call);
+  assert.deepEqual(checkKidFolderCallers(dir).sort(), [
+    'infrastructure/jobs/Alias.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
+    'infrastructure/jobs/Homes.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
+    'infrastructure/jobs/pages.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
+    'presentation/startup/Peek.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

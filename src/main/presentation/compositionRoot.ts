@@ -198,12 +198,12 @@ import type { RepresentationDeps } from '../application/representations/Represen
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
 import { PickFolderCommand, PickFolderCommandHandler } from '../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
+import { SetAgentsCommand, SetAgentsCommandHandler } from '../application/settings/commands/SetAgents.ts';
 import {
   SetLessonApprovalCommand,
   SetLessonApprovalCommandHandler,
 } from '../application/settings/commands/SetLessonApproval.ts';
 import { SetModeCommand, SetModeCommandHandler } from '../application/settings/commands/SetMode.ts';
-import { SetModelCommand, SetModelCommandHandler } from '../application/settings/commands/SetModel.ts';
 import {
   SetPracticeAmountsCommand,
   SetPracticeAmountsCommandHandler,
@@ -219,6 +219,7 @@ import {
   UseDefaultFolderCommand,
   UseDefaultFolderCommandHandler,
 } from '../application/settings/commands/UseDefaultFolder.ts';
+import { GetAgentsQuery, GetAgentsQueryHandler } from '../application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../application/settings/SettingsDeps.ts';
 import { CheckSetupCommand, CheckSetupCommandHandler } from '../application/setup/commands/CheckSetup.ts';
@@ -301,6 +302,7 @@ import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
+import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
 import { parentsLock } from '../infrastructure/auth/ParentsLock.ts';
@@ -338,7 +340,7 @@ import { JsonSourceNotesRepository } from '../infrastructure/persistence/JsonSou
 import { JsonSubjectRepository } from '../infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../infrastructure/persistence/JsonTopicRepository.ts';
 import { configDir } from '../infrastructure/persistence/location.ts';
-import { migrate, type MigrationReport, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
+import { migrate, MIGRATIONS } from '../infrastructure/persistence/migrations/index.ts';
 import { HOME, LEGACY_HOME, removeLeftoverTemp } from '../infrastructure/persistence/storage.ts';
 import { StorageLockManager } from '../infrastructure/persistence/StorageLockManager.ts';
 import { runningPractices } from '../infrastructure/practice/FileRunningPractices.ts';
@@ -379,6 +381,7 @@ import { registerWorkspaceChannels } from './ipc/workspaceChannels.ts';
 import { JobWorker } from './jobs/JobWorker.ts';
 import { ibisTools as toolsFor } from './mcp/ibisTools.ts';
 import { KidGate } from './startup/KidGate.ts';
+import { Startup } from './startup/Startup.ts';
 
 export type Shell = IWindow &
   IJobNotices &
@@ -662,6 +665,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     access,
     updates,
     setup,
+    agents: [claudeAgentSetup()],
     logger: appLogger,
   };
   const materialDeps: MaterialDeps = {
@@ -899,7 +903,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(PickFolderCommand, new PickFolderCommandHandler(settingsDeps)),
       register(RetryFolderCommand, new RetryFolderCommandHandler(settingsDeps)),
       register(SetModeCommand, new SetModeCommandHandler(settingsDeps)),
-      register(SetModelCommand, new SetModelCommandHandler(settingsDeps)),
+      register(SetAgentsCommand, new SetAgentsCommandHandler(settingsDeps)),
+      register(GetAgentsQuery, new GetAgentsQueryHandler(settingsDeps)),
       register(SetThemeCommand, new SetThemeCommandHandler(settingsDeps)),
       register(SetWeekStartCommand, new SetWeekStartCommandHandler(settingsDeps)),
       register(SetSourceSearchCommand, new SetSourceSearchCommandHandler(settingsDeps)),
@@ -1084,113 +1089,40 @@ export function stopIbis(): void {
   ibis.stopAll();
 }
 
-const RECOVERED_KINDS = ['ibis', 'alone'] as const;
-
 const warnFailure = (area: LogArea, event: string) => (e: unknown) => {
   appLogger.warn(area, event, {}, e);
 };
 
-const warnStartFailure = (step: string, kidId?: string) => (e: unknown) => {
-  appLogger.warn('startup', 'startup.step.failed', { step, kid: kidId }, e);
-  return null;
-};
+const startup = new Startup({
+  app: mediatorFor('app'),
+  kidGate,
+  jobs: worker,
+  window: screen,
+  jobNotice,
+  timeline: startupTimeline,
+  logger: appLogger,
+  housekeeping: {
+    dataFolderMissing: () => dataFolder.missing,
+    kidFolderNames: () => kidFolderNames([HOME, LEGACY_HOME]),
+    rememberKids: (ids) => logs.rememberKids(ids),
+    migrate: () =>
+      migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }),
+    makeHome: () => fs.mkdir(HOME, { recursive: true }),
+    loadSettings,
+    applyTheme: () => screen.applyTheme(theme()),
+    installPlugin: (root) =>
+      installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV, screen.version()),
+    listKids: () => fileKidStore.list().then((kids) => kids.map((kid) => kid.id)),
+    removeLeftoverTemp,
+    toJournal: (kidId) => toJournal(conversationPorts, kidId),
+    setPathReady,
+    checkClaude: async () => tools?.check(),
+    startUpdates: () => startUpdates(),
+  },
+});
 
-const logStartFailure = (step: string, kidId?: string) => (e: unknown) => {
-  appLogger.error('startup', 'startup.step.failed', { step, kid: kidId }, e);
-  return null;
-};
-
-async function timed<T>(step: string, work: () => Promise<T>): Promise<T> {
-  const started = performance.now();
-  try {
-    return await work();
-  } finally {
-    startupTimeline.mark('startup.step', { step, durationMs: Math.round(performance.now() - started) });
-  }
-}
-
-function logMigrations(report: MigrationReport | null): void {
-  if (!report) return;
-  const fields = { from: report.from, to: report.to, ran: report.ran.length };
-  if (report.failed) appLogger.error('migrations', 'migrations.failed', { ...fields, reason: report.failed.error });
-  else if (report.ran.length) appLogger.info('migrations', 'migrations.done', fields);
-}
-
-async function prepareKid(app: Mediator, kidId: string): Promise<void> {
-  await removeLeftoverTemp(kidId).catch(warnStartFailure('removeLeftoverTemp', kidId));
-  await app.send(SyncAppointmentsCommand, { kidId }).catch(logStartFailure('syncAppointments', kidId));
-  for (const kind of RECOVERED_KINDS) {
-    await app
-      .send(FinishPracticeCommand, { kidId, kind, recovered: true })
-      .catch(logStartFailure(`recoverPractice.${kind}`, kidId));
-  }
-  await toJournal(conversationPorts, kidId).catch(warnStartFailure('toJournal', kidId));
-}
-
-function prepareKids(app: Mediator): Promise<void> {
-  const kidIds = fileKidStore.list().then((kids) => {
-    const ids = kids.map((kid) => kid.id);
-    logs.rememberKids(ids);
-    return ids;
-  });
-  return timed('kids', () => kidGate.prepareAll(kidIds, (kidId) => prepareKid(app, kidId)));
-}
-
-async function checkClaude(pathReady: Promise<unknown>): Promise<void> {
-  await pathReady;
-  await timed('claudeCheck', async () => {
-    await tools?.check().catch(warnStartFailure('claudeCheck'));
-  });
-}
-
-function resumeJobs(): void {
-  worker
-    .resumeJobs((kidId, jobId, end) => {
-      screen.news('inbox');
-      if (end) screen.jobEnded({ ...end, kidId, jobId }, jobNotice(end));
-    })
-    .then((resumed) => resumed && appLogger.info('jobs', 'jobs.resumed', { count: resumed }))
-    .catch(warnStartFailure('resumeJobs'));
-  worker.approveWaiting(() => screen.news('inbox')).catch(warnStartFailure('approveWaiting'));
-}
-
-// Why this order: only what the first page reads runs before the window (migrations first, then settings for the
-// theme, the plugin check is cheap when nothing changed); the kids, the Claude check and jobs follow behind it.
-export async function startApp(root: string, pathReady: Promise<unknown> = Promise.resolve()): Promise<void> {
-  setPathReady(pathReady);
-  // Why: the chosen data folder is missing; touch no files, so no empty folder is created in its place.
-  if (dataFolder.missing) {
-    appLogger.warn('startup', 'dataFolder.missing');
-    return openWindow();
-  }
-  // Why before the migrations: their messages may name a kid folder whose id the redactor cannot recognise alone.
-  logs.rememberKids(await kidFolderNames([HOME, LEGACY_HOME]));
-  // Why: migrate before anything reads the data folder; a failed migration must never stop the app.
-  const report = await timed('migrations', () =>
-    migrate({ home: HOME, legacyHome: LEGACY_HOME, appVersion: screen.version(), migrations: MIGRATIONS }).catch(
-      logStartFailure('migrations'),
-    ),
-  );
-  logMigrations(report);
-  await fs.mkdir(HOME, { recursive: true });
-  await timed('settings', loadSettings);
-  screen.applyTheme(theme());
-  const plugin = await timed('plugin', () =>
-    installPlugin(root, HOME, process.platform === 'win32' ? null : PYTHON_VENV, screen.version()).catch(
-      warnStartFailure('plugin'),
-    ),
-  );
-  if (plugin) startupTimeline.mark(plugin.rewritten ? 'plugin.installed' : 'plugin.unchanged');
-  const kidsPrepared = prepareKids(mediatorFor('app'));
-  openWindow();
-  void checkClaude(pathReady).catch(warnStartFailure('claudeCheck'));
-  startUpdates();
-  void Promise.all([kidsPrepared, pathReady]).then(resumeJobs, warnStartFailure('resumeJobs'));
-}
-
-function openWindow(): void {
-  screen.openWindow();
-  startupTimeline.mark('window.created');
+export function startApp(root: string, pathReady: Promise<unknown> = Promise.resolve()): Promise<void> {
+  return startup.run(root, pathReady);
 }
 
 export function stopApp(): void {
