@@ -670,102 +670,107 @@ function AgentSetting({
   const setModel = (model: string) => onChange({ ...agent, savedModel: model.trim() });
 
   return (
-    <Setting
-      name={several && agent.isDefault ? `Modell von ${agent.label} (Standard)` : `Modell von ${agent.label}`}
-      hint={
-        !agent.runnable
-          ? `Gilt, sobald Ibis mit ${agent.label} arbeiten kann.`
-          : several
-            ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
-            : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
-      }
-      control={() => (
-        <Select
-          aria-label={`Modell von ${agent.label}`}
-          disabled={fixed}
-          value={other ? OTHER : agent.model}
-          auto
-          onChange={(v) => {
-            if (v === OTHER) return setOther(true);
-            setOther(false);
-            void setModel(v);
-          }}
-          options={[
-            ...agent.models.map((m) => ({ value: m.id, label: m.hint ? `${m.label} (${m.hint})` : m.label })),
-            { value: OTHER, label: 'Anderes Modell …' },
-          ]}
+    <>
+      <Setting
+        name={several && agent.isDefault ? `Modell von ${agent.label} (Standard)` : `Modell von ${agent.label}`}
+        hint={
+          !agent.runnable
+            ? `Gilt, sobald Ibis mit ${agent.label} arbeiten kann.`
+            : several
+              ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
+              : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
+        }
+        control={() => (
+          <Select
+            aria-label={`Modell von ${agent.label}`}
+            disabled={fixed}
+            value={other ? OTHER : agent.model}
+            auto
+            onChange={(v) => {
+              if (v === OTHER) return setOther(true);
+              setOther(false);
+              void setModel(v);
+            }}
+            options={[
+              ...agent.models.map((m) => ({ value: m.id, label: m.hint ? `${m.label} (${m.hint})` : m.label })),
+              { value: OTHER, label: 'Anderes Modell …' },
+            ]}
+          />
+        )}
+        detail={
+          (other || onMove || fixed) && (
+            <>
+              {other && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (custom.trim()) void setModel(custom);
+                  }}
+                >
+                  <Row>
+                    <Field>
+                      Name des Modells
+                      <input
+                        value={custom}
+                        disabled={fixed}
+                        onChange={(e) => setCustom(e.target.value)}
+                        placeholder={`z.B. ${agent.models[0]?.id ?? agent.model}`}
+                        maxLength={60}
+                      />
+                    </Field>
+                    <Button
+                      type="submit"
+                      $variant="ghost"
+                      disabled={fixed || !custom.trim() || custom.trim() === agent.model}
+                    >
+                      Verwenden
+                    </Button>
+                  </Row>
+                </form>
+              )}
+              {onMove && (
+                <Row>
+                  <Switch>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={agent.enabled}
+                      onChange={(e) => void onChange({ ...agent, enabled: e.target.checked })}
+                    />
+                    Eingeschaltet
+                  </Switch>
+                  <Button type="button" $variant="quiet" $small disabled={first} onClick={() => void onMove(-1)}>
+                    <Icon of={ChevronUp} size={16} /> Nach oben
+                  </Button>
+                  <Button type="button" $variant="quiet" $small disabled={last} onClick={() => void onMove(1)}>
+                    <Icon of={ChevronDown} size={16} /> Nach unten
+                  </Button>
+                </Row>
+              )}
+              {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({agent.fixedModel}).</Fixed>}
+            </>
+          )
+        }
+      />
+      {agent.efforts.length > 0 && (
+        <Setting
+          name={`Aufwand von ${agent.label}`}
+          hint={`Wie gründlich ${agent.label} nachdenkt. Mehr Aufwand dauert länger.`}
+          control={() => (
+            <Select
+              aria-label={`Aufwand von ${agent.label}`}
+              value={agent.effort ?? AUTOMATIC}
+              auto
+              onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
+              options={[
+                { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
+                ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
+              ]}
+            />
+          )}
         />
       )}
-      detail={
-        <>
-          {agent.efforts.length > 0 && (
-            <Row>
-              <Field>
-                Aufwand
-                <Select
-                  aria-label={`Aufwand von ${agent.label}`}
-                  value={agent.effort ?? AUTOMATIC}
-                  small
-                  onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
-                  options={[
-                    { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
-                    ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
-                  ]}
-                />
-              </Field>
-            </Row>
-          )}
-          {other && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (custom.trim()) void setModel(custom);
-              }}
-            >
-              <Row>
-                <Field>
-                  Name des Modells
-                  <input
-                    value={custom}
-                    disabled={fixed}
-                    onChange={(e) => setCustom(e.target.value)}
-                    placeholder={`z.B. ${agent.models[0]?.id ?? agent.model}`}
-                    maxLength={60}
-                  />
-                </Field>
-                <Button
-                  type="submit"
-                  $variant="ghost"
-                  disabled={fixed || !custom.trim() || custom.trim() === agent.model}
-                >
-                  Verwenden
-                </Button>
-              </Row>
-            </form>
-          )}
-          {onMove && (
-            <Row>
-              <Switch>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={agent.enabled}
-                  onChange={(e) => void onChange({ ...agent, enabled: e.target.checked })}
-                />
-                Eingeschaltet
-              </Switch>
-              <Button type="button" $variant="quiet" $small disabled={first} onClick={() => void onMove(-1)}>
-                <Icon of={ChevronUp} size={16} /> Nach oben
-              </Button>
-              <Button type="button" $variant="quiet" $small disabled={last} onClick={() => void onMove(1)}>
-                <Icon of={ChevronDown} size={16} /> Nach unten
-              </Button>
-            </Row>
-          )}
-          {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({agent.fixedModel}).</Fixed>}
-        </>
-      }
-    />
+    </>
   );
 }
 
