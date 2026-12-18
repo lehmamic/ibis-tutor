@@ -114,6 +114,7 @@ function LanguageEntry({
   onRemove: () => void;
 }) {
   const { profile, words } = useKid();
+  const [removing, setRemoving] = useState(false);
   const all = useVoices();
   const voices = rankVoices(all, language.tag);
   const title = languageTitle(language);
@@ -156,10 +157,23 @@ function LanguageEntry({
             Als Hauptsprache
           </Button>
         )}
-        <Button $small $variant="quiet" aria-label={`${title} entfernen`} onClick={onRemove}>
-          <Icon of={X} size={16} />
-        </Button>
+        {!removing && (
+          <Button $small $variant="quiet" aria-label={`${title} entfernen`} onClick={() => setRemoving(true)}>
+            <Icon of={X} size={16} />
+          </Button>
+        )}
       </Row>
+      {removing && (
+        <Row role="alertdialog" aria-label={`${title} entfernen`}>
+          <Muted $small>{title} entfernen? Die Regeln zu dieser Sprache gehen verloren. Die Wörter bleiben.</Muted>
+          <Button $small onClick={onRemove}>
+            Entfernen
+          </Button>
+          <Button $small $variant="quiet" onClick={() => setRemoving(false)}>
+            Abbrechen
+          </Button>
+        </Row>
+      )}
     </Entry>
   );
 }

@@ -192,6 +192,8 @@
   --box-col-h: 56px;
   --box-col-min: 44px;
   --answer-min: 200px;
+  --fact-min: 220px;
+  --key-min: 32px;
   --key-space-max: 320px;
   --choice-min: 120px;
   --stat-min: 96px;

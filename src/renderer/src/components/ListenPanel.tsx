@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import type { ListenView, SpokenText } from '../../../shared/views/languages.ts';
-import { noVoiceText, SPEAKING_FAILED, useSpeaker } from '../lib/speech.ts';
+import { useSpeaker } from '../lib/speech.ts';
 import { ibis, useKid } from '../store.tsx';
 import { Headphones, Icon, Square, Turtle, Volume2 } from './Icon.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
@@ -30,9 +30,7 @@ export function ListenPanel({ listen, subjectId, kind, shownId }: Props) {
     const text = await ibis.listen(profile.id, kind, shownId);
     if (failed(text)) return setNote(text.error);
     setHeard(text.playsLeft);
-    const result = await say({ lang: text.lang, lines: text.lines }, slow);
-    if (result === 'noVoice') setNote(noVoiceText(text.lang));
-    if (result === 'failed') setNote(SPEAKING_FAILED);
+    setNote(await say({ lang: text.lang, lines: text.lines }, slow));
   };
   return (
     <ListenBox role="group" aria-label="Hören">

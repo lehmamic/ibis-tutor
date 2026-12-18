@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { QuestionPart } from '../../../shared/views/content.ts';
 import type { LanguageTag, ListenLine } from '../../../shared/views/languages.ts';
-import { hasVoice, noVoiceText, SPEAKING_FAILED, useSpeaker, useVoices } from '../lib/speech.ts';
+import { hasVoice, useSpeaker, useVoices } from '../lib/speech.ts';
 import { isForeign } from '../lib/voices.ts';
 import { Icon, Square, Volume2, VolumeX } from './Icon.tsx';
 import { RoundButton, SpeakNote, SpeakSpot } from './speech.styled.tsx';
@@ -17,8 +17,7 @@ export function SpeakButton({ lang, lines, what, subjectId }: Props) {
   const missing = !hasVoice(voices, lang);
   const press = async () => {
     if (speaking) return stop();
-    const result = await say({ lang, lines });
-    setNote(result === 'noVoice' ? noVoiceText(lang) : result === 'failed' ? SPEAKING_FAILED : '');
+    setNote(await say({ lang, lines }));
   };
   return (
     <SpeakSpot>

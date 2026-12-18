@@ -108,12 +108,11 @@ export const Key = styled.button<{ $wide?: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: ${({ $wide }) => ($wide ? '1 1 auto' : 'none')};
-  max-width: ${({ $wide }) => ($wide ? 'var(--key-space-max)' : 'none')};
-  min-width: var(--hit);
+  flex: 1 1 var(--key-min);
+  max-width: ${({ $wide }) => ($wide ? 'var(--key-space-max)' : 'var(--hit)')};
   height: var(--hit);
-  padding: 0 var(--space-2);
-  font-size: var(--text-lg);
+  padding: 0 var(--space-1);
+  font: 400 var(--text-lg) var(--font-body);
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--line);
   background: var(--paper);
@@ -143,8 +142,8 @@ export const FieldLine = styled.div`
 
 export const Facts = styled.dl`
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--fact-min), 100%), 1fr));
+  gap: var(--space-2) var(--space-5);
   margin: 0;
   font-size: var(--text-sm);
   dt {

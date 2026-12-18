@@ -16,8 +16,9 @@ import { Stack } from './ui.styled.tsx';
 type Props = { result: MaterialResult; unchecked?: number[]; subjectId?: string };
 
 export function TaskReview({ result, unchecked, subjectId }: Props) {
-  const items = reviewOrder(result.tasks, unchecked).filter((i) => !i.task.listen);
-  const texts = listeningTexts(result.tasks);
+  const all = reviewOrder(result.tasks, unchecked);
+  const items = all.filter((i) => !i.task.listen);
+  const texts = listeningTexts(all);
   const unsure = items.filter((i) => i.task.reading === 'unsure');
   const rest = items.filter((i) => i.task.reading !== 'unsure');
   return (
@@ -75,13 +76,7 @@ function ListeningText({ text, subjectId }: { text: ReviewText; subjectId?: stri
     <div>
       <strong>{text.listen.title ?? 'Text'}</strong>
       <TranscriptLines text={text.listen} subjectId={subjectId} />
-      <ReviewList>
-        {text.tasks.map((task, i) => (
-          <li key={i}>
-            {questionText(task.question)} <strong>→ {task.solutions[0]}</strong>
-          </li>
-        ))}
-      </ReviewList>
+      <Tasks items={text.items} subjectId={subjectId} />
     </div>
   );
 }

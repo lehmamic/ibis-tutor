@@ -9,18 +9,12 @@ export function LanguageFacts({ profile }: { profile: LanguageProfile }) {
   return (
     <Facts>
       {facts.map(({ label, text }) => (
-        <FactRow key={label} label={label} text={text} />
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{text}</dd>
+        </div>
       ))}
     </Facts>
-  );
-}
-
-function FactRow({ label, text }: { label: string; text: string }) {
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd>{text}</dd>
-    </>
   );
 }
 

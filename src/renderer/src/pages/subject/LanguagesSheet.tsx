@@ -13,12 +13,14 @@ export function LanguagesSheet({ subject }: { subject: Subject }) {
   return (
     <Sheet>
       <h2>Sprachen und Hören</h2>
-      <Muted $small>
-        <Icon of={Headphones} size={16} />{' '}
-        {subject.listening
-          ? 'Du übst auch mit den Ohren: Wörter hören und Texte verstehen.'
-          : 'Übungen zum Hören sind aus. Deine Eltern können sie einschalten.'}
-      </Muted>
+      <Row>
+        <Icon of={Headphones} size={18} />
+        <Muted $small style={{ flex: 1 }}>
+          {subject.listening
+            ? 'Du übst auch mit den Ohren: Wörter hören und Texte verstehen.'
+            : 'Übungen zum Hören sind aus. Deine Eltern können sie einschalten.'}
+        </Muted>
+      </Row>
       {languages.map((profile, i) => (
         <Stack key={profile.tag} $gap="var(--space-1-5)">
           <Row>
@@ -26,7 +28,7 @@ export function LanguagesSheet({ subject }: { subject: Subject }) {
             {languages.length > 1 && i === 0 && <Pill>Hauptsprache</Pill>}
           </Row>
           <LanguageFacts profile={profile} />
-          {!hasVoice(voices, profile.tag) && <Muted $small>{noVoiceText(profile.tag)}</Muted>}
+          {!hasVoice(voices, profile.tag) && <Muted $small>{noVoiceText(languageTitle(profile))}</Muted>}
         </Stack>
       ))}
     </Sheet>

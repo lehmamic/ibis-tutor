@@ -25,16 +25,17 @@ export function reviewOrder(tasks: readonly ReviewTask[], unchecked: readonly nu
   return tasks.map((task, i) => ({ task, unchecked: unchecked.includes(i) })).sort((a, b) => rank(a) - rank(b));
 }
 
-export type ReviewText = { id: string; listen: Listen; tasks: MaterialResult['tasks'] };
+export type ReviewText = { id: string; listen: Listen; items: ReviewItem[] };
 
-export function listeningTexts(tasks: MaterialResult['tasks']): ReviewText[] {
+export function listeningTexts(items: readonly ReviewItem[]): ReviewText[] {
   const texts = new Map<string, ReviewText>();
-  tasks.forEach((task, i) => {
-    if (!task.listen) return;
-    const id = task.listen.textId ?? String(i);
-    const text = texts.get(id) ?? { id, listen: task.listen, tasks: [] };
-    texts.set(id, { ...text, tasks: [...text.tasks, task] });
-  });
+  for (const item of items) {
+    const { listen } = item.task;
+    if (!listen) continue;
+    const id = listen.textId ?? `alone-${texts.size}`;
+    const text = texts.get(id) ?? { id, listen, items: [] };
+    texts.set(id, { ...text, items: [...text.items, item] });
+  }
   return [...texts.values()];
 }
 

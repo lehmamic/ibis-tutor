@@ -114,14 +114,15 @@ export function hasVoice(list: readonly SpeechSynthesisVoice[], lang: LanguageTa
   return !list.length || rankVoices(list, lang).length > 0;
 }
 
-export const noVoiceText = (lang: LanguageTag): string =>
-  `Auf diesem Computer fehlt eine Stimme für ${languageName(lang)}. Deine Eltern können eine laden: im Elternbereich unter «Fächer».`;
+export const noVoiceText = (name: string): string =>
+  `Auf diesem Computer fehlt eine Stimme für ${name}. Deine Eltern können eine laden: im Elternbereich unter «Fächer».`;
 
-export const SPEAKING_FAILED = 'Das Vorlesen hat nicht geklappt. Versuch es nochmals.';
+const SPEAKING_FAILED = 'Das Vorlesen hat nicht geklappt. Versuch es nochmals.';
 
 export type Speaker = {
   speaking: boolean;
-  say: (text: SpokenText, slow?: boolean) => Promise<Spoken>;
+  // Why a text: what keeps the child from hearing it, empty when all went well or was stopped.
+  say: (text: SpokenText, slow?: boolean) => Promise<string>;
   stop: () => void;
 };
 
@@ -131,16 +132,14 @@ export function useSpeaker(subjectId?: string): Speaker {
   const now = useSyncExternalStore(subscribe, () => speaking);
   const stop = useCallback(() => stopSpeaking(id), [id]);
   useEffect(() => stop, [stop]);
-  const say = (text: SpokenText, slow?: boolean) => {
+  const say = async (text: SpokenText, slow?: boolean) => {
     const own = subjects.find((s) => s.id === subjectId)?.languages;
-    const voice = (
-      profileOf(own, text.lang) ??
-      profileOf(
-        subjects.flatMap((s) => s.languages ?? []),
-        text.lang,
-      )
-    )?.voice;
-    return speak({ ...text, id, ...(voice ? { voice } : {}), ...(slow ? { slow } : {}) });
+    const all = subjects.flatMap((s) => s.languages ?? []);
+    const profile = profileOf(own, text.lang) ?? profileOf(all, text.lang);
+    const voice = profile?.voice;
+    const spoken = await speak({ ...text, id, ...(voice ? { voice } : {}), ...(slow ? { slow } : {}) });
+    if (spoken === 'noVoice') return noVoiceText(profile?.name || languageName(text.lang));
+    return spoken === 'failed' ? SPEAKING_FAILED : '';
   };
   return { speaking: now === id, say, stop };
 }

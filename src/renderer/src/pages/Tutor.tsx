@@ -16,7 +16,7 @@ import { QuestionParts, SpeakButton } from '../components/SpeakButton.tsx';
 import { ChoiceCell } from '../components/speech.styled.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
-import { noVoiceText, useSpeaker } from '../lib/speech.ts';
+import { useSpeaker } from '../lib/speech.ts';
 import { goTo, ibis, useIbisView, useKid, useRewards } from '../store.tsx';
 import {
   AnswerLine,
@@ -211,7 +211,7 @@ function IbisVoice({ view }: { view: TutorView }) {
   useEffect(() => {
     if (!speech || !key || spoken.has(key)) return;
     spoken.add(key);
-    void say(speech).then((result) => setNote(result === 'noVoice' ? noVoiceText(speech.lang) : ''));
+    void say(speech).then(setNote);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each text is read aloud once, by its number
   }, [key]);
   return note ? <Muted $small>{note}</Muted> : null;
