@@ -11,7 +11,7 @@ The release workflow signs the macOS app with an Apple certificate «Developer I
 | Release (`.github/workflows/release.yml`) | Developer ID, notarized | Published `.dmg` |
 | Pull request (`build.yml`) | None, not even ad hoc | A folder for one architecture, or with the label `full-build` a `.dmg`; both only show that packing works |
 | Local `npm run dist` | Developer ID from the keychain | Signed app; notarized only with the `APPLE_API_*` variables |
-| Local `npm run dist:unsigned` | Ad hoc | An app to try on a Mac; macOS blocks its `.dmg` on the first start (README, "Installing" → "Older or self-packed versions") |
+| Local `npm run dist:unsigned` | Ad hoc | An app to try on a Mac; macOS blocks its `.dmg` on the first start (see [Self-packed apps](../README.md#self-packed-apps)) |
 
 ## How it works
 
