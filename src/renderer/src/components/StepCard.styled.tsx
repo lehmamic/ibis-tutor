@@ -38,7 +38,7 @@ export const Layout = styled.div`
   align-items: start;
   padding: var(--step-pad);
   @container (width >= ${STEP_ROW}px) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(min-content, 1fr) auto;
   }
 `;
 
@@ -62,6 +62,10 @@ export const Main = styled.div`
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
+  @container (width >= ${STEP_ROW}px) {
+    min-width: var(--step-text-min);
+  }
   h3 {
     font-size: var(--text-md);
     font-weight: 700;
@@ -81,6 +85,10 @@ export const Meta = styled.div`
     align-items: center;
     gap: var(--space-1);
     white-space: nowrap;
+  }
+  > span[data-wrap='true'] {
+    display: inline;
+    white-space: normal;
   }
   > span[data-late='true'] {
     color: var(--orange);

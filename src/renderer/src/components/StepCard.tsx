@@ -246,7 +246,7 @@ export function StepCard({
           <h3>{step.title}</h3>
           <Meta>
             {subject && (
-              <TopicPath>
+              <TopicPath data-wrap={true}>
                 <ScopePath subject={subject} scope={scope} whole={step.kind !== 'homework'} />
               </TopicPath>
             )}
