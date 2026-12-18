@@ -530,6 +530,7 @@ Shipped migrations are never changed.
 | v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | next release |
 | v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | next release |
 | v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | next release |
+| v28 | Language subjects keep a language profile (`subjects.json`: `languages`), words and tasks carry the tag of their language (`questionLang`, `answerLang`); listening stays off until the parents turn it on | next release |
 
 ## Structure
 

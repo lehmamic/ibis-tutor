@@ -91,6 +91,12 @@ How the child solves a kind of task at school, in its own words. It comes from a
 **Material** (`material`):
 Everything that comes into the app to learn from: photos, PDFs, typed text.
 
+**Sprach-Kennung** (`LanguageTag`):
+The short international name of a language and its region (BCP 47), for example `fr-FR`. Every word and text in a language carries one.
+
+**Sprach-Profil** (`LanguageProfile`):
+What a **Fach** knows about one of its languages: script, special characters, what counts only as a slip, articles, pronunciation, voice. Claude recognises it in the material, the parents approve it.
+
 **Freigabe** (`approval`):
 The parents' yes to new content before the child sees it.
 
@@ -196,6 +202,18 @@ A way to learn with fixed rules: what comes next, what an answer changes in the 
 **Karteikasten** (`flashcards`):
 The **Lernmethode** for learning by heart with five compartments, for words and tasks. Its id in code is `flashcards`.
 _Avoid_: Lernkartei, Flashcards
+
+**Richtung** (`direction`):
+A way to practise a word by ear: **Diktat** or hear and understand. Each has its own **Lernstand** next to the one for writing.
+
+**Hören** (`listening`):
+Practising by ear. The parents turn it on per **Fach**; a **Ziel** takes it in separately.
+
+**Diktat** (`hear-write`):
+The child hears a word and writes it.
+
+**Hörverstehen** (`hear-meaning`, `listen`):
+The child hears a word or a short text and shows that it understood it.
 
 **Fach im Karteikasten** (`box`):
 One of the five compartments, with a rest of 0, 1, 3, 7 and 14 days. Three times in a row right moves a **Lerninhalt** one on, wrong moves it back to the first.

@@ -386,6 +386,29 @@ To add a method:
 1. Write a class that implements `LearningMethod`, with its test.
 2. Add it to the `MethodToolbox` in `compositionRoot.ts`.
 
+### Listening and languages
+
+A subject keeps its languages as data (ADR-036), and each way to hear a word is a learning item of its own (ADR-037).
+
+| Part | Location |
+|---|---|
+| Tags, profiles, the spoken side of a word | `domain/languages/` |
+| The key of an item per direction (`<wordId>~hear-write`, `<wordId>~hear-meaning`) | `domain/methods/direction.ts` |
+| Tasks for a direction | `domain/content/pick.ts` |
+| Which items count now | `application/methods/learningItems.ts` |
+| The text of the shown task, only to play it | `application/practice/commands/Listen.ts` |
+| Reading aloud for Ibis (`speak`) | `application/ibis/commands/Speak.ts` |
+| Languages, voice and the switch at the subject | `application/subjects/commands/` (`SetSubjectLanguages`, `ChooseVoice`, `SetListening`) |
+| Choice of the voice, reading aloud | `renderer/src/lib/voices.ts`, `renderer/src/lib/speech.ts` |
+| Letter keys and keyboard | `renderer/src/lib/letters.ts` |
+
+- A direction enters a round only after its word was practised in writing. Why: no child gets a dictation of an unknown word.
+- The questions of one listening text stay together in a round.
+- A practice test allows three plays per task. The count is in the running practice, so a restart does not reset it.
+- Every new caller of the learning items passes the subjects (`LearningContent.subjects`), so the type check finds a caller that forgets listening.
+- `Listen` raises no event (ADR-005, ADR-010).
+- `speak` refuses in a practice test and refuses a text with the solution of the open task.
+
 ### Jobs
 
 Approval:
@@ -808,7 +831,7 @@ flowchart LR
 
 1. «Mit Ibis» (with Ibis) on a step calls `window.ibis.practiceStart(…)`. The main process starts Claude Code and keeps it open as long as the exercise lasts (`IAgent.converse`; for Claude `startConversation` in `agents/claude/claudeConversation.ts`, format «stream-json»).
 2. Claude gets the skill `practice-session` and only the tools of the MCP server `ibis`. The server runs in the main process (`infrastructure/ibis/IbisServer.ts`), only on this computer and only with a secret key per conversation.
-3. Claude calls the tools (`presentation/mcp/practiceTools.ts`, each tool one request): `get_learner` (profile, subjects, exams, last exercises), `next_round` (what comes next, in order), `list_tasks`, `show_task`, `show_variant`, `say`, `show_solution` and `finish_session`. Every call changes at once what the child sees.
+3. Claude calls the tools (`presentation/mcp/practiceTools.ts`, each tool one request): `get_learner` (profile, subjects, exams, last exercises), `next_round` (what comes next, in order), `list_tasks`, `show_task`, `show_variant`, `say`, `speak`, `show_solution` and `finish_session`. Every call changes at once what the child sees.
 4. The child answers. The main process checks the answer itself (`checkWord`, `checkNumber`) and shows «Richtig» (correct) or «Noch nicht ganz» (not quite yet) at once. Then it tells Claude what happened. Claude answers with a tip or the next task.
 5. Claude may only show approved tasks, or **variants** of them (same kind, new numbers). `cleanTask` checks variants, just like exercises from the material.
 6. At the end, `finish_session` saves the exercise like any other (stars, learning states) and a short summary for the parents.
@@ -998,9 +1021,11 @@ flowchart LR
 5. **Clean.** Claude answers with JSON. The job worker sends it as it is (`answer`, plus the pages read) to `RecordJobResult`.
    - The handler cleans it with `cleanResult()` (`domain/material/cleanResult.ts`) and `cleanTask()`, which throw away everything that does not fit, for example a multiple-choice task where the right answer is missing.
    - It reads title, subject and topic with the limits in `readingOf` (`application/jobs/recognise.ts`).
+   - It drops invalid language tags and turns listening texts into tasks (`domain/material/listeningTasks.ts`).
 6. **Inbox.** The result lands in the **inbox** (`inbox/`). The renderer gets the message «news» and reloads.
 7. **Approval.** A parent approves with the password (`DecideJob`). Unsure readings and unchecked maths solutions are shown before: in the approvals tab at once, on the Material page after the password (`needsReview` in `renderer/src/lib/taskReview.ts`), because the review holds the solutions.
    - Only then do words and exercises go into `words.json` and `tasks.json`, each with its topic (`topicId`).
+   - A language the subject did not know is shown with its profile and saved with the approval (ADR-036).
    - A new topic is only created at approval; a topic with the same name in the subject is reused.
    - If no subject fits, the parents create a new one at that point.
    - The parents' profile has an overview by subject and topic. The query `GetMaterialOverview` builds it from the repositories; the grouping, solve rate and fallback names are in `domain/material/materialOverview.ts`.
