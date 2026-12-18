@@ -6,7 +6,7 @@ import { NOTIFICATION } from './codexProtocol.ts';
 import { codexToolUseReader } from './codexToolUse.ts';
 
 export type CodexEffort = 'low' | 'medium' | 'high';
-export type CodexCallSettings = CallSettings & { model: string; effort?: CodexEffort };
+export type CodexCallSettings = CallSettings & { effort?: CodexEffort };
 
 const EFFORTS: Record<AgentEffort, CodexEffort> = { low: 'low', normal: 'medium', high: 'high' };
 

@@ -64,3 +64,34 @@ test('a conversation logs each message and each answer at debug, and nothing of 
   assert.ok(logger.entries.every((e) => e.fields!.correlationId === 'episode-1'));
   assert.ok(!JSON.stringify(logger.at('info')).includes('MARKER'));
 });
+
+test('a failed turn and a broken end are in the log with their reason', unixOnly, async () => {
+  const command = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fake-talk-')), 'claude');
+  const failedTurn = '{"type":"result","is_error":true,"result":"Prompt is too long"}';
+  fs.writeFileSync(command, `#!/bin/sh\nread -r line\necho '${failedTurn}'\necho 'something broke' >&2\nexit 3\n`, {
+    mode: 0o755,
+  });
+  const logger = new MemoryLogger();
+  await new Promise<void>((resolve) => {
+    const session = startConversation({
+      kind: 'talk',
+      kidId: 'kim',
+      instructions: 'Talk.',
+      folder: os.tmpdir(),
+      access: {},
+      command,
+      onEvent: (e) => {
+        if (e.type === 'error' && e.ended) resolve();
+      },
+      logger,
+    });
+    session.send('One.');
+  });
+  assert.deepEqual(
+    logger.at('warn').map((e) => [e.event, e.fields!.reason]),
+    [
+      ['turn.finished', 'Prompt is too long'],
+      ['call.finished', 'something broke'],
+    ],
+  );
+});

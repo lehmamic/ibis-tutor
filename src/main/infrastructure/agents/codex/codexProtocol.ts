@@ -1,4 +1,4 @@
-// Why one file: everything here was read in the source of Codex (tag rust-v0.179.0) and never tried live (ADR-037).
+// Why one file: everything here was read in the source of Codex (tag rust-v0.179.0) and can change with a version (ADR-037).
 export const MIN_CODEX_VERSION = '0.179.0';
 
 export const AUTH_FILE = 'auth.json';

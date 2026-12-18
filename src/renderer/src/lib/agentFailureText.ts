@@ -1,8 +1,10 @@
-import type { AgentFailure } from '../../../shared/views/setup.ts';
+import type { AgentFailure, AgentTool } from '../../../shared/views/setup.ts';
 
 type FailureText = { what: string; kid: string; parents: string };
 
-const textsFor = (program: string): Record<AgentFailure, FailureText> => ({
+type FailedAgent = Pick<AgentTool, 'id' | 'program'>;
+
+const textsFor = ({ id, program }: FailedAgent): Record<AgentFailure, FailureText> => ({
   notFound: {
     what: `${program} ist auf diesem Computer nicht zu finden.`,
     kid: `Frag deine Eltern: Sie können ${program} in den Einstellungen installieren.`,
@@ -36,8 +38,8 @@ const textsFor = (program: string): Record<AgentFailure, FailureText> => ({
   failed: {
     what: `${program} hatte einen Fehler.`,
     kid: 'Versuch es nochmals. Hilft das nicht, finden deine Eltern den Grund im Log.',
-    parents: 'Versuch es nochmals. Den genauen Grund findest du im Log (Bereich «claude»).',
+    parents: `Versuch es nochmals. Den genauen Grund findest du im Log (Bereich «${id}»).`,
   },
 });
 
-export const agentFailureText = (reason: AgentFailure, program: string): FailureText => textsFor(program)[reason];
+export const agentFailureText = (reason: AgentFailure, agent: FailedAgent): FailureText => textsFor(agent)[reason];

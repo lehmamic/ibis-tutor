@@ -39,6 +39,8 @@ case "$FAKE_CLAUDE_MODE" in
   slowAfterInit) echo '{"type":"system","subtype":"init","model":"claude-sonnet-4-6"}'; exec sleep 20 ;;
   error) echo '{"type":"result","is_error":true,"result":"Prompt is too long"}' ;;
   login) echo 'Not logged in. Please run /login' >&2; echo '{"is_error":true,"result":"Not logged in"}'; exit 1 ;;
+  answerThenCrash) echo '{"type":"result","is_error":false,"result":"MARKER answer"}'; echo 'something broke' >&2; exit 3 ;;
+  cutAnswer) printf '%s' '{"type":"assistant","message":{"content":[{"type":"text","text":"MARKER answ'; exit 3 ;;
   crash) echo 'something broke' >&2; exit 3 ;;
   plainLogin) echo 'Invalid API key · Please run /login'; exit 1 ;;
   slow) exec sleep 20 ;;
@@ -202,10 +204,11 @@ test('a failed call ends with an error event that names its kind', unixOnly, asy
   });
 });
 
-test('an error result is a failure with its text', unixOnly, async () => {
-  const { answer } = await ask('error');
+test('an error result is a failure with its text, also in the log', unixOnly, async () => {
+  const { answer, logger } = await ask('error');
   assert.equal(answer.ok, false);
   assert.equal(answer.ok ? '' : answer.error, 'Prompt is too long');
+  assert.equal(logger.at('warn')[0].fields!.reason, 'Prompt is too long');
 });
 
 test('a login problem is notLoggedIn, with the end of stderr in the log', unixOnly, async () => {
@@ -223,9 +226,23 @@ test('a plain text error on stdout is kept and still recognised as a login probl
   assert.equal(answer.ok ? '' : answer.error, 'Invalid API key · Please run /login');
 });
 
-test('another crash is failed', unixOnly, async () => {
-  const { answer } = await ask('crash');
+test('another crash is failed, with the reason in the log', unixOnly, async () => {
+  const { answer, logger } = await ask('crash');
   assert.equal(reasonOf(answer), 'failed');
+  assert.equal(logger.at('warn')[0].fields!.reason, 'something broke');
+});
+
+test('an answer before a crash is no reason and stays at debug', unixOnly, async () => {
+  const { logger } = await ask('answerThenCrash');
+  assert.equal(logger.at('warn')[0].fields!.reason, 'something broke');
+  assert.ok(!aboveDebug(logger).includes('MARKER'));
+});
+
+test('an answer cut off by a crash is no reason and no error text', unixOnly, async () => {
+  const { answer, logger } = await ask('cutAnswer');
+  assert.equal(answer.ok ? '' : answer.error, 'Unbekannter Fehler');
+  assert.equal(logger.at('warn')[0].fields!.reason, 'Unbekannter Fehler');
+  assert.ok(!aboveDebug(logger).includes('MARKER'));
 });
 
 test('a call that takes too long ends at the time limit', unixOnly, async () => {

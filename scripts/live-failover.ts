@@ -61,7 +61,7 @@ const agents = {
     call: () => ({ model: 'gemini-4-hydrogen', effort: 'low' }),
     runtime: { logger },
   }),
-  codex: new CodexAgent({ call: () => ({ model: 'gpt-6.2-sol', effort: 'low' }), runtime: { logger } }),
+  codex: new CodexAgent({ call: () => ({ effort: 'low' }), runtime: { logger } }),
 };
 
 function roster() {

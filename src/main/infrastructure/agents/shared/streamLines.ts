@@ -16,7 +16,7 @@ export function lineReader(
     if (process.env.IBIS_CLAUDE_LOG) appendFile(process.env.IBIS_CLAUDE_LOG, line + '\n', () => {});
     const event = parsed(line);
     if (event) onEvent(event);
-    else onText(line);
+    else if (!isCutEvent(line)) onText(line);
   };
   const split = () => {
     let i: number;
@@ -39,12 +39,15 @@ export function lineReader(
   };
 }
 
+// Why: a process that dies while it writes leaves half an event, and that can hold a part of the answer.
+const isCutEvent = (line: string): boolean => line.startsWith('{');
+
 function parsed(line: string): Record<string, unknown> | null {
   try {
     const event: unknown = JSON.parse(line);
     return event && typeof event === 'object' && !Array.isArray(event) ? (event as Record<string, unknown>) : null;
   } catch {
-    // Why silent: a line that is not JSON is handed to onText and must not stop the stream.
+    // Why silent: a line that is not JSON is text or a cut event and must not stop the stream.
     return null;
   }
 }

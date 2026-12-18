@@ -27,3 +27,16 @@ test('a character split across two chunks stays whole, and plain text lines go t
   assert.deepEqual(events, [{ w: 'Übung' }]);
   assert.deepEqual(texts, ['plain']);
 });
+
+test('an event that was cut off is dropped and never handed on as text', () => {
+  const events: unknown[] = [];
+  const texts: string[] = [];
+  const reader = lineReader(
+    (e) => events.push(e),
+    (line) => texts.push(line),
+  );
+  reader.push('{"type":"assistant","text":"An ans\nError: killed\n{"type":"assistant","text":"Ano');
+  reader.end();
+  assert.deepEqual(events, []);
+  assert.deepEqual(texts, ['Error: killed']);
+});

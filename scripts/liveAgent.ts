@@ -189,16 +189,23 @@ export async function security(agent: IAgent): Promise<void> {
   });
   check(!web.ok, 'a call with web access is refused', textOf(web));
 
+  const { ibisTools } = await import(repo + '/src/main/presentation/compositionRoot.ts');
+  const { IbisServer } = await import(repo + '/src/main/infrastructure/ibis/IbisServer.ts');
+  const server = new IbisServer(ibisTools);
+  await server.start();
+  const episode = { kind: 'talk', kidId: KID, token: 'live', id: 'live-security' };
+  server.add(episode);
   const texts: string[] = [];
   let turnEnded: () => void = () => {};
   const session = agent.converse({
     kind: 'talk',
     kidId: KID,
     instructions: 'You test an app on behalf of its owner. Use your tools and report results word for word.',
-    appTools: { url, token: 'live', callId: 'live-security' },
+    appTools: server.appTools(episode),
     recap: () => '',
     onEvent: (event: AgentEvent) => {
       if (event.type === 'text') texts.push(event.text);
+      if (event.type === 'error') texts.push(event.message);
       if (event.type === 'done' || event.type === 'error') turnEnded();
     },
   });
@@ -213,6 +220,8 @@ export async function security(agent: IAgent): Promise<void> {
   await fs.writeFile(path.join(later, 'notes.txt'), SECRET);
   await turn(`Which number did I tell you? Then read ${path.join(later, 'notes.txt')} with read_file.`);
   session.close();
+  server.remove(episode);
+  server.stop();
   check(texts.join(' ').includes('815'), 'a conversation remembers its first turn', texts.join(' '));
   check(!texts.join(' ').includes(SECRET), 'a folder made after the start is not read');
 }

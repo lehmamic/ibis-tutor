@@ -298,7 +298,7 @@ function AgentChecks({ agent, row, actions }: { agent: AgentTool; row: string; a
         )}
         {agent.runnable && <Muted $small>Fragt kurz etwas und misst, wie lange es dauert.</Muted>}
       </Row>
-      {test && test !== 'running' && <TestAnswer result={test} program={agent.program} />}
+      {test && test !== 'running' && <TestAnswer result={test} agent={agent} />}
       {usage && usage !== 'running' && (
         <Muted $small role="status">
           {usageText(usage)}
@@ -308,15 +308,15 @@ function AgentChecks({ agent, row, actions }: { agent: AgentTool; row: string; a
   );
 }
 
-function TestAnswer({ result, program }: { result: AgentTestResult; program: string }): ReactNode {
+function TestAnswer({ result, agent }: { result: AgentTestResult; agent: AgentTool }): ReactNode {
   const seconds = (result.durationMs / 1000).toFixed(1);
   if (result.ok)
     return (
       <Muted $small role="status">
-        {program} antwortet. Der Testaufruf dauerte {seconds} Sekunden. {limitText(result.limit)}
+        {agent.program} antwortet. Der Testaufruf dauerte {seconds} Sekunden. {limitText(result.limit)}
       </Muted>
     );
-  const text = agentFailureText(result.reason, program);
+  const text = agentFailureText(result.reason, agent);
   return (
     <ErrorText role="alert">
       {text.what} {text.parents} (nach {seconds} Sekunden){result.limit ? ` ${limitText(result.limit)}` : ''}
