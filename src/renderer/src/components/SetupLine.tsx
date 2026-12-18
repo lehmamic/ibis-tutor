@@ -10,8 +10,8 @@ export function SetupLine({
   detail,
 }: {
   name: string;
-  hint: string;
-  value: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
   control?: ReactNode;
   detail?: ReactNode;
 }) {
@@ -20,7 +20,7 @@ export function SetupLine({
     <SettingRow aria-labelledby={id}>
       <RowLabel>
         <b id={id}>{name}</b>
-        <small>{hint}</small>
+        {hint && <small>{hint}</small>}
       </RowLabel>
       <RowControl>
         {value}

@@ -33,34 +33,37 @@ import { SetupLine } from './SetupLine.tsx';
 import { CodeField, Command, Output, Ready } from './ToolsSetup.styled.tsx';
 import { Button, ErrorText, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
-type Props = { agent: AgentTool; view: ToolsView; actions: SetupActions };
+export type AgentRowProps = { agent: AgentTool; view: ToolsView; actions: SetupActions };
+type SetupRowProps = AgentRowProps & { facts?: boolean };
 
-export function AgentSetupRows({ agent, view, actions }: Props) {
-  const installed = agent.state === 'loggedOut' || agent.state === 'ready';
+export function AgentSetupRows(props: AgentRowProps) {
   return (
     <>
-      <ProgramRow agent={agent} view={view} actions={actions} />
-      {installed && <LoginRow agent={agent} view={view} actions={actions} />}
+      <ProgramRow {...props} />
+      <LoginRow {...props} />
+      <TestRow {...props} />
+      <QuotaRow {...props} />
     </>
   );
 }
 
+const agentInstalled = ({ state }: AgentTool): boolean => state === 'loggedOut' || state === 'ready';
+
 const jobOf = (view: ToolsView, agent: AgentTool, kinds: AgentJobKind[]): ToolsJob | null =>
   view.job?.agentId === agent.id && kinds.some((kind) => kind === view.job?.kind) ? view.job : null;
 
-function ProgramRow({ agent, view, actions }: Props) {
+export function ProgramRow({ agent, view, actions, facts = true }: SetupRowProps) {
   const [confirming, setConfirming] = useState(false);
   const busy = !!view.job?.running;
   const { id, program, state } = agent;
   const row = `${id}-program`;
   const job = jobOf(view, agent, ['install', 'update']);
   const canConfirm = confirming && !busy;
-  const limit = limitNote(agent, view);
   return (
     <SetupLine
       name={program}
       hint={`${agentTexts(id).maker} ${agent.runnable ? 'Damit denkt und arbeitet Ibis.' : 'Ibis kann noch nicht damit arbeiten; einrichten lässt es sich schon.'}`}
-      value={<ProgramState agent={agent} />}
+      value={facts ? <ProgramState agent={agent} /> : agentInstalled(agent) && <Done text="Installiert" />}
       control={
         !busy && (
           <>
@@ -99,13 +102,7 @@ function ProgramRow({ agent, view, actions }: Props) {
               {!agent.updateInApp && ' Dieses Programm kommt von Homebrew und wird im Terminal aktualisiert.'}
             </Muted>
           )}
-          {state !== 'missing' && agent.path && <Muted $small>Gefunden in {agent.path}</Muted>}
-          {limit && (
-            <Muted $small role="status">
-              <Icon of={Gauge} size={14} /> {limit}
-            </Muted>
-          )}
-          {state === 'ready' && !busy && <AgentChecks agent={agent} row={row} actions={actions} />}
+          {facts && state !== 'missing' && agent.path && <Muted $small>Gefunden in {agent.path}</Muted>}
           {canConfirm && state === 'missing' && (
             <Notice $tone="warm">
               <Stack $gap="var(--space-2-5)">
@@ -152,15 +149,17 @@ function ProgramRow({ agent, view, actions }: Props) {
   );
 }
 
+const Done = ({ text }: { text: string }) => (
+  <Ready>
+    <Icon of={CircleCheck} size={18} /> {text}
+  </Ready>
+);
+
 function ProgramState({ agent }: { agent: AgentTool }) {
   if (agent.state === 'checking') return <RowValue>Wird geprüft …</RowValue>;
   if (agent.state === 'missing') return <RowValue>Nicht installiert</RowValue>;
   if (agent.state === 'tooOld') return <RowValue>Zu alt: Version {agent.version}</RowValue>;
-  return (
-    <Ready>
-      <Icon of={CircleCheck} size={18} /> {agent.version ? `Version ${agent.version}` : 'Installiert'}
-    </Ready>
-  );
+  return <Done text={agent.version ? `Version ${agent.version}` : 'Installiert'} />;
 }
 
 function ProgramJob({ job, agent, onCancel }: { job: ToolsJob; agent: AgentTool; onCancel: () => void }) {
@@ -193,17 +192,18 @@ function ProgramJob({ job, agent, onCancel }: { job: ToolsJob; agent: AgentTool;
   );
 }
 
-function LoginRow({ agent, view, actions }: Props) {
+export function LoginRow({ agent, view, actions, facts = true }: SetupRowProps) {
   const { id } = agent;
   const row = `${id}-login`;
   const busy = !!view.job?.running;
   const job = jobOf(view, agent, ['login']);
+  if (!agentInstalled(agent)) return null;
   const inTerminal = view.terminal ? () => void actions.act(row, () => ibis.toolsInTerminal(id, 'login')) : undefined;
   return (
     <SetupLine
       name={`Anmeldung bei ${agent.label}`}
       hint={agentTexts(id).account}
-      value={<LoginState agent={agent} />}
+      value={<LoginState agent={agent} account={facts ? agent.account : undefined} />}
       control={
         agent.state === 'loggedOut' &&
         !busy && (
@@ -253,58 +253,90 @@ function LoginRow({ agent, view, actions }: Props) {
   );
 }
 
-function LoginState({ agent }: { agent: AgentTool }) {
+function LoginState({ agent, account }: { agent: AgentTool; account?: string }) {
   if (agent.state === 'loggedOut') return <RowValue>Nicht angemeldet</RowValue>;
   if (agent.loginUnknown) return <RowValue>Lässt sich nicht prüfen</RowValue>;
+  return <Done text={account ?? 'Angemeldet'} />;
+}
+
+type Asked<T> = 'running' | T | null;
+
+async function ask<T>(set: (value: Asked<T>) => void, call: () => Promise<T | { error: string }>) {
+  set('running');
+  const result = await call();
+  set(failed(result) ? null : (result as T));
+  return result;
+}
+
+export function TestRow({ agent, view, actions }: AgentRowProps) {
+  const [test, setTest] = useState<Asked<AgentTestResult>>(null);
+  const row = `${agent.id}-test`;
+  if (!agent.runnable || agent.state !== 'ready') return null;
   return (
-    <Ready>
-      <Icon of={CircleCheck} size={18} /> {agent.account ?? 'Angemeldet'}
-    </Ready>
+    <SetupLine
+      name="Testaufruf"
+      hint="Fragt kurz etwas und misst, wie lange es dauert."
+      control={
+        <Button
+          $variant="ghost"
+          data-end
+          disabled={test === 'running' || !!view.job?.running}
+          onClick={() => void actions.act(row, () => ask(setTest, () => ibis.testAgent(agent.id)))}
+        >
+          <Icon of={Timer} size={18} /> {test === 'running' ? 'Testaufruf läuft …' : 'Testaufruf starten'}
+        </Button>
+      }
+      detail={
+        <>
+          {test && test !== 'running' && <TestAnswer result={test} agent={agent} />}
+          {actions.errorIn(row)}
+          {actions.unlockIn(row)}
+        </>
+      }
+    />
   );
 }
 
-function AgentChecks({ agent, row, actions }: { agent: AgentTool; row: string; actions: SetupActions }) {
-  const [test, setTest] = useState<'running' | AgentTestResult | null>(null);
-  const [usage, setUsage] = useState<'running' | AgentUsage | null>(null);
-  // Why a command per press: the quota comes from the internet, so it is never asked at the start of the app.
-  const ask = async <T,>(set: (value: 'running' | T | null) => void, call: () => Promise<T | { error: string }>) => {
-    set('running');
-    const result = await call();
-    set(failed(result) ? null : (result as T));
-    return result;
-  };
+export function QuotaRow({ agent, view, actions }: AgentRowProps) {
+  const [usage, setUsage] = useState<Asked<AgentUsage>>(null);
+  const row = `${agent.id}-usage`;
+  const limit = limitNote(agent, view);
+  // Why only on request: the quota comes from the internet, so it is never asked at the start of the app.
+  const canAsk = agent.hasUsage && agent.state === 'ready';
+  if (!canAsk && !limit) return null;
   return (
-    <Stack $gap="var(--space-1-5)">
-      <Row>
-        {agent.runnable && (
+    <SetupLine
+      name="Kontingent"
+      hint={`Wie viel ${agent.label} mit diesem Konto noch arbeiten kann.`}
+      control={
+        canAsk && (
           <Button
-            $small
-            $variant="quiet"
-            disabled={test === 'running'}
-            onClick={() => void actions.act(row, () => ask<AgentTestResult>(setTest, () => ibis.testAgent(agent.id)))}
+            $variant="ghost"
+            data-end
+            disabled={usage === 'running' || !!view.job?.running}
+            onClick={() => void actions.act(row, () => ask(setUsage, () => ibis.agentUsage(agent.id)))}
           >
-            <Icon of={Timer} size={16} /> {test === 'running' ? 'Testaufruf läuft …' : 'Testaufruf'}
+            <Icon of={Gauge} size={18} /> {usage === 'running' ? 'Wird gefragt …' : 'Kontingent anzeigen'}
           </Button>
-        )}
-        {agent.hasUsage && (
-          <Button
-            $small
-            $variant="quiet"
-            disabled={usage === 'running'}
-            onClick={() => void actions.act(row, () => ask<AgentUsage>(setUsage, () => ibis.agentUsage(agent.id)))}
-          >
-            <Icon of={Gauge} size={16} /> {usage === 'running' ? 'Wird gefragt …' : 'Kontingent anzeigen'}
-          </Button>
-        )}
-        {agent.runnable && <Muted $small>Fragt kurz etwas und misst, wie lange es dauert.</Muted>}
-      </Row>
-      {test && test !== 'running' && <TestAnswer result={test} agent={agent} />}
-      {usage && usage !== 'running' && (
-        <Muted $small role="status">
-          {usageText(usage)}
-        </Muted>
-      )}
-    </Stack>
+        )
+      }
+      detail={
+        <>
+          {limit && (
+            <Muted $small role="status">
+              {limit}
+            </Muted>
+          )}
+          {usage && usage !== 'running' && (
+            <Muted $small role="status">
+              {usageText(usage)}
+            </Muted>
+          )}
+          {actions.errorIn(row)}
+          {actions.unlockIn(row)}
+        </>
+      }
+    />
   );
 }
 

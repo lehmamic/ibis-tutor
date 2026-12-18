@@ -1,5 +1,5 @@
 import { resetText } from '../../../shared/contracts/dates.ts';
-import { type AgentTool, type ToolsView } from '../../../shared/views/setup.ts';
+import { type AgentTool, type AgentToolState, type ToolsView } from '../../../shared/views/setup.ts';
 import { limitText } from './quotaText.ts';
 
 export const agentIn = (view: ToolsView | null, id: string | undefined): AgentTool | undefined =>
@@ -33,11 +33,17 @@ export function agentProblem(agent: AgentTool | undefined): string | null {
   return null;
 }
 
-export function agentStateText(agent: AgentTool): string {
-  const version = agent.version ? `, Version ${agent.version}` : '';
-  if (agent.state === 'checking') return 'Wird geprüft …';
-  if (agent.state === 'missing') return 'Nicht installiert';
-  if (agent.state === 'tooOld') return `Zu alt${version}`;
-  if (agent.state === 'loggedOut') return `Installiert, nicht angemeldet${version}`;
-  return `Bereit${version}`;
+const STATE_LABELS: Record<AgentToolState, string> = {
+  checking: 'Wird geprüft …',
+  missing: 'Nicht installiert',
+  tooOld: 'Zu alt',
+  loggedOut: 'Installiert, nicht angemeldet',
+  ready: 'Bereit',
+};
+
+export const agentStateLabel = (state: AgentToolState): string => STATE_LABELS[state];
+
+export function agentStateText({ state, version }: AgentTool): string {
+  const showsVersion = version && state !== 'checking' && state !== 'missing';
+  return agentStateLabel(state) + (showsVersion ? `, Version ${version}` : '');
 }

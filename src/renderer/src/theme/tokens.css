@@ -132,6 +132,7 @@
   /* Why: cards and columns limit the line length, not the page. */
   --content-max: 1700px;
   --settings-max: 980px;
+  --agent-list-w: 300px;
   --page-pad-x: clamp(16px, 3vw, 36px);
   --dialog-narrow: 620px;
   --graphic-max: 640px;

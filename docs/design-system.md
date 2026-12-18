@@ -47,6 +47,7 @@ All tokens live in `src/renderer/src/theme/tokens.css`, in three layers.
 | `WIDE` | 1500 | Media queries |
 | `STEP_ROW` | 600 | Container query of the step card |
 | `SETTING_ROW` | 560 | Rows of the settings |
+| `AGENTS_SPLIT` | 720 | Container query of the agent settings: list beside or above the details |
 
 ## Icons
 
@@ -110,6 +111,7 @@ The shared components live in `components/ui.styled.tsx` and its neighbours.
 | `NavLink` | Navigation: the active page has a tinted surface and an accent bar on the left. |
 | `AvatarPicker` | Profile picture: big picture with a gradient ring and three tabs (Avatare, Ibis zeichnet, Foto: avatars, Ibis draws, photo). While Claude draws: paper with a drawing pen, changing text, a slow bar; form and window stay locked until the picture is done. |
 | `SettingsGroup` · `SettingRow` | Settings as in a settings window: a group with a title and a short line beside it, below it a card with rows (name and hint on the left, the control on the right, a divider in between). Narrower than `SETTING_ROW` (560 px, container query), the control slides below the name. `Segmented` picks one of a few options (Kinder/Erwachsene, System/Hell/Dunkel: children/adults, system/light/dark) as a radio group with arrow keys. Lives in `pages/parents/parents.styled.tsx`. |
+| `AgentsSetting` | Agent settings as a list with details. The list (`--agent-list-w`) shows position, name, version, state and a switch per agent; the buttons below it move the selected agent. The details show only the selected agent: Status, Einrichtung, Modell und Aufwand (status, setup, model and effort). Narrower than `AGENTS_SPLIT` (720 px, container query), the list sits above the details. The details of the other agents stay mounted but hidden, so a running test call or a typed code is not lost. Lives in `pages/parents/`. |
 | `SpeakButton` | Round button (`--hit`) with a speaker, next to a foreign text, never inside another button. While it reads, it is filled and stops on a click. Without a voice it is muted, and a click says why. Nothing shows for texts in the app's language or without a language. |
 | `ListenPanel` | Box of a listening task: «Anhören» and «Langsamer», while it reads «Stopp», the plays left in a practice test, after the end the text with a `SpeakButton` per line. |
 | `AnswerField` | Input of an answer with the button «Prüfen» and, for a word, the keys of its language: `LetterBar` for special characters, `ScreenKeyboard` for another script. A key writes at the cursor and the focus stays in the field. The keys are one stop for Tab; the arrow keys move between them. |

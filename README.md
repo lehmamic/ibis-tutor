@@ -299,7 +299,7 @@ The app changes to the next agent of the list by itself (ADR-035).
 - In a new data folder, the screen «Ibis einrichten» comes before everything else, with the choice of the agent. «Weiter» (continue) and «Später» (later) save the choice.
 - On the first start on a computer with a known data folder, the screen shows when the active agent is not ready or Python is missing.
 - Later, a problem with the active agent shows in the Ibis column, and «Einrichten» (set up) opens its setup.
-- The settings under «Werkzeuge» (tools) show every agent with state, login, test call, quota and model, also one that is not logged in or cannot be used yet.
+- The settings under «Werkzeuge» (tools) list every agent with version, state and a switch, also one that is not logged in or cannot be used yet. The order of the list decides the default: the first agent that is switched on. The selected agent shows its details: status with quota, setup with login and test call, model and effort.
 - In the mode «Kinder», installing, logging in and choosing need the parents password (it is the account of the parents). Before the first password is set, at the very first start, they are open.
 
 ### Install and log in
@@ -312,8 +312,8 @@ The app changes to the next agent of the list by itself (ADR-035).
 
 ### Checks and errors
 
-- The line of an agent shows where its program was found (the path).
-- It has a «Testaufruf» (test call): a short call without tools, for an agent with an adapter. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It needs the parents password like installing.
+- The setup and the status of an agent show where its program was found (the path).
+- An agent has a «Testaufruf» (test call): a short call without tools, for an agent with an adapter. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It needs the parents password like installing.
 - «Ibis zeichnet» (draw an avatar) shows the elapsed seconds and «Abbrechen» (cancel), which ends the `claude` process.
   - After about 40 seconds it says that it takes longer than usual.
   - After 90 seconds the call ends.

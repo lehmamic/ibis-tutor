@@ -1,5 +1,3 @@
-import { Fragment, type ReactNode } from 'react';
-
 import { useSetupActions } from '../lib/useSetupActions.tsx';
 import { useTools } from '../lib/useTools.ts';
 import { AgentSetupRows } from './AgentSetupRows.tsx';
@@ -11,9 +9,7 @@ export const ABOUT_AGENTS =
 export const WITHOUT_AGENT =
   'Ohne Agent geht die App trotzdem, aber Ibis fehlt: kein Chat mit Ibis, kein Lernplan von Ibis, kein Üben mit Ibis, und neues Material wird nicht gelesen.';
 
-type Props = { only?: string; afterAgent?: (agentId: string) => ReactNode };
-
-export function ToolsSetup({ only, afterAgent }: Props) {
+export function ToolsSetup({ only }: { only?: string }) {
   const [view, setView] = useTools();
   const actions = useSetupActions(setView);
   if (!view) return null;
@@ -22,10 +18,7 @@ export function ToolsSetup({ only, afterAgent }: Props) {
       {view.agents
         .filter((agent) => !only || agent.id === only)
         .map((agent) => (
-          <Fragment key={agent.id}>
-            <AgentSetupRows agent={agent} view={view} actions={actions} />
-            {afterAgent?.(agent.id)}
-          </Fragment>
+          <AgentSetupRows key={agent.id} agent={agent} view={view} actions={actions} />
         ))}
       <PythonSetupRow view={view} actions={actions} />
     </>
