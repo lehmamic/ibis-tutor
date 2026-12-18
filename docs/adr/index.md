@@ -36,3 +36,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-028](028-skills-in-one-agent-neutral-store.md) | Skills live in one agent-neutral store | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-029](029-skill-scripts-run-in-the-apps-sandbox.md) | Skill scripts run in the app's own sandbox, reached through one app tool | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-030](030-worksheet-folder-bookkeeping-raises-no-events.md) | Keeping the worksheet folder tidy raises no events for Ibis | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-033](033-antigravity-runs-in-the-apps-sandbox.md) | Antigravity runs in the app's sandbox, in a throwaway home per call | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

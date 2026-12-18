@@ -1,12 +1,12 @@
-import type { AgentAccess, AppToolAccess, AppToolName } from '../../../application/abstractions/IAgent.ts';
-import { scratchFolder } from '../../skills/scratch.ts';
+import type { AgentAccess, AppToolAccess } from '../../../application/abstractions/IAgent.ts';
+import { grantedAppTools, grantsScripts } from '../shared/appTools.ts';
+import { scriptsNote } from '../shared/scriptsNote.ts';
 import { skillStoreDir } from '../skillStore.ts';
 
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'LS', 'Bash'];
 const APP_SERVER = 'ibis';
 const APP_TOOL_PREFIX = `mcp__${APP_SERVER}`;
-const RUN_SKILL_SCRIPT: AppToolName = 'run_skill_script';
 const SHELL = 'Bash';
 
 export const WEB_WITH_FILES = 'A call with web tools must not reach files or a shell.';
@@ -45,10 +45,8 @@ export type ClaudeTools = { tools: string[]; allowed: string[]; scripts: boolean
 
 const appToolRules = (appTools: AppToolAccess | undefined, scripts: boolean): string[] => {
   if (!appTools) return [];
-  if (!appTools.tools) return [APP_TOOL_PREFIX];
-  const names =
-    scripts && !appTools.tools.includes(RUN_SKILL_SCRIPT) ? [...appTools.tools, RUN_SKILL_SCRIPT] : appTools.tools;
-  return names.map((name) => `${APP_TOOL_PREFIX}__${name}`);
+  const names = grantedAppTools(appTools, scripts);
+  return names === 'all' ? [APP_TOOL_PREFIX] : names.map((name) => `${APP_TOOL_PREFIX}__${name}`);
 };
 
 // Why only the tools that are not file tools are pre-allowed: see guardFiles.
@@ -59,8 +57,7 @@ export function claudeTools(access: AgentAccess = {}): ClaudeTools {
     ...(access.readFiles ? ['Read'] : []),
     ...(access.skills ? ['Skill'] : []),
   ];
-  // Why appTools: the scripts run through an app tool, so a call without the app's MCP server has no scripts.
-  const scripts = !!access.skills && !!access.skillScripts && !!access.appTools;
+  const scripts = grantsScripts(access);
   return {
     tools,
     allowed: [...tools.filter((t) => !isFileTool(t)), ...appToolRules(access.appTools, scripts)],
@@ -79,15 +76,6 @@ export const appToolsArgs = (appTools: AppToolAccess | undefined): string[] =>
         }),
       ]
     : [];
-
-export function scriptsNote(folder: string): string {
-  return [
-    `Run the Python scripts of a skill only with the Ibis tool ${RUN_SKILL_SCRIPT}: skill is the folder name of the skill (for example solve-math-rigorously), script is the file name in its scripts/ folder (for example math_verify.py), args is the list of arguments, one string per argument, without shell quotes.`,
-    'A command in a skill like `.venv/bin/python3 scripts/<script>.py <arguments>` means this tool. There is no shell and no internet.',
-    'Input files are paths relative to the current folder.',
-    `Save files (for example pictures) only in "${scratchFolder(folder)}". The tool returns the pictures a script saved there.`,
-  ].join('\n');
-}
 
 export function commonArgs(
   tools: string[],

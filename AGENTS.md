@@ -44,7 +44,9 @@ For every Markdown document an agent writes or changes here.
 - Third-party skills `teach` and `solve-math-rigorously` live in `.agents/skills/` (`npx skills add`, sources in `skills-lock.json`; update only by the steps in [`skills/VENDORED.md`](skills/VENDORED.md#update)) and are never changed by hand. Adaptations happen while copying in `src/main/infrastructure/agents/skillStore.ts` (`skills/VENDORED.md`).
 - Create or change an own skill in `skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, `lesson`, and new ones) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
-- Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows Claude's tool names and arguments.
+- Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows an agent's tool names and arguments.
+- Antigravity (`agy`, at least 1.6.0) runs only inside the app's sandbox and in a throwaway home per call, without the web (ADR 033; `src/main/infrastructure/agents/antigravity/`). It is not connected yet. Never print or copy its login files (`agents/antigravity` in the configuration folder of the app).
+- Every agent adapter passes the contract tests in `src/main/infrastructure/agents/agentContract.test.ts`.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
 - File tools (`Read`, `Glob`, `Grep` …) go only into `--tools`, never into `--allowedTools`: a call reads only its working folder and the folders opened with `--add-dir` (skill store).
   - Why: headless Claude Code reads any path with a pre-allowed `Read`, so a prepared material file could make a job read other folders.
@@ -55,7 +57,7 @@ For every Markdown document an agent writes or changes here.
 - What the child does by hand raises a domain event so that Ibis learns about it (ADR 003; exceptions: [`docs/architecture.md`](docs/architecture.md#tests), `SILENT` and `QUIET` in `test/writingHandlersRaiseEvents.test.ts`).
 - `src/main/application/goals/planRules.ts` checks Ibis' plans.
 - Background jobs and running exercises survive a crash (job file before the start, `tutor/current.json`).
-- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, `node scripts/live-skills.ts` for the skill store, `node scripts/live-skill-scripts.ts` for the skill scripts through `run_skill_script` (needs the app's Python), and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
+- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, `node scripts/live-antigravity.ts` for the Antigravity adapter (real `agy`), `node scripts/live-skills.ts` for the skill store, `node scripts/live-skill-scripts.ts` for the skill scripts through `run_skill_script` (needs the app's Python), and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
 
 ## Data folder
 

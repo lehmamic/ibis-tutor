@@ -1,0 +1,5 @@
+{"event":"init","conversation_id":"conversation-1","init":{"model":"gemini-4-hydrogen-low","cwd":"/__KID__","agent":"ibis-tutor","tools":["call_mcp_tool","finish","read_file","run_command","search_web"],"permission_mode":"request-review"}}
+{"event":"step_update","step_update":{"conversation_id":"conversation-1","step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"conversation_id":"conversation-1","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"Got it, 815."}}
+{"event":"step_update","step_update":{"conversation_id":"conversation-1","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"\n","duration_seconds":1.723763,"usage":{"input_tokens":3542,"output_tokens":34,"thinking_tokens":25,"cache_read_tokens":0,"total_tokens":3576}}}
+{"event":"result","result":{"conversation_id":"conversation-1","status":"SUCCESS","response":"Got it, 815.\n","duration_seconds":1.736728,"num_turns":1,"usage":{"input_tokens":3542,"output_tokens":34,"thinking_tokens":25,"cache_read_tokens":0,"total_tokens":3576}}}

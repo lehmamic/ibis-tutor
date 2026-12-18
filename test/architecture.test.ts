@@ -366,10 +366,10 @@ test('the kidFolder caller check catches any other file and lets the allowed one
   put('infrastructure/persistence/migrations/009-x.ts', call);
   put('infrastructure/jobs/pages.test.ts', call);
   assert.deepEqual(checkKidFolderCallers(dir).sort(), [
-    'infrastructure/jobs/Alias.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
-    'infrastructure/jobs/Homes.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
-    'infrastructure/jobs/pages.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
-    'presentation/startup/Peek.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may',
+    'infrastructure/jobs/Alias.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in AGENT_WORKING_FOLDERS may',
+    'infrastructure/jobs/Homes.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in AGENT_WORKING_FOLDERS may',
+    'infrastructure/jobs/pages.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in AGENT_WORKING_FOLDERS may',
+    'presentation/startup/Peek.ts: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in AGENT_WORKING_FOLDERS may',
   ]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

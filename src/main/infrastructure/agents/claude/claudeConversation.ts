@@ -2,22 +2,21 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 
 import type { AgentAccess, AgentEvent, AgentSession } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
-import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
-import { accessArgs } from './claudeArgs.ts';
-import { startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult } from './claudeEvents.ts';
 import {
-  CLAUDE_COMMAND,
   endProcess,
   errorEvent,
   FORCE_KILL_AFTER_MS,
   logLimit,
   spawnCodeOf,
   startError,
-  startFailureText,
-} from './claudeProcess.ts';
+} from '../shared/agentProcess.ts';
+import { lineReader } from '../shared/streamLines.ts';
+import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
+import { accessArgs } from './claudeArgs.ts';
+import { startCall } from './ClaudeCallLog.ts';
+import { eventReader, isResult } from './claudeEvents.ts';
+import { CLAUDE_COMMAND, startFailureText } from './claudeProcess.ts';
 import { failureOf } from './failureOf.ts';
-import { lineReader } from './streamLines.ts';
 
 export type ConversationOptions = {
   kind: 'talk' | 'practice';

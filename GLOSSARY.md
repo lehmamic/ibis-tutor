@@ -249,7 +249,7 @@ _Avoid_: Stufe
 ## Agents
 
 **Agent** (`agent`):
-A program that does Ibis' work: conversations and jobs. For now only Claude (Claude Code). The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+A program that does Ibis' work: conversations and jobs. For now only Claude (Claude Code); the adapter for Antigravity (`agy`) exists but cannot be chosen yet. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
 _Avoid_: model, provider
 
 **Standard-Agent** (`defaultAgent`):
@@ -281,7 +281,7 @@ The module of the app that runs Ibis' talks and practices (`application/conversa
 _Avoid_: Session, Chat
 
 **Episode** (`episode`):
-One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`.
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity runs each one in an episode folder of its own that is removed at the end (ADR-033).
 
 **Auftrag** (`agent order`):
 What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as the first message of a session): its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.

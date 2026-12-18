@@ -300,8 +300,9 @@ export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): st
 }
 
 // Why: these hand the agent, or a script the agent runs, the bare kid folder as its working folder; they join no name to it.
-export const CLAUDE_WORKING_FOLDERS = [
+export const AGENT_WORKING_FOLDERS = [
   'infrastructure/agents/claude/ClaudeAgent.ts',
+  'infrastructure/agents/antigravity/AntigravityAgent.ts',
   'infrastructure/jobs/AgentWork.ts',
   'infrastructure/worksheets/worksheetCheck.ts',
   'infrastructure/skills/SandboxSkillScripts.ts',
@@ -312,7 +313,7 @@ const KID_FOLDER_REFERENCE = /\bkidFolder\b/;
 // Why: a file that never reaches the kid folder cannot join a name to it, however the path is built.
 export function checkKidFolderCallers(
   mainDir: string,
-  allowed: readonly string[] = [...kidPathOwners().map(([, owner]) => owner), ...CLAUDE_WORKING_FOLDERS],
+  allowed: readonly string[] = [...kidPathOwners().map(([, owner]) => owner), ...AGENT_WORKING_FOLDERS],
 ): string[] {
   const may = new Set(allowed);
   return tsFiles(mainDir)
@@ -320,7 +321,7 @@ export function checkKidFolderCallers(
     .filter((file) => KID_FOLDER_REFERENCE.test(fs.readFileSync(path.join(mainDir, file), 'utf8')))
     .map(
       (file) =>
-        `${file}: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in CLAUDE_WORKING_FOLDERS may`,
+        `${file}: references kidFolder; only the owners of kid data, persistence/storage.ts and the places in AGENT_WORKING_FOLDERS may`,
     );
 }
 
@@ -780,6 +781,12 @@ export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
     'errors of the Claude process for the parents (not installed, does not start)',
   'infrastructure/agents/claude/claudeAsk.ts': 'errors of a Claude call (too slow, cancelled, unknown)',
   'infrastructure/agents/claude/claudeConversation.ts': 'errors of a Claude conversation (turn failed, stopped)',
+  'infrastructure/agents/antigravity/agyRun.ts':
+    'errors of the agy process for the parents (not installed, not logged in, only on the Mac, no web)',
+  'infrastructure/agents/antigravity/agyAsk.ts':
+    'errors of an Antigravity call (too slow, cancelled, no JSON, unknown)',
+  'infrastructure/agents/antigravity/agyConversation.ts': 'the error when an Antigravity conversation stops',
+  'infrastructure/agents/antigravity/agyEvents.ts': 'the error when agy gives none',
   'infrastructure/jobs/AgentWork.ts': 'errors when a file is gone or an answer cannot be read',
   'infrastructure/worksheets/worksheetCheck.ts': 'the error when the photo of a sheet is gone',
   'infrastructure/persistence/location.ts': 'errors when the data folder is moved',
