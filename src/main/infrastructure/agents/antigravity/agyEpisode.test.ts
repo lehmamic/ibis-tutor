@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { MemoryLogger } from '../../../../../test/fakes/MemoryLogger.ts';
 import { EPISODE_PREFIX, openEpisode, removeEpisode, sweepEpisodes } from './agyEpisode.ts';
-import { LOGIN_TOKEN } from './antigravityHome.ts';
+import { LOGIN_MARKER, LOGIN_TOKEN } from './antigravityHome.ts';
 
 const unixOnly = { skip: process.platform === 'win32' };
 const tempFolder = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-episode-')));
@@ -31,6 +31,7 @@ test('the episode is private to the user and links the login instead of copying 
   assert.equal(fs.statSync(server).mode & 0o777, 0o600);
   assert.match(fs.readFileSync(server, 'utf8'), /Bearer secret/);
   assert.equal(fs.readlinkSync(path.join(episode.home, LOGIN_TOKEN)), path.join(loginHome, LOGIN_TOKEN));
+  assert.equal(fs.readFileSync(path.join(episode.home, LOGIN_MARKER), 'utf8'), '');
 });
 
 test('without app tools there is no server file', unixOnly, () => {

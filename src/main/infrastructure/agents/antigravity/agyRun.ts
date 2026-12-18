@@ -20,7 +20,7 @@ import { agyEventReader, type AgyResult } from './agyEvents.ts';
 import { agyFailure } from './agyFailure.ts';
 import { type AgyProgram, findAgy } from './agyProgram.ts';
 import { type Confine, sandboxFor } from './agySandbox.ts';
-import { antigravityHome, LOGIN_TOKEN } from './antigravityHome.ts';
+import { antigravityEnv, antigravityHome, LOGIN_TOKEN } from './antigravityHome.ts';
 import { loginGuard } from './loginGuard.ts';
 
 export type AgyRuntime = {
@@ -72,7 +72,7 @@ const STDERR_KEPT_CHARS = 65_536;
 
 const environment = (home: string, tmp: string): NodeJS.ProcessEnv => ({
   ...passedOn(),
-  HOME: home,
+  ...antigravityEnv(home),
   TMPDIR: tmp,
   AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
 });

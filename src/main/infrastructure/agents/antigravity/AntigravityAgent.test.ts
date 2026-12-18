@@ -9,7 +9,7 @@ import { useTempIbisHome } from '../../../../../test/helpers/tempIbisHome.ts';
 import type { AgentEvent, AgentTask } from '../../../application/abstractions/IAgent.ts';
 import type { AgyRuntime } from './agyRun.ts';
 import type { SandboxFolders } from './agySandbox.ts';
-import { LOGIN_TOKEN } from './antigravityHome.ts';
+import { LOGIN_MARKER, LOGIN_TOKEN } from './antigravityHome.ts';
 
 await useTempIbisHome('ibis-antigravity-');
 const { AntigravityAgent } = await import('./AntigravityAgent.ts');
@@ -227,14 +227,42 @@ test('a conversation reports a missing login that agy prints on stdout', unixOnl
   assert.equal(logger.at('warn').at(-1)!.fields!.reason, 'authentication failed or timed out');
 });
 
-test('agy gets a home of its own and no other variable of the user', unixOnly, async () => {
-  process.env.IBIS_PROBE = 'purple-fox';
-  const { agent, fake } = setUp(() => `env > "${'$'}{0%/*}/env.txt"\n${result({ status: 'SUCCESS' })}`);
-  await agent.ask(TASK);
-  delete process.env.IBIS_PROBE;
-  const env = fs.readFileSync(path.join(fake.program.folder, 'env.txt'), 'utf8');
-  assert.ok(!env.includes('purple-fox'));
-  assert.match(env, new RegExp(`^HOME=${fake.tmp}/`, 'm'));
+test(
+  'every call gets a home of its own, the login from a file and no other variable of the user',
+  unixOnly,
+  async () => {
+    process.env.IBIS_PROBE = 'purple-fox';
+    const recorded = `env > "${'$'}{0%/*}/env.txt"`;
+    const asked = setUp(() => `${recorded}\n${result({ status: 'SUCCESS' })}`);
+    await asked.agent.ask(TASK);
+    const talked = setUp(() => `${recorded}\nread -r a\nexit 1`);
+    await new Promise<void>((resolve) => {
+      const session = talked.agent.converse({
+        kind: 'talk',
+        kidId: 'kim',
+        instructions: 'Talk.',
+        appTools: APP_TOOLS,
+        recap: () => '',
+        onEvent: (e) => {
+          if (e.type === 'error') resolve();
+        },
+      });
+      session.send('One.');
+    });
+    delete process.env.IBIS_PROBE;
+    for (const { fake } of [asked, talked]) {
+      const env = fs.readFileSync(path.join(fake.program.folder, 'env.txt'), 'utf8');
+      assert.ok(!env.includes('purple-fox'));
+      assert.match(env, new RegExp(`^HOME=${fake.tmp}/`, 'm'));
+      assert.match(env, /^AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true$/m);
+    }
+  },
+);
+
+test('a call gives agy the marker, also for a login of an older version without one', unixOnly, async () => {
+  const { agent, fake } = setUp((fixture) => `test -f "$HOME/${LOGIN_MARKER}" || exit 1\n${fixture('picture')}`);
+  assert.ok(!fs.existsSync(path.join(fake.loginHome, LOGIN_MARKER)));
+  assert.equal((await agent.ask(TASK)).ok, true);
 });
 
 test('the web is no capability, and a limit is known only once it is reached', () => {

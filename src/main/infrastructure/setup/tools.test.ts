@@ -221,7 +221,7 @@ test('an agent without an adapter is shown, but never active, proposed or tested
 });
 
 test('Antigravity logs in in its own home, installs in the home of the user', async () => {
-  const { tools, state, started, agyHome, agyHomes, terminal, last } = await fakeComputer();
+  const { tools, state, started, agyHome, agyEnvs, terminal, last } = await fakeComputer();
   tools.install('antigravity');
   assert.deepEqual(started[0].args, ['-c', `set -o pipefail; ${ANTIGRAVITY_INSTALL.unix}`]);
   assert.equal(started[0].env, undefined);
@@ -230,13 +230,14 @@ test('Antigravity logs in in its own home, installs in the home of the user', as
   assert.equal(last().job?.ok, true);
   tools.login('antigravity', false);
   assert.deepEqual([started[1].cmd, ...started[1].args], ['agy', 'login']);
-  assert.deepEqual(started[1].env, { HOME: agyHome });
+  const env = { HOME: agyHome, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: 'true' };
+  assert.deepEqual(started[1].env, env);
   state.agy.loggedIn = true;
   await started[1].exit(0);
   assert.equal(toolOf(last(), 'antigravity').state, 'ready');
-  assert.deepEqual([...new Set(agyHomes)], [agyHome]);
+  for (const used of agyEnvs) assert.deepEqual(used, env);
   await tools.terminal('antigravity', 'login');
-  assert.deepEqual(terminal, [`HOME='${agyHome}' agy login`]);
+  assert.deepEqual(terminal, [`HOME='${agyHome}' AGY_CLI_FORCE_FILE_TOKEN_STORAGE='true' agy login`]);
 });
 
 test('first start: when only Codex is logged in, Codex is proposed', async () => {

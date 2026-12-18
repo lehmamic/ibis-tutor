@@ -3,10 +3,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { setImmediate } from 'node:timers/promises';
+import { setImmediate, setTimeout } from 'node:timers/promises';
 
 import { findOnPath } from '../setup/findOnPath.ts';
 import { antigravityAgentSetup } from './antigravity/AntigravityAgentSetup.ts';
+import { LOGIN_MARKER, LOGIN_TOKEN } from './antigravity/antigravityHome.ts';
 import { claudeAgentSetup } from './claude/ClaudeAgentSetup.ts';
 import { codexAgentSetup } from './codex/CodexAgentSetup.ts';
 import { type Programs, programs as computer, type RunResult } from './programs.ts';
@@ -14,7 +15,7 @@ import { type Programs, programs as computer, type RunResult } from './programs.
 type Fake = { version?: string; status?: string; exit?: number };
 
 const script = ({ version = '', status = '', exit = 0 }: Fake) => `#!/bin/sh
-echo "$HOME $*" >> "$(dirname "$0")/calls.txt"
+echo "$HOME \${AGY_CLI_FORCE_FILE_TOKEN_STORAGE:-keychain} $*" >> "$(dirname "$0")/calls.txt"
 case "$1" in
   --version) ${version ? `echo '${version}'` : 'echo "no libc" >&2; exit 127'} ;;
   models) printf 'gemini-9-pro\\tGemini 9 Pro\\n' ;;
@@ -177,13 +178,37 @@ test('a version nobody can read is not too old', async () => {
   assert.equal((await detectAgy({ version: 'nightly', status: 'ok' })).found.state, 'ready');
 });
 
-test("every call of agy gets Ibis' own home, which only its owner can open", async () => {
-  const { setup, home, calls } = await detectAgy({ version: '1.6.0', status: 'ok' });
-  await setup.models();
-  await setup.usage?.();
-  const homes = (await calls()).map((call) => call.split(' ')[0]);
-  assert.deepEqual([...new Set(homes)], [home]);
-  assert.equal((await fs.stat(home)).mode & 0o777, 0o700);
+test(
+  "every call of agy gets Ibis' own home, which only its owner can open, and keeps off the keychain",
+  { timeout: 20_000 },
+  async () => {
+    const { setup, home, calls } = await detectAgy({ version: '1.6.0', status: 'ok' });
+    while ((await setup.models())[0].id !== 'gemini-9-pro') await setTimeout(10);
+    await setup.usage?.();
+    const made = (await calls()).map((call) => call.split(' '));
+    assert.deepEqual([...new Set(made.map(([, , command]) => command))].sort(), [
+      '--version',
+      'login',
+      'models',
+      'usage',
+    ]);
+    assert.deepEqual([...new Set(made.map(([own, storage]) => `${own} ${storage}`))], [`${home} true`]);
+    assert.equal((await fs.stat(home)).mode & 0o777, 0o700);
+  },
+);
+
+test('a login of Antigravity from an older version still counts', async () => {
+  const { programs, home, file } = await computerWith('agy', { version: '1.6.0' });
+  await fs.writeFile(
+    file,
+    `#!/bin/sh\ncase "$1" in --version) echo 1.6.0 ;; *) test -f "$HOME/${LOGIN_TOKEN}" && test -f "$HOME/${LOGIN_MARKER}" ;; esac\n`,
+    { mode: 0o755 },
+  );
+  const setup = antigravityAgentSetup({ programs, home });
+  assert.equal((await setup.detect()).state, 'loggedOut');
+  await fs.mkdir(path.dirname(path.join(home, LOGIN_TOKEN)), { recursive: true });
+  await fs.writeFile(path.join(home, LOGIN_TOKEN), 'made-up');
+  assert.equal((await setup.detect()).state, 'ready');
 });
 
 test('without a program no home is made for it', async () => {
